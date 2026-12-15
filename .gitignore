@@ -21,3 +21,9 @@ coverage/
 .idea/
 data/
 uploads/
+
+# Local working files (plans, specs, scratch) and personal agent settings
+.work/
+.superpowers/
+CLAUDE.local.md
+.claude/settings.local.json

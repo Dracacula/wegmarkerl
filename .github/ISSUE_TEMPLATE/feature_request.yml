@@ -1,0 +1,19 @@
+name: Feature idea
+description: Suggest something Wegmarkerl could do.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The situation on a trip or while planning, not the solution yet.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could Wegmarkerl help?
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What do you do today instead?

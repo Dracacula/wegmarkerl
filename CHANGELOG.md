@@ -15,21 +15,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-15
+
+### Security
+- Updated EF Core / ASP.NET Core packages to 10.0.16, Npgsql to 10.0.4 and IdentityModel to 8.25, and pinned `Microsoft.Bcl.Cryptography` 10.0.16 (GHSA-jhxf-6qff-p2jg); frontend dependencies updated within their current major versions.
+- GIF uploads lose comment and XMP/application blocks (the animation loop block is kept); GIFs that cannot be parsed are rejected.
+- Routing calls share an instance-wide ceiling (`RateLimiting:RoutingGlobalPermitLimit`, `ROUTING_GLOBAL_LIMIT` in compose, default 60/min) on top of the per-user budget. *Recalculate day routes* now draws on both budgets for the whole day up front and answers 429 without touching any leg when they don't cover it.
+- Known trade-off: share and invite tokens are stored in plaintext; revoke them if a database dump leaks.
+
+### Added
+- `SECURITY.md` with private vulnerability reporting, `CONTRIBUTING.md`, issue and pull request templates, and a GitHub Release page for every version tag, built from this changelog.
+
+## [0.1.0] - 2026-12-15
+
 ### Security
 - Creating the first admin account on a fresh instance now requires a one-time setup token (printed in the server log on startup, or set via `WEGMARKERL_SETUP_TOKEN`), so nobody who reaches a new deployment first can claim it.
 - When `WEGMARKERL_PUBLIC_URL` is `https://`, session and OIDC cookies are always `Secure` and HSTS is sent, even when forwarded headers from the reverse proxy are not trusted.
 - `ALLOW_PRIVATE_PROVIDER_URLS=true` still blocks cloud metadata hosts and link-local, unspecified and multicast addresses for OIDC and provider URLs.
 - Pinned `SQLitePCLRaw.bundle_e_sqlite3` 2.1.14 to pick up the bundled SQLite fix (GHSA-2m69-gcr7-jv3q).
-- Updated EF Core / ASP.NET Core packages to 10.0.16, Npgsql to 10.0.4 and IdentityModel to 8.25, and pinned `Microsoft.Bcl.Cryptography` 10.0.16 (GHSA-jhxf-6qff-p2jg); frontend dependencies updated within their current major versions.
 - Adding a trip member by email now sends a pending invitation that the person accepts or declines on their trips page (`trip_email_invitations` migration, `GET /api/invitations`, `POST /api/invitations/{id}/accept|decline`, `GET/DELETE /api/trips/{tripId}/members/invitations`). The response no longer reveals whether an account exists, and only accounts that existed when the invitation was sent (or re-sent) can accept it. Joining by link, leaving or being removed withdraws any pending email invitation for that person.
 - Renaming shared packing categories and items is limited to their creator, the bringer, or Editors/Owners, like deleting.
 - Route recalculation caused by stop edits draws on a per-user budget (`RateLimiting:StopRoutingPermitLimit`, default 60/min); over budget, legs fall back to straight lines and the edit still succeeds.
 - Failed logins are throttled per account and client network (`RateLimiting:LoginFailureLimit`, default 10 per `RateLimiting:LoginFailureWindowMinutes`, default 15) with a per-account ceiling across all networks (`RateLimiting:LoginAccountFailureLimit`, default 100), so a guesser elsewhere cannot lock the owner out; IPv6 clients are rate-limited per /64.
 - OIDC sign-in requires a non-empty `sub` in the ID token and userinfo.
 - EXIF/XMP metadata is stripped from WebP uploads and from images restored by trip ZIP import.
-- GIF uploads lose comment and XMP/application blocks (the animation loop block is kept); GIFs that cannot be parsed are rejected.
-- Routing calls share an instance-wide ceiling (`RateLimiting:RoutingGlobalPermitLimit`, `ROUTING_GLOBAL_LIMIT` in compose, default 60/min) on top of the per-user budget. *Recalculate day routes* now draws on both budgets for the whole day up front and answers 429 without touching any leg when they don't cover it.
-- Known trade-off: share and invite tokens are stored in plaintext; revoke them if a database dump leaks.
 - Logout and user switches also clear the cached weather forecasts and the last-visited page.
 - Updated i18next 26, react-i18next 16 and vitest 5; `npm audit` reports no known vulnerabilities.
 

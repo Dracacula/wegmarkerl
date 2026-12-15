@@ -115,3 +115,49 @@ jobs:
           subject-name: ghcr.io/${{ github.repository }}
           subject-digest: ${{ steps.build.outputs.digest }}
           push-to-registry: true
+
+  github-release:
+    name: GitHub Release page
+    # Only for a pushed version tag; the weekly rebuild must not touch release pages.
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: image
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build release notes from CHANGELOG.md and the template
+        env:
+          TAG: ${{ github.ref_name }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          version="${TAG#v}"
+          changes=$(awk -v v="$version" '
+            $0 ~ "^## \\[" v "\\]" { found = 1; next }
+            found && /^## \[/ { exit }
+            found { print }
+          ' CHANGELOG.md)
+          if [ -z "$(printf '%s' "$changes" | tr -d '[:space:]')" ]; then
+            echo "CHANGELOG.md has no section for [$version]" >&2
+            exit 1
+          fi
+          image=$(printf '%s' "$REPOSITORY" | tr '[:upper:]' '[:lower:]')
+          CHANGES="$changes" VERSION="$version" IMAGE="$image" REPOSITORY="$REPOSITORY" python3 - <<'PY'
+          import os, pathlib
+          text = pathlib.Path(".github/RELEASE_TEMPLATE.md").read_text()
+          for key in ("VERSION", "IMAGE", "REPOSITORY", "CHANGES"):
+              text = text.replace("{{" + key + "}}", os.environ[key].strip())
+          pathlib.Path("release-notes.md").write_text(text)
+          PY
+
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --notes-file release-notes.md
+          else
+            gh release create "$TAG" --verify-tag --title "Wegmarkerl ${TAG#v}" --notes-file release-notes.md
+          fi

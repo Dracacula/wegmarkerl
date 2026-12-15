@@ -1,0 +1,53 @@
+name: Bug report
+description: Something doesn't work as described.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Security problems go to the **Security** tab → *Report a vulnerability*, not here.
+        Please remove emails, tokens, share links and server addresses from anything you paste.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Image tag or the version shown in Admin Settings.
+      placeholder: "0.1.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: How do you run it?
+      options:
+        - Docker Compose from the README
+        - Docker, my own setup
+        - Built from source
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device
+      placeholder: "Firefox 140 on Windows, Safari on iPhone"
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open a trip
+        2. …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected and what happened instead
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs (optional)
+      description: "`docker compose logs wegmarkerl`, trimmed to the relevant part."
+      render: text
