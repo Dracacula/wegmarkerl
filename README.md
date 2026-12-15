@@ -225,9 +225,11 @@ To build everything and run all backend and frontend tests locally:
 bash scripts/gate.sh
 ```
 
+To run it from source for development (PostgreSQL, the .NET 10 SDK and Node.js needed), see *Run it locally* in [`AGENTS.md`](AGENTS.md).
+
 ## AI assistance
 
-A lot of this code was written with help from AI coding assistants (Claude and Gemini). I review and test everything before it goes in.
+A lot of this code was written with help from AI coding assistants (Claude and Gemini). I review and test everything before it goes in. [`AGENTS.md`](AGENTS.md) holds the project layout, conventions and security rules that both people and coding agents should follow when working on it.
 
 ## License
 

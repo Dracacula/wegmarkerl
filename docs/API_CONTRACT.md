@@ -84,8 +84,15 @@ Only active when `mapProvider` is `"google"` (else `404`). Requires a signed-in 
 ## Travel Legs (`/api/trips/{tripId}/legs`)
 - `PUT /api/trips/{tripId}/legs/{legId}` `{ mode, isManualOverride, durationMinutes?, distanceMeters?, carrier?, lineOrFlightNumber?, departureTime?, arrivalTime?, bookingRef?, notes? }` → `200 TravelLegDto` (when `isManualOverride: false`, recalculates via the configured routing provider; `Transit`/`Train` are routed only by the `google` provider)
 - `POST /api/trips/{tripId}/days/{dayId}/recalculate-legs[?onlyProvider=google]` → `200 TravelLegDto[]`
+  - Reserves one routing call per affected leg from the caller's budget and the instance-wide budget before touching anything. If either can't cover the whole day: `429` and no leg changes.
   - `onlyProvider=google` recalculates only legs Google routed (any other value → `400`). The app calls it when an editor opens a day on a non-Google map.
   - `routeGeoJson` is a GeoJSON LineString, or for Google routes a Feature `{"type":"Feature","properties":{"provider":"google"},"geometry":<LineString>}`. Google lines are never drawn on a non-Google map. When the current router can't route a Google leg's mode (train, transit), only its line is removed; time and distance stay.
+
+Route calculation is asynchronous. Responses that change legs (stop create/update/reorder/delete, `PUT /legs`, `recalculate-legs`) return the legs with `routingStatus`:
+- `Pending`: queued; the app polls `GET /api/trips/{tripId}` until no leg is pending.
+- `Calculated`: provider route stored. `Fallback`: straight line (provider failed, routing set to none, or a routing budget is spent). `Manual`: manual override. `None`: no coordinates or mode not routable.
+
+Provider calls are limited per user (`RateLimiting:StopRoutingPermitLimit`, default 60/min) and per instance (`RateLimiting:RoutingGlobalPermitLimit`, default 60/min); cached routes (20 min, non-Google) are free. Over budget, edits still succeed and their legs get `Fallback`.
 
 ## Geocoding (`/api/geocoding`)
 - `GET /api/geocoding/search?q=...&lang=de|en` → `[{ displayName, name, latitude, longitude, address }]`
@@ -106,7 +113,7 @@ Only active when `mapProvider` is `"google"` (else `404`). Requires a signed-in 
 - `POST /api/invites/{token}/accept` → `200 { tripId }`
 
 ### Invitations addressed to the current user (`/api/invitations`)
-Matched case-insensitively against the signed-in account's email, including accounts registered after the invitation was created. Invitations for other emails behave as missing (`404`). Deleting a trip removes its pending invitations.
+Matched case-insensitively against the signed-in account's email. Only accounts that already existed when the invitation was created or last re-sent can see or accept it (there is no email verification, so a later sign-up with that address must not inherit it); accepting when already a member just removes the invitation without changing the role. Invitations for other emails behave as missing (`404`). Deleting a trip removes its pending invitations.
 - `GET /api/invitations` → `200 [{ id, tripId, tripTitle, invitedByDisplayName, role, createdAt }]`
 - `POST /api/invitations/{invitationId}/accept` → `200 { tripId }` (becomes a `TripMember` with the invited role; the invitation is deleted)
 - `POST /api/invitations/{invitationId}/decline` → `204` (the invitation is deleted)
