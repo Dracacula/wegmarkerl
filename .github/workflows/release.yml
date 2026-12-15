@@ -1,13 +1,13 @@
 name: Release Container Image
 
+# Images are built only for releases. The weekly run rebuilds the newest release tag so that
+# people pinned to it (or to `latest`) pick up upstream .NET / OS security patches.
 on:
   push:
     tags:
       - "v*.*.*"
-    branches:
-      - "main"
   schedule:
-    # Weekly Monday 04:00 UTC rebuild to pick up upstream .NET / OS security patches.
+    # Weekly Monday 04:00 UTC.
     - cron: "0 4 * * 1"
   workflow_dispatch:
 
@@ -30,16 +30,44 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve release tag
+        id: release
+        run: |
+          newest=$(git tag --list 'v*.*.*' --sort=-v:refname | head -n 1)
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            tag="${GITHUB_REF_NAME}"
+          else
+            tag="$newest"
+          fi
+          if [ -z "$tag" ]; then
+            echo "No release tag yet; nothing to build." >> "$GITHUB_STEP_SUMMARY"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git checkout --quiet "refs/tags/$tag"
+          {
+            echo "skip=false"
+            echo "tag=$tag"
+            echo "commit=$(git rev-parse HEAD)"
+            echo "is_newest=$([ "$tag" = "$newest" ] && echo true || echo false)"
+          } >> "$GITHUB_OUTPUT"
+          echo "Building $tag" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Set up QEMU
+        if: steps.release.outputs.skip != 'true'
         # Only the small runtime-stage directory setup runs under QEMU; both Node
         # and .NET build stages cross-compile natively on $BUILDPLATFORM.
         uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
 
       - name: Set up Docker Buildx
+        if: steps.release.outputs.skip != 'true'
         uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
 
       - name: Log in to GitHub Container Registry
+        if: steps.release.outputs.skip != 'true'
         uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ghcr.io
@@ -47,18 +75,21 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Extract Docker Metadata
+        if: steps.release.outputs.skip != 'true'
         id: meta
         uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
         with:
           images: ghcr.io/${{ github.repository }}
+          flavor: |
+            latest=false
           tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=semver,pattern={{major}},enable=${{ !startsWith(github.ref, 'refs/tags/v0.') }}
-            type=raw,value=edge,enable={{is_default_branch}}
-            type=sha
+            type=semver,pattern={{version}},value=${{ steps.release.outputs.tag }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ steps.release.outputs.tag }}
+            type=semver,pattern={{major}},value=${{ steps.release.outputs.tag }},enable=${{ !startsWith(steps.release.outputs.tag, 'v0.') }}
+            type=raw,value=latest,enable=${{ steps.release.outputs.is_newest == 'true' }}
 
       - name: Build and Push Multi-Arch Image
+        if: steps.release.outputs.skip != 'true'
         id: build
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
@@ -69,7 +100,7 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
             VERSION=${{ steps.meta.outputs.version }}
-            GIT_COMMIT=${{ github.sha }}
+            GIT_COMMIT=${{ steps.release.outputs.commit }}
             SOURCE_URL=${{ github.server_url }}/${{ github.repository }}
           provenance: mode=max
           sbom: true
@@ -78,7 +109,7 @@ jobs:
 
       - name: Attest Build Provenance
         # GitHub artifact attestations are free for public repos and require a paid plan on private repos.
-        if: ${{ !github.event.repository.private }}
+        if: ${{ steps.release.outputs.skip != 'true' && !github.event.repository.private }}
         uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
         with:
           subject-name: ghcr.io/${{ github.repository }}
