@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # --- Stage 1: Build React 19 PWA frontend ---
-FROM --platform=$BUILDPLATFORM node:24-alpine AS frontend-build
+FROM --platform=$BUILDPLATFORM node:26-alpine AS frontend-build
 WORKDIR /src/frontend
 COPY frontend/package.json frontend/package-lock.json* ./
 RUN if [ -f package-lock.json ]; then npm ci; else npm install; fi
@@ -10,7 +10,7 @@ ARG VERSION=dev
 RUN APP_VERSION="$VERSION" npm run build
 
 # --- Stage 2: Build .NET 10 API (cross-compiled natively for $TARGETARCH) ---
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS backend-build
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0 AS backend-build
 ARG TARGETARCH
 WORKDIR /src/backend
 COPY backend/Wegmarkerl.sln ./
@@ -26,7 +26,7 @@ COPY backend/Wegmarkerl.API/ Wegmarkerl.API/
 RUN dotnet publish Wegmarkerl.API/Wegmarkerl.API.csproj -a "$TARGETARCH" -c Release -o /app/publish --no-restore
 
 # --- Stage 3: Unprivileged runtime ---
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 WORKDIR /app
 
 ARG VERSION=dev
