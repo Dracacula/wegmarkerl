@@ -19,7 +19,9 @@ coverage/
 .DS_Store
 .vscode/
 .idea/
-data/
+# Local runtime data (uploads, keys) when running outside Docker
+/data/
+backend/Wegmarkerl.API/data/
 uploads/
 
 # Local working files (plans, specs, scratch) and personal agent settings

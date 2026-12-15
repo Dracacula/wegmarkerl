@@ -15,6 +15,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-15
+
+### Fixed
+- The scratch map's country outlines (`frontend/public/data/countries.json`) were missing from the 0.1.0 and 0.1.1 images, so the Atlas could not load. A too broad `data/` ignore rule had dropped the file.
+
 ## [0.1.1] - 2026-12-15
 
 ### Security
