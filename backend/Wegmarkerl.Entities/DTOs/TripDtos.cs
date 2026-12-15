@@ -1,0 +1,323 @@
+using System.Text.Json.Serialization;
+using Wegmarkerl.Entities.Enums;
+using Wegmarkerl.Entities.Helpers;
+
+namespace Wegmarkerl.Entities.DTOs;
+
+public sealed record TripSummaryDto(
+    Guid Id,
+    string Title,
+    string? Description,
+    DateOnly? StartDate,
+    DateOnly? EndDate,
+    Guid? CoverAttachmentId,
+    TripRole Role,
+    int DayCount,
+    int StopCount,
+    DateTimeOffset UpdatedAt);
+
+public sealed record TripDetailDto(
+    Guid Id,
+    string Title,
+    string? Description,
+    DateOnly? StartDate,
+    DateOnly? EndDate,
+    Guid? CoverAttachmentId,
+    string? GeneralNotes,
+    TripRole Role,
+    int RowVersion,
+    IReadOnlyList<CategoryDto> Categories,
+    IReadOnlyList<TripDayDto> Days,
+    IReadOnlyList<AttachmentDto> Attachments,
+    IReadOnlyList<MemberDto> Members);
+
+public sealed record CreateTripRequest(
+    string Title,
+    string? Description,
+    DateOnly? StartDate,
+    DateOnly? EndDate,
+    bool CreateDefaultJourneys = false);
+
+public sealed record UpdateTripRequest(
+    string? Title = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] Optional<string?> Description = default,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] Optional<DateOnly?> StartDate = default,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] Optional<DateOnly?> EndDate = default,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] Optional<string?> GeneralNotes = default,
+    bool ShiftDays = false,
+    Guid? CoverAttachmentId = null,
+    bool ClearCoverAttachment = false);
+
+public sealed record TripDayDto(
+    Guid Id,
+    TripDayKind Kind,
+    DateOnly? Date,
+    string Title,
+    int SortOrder,
+    string? Notes,
+    IReadOnlyList<TripStopDto> Stops,
+    IReadOnlyList<TravelLegDto> Legs);
+
+public sealed record CreateDayRequest(
+    TripDayKind Kind,
+    DateOnly? Date,
+    string Title,
+    int? InsertAtIndex);
+
+public sealed record UpdateDayRequest(
+    TripDayKind? Kind = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] Optional<DateOnly?> Date = default,
+    string? Title = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] Optional<string?> Notes = default,
+    int? SortOrder = null);
+
+public sealed record CategoryDto(
+    Guid Id,
+    Guid? TripId,
+    string? TranslationKey,
+    string Name,
+    string Icon,
+    string ColorHex,
+    int SortOrder);
+
+public sealed record CreateCategoryRequest(
+    string Name,
+    string Icon,
+    string ColorHex);
+
+public sealed record TripStopDto(
+    Guid Id,
+    Guid TripDayId,
+    Guid? CategoryId,
+    int SortOrder,
+    string Title,
+    TimeOnly? StartTime,
+    TimeOnly? EndTime,
+    double? Latitude,
+    double? Longitude,
+    string? Address,
+    string? WebsiteUrl,
+    string? BookingRef,
+    string? MetadataJson,
+    string? Notes,
+    bool IsPrivateNotes,
+    int RowVersion,
+    IReadOnlyList<AttachmentDto> Attachments);
+
+public sealed record CreateStopRequest(
+    string Title,
+    Guid? CategoryId,
+    int? InsertAtIndex,
+    TimeOnly? StartTime,
+    TimeOnly? EndTime,
+    double? Latitude,
+    double? Longitude,
+    string? Address,
+    string? WebsiteUrl,
+    string? BookingRef,
+    string? MetadataJson,
+    string? Notes,
+    bool IsPrivateNotes = false);
+
+public sealed record UpdateStopRequest(
+    string? Title = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] Optional<Guid?> CategoryId = default,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] Optional<TimeOnly?> StartTime = default,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] Optional<TimeOnly?> EndTime = default,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] Optional<double?> Latitude = default,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] Optional<double?> Longitude = default,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] Optional<string?> Address = default,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] Optional<string?> WebsiteUrl = default,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] Optional<string?> BookingRef = default,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] Optional<string?> MetadataJson = default,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] Optional<string?> Notes = default,
+    bool? IsPrivateNotes = null,
+    int? RippleDeltaMinutes = null);
+
+public sealed record ReorderStopRequest(
+    Guid StopId,
+    Guid TargetDayId,
+    int TargetIndex);
+
+public sealed record StopMutationResponse(
+    TripStopDto Stop,
+    IReadOnlyList<TripStopDto>? UpdatedStops,
+    IReadOnlyList<TravelLegDto> RecalculatedLegs);
+
+public sealed record ReorderStopResponse(
+    IReadOnlyList<TripDayDto> AffectedDays);
+
+public sealed record DeleteStopResponse(
+    TripDayDto AffectedDay);
+
+public sealed record TravelLegDto(
+    Guid Id,
+    Guid TripDayId,
+    Guid FromStopId,
+    Guid ToStopId,
+    TravelMode Mode,
+    bool IsManualOverride,
+    int? DurationMinutes,
+    int? DistanceMeters,
+    string? RouteGeoJson,
+    string? Carrier,
+    string? LineOrFlightNumber,
+    TimeOnly? DepartureTime,
+    TimeOnly? ArrivalTime,
+    string? BookingRef,
+    string? Notes,
+    RouteCalculationStatus RoutingStatus = RouteCalculationStatus.None);
+
+public sealed record UpdateLegRequest(
+    TravelMode Mode,
+    bool IsManualOverride,
+    int? DurationMinutes,
+    int? DistanceMeters,
+    string? Carrier,
+    string? LineOrFlightNumber,
+    TimeOnly? DepartureTime,
+    TimeOnly? ArrivalTime,
+    string? BookingRef,
+    string? Notes);
+
+public sealed record AttachmentDto(
+    Guid Id,
+    AttachmentOwnerType OwnerType,
+    Guid OwnerId,
+    AttachmentKind Kind,
+    string Label,
+    string? FileName,
+    string? ContentType,
+    long SizeBytes,
+    string? ExternalUrl,
+    string? BookingCode,
+    DateTimeOffset CreatedAt);
+
+public sealed record MemberDto(
+    Guid UserId,
+    string Email,
+    string DisplayName,
+    TripRole Role);
+
+public sealed record AddMemberRequest(
+    string Email,
+    TripRole Role);
+
+/// <summary>
+/// Pending email invitation as seen by the trip Owner. The shape is identical whether or not
+/// an account exists for the email, so the endpoint does not reveal account existence.
+/// </summary>
+public sealed record TripEmailInvitationDto(
+    Guid Id,
+    string Email,
+    TripRole Role,
+    DateTimeOffset CreatedAt);
+
+/// <summary>Pending invitation as seen by the invited user.</summary>
+public sealed record MyTripInvitationDto(
+    Guid Id,
+    Guid TripId,
+    string TripTitle,
+    string InvitedByDisplayName,
+    TripRole Role,
+    DateTimeOffset CreatedAt);
+
+public sealed record UpdateMemberRequest(
+    TripRole Role);
+
+public sealed record CreateInviteRequest(
+    TripRole Role,
+    int? ExpiresInHours);
+
+public sealed record InviteResponseDto(
+    string Token,
+    string InviteUrl,
+    TripRole Role,
+    DateTimeOffset ExpiresAt,
+    Guid? Id = null,
+    DateTimeOffset? CreatedAt = null);
+
+public sealed record InvitePreviewDto(
+    Guid TripId,
+    string TripTitle,
+    TripRole Role,
+    DateTimeOffset ExpiresAt);
+
+public sealed record AcceptInviteResponseDto(
+    Guid TripId);
+
+public sealed record ShareLinkDto(
+    Guid Id,
+    Guid TripId,
+    string Token,
+    string Label,
+    ShareScopeType ScopeType,
+    IReadOnlyList<Guid> ScopedDayIds,
+    IReadOnlyList<Guid> ScopedStopIds,
+    bool IncludePrivateNotes,
+    bool IncludeTickets,
+    DateTimeOffset? ExpiresAt,
+    DateTimeOffset? RevokedAt,
+    DateTimeOffset CreatedAt,
+    string ShareUrl = "");
+
+public sealed record CreateShareLinkRequest(
+    string Label,
+    ShareScopeType ScopeType,
+    IReadOnlyList<Guid>? ScopedDayIds,
+    IReadOnlyList<Guid>? ScopedStopIds,
+    bool IncludePrivateNotes = false,
+    bool IncludeTickets = false,
+    DateTimeOffset? ExpiresAt = null);
+
+public sealed record SharedTripDto(
+    Guid TripId,
+    string Title,
+    string? Description,
+    DateOnly? StartDate,
+    DateOnly? EndDate,
+    Guid? CoverAttachmentId,
+    string? GeneralNotes,
+    ShareScopeType ScopeType,
+    bool IncludePrivateNotes,
+    bool IncludeTickets,
+    IReadOnlyList<CategoryDto> Categories,
+    IReadOnlyList<TripDayDto> Days,
+    IReadOnlyList<AttachmentDto> Attachments,
+    string Label = "");
+
+public sealed record WeatherSlotDto(
+    int Hour,
+    double TemperatureC,
+    double? FeelsLikeC,
+    WeatherCondition Condition,
+    int? PrecipitationProbability,
+    double? WindSpeedKmh);
+
+public sealed record DayWeatherSummaryDto(
+    WeatherCondition Condition,
+    double TempMinC,
+    double TempMaxC,
+    int? PrecipitationProbability,
+    double? WindSpeedKmh,
+    string? LocationLabel,
+    IReadOnlyList<WeatherSlotDto> Slots);
+
+public sealed record StopWeatherDto(
+    bool IsHourly,
+    int? MatchedHour,
+    double TemperatureC,
+    double TempMinC,
+    double TempMaxC,
+    double? FeelsLikeC,
+    WeatherCondition Condition,
+    int? PrecipitationProbability,
+    double? WindSpeedKmh);
+
+public sealed record DayWeatherDto(
+    bool Available,
+    string Provider,
+    DateOnly? Date,
+    DateTimeOffset FetchedAt,
+    DayWeatherSummaryDto? DaySummary,
+    IReadOnlyDictionary<Guid, StopWeatherDto> Stops);

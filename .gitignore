@@ -1,0 +1,23 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+*.db
+*.db-shm
+*.db-wal
+
+# Node / Frontend
+node_modules/
+dist/
+coverage/
+.vite/
+
+# Local / Env / IDE
+.env
+.env.local
+.DS_Store
+.vscode/
+.idea/
+data/
+uploads/

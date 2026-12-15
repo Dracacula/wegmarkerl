@@ -1,0 +1,158 @@
+# Wegmarkerl REST API Contract (v1)
+
+All routes are prefixed with `/api`. JSON uses `camelCase` and strict numbers (`JsonNumberHandling.Strict`).
+Auth uses HTTP-only session cookie (`wegmarkerl_session`) + `X-CSRF-Token` header on mutating requests (returned in `/api/auth/me` & `/api/auth/csrf`).
+
+## Auth & Users (`/api/auth`)
+- `GET /api/auth/status` → `{ hasUsers: boolean, allowLocalRegistration: boolean, oidcEnabled: boolean, oidcDisplayName: string }`
+- `GET /api/auth/me` → `200 { id, email, displayName, role: "Admin"|"User", locale: "en"|"de", csrfToken, atlasWaiting }` or `401`
+- `POST /api/auth/register` `{ email, displayName, password, inviteToken?, setupToken? }` → `201` (sets session cookie; first user becomes `Admin` and must send the setup token from the server log or `Wegmarkerl:SetupToken`, else `403`)
+- `POST /api/auth/login` `{ email, password }` → `200` (sets session cookie)
+- `POST /api/auth/logout` → `204`
+- `PATCH /api/auth/me` `{ displayName?, locale? }` → `200`
+- `POST /api/auth/reset-password` `{ token, newPassword }` → `204`
+- `GET /api/auth/oidc/login?returnUrl=...` → `302` redirect to OIDC IdP (Authorization Code + PKCE)
+- `GET /api/auth/oidc/callback` → exchanges code, links/provisions user, sets cookie, redirects to `/`
+
+## Admin Settings & Users (`/api/admin`) - requires `Admin` role
+- `GET /api/admin/settings` → `{ allowLocalRegistration, allowOidcAutoProvision, oidcEnabled, oidcDisplayName, oidcIssuerUrl, oidcClientId, oidcClientSecretConfigured, oidcScopes, oidcAdminGroupClaim, oidcAdminGroupValue, osmTileUrl, osmTileAttribution, tileMaxZoom (1–22, default 19; used for custom tile URLs), mapProvider: "osm"|"google", googleMapType: "roadmap"|"satellite"|"hybrid"|"terrain", googleApiKeyConfigured, routingProvider: "osrm"|"openrouteservice"|"valhalla"|"google", routingBaseUrl, routingApiKeyConfigured, geocodingProvider: "photon"|"nominatim"|"google", geocodingBaseUrl, maxUploadMb, defaultUnits: "km"|"mi" }`
+- `PUT /api/admin/settings` → same fields (`oidcClientSecret?`, `routingApiKey?`, `googleApiKey?` only updated if non-empty) → `200`
+  - `400` when `mapProvider: "google"` and no Google key is supplied or stored, or when `routingProvider`/`geocodingProvider` is `"google"` while `mapProvider` is not (Google Maps Platform terms), or when `tileMaxZoom` is outside 1–22
+  - When a new `googleApiKey` is supplied or `mapProvider` switches to `"google"`, the key is first tested against Map Tiles, Routes and Places (one cheap request each). If Google refuses it, nothing is saved and the response is `400` problem JSON with extra fields `{ code: "invalidKey"|"serviceDisabled"|"rejected"|"unreachable", field: "googleApiKey", api: "Map Tiles API"|"Routes API"|"Places API (New)"|null }`. Google server errors (5xx) count as `unreachable`. A used-up quota (429) is not a key problem: if nothing else fails, the save goes through and the `200` response carries `googleKeyWarning: "quota"` (absent/null otherwise and on `GET`)
+- `GET /api/admin/users` → `[{ id, email, displayName, role, isActive, createdAt }]`
+- `PATCH /api/admin/users/{userId}` `{ role?, isActive? }` → `200`
+- `POST /api/admin/users/{userId}/reset-link` → `{ resetUrl, expiresAt }`
+- `GET /api/admin/backup` → `application/zip` disaster-recovery archive
+
+## Public Client Config (`/api/config`)
+- `GET /api/config` → `{ osmTileUrl, osmTileAttribution, tileMaxZoom, mapProvider, googleMapType, defaultUnits, maxUploadMb, weatherEnabled, defaultTemperatureUnit }` (safe public subset for MapLibre & upload UI; never contains API keys)
+
+## Google Map Tiles Proxy (`/api/map`)
+Only active when `mapProvider` is `"google"` (else `404`). Requires a signed-in session **or** `share=<token>` of an active share link (else `401`). The Google key never leaves the server.
+- `GET /api/map/tiles/{z}/{x}/{y}?lang=de|en&share=...` → tile image (`0 ≤ z ≤ 22`, `0 ≤ x,y < 2^z`, else `400`; `502` if Google refuses); rate limit `tiles` (1200/min/IP)
+- `GET /api/map/viewport?zoom&north&south&east&west&lang&share` → `{ copyright, maxZoom, maxZoomRects: [{ maxZoom, north, south, east, west }] }` (Google attribution for the visible area; the deepest zoom Google has imagery for at its centre; and Google's areas with their deepest zoom, which the map applies on every movement so zooming stops at the limit). `zoom` and all `maxZoom` values are Google tile zoom (256px tiles), one level above MapLibre's map zoom
+
+## Trips (`/api/trips`)
+- `GET /api/trips` → `[{ id, title, description, startDate, endDate, coverAttachmentId, role, dayCount, stopCount, updatedAt }]`
+- `POST /api/trips` `{ title, description?, startDate?, endDate?, createDefaultJourneys?: boolean }` → `201 TripDetailDto`
+- `GET /api/trips/{tripId}` → `TripDetailDto`:
+  ```json
+  {
+    "id": "uuid", "title": "...", "description": "...", "startDate": "2026-05-13", "endDate": "2026-05-17",
+    "coverAttachmentId": null, "generalNotes": "...", "role": "Owner", "rowVersion": 1,
+    "categories": [{ "id": "uuid", "tripId": null, "translationKey": "cat.hotel", "name": "Accommodation", "icon": "bed", "colorHex": "#1B5E4B", "sortOrder": 1 }],
+    "days": [{
+      "id": "uuid", "kind": "Outbound|Day|Transit|Return", "date": "2026-05-13", "title": "...", "sortOrder": 0, "notes": "...",
+      "stops": [{
+        "id": "uuid", "tripDayId": "uuid", "categoryId": "uuid", "sortOrder": 0, "title": "...",
+        "startTime": "09:00", "endTime": "11:00", "latitude": 48.2082, "longitude": 16.3738,
+        "address": "...", "websiteUrl": "...", "bookingRef": "...", "metadataJson": null,
+        "notes": "...", "isPrivateNotes": false, "rowVersion": 1,
+        "attachments": [{ "id": "uuid", "ownerType": "Stop", "ownerId": "uuid", "kind": "Image|TicketPdf|TicketImage|Link", "label": "...", "fileName": "...", "contentType": "...", "sizeBytes": 1234, "externalUrl": null, "bookingCode": null, "createdAt": "..." }]
+      }],
+      "legs": [{
+        "id": "uuid", "tripDayId": "uuid", "fromStopId": "uuid", "toStopId": "uuid",
+        "mode": "Walk|Bike|Car|Transit|Train|Flight|Custom", "isManualOverride": false,
+        "durationMinutes": 14, "distanceMeters": 1100, "routeGeoJson": "{...}",
+        "carrier": null, "lineOrFlightNumber": null, "departureTime": null, "arrivalTime": null, "bookingRef": null, "notes": null
+      }]
+    }],
+    "attachments": [],
+    "members": [{ "userId": "uuid", "email": "...", "displayName": "...", "role": "Owner|Editor|Viewer" }]
+  }
+  ```
+- `PATCH /api/trips/{tripId}` `{ title?, description?, startDate?, endDate?, generalNotes?, shiftDays?: boolean }` → `200 TripDetailDto`
+- `DELETE /api/trips/{tripId}` → `204`
+- `GET /api/trips/{tripId}/export` → `application/zip`
+- `POST /api/trips/import` (`multipart/form-data` `file`) → `201 TripDetailDto`
+
+## Days (`/api/trips/{tripId}/days`)
+- `POST /api/trips/{tripId}/days` `{ kind: "Outbound"|"Day"|"Transit"|"Return", date?, title, insertAtIndex? }` → `201 TripDayDto`
+- `PATCH /api/trips/{tripId}/days/{dayId}` `{ kind?, date?, title?, notes?, sortOrder? }` → `200 TripDayDto`
+- `DELETE /api/trips/{tripId}/days/{dayId}` → `204`
+
+## Categories (`/api/trips/{tripId}/categories`)
+- `POST /api/trips/{tripId}/categories` `{ name, icon, colorHex }` → `201 CategoryDto`
+- `DELETE /api/trips/{tripId}/categories/{categoryId}` → `204`
+
+## Stops & Drag-and-Drop (`/api/trips/{tripId}/stops`)
+- `POST /api/trips/{tripId}/days/{dayId}/stops` `{ title, categoryId?, insertAtIndex?, startTime?, endTime?, latitude?, longitude?, address?, websiteUrl?, bookingRef?, metadataJson?, notes?, isPrivateNotes? }` → `201 { stop, recalculatedLegs }`
+- `PATCH /api/trips/{tripId}/stops/{stopId}` `{ title?, categoryId?, startTime?, endTime?, latitude?, longitude?, address?, websiteUrl?, bookingRef?, metadataJson?, notes?, isPrivateNotes?, rippleDeltaMinutes?: number }` → `200 { stop, updatedStops?, recalculatedLegs }`
+- `POST /api/trips/{tripId}/stops/reorder` `{ stopId, targetDayId, targetIndex }` → `200 { affectedDays: TripDayDto[] }`
+- `DELETE /api/trips/{tripId}/stops/{stopId}` → `200 { affectedDay: TripDayDto }`
+
+## Travel Legs (`/api/trips/{tripId}/legs`)
+- `PUT /api/trips/{tripId}/legs/{legId}` `{ mode, isManualOverride, durationMinutes?, distanceMeters?, carrier?, lineOrFlightNumber?, departureTime?, arrivalTime?, bookingRef?, notes? }` → `200 TravelLegDto` (when `isManualOverride: false`, recalculates via the configured routing provider; `Transit`/`Train` are routed only by the `google` provider)
+- `POST /api/trips/{tripId}/days/{dayId}/recalculate-legs[?onlyProvider=google]` → `200 TravelLegDto[]`
+  - `onlyProvider=google` recalculates only legs Google routed (any other value → `400`). The app calls it when an editor opens a day on a non-Google map.
+  - `routeGeoJson` is a GeoJSON LineString, or for Google routes a Feature `{"type":"Feature","properties":{"provider":"google"},"geometry":<LineString>}`. Google lines are never drawn on a non-Google map. When the current router can't route a Google leg's mode (train, transit), only its line is removed; time and distance stay.
+
+## Geocoding (`/api/geocoding`)
+- `GET /api/geocoding/search?q=...&lang=de|en` → `[{ displayName, name, latitude, longitude, address }]`
+
+## Attachments (`/api/trips/{tripId}/attachments`)
+- `POST /api/trips/{tripId}/attachments` (`multipart/form-data`: `ownerType`, `ownerId`, `kind`, `label`, `bookingCode?`, `file?`, `externalUrl?`) → `201 AttachmentDto`
+  - JPEG (APP1 EXIF/XMP, APP13, COM), PNG (eXIf, tEXt, zTXt, iTXt) and WebP (`EXIF`/`XMP ` RIFF chunks; VP8X flags and RIFF size are fixed up) metadata is stripped before storage. The same stripping applies to image attachments restored via `POST /api/trips/import`.
+- `GET /api/attachments/{attachmentId}` → streams file (checks user session membership)
+- `DELETE /api/trips/{tripId}/attachments/{attachmentId}` → `204`
+
+## Collaborators & Invites (`/api/trips/{tripId}/members`)
+- `POST /api/trips/{tripId}/members` `{ email, role: "Editor"|"Viewer" }` → `200 TripEmailInvitationDto { id, email, role, createdAt }` (Owner only). Creates a **pending invitation** keyed by the normalized email; it never adds the person directly and grants no access. The response is identical whether or not an account exists for that email (no display name, no existence hint). Re-inviting the same email updates the pending role. `400` for `Owner` role or an invalid email, `409` if a member with that email already exists, at most 100 pending invitations per trip.
+- `GET /api/trips/{tripId}/members/invitations` → `200 TripEmailInvitationDto[]` (Owner only)
+- `DELETE /api/trips/{tripId}/members/invitations/{invitationId}` → `204` (Owner only; `404` if not on this trip)
+- `PATCH /api/trips/{tripId}/members/{userId}` `{ role: "Owner"|"Editor"|"Viewer" }` → `200`
+- `DELETE /api/trips/{tripId}/members/{userId}` → `204`
+- `POST /api/trips/{tripId}/invites` `{ role: "Editor"|"Viewer", expiresInHours?: number }` → `201 { token, inviteUrl, role, expiresAt }`
+- `POST /api/invites/{token}/accept` → `200 { tripId }`
+
+### Invitations addressed to the current user (`/api/invitations`)
+Matched case-insensitively against the signed-in account's email, including accounts registered after the invitation was created. Invitations for other emails behave as missing (`404`). Deleting a trip removes its pending invitations.
+- `GET /api/invitations` → `200 [{ id, tripId, tripTitle, invitedByDisplayName, role, createdAt }]`
+- `POST /api/invitations/{invitationId}/accept` → `200 { tripId }` (becomes a `TripMember` with the invited role; the invitation is deleted)
+- `POST /api/invitations/{invitationId}/decline` → `204` (the invitation is deleted)
+
+## Public Share Links (`/api/trips/{tripId}/shares` & `/api/shares/{token}`)
+- `GET /api/trips/{tripId}/shares` → `ShareLinkDto[]`
+- `POST /api/trips/{tripId}/shares` `{ label, scopeType: "FullTrip"|"Days"|"Stops", scopedDayIds[], scopedStopIds[], includePrivateNotes, includeTickets, expiresAt? }` → `201 ShareLinkDto`
+- `DELETE /api/trips/{tripId}/shares/{shareId}` → `204`
+- `GET /api/shares/{token}` → `200 SharedTripDto` (server-side filtered to scope; strips private notes & tickets unless enabled)
+- `GET /api/shares/{token}/attachments/{attachmentId}` → streams file ONLY if attachment belongs to an entity inside the share token's scope and passes ticket/privacy rules
+
+## Packing List (`/api/trips/{tripId}/packing` & `/api/packing/lists`)
+Private per trip member; every member including `Viewer` may read and edit their own list. Excluded from `TripDetailDto`, share links, and trip ZIP exports. Creates use client-generated GUIDs (`PUT`) so writes are repeatable.
+- `GET /api/trips/{tripId}/packing` → `200 PackingListDto` `{ id, bags: PackingBagDto[], categories: PackingCategoryDto[], packedCount, totalCount }` (creates the list with one default bag `"Suitcase"`, or `"Koffer"` for German `Accept-Language`, on first access)
+- `PUT /api/trips/{tripId}/packing/categories/{categoryId}` `{ name }` → `200 PackingCategoryDto` (renames existing id; for unknown id, returns existing category on normalised-name match or creates at the end; `409` on rename conflict; max 40 categories)
+- `POST /api/trips/{tripId}/packing/categories/{categoryId}/pack` `{ bagId }` → `200 PackingCategoryDto` (packs only unpacked items into `bagId`, or unpacks all items when `bagId` is `null`)
+- `DELETE /api/trips/{tripId}/packing/categories/{categoryId}` → `204` (records dismissals for deleted items; idempotent)
+- `POST /api/trips/{tripId}/packing/categories/{categoryId}/share` → `200 PackingShareToggleResponse` `{ list: PackingListDto, group: GroupPackingCardDto }` (atomically converts a personal category into a named shared category on the trip, merging into a matching normalized name if one exists; packed items stay claimed and packed by the caller, unpacked items arrive unclaimed; removes the personal category without writing dismissals; `404` if missing)
+- `PUT /api/trips/{tripId}/packing/items/{itemId}` `{ categoryId, name, insertAtIndex?, bagId? }` → `200 PackingItemDto` (idempotent repeat for known id; clears matching dismissal; max 400 items)
+- `PATCH /api/trips/{tripId}/packing/items/{itemId}` `{ name?, bagId? }` → `200 PackingItemDto` (`bagId` distinguishes omitted vs explicit `null`)
+- `DELETE /api/trips/{tripId}/packing/items/{itemId}` → `204` (records dismissal; idempotent)
+- `PUT /api/trips/{tripId}/packing/bags/{bagId}` `{ name }` → `200 PackingBagDto` (creates or renames; max 8 bags)
+- `DELETE /api/trips/{tripId}/packing/bags/{bagId}` → `204` (unpacks items in that bag; `400` if removing the last bag)
+- `GET /api/trips/{tripId}/packing/sources` → `200 PackingSourcesDto` `{ savedLists: PackingSourceDto[], trips: PackingSourceDto[] }`
+- `POST /api/trips/{tripId}/packing/fill/preview` `{ savedListIds[], sourceTripIds[] }` (1 to 10 total) → `200 FillCategoryDto[]` (merged candidates with `state: "New"|"OnList"|"Dismissed"` and `sourceCount`)
+- `POST /api/trips/{tripId}/packing/import` `{ categories: [{ id, name, insertAtIndex?, items: [{ id, name, bagId? }] }] }` → `200 ImportPackingResponse` `{ list, addedItemIds, createdCategoryIds }` (skips items already on the list; rejects atomically with `400` if over limits)
+- `POST /api/trips/{tripId}/packing/import/undo` `{ itemIds[], categoryIds[] }` → `200 PackingListDto` (removes only listed items and now-empty categories without writing dismissals)
+- `POST /api/trips/{tripId}/packing/save-as` `{ name, replaceSavedListId? }` → `200 SavedListDto` `{ id, name, categoryCount, itemCount }` (drops bags and packed ticks; `409` on duplicate name unless replacing; max 30 saved lists)
+- `GET /api/packing/lists` → `200 SavedListDto[]`
+- `PATCH /api/packing/lists/{listId}` `{ name }` → `200 SavedListDto`
+- `DELETE /api/packing/lists/{listId}` → `204`
+
+### Group Packing Card (`/api/trips/{tripId}/packing/group`)
+Shared per trip; organized into named shared categories (`GroupPackingCategory`). Every trip member including `Viewer` may read, add shared categories and items, claim, or hand back items. Only the bringer can pack/unpack into one of their own bags on this trip, and `bagId` is only returned to the bringer (`null` for other members, who still see `isPacked`). Renaming, deleting or unsharing a shared category is allowed for its creator, `Editor`, or `Owner`; renaming or deleting an item is allowed for its creator, bringer, `Editor`, or `Owner` (`403` otherwise; re-sending the unchanged name is a no-op). `canDelete` in the DTOs reflects this rule and also gates renaming in the UI. Leaving a trip, being removed, or user deletion frees items brought by that user (unclaimed and unpacked) and nulls `CreatedByUserId` on user deletion. Excluded from `TripDetailDto`, share links, trip ZIP exports, and admin backups.
+- `GET /api/trips/{tripId}/packing/group` → `200 GroupPackingCardDto` `{ categories: [{ id, name, sortOrder, unclaimedCount, canDelete, items: [{ id, categoryId, name, broughtByUserId, broughtByDisplayName, isBroughtByMe, isPacked, bagId, sortOrder, canDelete }] }], unclaimedCount, memberCount }`
+- `PUT /api/trips/{tripId}/packing/group/categories/{categoryId}` `{ name }` → `200 GroupPackingCategoryDto` (renames existing id on this trip with `409` on normalized-name conflict; `404` if id belongs to another trip; for unknown id, returns existing category on normalized-name match or creates at the end; max 40 shared categories per trip)
+- `DELETE /api/trips/{tripId}/packing/group/categories/{categoryId}` → `204` (idempotent; cascades category items; `403` unless creator, `Editor`, or `Owner`)
+- `POST /api/trips/{tripId}/packing/group/categories/{categoryId}/unshare` → `200 PackingShareToggleResponse` `{ list: PackingListDto, group: GroupPackingCardDto }` (atomically moves a shared category into the caller's personal list, creating the default bag if needed, preserving the caller's packed bags, and clearing matching dismissals; `403` unless creator, `Editor`, or `Owner`; `409` if another member is bringing any item in the category; `404` if missing)
+- `PUT /api/trips/{tripId}/packing/group/items/{itemId}` `{ categoryId, name, insertAtIndex? }` → `200 GroupPackingItemDto` (`400` if `categoryId` or `itemId` is empty; `404` if category is not on this trip or `itemId` belongs to another trip; idempotent repeat for known id on this trip; max 400 shared items per trip)
+- `PATCH /api/trips/{tripId}/packing/group/items/{itemId}` `{ name?, broughtByMe?, bagId? }` → `200 GroupPackingItemDto` (`broughtByMe: true` returns `409` if already claimed by another member; `broughtByMe: false` returns `403` if claimed by another member and clears `bagId` when handing back; `bagId` distinguishes omitted vs explicit `null`, returns `403` if caller is not the bringer and `404` if bag does not belong to caller's list on this trip)
+- `DELETE /api/trips/{tripId}/packing/group/items/{itemId}` → `204` (idempotent; `403` unless creator, bringer, `Editor`, or `Owner`)
+
+## Scratch Map Atlas (`/api/atlas`)
+Private per signed-in user; every trip member including `Viewer` gets their own scratch state and personal journal notes computed from dated trips they belong to. Server computes `TripStop.CountryCode` offline from bundled Natural Earth 1:10m outlines whenever stop coordinates are written or imported; neither country codes, scratch state, nor journal notes appear in trip DTOs, share links, or trip ZIP exports.
+- `GET /api/atlas` → `200 AtlasResponseDto` `{ countries: [{ code, state: "Scratched"|"UnderFoil"|"Planned", firstVisit: { tripId, tripTitle, startDate, endDate } | null, availableOn: string | null, strokes: string | null }], scratchedCount, underFoilCount, plannedCount, routes: [{ tripId, stops: [{ latitude, longitude, countryCode }] }] }` (trips without dates are ignored; a trip is over when server today is after `endDate ?? startDate`; `routes` includes only over trips with at least one stop having coordinates and a country code, ordered chronologically by trip and by itinerary `(day.sortOrder, stop.sortOrder)` within each trip)
+- `PUT /api/atlas/countries/{code}/scratch` `{ strokes }` → `204` (normalizes `code` to uppercase; `400` if unknown code, missing `strokes`, or >32,768 UTF-8 bytes; `404` if not currently `UnderFoil` for the caller)
+- `POST /api/atlas/countries/{code}/reveal` → `204` (`400` if unknown code; `404` if not earned; sets `ScratchedAt` and clears `Strokes` when `UnderFoil`; idempotent `204` when already `Scratched` without overwriting `ScratchedAt`)
+- `GET /api/atlas/journal` → `200 JournalResponseDto` `{ trips: [{ tripId, title, startDate, endDate, countries: [{ code, state: "Scratched"|"UnderFoil", isFirstVisit }], stops: [{ title, countryCode, latitude, longitude }], note, imageAttachmentIds: string[], images: [{ id, label }], canUploadPhotos }], scratchedCount, underFoilCount }` (only over trips the caller belongs to with at least one stop having a country code, ordered oldest first; stops in itinerary order; `countries` in first-appearance itinerary order; `images` and `imageAttachmentIds` include all `AttachmentKind.Image` attachments of the trip across any owner type ordered newest first and exclude `TicketImage`, `TicketPdf`, and `Link`; `canUploadPhotos` is `true` for `Owner` and `Editor`, `false` for `Viewer`)
+- `PUT /api/trips/{tripId}/journal-note` `{ text }` → `204` (request size limit 16 KB; any trip member including `Viewer` may save their own note up to 2,000 characters; `400` if over 2,000 characters; `403` for non-members, `404` for missing trips; empty/null `text` deletes the caller's note row)

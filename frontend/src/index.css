@@ -1,0 +1,140 @@
+@import "tailwindcss";
+@import "maplibre-gl/dist/maplibre-gl.css";
+@import "./theme/tokens.css";
+
+@custom-variant coarse (@media (pointer: coarse));
+@custom-variant fine (@media (pointer: fine));
+
+/*
+ * shadcn/ui semantic variables mapped onto Alpine Atlas tokens (src/theme/tokens.css),
+ * so components added via `npx shadcn@latest add ...` inherit the Atlas palette.
+ * Declared on both selectors so they re-resolve wherever the dark theme is applied.
+ */
+:root,
+[data-theme='dark'] {
+  --background: var(--canvas);
+  --foreground: var(--ink-primary);
+  --card: var(--surface);
+  --card-foreground: var(--ink-primary);
+  --popover: var(--surface-elevated);
+  --popover-foreground: var(--ink-primary);
+  --primary: var(--route-primary);
+  --primary-foreground: var(--ink-inverse);
+  --secondary: var(--surface-inset);
+  --secondary-foreground: var(--ink-primary);
+  --muted: var(--surface-inset);
+  --muted-foreground: var(--ink-muted);
+  --accent: var(--surface-hover);
+  --accent-foreground: var(--ink-primary);
+  --destructive: var(--danger);
+  --destructive-foreground: var(--ink-inverse);
+  --border: var(--border-subtle);
+  --input: var(--border-input);
+  --ring: var(--route-primary);
+  --radius: var(--radius-control);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-surface-inset: var(--surface-inset);
+  --color-surface-hover: var(--surface-hover);
+  --color-ink: var(--ink-primary);
+  --color-ink-secondary: var(--ink-secondary);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-faint: var(--ink-faint);
+  --color-ink-inverse: var(--ink-inverse);
+  --color-route: var(--route-primary);
+  --color-route-hover: var(--route-primary-hover);
+  --color-route-soft: var(--route-primary-soft);
+  --color-route-ink: var(--route-ink);
+  --color-walk: var(--walk-accent);
+  --color-walk-ink: var(--walk-ink);
+  --color-walk-soft: var(--walk-accent-soft);
+  --color-danger: var(--danger);
+  --color-danger-hover: var(--danger-hover);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-ink: var(--danger-ink);
+  --color-warning-ink: var(--warning-ink);
+  --color-segment-active: var(--segment-active);
+  --color-control-track-off: var(--control-track-off);
+  --color-border-subtle: var(--border-subtle);
+  --color-border-strong: var(--border-strong);
+  --color-border-input: var(--border-input);
+  --radius-inner: var(--radius-inner);
+  --radius-control: var(--radius-control);
+  --radius-card: var(--radius-card);
+  --radius-drawer: var(--radius-drawer);
+  --radius-pill: var(--radius-pill);
+  --font-sans: var(--font-sans);
+  --font-numeric: var(--font-numeric);
+}
+
+@utility atlas-contour {
+  background-image: var(--contour-pattern);
+  background-size: 320px 320px;
+}
+
+@utility atlas-dialog-anim {
+  &[data-state='open'] {
+    animation: atlas-dialog-in var(--dur-dialog) var(--ease-out);
+  }
+  &[data-state='closed'] {
+    animation: atlas-dialog-out var(--dur-exit) var(--ease-out);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &[data-state='open'] {
+      animation: atlas-fade-in var(--dur-pop) var(--ease-out);
+    }
+    &[data-state='closed'] {
+      animation: atlas-fade-out var(--dur-exit) var(--ease-out);
+    }
+  }
+}
+
+/* Ensure MapLibre attribution stays crisp and legible */
+.maplibregl-ctrl-attrib {
+  font-size: 11px;
+  background-color: color-mix(in srgb, var(--surface) 88%, transparent) !important;
+  color: var(--ink-muted) !important;
+}
+
+.maplibregl-ctrl-attrib a {
+  color: var(--ink-secondary) !important;
+}
+
+.atlas-scroll {
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+.atlas-scroll-hidden {
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.atlas-scroll-hidden::-webkit-scrollbar {
+  display: none;
+}

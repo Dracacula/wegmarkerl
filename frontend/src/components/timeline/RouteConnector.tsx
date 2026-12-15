@@ -1,0 +1,399 @@
+import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Loader2, Plus, RefreshCw } from 'lucide-react';
+import type {
+  DistanceUnit,
+  TravelLegDto,
+  TravelMode,
+  UpdateLegRequest,
+} from '@/lib/types';
+import {
+  formatDistance,
+  formatDuration,
+  TRAVEL_MODE_ICON,
+} from '@/lib/categories';
+import { useBreakpoint } from '@/lib/useBreakpoint';
+import {
+  Button,
+  Dialog,
+  FieldLabel,
+  Input,
+  Popover,
+  Switch,
+} from '@/components/ui';
+
+export interface RouteConnectorProps {
+  leg?: TravelLegDto;
+  unit?: DistanceUnit;
+  readOnly?: boolean;
+  highlighted?: boolean;
+  onHighlight?: (legId: string | null) => void;
+  onUpdateLeg?: (legId: string, body: UpdateLegRequest) => Promise<void>;
+  onInsertStopBetween?: () => void;
+}
+
+const MODES: TravelMode[] = [
+  'Walk',
+  'Bike',
+  'Car',
+  'Transit',
+  'Train',
+  'Flight',
+  'Custom',
+];
+
+function metersToUnitInput(meters: number | null | undefined, unit: DistanceUnit): string {
+  if (meters == null || Number.isNaN(meters)) return '';
+  const val = unit === 'mi' ? meters / 1609.344 : meters / 1000;
+  return Number(val.toFixed(2)).toString();
+}
+
+function unitInputToMeters(raw: string, unit: DistanceUnit): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const num = Number(trimmed);
+  if (Number.isNaN(num) || num < 0) return null;
+  return Math.round(unit === 'mi' ? num * 1609.344 : num * 1000);
+}
+
+export function RouteConnector({
+  leg,
+  unit = 'km',
+  readOnly = false,
+  highlighted = false,
+  onHighlight,
+  onUpdateLeg,
+  onInsertStopBetween,
+}: RouteConnectorProps) {
+  const { t } = useTranslation();
+  const breakpoint = useBreakpoint();
+  const isPhone = breakpoint === 'phone';
+  const [open, setOpen] = useState(false);
+
+  const [mode, setMode] = useState<TravelMode>(leg?.mode ?? 'Walk');
+  const [isManual, setIsManual] = useState(leg?.isManualOverride ?? false);
+  const [durationMinutes, setDurationMinutes] = useState(
+    leg?.durationMinutes != null ? String(leg.durationMinutes) : ''
+  );
+  const [distanceInput, setDistanceInput] = useState(
+    metersToUnitInput(leg?.distanceMeters, unit)
+  );
+  const [carrier, setCarrier] = useState(leg?.carrier ?? '');
+  const [lineOrFlightNumber, setLineOrFlightNumber] = useState(
+    leg?.lineOrFlightNumber ?? ''
+  );
+  const [bookingRef, setBookingRef] = useState(leg?.bookingRef ?? '');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!leg) return;
+    setMode(leg.mode);
+    setIsManual(leg.isManualOverride);
+    setDurationMinutes(leg.durationMinutes != null ? String(leg.durationMinutes) : '');
+    setDistanceInput(metersToUnitInput(leg.distanceMeters, unit));
+    setCarrier(leg.carrier ?? '');
+    setLineOrFlightNumber(leg.lineOrFlightNumber ?? '');
+    setBookingRef(leg.bookingRef ?? '');
+  }, [leg, unit]);
+
+  const Icon = TRAVEL_MODE_ICON[leg?.mode ?? 'Walk'];
+  const isWalk = (leg?.mode ?? 'Walk') === 'Walk';
+  const isPending = leg?.routingStatus === 'Pending';
+
+  const durationStr = formatDuration(leg?.durationMinutes);
+  const distStr = formatDistance(leg?.distanceMeters, unit);
+  const lineSummary = [leg?.carrier, leg?.lineOrFlightNumber].filter(Boolean).join(' ');
+
+  const modeLabel = (m: TravelMode) => t(`legs.${m.toLowerCase()}`);
+
+  const handleOpenChange = (next: boolean) => {
+    setOpen(next);
+    if (leg) {
+      onHighlight?.(next ? leg.id : null);
+    }
+  };
+
+  const handleSave = async (forceAuto = false) => {
+    if (!leg || !onUpdateLeg) return;
+    setSaving(true);
+    try {
+      const manual = forceAuto ? false : isManual;
+      await onUpdateLeg(leg.id, {
+        mode,
+        isManualOverride: manual,
+        durationMinutes:
+          manual && durationMinutes.trim() ? Number(durationMinutes) : undefined,
+        distanceMeters: manual ? unitInputToMeters(distanceInput, unit) : undefined,
+        carrier: carrier.trim() || null,
+        lineOrFlightNumber: lineOrFlightNumber.trim() || null,
+        bookingRef: bookingRef.trim() || null,
+      });
+      handleOpenChange(false);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const pillButton = leg ? (
+    <button
+      type="button"
+      onClick={() => {
+        onHighlight?.(leg.id);
+        if (isPhone) handleOpenChange(true);
+      }}
+      className="min-h-[44px] py-2 inline-flex items-center cursor-pointer group/pill focus-visible:outline-none"
+    >
+      <span
+        data-routing-status={leg.routingStatus ?? 'None'}
+        title={isPending ? t('legs.calculating') : undefined}
+        className={`h-7 px-2.5 rounded-[var(--radius-pill)] inline-flex items-center gap-1.5 text-xs font-semibold font-numeric transition-colors group-focus-visible/pill:outline group-focus-visible/pill:outline-2 group-focus-visible/pill:outline-[var(--route-primary)] group-focus-visible/pill:outline-offset-2 ${
+          isWalk
+            ? 'bg-[var(--walk-accent-soft)] text-[var(--walk-ink)]'
+            : 'bg-[var(--route-primary-soft)] text-[var(--route-ink)]'
+        } ${highlighted ? 'ring-2 ring-[var(--route-primary)]/40' : ''} ${
+          isPending ? 'opacity-85' : ''
+        }`}
+      >
+        <Icon className="h-3.5 w-3.5 shrink-0" />
+        {durationStr ? <span>{durationStr}</span> : <span>{modeLabel(leg.mode)}</span>}
+        {lineSummary ? (
+          <>
+            <span aria-hidden="true" className="opacity-50">
+              ·
+            </span>
+            <span className="font-sans truncate max-w-[140px]">{lineSummary}</span>
+          </>
+        ) : distStr ? (
+          <>
+            <span aria-hidden="true" className="opacity-50">
+              ·
+            </span>
+            <span>{distStr}</span>
+          </>
+        ) : null}
+        {isPending && (
+          <Loader2
+            className="h-3 w-3 shrink-0 animate-spin opacity-75"
+            aria-label={t('legs.calculating')}
+          />
+        )}
+      </span>
+    </button>
+  ) : null;
+
+  const editorBody = leg ? (
+    <div className="space-y-3.5">
+      {!isPhone && (
+        <div className="text-xs font-semibold text-[var(--ink-primary)]">
+          {t('legs.routeOptions')}
+        </div>
+      )}
+
+      <div className="grid grid-cols-4 gap-1.5" role="group" aria-label={t('legs.mode')}>
+        {MODES.map((m) => {
+          const MIcon = TRAVEL_MODE_ICON[m];
+          const active = mode === m;
+          return (
+            <button
+              key={m}
+              type="button"
+              disabled={readOnly}
+              aria-pressed={active}
+              onClick={() => {
+                setMode(m);
+                if (m === 'Transit' || m === 'Train' || m === 'Flight' || m === 'Custom') {
+                  setIsManual(true);
+                }
+              }}
+              className={`min-h-10 px-1.5 py-1.5 rounded-[var(--radius-control)] flex flex-col items-center justify-center gap-0.5 text-xs font-medium transition-colors cursor-pointer disabled:cursor-default ${
+                active
+                  ? 'bg-[var(--route-primary-soft)] text-[var(--route-ink)] shadow-[inset_0_0_0_1px_var(--route-primary)] font-semibold'
+                  : 'bg-[var(--surface-inset)] text-[var(--ink-secondary)] atlas-interactive'
+              }`}
+            >
+              <MIcon className="h-4 w-4 shrink-0" />
+              <span className="truncate max-w-full leading-tight">{modeLabel(m)}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {!readOnly && (
+        <>
+          <Switch
+            id={`leg-manual-${leg.id}`}
+            checked={isManual}
+            onCheckedChange={setIsManual}
+            label={t('legs.manualOverride')}
+          />
+
+          {isManual && (
+            <div className="space-y-2.5">
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <FieldLabel htmlFor={`leg-dur-${leg.id}`}>
+                    {t('legs.durationMinutes')}
+                  </FieldLabel>
+                  <Input
+                    id={`leg-dur-${leg.id}`}
+                    type="number"
+                    min={0}
+                    inputSize="sm"
+                    className="font-numeric"
+                    value={durationMinutes}
+                    onChange={(e) => setDurationMinutes(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <FieldLabel htmlFor={`leg-dist-${leg.id}`}>
+                    {unit === 'mi' ? t('admin.unitsMi') : t('admin.unitsKm')}
+                  </FieldLabel>
+                  <Input
+                    id={`leg-dist-${leg.id}`}
+                    type="number"
+                    min={0}
+                    step="0.1"
+                    inputSize="sm"
+                    className="font-numeric"
+                    value={distanceInput}
+                    onChange={(e) => setDistanceInput(e.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <FieldLabel htmlFor={`leg-car-${leg.id}`}>
+                    {t('legs.carrier')}
+                  </FieldLabel>
+                  <Input
+                    id={`leg-car-${leg.id}`}
+                    inputSize="sm"
+                    value={carrier}
+                    onChange={(e) => setCarrier(e.target.value)}
+                    placeholder={t('legs.carrierPlaceholder')}
+                  />
+                </div>
+                <div>
+                  <FieldLabel htmlFor={`leg-line-${leg.id}`}>
+                    {t('legs.lineOrFlight')}
+                  </FieldLabel>
+                  <Input
+                    id={`leg-line-${leg.id}`}
+                    inputSize="sm"
+                    value={lineOrFlightNumber}
+                    onChange={(e) => setLineOrFlightNumber(e.target.value)}
+                    placeholder={t('legs.linePlaceholder')}
+                  />
+                </div>
+              </div>
+              <div>
+                <FieldLabel htmlFor={`leg-ref-${leg.id}`}>
+                  {t('legs.bookingRef')}
+                </FieldLabel>
+                <Input
+                  id={`leg-ref-${leg.id}`}
+                  inputSize="sm"
+                  className="font-numeric"
+                  value={bookingRef}
+                  onChange={(e) => setBookingRef(e.target.value)}
+                />
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  ) : null;
+
+  const editorActions =
+    leg && !readOnly ? (
+      <div className="flex items-center justify-between gap-2 w-full">
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={saving}
+          onClick={() => handleSave(true)}
+          title={t('legs.recalculate')}
+        >
+          <RefreshCw className="h-3.5 w-3.5" />
+          {t('legs.recalculate')}
+        </Button>
+        <Button
+          size="sm"
+          variant="primary"
+          loading={saving}
+          onClick={() => handleSave(false)}
+        >
+          {t('app.save')}
+        </Button>
+      </div>
+    ) : null;
+
+  return (
+    <div className="relative flex items-center ps-[84px] group/conn">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute top-0 bottom-0 start-[63px] w-0.5"
+        style={{
+          backgroundImage: isWalk
+            ? 'repeating-linear-gradient(to bottom, var(--walk-accent) 0 4px, transparent 4px 8px)'
+            : undefined,
+          backgroundColor: isWalk ? 'transparent' : 'var(--route-primary)',
+          opacity: isWalk ? 0.7 : 0.45,
+        }}
+      />
+
+      <div className="flex items-center gap-2 min-w-0">
+        {leg ? (
+          isPhone ? (
+            <>
+              {pillButton}
+              <Dialog
+                open={open}
+                onOpenChange={handleOpenChange}
+                title={t('legs.routeOptions')}
+                size="sm"
+                sheetOnMobile
+                footer={editorActions}
+              >
+                {editorBody}
+              </Dialog>
+            </>
+          ) : (
+            <Popover
+              open={open}
+              onOpenChange={handleOpenChange}
+              align="start"
+              className="w-80"
+              trigger={pillButton}
+            >
+              <div className="space-y-3">
+                {editorBody}
+                {editorActions && <div className="pt-1">{editorActions}</div>}
+              </div>
+            </Popover>
+          )
+        ) : (
+          <span className="min-h-[44px] inline-flex items-center text-xs text-[var(--ink-muted)] px-1">
+            {t('legs.noRouteYet')}
+          </span>
+        )}
+
+        {!readOnly && onInsertStopBetween && (
+          <button
+            type="button"
+            onClick={onInsertStopBetween}
+            title={t('timeline.insertStopHere')}
+            aria-label={t('timeline.insertStopHere')}
+            className="min-h-[44px] inline-flex items-center px-1 cursor-pointer coarse:opacity-100 fine:opacity-0 fine:group-hover/conn:opacity-100 group-focus-within/conn:opacity-100 focus-visible:opacity-100 transition-opacity"
+          >
+            <span className="h-7 px-2 rounded-[var(--radius-pill)] bg-[var(--surface)] shadow-[var(--elevation-card)] text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--route-ink)] inline-flex items-center gap-1">
+              <Plus className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">{t('timeline.insertHere')}</span>
+            </span>
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

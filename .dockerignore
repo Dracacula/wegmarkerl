@@ -1,0 +1,14 @@
+**/.git
+**/.work
+**/.superpowers
+**/node_modules
+**/dist
+**/bin
+**/obj
+**/coverage
+**/.vite
+/data
+backend/Wegmarkerl.API/data
+**/uploads
+.env
+.env.local

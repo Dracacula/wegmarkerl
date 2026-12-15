@@ -1,0 +1,57 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-wegmarkerl}
+      POSTGRES_USER: ${POSTGRES_USER:-wegmarkerl}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in deploy/.env}
+    volumes:
+      - wegmarkerl_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-wegmarkerl} -d ${POSTGRES_DB:-wegmarkerl}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  wegmarkerl:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      # Binds to loopback by default so a local reverse proxy (Caddy/Nginx/Traefik)
+      # terminates TLS. Set WEGMARKERL_BIND=0.0.0.0 in deploy/.env for direct LAN exposure.
+      - "${WEGMARKERL_BIND:-127.0.0.1}:${WEGMARKERL_PORT:-8080}:8080"
+    environment:
+      ConnectionStrings__Default: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-wegmarkerl};Username=${POSTGRES_USER:-wegmarkerl};Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in deploy/.env}"
+      Wegmarkerl__PublicBaseUrl: ${WEGMARKERL_PUBLIC_URL:-http://localhost:8080}
+      # One-time token for creating the first admin. Leave empty to have a random one logged on startup.
+      Wegmarkerl__SetupToken: ${WEGMARKERL_SETUP_TOKEN:-}
+      # Set ALLOW_PRIVATE_PROVIDER_URLS=true when OIDC or self-hosted providers resolve to private/LAN IPs.
+      Wegmarkerl__AllowPrivateProviderUrls: ${ALLOW_PRIVATE_PROVIDER_URLS:-false}
+      # Routing calls per minute for the whole instance (OSRM demo fair use is ~1/s).
+      RateLimiting__RoutingGlobalPermitLimit: ${ROUTING_GLOBAL_LIMIT:-60}
+      # Reverse-proxy forwarded headers (disabled by default to prevent IP spoofing).
+      # Enable only when Wegmarkerl sits behind a trusted reverse proxy and specify its IP/CIDR.
+      Wegmarkerl__TrustForwardedHeaders: ${TRUST_FORWARDED_HEADERS:-false}
+      Wegmarkerl__KnownProxies: ${KNOWN_PROXIES:-}
+      Wegmarkerl__KnownNetworks: ${KNOWN_NETWORKS:-}
+      Storage__UploadsPath: /data/uploads
+      Storage__DataProtectionKeysPath: /data/dataprotection-keys
+    volumes:
+      - wegmarkerl_data:/data
+
+volumes:
+  # Explicit volume names prevent data from being orphaned if the project directory is renamed.
+  wegmarkerl_pgdata:
+    name: wegmarkerl_pgdata
+  wegmarkerl_data:
+    name: wegmarkerl_data

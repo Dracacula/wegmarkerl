@@ -1,0 +1,1540 @@
+/* Alpine Atlas design tokens: railway timetable and map paper aesthetic */
+
+:root {
+  color-scheme: light;
+
+  --canvas: #F3F5F2;
+  --surface: #FFFFFF;
+  --surface-elevated: #FFFFFF;
+  --surface-inset: #EBEFEB;
+  --surface-hover: rgb(21 34 43 / 0.05);
+  --surface-pressed: rgb(21 34 43 / 0.08);
+
+  --ink-primary: #15222B;
+  --ink-secondary: #3C505C;
+  --ink-muted: #5A6B78;
+  --ink-faint: #8A98A2;
+  --ink-inverse: #FFFFFF;
+
+  --route-primary: #1B5E4B;
+  --route-primary-hover: #154B3C;
+  --route-primary-soft: rgb(27 94 75 / 0.10);
+  --route-ink: #174F40;
+  --walk-accent: #C97A16; /* lines & pins only */
+  --walk-ink: #9A5A0B; /* text >= 5.4:1 contrast on light */
+  --walk-accent-soft: rgb(201 122 22 / 0.12);
+  --danger: #B83B2E;
+  --danger-hover: #992F24;
+  --danger-soft: rgb(184 59 46 / 0.10);
+  --danger-ink: #9E2A1E; /* >= 5.6:1 on --danger-soft & 7.49:1 on light surface */
+  --warning-ink: #8A4F07; /* >= 5.0:1 on --walk-accent-soft */
+  --segment-active: #FFFFFF;
+  --control-track-off: #6D7E8A; /* >= 4.2:1 against white thumb & surface */
+  --contour: rgb(21 34 43 / 0.06);
+  --contour-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320' viewBox='0 0 320 320'%3E%3Cg fill='none' stroke='%2315222B' stroke-opacity='0.06' stroke-width='1'%3E%3Cpath d='M-20 40 C 60 10, 140 90, 220 50 S 300 20, 340 60'/%3E%3Cpath d='M-20 96 C 70 60, 130 140, 210 105 S 290 70, 340 116'/%3E%3Cpath d='M-20 156 C 55 120, 145 190, 225 155 S 295 130, 340 168'/%3E%3Cpath d='M-20 218 C 65 180, 135 250, 220 212 S 290 190, 340 226'/%3E%3Cpath d='M-20 278 C 60 245, 145 305, 225 270 S 295 245, 340 284'/%3E%3C/g%3E%3C/svg%3E");
+
+  /* Borders & Elevation (Light: layered box-shadow + transparent border for forced-colors) */
+  --border-subtle: rgb(21 34 43 / 0.08);
+  --border-strong: rgb(21 34 43 / 0.16);
+  --border-input: rgb(21 34 43 / 0.28);
+  --focus-ring: rgb(27 94 75 / 0.28);
+  --elevation-card: 0 0 0 1px rgb(21 34 43 / 0.07), 0 1px 2px -1px rgb(21 34 43 / 0.08), 0 2px 4px rgb(21 34 43 / 0.04);
+  --elevation-popover: 0 0 0 1px rgb(21 34 43 / 0.08), 0 4px 8px -2px rgb(21 34 43 / 0.08), 0 12px 28px -6px rgb(21 34 43 / 0.14);
+  --elevation-drawer: 0 0 0 1px rgb(21 34 43 / 0.08), 0 24px 48px -12px rgb(21 34 43 / 0.22);
+  --image-outline: oklch(0 0 0 / 0.1);
+  --atlas-stamp-bg: rgb(247 249 244 / 0.94);
+  --atlas-stamp-border: rgb(27 94 75 / 0.48);
+  --atlas-coin-dish-shadow: inset 0 2px 6px rgb(21 34 43 / 0.14), 0 4px 14px rgb(21 34 43 / 0.12);
+
+  /* Packing group card tokens */
+  --packing-group-bg: #F2F7F5;
+  --packing-group-border: rgb(27 94 75 / 0.24);
+
+  /* Travel Journal book tokens */
+  --journal-cover: #1B5E4B;
+  --journal-cover-edge: #124033;
+  --journal-cover-stitch: rgb(246 236 212 / 0.24);
+  --journal-cover-spine: rgb(255 250 236 / 0.14);
+  --journal-cover-hinge: rgb(10 28 22 / 0.36);
+  --journal-linen-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cg fill='none'%3E%3Cpath d='M0 2h16M0 6h16M0 10h16M0 14h16' stroke='%23FFFFFF' stroke-opacity='0.045' stroke-width='1'/%3E%3Cpath d='M2 0v16M6 0v16M10 0v16M14 0v16' stroke='%23000000' stroke-opacity='0.065' stroke-width='1'/%3E%3Cpath d='M0 4h8M8 12h8' stroke='%23FFFFFF' stroke-opacity='0.03' stroke-width='1'/%3E%3Cpath d='M4 0v8M12 8v8' stroke='%23000000' stroke-opacity='0.035' stroke-width='1'/%3E%3C/g%3E%3C/svg%3E");
+  --journal-book-shadow:
+    0 0 0 1px var(--journal-cover-edge),
+    0 1px 2px rgb(16 26 32 / 0.18),
+    0 8px 18px -4px rgb(16 26 32 / 0.22),
+    0 22px 44px -12px rgb(16 26 32 / 0.30),
+    0 36px 68px -20px rgb(16 26 32 / 0.20),
+    inset 0 1px 0 rgb(255 255 255 / 0.16),
+    inset 0 -2px 2px rgb(0 0 0 / 0.24);
+  --journal-paper: #FAF7F0;
+  --journal-paper-edge: #E6DFCE;
+  --journal-paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.045'/%3E%3C/svg%3E");
+  --journal-deck-base: #E8E1D0;
+  --journal-deck-stripe: #D6CEB9;
+  --journal-deck-highlight: #F5F0E4;
+  --journal-deck-shadow: rgb(21 34 43 / 0.22);
+  --journal-page-highlight: rgb(255 253 246 / 0.42);
+  --journal-edge-shade: rgb(118 102 74 / 0.09);
+  --journal-gutter-mid: rgb(42 35 24 / 0.08);
+  --journal-gutter-deep: rgb(28 24 18 / 0.20);
+  --journal-gutter-crease: rgb(18 16 12 / 0.34);
+  --journal-rule: rgb(21 34 43 / 0.085);
+  --journal-spine-shadow: rgb(21 34 43 / 0.28);
+  --journal-tape: rgb(224 198 142 / 0.62);
+  --journal-tape-edge: rgb(182 152 96 / 0.28);
+  --journal-plate-border: #FFFFFF;
+  --journal-plate-bg: #F6F3EB;
+  --journal-plate-matte: rgb(21 34 43 / 0.10);
+  --journal-photo-shadow:
+    0 1px 2px rgb(21 34 43 / 0.14),
+    0 5px 12px -3px rgb(21 34 43 / 0.18),
+    0 12px 22px -10px rgb(21 34 43 / 0.16);
+  --journal-photo-shadow-hover:
+    0 2px 5px rgb(21 34 43 / 0.18),
+    0 10px 20px -4px rgb(21 34 43 / 0.24),
+    0 18px 30px -12px rgb(21 34 43 / 0.18);
+  --journal-mount-bg: #2B3B35;
+  --journal-mount-highlight: rgb(255 255 255 / 0.16);
+  --journal-stamp-bg: rgb(250 247 240 / 0.94);
+  --journal-corner-fold: #DED6C3;
+  --journal-corner-under: #CBC1AA;
+  --journal-corner-shadow: rgb(21 34 43 / 0.22);
+  --journal-flip-shade: rgb(28 24 18 / 0.32);
+  --journal-flip-crest: rgb(255 252 242 / 0.36);
+  --journal-flip-cast: rgb(21 26 28 / 0.30);
+  --journal-gold-strip-text: #4A2F02;
+
+  --radius-inner: 4px;
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-drawer: 16px;
+  --radius-pill: 9999px;
+
+  --font-sans: 'Instrument Sans Variable', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-numeric: 'Barlow Semi Condensed', var(--font-sans);
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --dur-press: 120ms;
+  --dur-pop: 160ms;
+  --dur-dialog: 200ms;
+  --dur-drawer: 280ms;
+  --dur-exit: 140ms;
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --header-height: 56px;
+  --mobile-header-height: 52px;
+  --mobile-nav-height: 56px;
+  --chrome-bottom: 0px;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --canvas: #0E1419;
+  --surface: #151E25;
+  --surface-elevated: #1B262F;
+  --surface-inset: #10181E;
+  --surface-hover: rgb(255 255 255 / 0.05);
+  --surface-pressed: rgb(255 255 255 / 0.08);
+
+  --ink-primary: #E6ECEF;
+  --ink-secondary: #AFC0CA;
+  --ink-muted: #8396A3;
+  --ink-faint: #5E717E;
+  --ink-inverse: #0E1419;
+
+  --route-primary: #3DAE8B;
+  --route-primary-hover: #35997A;
+  --route-primary-soft: rgb(61 174 139 / 0.16);
+  --route-ink: #6FCBAA;
+  --walk-accent: #E5A94C;
+  --walk-ink: #EDBB6A;
+  --walk-accent-soft: rgb(229 169 76 / 0.16);
+  --danger: #E86E61;
+  --danger-hover: #DC6255;
+  --danger-soft: rgb(232 110 97 / 0.16);
+  --danger-ink: #F79489; /* >= 5.75:1 on --danger-soft over elevated dark surfaces */
+  --warning-ink: #F2C478; /* >= 6.95:1 on --walk-accent-soft over elevated dark surfaces */
+  --segment-active: #4E6A7D; /* 3.14:1 vs --surface-inset, 4.78:1 with --ink-primary */
+  --control-track-off: #5B7282; /* >= 3.06:1 vs dark surfaces & 5.03:1 vs white thumb */
+  --contour: rgb(255 255 255 / 0.04);
+  --contour-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320' viewBox='0 0 320 320'%3E%3Cg fill='none' stroke='%23FFFFFF' stroke-opacity='0.045' stroke-width='1'%3E%3Cpath d='M-20 40 C 60 10, 140 90, 220 50 S 300 20, 340 60'/%3E%3Cpath d='M-20 96 C 70 60, 130 140, 210 105 S 290 70, 340 116'/%3E%3Cpath d='M-20 156 C 55 120, 145 190, 225 155 S 295 130, 340 168'/%3E%3Cpath d='M-20 218 C 65 180, 135 250, 220 212 S 290 190, 340 226'/%3E%3Cpath d='M-20 278 C 60 245, 145 305, 225 270 S 295 245, 340 284'/%3E%3C/g%3E%3C/svg%3E");
+
+  --border-subtle: rgb(255 255 255 / 0.08);
+  --border-strong: rgb(255 255 255 / 0.16);
+  --border-input: rgb(255 255 255 / 0.22);
+  --focus-ring: rgb(61 174 139 / 0.35);
+  --elevation-card: 0 0 0 1px rgb(255 255 255 / 0.08);
+  --elevation-popover: 0 0 0 1px rgb(255 255 255 / 0.10), 0 12px 28px rgb(0 0 0 / 0.5);
+  --elevation-drawer: 0 0 0 1px rgb(255 255 255 / 0.12), 0 24px 48px rgb(0 0 0 / 0.6);
+  --image-outline: oklch(1 0 0 / 0.1);
+  --atlas-stamp-bg: rgb(25 38 34 / 0.94);
+  --atlas-stamp-border: rgb(61 174 139 / 0.55);
+  --atlas-coin-dish-shadow: inset 0 2px 8px rgb(0 0 0 / 0.48), 0 4px 16px rgb(0 0 0 / 0.42);
+
+  /* Packing group card tokens */
+  --packing-group-bg: #162523;
+  --packing-group-border: rgb(61 174 139 / 0.30);
+
+  /* Travel Journal book tokens */
+  --journal-cover: #133A30;
+  --journal-cover-edge: #0B231C;
+  --journal-cover-stitch: rgb(224 206 168 / 0.18);
+  --journal-cover-spine: rgb(255 248 232 / 0.08);
+  --journal-cover-hinge: rgb(0 0 0 / 0.54);
+  --journal-linen-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cg fill='none'%3E%3Cpath d='M0 2h16M0 6h16M0 10h16M0 14h16' stroke='%23FFFFFF' stroke-opacity='0.038' stroke-width='1'/%3E%3Cpath d='M2 0v16M6 0v16M10 0v16M14 0v16' stroke='%23000000' stroke-opacity='0.14' stroke-width='1'/%3E%3Cpath d='M0 4h8M8 12h8' stroke='%23FFFFFF' stroke-opacity='0.025' stroke-width='1'/%3E%3Cpath d='M4 0v8M12 8v8' stroke='%23000000' stroke-opacity='0.08' stroke-width='1'/%3E%3C/g%3E%3C/svg%3E");
+  --journal-book-shadow:
+    0 0 0 1px var(--journal-cover-edge),
+    0 2px 4px rgb(0 0 0 / 0.36),
+    0 12px 26px -4px rgb(0 0 0 / 0.48),
+    0 26px 54px -10px rgb(0 0 0 / 0.58),
+    0 42px 76px -18px rgb(0 0 0 / 0.44),
+    inset 0 1px 0 rgb(255 255 255 / 0.10),
+    inset 0 -2px 2px rgb(0 0 0 / 0.44);
+  --journal-paper: #182127;
+  --journal-paper-edge: #27343D;
+  --journal-paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.055'/%3E%3C/svg%3E");
+  --journal-deck-base: #232F37;
+  --journal-deck-stripe: #161E24;
+  --journal-deck-highlight: #31404B;
+  --journal-deck-shadow: rgb(0 0 0 / 0.52);
+  --journal-page-highlight: rgb(255 244 220 / 0.045);
+  --journal-edge-shade: rgb(0 0 0 / 0.24);
+  --journal-gutter-mid: rgb(0 0 0 / 0.22);
+  --journal-gutter-deep: rgb(0 0 0 / 0.52);
+  --journal-gutter-crease: rgb(0 0 0 / 0.78);
+  --journal-rule: rgb(230 236 239 / 0.085);
+  --journal-spine-shadow: rgb(0 0 0 / 0.62);
+  --journal-tape: rgb(214 184 122 / 0.34);
+  --journal-tape-edge: rgb(240 218 168 / 0.16);
+  --journal-plate-border: #25323B;
+  --journal-plate-bg: #11181E;
+  --journal-plate-matte: rgb(255 255 255 / 0.08);
+  --journal-photo-shadow:
+    0 1px 3px rgb(0 0 0 / 0.36),
+    0 6px 14px -3px rgb(0 0 0 / 0.44),
+    0 14px 26px -10px rgb(0 0 0 / 0.40);
+  --journal-photo-shadow-hover:
+    0 2px 6px rgb(0 0 0 / 0.44),
+    0 12px 24px -4px rgb(0 0 0 / 0.54),
+    0 20px 34px -12px rgb(0 0 0 / 0.46);
+  --journal-mount-bg: #3A4D46;
+  --journal-mount-highlight: rgb(255 255 255 / 0.14);
+  --journal-stamp-bg: rgb(24 33 39 / 0.88);
+  --journal-corner-fold: #2B3943;
+  --journal-corner-under: #0E1419;
+  --journal-corner-shadow: rgb(0 0 0 / 0.48);
+  --journal-flip-shade: rgb(0 0 0 / 0.56);
+  --journal-flip-crest: rgb(255 244 218 / 0.10);
+  --journal-flip-cast: rgb(0 0 0 / 0.54);
+  --journal-gold-strip-text: #4A2F02;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-padding-block-start: var(--header-height);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  min-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  background-color: var(--canvas);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+button,
+a,
+[role='button'] {
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1, h2, h3, h4 {
+  text-wrap: balance;
+}
+
+p, li, blockquote {
+  text-wrap: pretty;
+}
+
+/* Strict tabular-nums & condensed railway-timetable numeric face */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-numeric {
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes atlas-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes atlas-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes atlas-pop-in {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes atlas-pop-out {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(0.97); }
+}
+
+@keyframes atlas-dialog-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes atlas-dialog-out {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(6px) scale(0.97); }
+}
+
+@keyframes atlas-sheet-in {
+  from { opacity: 0; transform: translateY(100%); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes atlas-sheet-out {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(100%); }
+}
+
+@keyframes atlas-drawer-in-right {
+  from { opacity: 0; transform: translateX(100%); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes atlas-drawer-out-right {
+  from { opacity: 1; transform: translateX(0); }
+  to { opacity: 0; transform: translateX(100%); }
+}
+
+@keyframes atlas-drawer-in-left {
+  from { opacity: 0; transform: translateX(-100%); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes atlas-drawer-out-left {
+  from { opacity: 1; transform: translateX(0); }
+  to { opacity: 0; transform: translateX(-100%); }
+}
+
+@keyframes atlas-dock-bump {
+  0% { transform: scale(1) translateY(0); }
+  40% { transform: scale(0.95) translateY(3px); }
+  100% { transform: scale(1) translateY(0); }
+}
+
+/* Surface Elevation & Motion Utilities inside @layer components so Tailwind v4 utilities override cleanly */
+@layer components {
+  .atlas-card {
+    background-color: var(--surface);
+    border: 1px solid transparent;
+    box-shadow: var(--elevation-card);
+    border-radius: var(--radius-card);
+  }
+
+  .atlas-popover {
+    background-color: var(--surface-elevated);
+    border: 1px solid transparent;
+    box-shadow: var(--elevation-popover);
+    border-radius: var(--radius-card);
+    overscroll-behavior: contain;
+  }
+
+  .atlas-drawer {
+    background-color: var(--surface-elevated);
+    border: 1px solid transparent;
+    box-shadow: var(--elevation-drawer);
+    border-radius: var(--radius-drawer);
+    overscroll-behavior: contain;
+  }
+
+  .atlas-overlay-anim[data-state='open'] {
+    animation: atlas-fade-in var(--dur-dialog) var(--ease-out);
+  }
+  .atlas-overlay-anim[data-state='closed'] {
+    animation: atlas-fade-out var(--dur-exit) var(--ease-out);
+  }
+
+  .atlas-pop-anim {
+    transform-origin: var(--radix-popover-content-transform-origin, var(--radix-dropdown-menu-content-transform-origin, var(--radix-select-content-transform-origin, center)));
+  }
+  .atlas-pop-anim[data-state='open'] {
+    animation: atlas-pop-in var(--dur-pop) var(--ease-out);
+  }
+  .atlas-pop-anim[data-state='closed'] {
+    animation: atlas-pop-out var(--dur-exit) var(--ease-out);
+  }
+
+  .atlas-sheet-anim[data-state='open'] {
+    animation: atlas-sheet-in var(--dur-drawer) var(--ease-out);
+  }
+  .atlas-sheet-anim[data-state='closed'] {
+    animation: atlas-sheet-out var(--dur-exit) var(--ease-out);
+  }
+
+  .atlas-drawer-anim[data-state='open'] {
+    animation: atlas-drawer-in-right var(--dur-drawer) var(--ease-out);
+  }
+  .atlas-drawer-anim[data-state='closed'] {
+    animation: atlas-drawer-out-right var(--dur-exit) var(--ease-out);
+  }
+
+  .atlas-dock-bump {
+    animation: atlas-dock-bump 260ms var(--ease-out);
+  }
+  [dir='rtl'] .atlas-drawer-anim {
+    right: auto;
+    left: 0;
+  }
+  [dir='rtl'] .atlas-drawer-anim[data-state='open'] {
+    animation: atlas-drawer-in-left var(--dur-drawer) var(--ease-out);
+  }
+  [dir='rtl'] .atlas-drawer-anim[data-state='closed'] {
+    animation: atlas-drawer-out-left var(--dur-exit) var(--ease-out);
+  }
+
+  /* Content images get a pure 10% black/white 1px inset outline */
+  .atlas-image-frame {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--radius-control);
+  }
+
+  .atlas-image-frame::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px var(--image-outline);
+    pointer-events: none;
+  }
+
+  /* Hover states strictly scoped to hover-capable pointers */
+  @media (hover: hover) {
+    .atlas-interactive:hover {
+      background-color: var(--surface-hover);
+    }
+    .atlas-card-hover:hover {
+      box-shadow: 0 0 0 1px var(--border-strong), 0 4px 12px -2px rgb(21 34 43 / 0.08);
+    }
+  }
+
+  /* Travel Journal book */
+  .journal-fit {
+    width: 100%;
+    height: 100%;
+    flex: 1 1 0%;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .journal-scale-box {
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  .journal-book {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform-origin: top left;
+    padding: 12px;
+    border-radius: 16px;
+    background-color: var(--journal-cover);
+    background-image:
+      var(--journal-linen-pattern),
+      linear-gradient(
+        165deg,
+        rgb(255 255 255 / 0.08) 0%,
+        transparent 38%,
+        rgb(0 0 0 / 0.14) 100%
+      );
+    box-shadow: var(--journal-book-shadow);
+    user-select: none;
+  }
+
+  /* Blind-debossed bookbinder inset rule around the linen hardcover perimeter */
+  .journal-book::before {
+    content: '';
+    position: absolute;
+    inset: 4px;
+    border-radius: 12px;
+    border: 1px solid var(--journal-cover-stitch);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.08),
+      inset 0 -1px 0 rgb(0 0 0 / 0.16);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Central cloth/leather spine ridge and hinge creases visible on hardcover */
+  .journal-book-spread::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 38px;
+    transform: translateX(-50%);
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      var(--journal-cover-hinge) 18%,
+      var(--journal-cover-spine) 38%,
+      rgb(0 0 0 / 0.20) 50%,
+      var(--journal-cover-spine) 62%,
+      var(--journal-cover-hinge) 82%,
+      transparent 100%
+    );
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .journal-book-spread {
+    width: 984px;
+    height: 664px;
+  }
+
+  .journal-book-single {
+    width: 100%;
+    height: 100%;
+    padding: 6px 8px calc(10px + env(safe-area-inset-bottom, 0px)) 6px;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .journal-book-single::before {
+    inset: 3px;
+    border-radius: 8px;
+  }
+
+  /* Woven satin heirloom bookmark ribbon with angled shadow onto paper */
+  .journal-ribbon {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 24px;
+    height: 50px;
+    background-color: #C77A17;
+    background-image:
+      repeating-linear-gradient(
+        -45deg,
+        rgb(255 255 255 / 0.09) 0,
+        rgb(255 255 255 / 0.09) 1.5px,
+        transparent 1.5px,
+        transparent 4px
+      ),
+      linear-gradient(
+        90deg,
+        rgb(112 60 4 / 0.34) 0%,
+        rgb(255 224 166 / 0.32) 26%,
+        rgb(255 244 214 / 0.12) 52%,
+        rgb(104 54 2 / 0.28) 100%
+      ),
+      linear-gradient(180deg, #DC932A 0%, #BD7011 72%, #A25C0A 100%);
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 85%, 0 100%);
+    filter: drop-shadow(2px 4px 5px rgb(16 26 32 / 0.30));
+    z-index: 6;
+    pointer-events: none;
+  }
+
+  .journal-pages {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    perspective: 2600px;
+    border-radius: 8px;
+    touch-action: pan-y;
+    z-index: 1;
+  }
+
+  /* Stacked photo-album page-block deck edges resting inside the hardcover boards */
+  .journal-deck {
+    position: absolute;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .journal-deck-left {
+    top: 3px;
+    bottom: -4px;
+    left: -6px;
+    width: 7px;
+    border-radius: 4px 0 0 6px;
+    background-color: var(--journal-deck-base);
+    background-image:
+      repeating-linear-gradient(
+        90deg,
+        var(--journal-deck-stripe) 0,
+        var(--journal-deck-stripe) 1px,
+        var(--journal-deck-highlight) 1px,
+        var(--journal-deck-highlight) 2px
+      ),
+      linear-gradient(
+        90deg,
+        var(--journal-deck-shadow) 0%,
+        transparent 65%
+      );
+    box-shadow: -2px 2px 4px var(--journal-deck-shadow);
+  }
+
+  .journal-deck-right {
+    top: 3px;
+    bottom: -4px;
+    right: -6px;
+    width: 7px;
+    border-radius: 0 4px 6px 0;
+    background-color: var(--journal-deck-base);
+    background-image:
+      repeating-linear-gradient(
+        90deg,
+        var(--journal-deck-highlight) 0,
+        var(--journal-deck-highlight) 1px,
+        var(--journal-deck-stripe) 1px,
+        var(--journal-deck-stripe) 2px
+      ),
+      linear-gradient(
+        270deg,
+        var(--journal-deck-shadow) 0%,
+        transparent 65%
+      );
+    box-shadow: 2px 2px 4px var(--journal-deck-shadow);
+  }
+
+  .journal-deck-bottom {
+    left: 2px;
+    right: 2px;
+    bottom: -6px;
+    height: 7px;
+    border-radius: 0 0 6px 6px;
+    background-color: var(--journal-deck-base);
+    background-image:
+      repeating-linear-gradient(
+        180deg,
+        var(--journal-deck-highlight) 0,
+        var(--journal-deck-highlight) 1px,
+        var(--journal-deck-stripe) 1px,
+        var(--journal-deck-stripe) 2px
+      ),
+      linear-gradient(
+        180deg,
+        transparent 20%,
+        var(--journal-deck-shadow) 100%
+      );
+    box-shadow: 0 3px 5px var(--journal-deck-shadow);
+  }
+
+  .journal-book-spread .journal-deck-bottom::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 24px;
+    transform: translateX(-50%);
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      var(--journal-gutter-deep) 50%,
+      transparent 100%
+    );
+  }
+
+  .journal-leaf {
+    position: absolute;
+    top: 0;
+    height: 100%;
+    z-index: 1;
+    background-color: var(--journal-paper);
+    background-image: var(--journal-paper-grain);
+    background-size: 140px 140px;
+    overflow: hidden;
+  }
+
+  /* Sculpted curved-page lighting and cotton-rag sheen across every leaf */
+  .journal-leaf-left::before,
+  .journal-leaf-right::before,
+  .journal-leaf-single::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 3;
+  }
+
+  .journal-leaf-left {
+    left: 0;
+    width: 480px;
+    border-radius: 8px 0 0 8px;
+    box-shadow:
+      inset -24px 0 32px -14px var(--journal-spine-shadow),
+      inset 3px 0 0 var(--journal-paper-edge),
+      inset 0 -1px 0 var(--journal-paper-edge);
+  }
+
+  .journal-leaf-left::before {
+    background: linear-gradient(
+      90deg,
+      var(--journal-edge-shade) 0%,
+      transparent 5%,
+      var(--journal-page-highlight) 32%,
+      transparent 66%,
+      var(--journal-gutter-mid) 84%,
+      var(--journal-gutter-deep) 95%,
+      var(--journal-gutter-crease) 100%
+    );
+  }
+
+  .journal-leaf-right {
+    right: 0;
+    width: 480px;
+    border-radius: 0 8px 8px 0;
+    box-shadow:
+      inset 24px 0 32px -14px var(--journal-spine-shadow),
+      inset -3px 0 0 var(--journal-paper-edge),
+      inset 0 -1px 0 var(--journal-paper-edge);
+  }
+
+  .journal-leaf-right::before {
+    background: linear-gradient(
+      90deg,
+      var(--journal-gutter-crease) 0%,
+      var(--journal-gutter-deep) 5%,
+      var(--journal-gutter-mid) 16%,
+      transparent 34%,
+      var(--journal-page-highlight) 68%,
+      transparent 95%,
+      var(--journal-edge-shade) 100%
+    );
+  }
+
+  .journal-leaf-single {
+    left: 0;
+    width: 100%;
+    border-radius: 8px;
+    box-shadow:
+      inset 16px 0 22px -10px var(--journal-spine-shadow),
+      inset -3px 0 0 var(--journal-paper-edge),
+      inset 0 -1px 0 var(--journal-paper-edge);
+  }
+
+  .journal-leaf-single::before {
+    background: linear-gradient(
+      90deg,
+      var(--journal-gutter-deep) 0%,
+      var(--journal-gutter-mid) 9%,
+      transparent 24%,
+      var(--journal-page-highlight) 62%,
+      transparent 94%,
+      var(--journal-edge-shade) 100%
+    );
+  }
+
+  .journal-spine-line {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 4px;
+    transform: translateX(-50%);
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      var(--journal-gutter-crease) 45%,
+      var(--journal-spine-shadow) 55%,
+      transparent 100%
+    );
+    z-index: 2;
+    pointer-events: none;
+  }
+
+  /* Sweeping cast shadow projected across the underlying spread during 3D turns */
+  .journal-flip-cast {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    pointer-events: none;
+    overflow: hidden;
+    border-radius: 8px;
+  }
+
+  .journal-flip-cast::before,
+  .journal-flip-cast::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+
+  .journal-flip-cast-spread-next::before {
+    left: 480px;
+    width: 220px;
+    transform-origin: left center;
+    background: linear-gradient(
+      90deg,
+      var(--journal-flip-cast) 0%,
+      rgb(0 0 0 / 0.08) 55%,
+      transparent 100%
+    );
+  }
+
+  .journal-flip-cast-spread-next::after {
+    left: 260px;
+    width: 220px;
+    transform-origin: right center;
+    background: linear-gradient(
+      270deg,
+      var(--journal-flip-cast) 0%,
+      rgb(0 0 0 / 0.08) 55%,
+      transparent 100%
+    );
+  }
+
+  .journal-flip-cast-spread-prev::before {
+    left: 260px;
+    width: 220px;
+    transform-origin: right center;
+    background: linear-gradient(
+      270deg,
+      var(--journal-flip-cast) 0%,
+      rgb(0 0 0 / 0.08) 55%,
+      transparent 100%
+    );
+  }
+
+  .journal-flip-cast-spread-prev::after {
+    left: 480px;
+    width: 220px;
+    transform-origin: left center;
+    background: linear-gradient(
+      90deg,
+      var(--journal-flip-cast) 0%,
+      rgb(0 0 0 / 0.08) 55%,
+      transparent 100%
+    );
+  }
+
+  .journal-flip-cast-active.journal-flip-cast-spread-next::before,
+  .journal-flip-cast-active.journal-flip-cast-spread-prev::before {
+    animation: journal-cast-depart 680ms cubic-bezier(0.32, 0.04, 0.22, 1) forwards;
+  }
+
+  .journal-flip-cast-active.journal-flip-cast-spread-next::after,
+  .journal-flip-cast-active.journal-flip-cast-spread-prev::after {
+    animation: journal-cast-arrive 680ms cubic-bezier(0.32, 0.04, 0.22, 1) forwards;
+  }
+
+  .journal-flip-cast-solo-next::before,
+  .journal-flip-cast-solo-prev::before {
+    left: 0;
+    width: 65%;
+    transform-origin: left center;
+    background: linear-gradient(
+      90deg,
+      var(--journal-flip-cast) 0%,
+      rgb(0 0 0 / 0.10) 52%,
+      transparent 100%
+    );
+  }
+
+  .journal-flip-cast-active.journal-flip-cast-solo-next::before {
+    animation: journal-cast-solo-next 500ms cubic-bezier(0.32, 0.04, 0.22, 1) forwards;
+  }
+
+  .journal-flip-cast-active.journal-flip-cast-solo-prev::before {
+    animation: journal-cast-solo-prev 500ms cubic-bezier(0.32, 0.04, 0.22, 1) forwards;
+  }
+
+  /* 3D turning leaf flap */
+  .journal-flap {
+    position: absolute;
+    top: 0;
+    height: 100%;
+    z-index: 5;
+    transform-style: preserve-3d;
+    pointer-events: none;
+    will-change: transform;
+    transition: transform 680ms cubic-bezier(0.32, 0.04, 0.22, 1);
+  }
+
+  .journal-flap-spread-next {
+    left: 480px;
+    width: 480px;
+    transform-origin: left center;
+    transform: rotateY(0deg);
+  }
+
+  .journal-flap-spread-next.journal-flap-turned {
+    transform: rotateY(-180deg);
+  }
+
+  .journal-flap-spread-prev {
+    left: 0;
+    width: 480px;
+    transform-origin: right center;
+    transform: rotateY(0deg);
+  }
+
+  .journal-flap-spread-prev.journal-flap-turned {
+    transform: rotateY(180deg);
+  }
+
+  .journal-flap-solo {
+    left: 0;
+    width: 100%;
+    transform-origin: left center;
+    transition: transform 500ms cubic-bezier(0.32, 0.04, 0.22, 1);
+  }
+
+  .journal-flap-solo-next {
+    transform: rotateY(0deg);
+  }
+
+  .journal-flap-solo-next.journal-flap-turned {
+    transform: rotateY(-104deg);
+  }
+
+  .journal-flap-solo-prev {
+    transform: rotateY(-104deg);
+  }
+
+  .journal-flap-solo-prev.journal-flap-turned {
+    transform: rotateY(0deg);
+  }
+
+  .journal-flap-face {
+    position: absolute;
+    inset: 0;
+    background-color: var(--journal-paper);
+    background-image: var(--journal-paper-grain);
+    background-size: 140px 140px;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    overflow: hidden;
+  }
+
+  /* Dynamic page-bend lighting synced to turning flap */
+  .journal-flap-face::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 4;
+    opacity: 0;
+    will-change: opacity;
+  }
+
+  .journal-flap-spread-next .journal-flap-face:not(.journal-flap-back)::after {
+    background: linear-gradient(
+      90deg,
+      var(--journal-flip-crest) 0%,
+      transparent 28%,
+      var(--journal-flip-shade) 100%
+    );
+  }
+
+  .journal-flap-spread-next .journal-flap-back::after {
+    background: linear-gradient(
+      90deg,
+      var(--journal-flip-shade) 0%,
+      transparent 66%,
+      var(--journal-flip-crest) 100%
+    );
+  }
+
+  .journal-flap-spread-prev .journal-flap-face:not(.journal-flap-back)::after {
+    background: linear-gradient(
+      270deg,
+      var(--journal-flip-crest) 0%,
+      transparent 28%,
+      var(--journal-flip-shade) 100%
+    );
+  }
+
+  .journal-flap-spread-prev .journal-flap-back::after {
+    background: linear-gradient(
+      270deg,
+      var(--journal-flip-shade) 0%,
+      transparent 66%,
+      var(--journal-flip-crest) 100%
+    );
+  }
+
+  .journal-flap-turned:not(.journal-flap-solo) .journal-flap-face:not(.journal-flap-back)::after {
+    animation: journal-flap-front-light 680ms cubic-bezier(0.32, 0.04, 0.22, 1) forwards;
+  }
+
+  .journal-flap-turned:not(.journal-flap-solo) .journal-flap-back::after {
+    animation: journal-flap-back-light 680ms cubic-bezier(0.32, 0.04, 0.22, 1) forwards;
+  }
+
+  .journal-flap-solo .journal-flap-face::after {
+    background: linear-gradient(
+      90deg,
+      var(--journal-flip-crest) 0%,
+      transparent 30%,
+      var(--journal-flip-shade) 100%
+    );
+  }
+
+  .journal-flap-solo-next.journal-flap-turned .journal-flap-face::after {
+    animation: journal-flap-solo-out 500ms cubic-bezier(0.32, 0.04, 0.22, 1) forwards;
+  }
+
+  .journal-flap-solo-prev.journal-flap-turned .journal-flap-face::after {
+    animation: journal-flap-solo-in 500ms cubic-bezier(0.32, 0.04, 0.22, 1) forwards;
+  }
+
+  .journal-flap-back {
+    transform: rotateY(180deg);
+  }
+
+  /* Folded bottom corner turn buttons (sit below the turning flap) */
+  .journal-corner {
+    position: absolute;
+    bottom: 0;
+    width: 52px;
+    height: 52px;
+    z-index: 3;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    background: transparent;
+    cursor: pointer;
+    overflow: hidden;
+  }
+
+  .journal-corner-prev {
+    left: 0;
+    border-radius: 0 0 0 8px;
+  }
+
+  .journal-corner-next {
+    right: 0;
+    border-radius: 0 0 8px 0;
+  }
+
+  .journal-corner::before,
+  .journal-corner::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    width: 28px;
+    height: 28px;
+    transition:
+      width 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      height 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      filter 200ms cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+  }
+
+  .journal-corner-prev::before {
+    left: 0;
+    background: linear-gradient(
+      45deg,
+      var(--journal-corner-under) 0%,
+      var(--journal-deck-stripe) 100%
+    );
+    clip-path: polygon(0 0, 0 100%, 100% 100%);
+  }
+
+  .journal-corner-prev::after {
+    left: 0;
+    background: linear-gradient(
+      225deg,
+      var(--journal-corner-fold) 0%,
+      var(--journal-paper) 78%,
+      var(--journal-paper-edge) 100%
+    );
+    clip-path: polygon(0 0, 100% 0, 100% 100%);
+    filter: drop-shadow(2px -2px 3px var(--journal-corner-shadow));
+  }
+
+  .journal-corner-next::before {
+    right: 0;
+    background: linear-gradient(
+      315deg,
+      var(--journal-corner-under) 0%,
+      var(--journal-deck-stripe) 100%
+    );
+    clip-path: polygon(100% 0, 100% 100%, 0 100%);
+  }
+
+  .journal-corner-next::after {
+    right: 0;
+    background: linear-gradient(
+      135deg,
+      var(--journal-corner-fold) 0%,
+      var(--journal-paper) 78%,
+      var(--journal-paper-edge) 100%
+    );
+    clip-path: polygon(0 0, 100% 0, 0 100%);
+    filter: drop-shadow(-2px -2px 3px var(--journal-corner-shadow));
+  }
+
+  @media (hover: hover) {
+    .journal-corner:hover::before,
+    .journal-corner:hover::after {
+      width: 42px;
+      height: 42px;
+    }
+
+    .journal-corner-prev:hover::after {
+      filter: drop-shadow(4px -4px 6px var(--journal-corner-shadow));
+    }
+
+    .journal-corner-next:hover::after {
+      filter: drop-shadow(-4px -4px 6px var(--journal-corner-shadow));
+    }
+  }
+
+  .journal-corner:focus-visible {
+    outline: 2px solid var(--route-primary);
+    outline-offset: -3px;
+  }
+
+  /* Ruled baseline paper grid (32px) */
+  .journal-ruled {
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent 31px,
+      var(--journal-rule) 31px,
+      var(--journal-rule) 32px
+    );
+    background-size: 100% 32px;
+    line-height: 32px;
+    touch-action: pan-y;
+  }
+
+  .journal-ruled-input {
+    display: block;
+    width: 100%;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    background: transparent;
+    color: var(--ink-primary);
+    font-size: 14px;
+    line-height: 32px;
+    resize: none;
+    user-select: text;
+    touch-action: pan-y;
+    overscroll-behavior: contain;
+  }
+
+  .journal-ruled-input:focus {
+    outline: none;
+  }
+
+  .journal-ruled-input::placeholder {
+    color: var(--ink-faint);
+  }
+
+  /* Taped trip map plate with translucent linen mounting tabs */
+  .journal-plate-wrap {
+    position: relative;
+    background-color: var(--journal-plate-bg);
+    border: 8px solid var(--journal-plate-border);
+    border-radius: 3px;
+    transform: rotate(-1.2deg);
+    box-shadow:
+      var(--journal-photo-shadow),
+      inset 0 0 0 1px var(--journal-plate-matte);
+  }
+
+  .journal-plate-wrap::before,
+  .journal-plate-wrap::after {
+    content: '';
+    position: absolute;
+    width: 68px;
+    height: 19px;
+    background-color: var(--journal-tape);
+    background-image: repeating-linear-gradient(
+      90deg,
+      rgb(255 255 255 / 0.14) 0,
+      rgb(255 255 255 / 0.14) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+    border-top: 1px solid var(--journal-tape-edge);
+    border-bottom: 1px solid var(--journal-tape-edge);
+    border-radius: 1px;
+    box-shadow: 0 1px 3px rgb(21 34 43 / 0.12);
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  .journal-plate-wrap::before {
+    top: -12px;
+    left: -18px;
+    transform: rotate(-38deg);
+  }
+
+  .journal-plate-wrap::after {
+    top: -12px;
+    right: -18px;
+    transform: rotate(36deg);
+  }
+
+  /* Passport and repeat-visit stamps */
+  .journal-stamp-first {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 6px 11px;
+    border-radius: 6px;
+    border: 2px solid currentColor;
+    outline: 1px solid currentColor;
+    outline-offset: -5px;
+    background-color: var(--journal-stamp-bg);
+    box-shadow: 0 2px 6px rgb(21 34 43 / 0.12);
+    line-height: 1.15;
+  }
+
+  .journal-stamp-repeat {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 3px 8px;
+    border-radius: 4px;
+    border: 1.5px solid currentColor;
+    background-color: var(--journal-stamp-bg);
+    box-shadow: 0 1px 4px rgb(21 34 43 / 0.10);
+    line-height: 1.15;
+  }
+
+  /* Polaroid photo print with archival corner mounts */
+  .journal-polaroid {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    background-color: var(--journal-plate-border);
+    padding: 7px 7px 0;
+    border-radius: 2px;
+    transform: rotate(var(--polaroid-angle, 0deg));
+    box-shadow: var(--journal-photo-shadow);
+    text-align: left;
+    border: 0;
+    cursor: pointer;
+    transition: transform 180ms var(--ease-out), box-shadow 180ms var(--ease-out);
+  }
+
+  /* Top archival photo-album corner mounts */
+  .journal-polaroid::before,
+  .journal-polaroid::after {
+    content: '';
+    position: absolute;
+    top: -2px;
+    width: 14px;
+    height: 14px;
+    background-color: var(--journal-mount-bg);
+    pointer-events: none;
+    z-index: 3;
+    filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.22));
+  }
+
+  .journal-polaroid::before {
+    left: -2px;
+    clip-path: polygon(0 0, 100% 0, 0 100%);
+    box-shadow: inset 1px 1px 0 var(--journal-mount-highlight);
+  }
+
+  .journal-polaroid::after {
+    right: -2px;
+    clip-path: polygon(0 0, 100% 0, 100% 100%);
+    box-shadow: inset -1px 1px 0 var(--journal-mount-highlight);
+  }
+
+  /* Bottom archival photo-album corner mounts */
+  .journal-photo-mount {
+    position: absolute;
+    bottom: -2px;
+    width: 14px;
+    height: 14px;
+    background-color: var(--journal-mount-bg);
+    pointer-events: none;
+    z-index: 3;
+    filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.22));
+  }
+
+  .journal-photo-mount-bl {
+    left: -2px;
+    clip-path: polygon(0 0, 0 100%, 100% 100%);
+  }
+
+  .journal-photo-mount-br {
+    right: -2px;
+    clip-path: polygon(100% 0, 100% 100%, 0 100%);
+  }
+
+  @media (hover: hover) {
+    .journal-polaroid:hover {
+      transform: rotate(var(--polaroid-angle, 0deg)) translateY(-2px);
+      box-shadow: var(--journal-photo-shadow-hover);
+    }
+  }
+
+  /* Plated-gold TOC strip for trips still under foil */
+  .journal-gold-strip {
+    display: inline-block;
+    max-width: 100%;
+    padding: 1px 7px;
+    border-radius: 4px;
+    background: linear-gradient(135deg, #EAD080 0%, #D4A43C 50%, #F0DA92 100%);
+    color: var(--journal-gold-strip-text);
+    font-weight: 600;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.48),
+      0 1px 2px rgb(21 34 43 / 0.14);
+  }
+
+  /* Under-gold sheet overlay covering an un-scratched trip page */
+  .journal-foil-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+  }
+
+  .journal-foil-cta {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    padding: 24px;
+    background: transparent;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 58px;
+    cursor: pointer;
+  }
+
+  .journal-foil-cta:focus-visible {
+    outline: 2px solid var(--journal-gold-strip-text);
+    outline-offset: -4px;
+  }
+
+  .journal-foil-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 16px;
+    border-radius: var(--radius-pill);
+    background-color: var(--surface);
+    color: var(--ink-primary);
+    font-size: 13px;
+    font-weight: 600;
+    box-shadow:
+      0 0 0 1px rgb(74 47 2 / 0.24),
+      0 6px 18px -4px rgb(21 34 43 / 0.34);
+    transition: transform 140ms var(--ease-out), background-color 140ms var(--ease-out);
+  }
+
+  @media (hover: hover) {
+    .journal-foil-cta:hover .journal-foil-pill {
+      transform: translateY(-1px);
+      background-color: var(--surface-elevated);
+    }
+  }
+}
+
+@keyframes journal-cast-depart {
+  0% {
+    opacity: 0.72;
+    transform: scaleX(1.35);
+  }
+  46% {
+    opacity: 0.34;
+    transform: scaleX(0.32);
+  }
+  56% {
+    opacity: 0;
+    transform: scaleX(0.08);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(0.08);
+  }
+}
+
+@keyframes journal-cast-arrive {
+  0% {
+    opacity: 0;
+    transform: scaleX(0.08);
+  }
+  44% {
+    opacity: 0;
+    transform: scaleX(0.14);
+  }
+  56% {
+    opacity: 0.68;
+    transform: scaleX(0.68);
+  }
+  82% {
+    opacity: 0.38;
+    transform: scaleX(1.22);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(1.35);
+  }
+}
+
+@keyframes journal-cast-solo-next {
+  0% {
+    opacity: 0.78;
+    transform: scaleX(1.4);
+  }
+  60% {
+    opacity: 0.32;
+    transform: scaleX(0.55);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(0.12);
+  }
+}
+
+@keyframes journal-cast-solo-prev {
+  0% {
+    opacity: 0.12;
+    transform: scaleX(0.2);
+  }
+  52% {
+    opacity: 0.62;
+    transform: scaleX(1.0);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(1.35);
+  }
+}
+
+@keyframes journal-flap-front-light {
+  0% {
+    opacity: 0;
+  }
+  46% {
+    opacity: 1;
+  }
+  54% {
+    opacity: 0.92;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes journal-flap-back-light {
+  0% {
+    opacity: 0;
+  }
+  46% {
+    opacity: 0.95;
+  }
+  72% {
+    opacity: 0.36;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes journal-flap-solo-out {
+  0% {
+    opacity: 0;
+  }
+  70% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes journal-flap-solo-in {
+  0% {
+    opacity: 1;
+  }
+  55% {
+    opacity: 0.42;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+:focus-visible {
+  outline: 2px solid var(--route-primary);
+  outline-offset: 2px;
+}
+
+/* Reduced motion: keep opacity fades, drop positional movement */
+@media (prefers-reduced-motion: reduce) {
+  .atlas-pop-anim[data-state='open'],
+  .atlas-sheet-anim[data-state='open'],
+  .atlas-drawer-anim[data-state='open'] {
+    animation: atlas-fade-in var(--dur-pop) var(--ease-out);
+  }
+  .atlas-pop-anim[data-state='closed'],
+  .atlas-sheet-anim[data-state='closed'],
+  .atlas-drawer-anim[data-state='closed'] {
+    animation: atlas-fade-out var(--dur-exit) var(--ease-out);
+  }
+  .atlas-dock-bump {
+    animation: none;
+  }
+  .journal-flap,
+  .journal-flap-solo,
+  .journal-flap-face::after,
+  .journal-flip-cast::before,
+  .journal-flip-cast::after,
+  .journal-corner::before,
+  .journal-corner::after,
+  .journal-polaroid,
+  .journal-foil-pill {
+    transition: none;
+    animation: none;
+  }
+  .journal-polaroid:hover {
+    transform: rotate(var(--polaroid-angle, 0deg));
+  }
+  .journal-foil-cta:hover .journal-foil-pill {
+    transform: none !important;
+  }
+}

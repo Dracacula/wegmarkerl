@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+      <PackageLicenseExpression>AGPL-3.0-only</PackageLicenseExpression>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Wegmarkerl.Entities\Wegmarkerl.Entities.csproj" />
+    <ProjectReference Include="..\Wegmarkerl.Businesslogic\Wegmarkerl.Businesslogic.csproj" />
+    <ProjectReference Include="..\Wegmarkerl.DataAccess\Wegmarkerl.DataAccess.csproj" />
+  </ItemGroup>
+
+</Project>
