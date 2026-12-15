@@ -1,0 +1,29 @@
+# git-cliff: turns conventional commit messages into a CHANGELOG.md section.
+# Used by scripts/changelog.sh; see "Releasing" in CONTRIBUTING.md.
+[changelog]
+header = ""
+body = """
+{% if version %}## [{{ version | trim_start_matches(pat="v") }}] - {{ timestamp | date(format="%Y-%m-%d") }}{% else %}## [Unreleased]{% endif %}
+{% for group, commits in commits | group_by(attribute="group") %}
+### {{ group | striptags | trim }}
+{% for commit in commits %}- {% if commit.scope %}{{ commit.scope }}: {% endif %}{{ commit.message | upper_first }}
+{% endfor %}{% endfor %}
+"""
+footer = ""
+trim = true
+
+[git]
+conventional_commits = true
+filter_unconventional = true
+protect_breaking_commits = true
+commit_parsers = [
+  { message = "^security", group = "<!-- 0 -->Security" },
+  { message = "^feat", group = "<!-- 1 -->Added" },
+  { message = "^fix", group = "<!-- 2 -->Fixed" },
+  { message = "^perf", group = "<!-- 3 -->Changed" },
+  { message = "^deps", group = "<!-- 4 -->Dependencies" },
+  { message = "^(docs|ci|test|chore|refactor|style|build)", skip = true },
+]
+filter_commits = false
+tag_pattern = "v[0-9]*"
+sort_commits = "oldest"

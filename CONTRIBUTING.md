@@ -18,6 +18,27 @@ Before opening one:
 3. Run `bash scripts/gate.sh`. It must pass.
 4. Keep the change focused, with tests for the behaviour you change.
 
+### Commit messages
+
+The changelog is generated from commit messages (the squash-merge title of a PR), so use a short [conventional commit](https://www.conventionalcommits.org/) subject:
+
+| Prefix | Changelog section |
+|---|---|
+| `security:` | Security |
+| `feat:` | Added |
+| `fix:` | Fixed |
+| `perf:` | Changed |
+| `deps:` | Dependencies |
+| `docs:` `ci:` `test:` `chore:` `refactor:` | not listed |
+
+A scope is optional: `fix(atlas): …`. Mark breaking changes with `!`, as in `feat!: …`.
+
+## Releasing (maintainer)
+
+1. `scripts/changelog.sh 0.1.3 --dry-run` previews the section; without `--dry-run` it adds it to `CHANGELOG.md` under `[Unreleased]`. It uses `git-cliff`, or its Docker image if that isn't installed.
+2. Edit the wording if needed, bump the version in the README, commit as `chore: release 0.1.3`.
+3. Tag and push: `git tag -a v0.1.3 -m v0.1.3 && git push origin main v0.1.3`. The tag builds the image and the release page from that section.
+
 ## License
 
 Wegmarkerl is licensed under AGPL-3.0-only. By contributing, you agree that your contribution is licensed the same way.
