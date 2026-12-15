@@ -1,4 +1,9 @@
 version: 2
+
+# Minor and patch updates arrive as one grouped PR per ecosystem and are meant to be
+# safe to take. Major updates arrive as separate PRs, because each one is a migration.
+# .NET stays on the current LTS (10) until it is upgraded on purpose, so the runtime-tied
+# packages and images skip major versions entirely.
 updates:
   - package-ecosystem: "nuget"
     directory: "/backend"
@@ -7,11 +12,27 @@ updates:
       day: "monday"
       time: "05:00"
       timezone: "UTC"
-    open-pull-requests-limit: 1
+    open-pull-requests-limit: 5
     groups:
-      backend-nuget:
+      backend-minor-patch:
         patterns:
           - "*"
+        update-types:
+          - "minor"
+          - "patch"
+    ignore:
+      - dependency-name: "Microsoft.EntityFrameworkCore*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.AspNetCore.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.Bcl.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Npgsql.EntityFrameworkCore.PostgreSQL"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "SQLitePCLRaw.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "dotnet-ef"
+        update-types: ["version-update:semver-major"]
     labels:
       - "dependencies"
       - "backend"
@@ -23,11 +44,14 @@ updates:
       day: "monday"
       time: "05:00"
       timezone: "UTC"
-    open-pull-requests-limit: 1
+    open-pull-requests-limit: 5
     groups:
-      frontend-npm:
+      frontend-minor-patch:
         patterns:
           - "*"
+        update-types:
+          - "minor"
+          - "patch"
     labels:
       - "dependencies"
       - "frontend"
@@ -39,11 +63,19 @@ updates:
       day: "monday"
       time: "05:00"
       timezone: "UTC"
-    open-pull-requests-limit: 1
+    open-pull-requests-limit: 3
     groups:
-      docker:
+      docker-minor-patch:
         patterns:
           - "*"
+        update-types:
+          - "minor"
+          - "patch"
+    ignore:
+      - dependency-name: "*dotnet/*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
     labels:
       - "dependencies"
       - "docker"
