@@ -6,7 +6,7 @@ Self-hosted travel planner for day-by-day itineraries on a map. Keep stops, rout
 
 ## What it does
 
-- **Day-by-day itineraries & map:** Organize outbound travel, daily stops, city transfers, and return trips in a timeline next to a map. Search places or drop pins, drag to reorder, and shift downstream stop times automatically.
+- **Day-by-day itineraries & map:** Organize outbound travel, daily stops, city transfers, and return trips in a timeline next to a map. Search places or drop pins, drag to reorder, mark fixed times, set optional opening hours (including split shifts), spot free gaps or conflicts inline, and preview/apply **Adjust times** with Undo (plus overnight `+1` carry-over across days).
 - **Routing:** Automatic walk, bike, and car routing (OSRM, Valhalla, OpenRouteService, or Google) plus public transit and trains (MOTIS 2 / Transitous or Google), or manual legs with carrier, line/flight number, times, and booking reference.
 - **Tickets, photos & weather:** Attach PDFs, boarding passes, photos (EXIF/GPS stripped on upload), and links to trips, days, or stops. Includes a basic image editor (crop, rotate, flip, annotate) and daily/hourly weather forecasts.
 - **Packing lists:** Personal lists per trip with categories, bags, templates, and import from past trips, plus shared categories where trip members claim who brings what.
@@ -28,6 +28,8 @@ Self-hosted travel planner for day-by-day itineraries on a map. Keep stops, rout
 | Travel journal | Sharing and invitations |
 | ![The day plan in dark mode](docs/screenshots/10-dark-mode.png) | <img src="docs/screenshots/11-phone-day.png" alt="Day plan on a phone" width="200"> <img src="docs/screenshots/12-phone-packing.png" alt="Packing list on a phone" width="200"> |
 | Dark mode | Mobile view |
+| ![Schedule conflicts with Adjust times preview and opening-hours warning](docs/screenshots/13-schedule-adjust.png) | ![Overnight carry-over strip and opening-hours warning on a stop card](docs/screenshots/14-overnight-and-opening-hours.png) |
+| Schedule checks and Adjust times | Overnight carry-over and opening hours |
 
 Screenshots show a demo instance with sample trips and Wikimedia Commons photos (credits in [`THIRD-PARTY-NOTICES.txt`](THIRD-PARTY-NOTICES.txt)).
 
