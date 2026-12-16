@@ -15,6 +15,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-16
+
+### Added
+- Add timeline schedule consistency, fixed times, and previewed reflow
+- Add optional stop opening hours and schedule warnings
+
+### Fixed
+- Clamp tall popovers within viewport bounds with contained scroll
+
+### Dependencies
+- Remove unused @radix-ui/react-tooltip
+
 ## [0.2.0] - 2026-12-16
 
 ### Added
