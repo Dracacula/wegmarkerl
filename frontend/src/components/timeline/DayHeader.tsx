@@ -7,6 +7,7 @@ export interface DayHeaderProps {
   weatherToggle?: React.ReactNode;
   actions?: React.ReactNode;
   layoutToggle?: React.ReactNode | null;
+  statusBar?: React.ReactNode;
 }
 
 /**
@@ -21,6 +22,7 @@ export function DayHeader({
   weatherToggle,
   actions,
   layoutToggle,
+  statusBar,
 }: DayHeaderProps) {
   const hasLeadingControls = Boolean(weatherToggle || actions);
   const hasAnyControls = Boolean(hasLeadingControls || layoutToggle);
@@ -53,6 +55,8 @@ export function DayHeader({
           </div>
         )}
       </div>
+
+      {statusBar}
     </div>
   );
 }

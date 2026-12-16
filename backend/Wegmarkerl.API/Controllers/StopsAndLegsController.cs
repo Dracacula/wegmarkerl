@@ -31,6 +31,10 @@ public sealed class StopsAndLegsController(StopReorderService stops, RoutingServ
     public async Task<IActionResult> DeleteStop(Guid tripId, Guid stopId, CancellationToken ct) =>
         Ok(await stops.DeleteStopAsync(tripId, stopId, SessionAuthHelper.GetRequiredUserId(User), ct));
 
+    [HttpPost("days/{dayId:guid}/times")]
+    public async Task<IActionResult> BatchUpdateDayTimes(Guid tripId, Guid dayId, BatchUpdateDayTimesRequest request, CancellationToken ct) =>
+        Ok(await stops.BatchUpdateDayTimesAsync(tripId, dayId, SessionAuthHelper.GetRequiredUserId(User), request, ct));
+
     [EnableRateLimiting("routing")]
     [HttpPut("legs/{legId:guid}")]
     public async Task<IActionResult> UpdateLeg(Guid tripId, Guid legId, UpdateLegRequest request, CancellationToken ct) =>

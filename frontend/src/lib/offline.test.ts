@@ -77,6 +77,7 @@ function makeTrip(id = 't1'): TripDetailDto {
             title: 'Museum',
             startTime: '09:00',
             endTime: '11:00',
+            isTimeFixed: false,
             latitude: 48.2,
             longitude: 16.37,
             address: null,

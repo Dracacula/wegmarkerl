@@ -59,6 +59,7 @@ const baseTrip: TripDetailDto = {
           title: 'Grossglockner',
           startTime: null,
           endTime: null,
+          isTimeFixed: false,
           latitude: null,
           longitude: null,
           address: null,

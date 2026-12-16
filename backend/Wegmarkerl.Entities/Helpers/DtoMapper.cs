@@ -72,7 +72,8 @@ public static class DtoMapper
         useOverrideNotes ? overrideNotes : s.Notes,
         overrideIsPrivateNotes ?? s.IsPrivateNotes,
         s.RowVersion,
-        stopAttachments.Select(a => ToDto(a, redactAttachmentBookingCodes)).ToList());
+        stopAttachments.Select(a => ToDto(a, redactAttachmentBookingCodes)).ToList(),
+        s.IsTimeFixed);
 
     public static TripDayDto ToDto(TripDay day, IReadOnlyList<Attachment> tripAttachments)
     {

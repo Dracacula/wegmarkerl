@@ -101,7 +101,8 @@ public sealed class BackupService(
         string? BookingRef,
         string? MetadataJson,
         string? Notes,
-        bool IsPrivateNotes);
+        bool IsPrivateNotes,
+        bool IsTimeFixed = false);
 
     private sealed record ExportLegData(
         Guid Id,
@@ -392,6 +393,7 @@ public sealed class BackupService(
                         Title = stopTitle,
                         StartTime = s.StartTime,
                         EndTime = s.EndTime,
+                        IsTimeFixed = s.IsTimeFixed && s.StartTime.HasValue,
                         Latitude = s.Latitude,
                         Longitude = s.Longitude,
                         CountryCode = s.Latitude.HasValue && s.Longitude.HasValue
@@ -969,7 +971,7 @@ public sealed class BackupService(
                 d.Stops.OrderBy(s => s.SortOrder).Select(s => new ExportStopData(
                     s.Id, s.CategoryId, s.SortOrder, s.Title, s.StartTime, s.EndTime,
                     s.Latitude, s.Longitude, s.Address, s.WebsiteUrl, s.BookingRef,
-                    s.MetadataJson, s.Notes, s.IsPrivateNotes)).ToList(),
+                    s.MetadataJson, s.Notes, s.IsPrivateNotes, s.IsTimeFixed)).ToList(),
                 d.Legs.Select(l => new ExportLegData(
                     l.Id, l.FromStopId, l.ToStopId, l.Mode, l.IsManualOverride,
                     l.DurationMinutes, l.DistanceMeters, l.RouteGeoJson, l.Carrier,

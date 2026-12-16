@@ -7,6 +7,7 @@ import {
   applyLegUpdated,
   applyStopCreated,
   applyStopUpdated,
+  computeCrossDayTargetIndex,
   hasPendingLegs,
   optimisticCreateStop,
   optimisticDeleteStop,
@@ -24,6 +25,7 @@ function makeStop(id: string, dayId: string, sortOrder: number, title = id): Tri
     title,
     startTime: null,
     endTime: null,
+    isTimeFixed: false,
     latitude: 48.2 + sortOrder * 0.01,
     longitude: 16.37,
     address: null,
@@ -195,5 +197,53 @@ describe('tripCache helpers', () => {
     ]);
     expect(patchedDay.days[0].legs.map((l) => l.id)).toEqual(['l-bridge']);
     expect(hasPendingLegs(patchedDay)).toBe(true);
+  });
+
+  it('propagates isTimeFixed in optimistic create/update and resets it when startTime is cleared', () => {
+    const trip = makeTrip();
+    const created = optimisticCreateStop(
+      trip,
+      'd1',
+      { title: 'Flight Check-in', startTime: '08:00', isTimeFixed: true },
+      `${TEMP_STOP_PREFIX}2`
+    );
+    const createdStop = created.days[0].stops[created.days[0].stops.length - 1];
+    expect(createdStop.isTimeFixed).toBe(true);
+
+    const fixed = optimisticUpdateStop(trip, 's1', {
+      startTime: '09:00',
+      isTimeFixed: true,
+    });
+    expect(fixed.days[0].stops[0].isTimeFixed).toBe(true);
+
+    const cleared = optimisticUpdateStop(fixed, 's1', { startTime: null });
+    expect(cleared.days[0].stops[0].startTime).toBeNull();
+    expect(cleared.days[0].stops[0].isTimeFixed).toBe(false);
+  });
+
+  it('inserts fixed timed stops chronologically on cross-day move and appends flexible/untimed stops', () => {
+    const targetDay = {
+      stops: [
+        { ...makeStop('a', 'd2', 0), startTime: '09:00' },
+        { ...makeStop('b', 'd2', 1), startTime: null },
+        { ...makeStop('c', 'd2', 2), startTime: '12:00' },
+      ],
+    };
+
+    expect(
+      computeCrossDayTargetIndex({ isTimeFixed: true, startTime: '10:30' }, targetDay)
+    ).toBe(2);
+    expect(
+      computeCrossDayTargetIndex({ isTimeFixed: true, startTime: '08:00' }, targetDay)
+    ).toBe(0);
+    expect(
+      computeCrossDayTargetIndex({ isTimeFixed: true, startTime: '15:00' }, targetDay)
+    ).toBe(3);
+    expect(
+      computeCrossDayTargetIndex({ isTimeFixed: false, startTime: '10:30' }, targetDay)
+    ).toBe(3);
+    expect(
+      computeCrossDayTargetIndex({ isTimeFixed: true, startTime: null }, targetDay)
+    ).toBe(3);
   });
 });

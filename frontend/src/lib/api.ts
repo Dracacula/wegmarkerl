@@ -9,6 +9,7 @@ import type {
   AttachmentOwnerType,
   AuthMeDto,
   AuthStatusDto,
+  BatchUpdateDayTimesRequest,
   CategoryDto,
   CreateStopRequest,
   DayKind,
@@ -349,6 +350,15 @@ export const api = {
       request<void>(`/api/trips/${tripId}/days/${dayId}`, {
         method: 'DELETE',
         skipJson: true,
+      }),
+    batchUpdateTimes: (
+      tripId: string,
+      dayId: string,
+      body: BatchUpdateDayTimesRequest
+    ) =>
+      request<TripDayDto>(`/api/trips/${tripId}/days/${dayId}/times`, {
+        method: 'POST',
+        body: JSON.stringify(body),
       }),
   },
 

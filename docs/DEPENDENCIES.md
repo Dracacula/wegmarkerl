@@ -55,7 +55,7 @@ Adding, renaming, or changing a runtime setting touches **every link in this cha
   - `backend/Wegmarkerl.Businesslogic/Services/RouteCalculationQueue.cs` (background queue; tests must await `WaitForIdleAsync()`)
 - **Leg lifecycle & attachment preservation (critical coupling):**
   - `backend/Wegmarkerl.Businesslogic/Services/StopReorderService.cs` replaces legs when stops are inserted, deleted, or reordered. Because `TripService` surfaces trip-level attachments (`AttachmentOwnerType.Trip`), replacing a leg **must** preserve leg attachments via `AttachmentService.ReassignLegAttachmentsToTripAsync`.
-  - `backend/Wegmarkerl.Businesslogic/Rules/StopOrderingRules.cs` & `RippleTimeCalculator.cs` compute stop ordering and cascading times when leg durations change.
+  - `backend/Wegmarkerl.Businesslogic/Rules/StopOrderingRules.cs` & `RippleTimeCalculator.cs` compute stop ordering and manual ripple time shifts (skipping `IsTimeFixed` stops and preserving durations at midnight; previewed schedule reflow runs client-side in `frontend/src/lib/schedule.ts` and commits via `POST /api/trips/{tripId}/days/{dayId}/times`).
   - `backend/Wegmarkerl.API/Controllers/StopsAndLegsController.cs` & `AdminController.cs` (`POST /api/admin/routing/recalculate` bulk recalculation).
 - **Frontend consumers:**
   - `frontend/src/components/timeline/RouteConnector.tsx` (travel mode switcher, `supportsTransit`, `forceRecalculate`, manual transit fields, click-to-focus on map)
@@ -89,8 +89,9 @@ Adding, renaming, or changing a runtime setting touches **every link in this cha
 ### 2.4 Trips, Days, Stops & Timeline UI (`TripWorkspace` ↔ `SharedTripViewer` Parity)
 - **Dual-page parity rule:** Both `frontend/src/pages/TripWorkspace.tsx` (authenticated editor/viewer) and `frontend/src/pages/SharedTripViewer.tsx` (anonymous share link) render the same timeline + map stack. Any prop, layout, focus, or interaction change in shared components below **must be verified in both pages**:
   - `frontend/src/components/layout/TripLayout.tsx` (desktop split / list / map layout + mobile tabs)
-  - `frontend/src/components/timeline/DayHeader.tsx` (two-tier day title + right-aligned compact actions bar)
-  - `frontend/src/components/timeline/DayRail.tsx`, `StopCard.tsx`, `RouteConnector.tsx`, `QuickAddBar.tsx`
+  - `frontend/src/components/timeline/DayHeader.tsx` (two-tier day title + right-aligned compact actions bar + optional conflict status bar)
+  - `frontend/src/components/timeline/DayRail.tsx`, `StopCard.tsx`, `RouteConnector.tsx`, `QuickAddBar.tsx`, `AdjustTimesControl.tsx`, `DayCarryOverStrip.tsx`
+  - `frontend/src/lib/schedule.ts` (pure client-side schedule conflict/gap analysis, overnight carry-over, and stateless gap-absorbing reflow)
   - `frontend/src/components/map/TripMap.tsx` (`MapFocusTarget` with monotonic `nonce`, click-to-focus stops & legs, `prefers-reduced-motion`)
   - `frontend/src/components/weather/WeatherWidgets.tsx` (`DayWeatherToggle`, `DayWeatherStrip`)
   - `frontend/src/components/stops/StopDetailDrawer.tsx`, `tickets/TicketsPanel.tsx`, `notes/NotesPanel.tsx`
@@ -194,11 +195,11 @@ Before changing props, visual sizing, DOM structure, or return types in any modu
 
 | Shared Component / Module | Consumers | Contract / Gotchas to Preserve |
 | :--- | :--- | :--- |
-| `frontend/src/components/timeline/DayHeader.tsx` | `TripWorkspace.tsx`, `SharedTripViewer.tsx` | Two-tier layout (title + date/stop count on top; compact actions row right-aligned below). Must remain clean on both editable and read-only shared views. |
+| `frontend/src/components/timeline/DayHeader.tsx` | `TripWorkspace.tsx`, `SharedTripViewer.tsx` | Two-tier layout (title + date/stop count on top; compact actions row right-aligned below; optional `statusBar` third row for schedule conflicts). Must remain clean on both editable and read-only shared views. |
 | `frontend/src/components/layout/TripLayout.tsx` | `TripWorkspace.tsx`, `SharedTripViewer.tsx` | Desktop list/split/map view switcher and responsive mobile tabs; preserves map height and scroll containers. |
 | `frontend/src/components/map/TripMap.tsx` | `TripWorkspace.tsx`, `SharedTripViewer.tsx` | Accepts `MapFocusTarget` (monotonic `nonce`), renders markers + route legs, supports click-to-focus, respects `prefers-reduced-motion`, handles light/dark style switches and `?share=` token. |
-| `frontend/src/components/timeline/RouteConnector.tsx` | `TripWorkspace.tsx`, `SharedTripViewer.tsx` | Displays road/transit/manual legs; `readOnly` mode for shared views; `supportsTransit` controls transit auto-routing vs. manual-only; `onFocusLeg` focuses map. |
-| `frontend/src/components/timeline/StopCard.tsx` | `TripWorkspace.tsx`, `SharedTripViewer.tsx` | Click selects & focuses stop on map; drag handle hidden in `readOnly` mode; shows `StopWeatherBadge`. |
+| `frontend/src/components/timeline/RouteConnector.tsx` | `TripWorkspace.tsx`, `SharedTripViewer.tsx` | Displays road/transit/manual legs with Departure/Arrival inputs (preserved on save) and optional inline schedule gap/conflict cues; `readOnly` mode for shared views; `showScheduleStatus` gates gap/conflict cues independently of `readOnly`; `supportsTransit` controls transit auto-routing vs. manual-only; `onFocusLeg` focuses map. |
+| `frontend/src/components/timeline/StopCard.tsx` | `TripWorkspace.tsx`, `SharedTripViewer.tsx` | Click selects & focuses stop on map; renders inset fixed-time plate (`isTimeFixed`) and `+1` overnight end marker; drag handle hidden in `readOnly` mode; shows `StopWeatherBadge`. |
 | `frontend/src/components/weather/WeatherWidgets.tsx` | `DayHeader.tsx` (`TripWorkspace`, `SharedTripViewer`), `StopCard.tsx`, `StopDetailDrawer.tsx` | Supports `compact` sizing in `DayHeader`; gracefully hides when dates are outside forecast range. |
 | `frontend/src/components/stops/StopDetailDrawer.tsx` | `TripWorkspace.tsx`, `SharedTripViewer.tsx` | Must respect `readOnly` and never render private-note controls or edit actions in shared view. |
 | `frontend/src/components/tickets/TicketsPanel.tsx` & `TicketsDrawer.tsx` | `TripWorkspace.tsx`, `SharedTripViewer.tsx`, `StopDetailDrawer.tsx` | Attachment URLs must carry `?share=` token when opened from `SharedTripViewer`. |

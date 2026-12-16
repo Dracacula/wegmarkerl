@@ -1,3 +1,4 @@
+import { parseClockMinutes } from './schedule';
 import type {
   CreateStopRequest,
   TravelLegDto,
@@ -83,6 +84,7 @@ export function optimisticCreateStop(
         title: body.title.trim(),
         startTime: body.startTime ?? null,
         endTime: body.endTime ?? null,
+        isTimeFixed: Boolean(body.startTime && body.isTimeFixed),
         latitude: body.latitude ?? null,
         longitude: body.longitude ?? null,
         address: body.address ?? null,
@@ -146,6 +148,12 @@ export function optimisticUpdateStop(
         ...day,
         stops: day.stops.map((s) => {
           if (s.id !== stopId) return s;
+          const nextIsTimeFixed =
+            body.startTime === null && body.isTimeFixed !== true
+              ? false
+              : body.isTimeFixed !== undefined
+                ? body.isTimeFixed
+                : s.isTimeFixed;
           return {
             ...s,
             title: body.title !== undefined ? body.title.trim() || s.title : s.title,
@@ -154,6 +162,7 @@ export function optimisticUpdateStop(
             startTime:
               body.startTime !== undefined ? body.startTime : s.startTime,
             endTime: body.endTime !== undefined ? body.endTime : s.endTime,
+            isTimeFixed: nextIsTimeFixed,
             latitude: body.latitude !== undefined ? body.latitude : s.latitude,
             longitude:
               body.longitude !== undefined ? body.longitude : s.longitude,
@@ -339,4 +348,29 @@ export function applyDayLegsUpdated(
     ...trip,
     days: trip.days.map((day) => (day.id === dayId ? { ...day, legs } : day)),
   };
+}
+
+/**
+ * Computes the insertion index when moving a stop to another day:
+ * fixed timed stops insert chronologically before the first later timed stop;
+ * flexible or untimed stops append at the end.
+ */
+export function computeCrossDayTargetIndex(
+  movingStop: Pick<TripStopDto, 'isTimeFixed' | 'startTime'>,
+  targetDay: Pick<TripDayDto, 'stops'> | undefined
+): number {
+  if (!targetDay) return 0;
+  const ordered = [...targetDay.stops].sort((a, b) => a.sortOrder - b.sortOrder);
+  if (!movingStop.isTimeFixed || !movingStop.startTime) {
+    return ordered.length;
+  }
+  const movedStartMin = parseClockMinutes(movingStop.startTime);
+  if (movedStartMin === null) {
+    return ordered.length;
+  }
+  const insertIdx = ordered.findIndex((s) => {
+    const startMin = parseClockMinutes(s.startTime);
+    return startMin !== null && startMin > movedStartMin;
+  });
+  return insertIdx === -1 ? ordered.length : insertIdx;
 }

@@ -27,6 +27,7 @@ import { invalidateAtlas } from '@/lib/atlasCache';
 import { useOptionalAuth } from '@/app/AuthContext';
 import { useOfflineAttachmentUrl } from '@/lib/offline';
 import { makeToastError } from '@/lib/formatters';
+import { isOvernightRange } from '@/lib/schedule';
 import { safeExternalUrl } from '@/lib/safeUrl';
 import {
   CATEGORY_COLOR_PRESETS,
@@ -49,6 +50,7 @@ import {
   Input,
   InsetPanel,
   SectionLabel,
+  Switch,
   Textarea,
   useToast,
 } from '@/components/ui';
@@ -146,6 +148,7 @@ export function StopDetailDrawer({
   const [categoryId, setCategoryId] = useState<string>('');
   const [startTime, setStartTime] = useState('');
   const [endTime, setEndTime] = useState('');
+  const [isTimeFixed, setIsTimeFixed] = useState(false);
   const [address, setAddress] = useState('');
   const [latitude, setLatitude] = useState('');
   const [longitude, setLongitude] = useState('');
@@ -211,6 +214,7 @@ export function StopDetailDrawer({
     setCategoryId(stop.categoryId ?? '');
     setStartTime(stop.startTime ? stop.startTime.slice(0, 5) : '');
     setEndTime(stop.endTime ? stop.endTime.slice(0, 5) : '');
+    setIsTimeFixed(Boolean(stop.startTime && stop.isTimeFixed));
     setAddress(stop.address ?? '');
     setLatitude(stop.latitude != null ? String(stop.latitude) : '');
     setLongitude(stop.longitude != null ? String(stop.longitude) : '');
@@ -255,6 +259,7 @@ export function StopDetailDrawer({
       categoryId !== (stop.categoryId ?? '') ||
       startTime !== (stop.startTime ? stop.startTime.slice(0, 5) : '') ||
       endTime !== (stop.endTime ? stop.endTime.slice(0, 5) : '') ||
+      isTimeFixed !== Boolean(stop.startTime && stop.isTimeFixed) ||
       address !== (stop.address ?? '') ||
       latitude !== (stop.latitude != null ? String(stop.latitude) : '') ||
       longitude !== (stop.longitude != null ? String(stop.longitude) : '') ||
@@ -273,6 +278,7 @@ export function StopDetailDrawer({
     categoryId,
     startTime,
     endTime,
+    isTimeFixed,
     address,
     latitude,
     longitude,
@@ -323,6 +329,7 @@ export function StopDetailDrawer({
         categoryId: categoryId || null,
         startTime: startTime || null,
         endTime: endTime || null,
+        isTimeFixed: Boolean(startTime) && isTimeFixed,
         address: address.trim() || null,
         latitude: latitude.trim() ? Number(latitude) : null,
         longitude: longitude.trim() ? Number(longitude) : null,
@@ -633,34 +640,67 @@ export function StopDetailDrawer({
             (startTime || endTime) && (
               <div className="flex items-center gap-2 text-sm text-[var(--ink-secondary)] font-numeric">
                 <Clock className="h-4 w-4 text-[var(--ink-muted)] shrink-0" />
-                <span>
-                  {startTime || '-'}
-                  {endTime ? ` – ${endTime}` : ''}
+                <span className="inline-flex items-baseline">
+                  <span>
+                    {startTime || '-'}
+                    {endTime ? ` – ${endTime}` : ''}
+                  </span>
+                  {isOvernightRange(startTime, endTime) && (
+                    <sup
+                      aria-label={t('timeline.nextDayAria')}
+                      className="ms-0.5 text-[10px] font-semibold text-[var(--ink-muted)]"
+                    >
+                      +1
+                    </sup>
+                  )}
                 </span>
+                {stop.isTimeFixed && startTime && (
+                  <span className="px-1.5 py-0.5 rounded-[var(--radius-inner)] bg-[var(--surface-inset)] border border-[var(--border-strong)] text-[11px] font-sans font-medium text-[var(--ink-secondary)]">
+                    {t('timeline.fixedTimeBadge')}
+                  </span>
+                )}
               </div>
             )
           ) : (
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <FieldLabel htmlFor="stop-start">{t('timeline.startTime')}</FieldLabel>
-                <Input
-                  id="stop-start"
-                  type="time"
-                  className="font-numeric"
-                  value={startTime}
-                  onChange={(e) => setStartTime(e.target.value)}
-                />
+            <div className="space-y-2">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <FieldLabel htmlFor="stop-start">{t('timeline.startTime')}</FieldLabel>
+                  <Input
+                    id="stop-start"
+                    type="time"
+                    className="font-numeric"
+                    value={startTime}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setStartTime(val);
+                      if (!val) setIsTimeFixed(false);
+                    }}
+                  />
+                </div>
+                <div>
+                  <FieldLabel htmlFor="stop-end">{t('timeline.endTime')}</FieldLabel>
+                  <Input
+                    id="stop-end"
+                    type="time"
+                    className="font-numeric"
+                    value={endTime}
+                    onChange={(e) => setEndTime(e.target.value)}
+                  />
+                </div>
               </div>
-              <div>
-                <FieldLabel htmlFor="stop-end">{t('timeline.endTime')}</FieldLabel>
-                <Input
-                  id="stop-end"
-                  type="time"
-                  className="font-numeric"
-                  value={endTime}
-                  onChange={(e) => setEndTime(e.target.value)}
-                />
-              </div>
+              <Switch
+                id="stop-time-fixed"
+                checked={Boolean(startTime) && isTimeFixed}
+                disabled={!startTime}
+                onCheckedChange={setIsTimeFixed}
+                label={t('timeline.fixedTime')}
+                hint={
+                  !startTime
+                    ? t('timeline.fixedTimeNeedsStart')
+                    : t('timeline.fixedTimeHint')
+                }
+              />
             </div>
           )}
 

@@ -31,4 +31,18 @@ describe('DayHeader', () => {
     expect(screen.getByRole('heading', { name: 'Day 1' })).toBeTruthy();
     expect(screen.getByText('0 stops')).toBeTruthy();
   });
+
+  it('renders optional statusBar row only when provided', () => {
+    const { rerender } = render(<DayHeader title="Day 1" stopsLabel="2 stops" />);
+    expect(screen.queryByTestId('status-bar')).toBeNull();
+
+    rerender(
+      <DayHeader
+        title="Day 1"
+        stopsLabel="2 stops"
+        statusBar={<div data-testid="status-bar">1 time conflict</div>}
+      />
+    );
+    expect(screen.getByTestId('status-bar')).toHaveTextContent('1 time conflict');
+  });
 });

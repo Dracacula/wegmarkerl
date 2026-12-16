@@ -16,6 +16,7 @@ function makeStop(overrides: Partial<TripStopDto> = {}): TripStopDto {
     title: 'Kunsthistorisches Museum',
     startTime: '09:00',
     endTime: '11:30',
+    isTimeFixed: false,
     latitude: 48.2038,
     longitude: 16.3618,
     address: 'Maria-Theresien-Platz, Vienna',
@@ -165,7 +166,58 @@ describe('StopDetailDrawer state preservation & null-clearing payload', () => {
         expect.objectContaining({
           startTime: null,
           endTime: null,
+          isTimeFixed: false,
           address: null,
+        })
+      );
+    });
+  });
+
+  it('toggles Fixed time switch, disables it when start time is empty, and auto-resets it when start time is cleared', async () => {
+    const onSaveStop = vi.fn().mockResolvedValue(undefined);
+    render(
+      wrap(
+        <StopDetailDrawer
+          open
+          onOpenChange={vi.fn()}
+          tripId="trip-1"
+          stop={makeStop({ startTime: '09:00', isTimeFixed: false })}
+          categories={BASE_CATEGORIES}
+          onSaveStop={onSaveStop}
+        />
+      )
+    );
+
+    const fixedSwitch = document.getElementById('stop-time-fixed') as HTMLButtonElement;
+    expect(fixedSwitch).toBeTruthy();
+    expect(fixedSwitch).toHaveAttribute('aria-checked', 'false');
+    expect(fixedSwitch).not.toBeDisabled();
+
+    fireEvent.click(fixedSwitch);
+    expect(fixedSwitch).toHaveAttribute('aria-checked', 'true');
+
+    // Clearing start time resets fixed time to false and disables the switch
+    fireEvent.change(document.getElementById('stop-start') as HTMLInputElement, {
+      target: { value: '' },
+    });
+    expect(fixedSwitch).toHaveAttribute('aria-checked', 'false');
+    expect(fixedSwitch).toBeDisabled();
+
+    // Setting start time again re-enables the switch and lets user fix it
+    fireEvent.change(document.getElementById('stop-start') as HTMLInputElement, {
+      target: { value: '10:15' },
+    });
+    expect(fixedSwitch).not.toBeDisabled();
+    fireEvent.click(fixedSwitch);
+    expect(fixedSwitch).toHaveAttribute('aria-checked', 'true');
+
+    fireEvent.click(screen.getByRole('button', { name: /^save$|^speichern$/i }));
+    await waitFor(() => {
+      expect(onSaveStop).toHaveBeenCalledWith(
+        'stop-1',
+        expect.objectContaining({
+          startTime: '10:15',
+          isTimeFixed: true,
         })
       );
     });

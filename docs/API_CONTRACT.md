@@ -53,7 +53,7 @@ Only active when `mapProvider` is `"google"` (else `404`). Requires a signed-in 
         "id": "uuid", "tripDayId": "uuid", "categoryId": "uuid", "sortOrder": 0, "title": "...",
         "startTime": "09:00", "endTime": "11:00", "latitude": 48.2082, "longitude": 16.3738,
         "address": "...", "websiteUrl": "...", "bookingRef": "...", "metadataJson": null,
-        "notes": "...", "isPrivateNotes": false, "rowVersion": 1,
+        "notes": "...", "isPrivateNotes": false, "isTimeFixed": false, "rowVersion": 1,
         "attachments": [{ "id": "uuid", "ownerType": "Stop", "ownerId": "uuid", "kind": "Image|TicketPdf|TicketImage|Link", "label": "...", "fileName": "...", "contentType": "...", "sizeBytes": 1234, "externalUrl": null, "bookingCode": null, "createdAt": "..." }]
       }],
       "legs": [{
@@ -82,8 +82,9 @@ Only active when `mapProvider` is `"google"` (else `404`). Requires a signed-in 
 - `DELETE /api/trips/{tripId}/categories/{categoryId}` → `204`
 
 ## Stops & Drag-and-Drop (`/api/trips/{tripId}/stops`)
-- `POST /api/trips/{tripId}/days/{dayId}/stops` `{ title, categoryId?, insertAtIndex?, startTime?, endTime?, latitude?, longitude?, address?, websiteUrl?, bookingRef?, metadataJson?, notes?, isPrivateNotes? }` → `201 { stop, recalculatedLegs }`
-- `PATCH /api/trips/{tripId}/stops/{stopId}` `{ title?, categoryId?, startTime?, endTime?, latitude?, longitude?, address?, websiteUrl?, bookingRef?, metadataJson?, notes?, isPrivateNotes?, rippleDeltaMinutes?: number }` → `200 { stop, updatedStops?, recalculatedLegs }`
+- `POST /api/trips/{tripId}/days/{dayId}/stops` `{ title, categoryId?, insertAtIndex?, startTime?, endTime?, latitude?, longitude?, address?, websiteUrl?, bookingRef?, metadataJson?, notes?, isPrivateNotes?, isTimeFixed? }` → `201 { stop, recalculatedLegs }` (`400` if `isTimeFixed: true` without `startTime`)
+- `PATCH /api/trips/{tripId}/stops/{stopId}` `{ title?, categoryId?, startTime?, endTime?, latitude?, longitude?, address?, websiteUrl?, bookingRef?, metadataJson?, notes?, isPrivateNotes?, isTimeFixed?, rippleDeltaMinutes?: number }` → `200 { stop, updatedStops?, recalculatedLegs }` (`400` if `isTimeFixed: true` without `startTime`; clearing `startTime` resets `isTimeFixed` to `false`; `rippleDeltaMinutes` skips `isTimeFixed` stops and preserves durations at midnight instead of clamping independently)
+- `POST /api/trips/{tripId}/days/{dayId}/times` `{ expectedStopIds: string[], anchor?: { stopId, expectedRowVersion, startTime?, endTime?, isTimeFixed }, updates: [{ stopId, expectedRowVersion, startTime?, endTime? }] }` → `200 TripDayDto` (atomic batch time update for previewed schedule reflow and Undo; `409` if `expectedStopIds` order or any `expectedRowVersion` is stale; `400` if empty, any `updates` target has `isTimeFixed: true`, `anchor` sets `isTimeFixed: true` without `startTime`, or any stop does not belong to `dayId`)
 - `POST /api/trips/{tripId}/stops/reorder` `{ stopId, targetDayId, targetIndex }` → `200 { affectedDays: TripDayDto[] }`
 - `DELETE /api/trips/{tripId}/stops/{stopId}` → `200 { affectedDay: TripDayDto }`
 

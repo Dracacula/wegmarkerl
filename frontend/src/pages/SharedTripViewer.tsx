@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Compass, MapPin } from 'lucide-react';
 import { api } from '@/lib/api';
+import { computeDayCarryOver } from '@/lib/schedule';
 import { formatDateRange, formatLocalDate, getAppLocale } from '@/i18n';
 import { useBreakpoint } from '@/lib/useBreakpoint';
 import { useSharedDayWeather, useTemperatureUnit } from '@/lib/weather';
@@ -23,6 +24,7 @@ import {
 } from '@/components/layout/TripLayout';
 import { StopCard } from '@/components/timeline/StopCard';
 import { DayHeader } from '@/components/timeline/DayHeader';
+import { DayCarryOverStrip } from '@/components/timeline/DayCarryOverStrip';
 import { RouteConnector } from '@/components/timeline/RouteConnector';
 import { TripMap, type MapCameraState, type MapFocusTarget } from '@/components/map/TripMap';
 import { StopDetailDrawer } from '@/components/stops/StopDetailDrawer';
@@ -59,6 +61,7 @@ export function SharedTripViewer() {
   );
   const userChoseLayoutRef = useRef(false);
   const mapCameraRef = useRef<MapCameraState | null>(null);
+  const pendingCarryOverFocusStopIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (userChoseLayoutRef.current) return;
@@ -89,13 +92,31 @@ export function SharedTripViewer() {
 
   useEffect(() => {
     setWeatherExpanded(false);
-    setMapFocusTarget(null);
-  }, [activeDayId]);
+    if (pendingCarryOverFocusStopIdRef.current) {
+      const targetStopId = pendingCarryOverFocusStopIdRef.current;
+      pendingCarryOverFocusStopIdRef.current = null;
+      focusStopOnMap(targetStopId);
+    } else {
+      setMapFocusTarget(null);
+    }
+  }, [activeDayId, focusStopOnMap]);
 
   const activeDay = useMemo(
     () => trip?.days.find((d) => d.id === activeDayId) ?? trip?.days[0],
     [trip, activeDayId]
   );
+
+  const orderedDays = useMemo(
+    () => [...(trip?.days ?? [])].sort((a, b) => a.sortOrder - b.sortOrder),
+    [trip?.days]
+  );
+
+  const prevDayCarryOver = useMemo(() => {
+    if (!activeDay) return null;
+    const idx = orderedDays.findIndex((d) => d.id === activeDay.id);
+    if (idx <= 0) return null;
+    return computeDayCarryOver(orderedDays[idx - 1]);
+  }, [orderedDays, activeDay]);
 
   const weatherEnabled = configQuery.data?.weatherEnabled ?? false;
   const distanceUnit = configQuery.data?.defaultUnits ?? 'km';
@@ -261,12 +282,38 @@ export function SharedTripViewer() {
 
       <div className="flex-1 overflow-y-auto atlas-scroll p-3.5 sm:p-4">
         {!activeDay || activeDay.stops.length === 0 ? (
-          <EmptyState
-            icon={<MapPin className="h-6 w-6" />}
-            title={t('days.emptyDay')}
-          />
+          <div className="space-y-3">
+            {prevDayCarryOver && (
+              <DayCarryOverStrip
+                carryOver={prevDayCarryOver}
+                showScheduleStatus={false}
+                hasStops={false}
+                onJumpToSource={(dayId, stopId) => {
+                  pendingCarryOverFocusStopIdRef.current = stopId;
+                  setActiveDayId(dayId);
+                  setSelectedStopId(stopId);
+                }}
+              />
+            )}
+            <EmptyState
+              icon={<MapPin className="h-6 w-6" />}
+              title={t('days.emptyDay')}
+            />
+          </div>
         ) : (
           <div className="space-y-0">
+            {prevDayCarryOver && (
+              <DayCarryOverStrip
+                carryOver={prevDayCarryOver}
+                showScheduleStatus={false}
+                hasStops={activeDay.stops.length > 0}
+                onJumpToSource={(dayId, stopId) => {
+                  pendingCarryOverFocusStopIdRef.current = stopId;
+                  setActiveDayId(dayId);
+                  setSelectedStopId(stopId);
+                }}
+              />
+            )}
             {activeDay.stops.map((stop, idx) => {
               const nextStop = activeDay.stops[idx + 1];
               const leg = nextStop
@@ -279,7 +326,7 @@ export function SharedTripViewer() {
                   <StopCard
                     stop={stop}
                     index={idx}
-                    isFirst={idx === 0}
+                    isFirst={idx === 0 && !prevDayCarryOver}
                     isLast={idx === activeDay.stops.length - 1}
                     category={
                       stop.categoryId ? categoriesById.get(stop.categoryId) : undefined
@@ -299,6 +346,7 @@ export function SharedTripViewer() {
                       leg={leg}
                       unit={configQuery.data?.defaultUnits ?? 'km'}
                       readOnly
+                      showScheduleStatus={false}
                       highlighted={leg?.id === highlightedLegId}
                       onHighlight={setHighlightedLegId}
                       onFocusLeg={focusLegOnMap}

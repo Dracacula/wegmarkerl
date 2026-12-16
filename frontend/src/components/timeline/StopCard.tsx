@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useTranslation } from 'react-i18next';
@@ -28,8 +28,14 @@ import {
   getCategoryLabel,
   getContrastInk,
   getReadableCategoryColor,
-  parseTimeToMinutes,
 } from '@/lib/categories';
+import {
+  isOvernightRange,
+  proposeDayReflow,
+  type AnchorStopEdit,
+  type DayCarryOver,
+  type DayReflowProposal,
+} from '@/lib/schedule';
 import { useTheme } from '@/theme/ThemeProvider';
 import {
   Badge,
@@ -42,6 +48,7 @@ import {
   MenuLabel,
   MenuSeparator,
   Popover,
+  Switch,
 } from '@/components/ui';
 
 export interface StopCardProps {
@@ -50,6 +57,8 @@ export interface StopCardProps {
   isFirst?: boolean;
   isLast?: boolean;
   category?: CategoryDto;
+  day?: TripDayDto;
+  prevDayCarryOver?: DayCarryOver | null;
   days: TripDayDto[];
   selected?: boolean;
   readOnly?: boolean;
@@ -60,7 +69,11 @@ export interface StopCardProps {
     stopId: string,
     startTime: string | null,
     endTime: string | null,
-    rippleDeltaMinutes?: number
+    isTimeFixed: boolean
+  ) => Promise<void>;
+  onSaveAndAdjustFollowing?: (
+    anchorEdit: AnchorStopEdit,
+    proposal: DayReflowProposal
   ) => Promise<void>;
   onMoveToDay?: (stopId: string, targetDayId: string) => void;
   onDelete?: (stop: TripStopDto) => void;
@@ -72,6 +85,8 @@ export function StopCard({
   isFirst = false,
   isLast = false,
   category,
+  day,
+  prevDayCarryOver = null,
   days,
   selected = false,
   readOnly = false,
@@ -79,6 +94,7 @@ export function StopCard({
   tempUnit = 'c',
   onSelect,
   onUpdateTime,
+  onSaveAndAdjustFollowing,
   onMoveToDay,
   onDelete,
 }: StopCardProps) {
@@ -101,6 +117,7 @@ export function StopCard({
   const [timeOpen, setTimeOpen] = useState(false);
   const [startVal, setStartVal] = useState(formatShortTime(stop.startTime));
   const [endVal, setEndVal] = useState(formatShortTime(stop.endTime));
+  const [fixedVal, setFixedVal] = useState(Boolean(stop.startTime && stop.isTimeFixed));
   const [savingTime, setSavingTime] = useState(false);
 
   const style = {
@@ -114,12 +131,22 @@ export function StopCard({
   const pinInk = getContrastInk(pinColor, isDark ? '#0E1419' : '#FFFFFF');
   const iconTint = getReadableCategoryColor(category?.colorHex, isDark);
 
-  const prevStartMin = parseTimeToMinutes(stop.startTime);
-  const nextStartMin = parseTimeToMinutes(startVal);
-  const deltaMinutes =
-    prevStartMin != null && nextStartMin != null ? nextStartMin - prevStartMin : 0;
+  const anchorEdit = useMemo<AnchorStopEdit>(
+    () => ({
+      stopId: stop.id,
+      startTime: startVal || null,
+      endTime: endVal || null,
+      isTimeFixed: Boolean(startVal) && fixedVal,
+    }),
+    [stop.id, startVal, endVal, fixedVal]
+  );
 
-  const handleSaveTime = async (applyRipple: boolean) => {
+  const reflowProposal = useMemo(() => {
+    if (!timeOpen || !day) return null;
+    return proposeDayReflow(day, { prevDayCarryOver, anchorEdit });
+  }, [timeOpen, day, prevDayCarryOver, anchorEdit]);
+
+  const handleSaveTime = async () => {
     if (!onUpdateTime) return;
     setSavingTime(true);
     try {
@@ -127,8 +154,19 @@ export function StopCard({
         stop.id,
         startVal || null,
         endVal || null,
-        applyRipple && deltaMinutes !== 0 ? deltaMinutes : undefined
+        Boolean(startVal) && fixedVal
       );
+      setTimeOpen(false);
+    } finally {
+      setSavingTime(false);
+    }
+  };
+
+  const handleSaveAndAdjust = async () => {
+    if (!onSaveAndAdjustFollowing || !reflowProposal) return;
+    setSavingTime(true);
+    try {
+      await onSaveAndAdjustFollowing(anchorEdit, reflowProposal);
       setTimeOpen(false);
     } finally {
       setSavingTime(false);
@@ -143,17 +181,35 @@ export function StopCard({
 
   const startStr = formatShortTime(stop.startTime);
   const endStr = formatShortTime(stop.endTime);
+  const isFixedPlate = Boolean(stop.isTimeFixed && startStr);
+  const isOvernight = isOvernightRange(stop.startTime, stop.endTime);
 
   const timeColumnDisplay = (
-    <span className="flex flex-col items-end leading-tight font-numeric">
+    <span
+      title={isFixedPlate ? t('timeline.fixedTime') : undefined}
+      className={
+        isFixedPlate
+          ? 'flex flex-col items-end leading-tight font-numeric bg-[var(--surface-inset)] border border-[var(--border-strong)] rounded-[var(--radius-inner)] px-1.5 py-0.5'
+          : 'flex flex-col items-end leading-tight font-numeric'
+      }
+    >
+      {isFixedPlate && <span className="sr-only">{t('timeline.fixedTime')}</span>}
       {startStr ? (
         <>
           <span className="text-[15px] font-semibold text-[var(--ink-primary)]">
             {startStr}
           </span>
           {endStr && (
-            <span className="text-[13px] font-medium text-[var(--ink-muted)] mt-0.5">
-              {endStr}
+            <span className="text-[13px] font-medium text-[var(--ink-muted)] mt-0.5 inline-flex items-baseline">
+              <span>{endStr}</span>
+              {isOvernight && (
+                <sup
+                  aria-label={t('timeline.nextDayAria')}
+                  className="ms-0.5 text-[10px] font-semibold text-[var(--ink-muted)]"
+                >
+                  +1
+                </sup>
+              )}
             </span>
           )}
         </>
@@ -199,18 +255,20 @@ export function StopCard({
             open={timeOpen}
             onOpenChange={(next) => {
               if (next) {
-                setStartVal(formatShortTime(stop.startTime));
+                const nextStart = formatShortTime(stop.startTime);
+                setStartVal(nextStart);
                 setEndVal(formatShortTime(stop.endTime));
+                setFixedVal(Boolean(nextStart && stop.isTimeFixed));
               }
               setTimeOpen(next);
             }}
             align="start"
-            className="w-72"
+            className="w-72 overscroll-contain"
             trigger={
               <button
                 type="button"
                 aria-label={t('timeline.editTime')}
-                title={t('timeline.editTime')}
+                title={isFixedPlate ? t('timeline.fixedTime') : t('timeline.editTime')}
                 className="min-h-11 sm:min-h-9 coarse:min-h-11 px-1.5 -mx-1.5 rounded-[var(--radius-control)] inline-flex items-start justify-end pt-1.5 atlas-interactive cursor-pointer text-end"
               >
                 {timeColumnDisplay}
@@ -232,7 +290,11 @@ export function StopCard({
                     inputSize="sm"
                     className="font-numeric"
                     value={startVal}
-                    onChange={(e) => setStartVal(e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setStartVal(val);
+                      if (!val) setFixedVal(false);
+                    }}
                   />
                 </div>
                 <div>
@@ -249,19 +311,31 @@ export function StopCard({
                   />
                 </div>
               </div>
-              {deltaMinutes !== 0 && (
-                <Button
-                  size="sm"
-                  variant="accent"
-                  className="w-full justify-center"
-                  loading={savingTime}
-                  onClick={() => handleSaveTime(true)}
-                >
-                  {t('timeline.shiftFollowing', {
-                    delta: deltaMinutes > 0 ? `+${deltaMinutes}` : String(deltaMinutes),
-                  })}
-                </Button>
-              )}
+              <Switch
+                id={`fixed-${stop.id}`}
+                checked={Boolean(startVal) && fixedVal}
+                disabled={!startVal}
+                onCheckedChange={(checked) => setFixedVal(checked)}
+                label={t('timeline.fixedTime')}
+                hint={
+                  !startVal
+                    ? t('timeline.fixedTimeNeedsStart')
+                    : t('timeline.fixedTimeHint')
+                }
+              />
+              {onSaveAndAdjustFollowing &&
+                reflowProposal &&
+                reflowProposal.changes.length > 0 && (
+                  <Button
+                    size="sm"
+                    variant="accent"
+                    className="w-full justify-center"
+                    loading={savingTime}
+                    onClick={() => void handleSaveAndAdjust()}
+                  >
+                    {t('timeline.saveAndAdjustFollowing')}
+                  </Button>
+                )}
               <div className="flex justify-end gap-1.5">
                 <Button
                   size="sm"
@@ -275,7 +349,7 @@ export function StopCard({
                   size="sm"
                   variant="primary"
                   loading={savingTime}
-                  onClick={() => handleSaveTime(false)}
+                  onClick={() => void handleSaveTime()}
                 >
                   {t('app.save')}
                 </Button>

@@ -33,6 +33,7 @@ function makeStop(overrides: Partial<TripStopDto> = {}): TripStopDto {
     title: 'Stephansdom',
     startTime: '09:00',
     endTime: '11:00',
+    isTimeFixed: false,
     latitude: 48.2082,
     longitude: 16.3738,
     address: null,

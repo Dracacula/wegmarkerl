@@ -831,6 +831,9 @@ namespace Wegmarkerl.DataAccess.Persistence.Migrations
                     b.Property<bool>("IsPrivateNotes")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("IsTimeFixed")
+                        .HasColumnType("boolean");
+
                     b.Property<double?>("Latitude")
                         .HasColumnType("double precision");
 

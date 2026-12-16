@@ -29,6 +29,7 @@ public sealed class MigrationModelSyncTests
     private const string GroupPackingCategoriesMigrationId = "20261215005832_GroupPackingCategories";
     private const string TravelLegRoutingStatusMigrationId = "20261215105000_TravelLegRoutingStatus";
     private const string TripEmailInvitationsMigrationId = "20261215110000_TripEmailInvitations";
+    private const string AddStopIsTimeFixedMigrationId = "20261216120000_AddStopIsTimeFixed";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -60,6 +61,7 @@ public sealed class MigrationModelSyncTests
         Assert.Contains(GroupPackingItemsMigrationId, migrationsAssembly.Migrations.Keys);
         Assert.Contains(GroupPackingCategoriesMigrationId, migrationsAssembly.Migrations.Keys);
         Assert.Contains(TripEmailInvitationsMigrationId, migrationsAssembly.Migrations.Keys);
+        Assert.Contains(AddStopIsTimeFixedMigrationId, migrationsAssembly.Migrations.Keys);
         Assert.NotNull(migrationsAssembly.ModelSnapshot);
 
         var snapshotModel = runtimeInitializer.Initialize(migrationsAssembly.ModelSnapshot!.Model);
@@ -73,7 +75,7 @@ public sealed class MigrationModelSyncTests
             string.Join("\n", diffs.Select(op => $"- {op.GetType().Name}: {op}")));
 
         var latestMigrationId = migrationsAssembly.Migrations.Keys.OrderBy(k => k, StringComparer.Ordinal).Last();
-        Assert.Equal(TripEmailInvitationsMigrationId, latestMigrationId);
+        Assert.Equal(AddStopIsTimeFixedMigrationId, latestMigrationId);
         var latestMigration = migrationsAssembly.CreateMigration(
             migrationsAssembly.Migrations[latestMigrationId],
             context.Database.ProviderName!);
@@ -168,10 +170,20 @@ public sealed class MigrationModelSyncTests
         }
         Assert.Contains(routingStatusMigration.UpOperations, op => op.GetType().Name == "SqlOperation");
 
-        var emailInvitationDiffs = modelDiffer.GetDifferences(routingStatusTargetModel, latestTargetModel);
-        Assert.Equal(emailInvitationDiffs.Count, latestMigration.UpOperations.Count);
+        var emailInvitationsMigration = migrationsAssembly.CreateMigration(
+            migrationsAssembly.Migrations[TripEmailInvitationsMigrationId],
+            context.Database.ProviderName!);
+        var emailInvitationsTargetModel = runtimeInitializer.Initialize(emailInvitationsMigration.TargetModel).GetRelationalModel();
+        var emailInvitationDiffs = modelDiffer.GetDifferences(routingStatusTargetModel, emailInvitationsTargetModel);
+        Assert.Equal(emailInvitationDiffs.Count, emailInvitationsMigration.UpOperations.Count);
         Assert.Equal(
             emailInvitationDiffs.Select(op => op.GetType()).OrderBy(t => t.Name),
+            emailInvitationsMigration.UpOperations.Select(op => op.GetType()).OrderBy(t => t.Name));
+
+        var stopIsTimeFixedDiffs = modelDiffer.GetDifferences(emailInvitationsTargetModel, latestTargetModel);
+        Assert.Equal(stopIsTimeFixedDiffs.Count, latestMigration.UpOperations.Count);
+        Assert.Equal(
+            stopIsTimeFixedDiffs.Select(op => op.GetType()).OrderBy(t => t.Name),
             latestMigration.UpOperations.Select(op => op.GetType()).OrderBy(t => t.Name));
     }
 
@@ -309,6 +321,14 @@ public sealed class MigrationModelSyncTests
         Assert.Contains("CREATE TABLE trip_email_invitations", emailInvitationsUpSql);
         Assert.Contains("CREATE UNIQUE INDEX \"IX_trip_email_invitations_TripId_Email\"", emailInvitationsUpSql);
         Assert.NotEmpty(sqlGenerator.Generate(emailInvitationsMigration.DownOperations, designTimeModel));
+
+        var stopIsTimeFixedType = migrationsAssembly.Migrations[AddStopIsTimeFixedMigrationId];
+        var stopIsTimeFixedMigration = migrationsAssembly.CreateMigration(stopIsTimeFixedType, context.Database.ProviderName!);
+        var stopIsTimeFixedUpSql = string.Join(
+            "\n",
+            sqlGenerator.Generate(stopIsTimeFixedMigration.UpOperations, designTimeModel).Select(c => c.CommandText));
+        Assert.Contains("ALTER TABLE trip_stops ADD \"IsTimeFixed\" boolean NOT NULL DEFAULT FALSE", stopIsTimeFixedUpSql);
+        Assert.NotEmpty(sqlGenerator.Generate(stopIsTimeFixedMigration.DownOperations, designTimeModel));
     }
 
     [Fact]

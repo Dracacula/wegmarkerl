@@ -225,6 +225,7 @@ export interface TripStopDto {
   title: string;
   startTime: string | null;
   endTime: string | null;
+  isTimeFixed: boolean;
   latitude: number | null;
   longitude: number | null;
   address: string | null;
@@ -376,6 +377,7 @@ export interface CreateStopRequest {
   insertAtIndex?: number;
   startTime?: string | null;
   endTime?: string | null;
+  isTimeFixed?: boolean;
   latitude?: number | null;
   longitude?: number | null;
   address?: string | null;
@@ -391,6 +393,7 @@ export interface UpdateStopRequest {
   categoryId?: string | null;
   startTime?: string | null;
   endTime?: string | null;
+  isTimeFixed?: boolean;
   latitude?: number | null;
   longitude?: number | null;
   address?: string | null;
@@ -400,6 +403,27 @@ export interface UpdateStopRequest {
   notes?: string | null;
   isPrivateNotes?: boolean;
   rippleDeltaMinutes?: number;
+}
+
+export interface AnchorStopTimeUpdate {
+  stopId: string;
+  expectedRowVersion: number;
+  startTime: string | null;
+  endTime: string | null;
+  isTimeFixed: boolean;
+}
+
+export interface StopTimeUpdateItem {
+  stopId: string;
+  expectedRowVersion: number;
+  startTime: string | null;
+  endTime: string | null;
+}
+
+export interface BatchUpdateDayTimesRequest {
+  expectedStopIds: string[];
+  anchor?: AnchorStopTimeUpdate | null;
+  updates: StopTimeUpdateItem[];
 }
 
 export interface UpdateLegRequest {

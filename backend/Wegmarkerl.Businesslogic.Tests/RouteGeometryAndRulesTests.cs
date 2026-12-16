@@ -76,21 +76,23 @@ public sealed class RouteGeometryAndRulesTests
     }
 
     [Fact]
-    public void ShiftFollowingStops_ExtremeDeltas_ClampWithoutOverflow()
+    public void ShiftFollowingStops_ExtremeDeltas_SkipWithoutOverflowOrDurationCollapse()
     {
         var anchor = new TripStop { Id = Guid.NewGuid(), SortOrder = 0, StartTime = new TimeOnly(12, 0) };
-        var sMax = new TripStop { Id = Guid.NewGuid(), SortOrder = 1, StartTime = new TimeOnly(12, 0), EndTime = new TimeOnly(13, 0) };
-        var sMin = new TripStop { Id = Guid.NewGuid(), SortOrder = 1, StartTime = new TimeOnly(12, 0), EndTime = new TimeOnly(13, 0) };
+        var sMax = new TripStop { Id = Guid.NewGuid(), SortOrder = 1, StartTime = new TimeOnly(12, 0), EndTime = new TimeOnly(13, 0), RowVersion = 2 };
+        var sMin = new TripStop { Id = Guid.NewGuid(), SortOrder = 1, StartTime = new TimeOnly(12, 0), EndTime = new TimeOnly(13, 0), RowVersion = 3 };
 
         var modMax = RippleTimeCalculator.ShiftFollowingStops([anchor, sMax], anchor.Id, int.MaxValue);
-        Assert.Single(modMax);
-        Assert.Equal(new TimeOnly(23, 59), sMax.StartTime);
-        Assert.Equal(new TimeOnly(23, 59), sMax.EndTime);
+        Assert.Empty(modMax);
+        Assert.Equal(new TimeOnly(12, 0), sMax.StartTime);
+        Assert.Equal(new TimeOnly(13, 0), sMax.EndTime);
+        Assert.Equal(2, sMax.RowVersion);
 
         var modMin = RippleTimeCalculator.ShiftFollowingStops([anchor, sMin], anchor.Id, int.MinValue);
-        Assert.Single(modMin);
-        Assert.Equal(new TimeOnly(0, 0), sMin.StartTime);
-        Assert.Equal(new TimeOnly(0, 0), sMin.EndTime);
+        Assert.Empty(modMin);
+        Assert.Equal(new TimeOnly(12, 0), sMin.StartTime);
+        Assert.Equal(new TimeOnly(13, 0), sMin.EndTime);
+        Assert.Equal(3, sMin.RowVersion);
     }
 
     [Fact]

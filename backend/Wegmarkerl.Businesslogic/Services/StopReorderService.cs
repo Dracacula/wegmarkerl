@@ -34,6 +34,11 @@ public sealed class StopReorderService(
 
         ValidateCoordinates(request.Latitude, request.Longitude);
 
+        if (request.IsTimeFixed && request.StartTime is null)
+        {
+            throw new ValidationException("A fixed-time stop requires a start time.");
+        }
+
         if (request.CategoryId.HasValue)
         {
             await EnsureValidCategoryAsync(tripId, request.CategoryId.Value, cancellationToken);
@@ -55,6 +60,7 @@ public sealed class StopReorderService(
             Title = request.Title.Trim(),
             StartTime = request.StartTime,
             EndTime = request.EndTime,
+            IsTimeFixed = request.IsTimeFixed,
             Latitude = request.Latitude,
             Longitude = request.Longitude,
             CountryCode = request.Latitude.HasValue && request.Longitude.HasValue
@@ -141,6 +147,19 @@ public sealed class StopReorderService(
         }
         if (request.StartTime.IsSpecified) stop.StartTime = request.StartTime.Value;
         if (request.EndTime.IsSpecified) stop.EndTime = request.EndTime.Value;
+        if (request.IsTimeFixed.HasValue)
+        {
+            stop.IsTimeFixed = request.IsTimeFixed.Value;
+        }
+        else if (request.StartTime.IsSpecified && stop.StartTime is null)
+        {
+            stop.IsTimeFixed = false;
+        }
+
+        if (stop.IsTimeFixed && stop.StartTime is null)
+        {
+            throw new ValidationException("A fixed-time stop requires a start time.");
+        }
         if (request.Latitude.IsSpecified) stop.Latitude = request.Latitude.Value;
         if (request.Longitude.IsSpecified) stop.Longitude = request.Longitude.Value;
         if (request.Latitude.IsSpecified || request.Longitude.IsSpecified)
@@ -347,6 +366,120 @@ public sealed class StopReorderService(
 
         var attachments = await db.Attachments.AsNoTracking().Where(a => a.TripId == tripId).ToListAsync(cancellationToken);
         return new DeleteStopResponse(DtoMapper.ToDto(day, attachments));
+    }
+
+    public async Task<TripDayDto> BatchUpdateDayTimesAsync(
+        Guid tripId,
+        Guid dayId,
+        Guid userId,
+        BatchUpdateDayTimesRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        await auth.EnsureCanEditAsync(tripId, userId, cancellationToken);
+
+        if (request.ExpectedStopIds is null)
+        {
+            throw new ValidationException("Expected stop IDs are required.");
+        }
+
+        var updates = request.Updates ?? [];
+        if (request.Anchor is null && updates.Count == 0)
+        {
+            throw new ValidationException("At least an anchor edit or one stop time update is required.");
+        }
+
+        var seenUpdateIds = new HashSet<Guid>();
+        foreach (var item in updates)
+        {
+            if (!seenUpdateIds.Add(item.StopId))
+            {
+                throw new ValidationException("Duplicate stop ID in updates.");
+            }
+        }
+
+        if (request.Anchor is not null && seenUpdateIds.Contains(request.Anchor.StopId))
+        {
+            throw new ValidationException("Anchor stop cannot also appear in updates.");
+        }
+
+        if (request.Anchor is { IsTimeFixed: true, StartTime: null })
+        {
+            throw new ValidationException("A fixed-time stop requires a start time.");
+        }
+
+        var day = await db.TripDays
+            .Include(d => d.Stops)
+            .Include(d => d.Legs)
+            .FirstOrDefaultAsync(d => d.Id == dayId && d.TripId == tripId, cancellationToken)
+            ?? throw new NotFoundException("Day not found.");
+
+        var orderedStops = day.Stops.OrderBy(s => s.SortOrder).ToList();
+        if (!orderedStops.Select(s => s.Id).SequenceEqual(request.ExpectedStopIds))
+        {
+            throw new ConflictException("The stops in this day have changed. Refresh and try again.");
+        }
+
+        var stopsById = orderedStops.ToDictionary(s => s.Id);
+
+        TripStop? anchorStop = null;
+        if (request.Anchor is not null)
+        {
+            if (!stopsById.TryGetValue(request.Anchor.StopId, out anchorStop))
+            {
+                throw new ValidationException("Anchor stop does not belong to this day.");
+            }
+
+            if (anchorStop.RowVersion != request.Anchor.ExpectedRowVersion)
+            {
+                throw new ConflictException("A stop was modified concurrently. Refresh and try again.");
+            }
+        }
+
+        var resolvedUpdates = new List<(TripStop Stop, StopTimeUpdateItem Item)>(updates.Count);
+        foreach (var item in updates)
+        {
+            if (!stopsById.TryGetValue(item.StopId, out var targetStop))
+            {
+                throw new ValidationException("One or more stops do not belong to this day.");
+            }
+
+            if (targetStop.RowVersion != item.ExpectedRowVersion)
+            {
+                throw new ConflictException("A stop was modified concurrently. Refresh and try again.");
+            }
+
+            if (targetStop.IsTimeFixed)
+            {
+                throw new ValidationException("Fixed-time stops cannot be automatically shifted.");
+            }
+
+            resolvedUpdates.Add((targetStop, item));
+        }
+
+        if (anchorStop is not null && request.Anchor is not null)
+        {
+            anchorStop.StartTime = request.Anchor.StartTime;
+            anchorStop.EndTime = request.Anchor.EndTime;
+            anchorStop.IsTimeFixed = request.Anchor.IsTimeFixed;
+            anchorStop.RowVersion++;
+        }
+
+        foreach (var (targetStop, item) in resolvedUpdates)
+        {
+            targetStop.StartTime = item.StartTime;
+            targetStop.EndTime = item.EndTime;
+            targetStop.RowVersion++;
+        }
+
+        await TouchTripAsync(tripId, cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
+
+        var attachments = await db.Attachments
+            .AsNoTracking()
+            .Where(a => a.TripId == tripId)
+            .ToListAsync(cancellationToken);
+
+        return DtoMapper.ToDto(day, attachments);
     }
 
     private async Task<(

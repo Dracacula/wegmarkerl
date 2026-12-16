@@ -103,6 +103,7 @@ public sealed class TripStop
     public string Title { get; set; } = string.Empty;
     public TimeOnly? StartTime { get; set; }
     public TimeOnly? EndTime { get; set; }
+    public bool IsTimeFixed { get; set; }
     public double? Latitude { get; set; }
     public double? Longitude { get; set; }
     public string? CountryCode { get; set; }

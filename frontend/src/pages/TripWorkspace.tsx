@@ -43,6 +43,7 @@ import {
   applyLegUpdated,
   applyStopCreated,
   applyStopUpdated,
+  computeCrossDayTargetIndex,
   hasPendingLegs,
   isTempStopId,
   optimisticCreateStop,
@@ -52,13 +53,26 @@ import {
 } from '@/lib/tripCache';
 import { useOptionalAuth } from '@/app/AuthContext';
 import type {
+  AnchorStopTimeUpdate,
   CreateStopRequest,
   DayKind,
+  StopTimeUpdateItem,
+  TripDayDto,
   TripDetailDto,
   TripStopDto,
   UpdateLegRequest,
   UpdateStopRequest,
 } from '@/lib/types';
+import { formatShortTime } from '@/lib/categories';
+import {
+  analyzeDaySchedule,
+  computeDayCarryOver,
+  isLegConflict,
+  parseClockMinutes,
+  type AnchorStopEdit,
+  type DayReflowProposal,
+  type LegScheduleStatus,
+} from '@/lib/schedule';
 import {
   cacheGroupPackingForOffline,
   cachePackingForOffline,
@@ -92,6 +106,11 @@ import { SettingsMenu } from '@/components/layout/SettingsMenu';
 import { TripLayout, type ItineraryLayoutMode, type TripView } from '@/components/layout/TripLayout';
 import { StopCard } from '@/components/timeline/StopCard';
 import { DayHeader } from '@/components/timeline/DayHeader';
+import { DayCarryOverStrip } from '@/components/timeline/DayCarryOverStrip';
+import {
+  AdjustTimesControl,
+  AnchorAdjustPreviewDialog,
+} from '@/components/timeline/AdjustTimesControl';
 import { RouteConnector } from '@/components/timeline/RouteConnector';
 import { QuickAddBar } from '@/components/timeline/QuickAddBar';
 import { TripMap, type MapCameraState, type MapFocusTarget } from '@/components/map/TripMap';
@@ -213,6 +232,12 @@ export function TripWorkspace() {
     title: string;
   } | null>(null);
   const [confirmLeaveTrip, setConfirmLeaveTrip] = useState(false);
+  const [anchorPreview, setAnchorPreview] = useState<{
+    dayId: string;
+    anchorEdit: AnchorStopEdit;
+    proposal: DayReflowProposal;
+  } | null>(null);
+  const pendingCarryOverFocusStopIdRef = useRef<string | null>(null);
 
   const configQuery = useQuery({
     queryKey: ['public-config'],
@@ -268,13 +293,59 @@ export function TripWorkspace() {
   useEffect(() => {
     setInsertAtIndex(undefined);
     setWeatherExpanded(false);
-    setMapFocusTarget(null);
-  }, [activeDayId]);
+    setAnchorPreview(null);
+    if (pendingCarryOverFocusStopIdRef.current) {
+      const targetStopId = pendingCarryOverFocusStopIdRef.current;
+      pendingCarryOverFocusStopIdRef.current = null;
+      focusStopOnMap(targetStopId);
+    } else {
+      setMapFocusTarget(null);
+    }
+  }, [activeDayId, focusStopOnMap]);
 
   const activeDay = useMemo(
     () => trip?.days.find((d) => d.id === activeDayId) ?? trip?.days[0],
     [trip, activeDayId]
   );
+
+  const orderedDays = useMemo(
+    () => [...(trip?.days ?? [])].sort((a, b) => a.sortOrder - b.sortOrder),
+    [trip?.days]
+  );
+
+  const prevDayCarryOver = useMemo(() => {
+    if (!activeDay) return null;
+    const idx = orderedDays.findIndex((d) => d.id === activeDay.id);
+    if (idx <= 0) return null;
+    return computeDayCarryOver(orderedDays[idx - 1]);
+  }, [orderedDays, activeDay]);
+
+  const daySchedule = useMemo(
+    () => (activeDay ? analyzeDaySchedule(activeDay, prevDayCarryOver) : null),
+    [activeDay, prevDayCarryOver]
+  );
+
+  const timedStopCount = useMemo(
+    () =>
+      activeDay
+        ? activeDay.stops.filter((s) => parseClockMinutes(s.startTime) !== null).length
+        : 0,
+    [activeDay]
+  );
+
+  const stopPairConflictByToStopId = useMemo(() => {
+    const map = new Map<string, LegScheduleStatus>();
+    if (!daySchedule) return map;
+    for (const conflict of daySchedule.stopPairConflicts) {
+      map.set(
+        conflict.toStopId,
+        conflict.kind === 'out-of-order'
+          ? { kind: 'out-of-order' }
+          : { kind: 'short', shortfallMinutes: conflict.shortfallMinutes ?? 0 }
+      );
+    }
+    return map;
+  }, [daySchedule]);
 
   const weatherEnabled = configQuery.data?.weatherEnabled ?? false;
   const distanceUnit = configQuery.data?.defaultUnits ?? 'km';
@@ -456,6 +527,7 @@ export function TripWorkspace() {
               insertAtIndex: deletedStop.sortOrder,
               startTime: deletedStop.startTime,
               endTime: deletedStop.endTime,
+              isTimeFixed: deletedStop.isTimeFixed,
               latitude: deletedStop.latitude,
               longitude: deletedStop.longitude,
               address: deletedStop.address,
@@ -543,6 +615,141 @@ export function TripWorkspace() {
     onError: toastError,
   });
 
+  const applyScheduleReflow = async (
+    day: TripDayDto,
+    proposal: DayReflowProposal,
+    anchorEdit?: AnchorStopEdit | null
+  ) => {
+    if (!tripId) return;
+    const orderedStops = [...day.stops].sort((a, b) => a.sortOrder - b.sortOrder);
+    const stopsById = new Map(orderedStops.map((s) => [s.id, s]));
+    const expectedStopIds = orderedStops.map((s) => s.id);
+
+    let anchorPayload: AnchorStopTimeUpdate | null = null;
+    let prevAnchor: {
+      stopId: string;
+      startTime: string | null;
+      endTime: string | null;
+      isTimeFixed: boolean;
+    } | null = null;
+
+    if (anchorEdit) {
+      const currentAnchor = stopsById.get(anchorEdit.stopId);
+      if (!currentAnchor) return;
+      anchorPayload = {
+        stopId: currentAnchor.id,
+        expectedRowVersion: currentAnchor.rowVersion,
+        startTime: formatShortTime(anchorEdit.startTime) || null,
+        endTime: formatShortTime(anchorEdit.endTime) || null,
+        isTimeFixed: Boolean(anchorEdit.startTime && anchorEdit.isTimeFixed),
+      };
+      prevAnchor = {
+        stopId: currentAnchor.id,
+        startTime: formatShortTime(currentAnchor.startTime) || null,
+        endTime: formatShortTime(currentAnchor.endTime) || null,
+        isTimeFixed: Boolean(currentAnchor.startTime && currentAnchor.isTimeFixed),
+      };
+    }
+
+    const updates: StopTimeUpdateItem[] = proposal.changes.map((c) => {
+      const current = stopsById.get(c.stopId);
+      return {
+        stopId: c.stopId,
+        expectedRowVersion: current?.rowVersion ?? c.rowVersion,
+        startTime: formatShortTime(c.newStartTime) || null,
+        endTime: formatShortTime(c.newEndTime) || null,
+      };
+    });
+
+    const prevUpdates = proposal.changes.map((c) => ({
+      stopId: c.stopId,
+      startTime: formatShortTime(c.oldStartTime) || null,
+      endTime: formatShortTime(c.oldEndTime) || null,
+    }));
+
+    if (!anchorPayload && updates.length === 0) return;
+
+    try {
+      const updatedDay = await api.days.batchUpdateTimes(tripId, day.id, {
+        expectedStopIds,
+        anchor: anchorPayload,
+        updates,
+      });
+      patchTripCache((current) => applyAffectedDays(current, [updatedDay]));
+
+      const updatedOrdered = [...updatedDay.stops].sort((a, b) => a.sortOrder - b.sortOrder);
+      const updatedById = new Map(updatedOrdered.map((s) => [s.id, s]));
+      const undoExpectedStopIds = updatedOrdered.map((s) => s.id);
+      const undoAnchor: AnchorStopTimeUpdate | null = prevAnchor
+        ? {
+            stopId: prevAnchor.stopId,
+            expectedRowVersion:
+              updatedById.get(prevAnchor.stopId)?.rowVersion ?? 1,
+            startTime: prevAnchor.startTime,
+            endTime: prevAnchor.endTime,
+            isTimeFixed: prevAnchor.isTimeFixed,
+          }
+        : null;
+      const undoUpdates: StopTimeUpdateItem[] = prevUpdates.map((u) => ({
+        stopId: u.stopId,
+        expectedRowVersion: updatedById.get(u.stopId)?.rowVersion ?? 1,
+        startTime: u.startTime,
+        endTime: u.endTime,
+      }));
+
+      pushToast({
+        title: t('timeline.timesAdjusted'),
+        durationMs: 7000,
+        actionLabel: t('app.undo'),
+        onAction: () => {
+          void (async () => {
+            try {
+              const revertedDay = await api.days.batchUpdateTimes(tripId, day.id, {
+                expectedStopIds: undoExpectedStopIds,
+                anchor: undoAnchor,
+                updates: undoUpdates,
+              });
+              patchTripCache((current) => applyAffectedDays(current, [revertedDay]));
+              pushToast({ title: t('timeline.timesReverted') });
+            } catch (undoErr) {
+              if (undoErr instanceof ApiError && undoErr.status === 409) {
+                await refreshTrip();
+                pushToast({
+                  title: t('timeline.scheduleChangedReloaded'),
+                  tone: 'danger',
+                });
+              } else {
+                toastError(undoErr);
+              }
+            }
+          })();
+        },
+      });
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        await refreshTrip();
+        pushToast({
+          title: t('timeline.scheduleChangedReloaded'),
+          tone: 'danger',
+        });
+        return;
+      }
+      toastError(err);
+    }
+  };
+
+  const handleSaveAndAdjustFollowing = async (
+    anchorEdit: AnchorStopEdit,
+    proposal: DayReflowProposal
+  ) => {
+    if (!activeDay) return;
+    if (proposal.warnings.length > 0) {
+      setAnchorPreview({ dayId: activeDay.id, anchorEdit, proposal });
+      return;
+    }
+    await applyScheduleReflow(activeDay, proposal, anchorEdit);
+  };
+
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: POINTER_DRAG_DISTANCE_PX } }),
     useSensor(TouchSensor, {
@@ -565,10 +772,13 @@ export function TripWorkspace() {
       const targetDayId = overId.replace('day-drop:', '');
       if (targetDayId !== activeDay.id) {
         const targetDay = trip?.days.find((d) => d.id === targetDayId);
+        const movingStop = activeDay.stops.find((s) => s.id === stopId);
         reorderStopMutation.mutate({
           stopId,
           targetDayId,
-          targetIndex: targetDay?.stops.length ?? 0,
+          targetIndex: movingStop
+            ? computeCrossDayTargetIndex(movingStop, targetDay)
+            : (targetDay?.stops.length ?? 0),
         });
       }
       return;
@@ -939,6 +1149,21 @@ export function TripWorkspace() {
               ) : undefined
             }
             layoutToggle={layoutToggle}
+            statusBar={
+              daySchedule &&
+              (daySchedule.conflictCount > 0 ||
+                (daySchedule.hasPendingRoutes && timedStopCount >= 2)) ? (
+                <AdjustTimesControl
+                  day={activeDay}
+                  prevDayCarryOver={prevDayCarryOver}
+                  conflictCount={daySchedule.conflictCount}
+                  hasPendingRoutes={daySchedule.hasPendingRoutes}
+                  canAdjustTimes={canEditTrip}
+                  adjustDisabledOffline={!online}
+                  onApply={(proposal) => applyScheduleReflow(activeDay, proposal)}
+                />
+              ) : undefined
+            }
           />
 
           {weatherExpanded && dayWeather?.daySummary && (
@@ -967,28 +1192,56 @@ export function TripWorkspace() {
             }
           />
         ) : !activeDay || activeDay.stops.length === 0 ? (
-          <EmptyState
-            icon={<MapPin className="h-6 w-6" />}
-            title={t('days.emptyDay')}
-            description={t('days.emptyDayHint')}
-            action={
-              !readOnly ? (
-                <Button
-                  variant="primary"
-                  onClick={() => quickAddInputRef.current?.focus()}
-                >
-                  <Plus className="h-4 w-4" />
-                  {t('timeline.emptyDayCta')}
-                </Button>
-              ) : undefined
-            }
-          />
+          <div className="space-y-3">
+            {prevDayCarryOver && (
+              <DayCarryOverStrip
+                carryOver={prevDayCarryOver}
+                status={daySchedule?.carryOverStatus}
+                showScheduleStatus
+                hasStops={false}
+                onJumpToSource={(dayId, stopId) => {
+                  pendingCarryOverFocusStopIdRef.current = stopId;
+                  setActiveDayId(dayId);
+                  setSelectedStopId(stopId);
+                }}
+              />
+            )}
+            <EmptyState
+              icon={<MapPin className="h-6 w-6" />}
+              title={t('days.emptyDay')}
+              description={t('days.emptyDayHint')}
+              action={
+                !readOnly ? (
+                  <Button
+                    variant="primary"
+                    onClick={() => quickAddInputRef.current?.focus()}
+                  >
+                    <Plus className="h-4 w-4" />
+                    {t('timeline.emptyDayCta')}
+                  </Button>
+                ) : undefined
+              }
+            />
+          </div>
         ) : (
           <SortableContext
             items={activeDay.stops.map((s) => s.id)}
             strategy={verticalListSortingStrategy}
           >
             <div className="space-y-0">
+              {prevDayCarryOver && (
+                <DayCarryOverStrip
+                  carryOver={prevDayCarryOver}
+                  status={daySchedule?.carryOverStatus}
+                  showScheduleStatus
+                  hasStops={activeDay.stops.length > 0}
+                  onJumpToSource={(dayId, stopId) => {
+                    pendingCarryOverFocusStopIdRef.current = stopId;
+                    setActiveDayId(dayId);
+                    setSelectedStopId(stopId);
+                  }}
+                />
+              )}
               {activeDay.stops.map((stop, idx) => {
                 const nextStop = activeDay.stops[idx + 1];
                 const leg = nextStop
@@ -996,17 +1249,27 @@ export function TripWorkspace() {
                       (l) => l.fromStopId === stop.id && l.toStopId === nextStop.id
                     )
                   : undefined;
+                const directLegStatus =
+                  leg && daySchedule ? daySchedule.legStatuses[leg.id] : undefined;
+                const pairConflict = nextStop
+                  ? stopPairConflictByToStopId.get(nextStop.id)
+                  : undefined;
+                const connectorScheduleStatus = isLegConflict(directLegStatus)
+                  ? directLegStatus
+                  : (pairConflict ?? directLegStatus ?? null);
 
                 return (
                   <React.Fragment key={stop.id}>
                     <StopCard
                       stop={stop}
                       index={idx}
-                      isFirst={idx === 0}
+                      isFirst={idx === 0 && !prevDayCarryOver}
                       isLast={idx === activeDay.stops.length - 1}
                       category={
                         stop.categoryId ? categoriesById.get(stop.categoryId) : undefined
                       }
+                      day={activeDay}
+                      prevDayCarryOver={prevDayCarryOver}
                       days={trip.days}
                       selected={stop.id === selectedStopId}
                       readOnly={readOnly}
@@ -1020,19 +1283,23 @@ export function TripWorkspace() {
                         stopId,
                         startTime,
                         endTime,
-                        rippleDeltaMinutes
+                        isTimeFixed
                       ) => {
                         await updateStopMutation.mutateAsync({
                           stopId,
-                          body: { startTime, endTime, rippleDeltaMinutes },
+                          body: { startTime, endTime, isTimeFixed },
                         });
                       }}
+                      onSaveAndAdjustFollowing={handleSaveAndAdjustFollowing}
                       onMoveToDay={(stopId, targetDayId) => {
                         const targetDay = trip.days.find((d) => d.id === targetDayId);
+                        const movingStop = activeDay.stops.find((s) => s.id === stopId);
                         reorderStopMutation.mutate({
                           stopId,
                           targetDayId,
-                          targetIndex: targetDay?.stops.length ?? 0,
+                          targetIndex: movingStop
+                            ? computeCrossDayTargetIndex(movingStop, targetDay)
+                            : (targetDay?.stops.length ?? 0),
                         });
                       }}
                       onDelete={(s) => deleteStopMutation.mutate(s)}
@@ -1047,6 +1314,8 @@ export function TripWorkspace() {
                           configQuery.data?.transitRoutingEnabled ??
                           configQuery.data?.routingProvider === 'google'
                         }
+                        scheduleStatus={connectorScheduleStatus}
+                        showScheduleStatus
                         onHighlight={setHighlightedLegId}
                         onFocusLeg={focusLegOnMap}
                         onUpdateLeg={async (legId, body) => {
@@ -1239,6 +1508,32 @@ export function TripWorkspace() {
             toastError(err);
             throw err;
           }
+        }}
+      />
+
+      <AnchorAdjustPreviewDialog
+        open={Boolean(anchorPreview)}
+        onOpenChange={(open) => {
+          if (!open) setAnchorPreview(null);
+        }}
+        anchorEdit={anchorPreview?.anchorEdit ?? null}
+        anchorStop={
+          anchorPreview
+            ? (trip.days
+                .find((d) => d.id === anchorPreview.dayId)
+                ?.stops.find((s) => s.id === anchorPreview.anchorEdit.stopId) ?? null)
+            : null
+        }
+        proposal={anchorPreview?.proposal ?? null}
+        onApply={async () => {
+          if (!anchorPreview) return;
+          const targetDay = trip.days.find((d) => d.id === anchorPreview.dayId);
+          if (!targetDay) return;
+          await applyScheduleReflow(
+            targetDay,
+            anchorPreview.proposal,
+            anchorPreview.anchorEdit
+          );
         }}
       />
 

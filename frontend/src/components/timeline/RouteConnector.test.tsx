@@ -108,4 +108,114 @@ describe('RouteConnector', () => {
     fireEvent.click(screen.getByRole('button', { name: /18 min/i }));
     expect(onFocusLeg).toHaveBeenCalledWith('leg-1');
   });
+
+  it('shows Departure and Arrival inputs for Train/Transit/Flight/Custom and preserves them on save', async () => {
+    const onUpdateLeg = vi.fn().mockResolvedValue(undefined);
+    const trainLeg: TravelLegDto = {
+      ...sampleLeg,
+      mode: 'Train',
+      isManualOverride: true,
+      durationMinutes: 525,
+      departureTime: '22:30:00',
+      arrivalTime: '07:15:00',
+      carrier: 'ÖBB',
+      lineOrFlightNumber: 'NJ 466',
+    };
+
+    render(<RouteConnector leg={trainLeg} onUpdateLeg={onUpdateLeg} />);
+
+    // Pill displays overnight +1 marker for non-flight overnight leg
+    const pill = screen.getByRole('button', { name: /NJ 466/i });
+    expect(pill).toHaveTextContent('22:30');
+    expect(pill).toHaveTextContent('07:15');
+    expect(pill).toHaveTextContent('+1');
+
+    fireEvent.click(pill);
+
+    const depInput = document.getElementById('leg-dep-leg-1') as HTMLInputElement;
+    const arrInput = document.getElementById('leg-arr-leg-1') as HTMLInputElement;
+    expect(depInput.value).toBe('22:30');
+    expect(arrInput.value).toBe('07:15');
+
+    // Editing carrier without touching departure/arrival preserves stored times
+    const carrierInput = document.getElementById('leg-car-leg-1') as HTMLInputElement;
+    fireEvent.change(carrierInput, { target: { value: 'Nightjet' } });
+    fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+
+    await waitFor(() => {
+      expect(onUpdateLeg).toHaveBeenCalledWith(
+        'leg-1',
+        expect.objectContaining({
+          carrier: 'Nightjet',
+          departureTime: '22:30',
+          arrivalTime: '07:15',
+        })
+      );
+    });
+  });
+
+  it('omits +1 overnight marker for Flight legs even when arrivalTime < departureTime', () => {
+    const flightLeg: TravelLegDto = {
+      ...sampleLeg,
+      mode: 'Flight',
+      isManualOverride: true,
+      durationMinutes: 540,
+      departureTime: '14:00',
+      arrivalTime: '11:30',
+    };
+
+    render(<RouteConnector leg={flightLeg} />);
+    const pill = screen.getByRole('button', { name: /14:00/i });
+    expect(pill).toHaveTextContent('14:00');
+    expect(pill).toHaveTextContent('11:30');
+    expect(pill.textContent).not.toContain('+1');
+  });
+
+  it('renders inline free-gap and conflict cues when showScheduleStatus is true and hides them when false', () => {
+    const { rerender } = render(
+      <RouteConnector
+        leg={sampleLeg}
+        showScheduleStatus
+        scheduleStatus={{ kind: 'free-gap', freeMinutes: 5 }}
+      />
+    );
+    expect(screen.getByText('5 min free')).toBeTruthy();
+
+    rerender(
+      <RouteConnector
+        leg={sampleLeg}
+        showScheduleStatus
+        scheduleStatus={{ kind: 'short', shortfallMinutes: 13 }}
+      />
+    );
+    expect(screen.getByText('13 min short')).toBeTruthy();
+
+    rerender(
+      <RouteConnector
+        leg={sampleLeg}
+        showScheduleStatus
+        scheduleStatus={{ kind: 'missed-departure', shortfallMinutes: 10 }}
+      />
+    );
+    expect(screen.getByText('10 min past departure')).toBeTruthy();
+
+    rerender(
+      <RouteConnector
+        leg={sampleLeg}
+        showScheduleStatus
+        scheduleStatus={{ kind: 'out-of-order' }}
+      />
+    );
+    expect(screen.getByText('Out of order')).toBeTruthy();
+
+    // Hidden on SharedTripViewer (showScheduleStatus={false})
+    rerender(
+      <RouteConnector
+        leg={sampleLeg}
+        showScheduleStatus={false}
+        scheduleStatus={{ kind: 'short', shortfallMinutes: 13 }}
+      />
+    );
+    expect(screen.queryByText('13 min short')).toBeNull();
+  });
 });

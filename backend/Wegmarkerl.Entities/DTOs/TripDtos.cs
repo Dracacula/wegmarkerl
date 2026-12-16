@@ -102,7 +102,8 @@ public sealed record TripStopDto(
     string? Notes,
     bool IsPrivateNotes,
     int RowVersion,
-    IReadOnlyList<AttachmentDto> Attachments);
+    IReadOnlyList<AttachmentDto> Attachments,
+    bool IsTimeFixed = false);
 
 public sealed record CreateStopRequest(
     string Title,
@@ -117,7 +118,8 @@ public sealed record CreateStopRequest(
     string? BookingRef,
     string? MetadataJson,
     string? Notes,
-    bool IsPrivateNotes = false);
+    bool IsPrivateNotes = false,
+    bool IsTimeFixed = false);
 
 public sealed record UpdateStopRequest(
     string? Title = null,
@@ -132,7 +134,8 @@ public sealed record UpdateStopRequest(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] Optional<string?> MetadataJson = default,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] Optional<string?> Notes = default,
     bool? IsPrivateNotes = null,
-    int? RippleDeltaMinutes = null);
+    int? RippleDeltaMinutes = null,
+    bool? IsTimeFixed = null);
 
 public sealed record ReorderStopRequest(
     Guid StopId,
@@ -149,6 +152,24 @@ public sealed record ReorderStopResponse(
 
 public sealed record DeleteStopResponse(
     TripDayDto AffectedDay);
+
+public sealed record BatchUpdateDayTimesRequest(
+    IReadOnlyList<Guid> ExpectedStopIds,
+    AnchorStopTimeUpdate? Anchor,
+    IReadOnlyList<StopTimeUpdateItem> Updates);
+
+public sealed record AnchorStopTimeUpdate(
+    Guid StopId,
+    int ExpectedRowVersion,
+    TimeOnly? StartTime,
+    TimeOnly? EndTime,
+    bool IsTimeFixed);
+
+public sealed record StopTimeUpdateItem(
+    Guid StopId,
+    int ExpectedRowVersion,
+    TimeOnly? StartTime,
+    TimeOnly? EndTime);
 
 public sealed record TravelLegDto(
     Guid Id,

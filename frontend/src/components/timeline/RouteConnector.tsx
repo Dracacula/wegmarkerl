@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Loader2, Plus, RefreshCw } from 'lucide-react';
+import { AlertTriangle, Loader2, Plus, RefreshCw } from 'lucide-react';
 import type {
   DistanceUnit,
   TravelLegDto,
@@ -10,8 +10,10 @@ import type {
 import {
   formatDistance,
   formatDuration,
+  formatShortTime,
   TRAVEL_MODE_ICON,
 } from '@/lib/categories';
+import { isOvernightRange, type LegScheduleStatus } from '@/lib/schedule';
 import { useBreakpoint } from '@/lib/useBreakpoint';
 import {
   Button,
@@ -29,6 +31,8 @@ export interface RouteConnectorProps {
   highlighted?: boolean;
   /** Whether the configured routing provider can auto-route Transit and Train legs. */
   supportsTransit?: boolean;
+  scheduleStatus?: LegScheduleStatus | null;
+  showScheduleStatus?: boolean;
   onHighlight?: (legId: string | null) => void;
   onFocusLeg?: (legId: string) => void;
   onUpdateLeg?: (legId: string, body: UpdateLegRequest) => Promise<void>;
@@ -65,6 +69,8 @@ export function RouteConnector({
   readOnly = false,
   highlighted = false,
   supportsTransit = false,
+  scheduleStatus = null,
+  showScheduleStatus = false,
   onHighlight,
   onFocusLeg,
   onUpdateLeg,
@@ -88,6 +94,8 @@ export function RouteConnector({
   const [lineOrFlightNumber, setLineOrFlightNumber] = useState(
     leg?.lineOrFlightNumber ?? ''
   );
+  const [departureTime, setDepartureTime] = useState(formatShortTime(leg?.departureTime));
+  const [arrivalTime, setArrivalTime] = useState(formatShortTime(leg?.arrivalTime));
   const [bookingRef, setBookingRef] = useState(leg?.bookingRef ?? '');
   const [saving, setSaving] = useState(false);
 
@@ -100,6 +108,8 @@ export function RouteConnector({
     setDistanceInput(metersToUnitInput(leg.distanceMeters, unit));
     setCarrier(leg.carrier ?? '');
     setLineOrFlightNumber(leg.lineOrFlightNumber ?? '');
+    setDepartureTime(formatShortTime(leg.departureTime));
+    setArrivalTime(formatShortTime(leg.arrivalTime));
     setBookingRef(leg.bookingRef ?? '');
   }, [leg, unit]);
 
@@ -110,6 +120,20 @@ export function RouteConnector({
   const durationStr = formatDuration(leg?.durationMinutes);
   const distStr = formatDistance(leg?.distanceMeters, unit);
   const lineSummary = [leg?.carrier, leg?.lineOrFlightNumber].filter(Boolean).join(' ');
+  const pillDep = formatShortTime(leg?.departureTime);
+  const pillArr = formatShortTime(leg?.arrivalTime);
+  const pillOvernight =
+    Boolean(leg && leg.mode !== 'Flight') &&
+    isOvernightRange(leg?.departureTime, leg?.arrivalTime);
+  const editorOvernight =
+    mode !== 'Flight' && isOvernightRange(departureTime, arrivalTime);
+  const showTransitTimes =
+    mode === 'Transit' ||
+    mode === 'Train' ||
+    mode === 'Flight' ||
+    mode === 'Custom' ||
+    isManual ||
+    Boolean(departureTime || arrivalTime);
 
   const modeLabel = (m: TravelMode) => t(`legs.${m.toLowerCase()}`);
 
@@ -133,6 +157,8 @@ export function RouteConnector({
         distanceMeters: manual ? unitInputToMeters(distanceInput, unit) : undefined,
         carrier: carrier.trim() || null,
         lineOrFlightNumber: lineOrFlightNumber.trim() || null,
+        departureTime: departureTime || null,
+        arrivalTime: arrivalTime || null,
         bookingRef: bookingRef.trim() || null,
         forceRecalculate: forceAuto || undefined,
       });
@@ -180,6 +206,36 @@ export function RouteConnector({
             <span>{distStr}</span>
           </>
         ) : null}
+        {(pillDep || pillArr) && (
+          <>
+            <span aria-hidden="true" className="opacity-50">
+              ·
+            </span>
+            <span className="inline-flex items-baseline whitespace-nowrap">
+              {pillDep && pillArr ? (
+                <>
+                  <span>{pillDep}</span>
+                  <span aria-hidden="true" className="mx-0.5">
+                    →
+                  </span>
+                  <span>{pillArr}</span>
+                  {pillOvernight && (
+                    <sup
+                      aria-label={t('timeline.nextDayAria')}
+                      className="ms-0.5 text-[9px] font-semibold"
+                    >
+                      +1
+                    </sup>
+                  )}
+                </>
+              ) : pillDep ? (
+                <span>{pillDep}</span>
+              ) : (
+                <span>→ {pillArr}</span>
+              )}
+            </span>
+          </>
+        )}
         {isPending && (
           <Loader2
             className="h-3 w-3 shrink-0 animate-spin opacity-75"
@@ -247,8 +303,71 @@ export function RouteConnector({
         })}
       </div>
 
+      {readOnly && (pillDep || pillArr) && (
+        <div className="flex items-center gap-2 text-xs text-[var(--ink-secondary)] font-numeric">
+          {pillDep && (
+            <span>
+              {t('legs.departureTime')}: <strong className="text-[var(--ink-primary)]">{pillDep}</strong>
+            </span>
+          )}
+          {pillArr && (
+            <span className="inline-flex items-baseline">
+              {t('legs.arrivalTime')}:{' '}
+              <strong className="ms-1 text-[var(--ink-primary)]">{pillArr}</strong>
+              {pillOvernight && (
+                <sup
+                  aria-label={t('timeline.nextDayAria')}
+                  className="ms-0.5 text-[10px] font-semibold text-[var(--ink-muted)]"
+                >
+                  +1
+                </sup>
+              )}
+            </span>
+          )}
+        </div>
+      )}
+
       {!readOnly && (
         <>
+          {showTransitTimes && (
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <FieldLabel htmlFor={`leg-dep-${leg.id}`}>
+                  {t('legs.departureTime')}
+                </FieldLabel>
+                <Input
+                  id={`leg-dep-${leg.id}`}
+                  type="time"
+                  inputSize="sm"
+                  className="font-numeric"
+                  value={departureTime}
+                  onChange={(e) => setDepartureTime(e.target.value)}
+                />
+              </div>
+              <div>
+                <FieldLabel htmlFor={`leg-arr-${leg.id}`}>
+                  <span>{t('legs.arrivalTime')}</span>
+                  {editorOvernight && (
+                    <sup
+                      aria-label={t('timeline.nextDayAria')}
+                      className="ms-0.5 text-[10px] font-semibold text-[var(--ink-muted)]"
+                    >
+                      +1
+                    </sup>
+                  )}
+                </FieldLabel>
+                <Input
+                  id={`leg-arr-${leg.id}`}
+                  type="time"
+                  inputSize="sm"
+                  className="font-numeric"
+                  value={arrivalTime}
+                  onChange={(e) => setArrivalTime(e.target.value)}
+                />
+              </div>
+            </div>
+          )}
+
           <Switch
             id={`leg-manual-${leg.id}`}
             checked={isManual}
@@ -375,7 +494,7 @@ export function RouteConnector({
         }}
       />
 
-      <div className="flex items-center gap-2 min-w-0">
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 min-w-0">
         {leg ? (
           isPhone ? (
             <>
@@ -388,7 +507,7 @@ export function RouteConnector({
                 sheetOnMobile
                 footer={editorActions}
               >
-                {editorBody}
+                <div className="overscroll-contain">{editorBody}</div>
               </Dialog>
             </>
           ) : (
@@ -396,7 +515,7 @@ export function RouteConnector({
               open={open}
               onOpenChange={handleOpenChange}
               align="start"
-              className="w-80"
+              className="w-80 overscroll-contain"
               trigger={pillButton}
             >
               <div className="space-y-3">
@@ -408,6 +527,55 @@ export function RouteConnector({
         ) : (
           <span className="min-h-[44px] inline-flex items-center text-xs text-[var(--ink-muted)] px-1">
             {t('legs.noRouteYet')}
+          </span>
+        )}
+
+        {showScheduleStatus && scheduleStatus && scheduleStatus.kind === 'free-gap' && scheduleStatus.freeMinutes >= 1 && (
+          <span className="text-xs text-[var(--ink-muted)] font-numeric whitespace-nowrap">
+            {t('timeline.freeGap', {
+              duration: formatDuration(scheduleStatus.freeMinutes),
+            })}
+          </span>
+        )}
+
+        {showScheduleStatus && scheduleStatus && scheduleStatus.kind === 'short' && (
+          <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--danger-ink)] font-numeric whitespace-nowrap">
+            <AlertTriangle
+              className="h-3.5 w-3.5 shrink-0"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <span>
+              {t('timeline.timeShort', {
+                duration: formatDuration(scheduleStatus.shortfallMinutes),
+              })}
+            </span>
+          </span>
+        )}
+
+        {showScheduleStatus && scheduleStatus && scheduleStatus.kind === 'missed-departure' && (
+          <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--danger-ink)] font-numeric whitespace-nowrap">
+            <AlertTriangle
+              className="h-3.5 w-3.5 shrink-0"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <span>
+              {t('timeline.missedDeparture', {
+                duration: formatDuration(scheduleStatus.shortfallMinutes),
+              })}
+            </span>
+          </span>
+        )}
+
+        {showScheduleStatus && scheduleStatus && scheduleStatus.kind === 'out-of-order' && (
+          <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--danger-ink)] font-numeric whitespace-nowrap">
+            <AlertTriangle
+              className="h-3.5 w-3.5 shrink-0"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <span>{t('timeline.outOfOrder')}</span>
           </span>
         )}
 
