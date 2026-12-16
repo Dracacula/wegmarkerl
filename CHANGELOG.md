@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-16
+
 ### Added
 - Narrow `Wegmarkerl__TrustedProviderHosts` (`TRUSTED_PROVIDER_HOSTS`) SSRF allowlist so Docker-internal providers like `http://valhalla:8002` work without enabling global `ALLOW_PRIVATE_PROVIDER_URLS`, and trusted local routers are exempt from the 60/min public-demo routing call budget.
 - Same-origin self-hosted PMTiles basemap support (`GET/HEAD /api/map/selfhosted/{fileName}` with HTTP Range requests, optional `/api/map/selfhosted/fonts/{fontstack}/{range}` local glyphs—falling back to `protomaps.github.io` glyphs and v4 sprites when `/data/tiles/fonts/` is empty, and stripping sprite icons when running air-gapped with local fonts—plus client-side light/dark Protomaps vector styling in TripMap and AtlasMap).

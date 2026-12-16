@@ -4,7 +4,7 @@ Wegmarkerl is a self-hosted travel planner. You plan a trip day by day on a map 
 
 The name is Austrian/Styrian for a small trail signpost, the kind you follow on a hike.
 
-This is a personal project I build in my spare time. I'm sharing it as-is in case it's useful to you too. It's an early release (`v0.1.2`), so expect some rough edges.
+This is a personal project I build in my spare time. I'm sharing it as-is in case it's useful to you too. It's an early release (`v0.2.0`), so expect some rough edges.
 
 ![Planning a day in Salzburg: timeline with times, walking legs and weather next to the routes on the map](docs/screenshots/02-trip-planning-map.png)
 
@@ -76,7 +76,7 @@ services:
       retries: 20
 
   wegmarkerl:
-    image: ghcr.io/dracacula/wegmarkerl:0.1.2
+    image: ghcr.io/dracacula/wegmarkerl:0.2.0
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
@@ -220,7 +220,7 @@ All persistent user data lives in two Docker volumes. Back up both (optional `we
 ### Updating
 
 1. Make a database backup first. Going back to an older version after an update is not supported.
-2. Change the image tag in `docker-compose.yml`, e.g. from `0.1.2` to `0.2.0`. Check [`CHANGELOG.md`](CHANGELOG.md) for notes.
+2. Change the image tag in `docker-compose.yml`, e.g. from `0.2.0` to `0.2.1`. Check [`CHANGELOG.md`](CHANGELOG.md) for notes.
 3. Pull and restart:
    ```bash
    docker compose pull && docker compose up -d
