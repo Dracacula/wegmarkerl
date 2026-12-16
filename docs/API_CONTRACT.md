@@ -105,7 +105,7 @@ Provider calls are limited per user (`RateLimiting:StopRoutingPermitLimit`, defa
 
 ## Attachments (`/api/trips/{tripId}/attachments`)
 - `POST /api/trips/{tripId}/attachments` (`multipart/form-data`: `ownerType`, `ownerId`, `kind`, `label`, `bookingCode?`, `file?`, `externalUrl?`) → `201 AttachmentDto`
-  - JPEG (APP1 EXIF/XMP, APP13, COM), PNG (eXIf, tEXt, zTXt, iTXt) and WebP (`EXIF`/`XMP ` RIFF chunks; VP8X flags and RIFF size are fixed up) metadata is stripped before storage. The same stripping applies to image attachments restored via `POST /api/trips/import`.
+  - JPEG (APP1 EXIF/XMP, APP13, COM), PNG (eXIf, tEXt, zTXt, iTXt), WebP (`EXIF`/`XMP ` RIFF chunks; VP8X flags and RIFF size are fixed up), and GIF (comment and XMP/application blocks, keeping the animation loop block) metadata is stripped before storage. The same stripping applies to image attachments restored via `POST /api/trips/import`.
 - `GET /api/attachments/{attachmentId}` → streams file (checks user session membership)
 - `DELETE /api/trips/{tripId}/attachments/{attachmentId}` → `204`
 
