@@ -81,6 +81,7 @@ export function SegmentedControl<T extends string>({
   options,
   ariaLabel,
   fullWidth = false,
+  compact = false,
   className,
 }: {
   value: T;
@@ -88,6 +89,7 @@ export function SegmentedControl<T extends string>({
   options: SegmentedOption<T>[];
   ariaLabel: string;
   fullWidth?: boolean;
+  compact?: boolean;
   className?: string;
 }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -111,7 +113,9 @@ export function SegmentedControl<T extends string>({
       aria-label={ariaLabel}
       className={cn(
         fullWidth ? 'flex w-full' : 'inline-flex',
-        'items-center p-[3px] min-h-9 sm:min-h-8 coarse:min-h-9 rounded-[var(--radius-control)] bg-[var(--surface-inset)] border border-[var(--border-subtle)]',
+        compact
+          ? 'items-center p-[2px] min-h-8 sm:min-h-7 coarse:min-h-9 rounded-[var(--radius-control)] bg-[var(--surface-inset)] border border-[var(--border-subtle)]'
+          : 'items-center p-[3px] min-h-9 sm:min-h-8 coarse:min-h-9 rounded-[var(--radius-control)] bg-[var(--surface-inset)] border border-[var(--border-subtle)]',
         className
       )}
     >
@@ -132,7 +136,9 @@ export function SegmentedControl<T extends string>({
             onClick={() => onValueChange(opt.value)}
             onKeyDown={(e) => handleKeyDown(e, idx)}
             className={cn(
-              "relative h-[30px] sm:h-[26px] coarse:h-[30px] px-2 sm:px-2.5 rounded-[5px] inline-flex items-center justify-center gap-1.5 text-xs sm:text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap select-none coarse:after:content-[''] coarse:after:absolute coarse:after:-inset-y-2 coarse:after:inset-x-0",
+              compact
+                ? "relative h-[26px] sm:h-[22px] coarse:h-[30px] px-1.5 sm:px-2 rounded-[5px] inline-flex items-center justify-center gap-1 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap select-none coarse:after:content-[''] coarse:after:absolute coarse:after:-inset-y-2 coarse:after:inset-x-0"
+                : "relative h-[30px] sm:h-[26px] coarse:h-[30px] px-2 sm:px-2.5 rounded-[5px] inline-flex items-center justify-center gap-1.5 text-xs sm:text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap select-none coarse:after:content-[''] coarse:after:absolute coarse:after:-inset-y-2 coarse:after:inset-x-0",
               fullWidth && 'flex-1',
               active
                 ? 'bg-[var(--segment-active)] text-[var(--ink-primary)] shadow-xs'

@@ -94,6 +94,7 @@ export interface DayWeatherToggleProps {
   expanded: boolean;
   controlsId: string;
   onToggle: () => void;
+  compact?: boolean;
 }
 
 export function DayWeatherToggle({
@@ -102,6 +103,7 @@ export function DayWeatherToggle({
   expanded,
   controlsId,
   onToggle,
+  compact = false,
 }: DayWeatherToggleProps) {
   const { t } = useTranslation();
   const significant = isSignificantWeather(
@@ -132,7 +134,9 @@ export function DayWeatherToggle({
       <span
         aria-label={label}
         title={label}
-        className="inline-flex items-center gap-1.5 min-h-8 px-2 rounded-[var(--radius-control)] bg-[var(--surface-inset)] border border-[var(--border-subtle)] shrink-0 select-none"
+        className={`inline-flex items-center gap-1 rounded-[var(--radius-control)] bg-[var(--surface-inset)] border border-[var(--border-subtle)] shrink-0 select-none ${
+          compact ? 'min-h-7 px-1.5' : 'min-h-8 px-2'
+        }`}
       >
         <WeatherConditionIcon
           condition={summary.condition}
@@ -160,7 +164,11 @@ export function DayWeatherToggle({
       aria-label={label}
       title={label}
       onClick={onToggle}
-      className={`inline-flex items-center gap-1 min-h-9 sm:min-h-8 coarse:min-h-10 ps-2 pe-1.5 rounded-[var(--radius-control)] border text-xs font-medium transition-colors cursor-pointer shrink-0 select-none atlas-interactive ${
+      className={`inline-flex items-center gap-1 rounded-[var(--radius-control)] border font-medium transition-colors cursor-pointer shrink-0 select-none atlas-interactive ${
+        compact
+          ? 'min-h-8 sm:min-h-7 coarse:min-h-9 ps-1.5 pe-1 text-[11px]'
+          : 'min-h-9 sm:min-h-8 coarse:min-h-10 ps-2 pe-1.5 text-xs'
+      } ${
         expanded
           ? 'bg-[var(--surface-inset)] border-[var(--border-strong)] text-[var(--ink-primary)]'
           : 'bg-[var(--surface-inset)] border-[var(--border-subtle)] text-[var(--ink-primary)]'

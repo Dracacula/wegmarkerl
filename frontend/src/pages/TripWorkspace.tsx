@@ -91,9 +91,10 @@ import {
 import { SettingsMenu } from '@/components/layout/SettingsMenu';
 import { TripLayout, type ItineraryLayoutMode, type TripView } from '@/components/layout/TripLayout';
 import { StopCard } from '@/components/timeline/StopCard';
+import { DayHeader } from '@/components/timeline/DayHeader';
 import { RouteConnector } from '@/components/timeline/RouteConnector';
 import { QuickAddBar } from '@/components/timeline/QuickAddBar';
-import { TripMap, type MapCameraState } from '@/components/map/TripMap';
+import { TripMap, type MapCameraState, type MapFocusTarget } from '@/components/map/TripMap';
 import { useGoogleLegReroute } from '@/components/map/useGoogleLegReroute';
 import { StopDetailDrawer } from '@/components/stops/StopDetailDrawer';
 import { TicketsPanel } from '@/components/tickets/TicketsPanel';
@@ -182,6 +183,14 @@ export function TripWorkspace() {
   const [weatherExpanded, setWeatherExpanded] = useState(false);
   const [selectedStopId, setSelectedStopId] = useState<string | null>(null);
   const [highlightedLegId, setHighlightedLegId] = useState<string | null>(null);
+  const [mapFocusTarget, setMapFocusTarget] = useState<MapFocusTarget | null>(null);
+  const mapFocusNonceRef = useRef(0);
+  const focusStopOnMap = useCallback((stopId: string) => {
+    setMapFocusTarget({ kind: 'stop', stopId, nonce: ++mapFocusNonceRef.current });
+  }, []);
+  const focusLegOnMap = useCallback((legId: string) => {
+    setMapFocusTarget({ kind: 'leg', legId, nonce: ++mapFocusNonceRef.current });
+  }, []);
   const [insertAtIndex, setInsertAtIndex] = useState<number | undefined>(undefined);
   const [addDayOpen, setAddDayOpen] = useState(false);
 
@@ -255,10 +264,11 @@ export function TripWorkspace() {
     }
   }, [trip, activeDayId]);
 
-  // Clear insert mode and collapse weather strip when switching days
+  // Clear insert mode, focus target, and weather strip when switching days
   useEffect(() => {
     setInsertAtIndex(undefined);
     setWeatherExpanded(false);
+    setMapFocusTarget(null);
   }, [activeDayId]);
 
   const activeDay = useMemo(
@@ -879,62 +889,57 @@ export function TripWorkspace() {
     <div className="flex flex-col h-full min-h-0 min-w-0 bg-[var(--canvas)]">
       {activeDay && (
         <>
-          <div className="px-4 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--surface)] flex items-center justify-between gap-2 shrink-0">
-            <div className="min-w-0 flex-1">
-              <div className="flex items-baseline gap-2 min-w-0">
-                <h2 className="text-sm font-semibold text-[var(--ink-primary)] truncate">
-                  {activeDay.title}
-                </h2>
-                {activeDayDateLabel && (
-                  <span className="text-xs text-[var(--ink-muted)] font-numeric shrink-0">
-                    {activeDayDateLabel}
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-[var(--ink-muted)] font-numeric">
-                {t('trips.stopsCount', { count: activeDay.stops.length })}
-              </p>
-            </div>
-
-            <div className="flex items-center gap-1.5 shrink-0">
-              {dayWeather?.daySummary && (
+          <DayHeader
+            title={activeDay.title}
+            dateLabel={activeDayDateLabel}
+            stopsLabel={t('trips.stopsCount', { count: activeDay.stops.length })}
+            weatherToggle={
+              dayWeather?.daySummary ? (
                 <DayWeatherToggle
                   summary={dayWeather.daySummary}
                   tempUnit={tempUnit}
                   expanded={weatherExpanded}
                   controlsId={`day-weather-strip-${activeDay.id}`}
                   onToggle={() => setWeatherExpanded((prev) => !prev)}
+                  compact
                 />
-              )}
-              {!readOnly && activeDay.stops.length > 1 && (
-                <IconButton
-                  variant="ghost"
-                  disabled={recalcDayMutation.isPending}
-                  onClick={() => recalcDayMutation.mutate(activeDay.id)}
-                  title={t('legs.recalculateAll')}
-                  aria-label={t('legs.recalculateAll')}
-                >
-                  <RefreshCw
-                    className={`h-4 w-4 ${recalcDayMutation.isPending ? 'animate-spin' : ''}`}
-                  />
-                </IconButton>
-              )}
-              {!readOnly && trip.days.length > 1 && (
-                <IconButton
-                  variant="ghost"
-                  className="text-[var(--ink-muted)] hover:text-[var(--danger-ink)]"
-                  onClick={() =>
-                    setConfirmDeleteDay({ id: activeDay.id, title: activeDay.title })
-                  }
-                  title={t('days.deleteDay')}
-                  aria-label={t('days.deleteDay')}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </IconButton>
-              )}
-              {layoutToggle}
-            </div>
-          </div>
+              ) : undefined
+            }
+            actions={
+              !readOnly && (activeDay.stops.length > 1 || trip.days.length > 1) ? (
+                <>
+                  {activeDay.stops.length > 1 && (
+                    <IconButton
+                      variant="ghost"
+                      className="h-8 w-8 sm:h-7 sm:w-7 coarse:h-9 coarse:w-9"
+                      disabled={recalcDayMutation.isPending}
+                      onClick={() => recalcDayMutation.mutate(activeDay.id)}
+                      title={t('legs.recalculateAll')}
+                      aria-label={t('legs.recalculateAll')}
+                    >
+                      <RefreshCw
+                        className={`h-3.5 w-3.5 ${recalcDayMutation.isPending ? 'animate-spin' : ''}`}
+                      />
+                    </IconButton>
+                  )}
+                  {trip.days.length > 1 && (
+                    <IconButton
+                      variant="ghost"
+                      className="h-8 w-8 sm:h-7 sm:w-7 coarse:h-9 coarse:w-9 text-[var(--ink-muted)] hover:text-[var(--danger-ink)]"
+                      onClick={() =>
+                        setConfirmDeleteDay({ id: activeDay.id, title: activeDay.title })
+                      }
+                      title={t('days.deleteDay')}
+                      aria-label={t('days.deleteDay')}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </IconButton>
+                  )}
+                </>
+              ) : undefined
+            }
+            layoutToggle={layoutToggle}
+          />
 
           {weatherExpanded && dayWeather?.daySummary && (
             <DayWeatherStrip
@@ -1007,7 +1012,10 @@ export function TripWorkspace() {
                       readOnly={readOnly}
                       weather={dayWeather?.stops[stop.id]}
                       tempUnit={tempUnit}
-                      onSelect={() => setSelectedStopId(stop.id)}
+                      onSelect={() => {
+                        setSelectedStopId(stop.id);
+                        focusStopOnMap(stop.id);
+                      }}
                       onUpdateTime={async (
                         stopId,
                         startTime,
@@ -1040,6 +1048,7 @@ export function TripWorkspace() {
                           configQuery.data?.routingProvider === 'google'
                         }
                         onHighlight={setHighlightedLegId}
+                        onFocusLeg={focusLegOnMap}
                         onUpdateLeg={async (legId, body) => {
                           await updateLegMutation.mutateAsync({ legId, body });
                         }}
@@ -1078,11 +1087,19 @@ export function TripWorkspace() {
       categories={trip.categories}
       selectedStopId={selectedStopId}
       highlightedLegId={highlightedLegId}
+      focusTarget={mapFocusTarget}
       readOnly={readOnly}
       showSearch={showSearch}
       activeDayTitle={activeDay?.title}
       cameraRef={mapCameraRef}
-      onSelectStop={(id) => setSelectedStopId(id)}
+      onSelectStop={(id) => {
+        setSelectedStopId(id);
+        focusStopOnMap(id);
+      }}
+      onSelectLeg={(legId) => {
+        setHighlightedLegId(legId);
+        focusLegOnMap(legId);
+      }}
       onAddStopAtCoords={
         activeDay && !readOnly
           ? (payload) => {

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   REVEAL_PROGRESS_THRESHOLD,
+  applySegmentToMaskTracker,
   buildMainlandMask,
   computeMainlandProgress,
+  createMaskProgressTracker,
   decodeStrokes,
   encodeStrokesWithinCap,
   evaluateMaskProgress,
@@ -301,5 +303,30 @@ describe('computeMainlandProgress (mainland-only 95% threshold & holes)', () => 
         { r: 1, p: [[Number.POSITIVE_INFINITY, -20], [1e100, -20], [Number.NaN, -20]] },
       ])
     ).toBe(0);
+  });
+
+  it('incremental MaskProgressTracker matches batch evaluateMaskProgress exactly', () => {
+    const mask = buildMainlandMask(usLikeCountry, 96);
+    const strokes: AtlasStroke[] = [
+      { r: 3.5, p: [[-118, 34], [-108, 36], [-95, 38], [-82, 35]] },
+      { r: 3.0, p: [[-115, 42], [-90, 43]] },
+    ];
+
+    const tracker = createMaskProgressTracker(mask);
+    let incremental = 0;
+    for (const stroke of strokes) {
+      for (let i = 0; i < stroke.p.length; i++) {
+        incremental = applySegmentToMaskTracker(
+          tracker,
+          i === 0 ? null : stroke.p[i - 1],
+          stroke.p[i],
+          stroke.r
+        );
+      }
+    }
+
+    const batch = evaluateMaskProgress(mask, strokes);
+    expect(incremental).toBeCloseTo(batch, 6);
+    expect(incremental).toBeGreaterThan(0.3);
   });
 });

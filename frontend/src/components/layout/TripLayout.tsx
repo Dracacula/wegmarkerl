@@ -267,22 +267,23 @@ export function TripLayout({
       value={effectiveLayoutMode}
       onValueChange={handleLayoutToggleChange}
       ariaLabel={t('timeline.workspaceViewLabel')}
+      compact
       options={[
         {
           value: 'list',
-          label: <List className="h-4 w-4" />,
+          label: <List className="h-3.5 w-3.5" />,
           ariaLabel: t('timeline.layoutList'),
           title: t('timeline.layoutList'),
         },
         {
           value: 'split',
-          label: <Columns2 className="h-4 w-4" />,
+          label: <Columns2 className="h-3.5 w-3.5" />,
           ariaLabel: t('timeline.layoutSplit'),
           title: t('timeline.layoutSplit'),
         },
         {
           value: 'map',
-          label: <MapIcon className="h-4 w-4" />,
+          label: <MapIcon className="h-3.5 w-3.5" />,
           ariaLabel: t('timeline.layoutMap'),
           title: t('timeline.layoutMap'),
         },

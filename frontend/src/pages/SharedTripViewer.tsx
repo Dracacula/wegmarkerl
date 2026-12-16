@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
@@ -22,8 +22,9 @@ import {
   type TripView,
 } from '@/components/layout/TripLayout';
 import { StopCard } from '@/components/timeline/StopCard';
+import { DayHeader } from '@/components/timeline/DayHeader';
 import { RouteConnector } from '@/components/timeline/RouteConnector';
-import { TripMap, type MapCameraState } from '@/components/map/TripMap';
+import { TripMap, type MapCameraState, type MapFocusTarget } from '@/components/map/TripMap';
 import { StopDetailDrawer } from '@/components/stops/StopDetailDrawer';
 import { TicketsPanel } from '@/components/tickets/TicketsPanel';
 import { NotesPanel } from '@/components/notes/NotesPanel';
@@ -45,6 +46,14 @@ export function SharedTripViewer() {
   const [weatherExpanded, setWeatherExpanded] = useState(false);
   const [selectedStopId, setSelectedStopId] = useState<string | null>(null);
   const [highlightedLegId, setHighlightedLegId] = useState<string | null>(null);
+  const [mapFocusTarget, setMapFocusTarget] = useState<MapFocusTarget | null>(null);
+  const mapFocusNonceRef = useRef(0);
+  const focusStopOnMap = useCallback((stopId: string) => {
+    setMapFocusTarget({ kind: 'stop', stopId, nonce: ++mapFocusNonceRef.current });
+  }, []);
+  const focusLegOnMap = useCallback((legId: string) => {
+    setMapFocusTarget({ kind: 'leg', legId, nonce: ++mapFocusNonceRef.current });
+  }, []);
   const [layoutMode, setLayoutMode] = useState<ItineraryLayoutMode>(() =>
     breakpoint === 'desktop' ? 'split' : 'list'
   );
@@ -80,6 +89,7 @@ export function SharedTripViewer() {
 
   useEffect(() => {
     setWeatherExpanded(false);
+    setMapFocusTarget(null);
   }, [activeDayId]);
 
   const activeDay = useMemo(
@@ -219,37 +229,24 @@ export function SharedTripViewer() {
     <div className="flex flex-col h-full min-h-0 min-w-0 bg-[var(--canvas)]">
       {activeDay && (
         <>
-          <div className="px-4 py-2.5 border-b border-[var(--border-subtle)] bg-[var(--surface)] flex items-center justify-between gap-2 shrink-0">
-            <div className="min-w-0 flex-1">
-              <div className="flex items-baseline gap-2 min-w-0">
-                <h2 className="text-sm font-semibold text-[var(--ink-primary)] truncate">
-                  {activeDay.title}
-                </h2>
-                {activeDayDateLabel && (
-                  <span className="text-xs text-[var(--ink-muted)] font-numeric shrink-0">
-                    {activeDayDateLabel}
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-[var(--ink-muted)] font-numeric">
-                {t('trips.stopsCount', { count: activeDay.stops.length })}
-              </p>
-            </div>
-            {(dayWeather?.daySummary || layoutToggle) && (
-              <div className="flex items-center gap-1.5 shrink-0">
-                {dayWeather?.daySummary && (
-                  <DayWeatherToggle
-                    summary={dayWeather.daySummary}
-                    tempUnit={tempUnit}
-                    expanded={weatherExpanded}
-                    controlsId={`shared-day-weather-strip-${activeDay.id}`}
-                    onToggle={() => setWeatherExpanded((prev) => !prev)}
-                  />
-                )}
-                {layoutToggle}
-              </div>
-            )}
-          </div>
+          <DayHeader
+            title={activeDay.title}
+            dateLabel={activeDayDateLabel}
+            stopsLabel={t('trips.stopsCount', { count: activeDay.stops.length })}
+            weatherToggle={
+              dayWeather?.daySummary ? (
+                <DayWeatherToggle
+                  summary={dayWeather.daySummary}
+                  tempUnit={tempUnit}
+                  expanded={weatherExpanded}
+                  controlsId={`shared-day-weather-strip-${activeDay.id}`}
+                  onToggle={() => setWeatherExpanded((prev) => !prev)}
+                  compact
+                />
+              ) : undefined
+            }
+            layoutToggle={layoutToggle}
+          />
 
           {weatherExpanded && dayWeather?.daySummary && (
             <DayWeatherStrip
@@ -292,7 +289,10 @@ export function SharedTripViewer() {
                     readOnly
                     weather={dayWeather?.stops[stop.id]}
                     tempUnit={tempUnit}
-                    onSelect={() => setSelectedStopId(stop.id)}
+                    onSelect={() => {
+                      setSelectedStopId(stop.id);
+                      focusStopOnMap(stop.id);
+                    }}
                   />
                   {nextStop && (
                     <RouteConnector
@@ -301,6 +301,7 @@ export function SharedTripViewer() {
                       readOnly
                       highlighted={leg?.id === highlightedLegId}
                       onHighlight={setHighlightedLegId}
+                      onFocusLeg={focusLegOnMap}
                     />
                   )}
                 </React.Fragment>
@@ -320,12 +321,20 @@ export function SharedTripViewer() {
       categories={trip.categories}
       selectedStopId={selectedStopId}
       highlightedLegId={highlightedLegId}
+      focusTarget={mapFocusTarget}
       readOnly
       showSearch={showSearch}
       activeDayTitle={activeDay?.title}
       shareToken={token}
       cameraRef={mapCameraRef}
-      onSelectStop={(id) => setSelectedStopId(id)}
+      onSelectStop={(id) => {
+        setSelectedStopId(id);
+        focusStopOnMap(id);
+      }}
+      onSelectLeg={(legId) => {
+        setHighlightedLegId(legId);
+        focusLegOnMap(legId);
+      }}
     />
   );
 

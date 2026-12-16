@@ -100,4 +100,12 @@ describe('RouteConnector', () => {
       );
     });
   });
+
+  it('calls onFocusLeg when clicking the route pill', () => {
+    const onFocusLeg = vi.fn();
+    render(<RouteConnector leg={sampleLeg} onFocusLeg={onFocusLeg} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /18 min/i }));
+    expect(onFocusLeg).toHaveBeenCalledWith('leg-1');
+  });
 });

@@ -36,6 +36,7 @@ interface MockCanvasBundle {
   arcs: Array<{ x: number; y: number; r: number }>;
   moveTos: Array<{ x: number; y: number }>;
   lineTos: Array<{ x: number; y: number }>;
+  dashCalls: number[][];
   createPatternCalls: unknown[][];
 }
 
@@ -46,6 +47,7 @@ function createMockCanvas(width = 400, height = 280): MockCanvasBundle {
   const arcs: Array<{ x: number; y: number; r: number }> = [];
   const moveTos: Array<{ x: number; y: number }> = [];
   const lineTos: Array<{ x: number; y: number }> = [];
+  const dashCalls: number[][] = [];
   const createPatternCalls: unknown[][] = [];
 
   const mockCtx = {
@@ -65,6 +67,9 @@ function createMockCanvas(width = 400, height = 280): MockCanvasBundle {
     strokeRect: vi.fn(),
     rect: vi.fn(),
     clip: vi.fn(),
+    setLineDash: vi.fn((pattern: number[]) => {
+      dashCalls.push(pattern);
+    }),
     beginPath: vi.fn(),
     closePath: vi.fn(),
     moveTo: vi.fn((x: number, y: number) => {
@@ -126,6 +131,7 @@ function createMockCanvas(width = 400, height = 280): MockCanvasBundle {
     arcs,
     moveTos,
     lineTos,
+    dashCalls,
     createPatternCalls,
   };
 }
@@ -248,12 +254,13 @@ describe('drawJournalMapPlate', () => {
     );
     expect(tripBorders).toHaveLength(2);
 
-    // Route casing + primary ink stroke.
+    // Route casing + primary ink stroke (cross-border AT->SI renders dashed).
     expect(
       bundle.strokes.some(
         (s) => s.strokeStyle === '#15222B' && s.lineWidth === 1.75
       )
     ).toBe(true);
+    expect(bundle.dashCalls).toContainEqual([5, 5]);
 
     // Stop circle markers + labels.
     expect(bundle.arcs).toHaveLength(2);
@@ -365,8 +372,10 @@ describe('drawJournalMapPlate', () => {
       drawJournalMapPlate(bundle.canvas, { dataset, trip, isDark: false })
     ).not.toThrow();
 
-    // Both stops must project inside the canvas with finite coordinates and short span.
+    // Both stops must project inside the canvas with finite coordinates and short span,
+    // and in-country FJ->FJ segment renders solid (empty dash).
     expect(bundle.arcs).toHaveLength(2);
+    expect(bundle.dashCalls).toContainEqual([]);
     for (const arc of bundle.arcs) {
       expect(Number.isFinite(arc.x)).toBe(true);
       expect(Number.isFinite(arc.y)).toBe(true);

@@ -265,12 +265,66 @@ function truncateLabel(text: string, maxChars: number): string {
   return `${trimmed.slice(0, maxChars - 1).trimEnd()}...`;
 }
 
+function sampleGreatCircleAligned(
+  fromLng: number,
+  fromLat: number,
+  toLng: number,
+  toLat: number,
+  fromAlignedLng: number
+): Array<{ alignedLng: number; lat: number }> {
+  const rad = Math.PI / 180;
+  const deg = 180 / Math.PI;
+  const lat1 = fromLat * rad;
+  const lon1 = fromLng * rad;
+  const lat2 = toLat * rad;
+  const lon2 = toLng * rad;
+
+  const ax = Math.cos(lat1) * Math.cos(lon1);
+  const ay = Math.cos(lat1) * Math.sin(lon1);
+  const az = Math.sin(lat1);
+  const bx = Math.cos(lat2) * Math.cos(lon2);
+  const by = Math.cos(lat2) * Math.sin(lon2);
+  const bz = Math.sin(lat2);
+
+  const dot = Math.max(-1, Math.min(1, ax * bx + ay * by + az * bz));
+  const omega = Math.acos(dot);
+  const angleDeg = omega * deg;
+  const steps = Math.max(1, Math.min(32, Math.ceil(angleDeg / 2.5)));
+  const sinOmega = Math.sin(omega);
+
+  if (steps <= 1 || omega < 1e-4 || Math.abs(sinOmega) < 1e-4) {
+    return [
+      { alignedLng: fromAlignedLng, lat: fromLat },
+      { alignedLng: alignLng(toLng, fromAlignedLng), lat: toLat },
+    ];
+  }
+
+  const pts: Array<{ alignedLng: number; lat: number }> = [
+    { alignedLng: fromAlignedLng, lat: fromLat },
+  ];
+  let prevAligned = fromAlignedLng;
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps;
+    const wA = Math.sin((1 - t) * omega) / sinOmega;
+    const wB = Math.sin(t * omega) / sinOmega;
+    const x = wA * ax + wB * bx;
+    const y = wA * ay + wB * by;
+    const z = wA * az + wB * bz;
+    const rawLng = Math.atan2(y, x) * deg;
+    const lat = Math.asin(Math.max(-1, Math.min(1, z))) * deg;
+    const aligned = alignLng(rawLng, prevAligned);
+    prevAligned = aligned;
+    pts.push({ alignedLng: aligned, lat });
+  }
+  return pts;
+}
+
 /**
  * Draws a self-contained archival trip map plate:
  * - Fitted trip countries from bundled dataset (antimeridian-safe)
  * - Neighboring country hairlines clipped to view bounds
- * - Route polyline (casing + ink) and stop circle markers
- * - Edge-aware, collision-filtered stop name labels
+ * - Route polyline (solid in-country, dashed great-circle arcs cross-border/over-ocean)
+ * - Stop circle markers and edge-aware, collision-filtered stop name labels
  */
 export function drawJournalMapPlate(
   canvas: HTMLCanvasElement,
@@ -427,6 +481,7 @@ export function drawJournalMapPlate(
   // 3. Project stops once for route, markers, and labels.
   const projectedStops = unwrappedStops.map(({ stop, alignedLng }) => ({
     stop,
+    alignedLng,
     pt: projector.project(alignedLng, stop.latitude),
   }));
 
@@ -435,23 +490,68 @@ export function drawJournalMapPlate(
     : 'rgba(255, 253, 248, 0.92)';
   const inkColor = isDark ? '#E6ECEF' : '#15222B';
 
-  // 4. Route line (casing + primary ink stroke).
+  // 4. Route lines: solid in-country segments, dashed great-circle arcs across borders/oceans.
   if (projectedStops.length >= 2) {
-    ctx.beginPath();
-    ctx.moveTo(projectedStops[0].pt.x, projectedStops[0].pt.y);
-    for (let i = 1; i < projectedStops.length; i++) {
-      ctx.lineTo(projectedStops[i].pt.x, projectedStops[i].pt.y);
+    const inCountrySegments: Array<Array<{ x: number; y: number }>> = [];
+    const crossBorderSegments: Array<Array<{ x: number; y: number }>> = [];
+
+    for (let i = 0; i < projectedStops.length - 1; i++) {
+      const a = projectedStops[i];
+      const b = projectedStops[i + 1];
+      const codeA = a.stop.countryCode?.trim().toUpperCase() ?? '';
+      const codeB = b.stop.countryCode?.trim().toUpperCase() ?? '';
+      const sameCountry = codeA !== '' && codeA === codeB;
+
+      if (sameCountry) {
+        inCountrySegments.push([a.pt, b.pt]);
+      } else {
+        const arc = sampleGreatCircleAligned(
+          a.stop.longitude,
+          a.stop.latitude,
+          b.stop.longitude,
+          b.stop.latitude,
+          a.alignedLng
+        );
+        crossBorderSegments.push(
+          arc.map((p) => projector.project(p.alignedLng, p.lat))
+        );
+      }
     }
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
 
-    ctx.strokeStyle = casingColor;
-    ctx.lineWidth = 3.5;
-    ctx.stroke();
+    const strokeSegments = (
+      segments: Array<Array<{ x: number; y: number }>>,
+      dashed: boolean
+    ): void => {
+      if (segments.length === 0) return;
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      if (typeof ctx.setLineDash === 'function') {
+        ctx.setLineDash(dashed ? [5, 5] : []);
+      }
+      if (dashed) {
+        ctx.globalAlpha = 0.88;
+      }
 
-    ctx.strokeStyle = inkColor;
-    ctx.lineWidth = 1.75;
-    ctx.stroke();
+      ctx.beginPath();
+      for (const seg of segments) {
+        ctx.moveTo(seg[0].x, seg[0].y);
+        for (let k = 1; k < seg.length; k++) {
+          ctx.lineTo(seg[k].x, seg[k].y);
+        }
+      }
+      ctx.strokeStyle = casingColor;
+      ctx.lineWidth = 3.5;
+      ctx.stroke();
+
+      ctx.strokeStyle = inkColor;
+      ctx.lineWidth = 1.75;
+      ctx.stroke();
+      ctx.restore();
+    };
+
+    strokeSegments(crossBorderSegments, true);
+    strokeSegments(inCountrySegments, false);
   }
 
   // 5. Stop circle markers.

@@ -23,6 +23,8 @@ export interface GlobeProjector {
   project(lngLat: LngLat): { x: number; y: number };
   getCenter(): { lng: number; lat: number };
   getZoom(): number;
+  getBearing?(): number;
+  getPitch?(): number;
   /**
    * MapLibre's WebGL canvas. When present, the overlay adopts its exact backing-store
    * size so both canvases share one device-pixel grid.
@@ -74,6 +76,8 @@ interface ProjectedCountry {
   minY: number;
   maxX: number;
   maxY: number;
+  fillPath?: Path2D;
+  outerPath?: Path2D;
 }
 
 const FOIL_TILE_SIZE = 256;
@@ -121,6 +125,10 @@ let cachedPatterns = new WeakMap<
 let cachedDenseRings = new WeakMap<
   readonly LngLat[],
   { maxStepDeg: number; minStepDeg: number; ring: readonly LngLat[] }
+>();
+let cachedProjectedCountries = new WeakMap<
+  GlobeProjector,
+  { cameraKey: string; byCountry: Map<CountryGeometry, ProjectedCountry | null> }
 >();
 
 function createSeededRandom(seed: number): () => number {
@@ -272,6 +280,7 @@ export function resetFoilRendererCaches(): void {
   cachedScratchCanvas = null;
   cachedPatterns = new WeakMap();
   cachedDenseRings = new WeakMap();
+  cachedProjectedCountries = new WeakMap();
 }
 
 /**
@@ -482,6 +491,44 @@ function clampToHorizon(
   );
 }
 
+function getProjectionCameraKey(
+  projector: GlobeProjector,
+  centerLng: number,
+  centerLat: number,
+  horizonCos: number,
+  cssWidth: number,
+  cssHeight: number
+): string {
+  const zoom = projector.getZoom();
+  const bearing = typeof projector.getBearing === 'function' ? projector.getBearing() : 0;
+  const pitch = typeof projector.getPitch === 'function' ? projector.getPitch() : 0;
+  const isGlobe = projector.transform?.isGlobeRendering !== false ? 1 : 0;
+  return `${centerLng}|${centerLat}|${zoom}|${bearing}|${pitch}|${horizonCos}|${cssWidth}|${cssHeight}|${isGlobe}`;
+}
+
+function buildProjectedPaths(
+  polygons: ProjectedPolygon[]
+): { fillPath?: Path2D; outerPath?: Path2D } {
+  if (typeof Path2D === 'undefined') return {};
+  const fillPath = new Path2D();
+  const outerPath = new Path2D();
+  for (const poly of polygons) {
+    for (let r = 0; r < poly.rings.length; r++) {
+      const ring = poly.rings[r];
+      if (ring.length < 2) continue;
+      fillPath.moveTo(ring[0].x, ring[0].y);
+      if (r === 0) outerPath.moveTo(ring[0].x, ring[0].y);
+      for (let i = 1; i < ring.length; i++) {
+        fillPath.lineTo(ring[i].x, ring[i].y);
+        if (r === 0) outerPath.lineTo(ring[i].x, ring[i].y);
+      }
+      fillPath.closePath();
+      if (r === 0) outerPath.closePath();
+    }
+  }
+  return { fillPath, outerPath };
+}
+
 function projectCountry(
   country: CountryGeometry,
   projector: GlobeProjector,
@@ -494,7 +541,24 @@ function projectCountry(
   cssWidth: number,
   cssHeight: number
 ): ProjectedCountry | null {
+  const cameraKey = getProjectionCameraKey(
+    projector,
+    centerLng,
+    centerLat,
+    horizonCos,
+    cssWidth,
+    cssHeight
+  );
+  let cacheEntry = cachedProjectedCountries.get(projector);
+  if (!cacheEntry || cacheEntry.cameraKey !== cameraKey) {
+    cacheEntry = { cameraKey, byCountry: new Map() };
+    cachedProjectedCountries.set(projector, cacheEntry);
+  } else if (cacheEntry.byCountry.has(country)) {
+    return cacheEntry.byCountry.get(country) ?? null;
+  }
+
   if (!isBBoxPotentiallyVisible(country.bbox, centerLng, centerLat, horizonCos)) {
+    cacheEntry.byCountry.set(country, null);
     return null;
   }
 
@@ -572,7 +636,10 @@ function projectCountry(
     }
   }
 
-  if (projectedPolygons.length === 0) return null;
+  if (projectedPolygons.length === 0) {
+    cacheEntry.byCountry.set(country, null);
+    return null;
+  }
 
   if (
     maxX < -VIEWPORT_MARGIN_PX ||
@@ -580,10 +647,43 @@ function projectCountry(
     maxY < -VIEWPORT_MARGIN_PX ||
     minY > cssHeight + VIEWPORT_MARGIN_PX
   ) {
+    cacheEntry.byCountry.set(country, null);
     return null;
   }
 
-  return { polygons: projectedPolygons, sourcePolygons, minX, minY, maxX, maxY };
+  const { fillPath, outerPath } = buildProjectedPaths(projectedPolygons);
+  const projected: ProjectedCountry = {
+    polygons: projectedPolygons,
+    sourcePolygons,
+    minX,
+    minY,
+    maxX,
+    maxY,
+    fillPath,
+    outerPath,
+  };
+  cacheEntry.byCountry.set(country, projected);
+  return projected;
+}
+
+function fillProjectedCountry(ctx: CanvasRenderingContext2D, projected: ProjectedCountry): void {
+  if (projected.fillPath) {
+    ctx.fill(projected.fillPath, 'evenodd');
+  } else {
+    ctx.beginPath();
+    traceProjectedRings(ctx, projected, false);
+    ctx.fill('evenodd');
+  }
+}
+
+function strokeProjectedOuter(ctx: CanvasRenderingContext2D, projected: ProjectedCountry): void {
+  if (projected.outerPath) {
+    ctx.stroke(projected.outerPath);
+  } else {
+    ctx.beginPath();
+    traceProjectedRings(ctx, projected, true);
+    ctx.stroke();
+  }
 }
 
 function traceProjectedRings(
@@ -651,15 +751,12 @@ function screenRadiusForAngularDeg(
   return Math.max(1, Math.min(400, angularRadiusDeg * pxPerDeg));
 }
 
-function drawClippedRoutes(
+function drawRevealedRoutes(
   ctx: CanvasRenderingContext2D,
   params: FoilRenderParams,
   centerLng: number,
   centerLat: number,
-  centerVec: [number, number, number],
   horizonCos: number,
-  clampCos: number,
-  clampSin: number,
   cssWidth: number,
   cssHeight: number
 ): void {
@@ -668,89 +765,80 @@ function drawClippedRoutes(
   }
 
   const scratchedSet = new Set(params.scratchedCodes);
-  const projectedByCode = new Map<string, ProjectedCountry | null>();
-
-  const getProjectedScratched = (code: string): ProjectedCountry | null => {
-    if (projectedByCode.has(code)) {
-      return projectedByCode.get(code) ?? null;
-    }
-    const country = params.dataset.byCode.get(code);
-    if (!country) {
-      projectedByCode.set(code, null);
-      return null;
-    }
-    const projected = projectCountry(
-      country,
-      params.projector,
-      centerLng,
-      centerLat,
-      centerVec,
-      horizonCos,
-      clampCos,
-      clampSin,
-      cssWidth,
-      cssHeight
-    );
-    projectedByCode.set(code, projected);
-    return projected;
-  };
-
   const zoom = params.projector.getZoom();
   const routeWidth = Math.max(1.8, Math.min(3.2, 1.5 + zoom * 0.25));
   const dotRadius = Math.max(3, Math.min(5, 2.6 + zoom * 0.3));
   const accentColor = params.isDark ? WALK_ACCENT_DARK : WALK_ACCENT_LIGHT;
   const haloColor = params.isDark ? ROUTE_HALO_DARK : ROUTE_HALO_LIGHT;
+  const dashPattern = [Math.round(routeWidth * 2.4), Math.round(routeWidth * 2.2)];
+
+  const strokeRuns = (
+    runs: ScreenPoint[][],
+    dashed: boolean
+  ): void => {
+    if (runs.length === 0) return;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (typeof ctx.setLineDash === 'function') {
+      ctx.setLineDash(dashed ? dashPattern : []);
+    }
+    if (dashed) {
+      ctx.globalAlpha = 0.88;
+    }
+
+    // Subtle halo for legibility across light/dark basemaps and oceans.
+    ctx.strokeStyle = haloColor;
+    ctx.lineWidth = routeWidth + 2.2;
+    ctx.beginPath();
+    for (const run of runs) {
+      ctx.moveTo(run[0].x, run[0].y);
+      for (let i = 1; i < run.length; i++) {
+        ctx.lineTo(run[i].x, run[i].y);
+      }
+    }
+    ctx.stroke();
+
+    // Warm amber route line.
+    ctx.strokeStyle = accentColor;
+    ctx.lineWidth = routeWidth;
+    ctx.beginPath();
+    for (const run of runs) {
+      ctx.moveTo(run[0].x, run[0].y);
+      for (let i = 1; i < run.length; i++) {
+        ctx.lineTo(run[i].x, run[i].y);
+      }
+    }
+    ctx.stroke();
+    ctx.restore();
+  };
 
   for (const route of params.routes) {
-    const routeScratchedCodes = new Set<string>();
     const scratchedStops: FoilRenderRouteStop[] = [];
     for (const stop of route.stops) {
       if (scratchedSet.has(stop.countryCode)) {
-        routeScratchedCodes.add(stop.countryCode);
         scratchedStops.push(stop);
       }
     }
-    if (routeScratchedCodes.size === 0) continue;
-
-    const routeProjected: ProjectedCountry[] = [];
-    for (const code of routeScratchedCodes) {
-      const projected = getProjectedScratched(code);
-      if (projected) {
-        routeProjected.push(projected);
-      }
-    }
-    if (routeProjected.length === 0) continue;
+    if (scratchedStops.length === 0) continue;
 
     // Collect consecutive segments where both endpoints belong to scratchedSet.
-    const runs: ScreenPoint[][] = [];
+    // In-country segments render solid; cross-border/over-ocean hops render as dashed great-circle arcs.
+    const inCountryRuns: ScreenPoint[][] = [];
+    const crossBorderRuns: ScreenPoint[][] = [];
     for (let i = 0; i < route.stops.length - 1; i++) {
       const s0 = route.stops[i];
       const s1 = route.stops[i + 1];
       if (!scratchedSet.has(s0.countryCode) || !scratchedSet.has(s1.countryCode)) {
         continue;
       }
-      const aFront = isLocationVisible(
-        params.projector,
-        s0.longitude,
-        s0.latitude,
-        centerLng,
-        centerLat,
-        horizonCos
-      );
-      const bFront = isLocationVisible(
-        params.projector,
-        s1.longitude,
-        s1.latitude,
-        centerLng,
-        centerLat,
-        horizonCos
-      );
-      if (!aFront && !bFront) continue;
 
       const sampled = interpolateGreatCircle(
         [s0.longitude, s0.latitude],
         [s1.longitude, s1.latitude]
       );
+      const targetRuns =
+        s0.countryCode === s1.countryCode ? inCountryRuns : crossBorderRuns;
 
       let currentRun: ScreenPoint[] = [];
       for (let k = 0; k < sampled.length; k++) {
@@ -767,14 +855,14 @@ function drawClippedRoutes(
         ) {
           currentRun.push(params.projector.project(pt));
         } else if (currentRun.length >= 2) {
-          runs.push(currentRun);
+          targetRuns.push(currentRun);
           currentRun = [];
         } else {
           currentRun = [];
         }
       }
       if (currentRun.length >= 2) {
-        runs.push(currentRun);
+        targetRuns.push(currentRun);
       }
     }
 
@@ -805,47 +893,19 @@ function drawClippedRoutes(
       visibleDots.push(pt);
     }
 
-    if (runs.length === 0 && visibleDots.length === 0) {
+    if (
+      inCountryRuns.length === 0 &&
+      crossBorderRuns.length === 0 &&
+      visibleDots.length === 0
+    ) {
       continue;
     }
 
-    ctx.save();
-    ctx.beginPath();
-    for (const projected of routeProjected) {
-      traceProjectedRings(ctx, projected, false);
-    }
-    ctx.clip('evenodd');
-
-    if (runs.length > 0) {
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-
-      // Subtle halo for legibility across light and dark basemaps.
-      ctx.strokeStyle = haloColor;
-      ctx.lineWidth = routeWidth + 2.2;
-      ctx.beginPath();
-      for (const run of runs) {
-        ctx.moveTo(run[0].x, run[0].y);
-        for (let i = 1; i < run.length; i++) {
-          ctx.lineTo(run[i].x, run[i].y);
-        }
-      }
-      ctx.stroke();
-
-      // Warm amber route line.
-      ctx.strokeStyle = accentColor;
-      ctx.lineWidth = routeWidth;
-      ctx.beginPath();
-      for (const run of runs) {
-        ctx.moveTo(run[0].x, run[0].y);
-        for (let i = 1; i < run.length; i++) {
-          ctx.lineTo(run[i].x, run[i].y);
-        }
-      }
-      ctx.stroke();
-    }
+    strokeRuns(crossBorderRuns, true);
+    strokeRuns(inCountryRuns, false);
 
     if (visibleDots.length > 0) {
+      ctx.save();
       // Crisp white-ringed amber stop dots.
       ctx.fillStyle = accentColor;
       ctx.strokeStyle = '#FFFFFF';
@@ -856,9 +916,8 @@ function drawClippedRoutes(
         ctx.fill();
         ctx.stroke();
       }
+      ctx.restore();
     }
-
-    ctx.restore();
   }
 }
 
@@ -1141,9 +1200,13 @@ function drawEtchedFoilHint(
   const subOffset = Math.round(titleSize * 0.62);
 
   ctx.save();
-  ctx.beginPath();
-  traceProjectedRings(ctx, projected, false);
-  ctx.clip('evenodd');
+  if (projected.fillPath) {
+    ctx.clip(projected.fillPath, 'evenodd');
+  } else {
+    ctx.beginPath();
+    traceProjectedRings(ctx, projected, false);
+    ctx.clip('evenodd');
+  }
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -1283,10 +1346,8 @@ function drawFoilCountries(
             );
           }
 
-          scratchCtx.beginPath();
-          traceProjectedRings(scratchCtx, projected, false);
           scratchCtx.fillStyle = scratchPattern ?? fallbackFill;
-          scratchCtx.fill('evenodd');
+          fillProjectedCountry(scratchCtx, projected);
 
           eraseStrokesOnScratch(
             scratchCtx,
@@ -1320,10 +1381,8 @@ function drawFoilCountries(
             zoom
           );
         }
-        ctx.beginPath();
-        traceProjectedRings(ctx, projected, false);
         ctx.fillStyle = pattern ?? fallbackFill;
-        ctx.fill('evenodd');
+        fillProjectedCountry(ctx, projected);
       }
     } else {
       // Zero strokes: fill directly onto main ctx without full-viewport scratch blit.
@@ -1341,19 +1400,15 @@ function drawFoilCountries(
           zoom
         );
       }
-      ctx.beginPath();
-      traceProjectedRings(ctx, projected, false);
       ctx.fillStyle = pattern ?? fallbackFill;
-      ctx.fill('evenodd');
+      fillProjectedCountry(ctx, projected);
     }
 
     // Crisp dark-gold rim outline around outer rings.
     ctx.strokeStyle = rimStroke;
     ctx.lineWidth = code === params.focusedUnderFoilCode ? 1.75 : 1.25;
     ctx.lineJoin = 'round';
-    ctx.beginPath();
-    traceProjectedRings(ctx, projected, true);
-    ctx.stroke();
+    strokeProjectedOuter(ctx, projected);
 
     // Etched foil hint when zoomed in enough and mostly un-scratched.
     const progress = params.progressByCode.get(code) ?? 0;
@@ -1389,9 +1444,11 @@ function drawFoilCountries(
 
 /**
  * Renders the full Atlas overlay frame:
- * 1. Over-trip routes and stop markers clipped strictly to each route's own Scratched countries.
- * 2. Country-locked plated-gold foil for UnderFoil and fading-out revealing countries,
- *    with destination-out stroke erasing, dark-gold rim outline, and etched hint copy.
+ * 1. Over-trip routes and stop markers for scratched endpoints (solid in-country lines,
+ *    dashed cross-border / over-ocean great-circle arcs, unclipped over land & sea).
+ * 2. Country-locked plated-gold foil for UnderFoil and fading-out revealing countries
+ *    drawn on top of routes, with destination-out stroke erasing, dark-gold rim outline,
+ *    and etched hint copy.
  */
 export function renderAtlasCanvas(
   canvas: HTMLCanvasElement,
@@ -1460,16 +1517,13 @@ export function renderAtlasCanvas(
   const clampCos = Math.min(0.9998, Math.max(0.0175, horizonCos + 0.004));
   const clampSin = Math.sqrt(Math.max(0, 1 - clampCos * clampCos));
 
-  // Step A: Routes and stop markers clipped strictly to each route's own Scratched countries.
-  drawClippedRoutes(
+  // Step A: Revealed routes and stop markers (drawn before gold foil so UnderFoil countries cover them).
+  drawRevealedRoutes(
     ctx,
     params,
     center.lng,
     center.lat,
-    centerVec,
     horizonCos,
-    clampCos,
-    clampSin,
     cssWidth,
     cssHeight
   );

@@ -33,6 +33,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Custom vector style URLs using Martin's `/style/<id>` path are now detected as vector styles.
 
 ### Changed
+- Atlas and Travel Journal trip routes now draw solid lines for in-country segments and unclipped dashed great-circle arcs for cross-border and over-ocean hops (on the Atlas globe, once both endpoint countries are scratched, while waiting `UnderFoil` countries still cover lines passing beneath them).
+- Scratching countries on the Atlas globe is now significantly smoother: scratch progress updates incrementally per segment (`O(1)` instead of re-rasterizing all prior strokes on every pointer move), projected country polygons and `Path2D` geometry are cached while the camera is stationary, and sub-3px pointer micro-moves are filtered out.
+- Clicking a stop card, route pill, or route line on the map now smoothly flies/fits the map camera to that location or route.
+- Improved the timeline day header layout so long day titles span the full header width above date/stop metadata and narrower, bottom-right-aligned day action controls.
 - OpenFreeMap automatically switches to its dark vector style (`styles/dark`) when dark mode is active.
 - Admin Settings now fills sensible provider default URLs when switching between OSRM, Valhalla, and OpenRouteService (updated to `https://api.heigit.org/openrouteservice`).
 

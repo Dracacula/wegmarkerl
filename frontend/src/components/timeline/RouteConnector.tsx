@@ -30,6 +30,7 @@ export interface RouteConnectorProps {
   /** Whether the configured routing provider can auto-route Transit and Train legs. */
   supportsTransit?: boolean;
   onHighlight?: (legId: string | null) => void;
+  onFocusLeg?: (legId: string) => void;
   onUpdateLeg?: (legId: string, body: UpdateLegRequest) => Promise<void>;
   onInsertStopBetween?: () => void;
 }
@@ -65,6 +66,7 @@ export function RouteConnector({
   highlighted = false,
   supportsTransit = false,
   onHighlight,
+  onFocusLeg,
   onUpdateLeg,
   onInsertStopBetween,
 }: RouteConnectorProps) {
@@ -145,6 +147,7 @@ export function RouteConnector({
       type="button"
       onClick={() => {
         onHighlight?.(leg.id);
+        onFocusLeg?.(leg.id);
         if (isPhone) handleOpenChange(true);
       }}
       className="min-h-[44px] py-2 inline-flex items-center cursor-pointer group/pill focus-visible:outline-none"

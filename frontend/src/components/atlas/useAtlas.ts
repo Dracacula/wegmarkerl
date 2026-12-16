@@ -13,13 +13,16 @@ import type {
 } from '@/lib/types';
 import { loadCountriesData, type CountriesDataset } from './countriesData';
 import {
+  applySegmentToMaskTracker,
+  applyStrokesToMaskTracker,
   buildMainlandMask,
+  createMaskProgressTracker,
   decodeStrokes,
   encodeStrokesWithinCap,
-  evaluateMaskProgress,
   REVEAL_PROGRESS_THRESHOLD,
   type AtlasStroke,
   type MainlandMask,
+  type MaskProgressTracker,
 } from './atlasStrokes';
 
 const SCRATCH_SAVE_THROTTLE_MS = 2500;
@@ -96,6 +99,7 @@ export function useAtlas({ reducedMotion }: UseAtlasOptions): UseAtlasResult {
   datasetRef.current = countriesQuery.data;
 
   const maskCacheRef = useRef<Map<string, MainlandMask>>(new Map());
+  const progressTrackersRef = useRef<Map<string, MaskProgressTracker>>(new Map());
   const strokesRef = useRef<Map<string, AtlasStroke[]>>(new Map());
   const progressRef = useRef<Map<string, number>>(new Map());
   const dirtyCodesRef = useRef<Set<string>>(new Set());
@@ -144,6 +148,7 @@ export function useAtlas({ reducedMotion }: UseAtlasOptions): UseAtlasResult {
 
     const nextStrokes = new Map<string, AtlasStroke[]>();
     const nextProgress = new Map<string, number>();
+    const nextTrackers = new Map<string, MaskProgressTracker>();
 
     for (const country of atlas.countries) {
       const code = country.code;
@@ -168,11 +173,14 @@ export function useAtlas({ reducedMotion }: UseAtlasOptions): UseAtlasResult {
         nextStrokes.set(code, strokes);
         const mask = getMask(code);
         if (mask) {
-          nextProgress.set(code, evaluateMaskProgress(mask, strokes));
+          const tracker = createMaskProgressTracker(mask);
+          nextProgress.set(code, applyStrokesToMaskTracker(tracker, strokes));
+          nextTrackers.set(code, tracker);
         }
       }
     }
 
+    progressTrackersRef.current = nextTrackers;
     strokesRef.current = nextStrokes;
     progressRef.current = nextProgress;
     setStrokesByCode(nextStrokes);
@@ -412,8 +420,15 @@ export function useAtlas({ reducedMotion }: UseAtlasOptions): UseAtlasResult {
             const restoredStrokes = new Map(strokesRef.current);
             if (prevStrokes.length > 0) {
               restoredStrokes.set(code, prevStrokes);
+              const mask = getMask(code);
+              if (mask) {
+                const tracker = createMaskProgressTracker(mask);
+                applyStrokesToMaskTracker(tracker, prevStrokes);
+                progressTrackersRef.current.set(code, tracker);
+              }
             } else {
               restoredStrokes.delete(code);
+              progressTrackersRef.current.delete(code);
             }
             strokesRef.current = restoredStrokes;
             setStrokesByCode(restoredStrokes);
@@ -477,12 +492,16 @@ export function useAtlas({ reducedMotion }: UseAtlasOptions): UseAtlasResult {
       const currentMap = strokesRef.current;
       const existing = currentMap.get(code) ?? [];
       let nextStrokes: AtlasStroke[];
+      let prevPoint: [number, number] | null = null;
+      let segRadius = radiusDeg;
 
       if (isStart || existing.length === 0) {
         nextStrokes = [...existing, { r: radiusDeg, p: [[lng, lat]] }];
       } else {
         const lastIdx = existing.length - 1;
         const lastStroke = existing[lastIdx];
+        prevPoint = lastStroke.p.length > 0 ? lastStroke.p[lastStroke.p.length - 1] : null;
+        segRadius = lastStroke.r;
         nextStrokes = [
           ...existing.slice(0, lastIdx),
           {
@@ -501,7 +520,17 @@ export function useAtlas({ reducedMotion }: UseAtlasOptions): UseAtlasResult {
       revisionRef.current.set(code, (revisionRef.current.get(code) ?? 0) + 1);
 
       const mask = getMask(code);
-      const nextProgress = mask ? evaluateMaskProgress(mask, nextStrokes) : 0;
+      let nextProgress = 0;
+      if (mask) {
+        let tracker = progressTrackersRef.current.get(code);
+        if (!tracker || tracker.mainlandMask !== mask) {
+          tracker = createMaskProgressTracker(mask);
+          nextProgress = applyStrokesToMaskTracker(tracker, nextStrokes);
+          progressTrackersRef.current.set(code, tracker);
+        } else {
+          nextProgress = applySegmentToMaskTracker(tracker, prevPoint, [lng, lat], segRadius);
+        }
+      }
       const nextProgressMap = new Map(progressRef.current);
       nextProgressMap.set(code, nextProgress);
       progressRef.current = nextProgressMap;

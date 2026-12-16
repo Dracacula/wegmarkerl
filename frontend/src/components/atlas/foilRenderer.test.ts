@@ -92,6 +92,7 @@ function createMockContext(): MockContextBundle {
     lineTo: vi.fn(record('lineTo')),
     arc: vi.fn(record('arc')),
     clip: vi.fn(record('clip')),
+    setLineDash: vi.fn(record('setLineDash')),
     fill: vi.fn(record('fill')),
     stroke: vi.fn(record('stroke')),
     drawImage: vi.fn(record('drawImage')),
@@ -240,13 +241,13 @@ describe('foilRenderer', () => {
     expect(mainBundle.ops.some((o) => o.op === 'stroke')).toBe(false);
   });
 
-  it('clips routes strictly to scratchedCodes and never includes underFoilCodes in the route clip path', () => {
+  it('draws routes only for scratched endpoints (solid in-country, dashed cross-border/over-ocean without polygon clipping)', () => {
     const mainCanvas = document.createElement('canvas');
     mainCanvas.width = 800;
     mainCanvas.height = 600;
 
     // 1) Route present, but ONLY an underFoil country exists (no scratched countries):
-    //    route must NOT be drawn or clipped at all.
+    //    route must NOT be drawn at all.
     renderAtlasCanvas(
       mainCanvas,
       baseParams({
@@ -265,12 +266,11 @@ describe('foilRenderer', () => {
     );
 
     const mainBundleOnlyFoil = contextsByCanvas.get(mainCanvas)!;
-    // No clip() called for routes when scratchedCodes is empty (and IT is not scratchable)
     expect(mainBundleOnlyFoil.ops.some((o) => o.op === 'clip')).toBe(false);
     expect(mainBundleOnlyFoil.ops.some((o) => o.op === 'arc')).toBe(false);
 
-    // 2) Now AT is scratched and IT is under foil:
-    //    clip path must trace ONLY AT vertices (y in [240..300]), never IT vertices (y in [320..460]).
+    // 2) In-country route inside scratched AT renders solid (empty dash) with no polygon clip,
+    //    followed by gold foil for under-foil IT.
     mainBundleOnlyFoil.ops.length = 0;
     renderAtlasCanvas(
       mainCanvas,
@@ -289,26 +289,37 @@ describe('foilRenderer', () => {
       })
     );
 
-    const clipIndex = mainBundleOnlyFoil.ops.findIndex(
-      (o) => o.op === 'clip' && o.args[0] === 'evenodd'
+    expect(mainBundleOnlyFoil.ops.some((o) => o.op === 'clip')).toBe(false);
+    const dashCallsSolid = mainBundleOnlyFoil.ops.filter((o) => o.op === 'setLineDash');
+    expect(dashCallsSolid.length).toBeGreaterThan(0);
+    expect(dashCallsSolid[0].args[0]).toEqual([]);
+    expect(mainBundleOnlyFoil.ops.filter((o) => o.op === 'arc')).toHaveLength(2);
+
+    // 3) Cross-border / over-ocean route between scratched AT and scratched IT renders dashed
+    //    unclipped across intermediate land/sea.
+    mainBundleOnlyFoil.ops.length = 0;
+    renderAtlasCanvas(
+      mainCanvas,
+      baseParams({
+        scratchedCodes: ['AT', 'IT'],
+        underFoilCodes: [],
+        routes: [
+          {
+            tripId: 't3',
+            stops: [
+              { latitude: 48.2, longitude: 16.3, countryCode: 'AT' },
+              { latitude: 41.9, longitude: 12.5, countryCode: 'IT' },
+            ],
+          },
+        ],
+      })
     );
-    expect(clipIndex).toBeGreaterThan(-1);
 
-    const pathOpsBeforeClip = mainBundleOnlyFoil.ops
-      .slice(0, clipIndex)
-      .filter((o) => o.op === 'moveTo' || o.op === 'lineTo');
-    expect(pathOpsBeforeClip.length).toBeGreaterThan(0);
-
-    // AT latitudes are [46..49] -> projected y = 300 - (lat - 46) * 20 in [240..300].
-    // IT latitudes are [38..45] -> projected y in [320..460].
-    for (const op of pathOpsBeforeClip) {
-      const y = op.args[1] as number;
-      expect(y).toBeGreaterThanOrEqual(240);
-      expect(y).toBeLessThanOrEqual(300);
-    }
-
-    // Stop dots were drawn inside the clipped route pass.
-    expect(mainBundleOnlyFoil.ops.some((o) => o.op === 'arc')).toBe(true);
+    expect(mainBundleOnlyFoil.ops.some((o) => o.op === 'clip')).toBe(false);
+    const dashCallsCross = mainBundleOnlyFoil.ops.filter((o) => o.op === 'setLineDash');
+    expect(dashCallsCross.length).toBeGreaterThan(0);
+    expect((dashCallsCross[0].args[0] as number[]).length).toBe(2);
+    expect(mainBundleOnlyFoil.ops.filter((o) => o.op === 'arc')).toHaveLength(2);
   });
 
   it('invokes destination-out on the scratch buffer when strokes exist', () => {
@@ -454,7 +465,7 @@ describe('foilRenderer', () => {
     expect(mainBundle.ops.some((o) => o.op === 'stroke')).toBe(false);
   });
 
-  it('clips each route strictly to its own scratched countries and never bleeds unscratched stops or transit legs', () => {
+  it('never leaks unscratched stops or legs even when a trip crosses a scratched country', () => {
     const mainCanvas = document.createElement('canvas');
     mainCanvas.width = 800;
     mainCanvas.height = 600;

@@ -29,6 +29,7 @@ export interface ScratchCoinProps {
 }
 
 const DRAG_THRESHOLD_PX = 6;
+const MIN_SCRATCH_STEP_PX = 3;
 const DEFAULT_COIN_RADIUS_PX = 28;
 const HINT_EDGE_PADDING_PX = 12;
 const HINT_COIN_GAP_PX = 12;
@@ -45,6 +46,8 @@ interface DragSession {
   startY: number;
   isDragging: boolean;
   activeCode: string | null;
+  lastEmittedX: number | null;
+  lastEmittedY: number | null;
   coinRadiusPx: number;
 }
 
@@ -342,6 +345,8 @@ export function ScratchCoin({
       startY,
       isDragging: false,
       activeCode: null,
+      lastEmittedX: null,
+      lastEmittedY: null,
       coinRadiusPx,
     };
   };
@@ -364,9 +369,11 @@ export function ScratchCoin({
     }
 
     lastPointerRef.current = { clientX, clientY, coinRadiusPx: session.coinRadiusPx };
+
+    // Perform hit-test (reads layout) before mutating coin transform to avoid layout thrashing.
+    const hit = onHitTest(clientX, clientY, session.coinRadiusPx);
     applyTransforms(dx, dy, true, clientX, clientY, session.coinRadiusPx);
 
-    const hit = onHitTest(clientX, clientY, session.coinRadiusPx);
     if (hit?.underFoilCode && hit.canScratch) {
       setZoomHintCode((prev) => (prev === null ? null : null));
       let isStart = false;
@@ -376,7 +383,18 @@ export function ScratchCoin({
       } else if (session.activeCode === null) {
         isStart = true;
       }
+      if (
+        !isStart &&
+        session.lastEmittedX !== null &&
+        session.lastEmittedY !== null &&
+        Math.hypot(clientX - session.lastEmittedX, clientY - session.lastEmittedY) <
+          MIN_SCRATCH_STEP_PX
+      ) {
+        return;
+      }
       session.activeCode = hit.underFoilCode;
+      session.lastEmittedX = clientX;
+      session.lastEmittedY = clientY;
       onScratchPoint(hit.underFoilCode, hit.lng, hit.lat, hit.radiusDeg, isStart);
     } else if (hit?.underFoilCode && !hit.canScratch) {
       if (session.activeCode) {

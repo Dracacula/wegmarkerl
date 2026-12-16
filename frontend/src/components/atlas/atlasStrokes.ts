@@ -444,92 +444,152 @@ export function buildMainlandMask(
   };
 }
 
-/**
- * Evaluates mainland scratch progress [0, 1] against a precomputed MainlandMask.
- */
-export function evaluateMaskProgress(
-  mainlandMask: MainlandMask,
-  strokes: readonly AtlasStroke[]
-): number {
-  const { gridSize, west, south, east, north, midLon, mask, totalPixels } =
-    mainlandMask;
+export interface MaskProgressTracker {
+  readonly mainlandMask: MainlandMask;
+  readonly scratched: Uint8Array;
+  scratchedCount: number;
+}
 
-  if (totalPixels === 0 || strokes.length === 0) {
-    return 0;
-  }
+export function createMaskProgressTracker(mainlandMask: MainlandMask): MaskProgressTracker {
+  return {
+    mainlandMask,
+    scratched: new Uint8Array(mainlandMask.gridSize * mainlandMask.gridSize),
+    scratchedCount: 0,
+  };
+}
+
+export function getMaskTrackerProgress(tracker: MaskProgressTracker): number {
+  const { totalPixels } = tracker.mainlandMask;
+  if (totalPixels === 0) return 0;
+  return Math.max(0, Math.min(1, tracker.scratchedCount / totalPixels));
+}
+
+function rasterizeCapsuleOnTracker(
+  tracker: MaskProgressTracker,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  r: number
+): void {
+  const { gridSize, west, south, east, north, mask, totalPixels } = tracker.mainlandMask;
+  if (totalPixels === 0 || tracker.scratchedCount >= totalPixels) return;
 
   const lonSpan = east - west;
   const latSpan = north - south;
-  const scratched = new Uint8Array(gridSize * gridSize);
-  let scratchedCount = 0;
+  const rSq = r * r;
+  const maxAbsLat = Math.min(85, Math.max(Math.abs(y0), Math.abs(y1)));
+  const rLonBound = r / Math.max(0.15, Math.cos(maxAbsLat * DEG_TO_RAD));
 
-  const rasterizeCapsule = (
-    x0: number,
-    y0: number,
-    x1: number,
-    y1: number,
-    r: number
-  ): void => {
-    const rSq = r * r;
-    const maxAbsLat = Math.min(85, Math.max(Math.abs(y0), Math.abs(y1)));
-    const rLonBound = r / Math.max(0.15, Math.cos(maxAbsLat * DEG_TO_RAD));
+  const minLat = Math.min(y0, y1) - r;
+  const maxLat = Math.max(y0, y1) + r;
+  const minLon = Math.min(x0, x1) - rLonBound;
+  const maxLon = Math.max(x0, x1) + rLonBound;
 
-    const minLat = Math.min(y0, y1) - r;
-    const maxLat = Math.max(y0, y1) + r;
-    const minLon = Math.min(x0, x1) - rLonBound;
-    const maxLon = Math.max(x0, x1) + rLonBound;
+  if (maxLat < south || minLat > north || maxLon < west || minLon > east) {
+    return;
+  }
 
-    if (maxLat < south || minLat > north || maxLon < west || minLon > east) {
-      return;
-    }
+  const rowMin = Math.max(0, Math.floor(((minLat - south) / latSpan) * gridSize));
+  const rowMax = Math.min(
+    gridSize - 1,
+    Math.ceil(((maxLat - south) / latSpan) * gridSize)
+  );
+  const colMin = Math.max(0, Math.floor(((minLon - west) / lonSpan) * gridSize));
+  const colMax = Math.min(
+    gridSize - 1,
+    Math.ceil(((maxLon - west) / lonSpan) * gridSize)
+  );
 
-    const rowMin = Math.max(0, Math.floor(((minLat - south) / latSpan) * gridSize));
-    const rowMax = Math.min(
-      gridSize - 1,
-      Math.ceil(((maxLat - south) / latSpan) * gridSize)
-    );
-    const colMin = Math.max(0, Math.floor(((minLon - west) / lonSpan) * gridSize));
-    const colMax = Math.min(
-      gridSize - 1,
-      Math.ceil(((maxLon - west) / lonSpan) * gridSize)
-    );
+  const ay = y0;
+  const by = y1;
+  const dy = by - ay;
+  const { scratched } = tracker;
 
-    const ay = y0;
-    const by = y1;
-    const dy = by - ay;
+  for (let row = rowMin; row <= rowMax; row++) {
+    const pxLat = south + ((row + 0.5) / gridSize) * latSpan;
+    const cosLat = Math.max(0.15, Math.cos(pxLat * DEG_TO_RAD));
+    const ax = x0 * cosLat;
+    const bx = x1 * cosLat;
+    const dx = bx - ax;
+    const lenSq = dx * dx + dy * dy;
+    const rowOffset = row * gridSize;
 
-    for (let row = rowMin; row <= rowMax; row++) {
-      const pxLat = south + ((row + 0.5) / gridSize) * latSpan;
-      const cosLat = Math.max(0.15, Math.cos(pxLat * DEG_TO_RAD));
-      const ax = x0 * cosLat;
-      const bx = x1 * cosLat;
-      const dx = bx - ax;
-      const lenSq = dx * dx + dy * dy;
-      const rowOffset = row * gridSize;
+    for (let col = colMin; col <= colMax; col++) {
+      const idx = rowOffset + col;
+      if (mask[idx] === 0 || scratched[idx] === 1) continue;
 
-      for (let col = colMin; col <= colMax; col++) {
-        const idx = rowOffset + col;
-        if (mask[idx] === 0 || scratched[idx] === 1) continue;
+      const pxLon = west + ((col + 0.5) / gridSize) * lonSpan;
+      const px = pxLon * cosLat;
+      const py = pxLat;
 
-        const pxLon = west + ((col + 0.5) / gridSize) * lonSpan;
-        const px = pxLon * cosLat;
-        const py = pxLat;
+      const t =
+        lenSq > 1e-12
+          ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lenSq))
+          : 0;
+      const cx = ax + t * dx;
+      const cy = ay + t * dy;
+      const distSq = (px - cx) * (px - cx) + (py - cy) * (py - cy);
 
-        const t =
-          lenSq > 1e-12
-            ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lenSq))
-            : 0;
-        const cx = ax + t * dx;
-        const cy = ay + t * dy;
-        const distSq = (px - cx) * (px - cx) + (py - cy) * (py - cy);
-
-        if (distSq <= rSq) {
-          scratched[idx] = 1;
-          scratchedCount++;
-        }
+      if (distSq <= rSq) {
+        scratched[idx] = 1;
+        tracker.scratchedCount++;
       }
     }
-  };
+  }
+}
+
+/**
+ * Incrementally applies a single stroke point or segment to an existing MaskProgressTracker
+ * in O(1) time (relative to total stroke history) and returns updated progress in [0, 1].
+ */
+export function applySegmentToMaskTracker(
+  tracker: MaskProgressTracker,
+  prevPoint: LngLat | null,
+  nextPoint: LngLat,
+  radiusDeg: number
+): number {
+  const { totalPixels, midLon } = tracker.mainlandMask;
+  if (totalPixels === 0) return 0;
+  if (!Number.isFinite(radiusDeg) || radiusDeg <= 0) {
+    return getMaskTrackerProgress(tracker);
+  }
+  const [rawLon1, lat1] = nextPoint;
+  if (!Number.isFinite(rawLon1) || !Number.isFinite(lat1) || lat1 < -90 || lat1 > 90) {
+    return getMaskTrackerProgress(tracker);
+  }
+  const r = Math.min(MAX_STROKE_RADIUS_DEG, radiusDeg);
+  const x1 = alignLongitude(rawLon1, midLon);
+
+  if (prevPoint) {
+    const [rawLon0, lat0] = prevPoint;
+    if (Number.isFinite(rawLon0) && Number.isFinite(lat0) && lat0 >= -90 && lat0 <= 90) {
+      const x0 = alignLongitude(rawLon0, midLon);
+      if (Math.abs(x1 - x0) > 180) {
+        rasterizeCapsuleOnTracker(tracker, x0, lat0, x0, lat0, r);
+        rasterizeCapsuleOnTracker(tracker, x1, lat1, x1, lat1, r);
+      } else {
+        rasterizeCapsuleOnTracker(tracker, x0, lat0, x1, lat1, r);
+      }
+      return getMaskTrackerProgress(tracker);
+    }
+  }
+
+  rasterizeCapsuleOnTracker(tracker, x1, lat1, x1, lat1, r);
+  return getMaskTrackerProgress(tracker);
+}
+
+/**
+ * Applies a full list of strokes onto a tracker and returns progress in [0, 1].
+ */
+export function applyStrokesToMaskTracker(
+  tracker: MaskProgressTracker,
+  strokes: readonly AtlasStroke[]
+): number {
+  const { totalPixels, midLon } = tracker.mainlandMask;
+  if (totalPixels === 0 || strokes.length === 0) {
+    return getMaskTrackerProgress(tracker);
+  }
 
   for (const stroke of strokes) {
     if (!Number.isFinite(stroke.r) || stroke.r <= 0 || stroke.p.length === 0) {
@@ -552,31 +612,45 @@ export function evaluateMaskProgress(
 
     if (validPoints.length === 1) {
       const [lon, lat] = validPoints[0];
-      rasterizeCapsule(lon, lat, lon, lat, r);
+      rasterizeCapsuleOnTracker(tracker, lon, lat, lon, lat, r);
     } else {
       for (let i = 0; i < validPoints.length - 1; i++) {
         const [x0, y0] = validPoints[i];
         const [x1, y1] = validPoints[i + 1];
 
         if (Math.abs(x1 - x0) > 180) {
-          rasterizeCapsule(x0, y0, x0, y0, r);
-          rasterizeCapsule(x1, y1, x1, y1, r);
+          rasterizeCapsuleOnTracker(tracker, x0, y0, x0, y0, r);
+          rasterizeCapsuleOnTracker(tracker, x1, y1, x1, y1, r);
         } else {
-          rasterizeCapsule(x0, y0, x1, y1, r);
+          rasterizeCapsuleOnTracker(tracker, x0, y0, x1, y1, r);
         }
 
-        if (scratchedCount >= totalPixels) {
+        if (tracker.scratchedCount >= totalPixels) {
           return 1;
         }
       }
     }
 
-    if (scratchedCount >= totalPixels) {
+    if (tracker.scratchedCount >= totalPixels) {
       return 1;
     }
   }
 
-  return Math.max(0, Math.min(1, scratchedCount / totalPixels));
+  return getMaskTrackerProgress(tracker);
+}
+
+/**
+ * Evaluates mainland scratch progress [0, 1] against a precomputed MainlandMask.
+ */
+export function evaluateMaskProgress(
+  mainlandMask: MainlandMask,
+  strokes: readonly AtlasStroke[]
+): number {
+  if (mainlandMask.totalPixels === 0 || strokes.length === 0) {
+    return 0;
+  }
+  const tracker = createMaskProgressTracker(mainlandMask);
+  return applyStrokesToMaskTracker(tracker, strokes);
 }
 
 /**

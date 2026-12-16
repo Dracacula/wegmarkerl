@@ -64,6 +64,39 @@ export interface MapCameraState {
   zoom: number;
 }
 
+export type MapFocusTarget =
+  | { kind: 'stop'; stopId: string; nonce: number }
+  | { kind: 'leg'; legId: string; nonce: number };
+
+function coordsBounds(coords: [number, number][]): [[number, number], [number, number]] {
+  let minLng = coords[0][0];
+  let maxLng = coords[0][0];
+  let minLat = coords[0][1];
+  let maxLat = coords[0][1];
+  for (let i = 1; i < coords.length; i++) {
+    const [lng, lat] = coords[i];
+    if (lng < minLng) minLng = lng;
+    if (lng > maxLng) maxLng = lng;
+    if (lat < minLat) minLat = lat;
+    if (lat > maxLat) maxLat = lat;
+  }
+  return [
+    [minLng, minLat],
+    [maxLng, maxLat],
+  ];
+}
+
+function cameraDurationMs(): number {
+  if (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  ) {
+    return 0;
+  }
+  return CAMERA_ANIMATION_MS;
+}
+
 export interface TripMapProps {
   config?: PublicConfigDto;
   stops: TripStopDto[];
@@ -71,6 +104,7 @@ export interface TripMapProps {
   categories: CategoryDto[];
   selectedStopId?: string | null;
   highlightedLegId?: string | null;
+  focusTarget?: MapFocusTarget | null;
   readOnly?: boolean;
   showSearch?: boolean;
   activeDayTitle?: string;
@@ -78,6 +112,7 @@ export interface TripMapProps {
   shareToken?: string;
   cameraRef?: React.MutableRefObject<MapCameraState | null>;
   onSelectStop?: (stopId: string) => void;
+  onSelectLeg?: (legId: string) => void;
   onAddStopAtCoords?: (payload: {
     title: string;
     latitude: number;
@@ -106,12 +141,14 @@ export function TripMap({
   categories,
   selectedStopId,
   highlightedLegId,
+  focusTarget,
   readOnly = false,
   showSearch = false,
   activeDayTitle,
   shareToken,
   cameraRef,
   onSelectStop,
+  onSelectLeg,
   onAddStopAtCoords,
 }: TripMapProps) {
   const { t } = useTranslation();
@@ -128,6 +165,7 @@ export function TripMap({
   const watchIdRef = useRef<number | null>(null);
   const restoredCameraRef = useRef(false);
   const lastStopsKeyRef = useRef<string | null>(null);
+  const lastHandledFocusNonceRef = useRef<number | null>(null);
 
   const [mapReady, setMapReady] = useState(false);
   const [dropMode, setDropMode] = useState(false);
@@ -745,6 +783,85 @@ export function TripMap({
     lastStopsKeyRef.current = stopsKey;
     fitDayBounds();
   }, [mapReady, stopsKey, fitDayBounds]);
+
+  // Fly/fit camera when the user clicks a stop card, route pill, or map pin/line.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !focusTarget) return;
+    if (lastHandledFocusNonceRef.current === focusTarget.nonce) return;
+    lastHandledFocusNonceRef.current = focusTarget.nonce;
+
+    const duration = cameraDurationMs();
+    if (focusTarget.kind === 'stop') {
+      const stop = stopsById.get(focusTarget.stopId);
+      if (stop?.latitude == null || stop?.longitude == null) return;
+      map.flyTo({
+        center: [stop.longitude, stop.latitude],
+        zoom: Math.max(map.getZoom(), SINGLE_STOP_ZOOM),
+        duration,
+      });
+      return;
+    }
+
+    const leg = legs.find((l) => l.id === focusTarget.legId);
+    const coords = leg ? legLine(leg, stopsById, isGoogle) : null;
+    if (!coords || coords.length === 0) return;
+    const [[minLng, minLat], [maxLng, maxLat]] = coordsBounds(coords);
+    if (Math.abs(maxLng - minLng) < 1e-6 && Math.abs(maxLat - minLat) < 1e-6) {
+      map.flyTo({
+        center: [minLng, minLat],
+        zoom: Math.max(map.getZoom(), SINGLE_STOP_ZOOM),
+        duration,
+      });
+      return;
+    }
+    map.fitBounds(
+      [
+        [minLng, minLat],
+        [maxLng, maxLat],
+      ],
+      {
+        padding: FIT_BOUNDS_PADDING_PX,
+        maxZoom: FIT_BOUNDS_MAX_ZOOM,
+        duration,
+      }
+    );
+  }, [mapReady, focusTarget, stopsById, legs, isGoogle]);
+
+  // Allow clicking route lines directly on the map to highlight and focus them.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !onSelectLeg || dropMode) return;
+    const layerIds = [
+      'wegmarkerl-primary-legs-layer',
+      'wegmarkerl-walk-legs-layer',
+      'wegmarkerl-pending-legs-layer',
+    ];
+    const handleLineClick = (e: maplibregl.MapLayerMouseEvent) => {
+      const legId = e.features?.[0]?.properties?.id;
+      if (typeof legId === 'string' && legId) {
+        onSelectLeg(legId);
+      }
+    };
+    const handleLineEnter = () => {
+      map.getCanvas().style.cursor = 'pointer';
+    };
+    const handleLineLeave = () => {
+      map.getCanvas().style.cursor = '';
+    };
+    for (const id of layerIds) {
+      map.on('click', id, handleLineClick);
+      map.on('mouseenter', id, handleLineEnter);
+      map.on('mouseleave', id, handleLineLeave);
+    }
+    return () => {
+      for (const id of layerIds) {
+        map.off('click', id, handleLineClick);
+        map.off('mouseenter', id, handleLineEnter);
+        map.off('mouseleave', id, handleLineLeave);
+      }
+    };
+  }, [mapReady, onSelectLeg, dropMode]);
 
   const searchAbortRef = useRef<AbortController | null>(null);
 
