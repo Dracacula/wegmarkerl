@@ -6,9 +6,19 @@
 export const UPDATE_CHECK_INTERVAL_MS = 30 * 60 * 1000;
 /** Avoid hammering the server when visibility/online events fire in quick succession. */
 export const MIN_CHECK_GAP_MS = 60 * 1000;
+/** Safety cap while awaiting a newly-installing service worker during manual checks. */
+export const INSTALLING_WAIT_TIMEOUT_MS = 8_000;
+
+export interface InstallingWorkerLike {
+  state?: string;
+  addEventListener?: (type: 'statechange', listener: () => void) => void;
+  removeEventListener?: (type: 'statechange', listener: () => void) => void;
+}
 
 export interface UpdateCheckTarget {
   update: () => Promise<unknown>;
+  waiting?: unknown | null;
+  installing?: InstallingWorkerLike | null;
 }
 
 export interface UpdateWatcherEnv {
@@ -23,6 +33,8 @@ export interface UpdateWatcherEnv {
 export interface PwaUpdateSnapshot {
   needRefresh: boolean;
 }
+
+export type PwaCheckResult = 'update-found' | 'up-to-date' | 'offline' | 'unavailable';
 
 export interface RegisterSwOptions {
   immediate?: boolean;
@@ -52,6 +64,9 @@ const browserEnv: UpdateWatcherEnv = {
 
 let snapshot: PwaUpdateSnapshot = { needRefresh: false };
 let pendingReload: (() => Promise<void>) | null = null;
+let activeRegistration: UpdateCheckTarget | null = null;
+let activeUpdateSW: ((reloadPage?: boolean) => Promise<void>) | null = null;
+let activeEnv: UpdateWatcherEnv = browserEnv;
 const listeners = new Set<() => void>();
 
 function emitState(nextNeedRefresh: boolean) {
@@ -93,8 +108,85 @@ export function dismissPwaUpdate(): void {
 
 export function resetPwaUpdateState(): void {
   pendingReload = null;
+  activeRegistration = null;
+  activeUpdateSW = null;
+  activeEnv = browserEnv;
   snapshot = { needRefresh: false };
   listeners.clear();
+}
+
+function waitForInstallingWorker(
+  worker: InstallingWorkerLike,
+  timeoutMs = INSTALLING_WAIT_TIMEOUT_MS
+): Promise<void> {
+  if (
+    !worker.addEventListener ||
+    worker.state === 'installed' ||
+    worker.state === 'activated' ||
+    worker.state === 'redundant'
+  ) {
+    return Promise.resolve();
+  }
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      worker.removeEventListener?.('statechange', onStateChange);
+      resolve();
+    };
+    const onStateChange = () => {
+      if (
+        worker.state === 'installed' ||
+        worker.state === 'activated' ||
+        worker.state === 'redundant'
+      ) {
+        finish();
+      }
+    };
+    const timer = window.setTimeout(finish, timeoutMs);
+    worker.addEventListener?.('statechange', onStateChange);
+  });
+}
+
+/**
+ * Trigger an explicit service-worker update check (e.g. tapping the version label in Settings).
+ * Re-surfaces the update prompt if a new worker is already waiting or finishes installing.
+ */
+export async function checkForPwaUpdate(): Promise<PwaCheckResult> {
+  if (!activeEnv.isOnline()) {
+    return 'offline';
+  }
+
+  const registration = activeRegistration;
+  const updateSW = activeUpdateSW;
+  if (!registration || !updateSW) {
+    return 'unavailable';
+  }
+
+  if (registration.waiting) {
+    notifyPwaUpdateAvailable(() => updateSW(true));
+    return 'update-found';
+  }
+
+  try {
+    await registration.update();
+  } catch {
+    return activeEnv.isOnline() ? 'unavailable' : 'offline';
+  }
+
+  if (registration.installing) {
+    await waitForInstallingWorker(registration.installing);
+  }
+
+  if (registration.waiting || snapshot.needRefresh) {
+    notifyPwaUpdateAvailable(() => updateSW(true));
+    return 'update-found';
+  }
+
+  return 'up-to-date';
 }
 
 export function watchForUpdates(
@@ -137,6 +229,7 @@ export function registerPwaWith(
   env: UpdateWatcherEnv = browserEnv
 ): () => void {
   let disposeWatcher: (() => void) | null = null;
+  activeEnv = env;
   const updateSW = registerSW({
     immediate: true,
     onNeedRefresh() {
@@ -144,13 +237,21 @@ export function registerPwaWith(
     },
     onRegisteredSW(_swUrl, registration) {
       if (registration) {
+        activeRegistration = registration;
+        activeUpdateSW = updateSW;
+        if (registration.waiting) {
+          notifyPwaUpdateAvailable(() => updateSW(true));
+        }
         disposeWatcher = watchForUpdates(registration, env);
       }
     },
   });
+  activeUpdateSW = updateSW;
   return () => {
     disposeWatcher?.();
     disposeWatcher = null;
+    activeRegistration = null;
+    activeUpdateSW = null;
   };
 }
 

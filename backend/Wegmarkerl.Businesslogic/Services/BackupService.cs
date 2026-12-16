@@ -55,7 +55,23 @@ public sealed class BackupService(
     private sealed record ExportMemberData(
         Guid UserId,
         TripRole Role,
-        DateTimeOffset AddedAt);
+        DateTimeOffset AddedAt,
+        bool? UseSharedJournal = null);
+
+    private sealed record ExportTripJournalChapterData(
+        int SchemaVersion,
+        string DocumentJson);
+
+    private sealed record ExportJournalChapterData(
+        Guid Id,
+        Guid TripId,
+        Guid? OwnerUserId,
+        int SchemaVersion,
+        string DocumentJson,
+        int Revision,
+        Guid? UpdatedByUserId,
+        DateTimeOffset CreatedAt,
+        DateTimeOffset UpdatedAt);
 
     private sealed record ExportTripData(
         Guid Id,
@@ -68,7 +84,10 @@ public sealed class BackupService(
         IReadOnlyList<ExportDayData> Days,
         IReadOnlyList<ExportAttachmentData> Attachments,
         Guid? CoverAttachmentId = null,
-        IReadOnlyList<ExportMemberData>? Members = null);
+        IReadOnlyList<ExportMemberData>? Members = null,
+        bool SharedJournalEnabled = false,
+        ExportTripJournalChapterData? JournalChapter = null,
+        IReadOnlyList<ExportJournalChapterData>? JournalChapters = null);
 
     private sealed record ExportCategoryData(
         Guid Id,
@@ -138,7 +157,7 @@ public sealed class BackupService(
         Guid userId,
         CancellationToken cancellationToken = default)
     {
-        await auth.EnsureCanReadAsync(tripId, userId, cancellationToken);
+        var role = await auth.EnsureCanReadAsync(tripId, userId, cancellationToken);
 
         var trip = await db.Trips
             .AsNoTracking()
@@ -149,6 +168,25 @@ public sealed class BackupService(
             .FirstOrDefaultAsync(t => t.Id == tripId, cancellationToken)
             ?? throw new NotFoundException("Trip not found.");
 
+        var useSharedJournal = await db.TripMembers
+            .AsNoTracking()
+            .Where(m => m.TripId == tripId && m.UserId == userId)
+            .Select(m => m.UseSharedJournal)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        var exportSharedChapter = JournalService.ShouldUseSharedChapter(trip.SharedJournalEnabled, role, useSharedJournal);
+        var activeChapter = exportSharedChapter
+            ? await db.JournalChapters
+                .AsNoTracking()
+                .FirstOrDefaultAsync(c => c.TripId == tripId && c.OwnerUserId == null, cancellationToken)
+            : await db.JournalChapters
+                .AsNoTracking()
+                .FirstOrDefaultAsync(c => c.TripId == tripId && c.OwnerUserId == userId, cancellationToken);
+
+        var exportedChapter = activeChapter is null
+            ? null
+            : new ExportTripJournalChapterData(activeChapter.SchemaVersion, activeChapter.DocumentJson);
+
         var stream = await BuildTempZipStreamAsync(async archive =>
         {
             var missingFiles = new List<MissingAttachmentFile>();
@@ -157,6 +195,8 @@ public sealed class BackupService(
                 trip,
                 prefix: "",
                 includeMembers: false,
+                exportedChapter,
+                allChapters: null,
                 missingFiles,
                 cancellationToken);
             var bundle = new ExportBundle(1, DateTimeOffset.UtcNow, exportData, missingFiles);
@@ -617,6 +657,34 @@ public sealed class BackupService(
                     trip.CoverAttachmentId = mappedCoverId;
                 }
 
+                trip.SharedJournalEnabled = false;
+                if (src.JournalChapter is not null && !string.IsNullOrWhiteSpace(src.JournalChapter.DocumentJson))
+                {
+                    var importedImageIds = trip.Attachments
+                        .Where(a => a.Kind == AttachmentKind.Image)
+                        .Select(a => a.Id)
+                        .ToHashSet();
+
+                    var remappedDocumentJson = RemapAndValidateImportedJournalDocument(
+                        src.JournalChapter.DocumentJson,
+                        dayMap,
+                        attachmentMap,
+                        importedImageIds);
+
+                    trip.JournalChapters.Add(new JournalChapter
+                    {
+                        Id = Guid.NewGuid(),
+                        TripId = newTripId,
+                        OwnerUserId = userId,
+                        SchemaVersion = JournalDocumentValidator.CurrentSchemaVersion,
+                        DocumentJson = remappedDocumentJson,
+                        Revision = 1,
+                        UpdatedByUserId = userId,
+                        CreatedAt = now,
+                        UpdatedAt = now
+                    });
+                }
+
                 db.Trips.Add(trip);
                 await db.SaveChangesAsync(cancellationToken);
             }
@@ -649,6 +717,7 @@ public sealed class BackupService(
             .Include(t => t.Categories)
             .Include(t => t.Attachments)
             .Include(t => t.Members)
+            .Include(t => t.JournalChapters)
             .OrderBy(t => t.CreatedAt)
             .ToListAsync(cancellationToken);
 
@@ -665,7 +734,23 @@ public sealed class BackupService(
 
         var tripMembers = await db.TripMembers
             .AsNoTracking()
-            .Select(m => new { m.TripId, m.UserId, m.Role, m.AddedAt })
+            .Select(m => new { m.TripId, m.UserId, m.Role, m.UseSharedJournal, m.AddedAt })
+            .ToListAsync(cancellationToken);
+
+        var journalChapters = await db.JournalChapters
+            .AsNoTracking()
+            .OrderBy(c => c.TripId)
+            .ThenBy(c => c.OwnerUserId)
+            .Select(c => new ExportJournalChapterData(
+                c.Id,
+                c.TripId,
+                c.OwnerUserId,
+                c.SchemaVersion,
+                c.DocumentJson,
+                c.Revision,
+                c.UpdatedByUserId,
+                c.CreatedAt,
+                c.UpdatedAt))
             .ToListAsync(cancellationToken);
 
         var stream = await BuildTempZipStreamAsync(async archive =>
@@ -674,11 +759,27 @@ public sealed class BackupService(
             var missingFiles = new List<MissingAttachmentFile>();
             foreach (var trip in trips)
             {
+                var tripChapters = trip.JournalChapters
+                    .OrderBy(c => c.OwnerUserId)
+                    .Select(c => new ExportJournalChapterData(
+                        c.Id,
+                        c.TripId,
+                        c.OwnerUserId,
+                        c.SchemaVersion,
+                        c.DocumentJson,
+                        c.Revision,
+                        c.UpdatedByUserId,
+                        c.CreatedAt,
+                        c.UpdatedAt))
+                    .ToList();
+
                 var data = await WriteTripIntoArchiveAsync(
                     archive,
                     trip,
                     prefix: $"trips/{trip.Id}/",
                     includeMembers: true,
+                    singleTripChapter: null,
+                    allChapters: tripChapters,
                     missingFiles,
                     cancellationToken);
                 exportedTrips.Add(data);
@@ -692,6 +793,7 @@ public sealed class BackupService(
                 externalLogins,
                 settings = DtoMapper.ToAdminDto(settings),
                 tripMembers,
+                journalChapters,
                 trips = exportedTrips,
                 missingFiles
             };
@@ -900,11 +1002,148 @@ public sealed class BackupService(
         return trimmed;
     }
 
+    private string RemapAndValidateImportedJournalDocument(
+        string rawDocumentJson,
+        IReadOnlyDictionary<Guid, Guid> dayMap,
+        IReadOnlyDictionary<Guid, Guid> attachmentMap,
+        IReadOnlySet<Guid> importedImageIds)
+    {
+        if (System.Text.Encoding.UTF8.GetByteCount(rawDocumentJson) > JournalDocumentValidator.MaxDocumentUtf8Bytes)
+        {
+            throw new ValidationException("Invalid trip archive: journal chapter document exceeds maximum size.");
+        }
+
+        JournalDocumentV1? doc;
+        try
+        {
+            doc = JsonSerializer.Deserialize<JournalDocumentV1>(rawDocumentJson, JournalDocumentJson.SerializerOptions);
+        }
+        catch (JsonException)
+        {
+            throw new ValidationException("Invalid trip archive: malformed journal chapter document.");
+        }
+
+        if (doc is null || doc.Pages is null || doc.GeneratedDayKeys is null)
+        {
+            throw new ValidationException("Invalid trip archive: incomplete journal chapter document.");
+        }
+
+        var remappedKeys = new List<string>(doc.GeneratedDayKeys.Count);
+        var seenKeys = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var key in doc.GeneratedDayKeys)
+        {
+            if (string.IsNullOrWhiteSpace(key))
+            {
+                continue;
+            }
+
+            string? mappedKey;
+            if (Guid.TryParse(key, out var oldDayId))
+            {
+                mappedKey = dayMap.TryGetValue(oldDayId, out var newDayId) ? newDayId.ToString() : null;
+            }
+            else
+            {
+                mappedKey = key;
+            }
+
+            if (mappedKey is not null && seenKeys.Add(mappedKey))
+            {
+                remappedKeys.Add(mappedKey);
+            }
+        }
+        doc.GeneratedDayKeys = remappedKeys;
+
+        foreach (var page in doc.Pages)
+        {
+            if (page is null)
+            {
+                continue;
+            }
+
+            if (page.DayId is not null && Guid.TryParse(page.DayId, out var oldPageDayId))
+            {
+                page.DayId = dayMap.TryGetValue(oldPageDayId, out var newPageDayId)
+                    ? newPageDayId.ToString()
+                    : null;
+            }
+
+            if (page.Elements is null)
+            {
+                continue;
+            }
+
+            var remappedElements = new List<JournalElementDoc>(page.Elements.Count);
+            foreach (var element in page.Elements)
+            {
+                if (element is null)
+                {
+                    continue;
+                }
+
+                if (string.Equals(element.Type, "photo", StringComparison.Ordinal))
+                {
+                    if (Guid.TryParse(element.AttachmentId, out var oldAttId) &&
+                        attachmentMap.TryGetValue(oldAttId, out var newAttId) &&
+                        importedImageIds.Contains(newAttId))
+                    {
+                        element.AttachmentId = newAttId.ToString();
+                        remappedElements.Add(element);
+                    }
+                    else
+                    {
+                        logger.LogWarning(
+                            "Skipping imported journal photo element {ElementId}: referenced image attachment was not imported.",
+                            element.Id);
+                    }
+                    continue;
+                }
+
+                if (element.Type is "stops" or "gallery")
+                {
+                    if (element.DayId is not null && Guid.TryParse(element.DayId, out var oldElemDayId))
+                    {
+                        if (dayMap.TryGetValue(oldElemDayId, out var newElemDayId))
+                        {
+                            element.DayId = newElemDayId.ToString();
+                        }
+                        else
+                        {
+                            element.DayId = null;
+                            if (string.Equals(element.Scope, "day", StringComparison.Ordinal) && element.DayNumber is null)
+                            {
+                                logger.LogWarning(
+                                    "Skipping imported journal element {ElementId}: referenced day was not imported.",
+                                    element.Id);
+                                continue;
+                            }
+                        }
+                    }
+                }
+
+                remappedElements.Add(element);
+            }
+
+            page.Elements = remappedElements;
+        }
+
+        var remappedJson = JournalDocumentJson.Serialize(doc);
+        var validation = JournalDocumentValidator.Validate(remappedJson, importedImageIds);
+        if (!validation.IsValid)
+        {
+            throw new ValidationException($"Invalid trip archive: {validation.Error}");
+        }
+
+        return remappedJson;
+    }
+
     private async Task<ExportTripData> WriteTripIntoArchiveAsync(
         ZipArchive archive,
         Trip trip,
         string prefix,
         bool includeMembers,
+        ExportTripJournalChapterData? singleTripChapter,
+        IReadOnlyList<ExportJournalChapterData>? allChapters,
         List<MissingAttachmentFile> missingFiles,
         CancellationToken cancellationToken)
     {
@@ -949,7 +1188,7 @@ public sealed class BackupService(
             ? trip.Members
                 .OrderByDescending(m => m.Role)
                 .ThenBy(m => m.AddedAt)
-                .Select(m => new ExportMemberData(m.UserId, m.Role, m.AddedAt))
+                .Select(m => new ExportMemberData(m.UserId, m.Role, m.AddedAt, m.UseSharedJournal))
                 .ToList()
             : null;
 
@@ -978,6 +1217,9 @@ public sealed class BackupService(
                     l.LineOrFlightNumber, l.DepartureTime, l.ArrivalTime, l.BookingRef, l.Notes)).ToList())).ToList(),
             attachmentExports,
             trip.CoverAttachmentId,
-            members);
+            members,
+            trip.SharedJournalEnabled,
+            singleTripChapter,
+            allChapters);
     }
 }

@@ -197,7 +197,7 @@ public sealed class JournalIntegrationTests
         var earlierTrip = await CreateTripWithDayAsync(ownerClient, "March Vienna", new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 3));
         await CreateStopAsync(ownerClient, earlierTrip.Id, earlierTrip.Days[0].Id, "Vienna", 48.2082, 16.3738); // AT
 
-        // Over trip with 0 geocoded country stops -> excluded.
+        // Over trip with 0 geocoded country stops -> included in journal with empty Countries list.
         var noGeoTrip = await CreateTripWithDayAsync(ownerClient, "No Coords Past", new DateOnly(2026, 2, 1), new DateOnly(2026, 2, 2));
         await CreateStopAsync(ownerClient, noGeoTrip.Id, noGeoTrip.Days[0].Id, "Nowhere", null, null);
 
@@ -205,11 +205,11 @@ public sealed class JournalIntegrationTests
         var undatedTrip = await CreateTripWithDayAsync(ownerClient, "Undated", null, null);
         await CreateStopAsync(ownerClient, undatedTrip.Id, undatedTrip.Days[0].Id, "Paris", 48.8566, 2.3522);
 
-        // Active trip (ends today 2026-06-15) -> excluded.
+        // Active trip (started 2026-06-13, ends today 2026-06-15) -> included in journal with IsActive = true.
         var activeTrip = await CreateTripWithDayAsync(ownerClient, "Active Today", new DateOnly(2026, 6, 13), new DateOnly(2026, 6, 15));
         await CreateStopAsync(ownerClient, activeTrip.Id, activeTrip.Days[0].Id, "Berlin", 52.52, 13.405);
 
-        // Future trip -> excluded.
+        // Future trip -> included in journal index with IsUpcoming = true (Atlas stays Planned, not UnderFoil).
         var futureTrip = await CreateTripWithDayAsync(ownerClient, "Future Trip", new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 5));
         await CreateStopAsync(ownerClient, futureTrip.Id, futureTrip.Days[0].Id, "Madrid", 40.4168, -3.7038);
 
@@ -217,7 +217,7 @@ public sealed class JournalIntegrationTests
         var otherTrip = await CreateTripWithDayAsync(otherClient, "Other User Trip", new DateOnly(2026, 1, 10), new DateOnly(2026, 1, 12));
         await CreateStopAsync(otherClient, otherTrip.Id, otherTrip.Days[0].Id, "Zurich", 47.3769, 8.5417);
 
-        // Reveal AT only; IT stays UnderFoil.
+        // Reveal AT only; IT and active-trip DE stay UnderFoil.
         Assert.Equal(HttpStatusCode.NoContent, (await ownerClient.PostAsync("/api/atlas/countries/AT/reveal", null)).StatusCode);
 
         var resp = await ownerClient.GetAsync("/api/atlas/journal");
@@ -226,22 +226,32 @@ public sealed class JournalIntegrationTests
         Assert.NotNull(journal);
 
         Assert.Equal(1, journal!.ScratchedCount);
-        Assert.Equal(1, journal.UnderFoilCount);
-        Assert.Equal(2, journal.Trips.Count);
+        Assert.Equal(2, journal.UnderFoilCount);
+        Assert.Equal(5, journal.Trips.Count);
 
-        // Oldest first: March Vienna, then May Return.
-        Assert.Equal(earlierTrip.Id, journal.Trips[0].TripId);
-        Assert.Equal(laterTrip.Id, journal.Trips[1].TripId);
+        // Oldest first: No Coords Past (Feb), March Vienna (Mar), May Return (May), Active Today (Jun), Future Trip (Jul).
+        Assert.Equal(noGeoTrip.Id, journal.Trips[0].TripId);
+        Assert.Empty(journal.Trips[0].Countries);
+        Assert.Equal(earlierTrip.Id, journal.Trips[1].TripId);
+        Assert.Equal(laterTrip.Id, journal.Trips[2].TripId);
+        Assert.Equal(activeTrip.Id, journal.Trips[3].TripId);
+        Assert.True(journal.Trips[3].IsActive);
+        Assert.False(journal.Trips[3].IsUpcoming);
+        Assert.Equal("DE", Assert.Single(journal.Trips[3].Countries).Code);
+        Assert.Equal(futureTrip.Id, journal.Trips[4].TripId);
+        Assert.True(journal.Trips[4].IsUpcoming);
+        Assert.False(journal.Trips[4].IsActive);
+        Assert.Equal(AtlasCountryState.Planned, Assert.Single(journal.Trips[4].Countries).State);
 
-        // First trip: AT is Scratched and FirstVisit == true.
-        var firstCountry = Assert.Single(journal.Trips[0].Countries);
+        // March trip: AT is Scratched and FirstVisit == true.
+        var firstCountry = Assert.Single(journal.Trips[1].Countries);
         Assert.Equal("AT", firstCountry.Code);
         Assert.Equal(AtlasCountryState.Scratched, firstCountry.State);
         Assert.True(firstCountry.IsFirstVisit);
-        Assert.True(journal.Trips[0].CanUploadPhotos);
+        Assert.True(journal.Trips[1].CanUploadPhotos);
 
-        // Second trip: strict itinerary order (Day 1 stops then Day 2 stops), AT repeat (IsFirstVisit false), IT first visit (IsFirstVisit true, UnderFoil).
-        var secondTrip = journal.Trips[1];
+        // May trip: strict itinerary order (Day 1 stops then Day 2 stops), AT repeat (IsFirstVisit false), IT first visit (IsFirstVisit true, UnderFoil).
+        var secondTrip = journal.Trips[2];
         Assert.Equal(["Graz Day 1", "Ungeocoded Break", "Venice Day 2"], secondTrip.Stops.Select(s => s.Title));
         Assert.Equal<string?>(["AT", null, "IT"], secondTrip.Stops.Select(s => s.CountryCode));
         Assert.Equal(2, secondTrip.Countries.Count);
@@ -779,26 +789,30 @@ public sealed class JournalIntegrationTests
 
         await RegisterAndAttachCsrfAsync(client, "owner@journal-boundaries.test", "Owner");
 
-        // Exact day-after boundary: EndDate == today - 1 (2026-06-14) included vs EndDate == today (2026-06-15) excluded.
+        // Advent-calendar unlock boundary: trips starting on or before today (2026-06-15) are included; tomorrow (2026-06-16) is excluded.
         var endedYesterday = await CreateTripWithDayAsync(client, "Ended Yesterday", new DateOnly(2026, 6, 12), new DateOnly(2026, 6, 14));
         await CreateStopAsync(client, endedYesterday.Id, endedYesterday.Days[0].Id, "Vienna", 48.2082, 16.3738); // AT
 
         var endsToday = await CreateTripWithDayAsync(client, "Ends Today", new DateOnly(2026, 6, 12), new DateOnly(2026, 6, 15));
         await CreateStopAsync(client, endsToday.Id, endsToday.Days[0].Id, "Paris", 48.8566, 2.3522); // FR
 
-        // StartDate-only trips: past included, today excluded.
+        // StartDate-only trips: past and today included.
         var startOnlyPast = await CreateTripWithDayAsync(client, "Start Only Past", new DateOnly(2026, 5, 1), null);
         await CreateStopAsync(client, startOnlyPast.Id, startOnlyPast.Days[0].Id, "Rome", 41.9028, 12.4964); // IT
 
         var startOnlyToday = await CreateTripWithDayAsync(client, "Start Only Today", new DateOnly(2026, 6, 15), null);
         await CreateStopAsync(client, startOnlyToday.Id, startOnlyToday.Days[0].Id, "Madrid", 40.4168, -3.7038); // ES
 
-        // EndDate-only trips: past included, today excluded.
+        // EndDate-only trips: past and today included.
         var endOnlyPast = await CreateTripWithDayAsync(client, "End Only Past", null, new DateOnly(2026, 5, 10));
         await CreateStopAsync(client, endOnlyPast.Id, endOnlyPast.Days[0].Id, "Zurich", 47.3769, 8.5417); // CH
 
         var endOnlyToday = await CreateTripWithDayAsync(client, "End Only Today", null, new DateOnly(2026, 6, 15));
         await CreateStopAsync(client, endOnlyToday.Id, endOnlyToday.Days[0].Id, "Amsterdam", 52.3676, 4.9041); // NL
+
+        // Starts tomorrow -> excluded.
+        var startsTomorrow = await CreateTripWithDayAsync(client, "Starts Tomorrow", new DateOnly(2026, 6, 16), new DateOnly(2026, 6, 18));
+        await CreateStopAsync(client, startsTomorrow.Id, startsTomorrow.Days[0].Id, "Lisbon", 38.7223, -9.1393); // PT
 
         // Identical-date tie-breaking for IsFirstVisit on DE.
         var tieTripA = await CreateTripWithDayAsync(client, "Tie Trip A", new DateOnly(2026, 4, 1), new DateOnly(2026, 4, 3));
@@ -808,6 +822,7 @@ public sealed class JournalIntegrationTests
         await CreateStopAsync(client, tieTripB.Id, tieTripB.Days[0].Id, "Munich", 48.1351, 11.582); // DE
 
         var orderedTieIds = new[] { tieTripA.Id, tieTripB.Id }.OrderBy(id => id).ToArray();
+        var orderedTodaySingleSided = new[] { startOnlyToday.Id, endOnlyToday.Id }.OrderBy(id => id).ToArray();
 
         var journal = (await (await client.GetAsync("/api/atlas/journal")).Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions))!;
 
@@ -817,11 +832,15 @@ public sealed class JournalIntegrationTests
             orderedTieIds[1],
             startOnlyPast.Id,
             endOnlyPast.Id,
-            endedYesterday.Id
+            endedYesterday.Id,
+            endsToday.Id,
+            orderedTodaySingleSided[0],
+            orderedTodaySingleSided[1],
+            startsTomorrow.Id
         };
         Assert.Equal(expectedOrder, journal.Trips.Select(t => t.TripId).ToArray());
         Assert.Equal(0, journal.ScratchedCount);
-        Assert.Equal(4, journal.UnderFoilCount);
+        Assert.Equal(7, journal.UnderFoilCount);
 
         // Identical-date tie-breaking: smaller TripId wins IsFirstVisit == true, larger TripId gets false.
         var firstTieDe = Assert.Single(journal.Trips[0].Countries);
@@ -831,10 +850,18 @@ public sealed class JournalIntegrationTests
         Assert.Equal("DE", secondTieDe.Code);
         Assert.False(secondTieDe.IsFirstVisit);
 
-        // Single-sided and day-after boundary trips each carry their expected country.
+        // Single-sided and Advent-calendar boundary trips each carry their expected country and IsActive/IsUpcoming flags.
         Assert.Equal("IT", Assert.Single(journal.Trips[2].Countries).Code);
         Assert.Equal("CH", Assert.Single(journal.Trips[3].Countries).Code);
         Assert.Equal("AT", Assert.Single(journal.Trips[4].Countries).Code);
+        Assert.False(journal.Trips[4].IsActive);
+        Assert.Equal("FR", Assert.Single(journal.Trips[5].Countries).Code);
+        Assert.True(journal.Trips[5].IsActive);
+        Assert.True(journal.Trips[6].IsActive);
+        Assert.True(journal.Trips[7].IsActive);
+        Assert.True(journal.Trips[8].IsUpcoming);
+        Assert.False(journal.Trips[8].IsActive);
+        Assert.Equal(AtlasCountryState.Planned, Assert.Single(journal.Trips[8].Countries).State);
     }
 
     [Fact]

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import {
+  BookOpen,
   Link2,
   Lock,
   LogOut,
@@ -676,6 +677,7 @@ export function PublicSharePanel({
   const [selectedStopIds, setSelectedStopIds] = useState<string[]>([]);
   const [includePrivateNotes, setIncludePrivateNotes] = useState(false);
   const [includeTickets, setIncludeTickets] = useState(false);
+  const [includeJournal, setIncludeJournal] = useState(false);
   const [expiresAt, setExpiresAt] = useState('');
   const [pendingRevokeShare, setPendingRevokeShare] = useState<ShareLinkDto | null>(null);
 
@@ -696,8 +698,9 @@ export function PublicSharePanel({
         scopeType,
         scopedDayIds: scopeType === 'Days' ? selectedDayIds : [],
         scopedStopIds: scopeType === 'Stops' ? selectedStopIds : [],
-        includePrivateNotes,
-        includeTickets,
+        includePrivateNotes: scopeType === 'Journal' ? false : includePrivateNotes,
+        includeTickets: scopeType === 'Journal' ? false : includeTickets,
+        includeJournal: scopeType === 'FullTrip' ? includeJournal : false,
         expiresAt: expiresAt ? new Date(`${expiresAt}T23:59:59Z`).toISOString() : null,
       }),
     onSuccess: (created) => {
@@ -711,6 +714,7 @@ export function PublicSharePanel({
       setSelectedStopIds([]);
       setIncludePrivateNotes(false);
       setIncludeTickets(false);
+      setIncludeJournal(false);
       setExpiresAt('');
       pushToast({ title: t('sharing.shareCreated') });
     },
@@ -744,6 +748,7 @@ export function PublicSharePanel({
   const scopeLabel = (scope: ShareScopeType) => {
     if (scope === 'Days') return t('sharing.scopeDays');
     if (scope === 'Stops') return t('sharing.scopeStops');
+    if (scope === 'Journal') return t('sharing.scopeJournal');
     return t('sharing.scopeFullTrip');
   };
 
@@ -776,6 +781,7 @@ export function PublicSharePanel({
               { value: 'FullTrip', label: t('sharing.scopeFullTrip') },
               { value: 'Days', label: t('sharing.scopeDays') },
               { value: 'Stops', label: t('sharing.scopeStops') },
+              { value: 'Journal', label: t('sharing.scopeJournal') },
             ]}
           />
         </div>
@@ -836,31 +842,51 @@ export function PublicSharePanel({
           </InsetPanel>
         )}
 
-        <InsetPanel className="space-y-1">
-          <Checkbox
-            checked={includePrivateNotes}
-            onChange={setIncludePrivateNotes}
-            label={
-              <>
-                <Lock className="h-3.5 w-3.5 text-[var(--ink-muted)] shrink-0" />
-                <span>{t('sharing.includePrivateNotes')}</span>
-              </>
-            }
-          />
-          <Checkbox
-            checked={includeTickets}
-            onChange={setIncludeTickets}
-            label={
-              <>
-                <Ticket className="h-3.5 w-3.5 text-[var(--ink-muted)] shrink-0" />
-                <span>{t('sharing.includeTickets')}</span>
-              </>
-            }
-          />
-          <p className="text-xs text-[var(--ink-muted)] pt-1">
-            {t('sharing.privacyHint')}
-          </p>
-        </InsetPanel>
+        {scopeType !== 'Journal' ? (
+          <InsetPanel className="space-y-1">
+            <Checkbox
+              checked={includePrivateNotes}
+              onChange={setIncludePrivateNotes}
+              label={
+                <>
+                  <Lock className="h-3.5 w-3.5 text-[var(--ink-muted)] shrink-0" />
+                  <span>{t('sharing.includePrivateNotes')}</span>
+                </>
+              }
+            />
+            <Checkbox
+              checked={includeTickets}
+              onChange={setIncludeTickets}
+              label={
+                <>
+                  <Ticket className="h-3.5 w-3.5 text-[var(--ink-muted)] shrink-0" />
+                  <span>{t('sharing.includeTickets')}</span>
+                </>
+              }
+            />
+            {scopeType === 'FullTrip' && (
+              <Checkbox
+                checked={includeJournal}
+                onChange={setIncludeJournal}
+                label={
+                  <>
+                    <BookOpen className="h-3.5 w-3.5 text-[var(--ink-muted)] shrink-0" />
+                    <span>{t('sharing.includeJournal')}</span>
+                  </>
+                }
+              />
+            )}
+            <p className="text-xs text-[var(--ink-muted)] pt-1">
+              {t('sharing.privacyHint')}
+            </p>
+          </InsetPanel>
+        ) : (
+          <InsetPanel>
+            <p className="text-xs text-[var(--ink-muted)]">
+              {t('sharing.journalScopeHint')}
+            </p>
+          </InsetPanel>
+        )}
 
         <div className="flex flex-col sm:flex-row sm:items-end gap-3">
           <div className="sm:flex-1 min-w-0">
@@ -922,11 +948,21 @@ export function PublicSharePanel({
                   badges={
                     <>
                       <Badge tone="primary">{scopeLabel(link.scopeType)}</Badge>
+                      {link.includeJournal && (
+                        <Badge tone="primary">{t('atlas.journal.title')}</Badge>
+                      )}
                       {link.includePrivateNotes && (
                         <Badge tone="walk">{t('timeline.privateNote')}</Badge>
                       )}
                       {link.includeTickets && (
                         <Badge tone="walk">{t('timeline.tickets')}</Badge>
+                      )}
+                      {link.createdByDisplayName && (
+                        <Badge tone="neutral">
+                          {t('sharing.createdByBadge', {
+                            name: link.createdByDisplayName,
+                          })}
+                        </Badge>
                       )}
                     </>
                   }

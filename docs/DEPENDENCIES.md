@@ -106,11 +106,11 @@ Adding, renaming, or changing a runtime setting touches **every link in this cha
 ---
 
 ### 2.5 Atlas Scratch Map & Travel Journal
-- **Backend data & country lookup:**
+- **Backend data, chapters & rules:**
   - `backend/Wegmarkerl.API/Controllers/AtlasController.cs`
-  - `backend/Wegmarkerl.Businesslogic/Services/AtlasService.cs`, `CountryCodeBackfillService.cs`
-  - `backend/Wegmarkerl.Businesslogic/Rules/AtlasRules.cs`, `CountryLookup.cs`
-  - `backend/Wegmarkerl.Entities/DTOs/AtlasDtos.cs`
+  - `backend/Wegmarkerl.Businesslogic/Services/AtlasService.cs`, `JournalService.cs`, `CountryCodeBackfillService.cs`
+  - `backend/Wegmarkerl.Businesslogic/Rules/AtlasRules.cs` (Advent-calendar per-country unlock by stop day date), `JournalAutoFillRules.cs` (idempotent daily chapter seeding & `Outbound`/`Return` folding), `JournalDocumentValidator.cs` (schema v1, limits, `AllowedStickerIds` must stay synced with frontend `STICKER_IDS`), `JournalDocumentModels.cs`, `CountryLookup.cs`
+  - `backend/Wegmarkerl.Entities/AtlasEntities.cs` (`CountryScratch`, `JournalNote`, `JournalChapter`, `JournalBookCover`), `DTOs/AtlasDtos.cs`
 - **Frontend shared geometry, caches & rendering (tightly coupled):**
   - `frontend/public/data/countries.json` & `frontend/src/components/atlas/countriesData.ts` (ISO codes must match `CountryLookup.cs`)
   - `frontend/src/components/atlas/atlasMath.ts` (great-circle interpolation, country hit-testing, projection helpers)
@@ -119,28 +119,32 @@ Adding, renaming, or changing a runtime setting touches **every link in this cha
   - `frontend/src/components/atlas/foilRenderer.ts` (camera-keyed `ProjectedCountry` + `Path2D` cache cleared via `resetFoilRendererCaches`, gold-foil scratching, unclipped solid in-country + dashed cross-border/over-ocean route arcs)
   - `frontend/src/components/atlas/ScratchCoin.tsx` (`< 3px` pointer step filter, cached rect to avoid layout thrash)
   - `frontend/src/components/atlas/AtlasMap.tsx` & `AtlasOverlays.tsx` & `frontend/src/pages/AtlasPage.tsx`
-- **Travel Journal (shares route-arc visual rules with Atlas):**
+- **Travel Journal Scrapbook (shares route-arc visual rules with Atlas & read-only book with `SharedTripViewer`):**
   - `frontend/src/components/atlas/journalPlateRenderer.ts` (mirrors solid in-country + dashed cross-border/over-ocean route arcs from `foilRenderer.ts`)
-  - `frontend/src/components/atlas/Journal.tsx`, `JournalPageContent.tsx`, `journalPagination.ts`, `useJournal.ts`
+  - `frontend/src/components/atlas/journalDocument.ts` (`JournalDocumentV1`, `STICKER_IDS` synced with `JournalDocumentValidator.AllowedStickerIds`, live stops/gallery day folding)
+  - `frontend/src/components/atlas/canvasTransform.ts` (single-page & spread-crossing drag, corner/edge resize, proportional `fontScale` clamping, rotation snap, two-finger pinch/twist, z-order, undo/redo)
+  - `frontend/src/components/atlas/StickerPack.tsx` (19 bespoke `currentColor` SVG travel stickers & tapes)
+  - `frontend/src/components/atlas/JournalBookCover.tsx` (closed linen hardcover & floating draggable cover editor)
+  - `frontend/src/components/atlas/JournalCanvasPage.tsx`, `JournalToolbox.tsx`, `JournalChapterControls.tsx`, `Journal.tsx` (exports `ReadOnlyJournalBook`), `JournalPageContent.tsx`, `journalPagination.ts`, `useJournal.ts`
 - **Cache sync:** `frontend/src/lib/atlasCache.ts` (invalidated whenever trips/stops change).
-- **Tests:** `AtlasRulesTests.cs`, `CountryLookupTests.cs`, `AtlasIntegrationTests.cs`, `JournalIntegrationTests.cs`, `atlasMath.test.ts`, `atlasStrokes.test.ts`, `foilRenderer.test.ts`, `ScratchCoin.test.tsx`, `journalPlateRenderer.test.ts`, `journalPagination.test.ts`, `Journal.test.tsx`, `atlasCache.test.ts`.
+- **Tests:** `AtlasRulesTests.cs`, `JournalAutoFillRulesTests.cs`, `JournalDocumentValidatorTests.cs`, `CountryLookupTests.cs`, `AtlasIntegrationTests.cs`, `JournalIntegrationTests.cs`, `JournalScrapbookTests.cs`, `atlasMath.test.ts`, `atlasStrokes.test.ts`, `foilRenderer.test.ts`, `ScratchCoin.test.tsx`, `journalPlateRenderer.test.ts`, `journalDocument.test.ts`, `canvasTransform.test.ts`, `journalPagination.test.ts`, `Journal.test.tsx`, `atlasCache.test.ts`.
 
 ---
 
 ### 2.6 Sharing, Collaborators, Attachments & ZIP Export/Import
 - **Share links & projections:**
-  - `backend/Wegmarkerl.API/Controllers/AttachmentsAndSharesController.cs`
-  - `backend/Wegmarkerl.Businesslogic/Services/ShareProjectionService.cs`, `ShareTokenCache.cs`
-  - `backend/Wegmarkerl.Businesslogic/Rules/ShareScopeRules.cs`
+  - `backend/Wegmarkerl.API/Controllers/AttachmentsAndSharesController.cs` (trip share links + `/api/trips/{tripId}/journal/shares` + public `/api/shares/{token}`)
+  - `backend/Wegmarkerl.Businesslogic/Services/ShareProjectionService.cs`, `ShareTokenCache.cs`, `TripAuthorizationService.cs` (scoped attachment auth for personal journal links), `TripService.cs` (revokes member share links & poisons `ShareTokenCache` on member removal / leave / Editor→Viewer demotion)
+  - `backend/Wegmarkerl.Businesslogic/Rules/ShareScopeRules.cs` (`ShareScopeType.Journal`, `IncludeJournal`, Editor personal chapter image scoping)
   - `frontend/src/components/sharing/ShareModal.tsx`, `ShareDialog.tsx`, `CollaboratorsModal.tsx`
-  - `frontend/src/pages/SharedTripViewer.tsx`, `InviteAcceptPage.tsx`, `frontend/src/components/trips/PendingInvitations.tsx`
+  - `frontend/src/pages/SharedTripViewer.tsx` (uses `ReadOnlyJournalBook` for `Journal` and `FullTrip + IncludeJournal` links), `InviteAcceptPage.tsx`, `frontend/src/components/trips/PendingInvitations.tsx`
 - **Attachments, image editing & ZIP backups:**
-  - `backend/Wegmarkerl.Businesslogic/Services/AttachmentService.cs`, `BackupService.cs`
+  - `backend/Wegmarkerl.Businesslogic/Services/AttachmentService.cs`, `BackupService.cs` (exports caller's active `JournalChapter` in `ExportTripZipAsync`, remaps day/attachment GUIDs on import, exports all chapters & sharing flags in `ExportAdminDisasterBackupAsync`)
   - `backend/Wegmarkerl.Businesslogic/Storage/LocalFileStorage.cs`
   - `backend/Wegmarkerl.Businesslogic/Security/SecurityPrimitives.cs` (`ImageMetadataStripper`)
   - `frontend/src/components/media/ImageEditorModal.tsx`, `tickets/TicketsPanel.tsx`, `tickets/TicketsDrawer.tsx`
-  - **Coupling note:** Changing entity fields on `Trip`, `TripDay`, `Stop`, `TravelLeg`, or `Attachment` requires updating `BackupService.cs` (ZIP export/import serialization & schema validation) and `ShareProjectionService.cs` (if share-visible).
-- **Tests:** `ShareScopeRulesTests.cs`, `ShareScopeRulesMutationTests.cs`, `EmailInvitationTests.cs`, `RoleMatrixAuthorizationTests.cs`, `ImageMetadataStripperGifTests.cs`, `ImageMetadataStripperWebpTests.cs`, `WebpMetadataIntegrationTests.cs`, `ShareModal.test.tsx`, `CollaboratorsModal.test.tsx`, `PendingInvitations.test.tsx`.
+  - **Coupling note:** Changing entity fields on `Trip`, `TripDay`, `Stop`, `TravelLeg`, `Attachment`, or `JournalChapter` requires updating `BackupService.cs` (ZIP export/import serialization & schema validation) and `ShareProjectionService.cs` (if share-visible).
+- **Tests:** `ShareScopeRulesTests.cs`, `ShareScopeRulesMutationTests.cs`, `JournalScrapbookTests.cs`, `EmailInvitationTests.cs`, `RoleMatrixAuthorizationTests.cs`, `ImageMetadataStripperGifTests.cs`, `ImageMetadataStripperWebpTests.cs`, `WebpMetadataIntegrationTests.cs`, `ShareModal.test.tsx`, `CollaboratorsModal.test.tsx`, `PendingInvitations.test.tsx`.
 
 ---
 

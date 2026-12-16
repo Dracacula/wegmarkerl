@@ -8,8 +8,12 @@ using Wegmarkerl.Entities.Enums;
 
 namespace Wegmarkerl.Businesslogic.Services;
 
-public sealed class TripAuthorizationService(IWegmarkerlDbContext db, ShareTokenCache shareTokens) : ITripAuthorizationService
+public sealed class TripAuthorizationService(
+    IWegmarkerlDbContext db,
+    ShareTokenCache shareTokens,
+    TimeProvider? timeProvider = null) : ITripAuthorizationService
 {
+    private readonly TimeProvider _time = timeProvider ?? TimeProvider.System;
     public async Task<TripRole?> GetRoleAsync(Guid tripId, Guid userId, CancellationToken cancellationToken = default)
     {
         var member = await db.TripMembers
@@ -123,11 +127,135 @@ public sealed class TripAuthorizationService(IWegmarkerlDbContext db, ShareToken
             .FirstOrDefaultAsync(t => t.Id == share.TripId, cancellationToken)
             ?? throw new NotFoundException("Trip not found.");
 
-        if (!ShareScopeRules.CanAccessAttachment(trip, share, attachment, DateTimeOffset.UtcNow))
+        var today = DateOnly.FromDateTime(_time.GetLocalNow().DateTime);
+
+        string? journalChapterDocumentJson = null;
+        if (share.JournalChapterId.HasValue)
+        {
+            journalChapterDocumentJson = await db.JournalChapters
+                .AsNoTracking()
+                .Where(c => c.Id == share.JournalChapterId.Value && c.TripId == share.TripId)
+                .Select(c => c.DocumentJson)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (journalChapterDocumentJson is not null && AtlasRules.IsTripStarted(trip.StartDate, trip.EndDate, today))
+            {
+                var existingDoc = JournalDocumentJson.TryDeserialize(journalChapterDocumentJson);
+                if (existingDoc is not null && existingDoc.GeneratedDayKeys.Contains(JournalAutoFillRules.IntroKey))
+                {
+                    var autoFillContext = BuildAutoFillContextFromTrip(trip, today);
+                    var fillResult = JournalAutoFillRules.EnsureAutoFilled(existingDoc, autoFillContext);
+                    if (fillResult.Changed)
+                    {
+                        journalChapterDocumentJson = JournalDocumentJson.Serialize(fillResult.Document);
+                    }
+                }
+            }
+        }
+
+        if (!ShareScopeRules.CanAccessAttachment(
+            trip,
+            share,
+            attachment,
+            DateTimeOffset.UtcNow,
+            journalChapterDocumentJson,
+            today))
         {
             throw new ForbiddenException("Attachment is not accessible under this share link.");
         }
 
         return attachment;
+    }
+
+    private static JournalAutoFillContext BuildAutoFillContextFromTrip(Trip trip, DateOnly today)
+    {
+        var orderedDays = trip.Days
+            .OrderBy(d => d.SortOrder)
+            .ThenBy(d => d.Id)
+            .ToList();
+
+        var stopDayById = new Dictionary<Guid, Guid>();
+        var legDayById = new Dictionary<Guid, Guid>();
+        var dayIdsWithStops = new HashSet<Guid>();
+        foreach (var day in orderedDays)
+        {
+            if (day.Stops.Count > 0)
+            {
+                dayIdsWithStops.Add(day.Id);
+            }
+
+            foreach (var stop in day.Stops)
+            {
+                stopDayById[stop.Id] = day.Id;
+            }
+
+            foreach (var leg in day.Legs)
+            {
+                legDayById[leg.Id] = day.Id;
+            }
+        }
+
+        var dayIdsWithPhotos = new HashSet<Guid>();
+        var hasAnyPhotos = false;
+        foreach (var att in trip.Attachments)
+        {
+            if (att.Kind != AttachmentKind.Image)
+            {
+                continue;
+            }
+
+            hasAnyPhotos = true;
+            Guid? ownerDayId = att.OwnerType switch
+            {
+                AttachmentOwnerType.Day => att.OwnerId,
+                AttachmentOwnerType.Stop => stopDayById.TryGetValue(att.OwnerId, out var sid) ? sid : null,
+                AttachmentOwnerType.Leg => legDayById.TryGetValue(att.OwnerId, out var lid) ? lid : null,
+                _ => null
+            };
+            if (ownerDayId.HasValue)
+            {
+                dayIdsWithPhotos.Add(ownerDayId.Value);
+            }
+        }
+
+        var dayFacts = new List<JournalAutoFillDayFact>(orderedDays.Count);
+        var resolvedDateByDayId = new Dictionary<Guid, DateOnly?>(orderedDays.Count);
+        var dayOrdinal = 0;
+        foreach (var day in orderedDays)
+        {
+            int? ordinal = null;
+            if (day.Kind == TripDayKind.Day)
+            {
+                dayOrdinal++;
+                ordinal = dayOrdinal;
+            }
+
+            var resolvedDate = AtlasRules.ResolveDayDate(trip.StartDate, trip.EndDate, day.Kind, day.Date, ordinal);
+            resolvedDateByDayId[day.Id] = resolvedDate;
+            dayFacts.Add(new JournalAutoFillDayFact(
+                day.Id,
+                day.Kind,
+                resolvedDate,
+                ordinal,
+                dayIdsWithStops.Contains(day.Id),
+                dayIdsWithPhotos.Contains(day.Id)));
+        }
+
+        var hasUnlockedCountry = orderedDays
+            .SelectMany(d => d.Stops)
+            .Any(s =>
+                !string.IsNullOrWhiteSpace(s.CountryCode) &&
+                resolvedDateByDayId.TryGetValue(s.TripDayId, out var d) &&
+                AtlasRules.IsStopUnlocked(trip.StartDate, trip.EndDate, d, today));
+
+        return new JournalAutoFillContext(
+            trip.Id,
+            trip.StartDate,
+            trip.EndDate,
+            today,
+            dayFacts,
+            hasUnlockedCountry,
+            hasAnyPhotos,
+            LegacyNoteText: null);
     }
 }

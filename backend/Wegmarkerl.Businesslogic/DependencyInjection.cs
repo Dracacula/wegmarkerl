@@ -100,6 +100,7 @@ public static class DependencyInjection
         services.AddScoped<PackingFillService>();
         services.AddScoped<GroupPackingService>();
         services.AddScoped<CountryCodeBackfillService>();
+        services.AddScoped<JournalService>();
         services.AddScoped<AtlasService>();
 
         return services;

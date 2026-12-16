@@ -5,10 +5,16 @@ import type {
   JournalTripDto,
 } from '@/lib/types';
 import {
+  serializeJournalDocument,
+  type JournalDocumentV1,
+} from './journalDocument';
+import {
   MAX_JOURNAL_NOTE_LENGTH,
   MAX_STORY_STOPS,
   PHOTOS_PER_PAGE,
+  buildFallbackChapterDocument,
   buildJournalPages,
+  buildSingleChapterPages,
   computeJournalYearRange,
   findTripFirstPageIndex,
   formatJournalCountryList,
@@ -34,11 +40,25 @@ function makeImages(count: number): JournalImageDto[] {
   }));
 }
 
+function makeDoc(pageCount: number): JournalDocumentV1 {
+  return {
+    version: 1,
+    generatedDayKeys: ['intro'],
+    pages: Array.from({ length: pageCount }, (_, i) => ({
+      id: `page-${i}`,
+      dayId: null,
+      dayNumber: i + 1,
+      elements: [],
+    })),
+  };
+}
+
 function makeTrip(overrides: Partial<JournalTripDto> = {}): JournalTripDto {
   return {
     tripId: overrides.tripId ?? 'trip-1',
     title: overrides.title ?? 'Alpine Autumn',
-    startDate: overrides.startDate !== undefined ? overrides.startDate : '2026-09-10',
+    startDate:
+      overrides.startDate !== undefined ? overrides.startDate : '2026-09-10',
     endDate: overrides.endDate !== undefined ? overrides.endDate : '2026-09-14',
     countries: overrides.countries ?? [
       { code: 'AT', state: 'Scratched', isFirstVisit: true },
@@ -50,6 +70,7 @@ function makeTrip(overrides: Partial<JournalTripDto> = {}): JournalTripDto {
       (overrides.images ? overrides.images.map((img) => img.id) : []),
     images: overrides.images ?? [],
     canUploadPhotos: overrides.canUploadPhotos ?? true,
+    activeChapter: overrides.activeChapter,
   };
 }
 
@@ -57,7 +78,7 @@ describe('journalPagination constants', () => {
   it('exposes spec constants', () => {
     expect(MAX_STORY_STOPS).toBe(8);
     expect(PHOTOS_PER_PAGE).toBe(3);
-    expect(MAX_JOURNAL_NOTE_LENGTH).toBe(2000);
+    expect(MAX_JOURNAL_NOTE_LENGTH).toBe(4000);
   });
 });
 
@@ -70,149 +91,108 @@ describe('buildJournalPages', () => {
     ]);
   });
 
-  it('produces [map, story] starting at even index 2 for 1 trip with no photos and short note', () => {
+  it('synthesizes a 2-page scrapbook intro spread starting at even index 2 when activeChapter is omitted', () => {
     const trip = makeTrip({ tripId: 't1', note: 'Crisp mountain air.' });
     const pages = buildJournalPages([trip]);
 
-    expect(pages).toEqual([
-      { kind: 'title', pageNumber: 1 },
-      { kind: 'toc', pageNumber: 2 },
-      { kind: 'map', pageNumber: 3, tripIndex: 0, tripId: 't1' },
-      { kind: 'story', pageNumber: 4, tripIndex: 0, tripId: 't1' },
-    ]);
+    expect(pages).toHaveLength(4);
+    expect(pages[0]).toEqual({ kind: 'title', pageNumber: 1 });
+    expect(pages[1]).toEqual({ kind: 'toc', pageNumber: 2 });
+    expect(pages[2].kind).toBe('chapter-page');
+    expect(pages[3].kind).toBe('chapter-page');
+    if (pages[2].kind === 'chapter-page' && pages[3].kind === 'chapter-page') {
+      expect(pages[2].isChapterStart).toBe(true);
+      expect(pages[2].isChapterOpenerRight).toBe(false);
+      expect(pages[3].isChapterOpenerRight).toBe(true);
+    }
     expect(findTripFirstPageIndex(pages, 't1')).toBe(2);
     expect(findTripFirstPageIndex(pages, 't1') % 2).toBe(0);
   });
 
-  it.each([
-    {
-      photoCount: 1,
-      expectedPhotoSlices: [{ offset: 0, count: 1, isLast: true }],
-      expectedNotesFlags: [false],
-      expectedTripPages: 4,
-    },
-    {
-      photoCount: 3,
-      expectedPhotoSlices: [{ offset: 0, count: 3, isLast: true }],
-      expectedNotesFlags: [false],
-      expectedTripPages: 4,
-    },
-    {
-      photoCount: 4,
-      expectedPhotoSlices: [
-        { offset: 0, count: 3, isLast: false },
-        { offset: 3, count: 1, isLast: true },
-      ],
-      expectedNotesFlags: [false, true],
-      expectedTripPages: 6,
-    },
-    {
-      photoCount: 6,
-      expectedPhotoSlices: [
-        { offset: 0, count: 3, isLast: false },
-        { offset: 3, count: 3, isLast: true },
-      ],
-      expectedNotesFlags: [false, true],
-      expectedTripPages: 6,
-    },
-    {
-      photoCount: 7,
-      expectedPhotoSlices: [
-        { offset: 0, count: 3, isLast: false },
-        { offset: 3, count: 3, isLast: false },
-        { offset: 6, count: 1, isLast: true },
-      ],
-      expectedNotesFlags: [false],
-      expectedTripPages: 6,
-    },
-  ])(
-    'chunks $photoCount photos into 3-per-page with Notes and even trip page count so next trip starts on even index',
-    ({ photoCount, expectedPhotoSlices, expectedNotesFlags, expectedTripPages }) => {
-      const trip1 = makeTrip({
-        tripId: 't1',
-        images: makeImages(photoCount),
-        note: 'Short note.',
-      });
-      const trip2 = makeTrip({
-        tripId: 't2',
-        images: [],
-        note: '',
-      });
-
-      const pages = buildJournalPages([trip1, trip2]);
-
-      // Sequential 1-based page numbers everywhere.
-      expect(pages.map((p) => p.pageNumber)).toEqual(
-        pages.map((_, idx) => idx + 1)
-      );
-
-      const t1Pages = pages.filter((p) => 'tripId' in p && p.tripId === 't1');
-      expect(t1Pages).toHaveLength(expectedTripPages);
-      expect(t1Pages.length % 2).toBe(0);
-
-      const photoPages = t1Pages.filter((p) => p.kind === 'photos');
-      expect(
-        photoPages.map((p) => ({
-          offset: p.photoOffset,
-          count: p.photoCount,
-          isLast: p.isLastPhotoPage,
-        }))
-      ).toEqual(expectedPhotoSlices);
-
-      const notesPages = t1Pages.filter((p) => p.kind === 'notes');
-      expect(notesPages.map((p) => p.isPadding)).toEqual(expectedNotesFlags);
-
-      const t2Start = findTripFirstPageIndex(pages, 't2');
-      expect(t2Start).toBe(2 + expectedTripPages);
-      expect(t2Start % 2).toBe(0);
-      expect(pages[t2Start].kind).toBe('map');
-    }
-  );
-
-  it('adds Notes + padding page when 0 photos and note overflows Story, keeping next trip on even index', () => {
-    const longNote = Array.from({ length: 12 }, (_, i) => `Journal line ${i + 1}`).join('\n');
+  it('pads odd-length chapters with a quiet chapter-padding leaf so the next trip starts on an even index', () => {
+    const oddDoc = makeDoc(3);
     const trip1 = makeTrip({
-      tripId: 't-overflow',
-      stops: makeStops(6),
-      images: [],
-      note: longNote,
+      tripId: 't1',
+      activeChapter: {
+        id: 'ch-1',
+        tripId: 't1',
+        isShared: false,
+        ownerUserId: 'u1',
+        schemaVersion: 1,
+        documentJson: serializeJournalDocument(oddDoc),
+        revision: 1,
+        canEdit: true,
+        updatedByUserId: null,
+        updatedByDisplayName: null,
+        createdAt: '',
+        updatedAt: '',
+      },
     });
-    const trip2 = makeTrip({ tripId: 't-next' });
+    const trip2 = makeTrip({ tripId: 't2' });
 
     const pages = buildJournalPages([trip1, trip2]);
-    const t1Pages = pages.filter((p) => 'tripId' in p && p.tripId === 't-overflow');
 
-    expect(t1Pages.map((p) => p.kind)).toEqual(['map', 'story', 'notes', 'notes']);
-    const notesPages = t1Pages.filter((p) => p.kind === 'notes');
-    expect(notesPages.map((p) => p.isPadding)).toEqual([false, true]);
+    // Sequential 1-based page numbers everywhere.
+    expect(pages.map((p) => p.pageNumber)).toEqual(
+      pages.map((_, idx) => idx + 1)
+    );
 
-    const t2Start = findTripFirstPageIndex(pages, 't-next');
+    const t1Pages = pages.filter((p) => 'tripId' in p && p.tripId === 't1');
+    expect(t1Pages.map((p) => p.kind)).toEqual([
+      'chapter-page',
+      'chapter-page',
+      'chapter-page',
+      'chapter-padding',
+    ]);
+    expect(t1Pages.length % 2).toBe(0);
+
+    const t2Start = findTripFirstPageIndex(pages, 't2');
     expect(t2Start).toBe(6);
     expect(t2Start % 2).toBe(0);
+    expect(pages[t2Start].kind).toBe('chapter-page');
   });
 
-  it('applies noteOverrides dynamically without mutating input trips', () => {
-    const trip = makeTrip({
-      tripId: 't-draft',
-      stops: makeStops(8),
-      images: [],
-      note: 'Short saved note',
-    });
-
+  it('applies documentOverrides dynamically without mutating input trips', () => {
+    const trip = makeTrip({ tripId: 't-draft', images: makeImages(2) });
     const basePages = buildJournalPages([trip]);
-    expect(basePages).toHaveLength(4); // title, toc, map, story
+    expect(basePages).toHaveLength(4);
 
-    const overrides = new Map<string, string>([
-      ['t-draft', 'Line 1\nLine 2\nLine 3\nLine 4\nLine 5'],
+    const overrides = new Map<string, JournalDocumentV1>([
+      ['t-draft', makeDoc(4)],
     ]);
-    const draftPages = buildJournalPages([trip], overrides);
+    const overridePages = buildJournalPages([trip], overrides);
+    expect(overridePages).toHaveLength(6);
+    expect(trip.activeChapter).toBeUndefined();
+  });
 
-    expect(draftPages).toHaveLength(6); // title, toc, map, story, notes, notes(padding)
-    expect(trip.note).toBe('Short saved note');
+  it('builds single-chapter pages without title/toc for public share views', () => {
+    const trip = makeTrip({ tripId: 't-share' });
+    const doc = makeDoc(3);
+    const pages = buildSingleChapterPages(trip, doc);
 
-    // Clearing via override shrinks back to 2 trip pages.
-    const clearedPages = buildJournalPages([trip], new Map([['t-draft', '']]));
-    expect(clearedPages).toHaveLength(4);
+    expect(pages.map((p) => p.kind)).toEqual([
+      'chapter-page',
+      'chapter-page',
+      'chapter-page',
+      'chapter-padding',
+    ]);
+    expect(pages.map((p) => p.pageNumber)).toEqual([1, 2, 3, 4]);
+  });
+
+  it('buildFallbackChapterDocument includes map, stamp, stops, optional gallery, and note', () => {
+    const trip = makeTrip({
+      tripId: 't-fb',
+      images: makeImages(2),
+      note: 'Hello Alps',
+    });
+    const doc = buildFallbackChapterDocument(trip);
+    expect(doc.pages).toHaveLength(2);
+    expect(doc.pages[0].elements.map((e) => e.type)).toEqual(['map', 'stamp']);
+    expect(doc.pages[1].elements.map((e) => e.type)).toEqual([
+      'stops',
+      'gallery',
+      'note',
+    ]);
   });
 
   it('returns -1 from findTripFirstPageIndex for unknown tripId', () => {
@@ -230,7 +210,6 @@ describe('splitJournalNote', () => {
 
     expect(splitJournalNote('', 5, false).storyLineBudget).toBe(6);
     expect(splitJournalNote('', 8, false).storyLineBudget).toBe(3);
-    // 9+ stops add the "and N more" row, clamping at minimum 2 lines.
     expect(splitJournalNote('', 9, false).storyLineBudget).toBe(2);
     expect(splitJournalNote('', 25, true).storyLineBudget).toBe(2);
   });
@@ -238,20 +217,18 @@ describe('splitJournalNote', () => {
   it('wraps long paragraphs on word boundaries and splits cleanly into story and overflow', () => {
     const paragraph =
       'We caught the early regional train out of Graz and climbed through misty pine forests until the ridge finally opened above the clouds.';
-    // With 9 stops -> storyLineBudget = 2 lines (~92 chars).
     const split = splitJournalNote(paragraph, 9);
 
     expect(split.storyLineBudget).toBe(2);
     expect(split.hasOverflow).toBe(true);
     expect(split.storyText.length).toBeGreaterThan(0);
     expect(split.overflowText.length).toBeGreaterThan(0);
-    // Recombining preserves all words without cutting mid-word.
     expect(`${split.storyText} ${split.overflowText}`).toBe(paragraph);
   });
 
   it('hard-breaks unbroken tokens longer than a single line', () => {
     const unbroken = 'a'.repeat(120);
-    const split = splitJournalNote(unbroken, 9); // budget 2 -> 2 * 46 = 92 chars
+    const split = splitJournalNote(unbroken, 9);
     expect(split.hasOverflow).toBe(true);
     expect(split.storyText).toBe('a'.repeat(92));
     expect(split.overflowText).toBe('a'.repeat(28));
@@ -259,7 +236,7 @@ describe('splitJournalNote', () => {
 
   it('preserves explicit newlines and ignores trailing empty overflow lines', () => {
     const exact = 'Line 1\nLine 2\n';
-    const split = splitJournalNote(exact, 9); // budget 2
+    const split = splitJournalNote(exact, 9);
     expect(split.hasOverflow).toBe(false);
     expect(split.overflowText).toBe('');
     expect(split.storyText).toBe('Line 1\nLine 2');
@@ -292,7 +269,9 @@ describe('computeJournalYearRange', () => {
       computeJournalYearRange([{ startDate: null, endDate: null }])
     ).toBeNull();
     expect(
-      computeJournalYearRange([{ startDate: 'not-a-date', endDate: '2026-02-31' }])
+      computeJournalYearRange([
+        { startDate: 'not-a-date', endDate: '2026-02-31' },
+      ])
     ).toBeNull();
   });
 
@@ -339,7 +318,9 @@ describe('under-foil helpers & country list formatting', () => {
     expect(formatJournalCountryList([], 'en')).toBe('');
     expect(formatJournalCountryList(['AT'], 'en')).toBe('Austria');
     expect(formatJournalCountryList(['AT'], 'de')).toBe('Österreich');
-    expect(formatJournalCountryList(['AT', 'IT'], 'en')).toBe('Austria and Italy');
+    expect(formatJournalCountryList(['AT', 'IT'], 'en')).toBe(
+      'Austria and Italy'
+    );
     expect(formatJournalCountryList(['AT', 'IT'], 'de')).toBe(
       'Österreich und Italien'
     );

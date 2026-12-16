@@ -737,8 +737,27 @@ public sealed class TripService(
             throw new ValidationException("A trip must have at least one Owner.");
         }
 
+        var wasDemotedToViewer = member.Role > TripRole.Viewer && request.Role == TripRole.Viewer;
         member.Role = request.Role;
+
+        List<string> revokedTokens = [];
+        if (wasDemotedToViewer)
+        {
+            member.UseSharedJournal = null;
+            revokedTokens = await MarkMemberShareLinksRevokedAsync(
+                tripId,
+                targetUserId,
+                DateTimeOffset.UtcNow,
+                cancellationToken);
+        }
+
         await db.SaveChangesAsync(cancellationToken);
+
+        foreach (var token in revokedTokens)
+        {
+            shareTokens.RememberInvalid(token);
+        }
+
         return DtoMapper.ToDto(member);
     }
 
@@ -763,11 +782,13 @@ public sealed class TripService(
             throw new ValidationException("Cannot remove the last Owner of a trip.");
         }
 
+        var now = DateTimeOffset.UtcNow;
+        var revokedTokens = await MarkMemberShareLinksRevokedAsync(tripId, targetUserId, now, cancellationToken);
+
         db.TripMembers.Remove(member);
         await db.SaveChangesAsync(cancellationToken);
         await DeleteEmailInvitationsForUserAsync(tripId, targetUserId, cancellationToken);
 
-        var now = DateTimeOffset.UtcNow;
         await db.GroupPackingItems
             .Where(g => g.TripId == tripId && g.BroughtByUserId == targetUserId)
             .ExecuteUpdateAsync(s => s
@@ -777,6 +798,11 @@ public sealed class TripService(
                 cancellationToken);
 
         await tx.CommitAsync(cancellationToken);
+
+        foreach (var token in revokedTokens)
+        {
+            shareTokens.RememberInvalid(token);
+        }
     }
 
     public async Task LeaveTripAsync(
@@ -800,11 +826,13 @@ public sealed class TripService(
             throw new ValidationException("Cannot leave a trip as its sole Owner.");
         }
 
+        var now = DateTimeOffset.UtcNow;
+        var revokedTokens = await MarkMemberShareLinksRevokedAsync(tripId, userId, now, cancellationToken);
+
         db.TripMembers.Remove(member);
         await db.SaveChangesAsync(cancellationToken);
         await DeleteEmailInvitationsForUserAsync(tripId, userId, cancellationToken);
 
-        var now = DateTimeOffset.UtcNow;
         await db.GroupPackingItems
             .Where(g => g.TripId == tripId && g.BroughtByUserId == userId)
             .ExecuteUpdateAsync(s => s
@@ -814,6 +842,31 @@ public sealed class TripService(
                 cancellationToken);
 
         await tx.CommitAsync(cancellationToken);
+
+        foreach (var token in revokedTokens)
+        {
+            shareTokens.RememberInvalid(token);
+        }
+    }
+
+    private async Task<List<string>> MarkMemberShareLinksRevokedAsync(
+        Guid tripId,
+        Guid memberUserId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var activeLinks = await db.ShareLinks
+            .Where(s => s.TripId == tripId && s.CreatedByUserId == memberUserId && s.RevokedAt == null)
+            .ToListAsync(cancellationToken);
+
+        var tokens = new List<string>(activeLinks.Count);
+        foreach (var link in activeLinks)
+        {
+            link.RevokedAt = now;
+            tokens.Add(link.Token);
+        }
+
+        return tokens;
     }
 
     public async Task<IReadOnlyList<InviteResponseDto>> ListInvitesAsync(

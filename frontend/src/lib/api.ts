@@ -24,6 +24,9 @@ import type {
   ImportPackingResponse,
   InviteDto,
   InvitePreviewDto,
+  JournalBookCoverDto,
+  JournalChapterDto,
+  JournalChapterStateDto,
   JournalResponseDto,
   Locale,
   MemberDto,
@@ -44,6 +47,8 @@ import type {
   ResetLinkDto,
   SaveAsPackingListRequest,
   SavedListDto,
+  SaveJournalChapterRequest,
+  SaveJournalCoverRequest,
   SaveJournalNoteRequest,
   SaveScratchRequest,
   SharedTripDto,
@@ -57,6 +62,8 @@ import type {
   TripSummaryDto,
   UndoImportPackingRequest,
   UpdateAdminSettingsRequest,
+  UpdateJournalMembershipRequest,
+  UpdateJournalSettingsRequest,
   UpdateLegRequest,
   UpdateStopRequest,
   UserRole,
@@ -87,11 +94,12 @@ export function onUnauthorized(listener: () => void): () => void {
   };
 }
 
-/** Extra problem fields some errors carry, e.g. a refused Google key: { code, field, api }. */
+/** Extra problem fields some errors carry, e.g. a refused Google key: { code, field, api } or 409 journal conflict. */
 export interface ApiErrorExtras {
   code?: string;
   field?: string;
   api?: string | null;
+  latestChapter?: JournalChapterDto;
 }
 
 export class ApiError extends Error {
@@ -100,6 +108,7 @@ export class ApiError extends Error {
   code?: string;
   field?: string;
   api?: string | null;
+  latestChapter?: JournalChapterDto;
 
   constructor(status: number, message: string, detail?: string, extras: ApiErrorExtras = {}) {
     super(message);
@@ -109,6 +118,7 @@ export class ApiError extends Error {
     this.code = extras.code;
     this.field = extras.field;
     this.api = extras.api;
+    this.latestChapter = extras.latestChapter;
   }
 }
 
@@ -146,7 +156,12 @@ async function request<T>(
       const data = await res.json();
       detail = data.detail;
       message = data.detail || data.title || data.error || data.message || message;
-      extras = { code: data.code, field: data.field, api: data.api };
+      extras = {
+        code: data.code,
+        field: data.field,
+        api: data.api,
+        latestChapter: data.latestChapter,
+      };
     } catch {
       // ignore non-JSON errors
     }
@@ -570,6 +585,7 @@ export const api = {
         includePrivateNotes: boolean;
         includeTickets: boolean;
         expiresAt?: string | null;
+        includeJournal?: boolean;
       }
     ) =>
       request<ShareLinkDto>(`/api/trips/${tripId}/shares`, {
@@ -581,6 +597,36 @@ export const api = {
         method: 'DELETE',
         skipJson: true,
       }),
+    listJournal: (tripId: string) =>
+      request<ShareLinkDto[]>(`/api/trips/${encodeURIComponent(tripId)}/journal/shares`),
+    createJournal: (
+      tripId: string,
+      body: {
+        label: string;
+        expiresAt?: string | null;
+      }
+    ) =>
+      request<ShareLinkDto>(`/api/trips/${encodeURIComponent(tripId)}/journal/shares`, {
+        method: 'POST',
+        body: JSON.stringify({
+          label: body.label,
+          scopeType: 'Journal' as ShareScopeType,
+          scopedDayIds: [],
+          scopedStopIds: [],
+          includePrivateNotes: false,
+          includeTickets: false,
+          expiresAt: body.expiresAt ?? null,
+          includeJournal: false,
+        }),
+      }),
+    revokeJournal: (tripId: string, shareId: string) =>
+      request<void>(
+        `/api/trips/${encodeURIComponent(tripId)}/journal/shares/${encodeURIComponent(shareId)}`,
+        {
+          method: 'DELETE',
+          skipJson: true,
+        }
+      ),
     getPublic: (token: string) =>
       request<SharedTripDto>(`/api/shares/${encodeURIComponent(token)}`),
   },
@@ -731,6 +777,13 @@ export const api = {
       }),
     journal: (): Promise<JournalResponseDto> =>
       request<JournalResponseDto>('/api/atlas/journal'),
+    saveJournalCover: (
+      body: SaveJournalCoverRequest
+    ): Promise<JournalBookCoverDto> =>
+      request<JournalBookCoverDto>('/api/atlas/journal/cover', {
+        method: 'PUT',
+        body: JSON.stringify(body),
+      }),
     saveJournalNote: (tripId: string, text: string): Promise<void> => {
       const body: SaveJournalNoteRequest = { text };
       return request<void>(`/api/trips/${encodeURIComponent(tripId)}/journal-note`, {
@@ -739,5 +792,29 @@ export const api = {
         skipJson: true,
       });
     },
+    saveJournalChapter: (
+      tripId: string,
+      body: SaveJournalChapterRequest
+    ): Promise<JournalChapterDto> =>
+      request<JournalChapterDto>(`/api/trips/${encodeURIComponent(tripId)}/journal/chapter`, {
+        method: 'PUT',
+        body: JSON.stringify(body),
+      }),
+    updateJournalSettings: (
+      tripId: string,
+      body: UpdateJournalSettingsRequest
+    ): Promise<JournalChapterStateDto> =>
+      request<JournalChapterStateDto>(`/api/trips/${encodeURIComponent(tripId)}/journal/settings`, {
+        method: 'PATCH',
+        body: JSON.stringify(body),
+      }),
+    updateJournalMembership: (
+      tripId: string,
+      body: UpdateJournalMembershipRequest
+    ): Promise<JournalChapterStateDto> =>
+      request<JournalChapterStateDto>(`/api/trips/${encodeURIComponent(tripId)}/journal/membership`, {
+        method: 'PUT',
+        body: JSON.stringify(body),
+      }),
   },
 };

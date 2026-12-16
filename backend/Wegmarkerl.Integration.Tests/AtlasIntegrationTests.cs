@@ -331,8 +331,8 @@ public sealed class AtlasIntegrationTests
         var atlas = (await atlasResp.Content.ReadFromJsonAsync<AtlasResponseDto>(JsonOptions))!;
 
         Assert.Equal(0, atlas.ScratchedCount);
-        Assert.Equal(1, atlas.UnderFoilCount);
-        Assert.Equal(2, atlas.PlannedCount);
+        Assert.Equal(2, atlas.UnderFoilCount);
+        Assert.Equal(1, atlas.PlannedCount);
         Assert.Equal(["AT", "DE", "FR"], atlas.Countries.Select(c => c.Code).ToArray());
 
         var at = atlas.Countries[0];
@@ -341,36 +341,38 @@ public sealed class AtlasIntegrationTests
         Assert.Null(at.AvailableOn);
 
         var de = atlas.Countries[1];
-        Assert.Equal(AtlasCountryState.Planned, de.State);
-        Assert.Null(de.FirstVisit);
-        Assert.Equal(new DateOnly(2026, 6, 16), de.AvailableOn);
+        Assert.Equal(AtlasCountryState.UnderFoil, de.State);
+        Assert.Equal(current.Id, de.FirstVisit!.TripId);
+        Assert.Null(de.AvailableOn);
 
         var fr = atlas.Countries[2];
         Assert.Equal(AtlasCountryState.Planned, fr.State);
-        Assert.Equal(new DateOnly(2026, 8, 6), fr.AvailableOn);
+        Assert.Equal(new DateOnly(2026, 8, 1), fr.AvailableOn);
 
-        var onlyRoute = Assert.Single(atlas.Routes);
-        Assert.Equal(past.Id, onlyRoute.TripId);
-        var onlyStop = Assert.Single(onlyRoute.Stops);
+        Assert.Equal(2, atlas.Routes.Count);
+        Assert.Equal(past.Id, atlas.Routes[0].TripId);
+        var onlyStop = Assert.Single(atlas.Routes[0].Stops);
         Assert.Equal(48.2082, onlyStop.Latitude, 4);
         Assert.Equal(16.3738, onlyStop.Longitude, 4);
         Assert.Equal("AT", onlyStop.CountryCode);
+        Assert.Equal(current.Id, atlas.Routes[1].TripId);
+        Assert.Equal("DE", Assert.Single(atlas.Routes[1].Stops).CountryCode);
 
-        // /api/auth/me reflects atlasWaiting == 1.
+        // /api/auth/me reflects atlasWaiting == 2 (AT from past trip + DE from active trip).
         var meBefore = (await (await client.GetAsync("/api/auth/me")).Content.ReadFromJsonAsync<UserMeDto>(JsonOptions))!;
-        Assert.Equal(1, meBefore.AtlasWaiting);
+        Assert.Equal(2, meBefore.AtlasWaiting);
 
-        // Reveal AT -> atlasWaiting drops to 0.
+        // Reveal AT -> atlasWaiting drops to 1.
         var revealResp = await client.PostAsync("/api/atlas/countries/AT/reveal", null);
         Assert.Equal(HttpStatusCode.NoContent, revealResp.StatusCode);
 
         var meAfter = (await (await client.GetAsync("/api/auth/me")).Content.ReadFromJsonAsync<UserMeDto>(JsonOptions))!;
-        Assert.Equal(0, meAfter.AtlasWaiting);
+        Assert.Equal(1, meAfter.AtlasWaiting);
 
         var atlasAfter = (await (await client.GetAsync("/api/atlas")).Content.ReadFromJsonAsync<AtlasResponseDto>(JsonOptions))!;
         Assert.Equal(1, atlasAfter.ScratchedCount);
-        Assert.Equal(0, atlasAfter.UnderFoilCount);
-        Assert.Equal(2, atlasAfter.PlannedCount);
+        Assert.Equal(1, atlasAfter.UnderFoilCount);
+        Assert.Equal(1, atlasAfter.PlannedCount);
     }
 
     [Fact]
@@ -846,7 +848,7 @@ public sealed class AtlasIntegrationTests
         await CreateStopAsync(aliceClient, emptyOverTrip.Id, emptyOverTrip.Days[0].Id, "Idea", null, null);
         await CreateStopAsync(aliceClient, emptyOverTrip.Id, emptyOverTrip.Days[0].Id, "Open Ocean", 0.0, 0.0);
 
-        // Current (ends today), future, and undated trips must never appear in routes.
+        // Current (started yesterday, ends today) includes its unlocked stops; future and undated trips never appear in routes.
         var currentTrip = await CreateTripWithDayAsync(aliceClient, "Current", new DateOnly(2026, 6, 14), new DateOnly(2026, 6, 15));
         await CreateStopAsync(aliceClient, currentTrip.Id, currentTrip.Days[0].Id, "Berlin", 52.52, 13.405);
 
@@ -860,9 +862,11 @@ public sealed class AtlasIntegrationTests
         Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
         var atlas = (await resp.Content.ReadFromJsonAsync<AtlasResponseDto>(JsonOptions))!;
 
-        Assert.Equal(2, atlas.Routes.Count);
+        Assert.Equal(3, atlas.Routes.Count);
         Assert.Equal(aprilTrip.Id, atlas.Routes[0].TripId);
         Assert.Equal(mayTrip.Id, atlas.Routes[1].TripId);
+        Assert.Equal(currentTrip.Id, atlas.Routes[2].TripId);
+        Assert.Equal("DE", Assert.Single(atlas.Routes[2].Stops).CountryCode);
 
         var romeStop = Assert.Single(atlas.Routes[0].Stops);
         Assert.Equal(41.9028, romeStop.Latitude, 4);

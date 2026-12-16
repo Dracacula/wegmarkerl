@@ -20,4 +20,9 @@ public sealed class GoogleKeyException(GoogleKeyProblem problem)
 }
 
 public sealed class ConflictException(string message) : AppException(message, 409, "Conflict");
+public sealed class JournalConflictException(string message, JournalChapterDto latestChapter)
+    : AppException(message, 409, "Conflict")
+{
+    public JournalChapterDto LatestChapter { get; } = latestChapter;
+}
 public sealed class TooManyRequestsException(string message) : AppException(message, 429, "Too Many Requests");

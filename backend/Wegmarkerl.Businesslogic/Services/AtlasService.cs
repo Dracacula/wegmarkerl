@@ -14,27 +14,46 @@ public sealed class AtlasService(
     IWegmarkerlDbContext db,
     CountryLookup countryLookup,
     ITripAuthorizationService auth,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    JournalService? journalService = null)
 {
     public const int MaxStrokesUtf8Bytes = 32_768;
     public const int MaxJournalNoteLength = 2000;
     private const int MaxSaveAttempts = 3;
 
+    private readonly JournalService _journalService = journalService ?? new JournalService(db, auth, timeProvider);
+
     public async Task<AtlasResponseDto> GetAtlasAsync(Guid userId, CancellationToken cancellationToken = default)
     {
-        var rows = await (
+        var datedTrips = await (
             from m in db.TripMembers.AsNoTracking()
             where m.UserId == userId
             join t in db.Trips.AsNoTracking() on m.TripId equals t.Id
             where t.StartDate != null || t.EndDate != null
-            join d in db.TripDays.AsNoTracking() on t.Id equals d.TripId
+            select new TripDateHeader(t.Id, t.Title, t.StartDate, t.EndDate)
+        ).ToListAsync(cancellationToken);
+
+        if (datedTrips.Count == 0)
+        {
+            return new AtlasResponseDto(
+                Array.Empty<AtlasCountryDto>(),
+                0,
+                0,
+                0,
+                Array.Empty<AtlasTripRouteDto>());
+        }
+
+        var tripMap = datedTrips.ToDictionary(t => t.TripId);
+        var tripIds = tripMap.Keys.ToList();
+        var dayDateMap = await LoadResolvedDayDatesAsync(tripIds, tripMap, cancellationToken);
+
+        var rows = await (
+            from d in db.TripDays.AsNoTracking()
+            where tripIds.Contains(d.TripId)
             join s in db.TripStops.AsNoTracking() on d.Id equals s.TripDayId
             where s.CountryCode != null
             select new AtlasStopRow(
-                t.Id,
-                t.Title,
-                t.StartDate,
-                t.EndDate,
+                d.TripId,
                 d.SortOrder,
                 d.Id,
                 s.SortOrder,
@@ -48,7 +67,12 @@ public sealed class AtlasService(
         var today = GetServerToday();
 
         var facts = rows
-            .Select(r => new AtlasTripStopFact(r.TripId, r.TripTitle, r.StartDate, r.EndDate, r.CountryCode))
+            .Select(r =>
+            {
+                var t = tripMap[r.TripId];
+                dayDateMap.TryGetValue(r.DayId, out var stopDate);
+                return new AtlasTripStopFact(t.TripId, t.Title, t.StartDate, t.EndDate, r.CountryCode, stopDate);
+            })
             .ToList();
         var eval = AtlasRules.Evaluate(facts, scratches, today);
 
@@ -63,7 +87,7 @@ public sealed class AtlasService(
                 c.Strokes))
             .ToList();
 
-        var routes = BuildOverTripRoutes(rows, today);
+        var routes = BuildUnlockedTripRoutes(rows, tripMap, dayDateMap, today);
 
         return new AtlasResponseDto(
             countries,
@@ -75,16 +99,39 @@ public sealed class AtlasService(
 
     public async Task<int> GetWaitingCountAsync(Guid userId, CancellationToken cancellationToken = default)
     {
-        var stops = await (
+        var datedTrips = await (
             from m in db.TripMembers.AsNoTracking()
             where m.UserId == userId
             join t in db.Trips.AsNoTracking() on m.TripId equals t.Id
             where t.StartDate != null || t.EndDate != null
-            join d in db.TripDays.AsNoTracking() on t.Id equals d.TripId
+            select new TripDateHeader(t.Id, t.Title, t.StartDate, t.EndDate)
+        ).ToListAsync(cancellationToken);
+
+        if (datedTrips.Count == 0)
+        {
+            return 0;
+        }
+
+        var tripMap = datedTrips.ToDictionary(t => t.TripId);
+        var tripIds = tripMap.Keys.ToList();
+        var dayDateMap = await LoadResolvedDayDatesAsync(tripIds, tripMap, cancellationToken);
+
+        var rawStops = await (
+            from d in db.TripDays.AsNoTracking()
+            where tripIds.Contains(d.TripId)
             join s in db.TripStops.AsNoTracking() on d.Id equals s.TripDayId
             where s.CountryCode != null
-            select new AtlasTripStopFact(t.Id, t.Title, t.StartDate, t.EndDate, s.CountryCode!)
+            select new { d.TripId, DayId = d.Id, CountryCode = s.CountryCode! }
         ).ToListAsync(cancellationToken);
+
+        var stops = rawStops
+            .Select(r =>
+            {
+                var t = tripMap[r.TripId];
+                dayDateMap.TryGetValue(r.DayId, out var stopDate);
+                return new AtlasTripStopFact(t.TripId, t.Title, t.StartDate, t.EndDate, r.CountryCode, stopDate);
+            })
+            .ToList();
 
         var scratches = await LoadUserScratchesAsync(userId, cancellationToken);
         var eval = AtlasRules.Evaluate(stops, scratches, GetServerToday());
@@ -228,69 +275,139 @@ public sealed class AtlasService(
         Guid userId,
         CancellationToken cancellationToken = default)
     {
-        var rows = await (
+        var datedTrips = await (
             from m in db.TripMembers.AsNoTracking()
             where m.UserId == userId
             join t in db.Trips.AsNoTracking() on m.TripId equals t.Id
             where t.StartDate != null || t.EndDate != null
-            join d in db.TripDays.AsNoTracking() on t.Id equals d.TripId
-            join s in db.TripStops.AsNoTracking() on d.Id equals s.TripDayId
-            select new JournalStopRow(
+            select new JournalTripMemberRow(
                 t.Id,
                 t.Title,
                 t.StartDate,
                 t.EndDate,
+                t.SharedJournalEnabled,
                 m.Role,
+                m.UseSharedJournal)
+        ).ToListAsync(cancellationToken);
+
+        var scratches = await LoadUserScratchesAsync(userId, cancellationToken);
+        var cover = await _journalService.GetCoverAsync(userId, cancellationToken);
+        var today = GetServerToday();
+
+        if (datedTrips.Count == 0)
+        {
+            return new JournalResponseDto(Array.Empty<JournalTripDto>(), 0, 0, cover);
+        }
+
+        var allDatedTripIds = datedTrips.Select(t => t.TripId).ToList();
+        var tripHeaderMap = datedTrips.ToDictionary(
+            t => t.TripId,
+            t => new TripDateHeader(t.TripId, t.Title, t.StartDate, t.EndDate));
+
+        var allDays = await db.TripDays
+            .AsNoTracking()
+            .Where(d => allDatedTripIds.Contains(d.TripId))
+            .OrderBy(d => d.SortOrder)
+            .ThenBy(d => d.Id)
+            .Select(d => new JournalDayRow(d.Id, d.TripId, d.Kind, d.Date, d.Title, d.SortOrder))
+            .ToListAsync(cancellationToken);
+
+        var daysByTrip = allDays
+            .GroupBy(d => d.TripId)
+            .ToDictionary(g => g.Key, g => g.ToList());
+
+        var dayMetaByDayId = new Dictionary<Guid, ResolvedDayMeta>(allDays.Count);
+        foreach (var trip in datedTrips)
+        {
+            if (!daysByTrip.TryGetValue(trip.TripId, out var tripDays))
+            {
+                continue;
+            }
+
+            var ordinal = 0;
+            foreach (var day in tripDays)
+            {
+                int? dayNumber = null;
+                if (day.Kind == TripDayKind.Day)
+                {
+                    ordinal++;
+                    dayNumber = ordinal;
+                }
+
+                var resolvedDate = AtlasRules.ResolveDayDate(trip.StartDate, trip.EndDate, day.Kind, day.Date, dayNumber);
+                dayMetaByDayId[day.Id] = new ResolvedDayMeta(day, dayNumber, resolvedDate);
+            }
+        }
+
+        // Evaluate all dated country stops for accurate ScratchedCount / UnderFoilCount.
+        var allCountryStops = await (
+            from d in db.TripDays.AsNoTracking()
+            where allDatedTripIds.Contains(d.TripId)
+            join s in db.TripStops.AsNoTracking() on d.Id equals s.TripDayId
+            where s.CountryCode != null
+            select new { d.TripId, DayId = d.Id, CountryCode = s.CountryCode! }
+        ).ToListAsync(cancellationToken);
+
+        var atlasFacts = allCountryStops
+            .Select(r =>
+            {
+                var header = tripHeaderMap[r.TripId];
+                dayMetaByDayId.TryGetValue(r.DayId, out var meta);
+                return new AtlasTripStopFact(header.TripId, header.Title, header.StartDate, header.EndDate, r.CountryCode, meta?.ResolvedDate);
+            })
+            .ToList();
+
+        var eval = AtlasRules.Evaluate(atlasFacts, scratches, today);
+        var countryEvalByCode = eval.Countries.ToDictionary(c => c.Code, StringComparer.Ordinal);
+
+        var orderedTrips = datedTrips
+            .OrderBy(t => (t.StartDate ?? t.EndDate)!.Value)
+            .ThenBy(t => (t.EndDate ?? t.StartDate)!.Value)
+            .ThenBy(t => t.TripId)
+            .ToList();
+
+        if (orderedTrips.Count == 0)
+        {
+            return new JournalResponseDto(Array.Empty<JournalTripDto>(), eval.ScratchedCount, eval.UnderFoilCount, cover);
+        }
+
+        var qualifyingTripIds = orderedTrips.Select(t => t.TripId).ToList();
+
+        var stopRows = await (
+            from d in db.TripDays.AsNoTracking()
+            where qualifyingTripIds.Contains(d.TripId)
+            join s in db.TripStops.AsNoTracking() on d.Id equals s.TripDayId
+            join c in db.Categories.AsNoTracking() on s.CategoryId equals c.Id into catGroup
+            from cat in catGroup.DefaultIfEmpty()
+            select new JournalStopRow(
+                d.TripId,
                 d.SortOrder,
                 d.Id,
                 s.SortOrder,
                 s.Id,
                 s.Title,
+                cat != null ? cat.Name : null,
                 s.CountryCode,
                 s.Latitude,
-                s.Longitude)
+                s.Longitude,
+                s.StartTime,
+                s.EndTime)
         ).ToListAsync(cancellationToken);
 
-        var scratches = await LoadUserScratchesAsync(userId, cancellationToken);
-        var today = GetServerToday();
+        var stopsByTrip = stopRows
+            .GroupBy(s => s.TripId)
+            .ToDictionary(g => g.Key, g => g.ToList());
 
-        var facts = rows
-            .Where(r => !string.IsNullOrWhiteSpace(r.CountryCode))
-            .Select(r => new AtlasTripStopFact(r.TripId, r.TripTitle, r.StartDate, r.EndDate, r.CountryCode!))
-            .ToList();
-        var eval = AtlasRules.Evaluate(facts, scratches, today);
-        var countryEvalByCode = eval.Countries.ToDictionary(c => c.Code, StringComparer.Ordinal);
+        var legRows = await (
+            from d in db.TripDays.AsNoTracking()
+            where qualifyingTripIds.Contains(d.TripId)
+            join l in db.TravelLegs.AsNoTracking() on d.Id equals l.TripDayId
+            select new { d.TripId, l.Id, l.TripDayId }
+        ).ToListAsync(cancellationToken);
 
-        var overByTrip = new Dictionary<Guid, List<JournalStopRow>>();
-        foreach (var row in rows)
-        {
-            if (!AtlasRules.IsTripOver(row.StartDate, row.EndDate, today))
-            {
-                continue;
-            }
-
-            if (!overByTrip.TryGetValue(row.TripId, out var list))
-            {
-                list = [];
-                overByTrip[row.TripId] = list;
-            }
-
-            list.Add(row);
-        }
-
-        var orderedTripLists = overByTrip.Values
-            .Where(list => list.Any(s => !string.IsNullOrWhiteSpace(s.CountryCode)))
-            .OrderBy(list => (list[0].StartDate ?? list[0].EndDate)!.Value)
-            .ThenBy(list => (list[0].EndDate ?? list[0].StartDate)!.Value)
-            .ThenBy(list => list[0].TripId)
-            .ToList();
-
-        if (orderedTripLists.Count == 0)
-        {
-            return new JournalResponseDto(Array.Empty<JournalTripDto>(), eval.ScratchedCount, eval.UnderFoilCount);
-        }
-
-        var qualifyingTripIds = orderedTripLists.Select(list => list[0].TripId).ToList();
+        var legDayByTrip = legRows
+            .GroupBy(l => l.TripId)
+            .ToDictionary(g => g.Key, g => g.ToDictionary(l => l.Id, l => l.TripDayId));
 
         var notesByTrip = await db.JournalNotes
             .AsNoTracking()
@@ -300,7 +417,7 @@ public sealed class AtlasService(
         var imageRows = await db.Attachments
             .AsNoTracking()
             .Where(a => qualifyingTripIds.Contains(a.TripId) && a.Kind == AttachmentKind.Image)
-            .Select(a => new JournalImageRow(a.TripId, a.Id, a.Label, a.CreatedAt))
+            .Select(a => new JournalImageRow(a.TripId, a.Id, a.Label, a.OwnerType, a.OwnerId, a.CreatedAt))
             .ToListAsync(cancellationToken);
 
         var imagesByTrip = imageRows
@@ -311,25 +428,102 @@ public sealed class AtlasService(
                     .ThenByDescending(i => i.Id)
                     .ToList());
 
-        var trips = new List<JournalTripDto>(orderedTripLists.Count);
-        foreach (var tripRows in orderedTripLists)
+        var memberDisplayRows = await (
+            from m in db.TripMembers.AsNoTracking()
+            where qualifyingTripIds.Contains(m.TripId)
+            join u in db.Users.AsNoTracking() on m.UserId equals u.Id
+            select new { m.TripId, m.UserId, m.Role, u.DisplayName }
+        ).ToListAsync(cancellationToken);
+
+        var ownerDisplayNameByTrip = new Dictionary<Guid, string>();
+        var displayNamesByUserId = new Dictionary<Guid, string>();
+        foreach (var row in memberDisplayRows)
         {
-            var first = tripRows[0];
-            var orderedStops = tripRows
+            displayNamesByUserId[row.UserId] = row.DisplayName;
+            if (row.Role == TripRole.Owner && !ownerDisplayNameByTrip.ContainsKey(row.TripId))
+            {
+                ownerDisplayNameByTrip[row.TripId] = row.DisplayName;
+            }
+        }
+
+        var trips = new List<JournalTripDto>(orderedTrips.Count);
+        foreach (var trip in orderedTrips)
+        {
+            var isStarted = AtlasRules.IsTripStarted(trip.StartDate, trip.EndDate, today);
+            var isTripOver = AtlasRules.IsTripOver(trip.StartDate, trip.EndDate, today);
+            var isUpcoming = !isStarted;
+            var isActive = isStarted && !isTripOver;
+
+            var tripDayRows = daysByTrip.TryGetValue(trip.TripId, out var dList) ? dList : [];
+            var tripDayMetas = tripDayRows.Select(d => dayMetaByDayId[d.Id]).ToList();
+            var dayKindMetas = tripDayMetas.Where(m => m.Day.Kind == TripDayKind.Day).ToList();
+            Guid? firstDayId = dayKindMetas.FirstOrDefault()?.Day.Id;
+            Guid? lastDayId = dayKindMetas.LastOrDefault()?.Day.Id;
+
+            int? currentDayNumber = null;
+            if (isActive && dayKindMetas.Count > 0)
+            {
+                var exactToday = dayKindMetas.FirstOrDefault(m => m.ResolvedDate == today);
+                if (exactToday is not null)
+                {
+                    currentDayNumber = exactToday.DayNumber;
+                }
+                else
+                {
+                    var latestStarted = dayKindMetas
+                        .Where(m => m.ResolvedDate.HasValue && m.ResolvedDate.Value <= today)
+                        .LastOrDefault();
+                    currentDayNumber = latestStarted?.DayNumber;
+                }
+            }
+
+            var visibleDayMetas = tripDayMetas
+                .Where(m => isTripOver || isUpcoming || (m.ResolvedDate.HasValue && m.ResolvedDate.Value <= today))
+                .ToList();
+            var startedDayIds = visibleDayMetas.Select(m => m.Day.Id).ToHashSet();
+
+            var dayDtos = visibleDayMetas
+                .Select(m => new JournalDayDto(
+                    m.Day.Id,
+                    m.DayNumber,
+                    m.Day.Kind,
+                    m.ResolvedDate,
+                    m.Day.Title))
+                .ToList();
+
+            var tripStopRows = stopsByTrip.TryGetValue(trip.TripId, out var sList) ? sList : [];
+            var stopDayByStopId = tripStopRows.ToDictionary(s => s.StopId, s => s.DayId);
+            var legDayByLegId = legDayByTrip.TryGetValue(trip.TripId, out var lMap)
+                ? lMap
+                : new Dictionary<Guid, Guid>();
+
+            var orderedVisibleStops = tripStopRows
+                .Where(s => startedDayIds.Contains(s.DayId))
                 .OrderBy(s => s.DaySortOrder)
                 .ThenBy(s => s.DayId)
                 .ThenBy(s => s.StopSortOrder)
                 .ThenBy(s => s.StopId)
                 .ToList();
 
-            var stops = new List<JournalStopDto>(orderedStops.Count);
+            var stops = new List<JournalStopDto>(orderedVisibleStops.Count);
             var seenCountries = new HashSet<string>(StringComparer.Ordinal);
             var countries = new List<JournalCountryDto>();
 
-            foreach (var stop in orderedStops)
+            foreach (var stop in orderedVisibleStops)
             {
                 var normalizedCode = NormalizeOptionalCode(stop.CountryCode);
-                stops.Add(new JournalStopDto(stop.StopTitle, normalizedCode, stop.Latitude, stop.Longitude));
+                dayMetaByDayId.TryGetValue(stop.DayId, out var stopDayMeta);
+                stops.Add(new JournalStopDto(
+                    stop.StopId,
+                    stop.DayId,
+                    stopDayMeta?.DayNumber,
+                    stop.StopTitle,
+                    stop.CategoryName,
+                    normalizedCode,
+                    stop.Latitude,
+                    stop.Longitude,
+                    stop.StartTime,
+                    stop.EndTime));
 
                 if (normalizedCode is not null && seenCountries.Add(normalizedCode) &&
                     countryEvalByCode.TryGetValue(normalizedCode, out var evalCountry))
@@ -337,43 +531,121 @@ public sealed class AtlasService(
                     countries.Add(new JournalCountryDto(
                         normalizedCode,
                         evalCountry.State,
-                        evalCountry.FirstVisit?.TripId == first.TripId));
+                        evalCountry.FirstVisit?.TripId == trip.TripId));
                 }
             }
 
-            var note = notesByTrip.TryGetValue(first.TripId, out var noteText)
-                ? noteText
-                : string.Empty;
+            var rawTripImages = imagesByTrip.TryGetValue(trip.TripId, out var imgList) ? imgList : [];
+            var dayIdsWithStops = tripStopRows.Select(s => s.DayId).ToHashSet();
+            var rawDayIdsWithPhotos = new HashSet<Guid>();
+            var visibleImages = new List<JournalImageDto>(rawTripImages.Count);
+            var visibleImageIds = new List<Guid>(rawTripImages.Count);
 
-            IReadOnlyList<Guid> imageAttachmentIds;
-            IReadOnlyList<JournalImageDto> images;
-            if (imagesByTrip.TryGetValue(first.TripId, out var tripImages) && tripImages.Count > 0)
+            foreach (var img in rawTripImages)
             {
-                imageAttachmentIds = tripImages.Select(i => i.Id).ToList();
-                images = tripImages.Select(i => new JournalImageDto(i.Id, i.Label)).ToList();
-            }
-            else
-            {
-                imageAttachmentIds = Array.Empty<Guid>();
-                images = Array.Empty<JournalImageDto>();
+                Guid? rawDayId = img.OwnerType switch
+                {
+                    AttachmentOwnerType.Day => dayMetaByDayId.ContainsKey(img.OwnerId) ? img.OwnerId : null,
+                    AttachmentOwnerType.Stop => stopDayByStopId.TryGetValue(img.OwnerId, out var sid) ? sid : null,
+                    AttachmentOwnerType.Leg => legDayByLegId.TryGetValue(img.OwnerId, out var lid) ? lid : null,
+                    _ => null
+                };
+
+                if (rawDayId.HasValue)
+                {
+                    rawDayIdsWithPhotos.Add(rawDayId.Value);
+                }
+
+                if (isActive && rawDayId.HasValue && !startedDayIds.Contains(rawDayId.Value))
+                {
+                    continue;
+                }
+
+                Guid? effectiveDayId = rawDayId;
+                if (rawDayId.HasValue && dayMetaByDayId.TryGetValue(rawDayId.Value, out var imgDayMeta))
+                {
+                    if (imgDayMeta.Day.Kind == TripDayKind.Outbound && firstDayId.HasValue)
+                    {
+                        effectiveDayId = firstDayId.Value;
+                    }
+                    else if (imgDayMeta.Day.Kind == TripDayKind.Return && lastDayId.HasValue)
+                    {
+                        effectiveDayId = lastDayId.Value;
+                    }
+                }
+
+                visibleImageIds.Add(img.Id);
+                visibleImages.Add(new JournalImageDto(
+                    img.Id,
+                    img.Label,
+                    img.OwnerType,
+                    img.OwnerId,
+                    effectiveDayId,
+                    img.CreatedAt));
             }
 
-            var canUploadPhotos = first.Role is TripRole.Owner or TripRole.Editor;
+            notesByTrip.TryGetValue(trip.TripId, out var legacyNoteText);
+
+            var autoFillDays = tripDayMetas
+                .Select(m => new JournalAutoFillDayFact(
+                    m.Day.Id,
+                    m.Day.Kind,
+                    m.ResolvedDate,
+                    m.DayNumber,
+                    dayIdsWithStops.Contains(m.Day.Id),
+                    rawDayIdsWithPhotos.Contains(m.Day.Id)))
+                .ToList();
+
+            var autoFillContext = new JournalAutoFillContext(
+                trip.TripId,
+                trip.StartDate,
+                trip.EndDate,
+                today,
+                autoFillDays,
+                HasUnlockedCountry: countries.Any(c => c.State != AtlasCountryState.Planned),
+                HasAnyPhotos: visibleImages.Count > 0,
+                LegacyNoteText: legacyNoteText);
+
+            var (activeChapter, activeDoc) = await _journalService.EnsureAndGetActiveChapterAsync(
+                trip.TripId,
+                userId,
+                trip.Role,
+                trip.SharedJournalEnabled,
+                trip.UseSharedJournal,
+                autoFillContext,
+                displayNamesByUserId,
+                cancellationToken);
+
+            var note = activeChapter.Revision == 1 && !string.IsNullOrEmpty(legacyNoteText)
+                ? legacyNoteText
+                : JournalAutoFillRules.ExtractPrimaryNoteText(activeDoc);
+
+            var canUploadPhotos = trip.Role is TripRole.Owner or TripRole.Editor;
+            ownerDisplayNameByTrip.TryGetValue(trip.TripId, out var ownerDisplayName);
 
             trips.Add(new JournalTripDto(
-                first.TripId,
-                first.TripTitle,
-                first.StartDate,
-                first.EndDate,
+                trip.TripId,
+                trip.Title,
+                trip.StartDate,
+                trip.EndDate,
                 countries,
                 stops,
                 note,
-                imageAttachmentIds,
-                images,
-                canUploadPhotos));
+                visibleImageIds,
+                visibleImages,
+                canUploadPhotos,
+                IsActive: isActive,
+                CurrentDayNumber: currentDayNumber,
+                Days: dayDtos,
+                Role: trip.Role,
+                SharedJournalEnabled: trip.SharedJournalEnabled,
+                UseSharedJournal: trip.UseSharedJournal,
+                OwnerDisplayName: ownerDisplayName,
+                ActiveChapter: activeChapter,
+                IsUpcoming: isUpcoming));
         }
 
-        return new JournalResponseDto(trips, eval.ScratchedCount, eval.UnderFoilCount);
+        return new JournalResponseDto(trips, eval.ScratchedCount, eval.UnderFoilCount, cover);
     }
 
     public async Task SaveJournalNoteAsync(
@@ -405,6 +677,7 @@ public sealed class AtlasService(
             {
                 if (existing is null)
                 {
+                    await _journalService.SyncLegacyNoteToExistingChapterAsync(tripId, userId, normalized, cancellationToken);
                     return;
                 }
 
@@ -430,6 +703,7 @@ public sealed class AtlasService(
             try
             {
                 await db.SaveChangesAsync(cancellationToken);
+                await _journalService.SyncLegacyNoteToExistingChapterAsync(tripId, userId, normalized, cancellationToken);
                 return;
             }
             catch (DbUpdateException)
@@ -449,25 +723,54 @@ public sealed class AtlasService(
         }
     }
 
-    private sealed record JournalStopRow(
+    private sealed record TripDateHeader(
         Guid TripId,
-        string TripTitle,
+        string Title,
+        DateOnly? StartDate,
+        DateOnly? EndDate);
+
+    private sealed record JournalTripMemberRow(
+        Guid TripId,
+        string Title,
         DateOnly? StartDate,
         DateOnly? EndDate,
+        bool SharedJournalEnabled,
         TripRole Role,
+        bool? UseSharedJournal);
+
+    private sealed record JournalDayRow(
+        Guid Id,
+        Guid TripId,
+        TripDayKind Kind,
+        DateOnly? Date,
+        string Title,
+        int SortOrder);
+
+    private sealed record ResolvedDayMeta(
+        JournalDayRow Day,
+        int? DayNumber,
+        DateOnly? ResolvedDate);
+
+    private sealed record JournalStopRow(
+        Guid TripId,
         int DaySortOrder,
         Guid DayId,
         int StopSortOrder,
         Guid StopId,
         string StopTitle,
+        string? CategoryName,
         string? CountryCode,
         double? Latitude,
-        double? Longitude);
+        double? Longitude,
+        TimeOnly? StartTime,
+        TimeOnly? EndTime);
 
     private sealed record JournalImageRow(
         Guid TripId,
         Guid Id,
         string Label,
+        AttachmentOwnerType OwnerType,
+        Guid OwnerId,
         DateTimeOffset CreatedAt);
 
     private static string? NormalizeOptionalCode(string? rawCode) =>
@@ -475,9 +778,6 @@ public sealed class AtlasService(
 
     private sealed record AtlasStopRow(
         Guid TripId,
-        string TripTitle,
-        DateOnly? StartDate,
-        DateOnly? EndDate,
         int DaySortOrder,
         Guid DayId,
         int StopSortOrder,
@@ -486,14 +786,57 @@ public sealed class AtlasService(
         double? Longitude,
         string CountryCode);
 
-    private static IReadOnlyList<AtlasTripRouteDto> BuildOverTripRoutes(
+    private async Task<Dictionary<Guid, DateOnly?>> LoadResolvedDayDatesAsync(
+        IReadOnlyList<Guid> tripIds,
+        IReadOnlyDictionary<Guid, TripDateHeader> tripMap,
+        CancellationToken cancellationToken)
+    {
+        var days = await db.TripDays
+            .AsNoTracking()
+            .Where(d => tripIds.Contains(d.TripId))
+            .OrderBy(d => d.SortOrder)
+            .ThenBy(d => d.Id)
+            .Select(d => new { d.Id, d.TripId, d.Kind, d.Date })
+            .ToListAsync(cancellationToken);
+
+        var result = new Dictionary<Guid, DateOnly?>(days.Count);
+        foreach (var group in days.GroupBy(d => d.TripId))
+        {
+            var trip = tripMap[group.Key];
+            var ordinal = 0;
+            foreach (var day in group)
+            {
+                int? dayNumber = null;
+                if (day.Kind == TripDayKind.Day)
+                {
+                    ordinal++;
+                    dayNumber = ordinal;
+                }
+
+                result[day.Id] = AtlasRules.ResolveDayDate(trip.StartDate, trip.EndDate, day.Kind, day.Date, dayNumber);
+            }
+        }
+
+        return result;
+    }
+
+    private static IReadOnlyList<AtlasTripRouteDto> BuildUnlockedTripRoutes(
         IReadOnlyList<AtlasStopRow> rows,
+        IReadOnlyDictionary<Guid, TripDateHeader> tripMap,
+        IReadOnlyDictionary<Guid, DateOnly?> dayDateMap,
         DateOnly today)
     {
         var byTrip = new Dictionary<Guid, List<AtlasStopRow>>();
         foreach (var row in rows)
         {
-            if (!AtlasRules.IsTripOver(row.StartDate, row.EndDate, today))
+            var trip = tripMap[row.TripId];
+            if (!AtlasRules.IsTripStarted(trip.StartDate, trip.EndDate, today))
+            {
+                continue;
+            }
+
+            dayDateMap.TryGetValue(row.DayId, out var stopDate);
+            if (!AtlasRules.IsStopUnlocked(trip.StartDate, trip.EndDate, stopDate, today))
             {
                 continue;
             }
@@ -524,8 +867,16 @@ public sealed class AtlasService(
         }
 
         var orderedTrips = byTrip.Values
-            .OrderBy(list => (list[0].StartDate ?? list[0].EndDate)!.Value)
-            .ThenBy(list => (list[0].EndDate ?? list[0].StartDate)!.Value)
+            .OrderBy(list =>
+            {
+                var t = tripMap[list[0].TripId];
+                return (t.StartDate ?? t.EndDate)!.Value;
+            })
+            .ThenBy(list =>
+            {
+                var t = tripMap[list[0].TripId];
+                return (t.EndDate ?? t.StartDate)!.Value;
+            })
             .ThenBy(list => list[0].TripId);
 
         var routes = new List<AtlasTripRouteDto>(byTrip.Count);
@@ -562,7 +913,7 @@ public sealed class AtlasService(
 
     private async Task<bool> IsCountryEarnedAsync(Guid userId, string code, CancellationToken cancellationToken)
     {
-        var tripDates = await (
+        var matchingStops = await (
             from m in db.TripMembers.AsNoTracking()
             where m.UserId == userId
             join t in db.Trips.AsNoTracking() on m.TripId equals t.Id
@@ -570,11 +921,27 @@ public sealed class AtlasService(
             join d in db.TripDays.AsNoTracking() on t.Id equals d.TripId
             join s in db.TripStops.AsNoTracking() on d.Id equals s.TripDayId
             where s.CountryCode == code
-            select new { t.StartDate, t.EndDate }
+            select new { t.Id, t.Title, t.StartDate, t.EndDate, DayId = d.Id }
         ).Distinct().ToListAsync(cancellationToken);
 
+        if (matchingStops.Count == 0)
+        {
+            return false;
+        }
+
+        var tripMap = matchingStops
+            .GroupBy(x => x.Id)
+            .ToDictionary(
+                g => g.Key,
+                g => new TripDateHeader(g.Key, g.First().Title, g.First().StartDate, g.First().EndDate));
+        var dayDateMap = await LoadResolvedDayDatesAsync(tripMap.Keys.ToList(), tripMap, cancellationToken);
+
         var today = GetServerToday();
-        return tripDates.Any(t => AtlasRules.IsTripOver(t.StartDate, t.EndDate, today));
+        return matchingStops.Any(x =>
+        {
+            dayDateMap.TryGetValue(x.DayId, out var stopDate);
+            return AtlasRules.IsStopUnlocked(x.StartDate, x.EndDate, stopDate, today);
+        });
     }
 
     private DateOnly GetServerToday() =>

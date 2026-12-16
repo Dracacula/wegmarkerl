@@ -7,7 +7,8 @@ public sealed record AtlasTripStopFact(
     string TripTitle,
     DateOnly? StartDate,
     DateOnly? EndDate,
-    string CountryCode);
+    string CountryCode,
+    DateOnly? StopDate = null);
 
 public sealed record AtlasScratchFact(
     string CountryCode,
@@ -35,20 +36,79 @@ public sealed record AtlasEvaluation(
 
 /// <summary>
 /// Pure domain rules for classifying a traveller's countries into Scratched, UnderFoil, and Planned
-/// from dated trip stops and personal scratch rows.
+/// from dated trip stops and personal scratch rows, using Advent-calendar per-country unlock dates.
 /// </summary>
 public static class AtlasRules
 {
+    public static DateOnly? EffectiveStart(DateOnly? startDate, DateOnly? endDate) =>
+        startDate ?? endDate;
+
+    public static DateOnly? UnlockDate(DateOnly? startDate, DateOnly? endDate, DateOnly? stopDate = null) =>
+        stopDate ?? startDate ?? endDate;
+
+    public static bool IsStopUnlocked(DateOnly? startDate, DateOnly? endDate, DateOnly? stopDate, DateOnly today)
+    {
+        if (startDate is null && endDate is null)
+        {
+            return false;
+        }
+
+        var unlockDate = UnlockDate(startDate, endDate, stopDate);
+        return unlockDate.HasValue && today >= unlockDate.Value;
+    }
+
+    public static bool IsTripStarted(DateOnly? startDate, DateOnly? endDate, DateOnly today)
+    {
+        var effectiveStart = EffectiveStart(startDate, endDate);
+        return effectiveStart.HasValue && today >= effectiveStart.Value;
+    }
+
     public static bool IsTripOver(DateOnly? startDate, DateOnly? endDate, DateOnly today)
     {
         var effectiveEnd = endDate ?? startDate;
         return effectiveEnd.HasValue && today > effectiveEnd.Value;
     }
 
-    public static DateOnly? AvailableOn(DateOnly? startDate, DateOnly? endDate)
+    public static DateOnly? AvailableOn(DateOnly? startDate, DateOnly? endDate, DateOnly? stopDate = null)
     {
-        var effectiveEnd = endDate ?? startDate;
-        return effectiveEnd?.AddDays(1);
+        if (startDate is null && endDate is null)
+        {
+            return null;
+        }
+
+        return UnlockDate(startDate, endDate, stopDate);
+    }
+
+    /// <summary>
+    /// Resolves the calendar date of a trip day from its explicit date or from trip bounds and day kind.
+    /// </summary>
+    public static DateOnly? ResolveDayDate(
+        DateOnly? tripStart,
+        DateOnly? tripEnd,
+        TripDayKind dayKind,
+        DateOnly? explicitDayDate,
+        int? dayOrdinal)
+    {
+        if (explicitDayDate.HasValue)
+        {
+            return explicitDayDate.Value;
+        }
+
+        if (tripStart is null && tripEnd is null)
+        {
+            return null;
+        }
+
+        return dayKind switch
+        {
+            TripDayKind.Outbound => tripStart ?? tripEnd,
+            TripDayKind.Return => tripEnd ?? tripStart,
+            TripDayKind.Day or TripDayKind.Transit =>
+                tripStart.HasValue && dayOrdinal is > 0
+                    ? tripStart.Value.AddDays(dayOrdinal.Value - 1)
+                    : tripStart ?? tripEnd,
+            _ => tripStart ?? tripEnd
+        };
     }
 
     public static AtlasEvaluation Evaluate(
@@ -105,21 +165,21 @@ public static class AtlasRules
         foreach (var code in sortedCodes)
         {
             var countryStops = stopsByCountry[code];
-            AtlasTripStopFact? earliestOver = null;
+            AtlasTripStopFact? earliestUnlocked = null;
             DateOnly? earliestAvailableOn = null;
 
             foreach (var stop in countryStops)
             {
-                if (IsTripOver(stop.StartDate, stop.EndDate, today))
+                if (IsStopUnlocked(stop.StartDate, stop.EndDate, stop.StopDate, today))
                 {
-                    if (earliestOver is null || CompareFirstVisit(stop, earliestOver) < 0)
+                    if (earliestUnlocked is null || CompareFirstVisit(stop, earliestUnlocked) < 0)
                     {
-                        earliestOver = stop;
+                        earliestUnlocked = stop;
                     }
                 }
                 else
                 {
-                    var availableOn = AvailableOn(stop.StartDate, stop.EndDate);
+                    var availableOn = AvailableOn(stop.StartDate, stop.EndDate, stop.StopDate);
                     if (availableOn.HasValue && (!earliestAvailableOn.HasValue || availableOn.Value < earliestAvailableOn.Value))
                     {
                         earliestAvailableOn = availableOn.Value;
@@ -127,13 +187,13 @@ public static class AtlasRules
                 }
             }
 
-            if (earliestOver is not null)
+            if (earliestUnlocked is not null)
             {
                 var firstVisit = new AtlasFirstVisit(
-                    earliestOver.TripId,
-                    earliestOver.TripTitle,
-                    earliestOver.StartDate,
-                    earliestOver.EndDate);
+                    earliestUnlocked.TripId,
+                    earliestUnlocked.TripTitle,
+                    earliestUnlocked.StartDate,
+                    earliestUnlocked.EndDate);
 
                 normalizedScratches.TryGetValue(code, out var scratch);
 
@@ -186,9 +246,17 @@ public static class AtlasRules
 
     private static int CompareFirstVisit(AtlasTripStopFact left, AtlasTripStopFact right)
     {
+        var leftUnlock = UnlockDate(left.StartDate, left.EndDate, left.StopDate)!.Value;
+        var rightUnlock = UnlockDate(right.StartDate, right.EndDate, right.StopDate)!.Value;
+        var cmp = leftUnlock.CompareTo(rightUnlock);
+        if (cmp != 0)
+        {
+            return cmp;
+        }
+
         var leftStart = (left.StartDate ?? left.EndDate)!.Value;
         var rightStart = (right.StartDate ?? right.EndDate)!.Value;
-        var cmp = leftStart.CompareTo(rightStart);
+        cmp = leftStart.CompareTo(rightStart);
         if (cmp != 0)
         {
             return cmp;

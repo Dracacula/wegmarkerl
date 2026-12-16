@@ -38,15 +38,46 @@ public sealed record JournalCountryDto(
     AtlasCountryState State,
     bool IsFirstVisit);
 
+public sealed record JournalDayDto(
+    Guid DayId,
+    int? DayNumber,
+    TripDayKind Kind,
+    DateOnly? Date,
+    string Title);
+
 public sealed record JournalStopDto(
+    Guid StopId,
+    Guid DayId,
+    int? DayNumber,
     string Title,
+    string? CategoryName,
     string? CountryCode,
     double? Latitude,
-    double? Longitude);
+    double? Longitude,
+    TimeOnly? StartTime,
+    TimeOnly? EndTime);
 
 public sealed record JournalImageDto(
     Guid Id,
-    string Label);
+    string Label,
+    AttachmentOwnerType OwnerType,
+    Guid OwnerId,
+    Guid? DayId,
+    DateTimeOffset CreatedAt);
+
+public sealed record JournalChapterDto(
+    Guid Id,
+    Guid TripId,
+    bool IsShared,
+    Guid? OwnerUserId,
+    int SchemaVersion,
+    string DocumentJson,
+    int Revision,
+    bool CanEdit,
+    Guid? UpdatedByUserId,
+    string? UpdatedByDisplayName,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt);
 
 public sealed record JournalTripDto(
     Guid TripId,
@@ -58,11 +89,61 @@ public sealed record JournalTripDto(
     string Note,
     IReadOnlyList<Guid> ImageAttachmentIds,
     IReadOnlyList<JournalImageDto> Images,
-    bool CanUploadPhotos);
+    bool CanUploadPhotos,
+    bool IsActive = false,
+    int? CurrentDayNumber = null,
+    IReadOnlyList<JournalDayDto>? Days = null,
+    TripRole Role = TripRole.Viewer,
+    bool SharedJournalEnabled = false,
+    bool? UseSharedJournal = null,
+    string? OwnerDisplayName = null,
+    JournalChapterDto? ActiveChapter = null,
+    bool IsUpcoming = false);
+
+public sealed record JournalBookCoverDto(
+    string CoverColor,
+    string Emblem,
+    string Title,
+    string Subtitle,
+    Guid? CoverPhotoAttachmentId,
+    bool GoldFoil,
+    bool Embossed,
+    DateTimeOffset? UpdatedAt = null);
+
+public sealed record SaveJournalCoverRequest(
+    string CoverColor,
+    string Emblem,
+    string? Title,
+    string? Subtitle,
+    Guid? CoverPhotoAttachmentId,
+    bool GoldFoil,
+    bool Embossed);
 
 public sealed record JournalResponseDto(
     IReadOnlyList<JournalTripDto> Trips,
     int ScratchedCount,
-    int UnderFoilCount);
+    int UnderFoilCount,
+    JournalBookCoverDto? Cover = null);
 
 public sealed record SaveJournalNoteRequest(string? Text);
+
+public sealed record SaveJournalChapterRequest(
+    Guid ChapterId,
+    int ExpectedRevision,
+    string DocumentJson);
+
+public sealed record UpdateJournalSettingsRequest(
+    bool SharedJournalEnabled);
+
+public sealed record UpdateJournalMembershipRequest(
+    bool UseSharedJournal);
+
+public sealed record JournalChapterStateDto(
+    Guid TripId,
+    bool SharedJournalEnabled,
+    bool? UseSharedJournal,
+    JournalChapterDto ActiveChapter);
+
+public sealed record JournalConflictResponseDto(
+    string Message,
+    JournalChapterDto LatestChapter);

@@ -5,7 +5,7 @@ export type DayKind = 'Outbound' | 'Day' | 'Transit' | 'Return';
 export type TravelMode = 'Walk' | 'Bike' | 'Car' | 'Transit' | 'Train' | 'Flight' | 'Custom';
 export type AttachmentOwnerType = 'Trip' | 'Day' | 'Stop' | 'Leg';
 export type AttachmentKind = 'Image' | 'TicketPdf' | 'TicketImage' | 'Link';
-export type ShareScopeType = 'FullTrip' | 'Days' | 'Stops';
+export type ShareScopeType = 'FullTrip' | 'Days' | 'Stops' | 'Journal';
 export type RoutingProvider = 'none' | 'osrm' | 'openrouteservice' | 'valhalla' | 'google';
 export type TransitRoutingProvider = 'none' | 'motis';
 export type GeocodingProvider = 'photon' | 'nominatim' | 'google';
@@ -298,6 +298,21 @@ export interface TripDetailDto {
   members: MemberDto[];
 }
 
+export interface SharedJournalDto {
+  tripId: string;
+  title: string;
+  startDate: string | null;
+  endDate: string | null;
+  isActive: boolean;
+  currentDayNumber: number | null;
+  days: JournalDayDto[];
+  countries: JournalCountryDto[];
+  stops: JournalStopDto[];
+  images: JournalImageDto[];
+  schemaVersion: number;
+  documentJson: string;
+}
+
 export interface SharedTripDto {
   tripId: string;
   title: string;
@@ -313,10 +328,12 @@ export interface SharedTripDto {
   scopeType: ShareScopeType;
   includePrivateNotes: boolean;
   includeTickets: boolean;
+  journal?: SharedJournalDto | null;
 }
 
 export interface ShareLinkDto {
   id: string;
+  tripId?: string;
   token: string;
   label: string;
   scopeType: ShareScopeType;
@@ -325,8 +342,24 @@ export interface ShareLinkDto {
   includePrivateNotes: boolean;
   includeTickets: boolean;
   expiresAt: string | null;
+  revokedAt?: string | null;
   createdAt: string;
   shareUrl?: string;
+  includeJournal?: boolean;
+  journalChapterId?: string | null;
+  createdByUserId?: string | null;
+  createdByDisplayName?: string | null;
+}
+
+export interface CreateShareLinkRequest {
+  label: string;
+  scopeType: ShareScopeType;
+  scopedDayIds?: string[];
+  scopedStopIds?: string[];
+  includePrivateNotes?: boolean;
+  includeTickets?: boolean;
+  expiresAt?: string | null;
+  includeJournal?: boolean;
 }
 
 export interface InviteDto {
@@ -647,16 +680,49 @@ export interface JournalCountryDto {
   isFirstVisit: boolean;
 }
 
-export interface JournalStopDto {
+export interface JournalDayDto {
+  dayId: string;
+  dayNumber: number | null;
+  kind: DayKind;
+  date: string | null;
   title: string;
+}
+
+export interface JournalStopDto {
+  stopId?: string;
+  dayId?: string;
+  dayNumber?: number | null;
+  title: string;
+  categoryName?: string | null;
   countryCode: string | null;
   latitude: number | null;
   longitude: number | null;
+  startTime?: string | null;
+  endTime?: string | null;
 }
 
 export interface JournalImageDto {
   id: string;
   label: string;
+  ownerType?: AttachmentOwnerType;
+  ownerId?: string;
+  dayId?: string | null;
+  createdAt?: string;
+}
+
+export interface JournalChapterDto {
+  id: string;
+  tripId: string;
+  isShared: boolean;
+  ownerUserId: string | null;
+  schemaVersion: number;
+  documentJson: string;
+  revision: number;
+  canEdit: boolean;
+  updatedByUserId: string | null;
+  updatedByDisplayName: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface JournalTripDto {
@@ -670,14 +736,79 @@ export interface JournalTripDto {
   imageAttachmentIds: string[];
   images: JournalImageDto[];
   canUploadPhotos: boolean;
+  isActive?: boolean;
+  currentDayNumber?: number | null;
+  days?: JournalDayDto[] | null;
+  role?: TripRole;
+  sharedJournalEnabled?: boolean;
+  useSharedJournal?: boolean | null;
+  ownerDisplayName?: string | null;
+  activeChapter?: JournalChapterDto | null;
+  isUpcoming?: boolean;
+}
+
+export type JournalCoverColor = 'forest' | 'burgundy' | 'navy' | 'linen';
+export type JournalCoverEmblem =
+  | 'compass'
+  | 'globe'
+  | 'anchor'
+  | 'mountains'
+  | 'sailboat';
+
+export interface JournalBookCoverDto {
+  coverColor: JournalCoverColor;
+  emblem: JournalCoverEmblem;
+  title: string;
+  subtitle: string;
+  coverPhotoAttachmentId: string | null;
+  goldFoil: boolean;
+  embossed: boolean;
+  updatedAt?: string | null;
+}
+
+export interface SaveJournalCoverRequest {
+  coverColor: JournalCoverColor;
+  emblem: JournalCoverEmblem;
+  title: string;
+  subtitle: string;
+  coverPhotoAttachmentId: string | null;
+  goldFoil: boolean;
+  embossed: boolean;
 }
 
 export interface JournalResponseDto {
   trips: JournalTripDto[];
   scratchedCount: number;
   underFoilCount: number;
+  cover?: JournalBookCoverDto | null;
 }
 
 export interface SaveJournalNoteRequest {
   text: string;
+}
+
+export interface SaveJournalChapterRequest {
+  chapterId: string;
+  expectedRevision: number;
+  documentJson: string;
+}
+
+export interface UpdateJournalSettingsRequest {
+  sharedJournalEnabled: boolean;
+}
+
+export interface UpdateJournalMembershipRequest {
+  useSharedJournal: boolean;
+}
+
+export interface JournalChapterStateDto {
+  tripId: string;
+  sharedJournalEnabled: boolean;
+  useSharedJournal: boolean | null;
+  activeChapter: JournalChapterDto;
+}
+
+export interface JournalConflictResponseDto {
+  message: string;
+  latestChapter: JournalChapterDto;
 }

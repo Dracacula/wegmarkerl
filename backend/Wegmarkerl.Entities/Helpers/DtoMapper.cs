@@ -110,7 +110,7 @@ public static class DtoMapper
         m.User?.DisplayName ?? string.Empty,
         m.Role);
 
-    public static ShareLinkDto ToDto(ShareLink s, string? baseOrigin = null) => new(
+    public static ShareLinkDto ToDto(ShareLink s, string? baseOrigin = null, string? createdByDisplayName = null) => new(
         s.Id,
         s.TripId,
         s.Token,
@@ -123,7 +123,11 @@ public static class DtoMapper
         s.ExpiresAt,
         s.RevokedAt,
         s.CreatedAt,
-        string.IsNullOrWhiteSpace(baseOrigin) ? $"/s/{s.Token}" : $"{baseOrigin.TrimEnd('/')}/s/{s.Token}");
+        string.IsNullOrWhiteSpace(baseOrigin) ? $"/s/{s.Token}" : $"{baseOrigin.TrimEnd('/')}/s/{s.Token}",
+        s.IncludeJournal,
+        s.JournalChapterId,
+        s.CreatedByUserId,
+        createdByDisplayName);
 
     public static AdminSettingsDto ToAdminDto(RuntimeSettings s) => new(
         s.AllowLocalRegistration,

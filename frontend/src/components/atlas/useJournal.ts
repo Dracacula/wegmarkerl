@@ -1,15 +1,52 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useToast } from '@/components/ui';
-import { api } from '@/lib/api';
-import type { JournalResponseDto, JournalTripDto } from '@/lib/types';
-import { MAX_JOURNAL_NOTE_LENGTH } from './journalPagination';
+import { ApiError, api } from '@/lib/api';
+import type {
+  AttachmentDto,
+  JournalBookCoverDto,
+  JournalChapterDto,
+  JournalChapterStateDto,
+  JournalResponseDto,
+  JournalTripDto,
+  SaveJournalCoverRequest,
+} from '@/lib/types';
+import {
+  canRedo,
+  canUndo,
+  createHistory,
+  pushHistory,
+  redoHistory,
+  undoHistory,
+  type HistoryState,
+} from './canvasTransform';
+import {
+  createDefaultElement,
+  MAX_ELEMENTS_PER_PAGE,
+  parseJournalDocument,
+  serializeJournalDocument,
+  type JournalDocumentV1,
+  type JournalElement,
+  type NoteVariant,
+  type StickyColor,
+} from './journalDocument';
+import { buildFallbackChapterDocument } from './journalPagination';
 
-export type JournalSaveStatus = 'idle' | 'saving' | 'saved' | 'error';
+export type JournalSaveStatus = 'idle' | 'saving' | 'saved' | 'error' | 'conflict';
+
+export interface JournalConflictState {
+  latestChapter: JournalChapterDto;
+  message: string;
+}
+
+export interface PhotoUploadOwner {
+  ownerType: 'Trip' | 'Day';
+  ownerId: string;
+}
 
 export const JOURNAL_QUERY_KEY = ['atlas', 'journal'] as const;
-const NOTE_DEBOUNCE_MS = 700;
+const CHAPTER_DEBOUNCE_MS = 800;
 const SAVED_BADGE_MS = 2200;
 const EMPTY_TRIPS: readonly JournalTripDto[] = [];
 const IMAGE_EXT_RE = /\.(png|jpe?g|webp|gif|avif|heic|heif|bmp)$/i;
@@ -26,21 +63,87 @@ function stripFileExtension(fileName: string): string {
   return trimmed.slice(0, dotIdx).trim();
 }
 
+function resolveBaseDocument(trip: JournalTripDto): JournalDocumentV1 {
+  const raw = trip.activeChapter?.documentJson;
+  if (raw && raw.trim().length > 0) {
+    const parsed = parseJournalDocument(raw);
+    if (parsed.pages.length > 0) return parsed;
+  }
+  return buildFallbackChapterDocument(trip);
+}
+
+export interface UpdateDocumentOptions {
+  recordHistory?: boolean;
+  immediate?: boolean;
+}
+
+export const DEFAULT_JOURNAL_COVER: JournalBookCoverDto = {
+  coverColor: 'forest',
+  emblem: 'compass',
+  title: '',
+  subtitle: '',
+  coverPhotoAttachmentId: null,
+  goldFoil: true,
+  embossed: false,
+  updatedAt: null,
+};
+
 export interface UseJournalResult {
   journal: JournalResponseDto | undefined;
   trips: readonly JournalTripDto[];
+  cover: JournalBookCoverDto;
+  isSavingCover: boolean;
+  saveCover: (next: SaveJournalCoverRequest) => Promise<void>;
   scratchedCount: number;
   underFoilCount: number;
-  draftNotes: ReadonlyMap<string, string>;
+  documentOverrides: ReadonlyMap<string, JournalDocumentV1>;
   saveStatusByTrip: ReadonlyMap<string, JournalSaveStatus>;
+  conflictByTrip: ReadonlyMap<string, JournalConflictState>;
   uploadingTripId: string | null;
   isLoading: boolean;
   isError: boolean;
   retry: () => void;
-  setNoteDraft: (tripId: string, text: string) => void;
-  flushNote: (tripId: string) => void;
-  flushAllNotes: () => void;
-  uploadPhotos: (tripId: string, files: File[]) => Promise<void>;
+  getDocument: (trip: JournalTripDto) => JournalDocumentV1;
+  updateDocument: (
+    tripId: string,
+    updater: (doc: JournalDocumentV1) => JournalDocumentV1,
+    options?: UpdateDocumentOptions
+  ) => void;
+  commitHistorySnapshot: (tripId: string, beforeDoc: JournalDocumentV1) => void;
+  undo: (tripId: string) => void;
+  redo: (tripId: string) => void;
+  canUndoTrip: (tripId: string) => boolean;
+  canRedoTrip: (tripId: string) => boolean;
+  flushChapter: (tripId: string) => void;
+  flushAllChapters: () => void;
+  resolveConflictLoadLatest: (tripId: string) => void;
+  resolveConflictOverwrite: (tripId: string) => void;
+  updateSettings: (tripId: string, sharedJournalEnabled: boolean) => Promise<void>;
+  updateMembership: (tripId: string, useSharedJournal: boolean) => Promise<void>;
+  uploadPhoto: (
+    tripId: string,
+    file: File,
+    owner?: PhotoUploadOwner
+  ) => Promise<AttachmentDto | null>;
+  uploadPhotos: (
+    tripId: string,
+    files: File[],
+    owner?: PhotoUploadOwner
+  ) => Promise<AttachmentDto[]>;
+  addQuickNote: (
+    tripId: string,
+    pageId: string | null,
+    text: string,
+    title?: string,
+    options?: { x?: number; y?: number; variant?: NoteVariant; stickyColor?: StickyColor }
+  ) => JournalElement | null;
+  addQuickPhoto: (
+    tripId: string,
+    pageId: string | null,
+    attachmentId: string,
+    caption?: string,
+    options?: { x?: number; y?: number }
+  ) => JournalElement | null;
 }
 
 export function useJournal(): UseJournalResult {
@@ -54,19 +157,42 @@ export function useJournal(): UseJournalResult {
     staleTime: 0,
   });
 
-  const [draftNotes, setDraftNotes] = useState<Map<string, string>>(() => new Map());
-  const [saveStatusByTrip, setSaveStatusByTrip] = useState<Map<string, JournalSaveStatus>>(
-    () => new Map()
-  );
-  const [uploadingTripId, setUploadingTripId] = useState<string | null>(null);
+  const trips = journalQuery.data?.trips ?? EMPTY_TRIPS;
+  const tripsRef = useRef<readonly JournalTripDto[]>(trips);
+  tripsRef.current = trips;
 
-  const draftNotesRef = useRef<Map<string, string>>(draftNotes);
+  const [historyByTrip, setHistoryByTrip] = useState<
+    Map<string, HistoryState<JournalDocumentV1>>
+  >(() => new Map());
+  const [saveStatusByTrip, setSaveStatusByTrip] = useState<
+    Map<string, JournalSaveStatus>
+  >(() => new Map());
+  const [conflictByTrip, setConflictByTrip] = useState<
+    Map<string, JournalConflictState>
+  >(() => new Map());
+  const [uploadingTripId, setUploadingTripId] = useState<string | null>(null);
+  const [coverOverride, setCoverOverride] = useState<JournalBookCoverDto | null>(null);
+  const [isSavingCover, setIsSavingCover] = useState(false);
+  const coverSaveTimerRef = useRef<number | null>(null);
+
+  const historyByTripRef = useRef(historyByTrip);
+  historyByTripRef.current = historyByTrip;
+
   const dirtyTripsRef = useRef<Set<string>>(new Set());
   const inFlightTripIdsRef = useRef<Set<string>>(new Set());
-  const noteVersionRef = useRef<Map<string, number>>(new Map());
+  const localVersionRef = useRef<Map<string, number>>(new Map());
+  const revisionOverrideRef = useRef<Map<string, number>>(new Map());
   const debounceTimersRef = useRef<Map<string, number>>(new Map());
   const savedBadgeTimersRef = useRef<Map<string, number>>(new Map());
   const unmountedRef = useRef(false);
+
+  const documentOverrides = useMemo(() => {
+    const map = new Map<string, JournalDocumentV1>();
+    for (const [tripId, hist] of historyByTrip) {
+      map.set(tripId, hist.present);
+    }
+    return map;
+  }, [historyByTrip]);
 
   const clearDebounceTimer = useCallback((tripId: string) => {
     const timer = debounceTimersRef.current.get(tripId);
@@ -98,19 +224,31 @@ export function useJournal(): UseJournalResult {
     });
   }, []);
 
-  const persistNote = useCallback(
+  const getDocument = useCallback((trip: JournalTripDto): JournalDocumentV1 => {
+    const hist = historyByTripRef.current.get(trip.tripId);
+    if (hist) return hist.present;
+    return resolveBaseDocument(trip);
+  }, []);
+
+  const persistChapter = useCallback(
     (tripId: string) => {
       clearDebounceTimer(tripId);
       if (!dirtyTripsRef.current.has(tripId)) return;
       if (inFlightTripIdsRef.current.has(tripId)) return;
 
-      const text = draftNotesRef.current.get(tripId);
-      if (text === undefined) {
+      const trip = tripsRef.current.find((tr) => tr.tripId === tripId);
+      const chapter = trip?.activeChapter;
+      const hist = historyByTripRef.current.get(tripId);
+      if (!trip || !chapter || !chapter.canEdit || !hist) {
         dirtyTripsRef.current.delete(tripId);
         return;
       }
 
-      const version = noteVersionRef.current.get(tripId) ?? 0;
+      const version = localVersionRef.current.get(tripId) ?? 0;
+      const expectedRevision =
+        revisionOverrideRef.current.get(tripId) ?? chapter.revision;
+      const documentJson = serializeJournalDocument(hist.present);
+
       dirtyTripsRef.current.delete(tripId);
       inFlightTripIdsRef.current.add(tripId);
       clearSavedBadgeTimer(tripId);
@@ -119,32 +257,40 @@ export function useJournal(): UseJournalResult {
       void (async () => {
         try {
           await queryClient.cancelQueries({ queryKey: JOURNAL_QUERY_KEY });
-          await api.atlas.saveJournalNote(tripId, text);
+          const updated = await api.atlas.saveJournalChapter(tripId, {
+            chapterId: chapter.id,
+            expectedRevision,
+            documentJson,
+          });
 
-          if (noteVersionRef.current.get(tripId) !== version) {
+          revisionOverrideRef.current.set(tripId, updated.revision);
+
+          queryClient.setQueryData<JournalResponseDto>(
+            JOURNAL_QUERY_KEY,
+            (current) => {
+              if (!current) return current;
+              let changed = false;
+              const nextTrips = current.trips.map((tr) => {
+                if (tr.tripId !== tripId) return tr;
+                changed = true;
+                return { ...tr, activeChapter: updated };
+              });
+              return changed ? { ...current, trips: nextTrips } : current;
+            }
+          );
+
+          if (localVersionRef.current.get(tripId) !== version) {
             return;
           }
 
-          await queryClient.cancelQueries({ queryKey: JOURNAL_QUERY_KEY });
-          queryClient.setQueryData<JournalResponseDto>(JOURNAL_QUERY_KEY, (current) => {
-            if (!current) return current;
-            let changed = false;
-            const nextTrips = current.trips.map((trip) => {
-              if (trip.tripId !== tripId || trip.note === text) return trip;
-              changed = true;
-              return { ...trip, note: text };
-            });
-            return changed ? { ...current, trips: nextTrips } : current;
-          });
-
           if (unmountedRef.current) return;
 
-          if (draftNotesRef.current.has(tripId)) {
-            const nextDrafts = new Map(draftNotesRef.current);
-            nextDrafts.delete(tripId);
-            draftNotesRef.current = nextDrafts;
-            setDraftNotes(nextDrafts);
-          }
+          setConflictByTrip((prev) => {
+            if (!prev.has(tripId)) return prev;
+            const next = new Map(prev);
+            next.delete(tripId);
+            return next;
+          });
 
           setTripStatus(tripId, 'saved');
           const badgeTimer = window.setTimeout(() => {
@@ -152,13 +298,30 @@ export function useJournal(): UseJournalResult {
             setTripStatus(tripId, 'idle');
           }, SAVED_BADGE_MS);
           savedBadgeTimersRef.current.set(tripId, badgeTimer);
-        } catch {
-          if (noteVersionRef.current.get(tripId) === version) {
+        } catch (err) {
+          if (
+            err instanceof ApiError &&
+            err.status === 409 &&
+            err.latestChapter
+          ) {
+            if (!unmountedRef.current) {
+              setConflictByTrip((prev) => {
+                const next = new Map(prev);
+                next.set(tripId, {
+                  latestChapter: err.latestChapter!,
+                  message: err.message,
+                });
+                return next;
+              });
+              setTripStatus(tripId, 'conflict');
+            }
+            // Do not mark dirty again until user picks Load latest or Overwrite.
+          } else if (localVersionRef.current.get(tripId) === version) {
             dirtyTripsRef.current.add(tripId);
             setTripStatus(tripId, 'error');
             if (!unmountedRef.current) {
               pushToast({
-                title: t('atlas.journal.saveNoteError'),
+                title: t('atlas.journal.saveChapterError'),
                 tone: 'danger',
               });
             }
@@ -166,70 +329,562 @@ export function useJournal(): UseJournalResult {
         } finally {
           inFlightTripIdsRef.current.delete(tripId);
           if (
-            noteVersionRef.current.get(tripId) !== version &&
+            localVersionRef.current.get(tripId) !== version &&
             dirtyTripsRef.current.has(tripId) &&
             !debounceTimersRef.current.has(tripId)
           ) {
-            persistNoteRef.current(tripId);
+            persistChapterRef.current(tripId);
           }
         }
       })();
     },
-    [clearDebounceTimer, clearSavedBadgeTimer, pushToast, queryClient, setTripStatus, t]
+    [
+      clearDebounceTimer,
+      clearSavedBadgeTimer,
+      pushToast,
+      queryClient,
+      setTripStatus,
+      t,
+    ]
   );
 
-  const persistNoteRef = useRef(persistNote);
-  persistNoteRef.current = persistNote;
+  const persistChapterRef = useRef(persistChapter);
+  persistChapterRef.current = persistChapter;
 
-  const setNoteDraft = useCallback(
-    (tripId: string, rawText: string) => {
-      const text =
-        rawText.length > MAX_JOURNAL_NOTE_LENGTH
-          ? rawText.slice(0, MAX_JOURNAL_NOTE_LENGTH)
-          : rawText;
-
-      const nextVersion = (noteVersionRef.current.get(tripId) ?? 0) + 1;
-      noteVersionRef.current.set(tripId, nextVersion);
+  const scheduleSave = useCallback(
+    (tripId: string, immediate = false) => {
+      const nextVersion = (localVersionRef.current.get(tripId) ?? 0) + 1;
+      localVersionRef.current.set(tripId, nextVersion);
       dirtyTripsRef.current.add(tripId);
 
-      const nextDrafts = new Map(draftNotesRef.current);
-      nextDrafts.set(tripId, text);
-      draftNotesRef.current = nextDrafts;
-      setDraftNotes(nextDrafts);
-
       clearSavedBadgeTimer(tripId);
-      setTripStatus(tripId, 'idle');
       clearDebounceTimer(tripId);
 
-      const timer = window.setTimeout(() => {
-        debounceTimersRef.current.delete(tripId);
-        persistNoteRef.current(tripId);
-      }, NOTE_DEBOUNCE_MS);
-      debounceTimersRef.current.set(tripId, timer);
+      if (immediate) {
+        persistChapterRef.current(tripId);
+      } else {
+        setTripStatus(tripId, 'idle');
+        const timer = window.setTimeout(() => {
+          debounceTimersRef.current.delete(tripId);
+          persistChapterRef.current(tripId);
+        }, CHAPTER_DEBOUNCE_MS);
+        debounceTimersRef.current.set(tripId, timer);
+      }
     },
     [clearDebounceTimer, clearSavedBadgeTimer, setTripStatus]
   );
 
-  const flushNote = useCallback(
+  const updateDocument = useCallback(
+    (
+      tripId: string,
+      updater: (doc: JournalDocumentV1) => JournalDocumentV1,
+      options: UpdateDocumentOptions = {}
+    ) => {
+      const { recordHistory = true, immediate = false } = options;
+      const trip = tripsRef.current.find((tr) => tr.tripId === tripId);
+      if (!trip) return;
+      if (trip.activeChapter && !trip.activeChapter.canEdit) return;
+
+      const currentHist =
+        historyByTripRef.current.get(tripId) ??
+        createHistory(resolveBaseDocument(trip));
+      const nextDoc = updater(currentHist.present);
+      if (nextDoc === currentHist.present) return;
+
+      const nextHist: HistoryState<JournalDocumentV1> = recordHistory
+        ? pushHistory(currentHist, nextDoc)
+        : { ...currentHist, present: nextDoc };
+
+      const nextMap = new Map(historyByTripRef.current);
+      nextMap.set(tripId, nextHist);
+      historyByTripRef.current = nextMap;
+      setHistoryByTrip(nextMap);
+
+      scheduleSave(tripId, immediate);
+    },
+    [scheduleSave]
+  );
+
+  /**
+   * Records a pre-gesture snapshot onto the undo stack after a live pointer drag/resize/rotate
+   * that used `recordHistory: false` for smooth 60fps frames.
+   */
+  const commitHistorySnapshot = useCallback(
+    (tripId: string, beforeDoc: JournalDocumentV1) => {
+      const currentHist = historyByTripRef.current.get(tripId);
+      if (!currentHist) return;
+      if (currentHist.present === beforeDoc) return;
+
+      const rebuilt = pushHistory(
+        {
+          past: currentHist.past,
+          present: beforeDoc,
+          future: [],
+        },
+        currentHist.present
+      );
+
+      const nextMap = new Map(historyByTripRef.current);
+      nextMap.set(tripId, rebuilt);
+      historyByTripRef.current = nextMap;
+      setHistoryByTrip(nextMap);
+    },
+    []
+  );
+
+  const undo = useCallback(
+    (tripId: string) => {
+      const currentHist = historyByTripRef.current.get(tripId);
+      if (!currentHist || !canUndo(currentHist)) return;
+
+      const nextHist = undoHistory(currentHist);
+      const nextMap = new Map(historyByTripRef.current);
+      nextMap.set(tripId, nextHist);
+      historyByTripRef.current = nextMap;
+      setHistoryByTrip(nextMap);
+
+      scheduleSave(tripId, false);
+    },
+    [scheduleSave]
+  );
+
+  const redo = useCallback(
+    (tripId: string) => {
+      const currentHist = historyByTripRef.current.get(tripId);
+      if (!currentHist || !canRedo(currentHist)) return;
+
+      const nextHist = redoHistory(currentHist);
+      const nextMap = new Map(historyByTripRef.current);
+      nextMap.set(tripId, nextHist);
+      historyByTripRef.current = nextMap;
+      setHistoryByTrip(nextMap);
+
+      scheduleSave(tripId, false);
+    },
+    [scheduleSave]
+  );
+
+  const canUndoTrip = useCallback(
+    (tripId: string) => {
+      const hist = historyByTrip.get(tripId);
+      return Boolean(hist && canUndo(hist));
+    },
+    [historyByTrip]
+  );
+
+  const canRedoTrip = useCallback(
+    (tripId: string) => {
+      const hist = historyByTrip.get(tripId);
+      return Boolean(hist && canRedo(hist));
+    },
+    [historyByTrip]
+  );
+
+  const flushChapter = useCallback(
     (tripId: string) => {
       clearDebounceTimer(tripId);
       if (dirtyTripsRef.current.has(tripId)) {
-        persistNote(tripId);
+        persistChapter(tripId);
       }
     },
-    [clearDebounceTimer, persistNote]
+    [clearDebounceTimer, persistChapter]
   );
 
-  const flushAllNotes = useCallback(() => {
+  const flushAllChapters = useCallback(() => {
     for (const tripId of Array.from(dirtyTripsRef.current)) {
       clearDebounceTimer(tripId);
-      persistNote(tripId);
+      persistChapter(tripId);
     }
-  }, [clearDebounceTimer, persistNote]);
+  }, [clearDebounceTimer, persistChapter]);
+
+  const resolveConflictLoadLatest = useCallback(
+    (tripId: string) => {
+      const conflict = conflictByTrip.get(tripId);
+      if (!conflict) return;
+      const latest = conflict.latestChapter;
+      revisionOverrideRef.current.set(tripId, latest.revision);
+      dirtyTripsRef.current.delete(tripId);
+      clearDebounceTimer(tripId);
+
+      queryClient.setQueryData<JournalResponseDto>(
+        JOURNAL_QUERY_KEY,
+        (current) => {
+          if (!current) return current;
+          return {
+            ...current,
+            trips: current.trips.map((tr) =>
+              tr.tripId === tripId ? { ...tr, activeChapter: latest } : tr
+            ),
+          };
+        }
+      );
+
+      const nextMap = new Map(historyByTripRef.current);
+      nextMap.set(tripId, createHistory(parseJournalDocument(latest.documentJson)));
+      historyByTripRef.current = nextMap;
+      setHistoryByTrip(nextMap);
+
+      setConflictByTrip((prev) => {
+        const next = new Map(prev);
+        next.delete(tripId);
+        return next;
+      });
+      setTripStatus(tripId, 'idle');
+    },
+    [clearDebounceTimer, conflictByTrip, queryClient, setTripStatus]
+  );
+
+  const resolveConflictOverwrite = useCallback(
+    (tripId: string) => {
+      const conflict = conflictByTrip.get(tripId);
+      if (!conflict) return;
+      revisionOverrideRef.current.set(tripId, conflict.latestChapter.revision);
+      setConflictByTrip((prev) => {
+        const next = new Map(prev);
+        next.delete(tripId);
+        return next;
+      });
+      scheduleSave(tripId, true);
+    },
+    [conflictByTrip, scheduleSave]
+  );
+
+  const applyChapterState = useCallback(
+    (state: JournalChapterStateDto) => {
+      const { tripId, sharedJournalEnabled, useSharedJournal, activeChapter } =
+        state;
+      clearDebounceTimer(tripId);
+      dirtyTripsRef.current.delete(tripId);
+      revisionOverrideRef.current.set(tripId, activeChapter.revision);
+
+      queryClient.setQueryData<JournalResponseDto>(
+        JOURNAL_QUERY_KEY,
+        (current) => {
+          if (!current) return current;
+          return {
+            ...current,
+            trips: current.trips.map((tr) =>
+              tr.tripId === tripId
+                ? {
+                    ...tr,
+                    sharedJournalEnabled,
+                    useSharedJournal,
+                    activeChapter,
+                  }
+                : tr
+            ),
+          };
+        }
+      );
+
+      const nextMap = new Map(historyByTripRef.current);
+      nextMap.delete(tripId);
+      historyByTripRef.current = nextMap;
+      setHistoryByTrip(nextMap);
+
+      setConflictByTrip((prev) => {
+        if (!prev.has(tripId)) return prev;
+        const next = new Map(prev);
+        next.delete(tripId);
+        return next;
+      });
+      setTripStatus(tripId, 'idle');
+    },
+    [clearDebounceTimer, queryClient, setTripStatus]
+  );
+
+  const updateSettings = useCallback(
+    async (tripId: string, sharedJournalEnabled: boolean) => {
+      flushChapter(tripId);
+      try {
+        const state = await api.atlas.updateJournalSettings(tripId, {
+          sharedJournalEnabled,
+        });
+        applyChapterState(state);
+        pushToast({
+          title: sharedJournalEnabled
+            ? t('atlas.journal.sharedEnabledToast')
+            : t('atlas.journal.sharedDisabledToast'),
+        });
+      } catch {
+        pushToast({
+          title: t('atlas.journal.settingsUpdateError'),
+          tone: 'danger',
+        });
+      }
+    },
+    [applyChapterState, flushChapter, pushToast, t]
+  );
+
+  const updateMembership = useCallback(
+    async (tripId: string, useSharedJournal: boolean) => {
+      flushChapter(tripId);
+      try {
+        const state = await api.atlas.updateJournalMembership(tripId, {
+          useSharedJournal,
+        });
+        applyChapterState(state);
+        pushToast({
+          title: useSharedJournal
+            ? t('atlas.journal.joinedSharedToast')
+            : t('atlas.journal.switchedPersonalToast'),
+        });
+      } catch {
+        pushToast({
+          title: t('atlas.journal.membershipUpdateError'),
+          tone: 'danger',
+        });
+      }
+    },
+    [applyChapterState, flushChapter, pushToast, t]
+  );
+
+  const uploadPhoto = useCallback(
+    async (
+      tripId: string,
+      file: File,
+      owner?: PhotoUploadOwner
+    ): Promise<AttachmentDto | null> => {
+      if (!isImageFile(file)) {
+        pushToast({
+          title: t('atlas.journal.invalidPhotoError'),
+          tone: 'danger',
+        });
+        return null;
+      }
+
+      setUploadingTripId(tripId);
+      try {
+        const label =
+          stripFileExtension(file.name) || t('atlas.journal.photoFallbackLabel');
+        const uploaded = await api.attachments.upload(tripId, {
+          ownerType: owner?.ownerType ?? 'Trip',
+          ownerId: owner?.ownerId ?? tripId,
+          kind: 'Image',
+          label,
+          file,
+        });
+        await queryClient.invalidateQueries({ queryKey: JOURNAL_QUERY_KEY });
+        return uploaded;
+      } catch {
+        if (!unmountedRef.current) {
+          pushToast({
+            title: t('atlas.journal.uploadPhotoError'),
+            tone: 'danger',
+          });
+        }
+        return null;
+      } finally {
+        if (!unmountedRef.current) {
+          setUploadingTripId((current) => (current === tripId ? null : current));
+        }
+      }
+    },
+    [pushToast, queryClient, t]
+  );
+
+  const uploadPhotos = useCallback(
+    async (
+      tripId: string,
+      files: File[],
+      owner?: PhotoUploadOwner
+    ): Promise<AttachmentDto[]> => {
+      if (files.length === 0) return [];
+      const validFiles = files.filter(isImageFile);
+      if (validFiles.length === 0) {
+        pushToast({
+          title: t('atlas.journal.invalidPhotoError'),
+          tone: 'danger',
+        });
+        return [];
+      }
+
+      if (validFiles.length < files.length && !unmountedRef.current) {
+        pushToast({
+          title: t('atlas.journal.invalidPhotoError'),
+          tone: 'danger',
+        });
+      }
+
+      setUploadingTripId(tripId);
+      const uploadedList: AttachmentDto[] = [];
+      let uploadFailedAny = false;
+
+      try {
+        for (const file of validFiles) {
+          const label =
+            stripFileExtension(file.name) || t('atlas.journal.photoFallbackLabel');
+          try {
+            const dto = await api.attachments.upload(tripId, {
+              ownerType: owner?.ownerType ?? 'Trip',
+              ownerId: owner?.ownerId ?? tripId,
+              kind: 'Image',
+              label,
+              file,
+            });
+            uploadedList.push(dto);
+          } catch {
+            uploadFailedAny = true;
+          }
+        }
+
+        if (uploadedList.length > 0) {
+          await queryClient.invalidateQueries({ queryKey: JOURNAL_QUERY_KEY });
+        }
+        if (uploadFailedAny && !unmountedRef.current) {
+          pushToast({
+            title: t('atlas.journal.uploadPhotoError'),
+            tone: 'danger',
+          });
+        }
+      } finally {
+        if (!unmountedRef.current) {
+          setUploadingTripId((current) => (current === tripId ? null : current));
+        }
+      }
+
+      return uploadedList;
+    },
+    [pushToast, queryClient, t]
+  );
+
+  const addQuickElement = useCallback(
+    (
+      tripId: string,
+      pageId: string | null,
+      buildElement: (page: JournalDocumentV1['pages'][number]) => JournalElement
+    ): JournalElement | null => {
+      const trip = tripsRef.current.find((tr) => tr.tripId === tripId);
+      if (!trip) return null;
+      if (trip.activeChapter && !trip.activeChapter.canEdit) return null;
+
+      let created: JournalElement | null = null;
+      updateDocument(
+        tripId,
+        (doc) => {
+          if (doc.pages.length === 0) return doc;
+          let targetIdx = pageId
+            ? doc.pages.findIndex((p) => p.id === pageId)
+            : -1;
+          if (targetIdx < 0 && trip.currentDayNumber != null) {
+            targetIdx = doc.pages.findIndex(
+              (p) => p.dayNumber === trip.currentDayNumber
+            );
+          }
+          if (targetIdx < 0) {
+            targetIdx = doc.pages.length - 1;
+          }
+          const page = doc.pages[targetIdx];
+          if (page.elements.length >= MAX_ELEMENTS_PER_PAGE) {
+            return doc;
+          }
+          created = buildElement(page);
+          const nextPages = doc.pages.map((p, idx) =>
+            idx === targetIdx
+              ? { ...p, elements: [...p.elements, created!] }
+              : p
+          );
+          return { ...doc, pages: nextPages };
+        },
+        { recordHistory: true, immediate: true }
+      );
+      return created;
+    },
+    [updateDocument]
+  );
+
+  const addQuickNote = useCallback(
+    (
+      tripId: string,
+      pageId: string | null,
+      text: string,
+      title?: string,
+      options?: { x?: number; y?: number; variant?: NoteVariant; stickyColor?: StickyColor }
+    ) =>
+      addQuickElement(tripId, pageId, (page) =>
+        createDefaultElement('note', page, {
+          text,
+          title,
+          x: options?.x,
+          y: options?.y,
+          variant: options?.variant,
+          stickyColor: options?.stickyColor,
+        })
+      ),
+    [addQuickElement]
+  );
+
+  const addQuickPhoto = useCallback(
+    (
+      tripId: string,
+      pageId: string | null,
+      attachmentId: string,
+      caption?: string,
+      options?: { x?: number; y?: number }
+    ) =>
+      addQuickElement(tripId, pageId, (page) =>
+        createDefaultElement('photo', page, {
+          attachmentId,
+          caption,
+          frame: 'polaroid',
+          x: options?.x,
+          y: options?.y,
+        })
+      ),
+    [addQuickElement]
+  );
+
+  const cover = coverOverride ?? journalQuery.data?.cover ?? DEFAULT_JOURNAL_COVER;
+
+  const saveCover = useCallback(
+    async (next: SaveJournalCoverRequest) => {
+      const optimistic: JournalBookCoverDto = {
+        ...next,
+        updatedAt: new Date().toISOString(),
+      };
+      setCoverOverride(optimistic);
+      if (coverSaveTimerRef.current !== null) {
+        window.clearTimeout(coverSaveTimerRef.current);
+      }
+      setIsSavingCover(true);
+      coverSaveTimerRef.current = window.setTimeout(async () => {
+        coverSaveTimerRef.current = null;
+        try {
+          const saved = await api.atlas.saveJournalCover(next);
+          if (!unmountedRef.current) {
+            setCoverOverride(saved);
+            queryClient.setQueryData<JournalResponseDto>(
+              JOURNAL_QUERY_KEY,
+              (cur) => (cur ? { ...cur, cover: saved } : cur)
+            );
+          }
+        } catch {
+          if (!unmountedRef.current) {
+            pushToast({
+              title: t('atlas.journal.saveError'),
+              tone: 'danger',
+            });
+          }
+        } finally {
+          if (!unmountedRef.current) {
+            setIsSavingCover(false);
+          }
+        }
+      }, 350);
+    },
+    [pushToast, queryClient, t]
+  );
 
   useEffect(() => {
     unmountedRef.current = false;
+    const onBeforeUnload = () => {
+      for (const tripId of Array.from(dirtyTripsRef.current)) {
+        persistChapterRef.current(tripId);
+      }
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
     return () => {
+      window.removeEventListener('beforeunload', onBeforeUnload);
       unmountedRef.current = true;
 
       for (const timer of debounceTimersRef.current.values()) {
@@ -243,72 +898,10 @@ export function useJournal(): UseJournalResult {
       savedBadgeTimersRef.current.clear();
 
       for (const tripId of Array.from(dirtyTripsRef.current)) {
-        persistNoteRef.current(tripId);
+        persistChapterRef.current(tripId);
       }
     };
   }, []);
-
-  const uploadPhotos = useCallback(
-    async (tripId: string, files: File[]) => {
-      if (files.length === 0) return;
-
-      const validFiles = files.filter(isImageFile);
-      if (validFiles.length === 0) {
-        pushToast({
-          title: t('atlas.journal.invalidPhotoError'),
-          tone: 'danger',
-        });
-        return;
-      }
-
-      const hadInvalid = validFiles.length < files.length;
-      if (hadInvalid && !unmountedRef.current) {
-        pushToast({
-          title: t('atlas.journal.invalidPhotoError'),
-          tone: 'danger',
-        });
-      }
-
-      setUploadingTripId(tripId);
-      let uploadedAny = false;
-      let uploadFailedAny = false;
-
-      try {
-        for (const file of validFiles) {
-          const label =
-            stripFileExtension(file.name) || t('atlas.journal.photoFallbackLabel');
-          try {
-            await api.attachments.upload(tripId, {
-              ownerType: 'Trip',
-              ownerId: tripId,
-              kind: 'Image',
-              label,
-              file,
-            });
-            uploadedAny = true;
-          } catch {
-            uploadFailedAny = true;
-          }
-        }
-
-        if (uploadedAny) {
-          await queryClient.invalidateQueries({ queryKey: JOURNAL_QUERY_KEY });
-        }
-
-        if (uploadFailedAny && !unmountedRef.current) {
-          pushToast({
-            title: t('atlas.journal.uploadPhotoError'),
-            tone: 'danger',
-          });
-        }
-      } finally {
-        if (!unmountedRef.current) {
-          setUploadingTripId((current) => (current === tripId ? null : current));
-        }
-      }
-    },
-    [pushToast, queryClient, t]
-  );
 
   const retry = useCallback(() => {
     void journalQuery.refetch();
@@ -316,18 +909,35 @@ export function useJournal(): UseJournalResult {
 
   return {
     journal: journalQuery.data,
-    trips: journalQuery.data?.trips ?? EMPTY_TRIPS,
+    trips,
+    cover,
+    isSavingCover,
+    saveCover,
     scratchedCount: journalQuery.data?.scratchedCount ?? 0,
     underFoilCount: journalQuery.data?.underFoilCount ?? 0,
-    draftNotes,
+    documentOverrides,
     saveStatusByTrip,
+    conflictByTrip,
     uploadingTripId,
     isLoading: journalQuery.isLoading,
     isError: journalQuery.isError,
     retry,
-    setNoteDraft,
-    flushNote,
-    flushAllNotes,
+    getDocument,
+    updateDocument,
+    commitHistorySnapshot,
+    undo,
+    redo,
+    canUndoTrip,
+    canRedoTrip,
+    flushChapter,
+    flushAllChapters,
+    resolveConflictLoadLatest,
+    resolveConflictOverwrite,
+    updateSettings,
+    updateMembership,
+    uploadPhoto,
     uploadPhotos,
+    addQuickNote,
+    addQuickPhoto,
   };
 }

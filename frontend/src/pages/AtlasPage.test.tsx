@@ -38,7 +38,6 @@ let mockHitTestImpl: (
 let mockScratchableCodes = new Set<string>(['IT']);
 let mockEmitViewport = true;
 let lastRenderedStrokesByCode: ReadonlyMap<string, readonly unknown[]> = new Map();
-let lastFocusCountryCode: string | null | undefined = null;
 
 vi.mock('@/components/atlas/AtlasMap', () => ({
   AtlasMap: forwardRef<AtlasMapHandle, AtlasMapProps>(function MockAtlasMap(
@@ -46,7 +45,6 @@ vi.mock('@/components/atlas/AtlasMap', () => ({
     ref
   ) {
     lastRenderedStrokesByCode = strokesByCode;
-    lastFocusCountryCode = focusCountryCode;
 
     useEffect(() => {
       if (focusCountryCode) {
@@ -346,7 +344,6 @@ describe('AtlasPage', () => {
     mockScratchableCodes = new Set(['IT']);
     mockEmitViewport = true;
     lastRenderedStrokesByCode = new Map();
-    lastFocusCountryCode = null;
 
     vi.spyOn(api.auth, 'status').mockResolvedValue(AUTH_STATUS);
     vi.spyOn(api.auth, 'me').mockResolvedValue(AUTH_USER);
@@ -553,21 +550,16 @@ describe('AtlasPage', () => {
     });
   });
 
-  it('switches from under-foil Journal CTA back to Map and flies to that country', async () => {
+  it('opens under-foil trip directly in Journal without any under-foil badge in the journal toolbar', async () => {
     vi.spyOn(api.atlas, 'get').mockResolvedValue(makeAtlasPayload());
 
     renderAtlasPage('/atlas/journal/trip-it-1');
 
-    const scratchButtons = await screen.findAllByRole('button', {
-      name: /Scratch Italy on the globe/i,
-    });
-    fireEvent.click(scratchButtons[0]);
-
-    await waitFor(() => {
-      expect(screen.getByTestId('mock-atlas-map')).toBeInTheDocument();
-    });
-    expect(mockFlyToCountry).toHaveBeenCalledWith('IT');
-    expect(lastFocusCountryCode).toBeNull();
+    expect(await screen.findByText('Dolomites Escape')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Scratch Italy on the globe/i })
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/waiting under foil/i)).not.toBeInTheDocument();
   });
 
   it('saves encoded strokes <= 32 KB on coin release after dragging over under-foil country', async () => {

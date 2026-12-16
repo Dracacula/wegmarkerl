@@ -10,7 +10,7 @@ namespace Wegmarkerl.API.Controllers;
 [ApiController]
 [Route("api/atlas")]
 [Authorize]
-public sealed class AtlasController(AtlasService atlasService) : ControllerBase
+public sealed class AtlasController(AtlasService atlasService, JournalService journalService) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> Get(CancellationToken ct) =>
@@ -39,6 +39,22 @@ public sealed class AtlasController(AtlasService atlasService) : ControllerBase
     public async Task<IActionResult> GetJournal(CancellationToken ct) =>
         Ok(await atlasService.GetJournalAsync(SessionAuthHelper.GetRequiredUserId(User), ct));
 
+    [HttpPut("journal/cover")]
+    [RequestSizeLimit(16384)]
+    public async Task<IActionResult> SaveJournalCover(SaveJournalCoverRequest? request, CancellationToken ct)
+    {
+        if (request is null)
+        {
+            throw new ValidationException("Request body is required.");
+        }
+
+        var cover = await journalService.SaveCoverAsync(
+            SessionAuthHelper.GetRequiredUserId(User),
+            request,
+            ct);
+        return Ok(cover);
+    }
+
     [HttpPut("/api/trips/{tripId:guid}/journal-note")]
     [RequestSizeLimit(16384)]
     public async Task<IActionResult> SaveJournalNote(Guid tripId, SaveJournalNoteRequest? request, CancellationToken ct)
@@ -54,5 +70,61 @@ public sealed class AtlasController(AtlasService atlasService) : ControllerBase
             request.Text,
             ct);
         return NoContent();
+    }
+
+    [HttpPut("/api/trips/{tripId:guid}/journal/chapter")]
+    [RequestSizeLimit(600_000)]
+    public async Task<IActionResult> SaveJournalChapter(Guid tripId, SaveJournalChapterRequest? request, CancellationToken ct)
+    {
+        if (request is null)
+        {
+            throw new ValidationException("Request body is required.");
+        }
+
+        try
+        {
+            var updated = await journalService.SaveChapterAsync(
+                tripId,
+                SessionAuthHelper.GetRequiredUserId(User),
+                request,
+                ct);
+            return Ok(updated);
+        }
+        catch (JournalConflictException ex)
+        {
+            return Conflict(new JournalConflictResponseDto(ex.Message, ex.LatestChapter));
+        }
+    }
+
+    [HttpPatch("/api/trips/{tripId:guid}/journal/settings")]
+    public async Task<IActionResult> UpdateJournalSettings(Guid tripId, UpdateJournalSettingsRequest? request, CancellationToken ct)
+    {
+        if (request is null)
+        {
+            throw new ValidationException("Request body is required.");
+        }
+
+        var state = await journalService.UpdateSettingsAsync(
+            tripId,
+            SessionAuthHelper.GetRequiredUserId(User),
+            request.SharedJournalEnabled,
+            ct);
+        return Ok(state);
+    }
+
+    [HttpPut("/api/trips/{tripId:guid}/journal/membership")]
+    public async Task<IActionResult> UpdateJournalMembership(Guid tripId, UpdateJournalMembershipRequest? request, CancellationToken ct)
+    {
+        if (request is null)
+        {
+            throw new ValidationException("Request body is required.");
+        }
+
+        var state = await journalService.UpdateMembershipAsync(
+            tripId,
+            SessionAuthHelper.GetRequiredUserId(User),
+            request.UseSharedJournal,
+            ct);
+        return Ok(state);
     }
 }

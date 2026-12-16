@@ -142,6 +142,35 @@ public sealed class AttachmentsAndSharesController(
         return NoContent();
     }
 
+    [Authorize]
+    [HttpGet("trips/{tripId:guid}/journal/shares")]
+    public async Task<IActionResult> ListJournalShares(Guid tripId, CancellationToken ct) =>
+        Ok(await shares.ListJournalSharesAsync(tripId, SessionAuthHelper.GetRequiredUserId(User), ResolvePublicOrigin(), ct));
+
+    [Authorize]
+    [HttpPost("trips/{tripId:guid}/journal/shares")]
+    public async Task<IActionResult> CreateJournalShare(
+        Guid tripId,
+        [FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)] CreateJournalShareRequest? request,
+        CancellationToken ct)
+    {
+        var share = await shares.CreateJournalShareAsync(
+            tripId,
+            SessionAuthHelper.GetRequiredUserId(User),
+            request,
+            ResolvePublicOrigin(),
+            ct);
+        return Created($"/api/shares/{share.Token}", share);
+    }
+
+    [Authorize]
+    [HttpDelete("trips/{tripId:guid}/journal/shares/{shareId:guid}")]
+    public async Task<IActionResult> RevokeJournalShare(Guid tripId, Guid shareId, CancellationToken ct)
+    {
+        await shares.RevokeJournalShareAsync(tripId, shareId, SessionAuthHelper.GetRequiredUserId(User), ct);
+        return NoContent();
+    }
+
     [EnableRateLimiting("public")]
     [HttpGet("shares/{token}")]
     public async Task<IActionResult> GetSharedTrip(string token, CancellationToken ct) =>

@@ -61,7 +61,8 @@ public enum ShareScopeType
 {
     FullTrip = 0,
     Days = 1,
-    Stops = 2
+    Stops = 2,
+    Journal = 3
 }
 
 public enum WeatherCondition

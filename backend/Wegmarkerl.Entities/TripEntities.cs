@@ -12,6 +12,7 @@ public sealed class Trip
     public Guid? CoverAttachmentId { get; set; }
     public string? GeneralNotes { get; set; }
     public Guid CreatedByUserId { get; set; }
+    public bool SharedJournalEnabled { get; set; }
     public int RowVersion { get; set; } = 1;
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
@@ -23,6 +24,7 @@ public sealed class Trip
     public ICollection<ShareLink> ShareLinks { get; set; } = new List<ShareLink>();
     public ICollection<TripInvite> Invites { get; set; } = new List<TripInvite>();
     public ICollection<TripEmailInvitation> EmailInvitations { get; set; } = new List<TripEmailInvitation>();
+    public ICollection<JournalChapter> JournalChapters { get; set; } = new List<JournalChapter>();
 }
 
 public sealed class TripMember
@@ -30,6 +32,7 @@ public sealed class TripMember
     public Guid TripId { get; set; }
     public Guid UserId { get; set; }
     public TripRole Role { get; set; } = TripRole.Viewer;
+    public bool? UseSharedJournal { get; set; }
     public DateTimeOffset AddedAt { get; set; }
 
     public Trip? Trip { get; set; }
@@ -173,10 +176,13 @@ public sealed class ShareLink
     public List<Guid> ScopedStopIds { get; set; } = new();
     public bool IncludePrivateNotes { get; set; }
     public bool IncludeTickets { get; set; }
+    public bool IncludeJournal { get; set; }
+    public Guid? JournalChapterId { get; set; }
     public DateTimeOffset? ExpiresAt { get; set; }
     public DateTimeOffset? RevokedAt { get; set; }
     public Guid CreatedByUserId { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
 
     public Trip? Trip { get; set; }
+    public JournalChapter? JournalChapter { get; set; }
 }

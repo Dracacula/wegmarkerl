@@ -263,6 +263,10 @@ public sealed class ShareLinkConfiguration : IEntityTypeConfiguration<ShareLink>
             .WithMany(t => t.ShareLinks)
             .HasForeignKey(x => x.TripId)
             .OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne(x => x.JournalChapter)
+            .WithMany()
+            .HasForeignKey(x => x.JournalChapterId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }
 
@@ -433,5 +437,54 @@ public sealed class JournalNoteConfiguration : IEntityTypeConfiguration<JournalN
             .HasForeignKey(x => new { x.TripId, x.UserId })
             .IsRequired()
             .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+public sealed class JournalChapterConfiguration : IEntityTypeConfiguration<JournalChapter>
+{
+    public void Configure(EntityTypeBuilder<JournalChapter> builder)
+    {
+        builder.ToTable("journal_chapters");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.DocumentJson).IsRequired();
+        builder.Property(x => x.Revision).IsConcurrencyToken();
+        builder.HasIndex(x => x.TripId)
+            .IsUnique()
+            .HasFilter("\"OwnerUserId\" IS NULL")
+            .HasDatabaseName("IX_journal_chapters_TripId_Shared");
+        builder.HasIndex(x => new { x.TripId, x.OwnerUserId })
+            .IsUnique()
+            .HasFilter("\"OwnerUserId\" IS NOT NULL")
+            .HasDatabaseName("IX_journal_chapters_TripId_OwnerUserId");
+        builder.HasIndex(x => x.OwnerUserId);
+        builder.HasOne(x => x.Trip)
+            .WithMany(t => t.JournalChapters)
+            .HasForeignKey(x => x.TripId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne(x => x.OwnerUser)
+            .WithMany()
+            .HasForeignKey(x => x.OwnerUserId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+public sealed class JournalBookCoverConfiguration : IEntityTypeConfiguration<JournalBookCover>
+{
+    public void Configure(EntityTypeBuilder<JournalBookCover> builder)
+    {
+        builder.ToTable("journal_book_covers");
+        builder.HasKey(x => x.UserId);
+        builder.Property(x => x.CoverColor).HasMaxLength(24).IsRequired();
+        builder.Property(x => x.Emblem).HasMaxLength(32).IsRequired();
+        builder.Property(x => x.Title).HasMaxLength(80).IsRequired();
+        builder.Property(x => x.Subtitle).HasMaxLength(80).IsRequired();
+        builder.HasOne(x => x.User)
+            .WithMany()
+            .HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne(x => x.CoverPhotoAttachment)
+            .WithMany()
+            .HasForeignKey(x => x.CoverPhotoAttachmentId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

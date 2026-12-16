@@ -19,6 +19,7 @@ public sealed class SpaFallbackMiddleware(RequestDelegate next, IWebHostEnvironm
                 var indexPath = Path.Combine(webRoot, "index.html");
                 if (File.Exists(indexPath))
                 {
+                    context.Response.Headers.CacheControl = "no-cache";
                     context.Response.ContentType = "text/html; charset=utf-8";
                     await context.Response.SendFileAsync(indexPath);
                     return;

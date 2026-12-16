@@ -13,10 +13,14 @@ import {
   Badge,
   EmptyState,
   FullPageState,
+  SegmentedControl,
   Skeleton,
   buttonClass,
 } from '@/components/ui';
 import { SettingsMenu } from '@/components/layout/SettingsMenu';
+import { useTheme } from '@/theme/ThemeProvider';
+import { ReadOnlyJournalBook } from '@/components/atlas/Journal';
+import { loadCountriesData } from '@/components/atlas/countriesData';
 import {
   TripLayout,
   type ItineraryLayoutMode,
@@ -43,6 +47,8 @@ export function SharedTripViewer() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { t } = useTranslation();
   const breakpoint = useBreakpoint();
+  const { resolvedTheme } = useTheme();
+  const isDark = resolvedTheme === 'dark';
 
   const [activeDayId, setActiveDayId] = useState<string | null>(null);
   const [weatherExpanded, setWeatherExpanded] = useState(false);
@@ -82,6 +88,21 @@ export function SharedTripViewer() {
   });
 
   const trip = shareQuery.data;
+
+  const hasSharedJournal = Boolean(trip?.journal);
+  const isJournalOnly = Boolean(trip && trip.scopeType === 'Journal' && trip.journal);
+  const activeSection: 'itinerary' | 'journal' = isJournalOnly
+    ? 'journal'
+    : hasSharedJournal && searchParams.get('section') === 'journal'
+      ? 'journal'
+      : 'itinerary';
+
+  const countriesQuery = useQuery({
+    queryKey: ['atlas', 'countries'],
+    queryFn: loadCountriesData,
+    enabled: hasSharedJournal && activeSection === 'journal',
+    staleTime: Infinity,
+  });
 
   useEffect(() => {
     if (!trip || trip.days.length === 0) return;
@@ -237,14 +258,62 @@ export function SharedTripViewer() {
     </div>
   );
 
+  const handleSectionChange = (nextSection: 'itinerary' | 'journal') => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (nextSection === 'itinerary') next.delete('section');
+        else next.set('section', 'journal');
+        return next;
+      },
+      { replace: true }
+    );
+  };
+
+  const sectionToggle =
+    !isJournalOnly && hasSharedJournal ? (
+      <SegmentedControl<'itinerary' | 'journal'>
+        value={activeSection}
+        onValueChange={handleSectionChange}
+        ariaLabel={t('sharing.sectionToggleAria')}
+        options={[
+          { value: 'itinerary', label: t('sharing.sectionItinerary') },
+          { value: 'journal', label: t('sharing.sectionJournal') },
+        ]}
+      />
+    ) : null;
+
   const headerTrailing = (
     <>
-      <Badge tone="primary" className="shrink-0">
+      {sectionToggle}
+      <Badge tone="primary" className="shrink-0 hidden sm:inline-flex">
         {t('sharing.readOnlyBadge')}
       </Badge>
       <SettingsMenu />
     </>
   );
+
+  if (activeSection === 'journal' && trip.journal && token) {
+    return (
+      <div className="h-[100dvh] flex flex-col min-w-0 bg-[var(--canvas)] overflow-hidden">
+        <AppHeader leading={headerLeading} trailing={headerTrailing} />
+        {countriesQuery.data ? (
+          <ReadOnlyJournalBook
+            sharedJournal={trip.journal}
+            shareToken={token}
+            dataset={countriesQuery.data}
+            isDark={isDark}
+            locale={locale}
+          />
+        ) : (
+          <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6">
+            <Skeleton className="h-10 w-56" />
+            <Skeleton className="h-64 w-full max-w-2xl rounded-2xl" />
+          </div>
+        )}
+      </div>
+    );
+  }
 
   const renderTimeline = (layoutToggle: React.ReactNode | null) => (
     <div className="flex flex-col h-full min-h-0 min-w-0 bg-[var(--canvas)]">

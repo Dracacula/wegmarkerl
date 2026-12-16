@@ -226,4 +226,45 @@ describe('ShareModal', () => {
       expect(leaveMock).toHaveBeenCalledWith('t1');
     });
   });
+
+  it('supports Journal-only scope, Include travel journal on FullTrip, and creator badge on Editor links', async () => {
+    listMock.mockResolvedValue([
+      {
+        id: 'sh-ed',
+        token: 'ed-journal-token',
+        label: 'Lenas Tagebuch',
+        scopeType: 'Journal',
+        scopedDayIds: [],
+        scopedStopIds: [],
+        includePrivateNotes: false,
+        includeTickets: false,
+        includeJournal: false,
+        journalChapterId: 'ch-ed-1',
+        createdByDisplayName: 'Lena',
+        expiresAt: null,
+        createdAt: '2026-12-16T00:00:00Z',
+      },
+    ]);
+
+    renderShareModal();
+
+    // Creator badge visible to Owner on Editor's personal journal link
+    expect(await screen.findByText(/By Lena|Von Lena/i)).toBeTruthy();
+
+    // Check Include travel journal on FullTrip
+    const journalCheckbox = screen.getByLabelText(/travel journal|reisetagebuch/i) as HTMLInputElement;
+    expect(journalCheckbox.checked).toBe(false);
+    fireEvent.click(journalCheckbox);
+    fireEvent.submit(document.getElementById('share-label')!.closest('form')!);
+
+    await waitFor(() => {
+      expect(createMock).toHaveBeenCalledWith(
+        't1',
+        expect.objectContaining({
+          scopeType: 'FullTrip',
+          includeJournal: true,
+        })
+      );
+    });
+  });
 });

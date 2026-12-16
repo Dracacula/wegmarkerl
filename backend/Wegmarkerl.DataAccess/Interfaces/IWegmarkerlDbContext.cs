@@ -31,6 +31,8 @@ public interface IWegmarkerlDbContext
     DbSet<GroupPackingItem> GroupPackingItems { get; }
     DbSet<CountryScratch> CountryScratches { get; }
     DbSet<JournalNote> JournalNotes { get; }
+    DbSet<JournalChapter> JournalChapters { get; }
+    DbSet<JournalBookCover> JournalBookCovers { get; }
 
     DatabaseFacade Database { get; }
     EntityEntry<TEntity> Entry<TEntity>(TEntity entity) where TEntity : class;

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Download, Eye, EyeOff, KeyRound, LogOut, Settings, Shield } from 'lucide-react';
 import {
@@ -20,6 +20,7 @@ import { useTheme, type Theme } from '@/theme/ThemeProvider';
 import { useAuth } from '@/app/AuthContext';
 import { getAppLocale } from '@/i18n';
 import { usePwaInstall } from '@/lib/pwaInstall';
+import { checkForPwaUpdate, type PwaCheckResult } from '@/lib/pwaUpdate';
 import { api, ApiError } from '@/lib/api';
 import { getInitials } from '@/lib/formatters';
 import { usePublicConfigOptional, useTemperatureUnit } from '@/lib/weather';
@@ -71,6 +72,51 @@ export function SettingsMenu({
     publicConfig?.defaultTemperatureUnit ?? 'c'
   );
   const [open, setOpen] = useState(false);
+  const [updateCheckState, setUpdateCheckState] = useState<'idle' | 'checking' | PwaCheckResult>(
+    'idle'
+  );
+  const updateResetTimerRef = useRef<number | null>(null);
+
+  const clearUpdateResetTimer = () => {
+    if (updateResetTimerRef.current !== null) {
+      window.clearTimeout(updateResetTimerRef.current);
+      updateResetTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => clearUpdateResetTimer, []);
+
+  const handleMenuOpenChange = (nextOpen: boolean) => {
+    setOpen(nextOpen);
+    if (!nextOpen) {
+      clearUpdateResetTimer();
+      setUpdateCheckState('idle');
+    }
+  };
+
+  const handleCheckUpdate = async () => {
+    if (updateCheckState === 'checking') return;
+    clearUpdateResetTimer();
+    setUpdateCheckState('checking');
+    const startedAt = Date.now();
+    const result = await checkForPwaUpdate();
+    const elapsed = Date.now() - startedAt;
+    if (elapsed < 450) {
+      await new Promise((resolve) => window.setTimeout(resolve, 450 - elapsed));
+    }
+    setUpdateCheckState(result);
+    if (result === 'update-found') {
+      // Close menu shortly so the bottom update banner is immediately visible on mobile.
+      updateResetTimerRef.current = window.setTimeout(() => {
+        setOpen(false);
+        setUpdateCheckState('idle');
+      }, 900);
+    } else {
+      updateResetTimerRef.current = window.setTimeout(() => {
+        setUpdateCheckState('idle');
+      }, 2400);
+    }
+  };
 
   const [pwOpen, setPwOpen] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
@@ -126,7 +172,7 @@ export function SettingsMenu({
     <>
       <Menu
         open={open}
-        onOpenChange={setOpen}
+        onOpenChange={handleMenuOpenChange}
         align="end"
         className="w-[264px]"
         trigger={
@@ -250,12 +296,35 @@ export function SettingsMenu({
         )}
 
         <MenuSeparator />
-        <p
-          className="px-2.5 pt-1 pb-1.5 text-[11px] text-[var(--ink-muted)] tabular-nums select-text"
+        <button
+          type="button"
+          onClick={() => void handleCheckUpdate()}
+          disabled={updateCheckState === 'checking'}
+          title={t('app.checkForUpdates')}
+          aria-live="polite"
+          className={`w-full text-start px-2.5 py-1.5 coarse:py-2.5 rounded-[var(--radius-control)] text-[11px] tabular-nums atlas-interactive cursor-pointer disabled:cursor-default transition-colors ${
+            updateCheckState === 'update-found'
+              ? 'text-[var(--route-ink)] font-medium'
+              : updateCheckState === 'up-to-date'
+              ? 'text-[var(--ink-secondary)]'
+              : 'text-[var(--ink-muted)]'
+          }`}
           data-testid="app-version"
         >
-          {t('app.version', { version: __APP_VERSION__ })}
-        </p>
+          {updateCheckState === 'checking' ? (
+            <span className="atlas-text-shimmer font-medium">{t('app.checkingUpdate')}</span>
+          ) : updateCheckState === 'update-found' ? (
+            t('app.updateAvailable')
+          ) : updateCheckState === 'up-to-date' ? (
+            t('app.upToDate')
+          ) : updateCheckState === 'offline' ? (
+            t('app.updateOffline')
+          ) : updateCheckState === 'unavailable' ? (
+            t('app.updateUnavailable')
+          ) : (
+            t('app.version', { version: __APP_VERSION__ })
+          )}
+        </button>
       </Menu>
 
       <Dialog
