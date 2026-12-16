@@ -13,8 +13,22 @@ export interface ScheduleStop {
   startTime: string | null;
   endTime: string | null;
   isTimeFixed?: boolean;
+  metadataJson?: string | null;
   rowVersion?: number;
 }
+
+export interface OpeningHoursWindow {
+  from: string;
+  to: string;
+}
+
+export const MAX_OPENING_HOURS_WINDOWS = 3;
+
+export type StopOpeningWarning =
+  | { kind: 'before-open'; nextOpenTime: string }
+  | { kind: 'midday-break'; nextOpenTime: string }
+  | { kind: 'after-close'; lastCloseTime: string }
+  | { kind: 'runs-past-close'; closeTime: string };
 
 /**
  * Structural travel leg input accepted by the schedule engine.
@@ -80,6 +94,7 @@ export interface DayScheduleAnalysis {
   carryOverStatus: CarryOverStatus | null;
   legStatuses: Record<string, LegScheduleStatus>;
   stopPairConflicts: StopPairConflict[];
+  stopOpeningWarnings: Record<string, StopOpeningWarning>;
   conflictCount: number;
   carryOverToNextDay: DayCarryOver | null;
 }
@@ -141,6 +156,12 @@ export type ReflowWarning =
       targetTitle: string;
       targetTime: string;
       shortfallMinutes: number;
+    }
+  | {
+      kind: 'outside-opening-hours';
+      stopId: string;
+      stopTitle: string;
+      warning: StopOpeningWarning;
     };
 
 export interface DayReflowProposal {
@@ -208,6 +229,149 @@ export function computeStopDurationMinutes(
   const endMin = parseClockMinutes(endTime);
   if (startMin === null || endMin === null) return null;
   return endMin < startMin ? MINUTES_PER_DAY - startMin + endMin : endMin - startMin;
+}
+
+/**
+ * Safely parses `openingHours` from a stop's `metadataJson`.
+ * Keeps only valid `{ from, to }` pairs where both times parse cleanly and
+ * `from !== to`, normalizes them to `"HH:mm"`, and caps at 3 windows.
+ */
+export function parseOpeningHours(
+  metadataJson: string | null | undefined
+): OpeningHoursWindow[] {
+  if (!metadataJson) return [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(metadataJson);
+  } catch {
+    return [];
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return [];
+  const rawList = (parsed as { openingHours?: unknown }).openingHours;
+  if (!Array.isArray(rawList)) return [];
+
+  const result: OpeningHoursWindow[] = [];
+  for (const item of rawList) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const { from, to } = item as { from?: unknown; to?: unknown };
+    if (typeof from !== 'string' || typeof to !== 'string') continue;
+    const fromMin = parseClockMinutes(from);
+    const toMin = parseClockMinutes(to);
+    if (fromMin === null || toMin === null || fromMin === toMin) continue;
+    result.push({
+      from: formatClockMinutes(fromMin),
+      to: formatClockMinutes(toMin),
+    });
+    if (result.length >= MAX_OPENING_HOURS_WINDOWS) break;
+  }
+  return result;
+}
+
+/**
+ * Evaluates a stop's planned visit interval against its optional opening hours.
+ * Returns `null` when the stop is untimed, has no opening hours, or fits fully
+ * inside an opening window (including overnight windows like `18:00–02:00`).
+ */
+export function evaluateStopOpeningHours(
+  stop: Pick<ScheduleStop, 'startTime' | 'endTime' | 'metadataJson'>,
+  overrideTimes?: { startTime?: string | null; endTime?: string | null }
+): StopOpeningWarning | null {
+  const rawStart =
+    overrideTimes && 'startTime' in overrideTimes
+      ? overrideTimes.startTime
+      : stop.startTime;
+  const rawEnd =
+    overrideTimes && 'endTime' in overrideTimes
+      ? overrideTimes.endTime
+      : stop.endTime;
+
+  const startMin = parseClockMinutes(rawStart);
+  if (startMin === null) return null;
+
+  const windows = parseOpeningHours(stop.metadataJson);
+  if (windows.length === 0) return null;
+
+  const endMin = parseClockMinutes(rawEnd);
+  const visitStart = startMin;
+  const visitEnd =
+    endMin !== null
+      ? endMin < startMin
+        ? endMin + MINUTES_PER_DAY
+        : endMin
+      : startMin;
+
+  interface NormalizedWindow {
+    from: string;
+    to: string;
+    fromMin: number;
+    toMin: number;
+    effectiveEnd: number;
+  }
+
+  interface OpenInterval {
+    wStart: number;
+    wEnd: number;
+    closeTime: string;
+  }
+
+  const parsedWindows: NormalizedWindow[] = [];
+  const intervals: OpenInterval[] = [];
+
+  for (const w of windows) {
+    const fromMin = parseClockMinutes(w.from)!;
+    const toMin = parseClockMinutes(w.to)!;
+    const isOvernight = toMin < fromMin;
+    const effectiveEnd = isOvernight ? toMin + MINUTES_PER_DAY : toMin;
+    parsedWindows.push({ from: w.from, to: w.to, fromMin, toMin, effectiveEnd });
+    intervals.push({ wStart: fromMin, wEnd: effectiveEnd, closeTime: w.to });
+    if (isOvernight) {
+      // Previous-evening overnight tail (e.g. 18:00–02:00 covers 00:00–02:00)
+      intervals.push({
+        wStart: fromMin - MINUTES_PER_DAY,
+        wEnd: toMin,
+        closeTime: w.to,
+      });
+    }
+  }
+
+  // 1. Completely open if visit fits inside any normalized window.
+  for (const iv of intervals) {
+    if (visitStart >= iv.wStart && visitStart < iv.wEnd && visitEnd <= iv.wEnd) {
+      return null;
+    }
+  }
+
+  // 2. Visit starts during an open window but runs past closing time.
+  let bestPastClose: OpenInterval | null = null;
+  for (const iv of intervals) {
+    if (visitStart >= iv.wStart && visitStart < iv.wEnd && visitEnd > iv.wEnd) {
+      if (!bestPastClose || iv.wEnd > bestPastClose.wEnd) {
+        bestPastClose = iv;
+      }
+    }
+  }
+  if (bestPastClose) {
+    return { kind: 'runs-past-close', closeTime: bestPastClose.closeTime };
+  }
+
+  // 3. Visit starts while closed.
+  const sorted = [...parsedWindows].sort((a, b) => a.fromMin - b.fromMin);
+  if (visitStart < sorted[0].fromMin) {
+    return { kind: 'before-open', nextOpenTime: sorted[0].from };
+  }
+
+  const nextWindow = sorted.find((w) => w.fromMin > visitStart);
+  if (nextWindow) {
+    return { kind: 'midday-break', nextOpenTime: nextWindow.from };
+  }
+
+  let lastWindow = sorted[sorted.length - 1];
+  for (const w of sorted) {
+    if (w.effectiveEnd > lastWindow.effectiveEnd) {
+      lastWindow = w;
+    }
+  }
+  return { kind: 'after-close', lastCloseTime: lastWindow.to };
 }
 
 /**
@@ -593,7 +757,16 @@ export function analyzeDaySchedule(
     }
   }
 
-  // 4. Total conflict count.
+  // 4. Stop opening hours warnings (kept separate from travel conflictCount).
+  const stopOpeningWarnings: Record<string, StopOpeningWarning> = {};
+  for (const stop of stops) {
+    const openingWarning = evaluateStopOpeningHours(stop);
+    if (openingWarning) {
+      stopOpeningWarnings[stop.id] = openingWarning;
+    }
+  }
+
+  // 5. Total conflict count.
   let conflictCount = 0;
   if (carryOverStatus?.kind === 'short') {
     conflictCount += 1;
@@ -610,6 +783,7 @@ export function analyzeDaySchedule(
     carryOverStatus,
     legStatuses,
     stopPairConflicts,
+    stopOpeningWarnings,
     conflictCount,
     carryOverToNextDay: computeDayCarryOver(day),
   };
@@ -902,6 +1076,21 @@ export function proposeDayReflow(
         });
       }
 
+      if (anchorEdit !== null && item.stop.id === anchorEdit.stopId) {
+        const anchorOpeningWarning = evaluateStopOpeningHours(item.stop, {
+          startTime: formatClockMinutes(item.startMin),
+          endTime: item.endMin !== null ? formatClockMinutes(item.endMin) : null,
+        });
+        if (anchorOpeningWarning) {
+          warnings.push({
+            kind: 'outside-opening-hours',
+            stopId: item.stop.id,
+            stopTitle: item.stop.title,
+            warning: anchorOpeningWarning,
+          });
+        }
+      }
+
       // Check collision against this immutable stop.
       if (k === startTimedIdx) {
         // Carry-over from Day N-1 colliding with Day N's first fixed stop.
@@ -1007,6 +1196,19 @@ export function proposeDayReflow(
           stopId: item.stop.id,
           stopTitle: item.stop.title,
           endTime: newEndTime,
+        });
+      }
+
+      const openingWarning = evaluateStopOpeningHours(item.stop, {
+        startTime: newStartTime,
+        endTime: newEndTime,
+      });
+      if (openingWarning) {
+        warnings.push({
+          kind: 'outside-opening-hours',
+          stopId: item.stop.id,
+          stopTitle: item.stop.title,
+          warning: openingWarning,
         });
       }
     }

@@ -334,6 +334,7 @@ export function SharedTripViewer() {
                     days={trip.days}
                     selected={stop.id === selectedStopId}
                     readOnly
+                    showScheduleStatus={false}
                     weather={dayWeather?.stops[stop.id]}
                     tempUnit={tempUnit}
                     onSelect={() => {

@@ -1270,6 +1270,8 @@ export function TripWorkspace() {
                       }
                       day={activeDay}
                       prevDayCarryOver={prevDayCarryOver}
+                      openingWarning={daySchedule?.stopOpeningWarnings[stop.id] ?? null}
+                      showScheduleStatus
                       days={trip.days}
                       selected={stop.id === selectedStopId}
                       readOnly={readOnly}

@@ -3,10 +3,13 @@ import {
   analyzeDaySchedule,
   computeDayCarryOver,
   computeStopDurationMinutes,
+  evaluateStopOpeningHours,
   formatClockMinutes,
   isLegConflict,
   isOvernightRange,
+  MAX_OPENING_HOURS_WINDOWS,
   parseClockMinutes,
+  parseOpeningHours,
   proposeDayReflow,
   type DayReflowProposal,
   type ScheduleDay,
@@ -29,6 +32,7 @@ function makeStop(
     startTime,
     endTime,
     isTimeFixed: extra.isTimeFixed ?? false,
+    metadataJson: extra.metadataJson ?? null,
     rowVersion: extra.rowVersion ?? 1,
   };
 }
@@ -1095,6 +1099,188 @@ describe('proposeDayReflow', () => {
         targetTitle: 'Airport',
         targetTime: '10:15',
         shortfallMinutes: 5,
+      },
+    ]);
+  });
+});
+
+describe('opening hours parsing, evaluation, and schedule integration', () => {
+  it('parses valid opening hours windows, normalizes HH:mm, ignores malformed entries, and caps at 3', () => {
+    expect(parseOpeningHours(null)).toEqual([]);
+    expect(parseOpeningHours(undefined)).toEqual([]);
+    expect(parseOpeningHours('not-json{')).toEqual([]);
+    expect(parseOpeningHours(JSON.stringify({ openingHours: 'bad' }))).toEqual([]);
+
+    const mixed = JSON.stringify({
+      checkIn: '15:00',
+      openingHours: [
+        { from: '9:00', to: '12:30:00' },
+        { from: '14:00', to: '14:00' }, // equal -> dropped
+        { from: '', to: '18:00' }, // incomplete -> dropped
+        { from: '25:00', to: '18:00' }, // invalid -> dropped
+        { from: '13:30', to: '16:00' },
+        { from: '18:00', to: '02:00' },
+        { from: '03:00', to: '04:00' }, // 4th valid -> capped at 3
+      ],
+    });
+    expect(parseOpeningHours(mixed)).toEqual([
+      { from: '09:00', to: '12:30' },
+      { from: '13:30', to: '16:00' },
+      { from: '18:00', to: '02:00' },
+    ]);
+    expect(parseOpeningHours(mixed)).toHaveLength(MAX_OPENING_HOURS_WINDOWS);
+  });
+
+  it('evaluates single-window open, before-open, runs-past-close, and after-close states', () => {
+    const meta = JSON.stringify({ openingHours: [{ from: '11:00', to: '18:00' }] });
+
+    expect(
+      evaluateStopOpeningHours({ startTime: '11:00', endTime: '12:30', metadataJson: meta })
+    ).toBeNull();
+    expect(
+      evaluateStopOpeningHours({ startTime: '17:00', endTime: '18:00', metadataJson: meta })
+    ).toBeNull();
+    expect(
+      evaluateStopOpeningHours({ startTime: '09:30', endTime: '10:30', metadataJson: meta })
+    ).toEqual({ kind: 'before-open', nextOpenTime: '11:00' });
+    expect(
+      evaluateStopOpeningHours({ startTime: '17:30', endTime: '18:30', metadataJson: meta })
+    ).toEqual({ kind: 'runs-past-close', closeTime: '18:00' });
+    expect(
+      evaluateStopOpeningHours({ startTime: '18:30', endTime: '19:30', metadataJson: meta })
+    ).toEqual({ kind: 'after-close', lastCloseTime: '18:00' });
+    expect(
+      evaluateStopOpeningHours({ startTime: '18:00', endTime: null, metadataJson: meta })
+    ).toEqual({ kind: 'after-close', lastCloseTime: '18:00' });
+  });
+
+  it('evaluates split lunch+dinner windows including midday break', () => {
+    const meta = JSON.stringify({
+      openingHours: [
+        { from: '11:30', to: '14:30' },
+        { from: '17:30', to: '22:00' },
+      ],
+    });
+
+    expect(
+      evaluateStopOpeningHours({ startTime: '10:00', endTime: '11:00', metadataJson: meta })
+    ).toEqual({ kind: 'before-open', nextOpenTime: '11:30' });
+    expect(
+      evaluateStopOpeningHours({ startTime: '12:00', endTime: '13:30', metadataJson: meta })
+    ).toBeNull();
+    expect(
+      evaluateStopOpeningHours({ startTime: '15:00', endTime: '16:00', metadataJson: meta })
+    ).toEqual({ kind: 'midday-break', nextOpenTime: '17:30' });
+    expect(
+      evaluateStopOpeningHours({ startTime: '19:00', endTime: '21:00', metadataJson: meta })
+    ).toBeNull();
+    expect(
+      evaluateStopOpeningHours({ startTime: '21:00', endTime: '22:30', metadataJson: meta })
+    ).toEqual({ kind: 'runs-past-close', closeTime: '22:00' });
+    expect(
+      evaluateStopOpeningHours({ startTime: '22:15', endTime: '23:00', metadataJson: meta })
+    ).toEqual({ kind: 'after-close', lastCloseTime: '22:00' });
+  });
+
+  it('handles overnight opening windows (18:00–02:00) for both evening and early-morning visits', () => {
+    const meta = JSON.stringify({ openingHours: [{ from: '18:00', to: '02:00' }] });
+
+    expect(
+      evaluateStopOpeningHours({ startTime: '23:00', endTime: '01:00', metadataJson: meta })
+    ).toBeNull();
+    expect(
+      evaluateStopOpeningHours({ startTime: '00:30', endTime: '01:30', metadataJson: meta })
+    ).toBeNull();
+    expect(
+      evaluateStopOpeningHours({ startTime: '23:00', endTime: '02:30', metadataJson: meta })
+    ).toEqual({ kind: 'runs-past-close', closeTime: '02:00' });
+    expect(
+      evaluateStopOpeningHours({ startTime: '01:30', endTime: '02:30', metadataJson: meta })
+    ).toEqual({ kind: 'runs-past-close', closeTime: '02:00' });
+    expect(
+      evaluateStopOpeningHours({ startTime: '15:00', endTime: '16:00', metadataJson: meta })
+    ).toEqual({ kind: 'before-open', nextOpenTime: '18:00' });
+  });
+
+  it('ignores untimed stops and malformed metadata, and honors overrideTimes', () => {
+    const meta = JSON.stringify({ openingHours: [{ from: '10:00', to: '18:00' }] });
+    expect(
+      evaluateStopOpeningHours({ startTime: null, endTime: null, metadataJson: meta })
+    ).toBeNull();
+    expect(
+      evaluateStopOpeningHours({ startTime: '09:00', endTime: '10:00', metadataJson: '{bad' })
+    ).toBeNull();
+    expect(
+      evaluateStopOpeningHours(
+        { startTime: '11:00', endTime: '12:00', metadataJson: meta },
+        { startTime: '09:00', endTime: null }
+      )
+    ).toEqual({ kind: 'before-open', nextOpenTime: '10:00' });
+  });
+
+  it('keeps stopOpeningWarnings separate from travel conflictCount in analyzeDaySchedule', () => {
+    const museumMeta = JSON.stringify({ openingHours: [{ from: '10:00', to: '18:00' }] });
+    const day = makeDay(
+      [
+        makeStop('s1', 0, '09:00', '10:30', { title: 'Museum', metadataJson: museumMeta }),
+        makeStop('s2', 1, '11:00', '12:00', { title: 'Park' }),
+      ],
+      [makeLeg('l1', 's1', 's2', 15)]
+    );
+
+    const analysis = analyzeDaySchedule(day);
+    expect(analysis.conflictCount).toBe(0);
+    expect(analysis.stopOpeningWarnings).toEqual({
+      s1: { kind: 'before-open', nextOpenTime: '10:00' },
+    });
+  });
+
+  it('emits outside-opening-hours warnings in proposeDayReflow without delaying proposed times', () => {
+    const cafeMeta = JSON.stringify({ openingHours: [{ from: '09:00', to: '18:00' }] });
+    const museumMeta = JSON.stringify({ openingHours: [{ from: '10:00', to: '17:00' }] });
+
+    const day = makeDay(
+      [
+        makeStop('s1', 0, '16:30', '17:15', { title: 'Museum', metadataJson: museumMeta }),
+        makeStop('s2', 1, '17:10', '18:00', { title: 'Café Tomaselli', metadataJson: cafeMeta }),
+      ],
+      [makeLeg('l1', 's1', 's2', 15)]
+    );
+
+    // Full-day reflow: s2 shifts to 17:30–18:20 (does NOT wait or alter duration), warns runs-past-close 18:00
+    const fullProposal = proposeDayReflow(day);
+    expect(fullProposal.changes.map((c) => [c.stopId, c.newStartTime, c.newEndTime])).toEqual([
+      ['s2', '17:30', '18:20'],
+    ]);
+    expect(fullProposal.warnings).toEqual([
+      {
+        kind: 'outside-opening-hours',
+        stopId: 's2',
+        stopTitle: 'Café Tomaselli',
+        warning: { kind: 'runs-past-close', closeTime: '18:00' },
+      },
+    ]);
+
+    // Anchor edit: editing s1 to 09:00–10:00 (before museum opens at 10:00) and s2 shifts
+    const earlyDay = makeDay(
+      [
+        makeStop('s1', 0, '10:00', '11:00', { title: 'Museum', metadataJson: museumMeta }),
+        makeStop('s2', 1, '09:30', '10:30', { title: 'Café Tomaselli', metadataJson: cafeMeta }),
+      ],
+      [makeLeg('l1', 's1', 's2', 15)]
+    );
+    const anchorProposal = proposeDayReflow(earlyDay, {
+      anchorEdit: { stopId: 's1', startTime: '09:00', endTime: '10:00' },
+    });
+    expect(anchorProposal.changes.map((c) => [c.stopId, c.newStartTime, c.newEndTime])).toEqual([
+      ['s2', '10:15', '11:15'],
+    ]);
+    expect(anchorProposal.warnings).toEqual([
+      {
+        kind: 'outside-opening-hours',
+        stopId: 's1',
+        stopTitle: 'Museum',
+        warning: { kind: 'before-open', nextOpenTime: '10:00' },
       },
     ]);
   });

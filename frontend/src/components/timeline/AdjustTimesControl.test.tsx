@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@/i18n';
 import i18n from '@/i18n';
-import { AdjustTimesControl } from './AdjustTimesControl';
+import { AdjustTimesControl, AnchorAdjustPreviewDialog } from './AdjustTimesControl';
 import { DayCarryOverStrip } from './DayCarryOverStrip';
 import type { TripDayDto, TripStopDto } from '@/lib/types';
 
@@ -209,6 +209,65 @@ describe('AdjustTimesControl', () => {
     );
     expect(screen.getByText('2 time conflicts')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Adjust times' })).toBeNull();
+  });
+
+  it('displays outside-opening-hours warnings in AdjustTimesControl and AnchorAdjustPreviewDialog', () => {
+    const day = makeConflictDay();
+    // Café Tomaselli shifts from 12:50–14:00 to 13:03–14:13 -> closes at 14:00!
+    day.stops[1] = {
+      ...day.stops[1],
+      metadataJson: JSON.stringify({ openingHours: [{ from: '09:00', to: '14:00' }] }),
+    };
+
+    render(
+      <AdjustTimesControl
+        day={day}
+        conflictCount={1}
+        hasPendingRoutes={false}
+        canAdjustTimes
+        onApply={vi.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Adjust times' }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/Café Tomaselli closes at 14:00/);
+
+    render(
+      <AnchorAdjustPreviewDialog
+        open
+        onOpenChange={vi.fn()}
+        anchorEdit={{ stopId: 's1', startTime: '11:30', endTime: '12:45', isTimeFixed: true }}
+        anchorStop={day.stops[0]}
+        proposal={{
+          changes: [
+            {
+              stopId: 's2',
+              title: 'Café Tomaselli',
+              rowVersion: 3,
+              oldStartTime: '12:50',
+              oldEndTime: '14:00',
+              newStartTime: '15:00',
+              newEndTime: '16:10',
+              crossesMidnight: false,
+            },
+          ],
+          fixedAnchors: [],
+          warnings: [
+            {
+              kind: 'outside-opening-hours',
+              stopId: 's2',
+              stopTitle: 'Café Tomaselli',
+              warning: { kind: 'midday-break', nextOpenTime: '17:30' },
+            },
+          ],
+        }}
+        onApply={vi.fn()}
+      />
+    );
+
+    expect(
+      screen.getByText('Café Tomaselli is closed then — reopens at 17:30')
+    ).toBeTruthy();
   });
 });
 

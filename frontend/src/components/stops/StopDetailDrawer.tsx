@@ -27,7 +27,14 @@ import { invalidateAtlas } from '@/lib/atlasCache';
 import { useOptionalAuth } from '@/app/AuthContext';
 import { useOfflineAttachmentUrl } from '@/lib/offline';
 import { makeToastError } from '@/lib/formatters';
-import { isOvernightRange } from '@/lib/schedule';
+import {
+  formatClockMinutes,
+  isOvernightRange,
+  MAX_OPENING_HOURS_WINDOWS,
+  parseClockMinutes,
+  parseOpeningHours,
+  type OpeningHoursWindow,
+} from '@/lib/schedule';
 import { safeExternalUrl } from '@/lib/safeUrl';
 import {
   CATEGORY_COLOR_PRESETS,
@@ -47,6 +54,7 @@ import {
   Dialog,
   Drawer,
   FieldLabel,
+  IconButton,
   Input,
   InsetPanel,
   SectionLabel,
@@ -94,15 +102,34 @@ interface StopMetadata {
   checkIn?: string;
   checkOut?: string;
   venueOrSeat?: string;
+  openingHours?: OpeningHoursWindow[];
+  [key: string]: unknown;
 }
 
 function parseMeta(json: string | null | undefined): StopMetadata {
   if (!json) return {};
   try {
-    return JSON.parse(json) as StopMetadata;
+    const parsed = JSON.parse(json);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    return parsed as StopMetadata;
   } catch {
     return {};
   }
+}
+
+function normalizeOpeningHoursRows(rows: OpeningHoursWindow[]): OpeningHoursWindow[] {
+  const result: OpeningHoursWindow[] = [];
+  for (const row of rows) {
+    const fromMin = parseClockMinutes(row.from);
+    const toMin = parseClockMinutes(row.to);
+    if (fromMin === null || toMin === null || fromMin === toMin) continue;
+    result.push({
+      from: formatClockMinutes(fromMin),
+      to: formatClockMinutes(toMin),
+    });
+    if (result.length >= MAX_OPENING_HOURS_WINDOWS) break;
+  }
+  return result;
 }
 
 function isBookingCategory(cat: CategoryDto | undefined): boolean {
@@ -149,6 +176,8 @@ export function StopDetailDrawer({
   const [startTime, setStartTime] = useState('');
   const [endTime, setEndTime] = useState('');
   const [isTimeFixed, setIsTimeFixed] = useState(false);
+  const [openingHours, setOpeningHours] = useState<OpeningHoursWindow[]>([]);
+  const [openingHoursOpen, setOpeningHoursOpen] = useState(false);
   const [address, setAddress] = useState('');
   const [latitude, setLatitude] = useState('');
   const [longitude, setLongitude] = useState('');
@@ -192,6 +221,14 @@ export function StopDetailDrawer({
   const ticketInputRef = useRef<HTMLInputElement>(null);
 
   const baseMeta = useMemo(() => parseMeta(stop?.metadataJson), [stop?.metadataJson]);
+  const baseOpeningHours = useMemo(
+    () => parseOpeningHours(stop?.metadataJson),
+    [stop?.metadataJson]
+  );
+  const normalizedOpeningHours = useMemo(
+    () => normalizeOpeningHoursRows(openingHours),
+    [openingHours]
+  );
   const wasOpenRef = useRef(false);
   const lastStopIdRef = useRef<string | null>(null);
 
@@ -210,11 +247,14 @@ export function StopDetailDrawer({
     if (!isOpening && !isStopChanged) return;
 
     const meta = parseMeta(stop.metadataJson);
+    const parsedOpeningHours = parseOpeningHours(stop.metadataJson);
     setTitle(stop.title);
     setCategoryId(stop.categoryId ?? '');
     setStartTime(stop.startTime ? stop.startTime.slice(0, 5) : '');
     setEndTime(stop.endTime ? stop.endTime.slice(0, 5) : '');
     setIsTimeFixed(Boolean(stop.startTime && stop.isTimeFixed));
+    setOpeningHours(parsedOpeningHours);
+    setOpeningHoursOpen(parsedOpeningHours.length > 0);
     setAddress(stop.address ?? '');
     setLatitude(stop.latitude != null ? String(stop.latitude) : '');
     setLongitude(stop.longitude != null ? String(stop.longitude) : '');
@@ -254,12 +294,19 @@ export function StopDetailDrawer({
 
   const isDirty = useMemo(() => {
     if (!stop) return false;
+    const openingHoursDirty =
+      normalizedOpeningHours.length !== baseOpeningHours.length ||
+      normalizedOpeningHours.some(
+        (w, i) =>
+          w.from !== baseOpeningHours[i].from || w.to !== baseOpeningHours[i].to
+      );
     return (
       title !== stop.title ||
       categoryId !== (stop.categoryId ?? '') ||
       startTime !== (stop.startTime ? stop.startTime.slice(0, 5) : '') ||
       endTime !== (stop.endTime ? stop.endTime.slice(0, 5) : '') ||
       isTimeFixed !== Boolean(stop.startTime && stop.isTimeFixed) ||
+      openingHoursDirty ||
       address !== (stop.address ?? '') ||
       latitude !== (stop.latitude != null ? String(stop.latitude) : '') ||
       longitude !== (stop.longitude != null ? String(stop.longitude) : '') ||
@@ -274,6 +321,8 @@ export function StopDetailDrawer({
   }, [
     stop,
     baseMeta,
+    baseOpeningHours,
+    normalizedOpeningHours,
     title,
     categoryId,
     startTime,
@@ -318,10 +367,15 @@ export function StopDetailDrawer({
     if (readOnly || !isDirty || saving) return;
     setSaving(true);
     try {
-      const meta: StopMetadata = {};
+      const meta: StopMetadata = { ...baseMeta };
+      delete meta.checkIn;
+      delete meta.checkOut;
+      delete meta.venueOrSeat;
+      delete meta.openingHours;
       if (checkIn.trim()) meta.checkIn = checkIn.trim();
       if (checkOut.trim()) meta.checkOut = checkOut.trim();
       if (venueOrSeat.trim()) meta.venueOrSeat = venueOrSeat.trim();
+      if (normalizedOpeningHours.length > 0) meta.openingHours = normalizedOpeningHours;
       const metadataJson = Object.keys(meta).length > 0 ? JSON.stringify(meta) : null;
 
       await onSaveStop(stop.id, {
@@ -637,70 +691,250 @@ export function StopDetailDrawer({
           )}
 
           {readOnly ? (
-            (startTime || endTime) && (
-              <div className="flex items-center gap-2 text-sm text-[var(--ink-secondary)] font-numeric">
-                <Clock className="h-4 w-4 text-[var(--ink-muted)] shrink-0" />
-                <span className="inline-flex items-baseline">
-                  <span>
-                    {startTime || '-'}
-                    {endTime ? ` – ${endTime}` : ''}
-                  </span>
-                  {isOvernightRange(startTime, endTime) && (
-                    <sup
-                      aria-label={t('timeline.nextDayAria')}
-                      className="ms-0.5 text-[10px] font-semibold text-[var(--ink-muted)]"
-                    >
-                      +1
-                    </sup>
-                  )}
-                </span>
-                {stop.isTimeFixed && startTime && (
-                  <span className="px-1.5 py-0.5 rounded-[var(--radius-inner)] bg-[var(--surface-inset)] border border-[var(--border-strong)] text-[11px] font-sans font-medium text-[var(--ink-secondary)]">
-                    {t('timeline.fixedTimeBadge')}
-                  </span>
+            (startTime || endTime || baseOpeningHours.length > 0) && (
+              <div className="space-y-1.5">
+                {(startTime || endTime) && (
+                  <div className="flex items-center gap-2 text-sm text-[var(--ink-secondary)] font-numeric">
+                    <Clock className="h-4 w-4 text-[var(--ink-muted)] shrink-0" />
+                    <span className="inline-flex items-baseline">
+                      <span>
+                        {startTime || '-'}
+                        {endTime ? ` – ${endTime}` : ''}
+                      </span>
+                      {isOvernightRange(startTime, endTime) && (
+                        <sup
+                          aria-label={t('timeline.nextDayAria')}
+                          className="ms-0.5 text-[10px] font-semibold text-[var(--ink-muted)]"
+                        >
+                          +1
+                        </sup>
+                      )}
+                    </span>
+                    {stop.isTimeFixed && startTime && (
+                      <span className="px-1.5 py-0.5 rounded-[var(--radius-inner)] bg-[var(--surface-inset)] border border-[var(--border-strong)] text-[11px] font-sans font-medium text-[var(--ink-secondary)]">
+                        {t('timeline.fixedTimeBadge')}
+                      </span>
+                    )}
+                  </div>
+                )}
+                {baseOpeningHours.length > 0 && (
+                  <div className="flex items-baseline gap-2 text-xs text-[var(--ink-secondary)]">
+                    <span className="font-medium text-[var(--ink-muted)] shrink-0">
+                      {t('stopDetail.openingHours')}:
+                    </span>
+                    <span className="font-numeric inline-flex flex-wrap items-baseline">
+                      {baseOpeningHours.map((w, idx) => (
+                        <span
+                          key={`${w.from}-${w.to}-${idx}`}
+                          className="inline-flex items-baseline"
+                        >
+                          {idx > 0 && (
+                            <span className="me-1.5 text-[var(--ink-muted)]">,</span>
+                          )}
+                          <span>{`${w.from}–${w.to}`}</span>
+                          {isOvernightRange(w.from, w.to) && (
+                            <sup
+                              aria-label={t('timeline.nextDayAria')}
+                              className="ms-0.5 text-[10px] font-semibold text-[var(--ink-muted)]"
+                            >
+                              +1
+                            </sup>
+                          )}
+                        </span>
+                      ))}
+                    </span>
+                  </div>
                 )}
               </div>
             )
           ) : (
-            <div className="space-y-2">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <FieldLabel htmlFor="stop-start">{t('timeline.startTime')}</FieldLabel>
-                  <Input
-                    id="stop-start"
-                    type="time"
-                    className="font-numeric"
-                    value={startTime}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setStartTime(val);
-                      if (!val) setIsTimeFixed(false);
-                    }}
-                  />
+            <div className="space-y-2.5">
+              <div className="space-y-2">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <FieldLabel htmlFor="stop-start">{t('timeline.startTime')}</FieldLabel>
+                    <Input
+                      id="stop-start"
+                      type="time"
+                      className="font-numeric"
+                      value={startTime}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setStartTime(val);
+                        if (!val) setIsTimeFixed(false);
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <FieldLabel htmlFor="stop-end">{t('timeline.endTime')}</FieldLabel>
+                    <Input
+                      id="stop-end"
+                      type="time"
+                      className="font-numeric"
+                      value={endTime}
+                      onChange={(e) => setEndTime(e.target.value)}
+                    />
+                  </div>
                 </div>
-                <div>
-                  <FieldLabel htmlFor="stop-end">{t('timeline.endTime')}</FieldLabel>
-                  <Input
-                    id="stop-end"
-                    type="time"
-                    className="font-numeric"
-                    value={endTime}
-                    onChange={(e) => setEndTime(e.target.value)}
-                  />
-                </div>
+                <Switch
+                  id="stop-time-fixed"
+                  checked={Boolean(startTime) && isTimeFixed}
+                  disabled={!startTime}
+                  onCheckedChange={setIsTimeFixed}
+                  label={t('timeline.fixedTime')}
+                  hint={
+                    !startTime
+                      ? t('timeline.fixedTimeNeedsStart')
+                      : t('timeline.fixedTimeHint')
+                  }
+                />
               </div>
-              <Switch
-                id="stop-time-fixed"
-                checked={Boolean(startTime) && isTimeFixed}
-                disabled={!startTime}
-                onCheckedChange={setIsTimeFixed}
-                label={t('timeline.fixedTime')}
-                hint={
-                  !startTime
-                    ? t('timeline.fixedTimeNeedsStart')
-                    : t('timeline.fixedTimeHint')
-                }
-              />
+
+              <div className="rounded-[var(--radius-control)] bg-[var(--surface-inset)] border border-[var(--border-subtle)]">
+                <button
+                  type="button"
+                  aria-expanded={openingHoursOpen}
+                  onClick={() => {
+                    if (!openingHoursOpen && openingHours.length === 0) {
+                      setOpeningHours([{ from: '', to: '' }]);
+                    }
+                    setOpeningHoursOpen(!openingHoursOpen);
+                  }}
+                  className="w-full flex items-center justify-between gap-2 px-3 py-2 text-xs font-semibold text-[var(--ink-secondary)] cursor-pointer select-none text-start"
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <ChevronRight
+                      className={`h-3.5 w-3.5 text-[var(--ink-muted)] transition-transform ${
+                        openingHoursOpen ? 'rotate-90' : ''
+                      }`}
+                    />
+                    <Clock className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
+                    <span>{t('stopDetail.openingHours')}</span>
+                  </span>
+                  {normalizedOpeningHours.length > 0 && !openingHoursOpen && (
+                    <span className="font-numeric text-[11px] font-normal text-[var(--ink-muted)] truncate">
+                      {normalizedOpeningHours.map((w) => `${w.from}–${w.to}`).join(', ')}
+                    </span>
+                  )}
+                </button>
+                {openingHoursOpen && (
+                  <div className="px-3 pb-3 pt-2 border-t border-[var(--border-subtle)] space-y-2">
+                    {openingHours.map((row, idx) => {
+                      const overnight = Boolean(
+                        row.from && row.to && isOvernightRange(row.from, row.to)
+                      );
+                      return (
+                        <div key={idx} className="flex items-end gap-1.5">
+                          <div className="grid grid-cols-2 gap-2 flex-1 min-w-0">
+                            <div>
+                              {idx === 0 ? (
+                                <FieldLabel htmlFor={`stop-open-from-${idx}`}>
+                                  {t('stopDetail.openingHoursFrom')}
+                                </FieldLabel>
+                              ) : (
+                                <label
+                                  htmlFor={`stop-open-from-${idx}`}
+                                  className="sr-only"
+                                >
+                                  {t('stopDetail.openingHoursFrom')}
+                                </label>
+                              )}
+                              <Input
+                                id={`stop-open-from-${idx}`}
+                                type="time"
+                                inputSize="sm"
+                                className="font-numeric bg-[var(--surface)]"
+                                value={row.from}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setOpeningHours((prev) =>
+                                    prev.map((w, i) =>
+                                      i === idx ? { ...w, from: val } : w
+                                    )
+                                  );
+                                }}
+                              />
+                            </div>
+                            <div>
+                              {idx === 0 ? (
+                                <FieldLabel htmlFor={`stop-open-to-${idx}`}>
+                                  {t('stopDetail.openingHoursUntil')}
+                                </FieldLabel>
+                              ) : (
+                                <label
+                                  htmlFor={`stop-open-to-${idx}`}
+                                  className="sr-only"
+                                >
+                                  {t('stopDetail.openingHoursUntil')}
+                                </label>
+                              )}
+                              <div className="flex items-center gap-1">
+                                <Input
+                                  id={`stop-open-to-${idx}`}
+                                  type="time"
+                                  inputSize="sm"
+                                  className="font-numeric bg-[var(--surface)] flex-1 min-w-0"
+                                  value={row.to}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    setOpeningHours((prev) =>
+                                      prev.map((w, i) =>
+                                        i === idx ? { ...w, to: val } : w
+                                      )
+                                    );
+                                  }}
+                                />
+                                {overnight && (
+                                  <span
+                                    aria-label={t('timeline.nextDayAria')}
+                                    className="text-[11px] font-semibold font-numeric text-[var(--ink-muted)] shrink-0"
+                                  >
+                                    +1
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                          <IconButton
+                            type="button"
+                            variant="ghost"
+                            aria-label={t('stopDetail.removeOpeningHours')}
+                            title={t('stopDetail.removeOpeningHours')}
+                            className="text-[var(--ink-muted)] hover:text-[var(--danger-ink)] shrink-0"
+                            onClick={() => {
+                              const next = openingHours.filter((_, i) => i !== idx);
+                              setOpeningHours(next);
+                              if (next.length === 0) {
+                                setOpeningHoursOpen(false);
+                              }
+                            }}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </IconButton>
+                        </div>
+                      );
+                    })}
+                    {openingHours.length < MAX_OPENING_HOURS_WINDOWS && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-2 -ms-2 text-xs text-[var(--ink-secondary)]"
+                        onClick={() =>
+                          setOpeningHours((prev) =>
+                            prev.length < MAX_OPENING_HOURS_WINDOWS
+                              ? [...prev, { from: '', to: '' }]
+                              : prev
+                          )
+                        }
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        {t('stopDetail.addOpeningHours')}
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
           )}
 

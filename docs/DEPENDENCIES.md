@@ -91,7 +91,7 @@ Adding, renaming, or changing a runtime setting touches **every link in this cha
   - `frontend/src/components/layout/TripLayout.tsx` (desktop split / list / map layout + mobile tabs)
   - `frontend/src/components/timeline/DayHeader.tsx` (two-tier day title + right-aligned compact actions bar + optional conflict status bar)
   - `frontend/src/components/timeline/DayRail.tsx`, `StopCard.tsx`, `RouteConnector.tsx`, `QuickAddBar.tsx`, `AdjustTimesControl.tsx`, `DayCarryOverStrip.tsx`
-  - `frontend/src/lib/schedule.ts` (pure client-side schedule conflict/gap analysis, overnight carry-over, and stateless gap-absorbing reflow)
+  - `frontend/src/lib/schedule.ts` (pure client-side schedule conflict/gap analysis, optional `metadataJson.openingHours` warnings, overnight carry-over, and stateless gap-absorbing reflow)
   - `frontend/src/components/map/TripMap.tsx` (`MapFocusTarget` with monotonic `nonce`, click-to-focus stops & legs, `prefers-reduced-motion`)
   - `frontend/src/components/weather/WeatherWidgets.tsx` (`DayWeatherToggle`, `DayWeatherStrip`)
   - `frontend/src/components/stops/StopDetailDrawer.tsx`, `tickets/TicketsPanel.tsx`, `notes/NotesPanel.tsx`

@@ -234,4 +234,105 @@ describe('StopCard schedule features', () => {
       );
     });
   });
+
+  it('shows inline opening-hours warning cue only when showScheduleStatus is true', () => {
+    const stop = makeStop({ title: 'Café Tomaselli' });
+    const day = makeDay([stop]);
+
+    const { rerender } = render(
+      wrap(
+        <StopCard
+          stop={stop}
+          index={0}
+          day={day}
+          days={[day]}
+          openingWarning={{ kind: 'before-open', nextOpenTime: '11:00' }}
+          showScheduleStatus
+          onSelect={vi.fn()}
+        />
+      )
+    );
+    expect(screen.getByText('Opens 11:00')).toBeTruthy();
+
+    rerender(
+      wrap(
+        <StopCard
+          stop={stop}
+          index={0}
+          day={day}
+          days={[day]}
+          openingWarning={{ kind: 'midday-break', nextOpenTime: '17:30' }}
+          showScheduleStatus
+          onSelect={vi.fn()}
+        />
+      )
+    );
+    expect(screen.getByText('Closed · opens 17:30')).toBeTruthy();
+
+    rerender(
+      wrap(
+        <StopCard
+          stop={stop}
+          index={0}
+          day={day}
+          days={[day]}
+          openingWarning={{ kind: 'runs-past-close', closeTime: '18:00' }}
+          showScheduleStatus={false}
+          onSelect={vi.fn()}
+        />
+      )
+    );
+    expect(screen.queryByText('Closes 18:00')).toBeNull();
+  });
+
+  it('includes outside-opening-hours warning in Save and adjust following proposal', async () => {
+    const s1 = makeStop({ id: 's1', sortOrder: 0, startTime: '16:00', endTime: '16:30' });
+    const s2 = makeStop({
+      id: 's2',
+      sortOrder: 1,
+      title: 'Café Tomaselli',
+      startTime: '17:00',
+      endTime: '17:45',
+      metadataJson: JSON.stringify({ openingHours: [{ from: '09:00', to: '18:00' }] }),
+    });
+    const day = makeDay([s1, s2]);
+    const onSaveAndAdjustFollowing = vi.fn().mockResolvedValue(undefined);
+
+    render(
+      wrap(
+        <StopCard
+          stop={s1}
+          index={0}
+          day={day}
+          days={[day]}
+          onSelect={vi.fn()}
+          onUpdateTime={vi.fn()}
+          onSaveAndAdjustFollowing={onSaveAndAdjustFollowing}
+        />
+      )
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit time' }));
+    // Push s1 end to 17:15 -> s2 shifts to 17:35–18:20 (past 18:00 closing time)
+    fireEvent.change(document.getElementById('et-s1') as HTMLInputElement, {
+      target: { value: '17:15' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save and adjust following' }));
+    await waitFor(() => {
+      expect(onSaveAndAdjustFollowing).toHaveBeenCalledWith(
+        expect.objectContaining({ stopId: 's1', endTime: '17:15' }),
+        expect.objectContaining({
+          warnings: [
+            {
+              kind: 'outside-opening-hours',
+              stopId: 's2',
+              stopTitle: 'Café Tomaselli',
+              warning: { kind: 'runs-past-close', closeTime: '18:00' },
+            },
+          ],
+        })
+      );
+    });
+  });
 });

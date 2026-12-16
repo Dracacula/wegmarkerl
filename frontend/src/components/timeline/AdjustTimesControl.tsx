@@ -94,6 +94,29 @@ function formatWarningText(
       return t('timeline.warningPastMidnight', {
         stop: warning.stopTitle,
       });
+    case 'outside-opening-hours':
+      switch (warning.warning.kind) {
+        case 'before-open':
+          return t('timeline.warningOpeningBeforeOpen', {
+            stop: warning.stopTitle,
+            time: warning.warning.nextOpenTime,
+          });
+        case 'midday-break':
+          return t('timeline.warningOpeningMiddayBreak', {
+            stop: warning.stopTitle,
+            time: warning.warning.nextOpenTime,
+          });
+        case 'after-close':
+          return t('timeline.warningOpeningAfterClose', {
+            stop: warning.stopTitle,
+            time: warning.warning.lastCloseTime,
+          });
+        case 'runs-past-close':
+          return t('timeline.warningOpeningRunsPastClose', {
+            stop: warning.stopTitle,
+            time: warning.warning.closeTime,
+          });
+      }
   }
 }
 

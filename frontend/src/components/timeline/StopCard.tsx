@@ -3,6 +3,7 @@ import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useTranslation } from 'react-i18next';
 import {
+  AlertTriangle,
   Camera,
   Clock,
   GripVertical,
@@ -35,6 +36,7 @@ import {
   type AnchorStopEdit,
   type DayCarryOver,
   type DayReflowProposal,
+  type StopOpeningWarning,
 } from '@/lib/schedule';
 import { useTheme } from '@/theme/ThemeProvider';
 import {
@@ -59,6 +61,8 @@ export interface StopCardProps {
   category?: CategoryDto;
   day?: TripDayDto;
   prevDayCarryOver?: DayCarryOver | null;
+  openingWarning?: StopOpeningWarning | null;
+  showScheduleStatus?: boolean;
   days: TripDayDto[];
   selected?: boolean;
   readOnly?: boolean;
@@ -79,6 +83,22 @@ export interface StopCardProps {
   onDelete?: (stop: TripStopDto) => void;
 }
 
+function formatOpeningWarningBadge(
+  warning: StopOpeningWarning,
+  t: (key: string, opts?: Record<string, unknown>) => string
+): string {
+  switch (warning.kind) {
+    case 'before-open':
+      return t('timeline.openingBeforeOpen', { time: warning.nextOpenTime });
+    case 'midday-break':
+      return t('timeline.openingMiddayBreak', { time: warning.nextOpenTime });
+    case 'after-close':
+      return t('timeline.openingAfterClose', { time: warning.lastCloseTime });
+    case 'runs-past-close':
+      return t('timeline.openingRunsPastClose', { time: warning.closeTime });
+  }
+}
+
 export function StopCard({
   stop,
   index,
@@ -87,6 +107,8 @@ export function StopCard({
   category,
   day,
   prevDayCarryOver = null,
+  openingWarning = null,
+  showScheduleStatus = false,
   days,
   selected = false,
   readOnly = false,
@@ -411,8 +433,22 @@ export function StopCard({
             )}
           </div>
 
-          {(hasTickets || photoCount > 0 || stop.isPrivateNotes) && (
+          {((showScheduleStatus && openingWarning) ||
+            hasTickets ||
+            photoCount > 0 ||
+            stop.isPrivateNotes) && (
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              {showScheduleStatus && openingWarning && (
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--danger-ink)] font-numeric">
+                  <AlertTriangle
+                    className="h-3 w-3 shrink-0"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  <span>{formatOpeningWarningBadge(openingWarning, t)}</span>
+                </span>
+              )}
+
               {hasTickets && (
                 <Badge tone="primary">
                   <Ticket className="h-3 w-3" />

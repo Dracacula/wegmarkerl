@@ -222,4 +222,123 @@ describe('StopDetailDrawer state preservation & null-clearing payload', () => {
       );
     });
   });
+
+  it('edits multi-window opening hours up to 3 windows, shows +1 for overnight, drops incomplete rows, and preserves existing metadata', async () => {
+    const onSaveStop = vi.fn().mockResolvedValue(undefined);
+    const stop = makeStop({
+      metadataJson: JSON.stringify({ checkIn: '15:00', customTag: 'keep-me' }),
+    });
+
+    render(
+      wrap(
+        <StopDetailDrawer
+          open
+          onOpenChange={vi.fn()}
+          tripId="trip-1"
+          stop={stop}
+          categories={BASE_CATEGORIES}
+          onSaveStop={onSaveStop}
+        />
+      )
+    );
+
+    const toggle = screen.getByRole('button', { name: /opening hours|öffnungszeiten/i });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    const saveBtn = screen.getByRole('button', { name: /^save$|^speichern$/i });
+    expect(saveBtn).toBeDisabled();
+
+    // Expanding seeds 1 empty row without making the form dirty
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(document.getElementById('stop-open-from-0')).toBeTruthy();
+    expect(saveBtn).toBeDisabled();
+
+    // Row 0: lunch window 11:30–14:30
+    fireEvent.change(document.getElementById('stop-open-from-0') as HTMLInputElement, {
+      target: { value: '11:30' },
+    });
+    fireEvent.change(document.getElementById('stop-open-to-0') as HTMLInputElement, {
+      target: { value: '14:30' },
+    });
+    expect(saveBtn).not.toBeDisabled();
+
+    // Add row 1: overnight dinner/bar 18:00–02:00 -> shows +1 cue
+    const addBtn = screen.getByRole('button', { name: /add hours|zeitraum hinzufügen/i });
+    fireEvent.click(addBtn);
+    fireEvent.change(document.getElementById('stop-open-from-1') as HTMLInputElement, {
+      target: { value: '18:00' },
+    });
+    fireEvent.change(document.getElementById('stop-open-to-1') as HTMLInputElement, {
+      target: { value: '02:00' },
+    });
+    expect(screen.getByText('+1')).toBeTruthy();
+
+    // Add row 2 (max 3): leave incomplete (only from set) -> Add button disappears, incomplete row dropped on save
+    fireEvent.click(addBtn);
+    expect(screen.queryByRole('button', { name: /add hours|zeitraum hinzufügen/i })).toBeNull();
+    fireEvent.change(document.getElementById('stop-open-from-2') as HTMLInputElement, {
+      target: { value: '20:00' },
+    });
+
+    fireEvent.click(saveBtn);
+    await waitFor(() => {
+      expect(onSaveStop).toHaveBeenCalledTimes(1);
+    });
+    const savedPayload = onSaveStop.mock.calls[0][1];
+    expect(JSON.parse(savedPayload.metadataJson)).toEqual({
+      checkIn: '15:00',
+      customTag: 'keep-me',
+      openingHours: [
+        { from: '11:30', to: '14:30' },
+        { from: '18:00', to: '02:00' },
+      ],
+    });
+  });
+
+  it('auto-expands existing opening hours and displays formatted read-only opening hours', () => {
+    const stopWithHours = makeStop({
+      metadataJson: JSON.stringify({
+        openingHours: [
+          { from: '11:30', to: '14:30' },
+          { from: '18:00', to: '02:00' },
+        ],
+      }),
+    });
+
+    const { rerender } = render(
+      wrap(
+        <StopDetailDrawer
+          open
+          onOpenChange={vi.fn()}
+          tripId="trip-1"
+          stop={stopWithHours}
+          categories={BASE_CATEGORIES}
+          onSaveStop={vi.fn()}
+        />
+      )
+    );
+
+    const toggle = screen.getByRole('button', { name: /^opening hours$|^öffnungszeiten$/i });
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect((document.getElementById('stop-open-from-0') as HTMLInputElement).value).toBe('11:30');
+    expect((document.getElementById('stop-open-to-1') as HTMLInputElement).value).toBe('02:00');
+
+    // Read-only view (e.g. SharedTripViewer) shows formatted opening hours with +1 cue
+    rerender(
+      wrap(
+        <StopDetailDrawer
+          open
+          readOnly
+          onOpenChange={vi.fn()}
+          tripId="trip-1"
+          stop={stopWithHours}
+          categories={BASE_CATEGORIES}
+          onSaveStop={vi.fn()}
+        />
+      )
+    );
+    expect(screen.getByText('11:30–14:30')).toBeTruthy();
+    expect(screen.getByText('18:00–02:00')).toBeTruthy();
+    expect(screen.getByText('+1')).toBeTruthy();
+  });
 });
