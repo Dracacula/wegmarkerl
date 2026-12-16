@@ -17,7 +17,7 @@ export const PopoverContent = React.forwardRef<
       sideOffset={sideOffset}
       collisionPadding={collisionPadding}
       className={cn(
-        'z-50 max-w-[calc(100%-1.5rem)] p-3.5 atlas-popover atlas-pop-anim',
+        'z-50 max-w-[calc(100%-1.5rem)] max-h-[var(--radix-popover-content-available-height)] overflow-y-auto overscroll-contain atlas-scroll p-3.5 atlas-popover atlas-pop-anim',
         className
       )}
       {...props}
