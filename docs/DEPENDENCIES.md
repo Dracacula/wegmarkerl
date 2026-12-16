@@ -1,0 +1,212 @@
+# Feature Dependencies & Shared Components
+
+> **Maintenance rule:** Check this map before modifying any feature, DTO, setting, or shared component. Whenever you add, rename, move, or change a cross-file dependency, shared component contract, or feature boundary, **update this file in the same change** so it stays accurate for both humans and coding agents.
+
+---
+
+## 1. Global Invariants (Checked Across All Features)
+
+| Area | Rule / Coupling | Files & Automated Guards |
+| :--- | :--- | :--- |
+| **Backend 4-layer architecture** | Strictly one-way references: `Wegmarkerl.API` → `Wegmarkerl.Businesslogic` → `Wegmarkerl.DataAccess` → `Wegmarkerl.Entities`. `Wegmarkerl.Entities` has zero package/project references (BCL only). | `backend/Wegmarkerl.sln`, `backend/Wegmarkerl.Businesslogic.Tests/ProjectStructureTests.cs` |
+| **EF Core model & migrations** | Any entity or fluent configuration change needs a strictly increasing migration and updated snapshot/latest-migration constants. | `backend/Wegmarkerl.DataAccess/Persistence/Migrations/`, `backend/Wegmarkerl.Integration.Tests/MigrationModelSyncTests.cs` |
+| **Trip authorization** | Every trip-scoped read or write (stops, legs, attachments, share links, invitations, group packing) must call `ITripAuthorizationService` (`EnsureCanReadAsync`, `EnsureCanEditAsync`, `EnsureIsOwnerAsync`). | `backend/Wegmarkerl.Businesslogic/Services/TripAuthorizationService.cs`, `backend/Wegmarkerl.Integration.Tests/RoleMatrixAuthorizationTests.cs` |
+| **Outbound URL safety (SSRF)** | Every external URL (OIDC, routing, geocoding, tiles) passes through `OutboundUrlValidator`. `TrustedProviderHosts` applies to data providers only—never OIDC. Cloud metadata and link-local ranges are always blocked. | `backend/Wegmarkerl.Businesslogic/Security/SecurityPrimitives.cs`, `backend/Wegmarkerl.Integration.Tests/SecurityHardeningIntegrationTests.cs` |
+| **Image metadata stripping** | All uploaded and ZIP-imported images (JPEG, PNG, WebP, GIF) pass through `ImageMetadataStripper`. | `backend/Wegmarkerl.Businesslogic/Security/SecurityPrimitives.cs`, `AttachmentService.cs`, `BackupService.cs` |
+| **Share link privacy boundary** | Public share responses are projected only through `ShareScopeRules` and `ShareProjectionService`. Never expose private stop notes, packing lists, journal notes, or member emails. | `backend/Wegmarkerl.Businesslogic/Rules/ShareScopeRules.cs`, `Services/ShareProjectionService.cs`, `Wegmarkerl.Businesslogic.Tests/ShareScopeRulesTests.cs` |
+| **SPA fallback & Service Worker** | SPA fallback runs only when `context.GetEndpoint() is null` (never `MapFallback`), and Workbox must never intercept `/api/*`. | `backend/Wegmarkerl.API/Middleware/SpaFallbackMiddleware.cs`, `frontend/vite.config.ts` |
+| **i18n parity (EN/DE)** | `en.json` and `de.json` must have identical keys and `{placeholder}` names. German uses informal `"du"`. | `frontend/src/i18n/en.json`, `frontend/src/i18n/de.json`, `frontend/src/i18n/i18n.test.ts` |
+| **Theme & design tokens** | Light (`:root`) and dark (`[data-theme="dark"]`) semantic CSS variables must stay paired; components consume tokens instead of hardcoded colors. | `frontend/src/theme/tokens.css`, `frontend/src/index.css`, `frontend/src/theme/ThemeProvider.tsx` |
+| **Public docs sync** | Endpoint/DTO changes → `docs/API_CONTRACT.md`; user-visible changes → `CHANGELOG.md` `[Unreleased]`; feature/provider/Compose/`.env` changes → `README.md`, `docs/DEPLOYMENT.md`, `docs/EXTERNAL_SERVICES.md`; dependency changes → `docs/DEPENDENCIES.md`. | `README.md`, `CHANGELOG.md`, `docs/*.md`, `AGENTS.md` |
+
+---
+
+## 2. Feature Dependency Matrix ("If you change X → also check/update Y")
+
+### 2.1 Admin Settings & Runtime Providers
+Adding, renaming, or changing a runtime setting touches **every link in this chain**:
+
+1. **Entity / DTO contract:**
+   - `backend/Wegmarkerl.Entities/DTOs/SettingsDtos.cs` (`RuntimeSettings`, `PublicConfigDto`)
+   - `backend/Wegmarkerl.Entities/DTOs/AuthDtos.cs` (`AdminSettingsDto`, `UpdateAdminSettingsRequest`)
+   - `backend/Wegmarkerl.Entities/Helpers/DtoMapper.cs` (`ToAdminDto`, `ToPublicConfigDto`)
+2. **Persistence & validation:**
+   - `backend/Wegmarkerl.DataAccess/Settings/DataProtectionSettingsStore.cs` (load/save keys, defaults, DataProtection encryption for secrets)
+   - `backend/Wegmarkerl.Businesslogic/Services/SettingsService.cs` (provider enum validation, SSRF checks, secret preservation on blank update, Google key validation)
+   - `backend/Wegmarkerl.API/Controllers/AdminController.cs` & `ConfigAndGeoController.cs` (`/api/config`)
+3. **Frontend types, UI & copy:**
+   - `frontend/src/lib/types.ts` (`PublicConfig`, `AdminSettings`, `UpdateAdminSettingsRequest`)
+   - `frontend/src/pages/AdminSettingsPage.tsx` (form state, `toGeneralForm` / `toMapsForm`, save payload, dirty checks)
+   - `frontend/src/i18n/en.json` & `frontend/src/i18n/de.json`
+4. **Docs & Compose (if backed by env vars):**
+   - `deploy/docker-compose.yml`, `deploy/.env.example`, `docs/API_CONTRACT.md`, `docs/DEPLOYMENT.md`, `docs/EXTERNAL_SERVICES.md`, `README.md`
+5. **Tests:**
+   - `backend/Wegmarkerl.Integration.Tests/GoogleMapsSettingsTests.cs`, `SelfHostedProvidersIntegrationTests.cs`, `OidcTests.cs`
+
+---
+
+### 2.2 Routing, Recalculation & Travel Legs
+- **Provider selection & execution:**
+  - `backend/Wegmarkerl.Businesslogic/Services/RoutingService.cs` (`ResolveProviderForMode`, transit vs. road routing, 20-minute route cache, Google ToS storage rules)
+  - `backend/Wegmarkerl.Businesslogic/Routing/RoutingProviders.cs` (`OsrmRoutingProvider` `{profile}` template, `ValhallaRoutingProvider` GeoJSON + polyline6, `OpenRouteServiceRoutingProvider`)
+  - `backend/Wegmarkerl.Businesslogic/Routing/MotisRoutingProvider.cs` (MOTIS 2 `/api/v1/plan` + per-host `SemaphoreSlim` + 429 retry)
+  - `backend/Wegmarkerl.Businesslogic/Google/GoogleRoutesProvider.cs` (road + transit with departure time)
+  - `backend/Wegmarkerl.Businesslogic/Routing/RoutingCallBudget.cs` (per-user & global ceilings; exempts `TrustedProviderHosts`)
+  - `backend/Wegmarkerl.Businesslogic/Services/RouteCalculationQueue.cs` (background queue; tests must await `WaitForIdleAsync()`)
+- **Leg lifecycle & attachment preservation (critical coupling):**
+  - `backend/Wegmarkerl.Businesslogic/Services/StopReorderService.cs` replaces legs when stops are inserted, deleted, or reordered. Because `TripService` surfaces trip-level attachments (`AttachmentOwnerType.Trip`), replacing a leg **must** preserve leg attachments via `AttachmentService.ReassignLegAttachmentsToTripAsync`.
+  - `backend/Wegmarkerl.Businesslogic/Rules/StopOrderingRules.cs` & `RippleTimeCalculator.cs` compute stop ordering and cascading times when leg durations change.
+  - `backend/Wegmarkerl.API/Controllers/StopsAndLegsController.cs` & `AdminController.cs` (`POST /api/admin/routing/recalculate` bulk recalculation).
+- **Frontend consumers:**
+  - `frontend/src/components/timeline/RouteConnector.tsx` (travel mode switcher, `supportsTransit`, `forceRecalculate`, manual transit fields, click-to-focus on map)
+  - `frontend/src/components/map/routeGeometry.ts` (GeoJSON decoding, antimeridian unwrapping, Google ToS ephemeral tagging)
+  - `frontend/src/components/map/useGoogleLegReroute.ts` (client-side re-routing of ephemeral Google legs on load/share)
+  - `frontend/src/components/map/TripMap.tsx` (draws legs, clickable leg focus)
+  - `frontend/src/lib/tripCache.ts` (optimistic leg updates & cache invalidation)
+- **Tests:** `RoutingProvidersTests.cs`, `RoutingCallBudgetTests.cs`, `RouteGeometryAndRulesTests.cs`, `DeferredRoutingIntegrationTests.cs`, `SelfHostedProvidersIntegrationTests.cs`, `RecalculateGoogleLegsTests.cs`, `RouteConnector.test.tsx`, `routeGeometry.test.ts`, `useGoogleLegReroute.test.ts`.
+
+---
+
+### 2.3 Maps, Basemaps & Self-Hosted PMTiles
+- **Preset & source resolution:**
+  - `frontend/src/components/map/mapPresets.ts` (OpenFreeMap, OSM Raster, OpenTopoMap, self-hosted PMTiles, custom vector/raster presets)
+  - `frontend/src/components/map/mapSource.ts` (resolves active `PublicConfig` + theme + optional `?share=` token into MapLibre style / raster / Google Maps / PMTiles config)
+  - `frontend/src/components/map/pmtilesStyle.ts` (Protomaps v4 light/dark style, glyphs/sprites URLs, air-gapped icon stripping when local `/fonts` exist, `attachMissingStyleImageFallback`, non-abort cache-poisoning eviction)
+- **Map renderers (must stay compatible with style/source changes):**
+  - `frontend/src/components/map/TripMap.tsx` (used by `TripWorkspace.tsx` and `SharedTripViewer.tsx`)
+  - `frontend/src/components/atlas/AtlasMap.tsx` & `atlasMapStyle.ts` (uses MapLibre globe + Protomaps/OpenFreeMap/tile source)
+- **Backend tile & PMTiles serving + security:**
+  - `backend/Wegmarkerl.API/Controllers/SelfHostedTilesController.cs` (`GET /api/map/selfhosted/{fileName}` HTTP 206 Range + optional `/fonts/{fontstack}/{range}.pbf`, accepts authenticated session **or** valid `?share=` token)
+  - `backend/Wegmarkerl.API/Controllers/MapTileController.cs` (tile proxy & Google Maps tile session, rate-limited by `ShareTileRateLimiter.cs`)
+  - `backend/Wegmarkerl.Businesslogic/Storage/SelfHostedTilesOptions.cs` (`Storage__TilesPath`)
+  - `backend/Wegmarkerl.API/Middleware/SecurityHeadersMiddleware.cs` (CSP `connect-src`, `img-src`, `worker-src` must allow active map sources & `pmtiles://` protocol)
+- **Self-hosting Compose & docs:**
+  - `deploy/docker-compose.yml` (`tiles` & `routing` opt-in profiles), `deploy/.env.example`, `docs/DEPLOYMENT.md`, `README.md`
+- **Tests:** `MapTileEndpointTests.cs`, `SelfHostedProvidersIntegrationTests.cs`, `mapPresets.test.ts`, `mapSource.test.ts`, `AtlasMap.test.tsx`.
+
+---
+
+### 2.4 Trips, Days, Stops & Timeline UI (`TripWorkspace` ↔ `SharedTripViewer` Parity)
+- **Dual-page parity rule:** Both `frontend/src/pages/TripWorkspace.tsx` (authenticated editor/viewer) and `frontend/src/pages/SharedTripViewer.tsx` (anonymous share link) render the same timeline + map stack. Any prop, layout, focus, or interaction change in shared components below **must be verified in both pages**:
+  - `frontend/src/components/layout/TripLayout.tsx` (desktop split / list / map layout + mobile tabs)
+  - `frontend/src/components/timeline/DayHeader.tsx` (two-tier day title + right-aligned compact actions bar)
+  - `frontend/src/components/timeline/DayRail.tsx`, `StopCard.tsx`, `RouteConnector.tsx`, `QuickAddBar.tsx`
+  - `frontend/src/components/map/TripMap.tsx` (`MapFocusTarget` with monotonic `nonce`, click-to-focus stops & legs, `prefers-reduced-motion`)
+  - `frontend/src/components/weather/WeatherWidgets.tsx` (`DayWeatherToggle`, `DayWeatherStrip`)
+  - `frontend/src/components/stops/StopDetailDrawer.tsx`, `tickets/TicketsPanel.tsx`, `notes/NotesPanel.tsx`
+- **Backend trip & stop pipeline:**
+  - `backend/Wegmarkerl.API/Controllers/TripsController.cs`, `StopsAndLegsController.cs`
+  - `backend/Wegmarkerl.Businesslogic/Services/TripService.cs`, `StopReorderService.cs`, `CountryCodeBackfillService.cs`
+  - `backend/Wegmarkerl.Businesslogic/Rules/StopOrderingRules.cs`, `RippleTimeCalculator.cs`
+  - `backend/Wegmarkerl.Entities/DTOs/TripDtos.cs`, `Helpers/DtoMapper.cs`
+- **Cross-feature cache invalidation:**
+  - Mutations in `TripWorkspace.tsx` and `TripsDashboard.tsx` (creating/deleting trips, changing dates or stop coordinates/countries) must invalidate `frontend/src/lib/tripCache.ts` **and** `frontend/src/lib/atlasCache.ts` so the Atlas and Journal stay fresh.
+
+---
+
+### 2.5 Atlas Scratch Map & Travel Journal
+- **Backend data & country lookup:**
+  - `backend/Wegmarkerl.API/Controllers/AtlasController.cs`
+  - `backend/Wegmarkerl.Businesslogic/Services/AtlasService.cs`, `CountryCodeBackfillService.cs`
+  - `backend/Wegmarkerl.Businesslogic/Rules/AtlasRules.cs`, `CountryLookup.cs`
+  - `backend/Wegmarkerl.Entities/DTOs/AtlasDtos.cs`
+- **Frontend shared geometry, caches & rendering (tightly coupled):**
+  - `frontend/public/data/countries.json` & `frontend/src/components/atlas/countriesData.ts` (ISO codes must match `CountryLookup.cs`)
+  - `frontend/src/components/atlas/atlasMath.ts` (great-circle interpolation, country hit-testing, projection helpers)
+  - `frontend/src/components/atlas/atlasStrokes.ts` — `MaskProgressTracker` (O(1) incremental reveal tracking used during active scratching) **must stay mathematically equivalent** to `evaluateMaskProgress` (used on load/replay).
+  - `frontend/src/components/atlas/useAtlas.ts` (manages `MaskProgressTracker`, debounced stroke persistence, optimistic state)
+  - `frontend/src/components/atlas/foilRenderer.ts` (camera-keyed `ProjectedCountry` + `Path2D` cache cleared via `resetFoilRendererCaches`, gold-foil scratching, unclipped solid in-country + dashed cross-border/over-ocean route arcs)
+  - `frontend/src/components/atlas/ScratchCoin.tsx` (`< 3px` pointer step filter, cached rect to avoid layout thrash)
+  - `frontend/src/components/atlas/AtlasMap.tsx` & `AtlasOverlays.tsx` & `frontend/src/pages/AtlasPage.tsx`
+- **Travel Journal (shares route-arc visual rules with Atlas):**
+  - `frontend/src/components/atlas/journalPlateRenderer.ts` (mirrors solid in-country + dashed cross-border/over-ocean route arcs from `foilRenderer.ts`)
+  - `frontend/src/components/atlas/Journal.tsx`, `JournalPageContent.tsx`, `journalPagination.ts`, `useJournal.ts`
+- **Cache sync:** `frontend/src/lib/atlasCache.ts` (invalidated whenever trips/stops change).
+- **Tests:** `AtlasRulesTests.cs`, `CountryLookupTests.cs`, `AtlasIntegrationTests.cs`, `JournalIntegrationTests.cs`, `atlasMath.test.ts`, `atlasStrokes.test.ts`, `foilRenderer.test.ts`, `ScratchCoin.test.tsx`, `journalPlateRenderer.test.ts`, `journalPagination.test.ts`, `Journal.test.tsx`, `atlasCache.test.ts`.
+
+---
+
+### 2.6 Sharing, Collaborators, Attachments & ZIP Export/Import
+- **Share links & projections:**
+  - `backend/Wegmarkerl.API/Controllers/AttachmentsAndSharesController.cs`
+  - `backend/Wegmarkerl.Businesslogic/Services/ShareProjectionService.cs`, `ShareTokenCache.cs`
+  - `backend/Wegmarkerl.Businesslogic/Rules/ShareScopeRules.cs`
+  - `frontend/src/components/sharing/ShareModal.tsx`, `ShareDialog.tsx`, `CollaboratorsModal.tsx`
+  - `frontend/src/pages/SharedTripViewer.tsx`, `InviteAcceptPage.tsx`, `frontend/src/components/trips/PendingInvitations.tsx`
+- **Attachments, image editing & ZIP backups:**
+  - `backend/Wegmarkerl.Businesslogic/Services/AttachmentService.cs`, `BackupService.cs`
+  - `backend/Wegmarkerl.Businesslogic/Storage/LocalFileStorage.cs`
+  - `backend/Wegmarkerl.Businesslogic/Security/SecurityPrimitives.cs` (`ImageMetadataStripper`)
+  - `frontend/src/components/media/ImageEditorModal.tsx`, `tickets/TicketsPanel.tsx`, `tickets/TicketsDrawer.tsx`
+  - **Coupling note:** Changing entity fields on `Trip`, `TripDay`, `Stop`, `TravelLeg`, or `Attachment` requires updating `BackupService.cs` (ZIP export/import serialization & schema validation) and `ShareProjectionService.cs` (if share-visible).
+- **Tests:** `ShareScopeRulesTests.cs`, `ShareScopeRulesMutationTests.cs`, `EmailInvitationTests.cs`, `RoleMatrixAuthorizationTests.cs`, `ImageMetadataStripperGifTests.cs`, `ImageMetadataStripperWebpTests.cs`, `WebpMetadataIntegrationTests.cs`, `ShareModal.test.tsx`, `CollaboratorsModal.test.tsx`, `PendingInvitations.test.tsx`.
+
+---
+
+### 2.7 Personal & Group Packing + Offline PWA
+- **Backend:**
+  - `backend/Wegmarkerl.API/Controllers/PackingController.cs`, `SavedPackingListsController.cs`, `GroupPackingController.cs`
+  - `backend/Wegmarkerl.Businesslogic/Services/PackingListService.cs`, `PackingFillService.cs`, `GroupPackingService.cs`
+  - `backend/Wegmarkerl.Businesslogic/Rules/PackingMergeRules.cs`
+  - `backend/Wegmarkerl.Entities/DTOs/PackingDtos.cs`, `Helpers/DefaultCategories.cs`
+- **Frontend:**
+  - `frontend/src/components/packing/packingModel.ts`, `groupPackingModel.ts`, `usePackingList.ts`, `useGroupPacking.ts`
+  - `frontend/src/components/packing/PackingPanel.tsx`, `PackingPhoneList.tsx`, `PackingDock.tsx`, `PackingCard.tsx`, `PackingRow.tsx`, `SwipeRow.tsx`, `BagBar.tsx`, `FillDialog.tsx`, `GroupPackingCard.tsx`
+  - `frontend/src/lib/categories.ts` (must match `DefaultCategories.cs` keys and `en.json`/`de.json` labels)
+- **Offline cache & PWA:**
+  - `frontend/src/lib/offline.ts` (caches pinned trip detail + packing state in IndexedDB/localStorage—update whenever `TripDetailDto` or packing payload shapes change)
+  - `frontend/src/lib/pwaUpdate.ts`, `pwaInstall.ts`, `frontend/vite.config.ts`
+- **Tests:** `PackingMergeRulesTests.cs`, `PackingListTests.cs`, `PackingFillTests.cs`, `GroupPackingIntegrationTests.cs`, `packingModel.test.ts`, `groupPackingModel.test.ts`, `offline.test.ts`, `categories.test.ts`.
+
+---
+
+### 2.8 Auth, OIDC & Abuse Protection
+- **Backend:**
+  - `backend/Wegmarkerl.API/Controllers/AuthController.cs`
+  - `backend/Wegmarkerl.Businesslogic/Services/AuthService.cs`
+  - `backend/Wegmarkerl.Businesslogic/Auth/RuntimeOidcClient.cs` (uses `OutboundUrlValidator` without `TrustedProviderHosts`)
+  - `backend/Wegmarkerl.Businesslogic/Security/SetupTokenProvider.cs`, `LoginThrottle.cs`
+  - `backend/Wegmarkerl.API/Middleware/CsrfValidationMiddleware.cs`, `ClientIpPartition.cs`, `SecurityHeadersMiddleware.cs`
+  - `backend/Wegmarkerl.API/Program.cs` (cookie policy, rate-limit policies, forwarded headers)
+- **Frontend:**
+  - `frontend/src/app/AuthContext.tsx`, `frontend/src/lib/api.ts` (CSRF header + 401 handling), `frontend/src/lib/sessionKeys.ts`
+  - `frontend/src/pages/AuthPage.tsx`, `ResetPasswordPage.tsx`, `AdminSettingsPage.tsx`
+- **Tests:** `LoginThrottleTests.cs`, `AuthLifecycleAndSecurityTests.cs`, `OidcTests.cs`, `AbuseThrottlingTests.cs`, `RateLimitAndProxyTests.cs`, `AuthContext.test.tsx`.
+
+---
+
+### 2.9 Weather & Geocoding
+- **Backend:**
+  - `backend/Wegmarkerl.API/Controllers/ConfigAndGeoController.cs`
+  - `backend/Wegmarkerl.Businesslogic/Services/WeatherService.cs`, `GeocodingService.cs`
+  - `backend/Wegmarkerl.Businesslogic/Weather/WeatherProviders.cs` (Open-Meteo)
+  - `backend/Wegmarkerl.Businesslogic/Geocoding/GeocodingProviders.cs` (Photon/Nominatim), `Google/GooglePlacesGeocodingProvider.cs`
+- **Frontend:**
+  - `frontend/src/lib/weather.ts`, `frontend/src/components/weather/WeatherWidgets.tsx` (`DayWeatherToggle`, `DayWeatherStrip`, `StopWeatherBadge`)
+  - `frontend/src/components/timeline/QuickAddBar.tsx` & `stops/StopDetailDrawer.tsx` (place search autocomplete)
+- **Tests:** `WeatherUnitTests.cs`, `WeatherIntegrationTests.cs`, `GoogleProviderTests.cs`, `weather.test.ts`, `WeatherWidgets.test.tsx`.
+
+---
+
+## 3. Shared Components & Core Modules Lookup
+
+Before changing props, visual sizing, DOM structure, or return types in any module below, check every listed consumer.
+
+| Shared Component / Module | Consumers | Contract / Gotchas to Preserve |
+| :--- | :--- | :--- |
+| `frontend/src/components/timeline/DayHeader.tsx` | `TripWorkspace.tsx`, `SharedTripViewer.tsx` | Two-tier layout (title + date/stop count on top; compact actions row right-aligned below). Must remain clean on both editable and read-only shared views. |
+| `frontend/src/components/layout/TripLayout.tsx` | `TripWorkspace.tsx`, `SharedTripViewer.tsx` | Desktop list/split/map view switcher and responsive mobile tabs; preserves map height and scroll containers. |
+| `frontend/src/components/map/TripMap.tsx` | `TripWorkspace.tsx`, `SharedTripViewer.tsx` | Accepts `MapFocusTarget` (monotonic `nonce`), renders markers + route legs, supports click-to-focus, respects `prefers-reduced-motion`, handles light/dark style switches and `?share=` token. |
+| `frontend/src/components/timeline/RouteConnector.tsx` | `TripWorkspace.tsx`, `SharedTripViewer.tsx` | Displays road/transit/manual legs; `readOnly` mode for shared views; `supportsTransit` controls transit auto-routing vs. manual-only; `onFocusLeg` focuses map. |
+| `frontend/src/components/timeline/StopCard.tsx` | `TripWorkspace.tsx`, `SharedTripViewer.tsx` | Click selects & focuses stop on map; drag handle hidden in `readOnly` mode; shows `StopWeatherBadge`. |
+| `frontend/src/components/weather/WeatherWidgets.tsx` | `DayHeader.tsx` (`TripWorkspace`, `SharedTripViewer`), `StopCard.tsx`, `StopDetailDrawer.tsx` | Supports `compact` sizing in `DayHeader`; gracefully hides when dates are outside forecast range. |
+| `frontend/src/components/stops/StopDetailDrawer.tsx` | `TripWorkspace.tsx`, `SharedTripViewer.tsx` | Must respect `readOnly` and never render private-note controls or edit actions in shared view. |
+| `frontend/src/components/tickets/TicketsPanel.tsx` & `TicketsDrawer.tsx` | `TripWorkspace.tsx`, `SharedTripViewer.tsx`, `StopDetailDrawer.tsx` | Attachment URLs must carry `?share=` token when opened from `SharedTripViewer`. |
+| `frontend/src/components/notes/NotesPanel.tsx` & `NotesDrawer.tsx` | `TripWorkspace.tsx`, `SharedTripViewer.tsx` | Respects `readOnly` and share-scope filtering. |
+| `frontend/src/components/layout/Shell.tsx` & `SettingsMenu.tsx` | `TripsDashboard.tsx`, `TripWorkspace.tsx`, `AtlasPage.tsx`, `AdminSettingsPage.tsx` | Top navigation shell, theme/language switchers, PWA install/update triggers, admin link visibility. |
+| `frontend/src/components/ui/controls.tsx` (`SegmentedControl`, etc.) & `components/ui/*` | All pages (`DayHeader`, `TripLayout`, `AdminSettingsPage`, `PackingPanel`, `AtlasPage`, modals/drawers) | `SegmentedControl` supports `compact` size; avoid changing default padding/heights without checking dense headers (`DayHeader`, `TripLayout`, `BagBar`). |
+| `frontend/src/lib/api.ts` & `frontend/src/lib/types.ts` | Entire frontend | Single source of truth for API paths, CSRF headers, error parsing, and DTO TypeScript shapes; must stay aligned with `Wegmarkerl.Entities/DTOs/` and `docs/API_CONTRACT.md`. |
+| `frontend/src/lib/tripCache.ts` & `atlasCache.ts` | `TripWorkspace.tsx`, `TripsDashboard.tsx`, `AtlasPage.tsx`, `useAtlas.ts`, `useJournal.ts` | React Query keys and optimistic mutation helpers; any new trip/stop mutation must update or invalidate both caches when countries/dates change. |
+| `frontend/src/lib/safeUrl.ts` | `StopDetailDrawer.tsx`, `TicketsPanel.tsx`, `NotesPanel.tsx`, `AdminSettingsPage.tsx` | Blocks `javascript:` / unsafe protocols on user-supplied links. |
+| `backend/Wegmarkerl.Entities/Helpers/DtoMapper.cs` | All backend services & controllers | Central entity → DTO mapping; check every caller (including `ShareProjectionService` and `AdminSettingsDto`) when modifying entity properties. |
+| `backend/Wegmarkerl.Entities/Helpers/PatchField.cs` | `TripsController`, `StopsAndLegsController`, `PackingController`, `GroupPackingController` | Distinguishes "omitted" vs. "explicitly set to null" in PATCH requests. |

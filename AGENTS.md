@@ -23,7 +23,7 @@ These rules apply to humans and AI coding agents alike. `CLAUDE.md` only points 
   - `theme` (design tokens and ThemeProvider), `i18n` (EN/DE) and `lib` (API client, types, helpers).
   - Imports use the `@/` alias.
 - `deploy/` has the Docker Compose file and `.env.example` for self-hosting.
-- `docs/` has the API contract, deployment notes, external services and screenshots.
+- `docs/` has the API contract, feature dependency map (`DEPENDENCIES.md`), deployment notes, external services and screenshots.
 - `.github/` has the CI workflow (build and test), the container release to GHCR, and the Dependabot config.
 
 ## Run it locally
@@ -44,6 +44,7 @@ Run `bash scripts/gate.sh` before every commit. It builds the backend and runs i
 - `frontend/src/i18n/en.json` and `de.json` must have identical keys and placeholders. German uses the informal "du".
 - Serve the SPA fallback only when `context.GetEndpoint() is null`. Never use `MapFallback`.
 - Every trip-scoped read or write is authorized through `ITripAuthorizationService` (`EnsureCanReadAsync`, `EnsureCanEditAsync`, `EnsureIsOwnerAsync`). That includes attachments, share links and invitations.
+- Before changing a feature, setting, DTO, or shared component, check [`docs/DEPENDENCIES.md`](docs/DEPENDENCIES.md) so coupled callers and invariants are updated together. Whenever a change adds, renames, or alters cross-file dependencies or shared component contracts, update `docs/DEPENDENCIES.md` in the same change.
 - When an endpoint, request or response shape changes, update `docs/API_CONTRACT.md`. Add user-visible changes under `[Unreleased]` in `CHANGELOG.md`. Whenever changes make `README.md` outdated (features, default providers, Docker Compose setup, `.env` variables, or self-hosting options), update `README.md` as well.
 - Keep changes small and scoped. Don't swallow errors or loosen validation to get a build green.
 
