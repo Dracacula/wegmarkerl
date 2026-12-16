@@ -63,6 +63,21 @@ describe('legLine', () => {
     expect(legLine(leg('broken'), stops, false)).toEqual(straight);
     expect(legLine(leg(null), new Map(), false)).toBeNull();
   });
+
+  it('wraps longitudes across the antimeridian so trans-Pacific legs draw the short way round', () => {
+    const pacific = new Map<string, TripStopDto>([
+      ['tyo', { id: 'tyo', latitude: 35.68, longitude: 139.69 } as TripStopDto],
+      ['lax', { id: 'lax', latitude: 34.05, longitude: -118.24 } as TripStopDto],
+    ]);
+    expect(legLine(leg(null, { fromStopId: 'tyo', toStopId: 'lax', mode: 'Flight' }), pacific, false)).toEqual([
+      [139.69, 35.68],
+      [241.76, 34.05],
+    ]);
+    expect(legLine(leg(null, { fromStopId: 'lax', toStopId: 'tyo', mode: 'Flight' }), pacific, false)).toEqual([
+      [-118.24, 34.05],
+      [-220.31, 35.68],
+    ]);
+  });
 });
 
 describe('shouldRerouteGoogleLegs', () => {

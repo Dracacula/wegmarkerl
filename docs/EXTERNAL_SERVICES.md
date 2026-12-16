@@ -4,7 +4,7 @@ Wegmarkerl is a self-hosted application, but map rendering, geocoding, routing, 
 
 This document lists every external service Wegmarkerl supports, whether requests originate from the **user's browser** or the **Wegmarkerl server**, what data is transmitted (for GDPR / privacy transparency), each provider's terms of use, and how to self-host alternatives.
 
-> **Fonts:** Wegmarkerl bundles its UI fonts (`Instrument Sans` and `Barlow Semi Condensed`) locally via `@fontsource`. No requests are sent to Google Fonts or any external font CDN.
+> **Fonts:** Wegmarkerl bundles its UI fonts (`Instrument Sans` and `Barlow Semi Condensed`) locally via `@fontsource`. No UI font requests are sent to Google Fonts or any external font CDN. When using a self-hosted PMTiles basemap *without* local glyph PBFs mounted in `/data/tiles/fonts/`, MapLibre fetches Noto Sans map label glyphs from `protomaps.github.io/basemaps-assets` (including for share-link viewers); mount local glyph PBFs in `/data/tiles/fonts/` for zero external map-font traffic.
 
 ---
 
@@ -18,10 +18,11 @@ This document lists every external service Wegmarkerl supports, whether requests
 | **Basemap** | **Custom Tile / Vector Style URL** | Opt-in | Browser | Client IP, tile coordinates (to your configured host) | Controlled by your chosen provider or self-hosted server |
 | **Geocoding** | **Photon** (`photon.komoot.io`) | Default | Server | Server IP, `User-Agent`, search query text, optional map center bias (lat/lng), language | [photon.komoot.io](https://photon.komoot.io/) — fair use, extensive usage throttled, no SLA |
 | **Geocoding** | **Nominatim** | Opt-in | Server | Server IP, `User-Agent`, search query text (submit-only; 1 req/s rate limit) | [Nominatim Usage Policy](https://operations.osmfoundation.org/policies/nominatim/) — max 1 req/s, no autocomplete on public instance, cache results |
-| **Routing** | **None / Straight-Line** | Safe default | None | No external requests | N/A |
-| **Routing** | **OSRM** (`router.project-osrm.org`) | Opt-in (evaluation only) | Server | Server IP, `User-Agent`, origin/destination coordinates, travel mode | [OSRM API Policy](https://github.com/Project-OSRM/osrm-backend/wiki/Api-usage-policy) / [FOSSGIS Terms](https://fossgis.de/arbeitsgruppen/osm-server/nutzungsbedingungen/) — demo server only; results are cached in PostgreSQL |
-| **Routing** | **Valhalla** | Opt-in | Server | Server IP, `User-Agent`, origin/destination coordinates, travel mode | [FOSSGIS Terms](https://fossgis.de/arbeitsgruppen/osm-server/nutzungsbedingungen/) (if using public instance) or self-hosted |
-| **Routing** | **OpenRouteService** | Opt-in (API key) | Server | Server IP, API key, origin/destination coordinates, travel mode | [HeiGIT / ORS ToS](https://account.heigit.org/info/tos) — per-user API key & daily quotas |
+| **Routing** | **None / Straight-Line** | Opt-in (zero-external-traffic mode) | None | No external requests | N/A |
+| **Routing** | **OSRM** (`routing.openstreetmap.de/routed-{profile}`) | Default (evaluation / fair use) | Server | Server IP, `User-Agent`, origin/destination coordinates, travel mode | [FOSSGIS Terms](https://fossgis.de/arbeitsgruppen/osm-server/nutzungsbedingungen/) / [OSRM API Policy](https://github.com/Project-OSRM/osrm-backend/wiki/Api-usage-policy) — fair-use public servers; use `{profile}` template for distinct foot/bike/car routing (`router.project-osrm.org` serves car routes only) |
+| **Routing** | **Valhalla** (`valhalla1.openstreetmap.de`) | Opt-in | Server | Server IP, `User-Agent`, origin/destination coordinates, travel mode | [FOSSGIS Terms](https://fossgis.de/arbeitsgruppen/osm-server/nutzungsbedingungen/) (if using public instance) or self-hosted (road/bike/walk in one container) |
+| **Routing** | **OpenRouteService** (`api.heigit.org/openrouteservice`) | Opt-in (API key) | Server | Server IP, API key, origin/destination coordinates, travel mode | [HeiGIT / ORS ToS](https://account.heigit.org/info/tos) — per-user API key & daily quotas (`api.openrouteservice.org` returns HTTP 410 Gone; self-hosted ORS uses `<root>/ors`, e.g. `http://ors:8082/ors`) |
+| **Transit Routing** | **MOTIS 2 / Transitous** (`api.transitous.org`) | Default (opt-out) | Server | Server IP, `User-Agent`, origin/destination coordinates, optional departure time | [Transitous / MOTIS](https://transitous.org/) — free, keyless community transit router (fair use, no SLA) or self-hosted MOTIS 2; pairs with any road router for `Transit` and `Train` legs |
 | **Weather** | **Open-Meteo** | Default | Server | Server IP, rounded stop coordinates (lat/lng), date range | [Open-Meteo Terms](https://open-meteo.com/en/terms) & [Licence](https://open-meteo.com/en/licence) — CC BY 4.0; free tier is **non-commercial only** (<10,000 calls/day); attribution required |
 | **Weather** | **OpenWeatherMap** | Opt-in (API key) | Server | Server IP, API key, stop coordinates (lat/lng) | [OpenWeatherMap Terms](https://openweather.co.uk/terms-and-conditions) — bring your own key |
 | **Weather** | **WeatherAPI.com** | Opt-in (API key) | Server | Server IP, API key, stop coordinates (lat/lng) | [WeatherAPI Terms](https://www.weatherapi.com/terms.aspx) — bring your own key |
@@ -40,7 +41,7 @@ Understanding where requests originate helps self-hosters inform their users:
 
 2. **Server-proxied requests (geocoding, routing, weather, Google Maps proxy):**
    Geocoding, routing, and weather requests are performed by the **Wegmarkerl backend** on behalf of users. The upstream provider sees your **server's IP address**, not the end user's IP address.
-   - Wegmarkerl caches routing and weather responses in PostgreSQL / memory to minimize upstream load.
+   - Wegmarkerl caches non-Google routing results in memory (20 minutes) alongside each leg's saved route in PostgreSQL, and caches weather responses to minimize upstream load.
    - No user account details (email, display name, trip titles, notes, or tickets) are sent to external map, routing, or weather providers — only the search query or stop coordinates needed to fulfill the request.
 
 3. **Zero-external-traffic mode:**
@@ -83,13 +84,14 @@ When using public providers, keep attributions visible:
 For full privacy, offline resilience, or higher throughput, every external dependency can be replaced with a self-hosted equivalent and configured at runtime in **Admin → Settings**:
 
 - **Basemap tiles (vector):**
-  - [Protomaps (PMTiles)](https://protomaps.com/) — host a single `.pmtiles` archive for your region or the planet with static HTTP range requests.
-  - [OpenFreeMap self-hosting](https://github.com/hyperknot/openfreemap) or [Martin](https://martin.maplibre.org/) / [TileServer GL](https://tileserver.readthedocs.io/).
+  - **Built-in same-origin PMTiles (recommended for self-hosting):** Mount a regional `.pmtiles` archive (Protomaps schema) into `/data/tiles/` (or run `docker compose --profile tiles run --rm tiles-fetch`) and point **Admin → Settings → Maps → Custom** at `/api/map/selfhosted/region.pmtiles`. Wegmarkerl renders light and dark Protomaps vector styles client-side with zero extra running tile server. If `/data/tiles/fonts/` is empty, MapLibre loads matching map label glyphs and POI/shield sprites from `protomaps.github.io/basemaps-assets`; place Noto Sans glyph PBFs in `/data/tiles/fonts/` to eliminate all external map-font and sprite requests.
+  - [Martin](https://martin.maplibre.org/) / [TileServer GL](https://tileserver.readthedocs.io/) / [VersaTiles](https://versatiles.org/) serving `.pmtiles` or `.versatiles` extracts together with a MapLibre `style.json` (served over HTTPS or same-origin behind your reverse proxy).
+  - [OpenFreeMap self-hosting](https://github.com/hyperknot/openfreemap) for planet-scale vector tile hosting.
 - **Geocoding:**
   - [Photon](https://github.com/komoot/photon) — fast OSM typeahead geocoder with prebuilt planet/country extracts.
   - [Nominatim](https://nominatim.org/release-docs/latest/admin/Installation/) — full OSM geocoder when running your own instance (no public 1 req/s limit).
 - **Routing:**
-  - [OSRM (`osrm-backend`)](https://github.com/Project-OSRM/osrm-backend) — fast Docker-based routing for driving, cycling, or walking profiles.
-  - [Valhalla](https://github.com/valhalla/valhalla) — multi-modal routing (car, bicycle, pedestrian, transit) in a single container.
+  - [Valhalla](https://github.com/valhalla/valhalla) — recommended for self-hosting: handles car, bicycle, and pedestrian routing in a single container (set `server_threads=4` on high-core hosts).
+  - [OSRM (`osrm-backend`)](https://github.com/Project-OSRM/osrm-backend) — fast routing, but each `osrm-routed` process serves only one profile (requires separate car/bike/foot containers behind a path router matching `{profile}`).
 - **Weather:**
   - [Open-Meteo](https://github.com/open-meteo/open-meteo) — open-source weather API server (AGPL-3.0).

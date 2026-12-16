@@ -79,6 +79,8 @@ public sealed class DataProtectionSettingsStore(
             Upsert(db, existing, "routing.provider", (request.RoutingProvider ?? "osrm").Trim().ToLowerInvariant(), false, now, updatedByUserId);
             Upsert(db, existing, "routing.baseUrl", (request.RoutingBaseUrl ?? string.Empty).Trim(), false, now, updatedByUserId);
             UpsertOrClearSecret(db, existing, "routing.apiKey", request.RoutingApiKey, request.ClearRoutingApiKey, now, updatedByUserId);
+            Upsert(db, existing, "routing.transitProvider", (request.TransitRoutingProvider ?? "motis").Trim().ToLowerInvariant(), false, now, updatedByUserId);
+            Upsert(db, existing, "routing.transitBaseUrl", (request.TransitRoutingBaseUrl ?? string.Empty).Trim(), false, now, updatedByUserId);
             Upsert(db, existing, "geocoding.provider", (request.GeocodingProvider ?? "photon").ToLowerInvariant(), false, now, updatedByUserId);
             Upsert(db, existing, "geocoding.baseUrl", (request.GeocodingBaseUrl ?? string.Empty).Trim(), false, now, updatedByUserId);
             Upsert(db, existing, "uploads.maxMb", request.MaxUploadMb.ToString(), false, now, updatedByUserId);
@@ -128,6 +130,8 @@ public sealed class DataProtectionSettingsStore(
             ["map.googleMapType"] = d.GoogleMapType,
             ["routing.provider"] = d.RoutingProvider,
             ["routing.baseUrl"] = d.RoutingBaseUrl,
+            ["routing.transitProvider"] = d.TransitRoutingProvider,
+            ["routing.transitBaseUrl"] = d.TransitRoutingBaseUrl,
             ["geocoding.provider"] = d.GeocodingProvider,
             ["geocoding.baseUrl"] = d.GeocodingBaseUrl,
             ["uploads.maxMb"] = d.MaxUploadMb.ToString(),
@@ -264,6 +268,8 @@ public sealed class DataProtectionSettingsStore(
             RoutingProvider = GetStr("routing.provider", d.RoutingProvider),
             RoutingBaseUrl = GetStr("routing.baseUrl", d.RoutingBaseUrl),
             RoutingApiKey = GetSecret("routing.apiKey"),
+            TransitRoutingProvider = GetStr("routing.transitProvider", d.TransitRoutingProvider),
+            TransitRoutingBaseUrl = GetStr("routing.transitBaseUrl", d.TransitRoutingBaseUrl),
             GeocodingProvider = GetStr("geocoding.provider", d.GeocodingProvider),
             GeocodingBaseUrl = GetStr("geocoding.baseUrl", d.GeocodingBaseUrl),
             MaxUploadMb = GetInt("uploads.maxMb", d.MaxUploadMb),

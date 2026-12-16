@@ -1,5 +1,6 @@
 using Wegmarkerl.Businesslogic.Helpers;
 using Wegmarkerl.Businesslogic.Interfaces;
+using Wegmarkerl.Businesslogic.Storage;
 using Wegmarkerl.DataAccess.Interfaces;
 using Wegmarkerl.Entities.DTOs;
 using Wegmarkerl.Entities.Helpers;
@@ -9,7 +10,8 @@ namespace Wegmarkerl.Businesslogic.Services;
 public sealed class SettingsService(
     ISettingsStore store,
     IGoogleKeyValidator googleKeyValidator,
-    OutboundUrlOptions? urlOptions = null)
+    OutboundUrlOptions? urlOptions = null,
+    SelfHostedTilesOptions? tilesOptions = null)
 {
     public async Task<AdminSettingsDto> GetAdminSettingsAsync(CancellationToken cancellationToken = default)
     {
@@ -46,6 +48,7 @@ public sealed class SettingsService(
 
         var current = await store.GetAsync(cancellationToken);
         var allowPrivateUrls = urlOptions?.AllowPrivateProviderUrls ?? false;
+        var trustedHosts = urlOptions?.TrustedProviderHosts;
 
         var googleMapActive = string.Equals(request.MapProvider, "google", StringComparison.OrdinalIgnoreCase);
         string? keyToCheck = null;
@@ -82,6 +85,12 @@ public sealed class SettingsService(
             throw new ValidationException("Unsupported routing provider.");
         }
 
+        var allowedTransitRouting = new[] { "none", "motis" };
+        if (!allowedTransitRouting.Contains(request.TransitRoutingProvider, StringComparer.OrdinalIgnoreCase))
+        {
+            throw new ValidationException("Unsupported transit routing provider.");
+        }
+
         var allowedGeocoding = new[] { "photon", "nominatim", "google" };
         if (!allowedGeocoding.Contains(request.GeocodingProvider, StringComparer.OrdinalIgnoreCase))
         {
@@ -100,11 +109,17 @@ public sealed class SettingsService(
             throw new ValidationException("Unsupported weather provider.");
         }
 
+        // OIDC identity providers stay under the stricter AllowPrivateProviderUrls check only;
+        // TrustedProviderHosts is scoped to data providers (routing, geocoding, weather, tiles).
         await OutboundUrlValidator.ValidateAsync(request.OidcIssuerUrl, nameof(request.OidcIssuerUrl), allowPrivateUrls, cancellationToken);
-        await OutboundUrlValidator.ValidateAsync(request.RoutingBaseUrl, nameof(request.RoutingBaseUrl), allowPrivateUrls, cancellationToken);
-        await OutboundUrlValidator.ValidateAsync(request.GeocodingBaseUrl, nameof(request.GeocodingBaseUrl), allowPrivateUrls, cancellationToken);
-        await OutboundUrlValidator.ValidateAsync(request.WeatherBaseUrl, nameof(request.WeatherBaseUrl), allowPrivateUrls, cancellationToken);
-        await OutboundUrlValidator.ValidateAsync(request.OsmTileUrl, nameof(request.OsmTileUrl), allowPrivateUrls, cancellationToken);
+        await OutboundUrlValidator.ValidateAsync(request.RoutingBaseUrl, nameof(request.RoutingBaseUrl), allowPrivateUrls, cancellationToken, trustedHosts);
+        await OutboundUrlValidator.ValidateAsync(request.TransitRoutingBaseUrl, nameof(request.TransitRoutingBaseUrl), allowPrivateUrls, cancellationToken, trustedHosts);
+        await OutboundUrlValidator.ValidateAsync(request.GeocodingBaseUrl, nameof(request.GeocodingBaseUrl), allowPrivateUrls, cancellationToken, trustedHosts);
+        await OutboundUrlValidator.ValidateAsync(request.WeatherBaseUrl, nameof(request.WeatherBaseUrl), allowPrivateUrls, cancellationToken, trustedHosts);
+        if (!OutboundUrlValidator.IsSafeSameOriginSelfHostedTilePath(request.OsmTileUrl))
+        {
+            await OutboundUrlValidator.ValidateAsync(request.OsmTileUrl, nameof(request.OsmTileUrl), allowPrivateUrls, cancellationToken, trustedHosts);
+        }
 
         var allowedTemperatureUnits = new[] { "c", "f" };
         if (!allowedTemperatureUnits.Contains(request.DefaultTemperatureUnit, StringComparer.OrdinalIgnoreCase))
@@ -165,6 +180,9 @@ public sealed class SettingsService(
     public async Task<PublicConfigDto> GetPublicConfigAsync(CancellationToken cancellationToken = default)
     {
         var settings = await store.GetAsync(cancellationToken);
-        return DtoMapper.ToPublicDto(settings);
+        return DtoMapper.ToPublicDto(settings) with
+        {
+            HasLocalTileFonts = tilesOptions?.HasLocalFonts() == true
+        };
     }
 }

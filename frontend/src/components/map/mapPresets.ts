@@ -11,6 +11,8 @@ export interface TilePreset {
   id: Exclude<BasemapPresetId, 'custom' | 'google'>;
   label: string;
   url: string;
+  /** Optional dark-theme vector style variant automatically used when dark mode is active. */
+  darkUrl?: string;
   attribution: string;
   /** Deepest zoom the tile server serves; the map enlarges these tiles beyond it. */
   maxZoom: number;
@@ -24,6 +26,7 @@ export const TILE_PRESETS: TilePreset[] = [
     id: 'openfreemap',
     label: 'OpenFreeMap (Liberty)',
     url: 'https://tiles.openfreemap.org/styles/liberty',
+    darkUrl: 'https://tiles.openfreemap.org/styles/dark',
     attribution: '© OpenFreeMap · © OpenStreetMap contributors',
     maxZoom: 19,
     kind: 'vector',
@@ -48,6 +51,7 @@ export const TILE_PRESETS: TilePreset[] = [
 
 export function resolveBasemapPreset(mapProvider: MapProvider, tileUrl: string): BasemapPresetId {
   if (mapProvider === 'google') return 'google';
-  const match = TILE_PRESETS.find((p) => p.url === tileUrl.trim());
+  const trimmed = tileUrl.trim();
+  const match = TILE_PRESETS.find((p) => p.url === trimmed || p.darkUrl === trimmed);
   return match ? match.id : 'custom';
 }

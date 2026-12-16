@@ -7,6 +7,7 @@ export type AttachmentOwnerType = 'Trip' | 'Day' | 'Stop' | 'Leg';
 export type AttachmentKind = 'Image' | 'TicketPdf' | 'TicketImage' | 'Link';
 export type ShareScopeType = 'FullTrip' | 'Days' | 'Stops';
 export type RoutingProvider = 'none' | 'osrm' | 'openrouteservice' | 'valhalla' | 'google';
+export type TransitRoutingProvider = 'none' | 'motis';
 export type GeocodingProvider = 'photon' | 'nominatim' | 'google';
 export type MapProvider = 'osm' | 'google';
 export type GoogleMapType = 'roadmap' | 'satellite' | 'hybrid' | 'terrain';
@@ -61,6 +62,15 @@ export interface PublicConfigDto {
   googleMapType: GoogleMapType;
   tileMaxZoom: number;
   geocodingProvider?: GeocodingProvider;
+  routingProvider?: RoutingProvider;
+  hasLocalTileFonts?: boolean;
+  transitRoutingEnabled?: boolean;
+}
+
+export interface BulkRouteRecalculateResponse {
+  queuedCount: number;
+  skippedCount: number;
+  truncated: boolean;
 }
 
 export interface AdminSettingsDto {
@@ -80,6 +90,8 @@ export interface AdminSettingsDto {
   routingProvider: RoutingProvider;
   routingBaseUrl: string;
   routingApiKeyConfigured: boolean;
+  transitRoutingProvider?: TransitRoutingProvider;
+  transitRoutingBaseUrl?: string;
   geocodingProvider: GeocodingProvider;
   geocodingBaseUrl: string;
   maxUploadMb: number;
@@ -401,6 +413,7 @@ export interface UpdateLegRequest {
   arrivalTime?: string | null;
   bookingRef?: string | null;
   notes?: string | null;
+  forceRecalculate?: boolean;
 }
 
 export type PackingCandidateState = 'New' | 'OnList' | 'Dismissed';

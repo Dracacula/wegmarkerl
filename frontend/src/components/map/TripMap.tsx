@@ -36,6 +36,7 @@ import {
   type MaxZoomRect,
 } from './mapSource';
 import { legLine } from './routeGeometry';
+import { attachMissingStyleImageFallback, buildPmTilesStyle } from './pmtilesStyle';
 
 const googleLogoForLightMap = '/google-maps-logo-light-outline.svg';
 const googleLogoForDarkMap = '/google-maps-logo-dark-outline.svg';
@@ -257,10 +258,13 @@ export function TripMap({
   const {
     isGoogle,
     isVector,
+    isPmTiles = false,
     tileUrl,
     attribution,
     maxZoom: tileMaxZoom,
-  } = buildTileSource(config, appLocale, shareToken, window.location.origin);
+  } = buildTileSource(config, appLocale, shareToken, window.location.origin, resolvedTheme);
+  const pmTilesTheme = isPmTiles ? resolvedTheme : 'light';
+  const hasLocalTileFonts = config?.hasLocalTileFonts ?? false;
 
   const categoriesById = useMemo(
     () => new Map(categories.map((c) => [c.id, c])),
@@ -420,31 +424,42 @@ export function TripMap({
     const saved = cameraRef?.current;
     restoredCameraRef.current = Boolean(saved);
 
-    const styleSpec: string | maplibregl.StyleSpecification = isVector
-      ? tileUrl
-      : {
-          version: 8,
-          sources: {
-            osm: {
-              type: 'raster',
-              tiles: [tileUrl],
-              tileSize: 256,
-              // Deepest zoom the server has tiles for; MapLibre enlarges them beyond it, so the
-              // map never goes blank when zooming in further.
-              maxzoom: tileMaxZoom,
-              // Google attribution is supplied by the dynamic control below
-              ...(isGoogle ? {} : { attribution }),
+    const styleSpec: string | maplibregl.StyleSpecification = isPmTiles
+      ? buildPmTilesStyle(
+          { tileUrl, attribution },
+          {
+            theme: pmTilesTheme,
+            lang: appLocale,
+            origin: window.location.origin,
+            shareToken,
+            hasLocalFonts: hasLocalTileFonts,
+          }
+        )
+      : isVector
+        ? tileUrl
+        : {
+            version: 8,
+            sources: {
+              osm: {
+                type: 'raster',
+                tiles: [tileUrl],
+                tileSize: 256,
+                // Deepest zoom the server has tiles for; MapLibre enlarges them beyond it, so the
+                // map never goes blank when zooming in further.
+                maxzoom: tileMaxZoom,
+                // Google attribution is supplied by the dynamic control below
+                ...(isGoogle ? {} : { attribution }),
+              },
             },
-          },
-          layers: [
-            {
-              id: 'osm-tiles',
-              type: 'raster',
-              source: 'osm',
-              minzoom: 0,
-            },
-          ],
-        };
+            layers: [
+              {
+                id: 'osm-tiles',
+                type: 'raster',
+                source: 'osm',
+                minzoom: 0,
+              },
+            ],
+          };
 
     const map = new maplibregl.Map({
       container,
@@ -475,6 +490,8 @@ export function TripMap({
       }
     };
 
+    const detachMissingImage = attachMissingStyleImageFallback(map);
+
     map.on('load', () => {
       setMapReady(true);
       handleStyleData();
@@ -490,12 +507,13 @@ export function TripMap({
       markersRef.current = [];
       pendingMarkerRef.current?.remove();
       pendingMarkerRef.current = null;
+      detachMissingImage();
       map.off('styledata', handleStyleData);
       map.off('moveend', saveCamera);
       map.remove();
       mapRef.current = null;
     };
-  }, [tileUrl, attribution, tileMaxZoom, isGoogle, isVector, cameraRef, applyThemeAndRouteLayers]);
+  }, [tileUrl, attribution, tileMaxZoom, isGoogle, isVector, isPmTiles, pmTilesTheme, appLocale, shareToken, hasLocalTileFonts, cameraRef, applyThemeAndRouteLayers]);
 
   // Google Map Tiles terms: show Google's copyright for the visible area.
   useEffect(() => {

@@ -5,9 +5,11 @@ import {
   buildViewportUrl,
   googleAttributionOptions,
   googleZoomToMapZoom,
+  isPmTilesUrl,
   isVectorStyleUrl,
   sanitizeAttribution,
 } from './mapSource';
+import { buildPmTilesStyle } from './pmtilesStyle';
 import type { PublicConfigDto } from '@/lib/types';
 
 const base: PublicConfigDto = {
@@ -44,9 +46,84 @@ describe('buildTileSource', () => {
 
   it('detects vector style URLs vs raster tile templates', () => {
     expect(isVectorStyleUrl('https://tiles.openfreemap.org/styles/liberty')).toBe(true);
+    expect(isVectorStyleUrl('https://tiles.example.org/style/basic')).toBe(true);
     expect(isVectorStyleUrl('https://maps.example.org/style.json?v=2')).toBe(true);
     expect(isVectorStyleUrl('https://tile.openstreetmap.org/{z}/{x}/{y}.png')).toBe(false);
     expect(isVectorStyleUrl('https://tiles.example.org/styles/{z}/{x}/{y}.png')).toBe(false);
+  });
+
+  it('switches OpenFreeMap Liberty to its dark vector style when dark theme is active', () => {
+    const light = buildTileSource(undefined, 'en', undefined, 'https://wegmarkerl.local', 'light');
+    const dark = buildTileSource(undefined, 'en', undefined, 'https://wegmarkerl.local', 'dark');
+    expect(light.tileUrl).toBe('https://tiles.openfreemap.org/styles/liberty');
+    expect(dark.tileUrl).toBe('https://tiles.openfreemap.org/styles/dark');
+    expect(dark.isVector).toBe(true);
+
+    // If the dark variant URL was saved, light mode still resolves back to the light preset.
+    const savedDarkInLight = buildTileSource(
+      { ...base, osmTileUrl: 'https://tiles.openfreemap.org/styles/dark', tileMaxZoom: 12 },
+      'en',
+      undefined,
+      'https://wegmarkerl.local',
+      'light'
+    );
+    expect(savedDarkInLight.tileUrl).toBe('https://tiles.openfreemap.org/styles/liberty');
+    expect(savedDarkInLight.maxZoom).toBe(19);
+  });
+
+  it('recognizes same-origin PMTiles URLs, appends share token, and builds Protomaps style', () => {
+    expect(isPmTilesUrl('/api/map/selfhosted/region.pmtiles')).toBe(true);
+    expect(isPmTilesUrl('pmtiles:///api/map/selfhosted/region.pmtiles')).toBe(true);
+    expect(isPmTilesUrl('https://tiles.openfreemap.org/styles/liberty')).toBe(false);
+
+    const src = buildTileSource(
+      { ...base, osmTileUrl: '/api/map/selfhosted/region.pmtiles', osmTileAttribution: '© OSM' },
+      'de',
+      'tok 1',
+      'https://wegmarkerl.local',
+      'dark'
+    );
+    expect(src.isVector).toBe(true);
+    expect(src.isPmTiles).toBe(true);
+    expect(src.tileUrl).toBe('pmtiles://https://wegmarkerl.local/api/map/selfhosted/region.pmtiles?share=tok%201');
+
+    const localStyle = buildPmTilesStyle(src, {
+      theme: 'dark',
+      lang: 'de',
+      origin: 'https://wegmarkerl.local',
+      shareToken: 'tok 1',
+      hasLocalFonts: true,
+    });
+    expect(localStyle.glyphs).toBe(
+      'https://wegmarkerl.local/api/map/selfhosted/fonts/{fontstack}/{range}.pbf?share=tok%201'
+    );
+    expect(localStyle.sprite).toBeUndefined();
+    expect(localStyle.layers.length).toBeGreaterThan(20);
+    const hasIconImage = localStyle.layers.some(
+      (l) => l.type === 'symbol' && l.layout && 'icon-image' in l.layout
+    );
+    expect(hasIconImage).toBe(false);
+
+    const remoteFontsStyle = buildPmTilesStyle(src, {
+      theme: 'light',
+      lang: 'en',
+      origin: 'https://wegmarkerl.local',
+      hasLocalFonts: false,
+    });
+    expect(remoteFontsStyle.glyphs).toContain('protomaps.github.io/basemaps-assets/fonts');
+    expect(remoteFontsStyle.sprite).toBe(
+      'https://protomaps.github.io/basemaps-assets/sprites/v4/light'
+    );
+
+    const remoteDarkStyle = buildPmTilesStyle(src, {
+      theme: 'dark',
+      lang: 'en',
+      origin: 'https://wegmarkerl.local',
+      hasLocalFonts: false,
+    });
+    expect(remoteDarkStyle.sprite).toBe(
+      'https://protomaps.github.io/basemaps-assets/sprites/v4/dark'
+    );
   });
 
   it('routes Google tiles through the backend proxy with an absolute URL and language', () => {

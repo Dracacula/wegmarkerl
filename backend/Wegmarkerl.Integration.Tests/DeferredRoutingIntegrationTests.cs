@@ -214,4 +214,163 @@ public sealed class DeferredRoutingIntegrationTests
         Assert.Equal(14, cachedLeg.DurationMinutes);
         Assert.Equal(callsAfterCreate, factory.FakeRouter.CallCount);
     }
+
+    [Fact]
+    public async Task ForceRecalculate_OnFallbackAndCalculatedLeg_TriggersFreshRouterCallBypassingCache()
+    {
+        using var factory = new WegmarkerlWebApplicationFactory();
+        using var client = factory.CreateCookieClient();
+        var (tripId, dayId) = await CreateTripWithUserAsync(client, "deferred-force-recalc@wegmarkerl.test");
+
+        // First call fails -> leg settles as Fallback.
+        factory.FakeRouter.CustomHandler = (_, _) => Task.FromResult<RouteResult?>(null);
+
+        await client.PostAsJsonAsync($"/api/trips/{tripId}/days/{dayId}/stops", new CreateStopRequest(
+            "Fallback Start", null, null, null, null, 48.30, 16.30, null, null, null, null, null));
+        var s2Mut = await (await client.PostAsJsonAsync($"/api/trips/{tripId}/days/{dayId}/stops", new CreateStopRequest(
+            "Fallback End", null, null, null, null, 48.31, 16.31, null, null, null, null, null)))
+            .Content.ReadFromJsonAsync<StopMutationResponse>(JsonOptions);
+        var legId = Assert.Single(s2Mut!.RecalculatedLegs).Id;
+
+        var queue = factory.Services.GetRequiredService<IRouteCalculationQueue>();
+        await queue.WaitForIdleAsync(new CancellationTokenSource(TimeSpan.FromSeconds(5)).Token);
+
+        var tripAfterFail = (await client.GetFromJsonAsync<TripDetailDto>($"/api/trips/{tripId}", JsonOptions))!;
+        Assert.Equal(RouteCalculationStatus.Fallback, Assert.Single(tripAfterFail.Days.Single(d => d.Id == dayId).Legs).RoutingStatus);
+
+        // Provider recovers; single-leg ForceRecalculate must recalculate the Fallback leg.
+        var durationToReturn = 19;
+        factory.FakeRouter.CustomHandler = (_, _) => Task.FromResult<RouteResult?>(new RouteResult(
+            durationToReturn, 1600, """{"type":"LineString","coordinates":[[16.30,48.30],[16.31,48.31]]}"""));
+
+        var recalc1 = await client.PutAsJsonAsync($"/api/trips/{tripId}/legs/{legId}", new UpdateLegRequest(
+            TravelMode.Walk, false, null, null, null, null, null, null, null, null, ForceRecalculate: true));
+        recalc1.EnsureSuccessStatusCode();
+        await queue.WaitForIdleAsync(new CancellationTokenSource(TimeSpan.FromSeconds(5)).Token);
+
+        var tripAfterRecover = (await client.GetFromJsonAsync<TripDetailDto>($"/api/trips/{tripId}", JsonOptions))!;
+        var recoveredLeg = Assert.Single(tripAfterRecover.Days.Single(d => d.Id == dayId).Legs);
+        Assert.Equal(RouteCalculationStatus.Calculated, recoveredLeg.RoutingStatus);
+        Assert.Equal(19, recoveredLeg.DurationMinutes);
+
+        // ForceRecalculate on an already Calculated leg must bypass the 20-minute route cache.
+        durationToReturn = 27;
+        var callsBeforeForce = factory.FakeRouter.CallCount;
+        var recalc2 = await client.PutAsJsonAsync($"/api/trips/{tripId}/legs/{legId}", new UpdateLegRequest(
+            TravelMode.Walk, false, null, null, null, null, null, null, null, null, ForceRecalculate: true));
+        recalc2.EnsureSuccessStatusCode();
+        await queue.WaitForIdleAsync(new CancellationTokenSource(TimeSpan.FromSeconds(5)).Token);
+
+        Assert.Equal(callsBeforeForce + 1, factory.FakeRouter.CallCount);
+        var tripAfterForce = (await client.GetFromJsonAsync<TripDetailDto>($"/api/trips/{tripId}", JsonOptions))!;
+        Assert.Equal(27, Assert.Single(tripAfterForce.Days.Single(d => d.Id == dayId).Legs).DurationMinutes);
+    }
+
+    [Fact]
+    public async Task RecalculateDayLegs_BypassesRouteCache_AndDoesNotChargeBudgetForUnsupportedModes()
+    {
+        using var baseFactory = new WegmarkerlWebApplicationFactory();
+        using var factory = baseFactory.WithWebHostBuilder(b => b.UseSetting("RateLimiting:StopRoutingPermitLimit", "2"));
+        using var client = factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions
+        {
+            HandleCookies = true,
+            AllowAutoRedirect = false
+        });
+        var (tripId, dayId) = await CreateTripWithUserAsync(client, "deferred-day-cache@wegmarkerl.test");
+
+        var durationToReturn = 15;
+        baseFactory.FakeRouter.CustomHandler = (_, _) => Task.FromResult<RouteResult?>(new RouteResult(
+            durationToReturn, 1200, """{"type":"LineString","coordinates":[[16.41,48.31],[16.42,48.32]]}"""));
+
+        // 3 stops -> 2 legs (Walk, Flight) so only 1 permit is consumed initially, leaving 1 permit for day recalc.
+        await client.PostAsJsonAsync($"/api/trips/{tripId}/days/{dayId}/stops", new CreateStopRequest(
+            "A", null, null, null, null, 48.41, 16.41, null, null, null, null, null));
+        await client.PostAsJsonAsync($"/api/trips/{tripId}/days/{dayId}/stops", new CreateStopRequest(
+            "B", null, null, null, null, 48.42, 16.42, null, null, null, null, null));
+
+        var queue = factory.Services.GetRequiredService<IRouteCalculationQueue>();
+        await queue.WaitForIdleAsync(new CancellationTokenSource(TimeSpan.FromSeconds(5)).Token);
+
+        // Add stop C without coords (0 routing calls) so we don't spend the 2nd permit yet, then set B->C to Flight (unsupported by OSM router).
+        var s3Mut = await (await client.PostAsJsonAsync($"/api/trips/{tripId}/days/{dayId}/stops", new CreateStopRequest(
+            "C", null, null, null, null, null, null, null, null, null, null, null)))
+            .Content.ReadFromJsonAsync<StopMutationResponse>(JsonOptions);
+        var leg2Id = Assert.Single(s3Mut!.RecalculatedLegs).Id;
+        (await client.PutAsJsonAsync($"/api/trips/{tripId}/legs/{leg2Id}", new UpdateLegRequest(
+            TravelMode.Flight, false, null, null, null, null, null, null, null, null))).EnsureSuccessStatusCode();
+        // Give stop C coordinates now; Flight is unsupported so it spends 0 permits!
+        (await client.PatchAsJsonAsync($"/api/trips/{tripId}/stops/{s3Mut.Stop.Id}", new UpdateStopRequest(
+            Latitude: 48.43, Longitude: 16.43))).EnsureSuccessStatusCode();
+        // Add stop D without coordinates -> leg C->D is Walk without coordinates (must also spend 0 permits!).
+        (await client.PostAsJsonAsync($"/api/trips/{tripId}/days/{dayId}/stops", new CreateStopRequest(
+            "D (no coords)", null, null, null, null, null, null, null, null, null, null, null))).EnsureSuccessStatusCode();
+        await queue.WaitForIdleAsync(new CancellationTokenSource(TimeSpan.FromSeconds(5)).Token);
+
+        // Only 1 permit left out of 2. Day has 3 non-manual legs (1 Walk with coords, 1 Flight, 1 Walk without coords).
+        // Day recalc must succeed (charging only 1 permit for the routable Walk leg) AND bypass the 20-min cache!
+        durationToReturn = 33;
+        var callsBefore = baseFactory.FakeRouter.CallCount;
+        var recalcResp = await client.PostAsync($"/api/trips/{tripId}/days/{dayId}/recalculate-legs", null);
+        Assert.Equal(HttpStatusCode.OK, recalcResp.StatusCode);
+        await queue.WaitForIdleAsync(new CancellationTokenSource(TimeSpan.FromSeconds(5)).Token);
+
+        Assert.Equal(callsBefore + 1, baseFactory.FakeRouter.CallCount);
+        var trip = (await client.GetFromJsonAsync<TripDetailDto>($"/api/trips/{tripId}", JsonOptions))!;
+        var legs = trip.Days.Single(d => d.Id == dayId).Legs;
+        Assert.Equal(33, legs.Single(l => l.Mode == TravelMode.Walk && l.RoutingStatus == RouteCalculationStatus.Calculated).DurationMinutes);
+        Assert.Equal(RouteCalculationStatus.None, legs.Single(l => l.Mode == TravelMode.Flight).RoutingStatus);
+        Assert.Equal(RouteCalculationStatus.None, legs.Single(l => l.Mode == TravelMode.Walk && l.DurationMinutes is null).RoutingStatus);
+    }
+
+    [Fact]
+    public async Task ModeSwitchToUnsupportedMode_AndStopMoveOnManualLeg_ClearStaleRouteGeometry()
+    {
+        using var factory = new WegmarkerlWebApplicationFactory();
+        using var client = factory.CreateCookieClient();
+        var (tripId, dayId) = await CreateTripWithUserAsync(client, "deferred-stale-geom@wegmarkerl.test");
+
+        await client.PostAsJsonAsync($"/api/trips/{tripId}/days/{dayId}/stops", new CreateStopRequest(
+            "Station A", null, null, null, null, 48.51, 16.51, null, null, null, null, null));
+        var s2Mut = await (await client.PostAsJsonAsync($"/api/trips/{tripId}/days/{dayId}/stops", new CreateStopRequest(
+            "Station B", null, null, null, null, 48.52, 16.52, null, null, null, null, null)))
+            .Content.ReadFromJsonAsync<StopMutationResponse>(JsonOptions);
+        var legId = Assert.Single(s2Mut!.RecalculatedLegs).Id;
+
+        var queue = factory.Services.GetRequiredService<IRouteCalculationQueue>();
+        await queue.WaitForIdleAsync(new CancellationTokenSource(TimeSpan.FromSeconds(5)).Token);
+
+        // Verify Walk leg initially has calculated geometry.
+        var initialTrip = (await client.GetFromJsonAsync<TripDetailDto>($"/api/trips/{tripId}", JsonOptions))!;
+        Assert.NotNull(Assert.Single(initialTrip.Days.Single(d => d.Id == dayId).Legs).RouteGeoJson);
+
+        // 1) Switch Walk -> Flight (non-manual) must clear old walking geometry AND old walking estimates.
+        var flightResp = await client.PutAsJsonAsync($"/api/trips/{tripId}/legs/{legId}", new UpdateLegRequest(
+            TravelMode.Flight, false, null, null, null, null, null, null, null, null));
+        flightResp.EnsureSuccessStatusCode();
+        var flightLeg = (await flightResp.Content.ReadFromJsonAsync<TravelLegDto>(JsonOptions))!;
+        Assert.Equal(RouteCalculationStatus.None, flightLeg.RoutingStatus);
+        Assert.Null(flightLeg.RouteGeoJson);
+        Assert.Null(flightLeg.DurationMinutes);
+        Assert.Null(flightLeg.DistanceMeters);
+
+        // 2) Switch back to Walk -> gets calculated geometry again, then toggle manual Walk (keeps geometry), then move stop -> clears stale geometry while keeping manual duration!
+        (await client.PutAsJsonAsync($"/api/trips/{tripId}/legs/{legId}", new UpdateLegRequest(
+            TravelMode.Walk, false, null, null, null, null, null, null, null, null))).EnsureSuccessStatusCode();
+        await queue.WaitForIdleAsync(new CancellationTokenSource(TimeSpan.FromSeconds(5)).Token);
+
+        var manualWalk = await (await client.PutAsJsonAsync($"/api/trips/{tripId}/legs/{legId}", new UpdateLegRequest(
+            TravelMode.Walk, true, 42, 3000, null, null, null, null, null, null)))
+            .Content.ReadFromJsonAsync<TravelLegDto>(JsonOptions);
+        Assert.NotNull(manualWalk!.RouteGeoJson);
+
+        var moveResp = await client.PatchAsJsonAsync($"/api/trips/{tripId}/stops/{s2Mut.Stop.Id}", new UpdateStopRequest(
+            Latitude: 48.55, Longitude: 16.55));
+        moveResp.EnsureSuccessStatusCode();
+        var moveMut = (await moveResp.Content.ReadFromJsonAsync<StopMutationResponse>(JsonOptions))!;
+        var movedLeg = Assert.Single(moveMut.RecalculatedLegs);
+        Assert.Null(movedLeg.RouteGeoJson);
+        Assert.Equal(42, movedLeg.DurationMinutes);
+        Assert.Equal(3000, movedLeg.DistanceMeters);
+        Assert.True(movedLeg.IsManualOverride);
+    }
 }

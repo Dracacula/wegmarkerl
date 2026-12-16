@@ -24,6 +24,9 @@ public static class DependencyInjection
         services.AddSingleton(new LocalFileStorageOptions { RootPath = uploadsRoot });
         services.AddSingleton<IFileStorage, LocalFileStorage>();
 
+        var tilesRoot = configuration["Storage:TilesPath"] ?? Path.Combine(AppContext.BaseDirectory, "data", "tiles");
+        services.AddSingleton(new SelfHostedTilesOptions { RootPath = tilesRoot });
+
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<CountryLookup>();
         services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
@@ -42,9 +45,11 @@ public static class DependencyInjection
         services.AddHttpClient<OsrmRoutingProvider>(ConfigureOutboundClient);
         services.AddHttpClient<OpenRouteServiceProvider>(ConfigureOutboundClient);
         services.AddHttpClient<ValhallaRoutingProvider>(ConfigureOutboundClient);
+        services.AddHttpClient<MotisRoutingProvider>(ConfigureOutboundClient);
         services.AddTransient<IRoutingProvider>(sp => sp.GetRequiredService<OsrmRoutingProvider>());
         services.AddTransient<IRoutingProvider>(sp => sp.GetRequiredService<OpenRouteServiceProvider>());
         services.AddTransient<IRoutingProvider>(sp => sp.GetRequiredService<ValhallaRoutingProvider>());
+        services.AddTransient<IRoutingProvider>(sp => sp.GetRequiredService<MotisRoutingProvider>());
         services.AddHttpClient(GoogleMapTilesService.HttpClientName, ConfigureOutboundClient);
         services.AddSingleton<IGoogleMapTiles, GoogleMapTilesService>();
         services.AddTransient<IGoogleKeyValidator, GoogleKeyValidator>();

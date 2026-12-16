@@ -19,10 +19,13 @@ public sealed class RoutingService(
     IRoutingProviderResolver routingResolver,
     IMemoryCache? cache = null,
     IRouteCalculationQueue? routeQueue = null,
-    RoutingCallBudget? callBudget = null)
+    RoutingCallBudget? callBudget = null,
+    OutboundUrlOptions? urlOptions = null)
 {
     public const string GoogleProviderKey = "google";
     public const string NoneProviderKey = "none";
+    public const string MotisProviderKey = "motis";
+    public const int MaxPublicBulkRecalculateLegs = 100;
     private static readonly TimeSpan RouteCacheDuration = TimeSpan.FromMinutes(20);
 
     public async Task<TravelLegDto> UpdateLegAsync(
@@ -40,6 +43,7 @@ public sealed class RoutingService(
             ?? throw new NotFoundException("Travel leg not found.");
 
         var previousMode = leg.Mode;
+        var previousDepartureTime = leg.DepartureTime;
         var wasManual = leg.IsManualOverride;
 
         leg.Mode = request.Mode;
@@ -60,11 +64,21 @@ public sealed class RoutingService(
             leg.DistanceMeters = request.DistanceMeters;
             leg.RoutingStatus = RouteCalculationStatus.Manual;
             leg.RouteVersion++;
-            ClearIfGoogleRouteExpired(leg);
+            if (previousMode != request.Mode)
+            {
+                leg.RouteGeoJson = null;
+                leg.RouteComputedAt = null;
+            }
+            else
+            {
+                ClearIfGoogleRouteExpired(leg);
+            }
             shouldCancelExisting = true;
         }
-        else if (wasManual ||
+        else if (request.ForceRecalculate ||
+                 wasManual ||
                  previousMode != request.Mode ||
+                 (leg.Mode is TravelMode.Transit or TravelMode.Train && previousDepartureTime != request.DepartureTime) ||
                  leg.RoutingStatus is RouteCalculationStatus.None or RouteCalculationStatus.Pending)
         {
             var stops = await db.TripStops
@@ -75,7 +89,15 @@ public sealed class RoutingService(
             if (stops.TryGetValue(leg.FromStopId, out var fromStop) &&
                 stops.TryGetValue(leg.ToStopId, out var toStop))
             {
-                pendingJob = await PrepareLegForRouteAsync(leg, fromStop, toStop, cancellationToken, budgetUserId: userId);
+                pendingJob = await PrepareLegForRouteAsync(
+                    leg,
+                    fromStop,
+                    toStop,
+                    cancellationToken,
+                    bypassCache: request.ForceRecalculate,
+                    budgetUserId: userId,
+                    modeChanged: previousMode != request.Mode,
+                    dayDate: leg.TripDay?.Date);
                 shouldCancelExisting = pendingJob is null;
             }
             else
@@ -139,11 +161,30 @@ public sealed class RoutingService(
 
         // An explicit recalculation must never downgrade existing routes to straight lines, so the
         // whole day's provider calls are reserved up front or the request is refused unchanged.
+        // Only legs that will actually make an outbound provider call to a non-trusted host consume permits.
         var settings = await settingsStore.GetAsync(cancellationToken);
-        var callsProvider = !string.Equals(settings.RoutingProvider, NoneProviderKey, StringComparison.OrdinalIgnoreCase);
-        if (callsProvider && callBudget is not null && !callBudget.TryConsume(userId, candidates.Count))
+        if (callBudget is not null)
         {
-            throw new TooManyRequestsException("Routing limit reached. Try again in a minute.");
+            var providerCallCount = 0;
+            foreach (var c in candidates)
+            {
+                if (!c.From!.Latitude.HasValue || !c.From.Longitude.HasValue ||
+                    !c.To!.Latitude.HasValue || !c.To.Longitude.HasValue)
+                {
+                    continue;
+                }
+
+                var (legProvider, legBaseUrl, _) = ResolveProviderForMode(routingResolver, settings, c.Leg.Mode);
+                if (legProvider is not null && !IsTrustedLocalRouter(legProvider, legBaseUrl))
+                {
+                    providerCallCount++;
+                }
+            }
+
+            if (providerCallCount > 0 && !callBudget.TryConsume(userId, providerCallCount))
+            {
+                throw new TooManyRequestsException("Routing limit reached. Try again in a minute.");
+            }
         }
 
         foreach (var (leg, fromStop, toStop) in candidates)
@@ -154,7 +195,8 @@ public sealed class RoutingService(
                 toStop!,
                 cancellationToken,
                 bypassCache: onlyProvider is null,
-                permitsReserved: true);
+                permitsReserved: true,
+                dayDate: day.Date);
 
             if (job is not null)
             {
@@ -191,6 +233,116 @@ public sealed class RoutingService(
     }
 
     /// <summary>
+    /// Admin bulk recalculation across all trips (either retrying only <see cref="RouteCalculationStatus.Fallback"/>
+    /// legs or refreshing every non-manual routable leg). Caps public fair-use providers at
+    /// <see cref="MaxPublicBulkRecalculateLegs"/> per trigger; trusted self-hosted routers are uncapped.
+    /// </summary>
+    public async Task<BulkRouteRecalculateResponse> RecalculateAllTripsAsync(
+        bool onlyFallback = true,
+        CancellationToken cancellationToken = default)
+    {
+        var settings = await settingsStore.GetAsync(cancellationToken);
+
+        var query = db.TravelLegs
+            .Include(l => l.TripDay)
+            .Where(l => !l.IsManualOverride);
+
+        if (onlyFallback)
+        {
+            query = query.Where(l => l.RoutingStatus == RouteCalculationStatus.Fallback);
+        }
+
+        var legs = await query
+            .OrderBy(l => l.TripDayId)
+            .ThenBy(l => l.Id)
+            .ToListAsync(cancellationToken);
+
+        if (legs.Count == 0)
+        {
+            return new BulkRouteRecalculateResponse(0, 0, false);
+        }
+
+        var stopIds = legs.SelectMany(l => new[] { l.FromStopId, l.ToStopId }).Distinct().ToList();
+        var stopsById = await db.TripStops
+            .AsNoTracking()
+            .Where(s => stopIds.Contains(s.Id))
+            .ToDictionaryAsync(s => s.Id, cancellationToken);
+
+        var jobsToEnqueue = new List<RouteCalculationJob>();
+        var legsToCancel = new List<Guid>();
+        var publicQueued = 0;
+        var skipped = 0;
+        var truncated = false;
+
+        foreach (var leg in legs)
+        {
+            if (!stopsById.TryGetValue(leg.FromStopId, out var fromStop) ||
+                !stopsById.TryGetValue(leg.ToStopId, out var toStop) ||
+                !fromStop.Latitude.HasValue || !fromStop.Longitude.HasValue ||
+                !toStop.Latitude.HasValue || !toStop.Longitude.HasValue)
+            {
+                skipped++;
+                continue;
+            }
+
+            var (provider, baseUrl, _) = ResolveProviderForMode(routingResolver, settings, leg.Mode);
+            if (provider is null)
+            {
+                skipped++;
+                continue;
+            }
+
+            var isTrustedLocal = IsTrustedLocalRouter(provider, baseUrl);
+            if (!isTrustedLocal)
+            {
+                if (publicQueued >= MaxPublicBulkRecalculateLegs ||
+                    (callBudget is not null && !callBudget.TryConsume(userId: null, count: 1)))
+                {
+                    truncated = true;
+                    skipped++;
+                    continue;
+                }
+            }
+
+            var job = await PrepareLegForRouteAsync(
+                leg,
+                fromStop,
+                toStop,
+                cancellationToken,
+                bypassCache: true,
+                permitsReserved: true,
+                dayDate: leg.TripDay?.Date);
+
+            if (job is not null)
+            {
+                jobsToEnqueue.Add(job);
+                if (!isTrustedLocal)
+                {
+                    publicQueued++;
+                }
+            }
+            else
+            {
+                legsToCancel.Add(leg.Id);
+            }
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+
+        if (legsToCancel.Count > 0)
+        {
+            routeQueue?.CancelMany(legsToCancel);
+        }
+
+        foreach (var job in jobsToEnqueue)
+        {
+            routeQueue?.Enqueue(job);
+        }
+
+        return new BulkRouteRecalculateResponse(jobsToEnqueue.Count, skipped, truncated);
+    }
+
+    /// <summary>
     /// Synchronously prepares a travel leg for deferred route calculation without making any
     /// outbound HTTP calls. Returns a <see cref="RouteCalculationJob"/> to enqueue after
     /// <c>SaveChangesAsync</c>, or <c>null</c> if the leg was already resolved locally/from cache.
@@ -202,7 +354,9 @@ public sealed class RoutingService(
         CancellationToken cancellationToken = default,
         bool bypassCache = false,
         Guid? budgetUserId = null,
-        bool permitsReserved = false)
+        bool permitsReserved = false,
+        bool modeChanged = false,
+        DateOnly? dayDate = null)
     {
         leg.RouteVersion++;
 
@@ -226,33 +380,14 @@ public sealed class RoutingService(
 
         RuntimeSettings settings;
         long settingsVersion;
-        IRoutingProvider provider;
+        IRoutingProvider? provider;
+        string providerBaseUrl;
 
         try
         {
             settings = await settingsStore.GetAsync(cancellationToken);
             settingsVersion = settingsStore.Version;
-
-            if (string.Equals(settings.RoutingProvider, NoneProviderKey, StringComparison.OrdinalIgnoreCase))
-            {
-                if (IsRoadMode(leg.Mode))
-                {
-                    ApplyStraightLineFallback(leg, fromStop, toStop);
-                    leg.RoutingStatus = RouteCalculationStatus.Fallback;
-                }
-                else
-                {
-                    if (RouteGeometry.IsFromProvider(leg.RouteGeoJson, GoogleProviderKey))
-                    {
-                        leg.RouteGeoJson = null;
-                        leg.RouteComputedAt = null;
-                    }
-                    leg.RoutingStatus = RouteCalculationStatus.None;
-                }
-                return null;
-            }
-
-            provider = routingResolver.Resolve(settings.RoutingProvider);
+            (provider, providerBaseUrl, _) = ResolveProviderForMode(routingResolver, settings, leg.Mode);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -273,21 +408,23 @@ public sealed class RoutingService(
             return null;
         }
 
-        var isGoogle = string.Equals(provider.ProviderKey, GoogleProviderKey, StringComparison.OrdinalIgnoreCase);
-        if (!provider.SupportsMode(leg.Mode))
+        if (provider is null)
         {
-            if (!isGoogle && RouteGeometry.IsFromProvider(leg.RouteGeoJson, GoogleProviderKey))
+            if (IsRoadMode(leg.Mode))
             {
-                leg.RouteGeoJson = null;
-                leg.RouteComputedAt = null;
+                ApplyStraightLineFallback(leg, fromStop, toStop);
+                leg.RoutingStatus = RouteCalculationStatus.Fallback;
             }
             else
             {
-                ClearIfGoogleRouteExpired(leg);
+                ClearUnsupportedModeRoute(leg, clearEstimates: modeChanged);
+                leg.RoutingStatus = RouteCalculationStatus.None;
             }
-            leg.RoutingStatus = RouteCalculationStatus.None;
             return null;
         }
+
+        var isGoogle = string.Equals(provider.ProviderKey, GoogleProviderKey, StringComparison.OrdinalIgnoreCase);
+        var departureTimeUtc = ResolveDepartureTimeUtc(leg.Mode, leg.DepartureTime, dayDate, fromStop.Longitude.Value);
 
         if (!bypassCache && !isGoogle && cache is not null)
         {
@@ -298,7 +435,8 @@ public sealed class RoutingService(
                 fromStop.Latitude.Value,
                 fromStop.Longitude.Value,
                 toStop.Latitude.Value,
-                toStop.Longitude.Value);
+                toStop.Longitude.Value,
+                departureTimeUtc);
 
             if (cache.TryGetValue(cacheKey, out RouteResult? cached) && cached is not null)
             {
@@ -312,9 +450,9 @@ public sealed class RoutingService(
         }
 
         // Provider calls draw on the instance-wide budget and, for edits, the editing user's budget
-        // (cache hits above are free). Once spent, fall back exactly as if the provider had failed so
-        // the edit still goes through.
-        if (!permitsReserved && callBudget is not null && !callBudget.TryConsume(budgetUserId))
+        // (cache hits above and trusted self-hosted routers are free). Once spent, fall back
+        // exactly as if the provider had failed so the edit still goes through.
+        if (!permitsReserved && !IsTrustedLocalRouter(provider, providerBaseUrl) && callBudget is not null && !callBudget.TryConsume(budgetUserId))
         {
             ApplyProviderFailureFallback(leg, fromStop, toStop);
             return null;
@@ -323,7 +461,7 @@ public sealed class RoutingService(
         // If no background queue is wired (e.g., direct unit-test instantiation), calculate inline.
         if (routeQueue is null)
         {
-            await PopulateRouteAsync(leg, fromStop, toStop, cancellationToken);
+            await PopulateRouteAsync(leg, fromStop, toStop, cancellationToken, modeChanged, dayDate);
             return null;
         }
 
@@ -345,14 +483,18 @@ public sealed class RoutingService(
             fromStop.Latitude.Value,
             fromStop.Longitude.Value,
             toStop.Latitude.Value,
-            toStop.Longitude.Value);
+            toStop.Longitude.Value,
+            BypassCache: bypassCache,
+            DepartureTimeUtc: departureTimeUtc);
     }
 
     public async Task PopulateRouteAsync(
         TravelLeg leg,
         TripStop fromStop,
         TripStop toStop,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool modeChanged = false,
+        DateOnly? dayDate = null)
     {
         if (leg.IsManualOverride)
         {
@@ -373,29 +515,13 @@ public sealed class RoutingService(
         }
 
         RuntimeSettings settings;
-        IRoutingProvider provider;
+        IRoutingProvider? provider;
+        string providerBaseUrl;
+        string? providerApiKey;
         try
         {
             settings = await settingsStore.GetAsync(cancellationToken);
-            if (string.Equals(settings.RoutingProvider, NoneProviderKey, StringComparison.OrdinalIgnoreCase))
-            {
-                if (IsRoadMode(leg.Mode))
-                {
-                    ApplyStraightLineFallback(leg, fromStop, toStop);
-                    leg.RoutingStatus = RouteCalculationStatus.Fallback;
-                }
-                else
-                {
-                    if (RouteGeometry.IsFromProvider(leg.RouteGeoJson, GoogleProviderKey))
-                    {
-                        leg.RouteGeoJson = null;
-                        leg.RouteComputedAt = null;
-                    }
-                    leg.RoutingStatus = RouteCalculationStatus.None;
-                }
-                return;
-            }
-            provider = routingResolver.Resolve(settings.RoutingProvider);
+            (provider, providerBaseUrl, providerApiKey) = ResolveProviderForMode(routingResolver, settings, leg.Mode);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -415,27 +541,26 @@ public sealed class RoutingService(
             return;
         }
 
-        // OSM routers only handle road/path modes; Google also routes Transit/Train.
-        // Unsupported modes (Flight/Custom, or Transit on OSM routers) keep their values.
-        var isGoogle = string.Equals(provider.ProviderKey, GoogleProviderKey, StringComparison.OrdinalIgnoreCase);
-        if (!provider.SupportsMode(leg.Mode))
+        if (provider is null)
         {
-            // A Google line may not stay on a non-Google map; time and distance stay.
-            if (!isGoogle && RouteGeometry.IsFromProvider(leg.RouteGeoJson, GoogleProviderKey))
+            if (IsRoadMode(leg.Mode))
             {
-                leg.RouteGeoJson = null;
-                leg.RouteComputedAt = null;
+                ApplyStraightLineFallback(leg, fromStop, toStop);
+                leg.RoutingStatus = RouteCalculationStatus.Fallback;
             }
             else
             {
-                ClearIfGoogleRouteExpired(leg);
+                ClearUnsupportedModeRoute(leg, clearEstimates: modeChanged);
+                leg.RoutingStatus = RouteCalculationStatus.None;
             }
-            leg.RoutingStatus = RouteCalculationStatus.None;
             return;
         }
 
+        var isGoogle = string.Equals(provider.ProviderKey, GoogleProviderKey, StringComparison.OrdinalIgnoreCase);
+
         try
         {
+            var departureTimeUtc = ResolveDepartureTimeUtc(leg.Mode, leg.DepartureTime, dayDate, fromStop.Longitude.Value);
             var result = await provider.CalculateRouteAsync(
                 new RouteRequest(
                     fromStop.Latitude.Value,
@@ -443,8 +568,9 @@ public sealed class RoutingService(
                     toStop.Latitude.Value,
                     toStop.Longitude.Value,
                     leg.Mode,
-                    settings.RoutingBaseUrl,
-                    isGoogle ? settings.GoogleApiKey : settings.RoutingApiKey),
+                    providerBaseUrl,
+                    providerApiKey,
+                    departureTimeUtc),
                 cancellationToken);
 
             if (result is not null)
@@ -517,20 +643,141 @@ public sealed class RoutingService(
         return true;
     }
 
+    internal static (IRoutingProvider? Provider, string BaseUrl, string? ApiKey) ResolveProviderForMode(
+        IRoutingProviderResolver resolver,
+        RuntimeSettings settings,
+        TravelMode mode)
+    {
+        var isGoogleConfigured = string.Equals(settings.RoutingProvider, GoogleProviderKey, StringComparison.OrdinalIgnoreCase);
+        if (mode is TravelMode.Transit or TravelMode.Train)
+        {
+            if (isGoogleConfigured)
+            {
+                var google = resolver.Resolve(GoogleProviderKey);
+                if (google.SupportsMode(mode))
+                {
+                    return (google, settings.RoutingBaseUrl, settings.GoogleApiKey);
+                }
+            }
+
+            if (string.Equals(settings.TransitRoutingProvider, MotisProviderKey, StringComparison.OrdinalIgnoreCase) &&
+                !string.IsNullOrWhiteSpace(settings.TransitRoutingBaseUrl))
+            {
+                var motis = resolver.Resolve(MotisProviderKey);
+                if (motis.SupportsMode(mode))
+                {
+                    return (motis, settings.TransitRoutingBaseUrl, null);
+                }
+            }
+
+            return (null, string.Empty, null);
+        }
+
+        if (string.Equals(settings.RoutingProvider, NoneProviderKey, StringComparison.OrdinalIgnoreCase))
+        {
+            return (null, string.Empty, null);
+        }
+
+        var roadProvider = resolver.Resolve(settings.RoutingProvider);
+        if (!roadProvider.SupportsMode(mode))
+        {
+            return (null, string.Empty, null);
+        }
+
+        var isGoogle = string.Equals(roadProvider.ProviderKey, GoogleProviderKey, StringComparison.OrdinalIgnoreCase);
+        return (roadProvider, settings.RoutingBaseUrl, isGoogle ? settings.GoogleApiKey : settings.RoutingApiKey);
+    }
+
+    private bool IsTrustedLocalRouter(IRoutingProvider provider, string baseUrl) =>
+        !string.Equals(provider.ProviderKey, GoogleProviderKey, StringComparison.OrdinalIgnoreCase) &&
+        urlOptions?.IsTrustedHostUrl(baseUrl) == true;
+
+    public static TravelMode InferDefaultMode(TripStop? fromStop, TripStop? toStop)
+    {
+        if (fromStop?.Latitude is not { } fLat || fromStop.Longitude is not { } fLon ||
+            toStop?.Latitude is not { } tLat || toStop.Longitude is not { } tLon)
+        {
+            return TravelMode.Walk;
+        }
+
+        var meters = ComputeHaversineMeters(fLat, fLon, tLat, tLon);
+        return meters switch
+        {
+            <= 3_000 => TravelMode.Walk,
+            <= 300_000 => TravelMode.Car,
+            _ => TravelMode.Flight
+        };
+    }
+
     internal static bool IsRoadMode(TravelMode mode) =>
         mode is TravelMode.Walk or TravelMode.Bike or TravelMode.Car;
 
-    internal static string BuildRouteCacheKey(
+    private static void ClearUnsupportedModeRoute(TravelLeg leg, bool clearEstimates)
+    {
+        leg.RouteGeoJson = null;
+        leg.RouteComputedAt = null;
+        if (clearEstimates)
+        {
+            leg.DurationMinutes = null;
+            leg.DistanceMeters = null;
+        }
+    }
+
+    /// <summary>
+    /// Converts a leg's wall-clock <see cref="TravelLeg.DepartureTime"/> into an approximate UTC
+    /// instant using the origin stop's longitude-derived timezone offset (coarse approximation;
+    /// ignores DST and political timezone boundaries, avoiding a timezone database dependency).
+    /// Returns <c>null</c> for non-transit modes or past times.
+    /// </summary>
+    public static DateTimeOffset? ResolveDepartureTimeUtc(
+        TravelMode mode,
+        TimeOnly? departureTime,
+        DateOnly? dayDate,
+        double fromLongitude,
+        DateTimeOffset? nowUtc = null)
+    {
+        if (mode is not (TravelMode.Transit or TravelMode.Train) || !departureTime.HasValue)
+        {
+            return null;
+        }
+
+        var now = nowUtc ?? DateTimeOffset.UtcNow;
+        var offsetHours = Math.Clamp((int)Math.Round(fromLongitude / 15.0, MidpointRounding.AwayFromZero), -12, 14);
+        var offset = TimeSpan.FromHours(offsetHours);
+
+        if (dayDate.HasValue)
+        {
+            var scheduled = new DateTimeOffset(dayDate.Value.ToDateTime(departureTime.Value), offset).ToUniversalTime();
+            return scheduled > now ? scheduled : null;
+        }
+
+        var localDate = DateOnly.FromDateTime(now.ToOffset(offset).DateTime);
+        var candidate = new DateTimeOffset(localDate.ToDateTime(departureTime.Value), offset).ToUniversalTime();
+        if (candidate > now)
+        {
+            return candidate;
+        }
+
+        return new DateTimeOffset(localDate.AddDays(1).ToDateTime(departureTime.Value), offset).ToUniversalTime();
+    }
+
+    public static string BuildRouteCacheKey(
         long settingsVersion,
         string providerKey,
         TravelMode mode,
         double fromLat,
         double fromLon,
         double toLat,
-        double toLon) =>
-        string.Create(
+        double toLon,
+        DateTimeOffset? departureTimeUtc = null)
+    {
+        var depSuffix = departureTimeUtc.HasValue
+            ? $":{departureTimeUtc.Value.ToUniversalTime().ToString("yyyyMMddHHmm", CultureInfo.InvariantCulture)}"
+            : string.Empty;
+        return string.Create(
             CultureInfo.InvariantCulture,
-            $"route:{settingsVersion}:{providerKey.ToLowerInvariant()}:{mode}:{Math.Round(fromLat, 4):F4},{Math.Round(fromLon, 4):F4}->{Math.Round(toLat, 4):F4},{Math.Round(toLon, 4):F4}");
+            $"route:{settingsVersion}:{providerKey.ToLowerInvariant()}:{mode}:{Math.Round(fromLat, 4):F4},{Math.Round(fromLon, 4):F4}->{Math.Round(toLat, 4):F4},{Math.Round(toLon, 4):F4}{depSuffix}");
+    }
 
     internal static void StoreCachedRoute(IMemoryCache cache, string key, RouteResult result)
     {
@@ -577,7 +824,7 @@ public sealed class RoutingService(
         leg.RouteComputedAt = null;
     }
 
-    private static double ComputeHaversineMeters(double lat1, double lon1, double lat2, double lon2)
+    internal static double ComputeHaversineMeters(double lat1, double lon1, double lat2, double lon2)
     {
         const double r = 6371000.0;
         var dLat = (lat2 - lat1) * Math.PI / 180.0;

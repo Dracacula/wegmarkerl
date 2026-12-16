@@ -37,7 +37,10 @@ services:
       Wegmarkerl__SetupToken: ${WEGMARKERL_SETUP_TOKEN:-}
       # Set ALLOW_PRIVATE_PROVIDER_URLS=true when OIDC or self-hosted providers resolve to private/LAN IPs.
       Wegmarkerl__AllowPrivateProviderUrls: ${ALLOW_PRIVATE_PROVIDER_URLS:-false}
-      # Routing calls per minute for the whole instance (OSRM demo fair use is ~1/s).
+      # Narrow SSRF allowlist (comma-separated exact hostnames, e.g. valhalla) allowed over HTTP/private IPs
+      # without loosening SSRF checks globally; trusted routers are also exempt from the demo-server call budget.
+      Wegmarkerl__TrustedProviderHosts: ${TRUSTED_PROVIDER_HOSTS:-}
+      # Routing calls per minute for the whole instance (public fair-use is ~1/s).
       RateLimiting__RoutingGlobalPermitLimit: ${ROUTING_GLOBAL_LIMIT:-60}
       # Reverse-proxy forwarded headers (disabled by default to prevent IP spoofing).
       # Enable only when Wegmarkerl sits behind a trusted reverse proxy and specify its IP/CIDR.
@@ -46,8 +49,48 @@ services:
       Wegmarkerl__KnownNetworks: ${KNOWN_NETWORKS:-}
       Storage__UploadsPath: /data/uploads
       Storage__DataProtectionKeysPath: /data/dataprotection-keys
+      Storage__TilesPath: /data/tiles
     volumes:
       - wegmarkerl_data:/data
+      - wegmarkerl_tiles:/data/tiles:ro
+
+  # Optional self-hosted multi-mode routing (Walk, Bike, Car in one container).
+  # Enable with: COMPOSE_PROFILES=routing (or `docker compose --profile routing up -d`)
+  # Set VALHALLA_TILE_URLS and TRUSTED_PROVIDER_HOSTS=valhalla in deploy/.env, then
+  # configure Admin -> Settings -> Routing = Valhalla, Base URL = http://valhalla:8002
+  valhalla:
+    image: ghcr.io/gis-ops/docker-valhalla/valhalla:latest
+    profiles: ["routing"]
+    restart: unless-stopped
+    environment:
+      # Geofabrik regional .osm.pbf URL (space-separated for multiple regions).
+      tile_urls: ${VALHALLA_TILE_URLS:-}
+      # Cap worker threads so high-core hosts (16-32+ cores) do not hit epoll file-descriptor limits.
+      server_threads: ${VALHALLA_THREADS:-4}
+      use_tiles_ignore_pbf: "True"
+      force_rebuild: ${VALHALLA_FORCE_REBUILD:-False}
+      build_elevation: "False"
+      build_admins: "False"
+      build_time_zones: "False"
+      build_tar: "True"
+    volumes:
+      - wegmarkerl_valhalla_data:/custom_files
+
+  # Optional one-shot helper to extract a regional Protomaps .pmtiles basemap archive into
+  # wegmarkerl_tiles (served same-origin by Wegmarkerl at /api/map/selfhosted/<filename>).
+  # Run on demand: docker compose --profile tiles run --rm tiles-fetch
+  tiles-fetch:
+    image: protomaps/go-pmtiles:latest
+    profiles: ["tiles"]
+    restart: "no"
+    command:
+      - "extract"
+      - "${PMTILES_SOURCE_URL:-}"
+      - "/tiles/${PMTILES_FILENAME:-region.pmtiles}"
+      - "--bbox=${PMTILES_BBOX:-9.45,47.04,9.65,47.28}"
+      - "--maxzoom=${PMTILES_MAXZOOM:-14}"
+    volumes:
+      - wegmarkerl_tiles:/tiles
 
 volumes:
   # Explicit volume names prevent data from being orphaned if the project directory is renamed.
@@ -55,3 +98,7 @@ volumes:
     name: wegmarkerl_pgdata
   wegmarkerl_data:
     name: wegmarkerl_data
+  wegmarkerl_tiles:
+    name: wegmarkerl_tiles
+  wegmarkerl_valhalla_data:
+    name: wegmarkerl_valhalla_data

@@ -33,6 +33,7 @@ public sealed class RecalculateGoogleLegsTests
             (await client.PostAsJsonAsync($"/api/trips/{trip.Id}/days/{dayId}/stops", new CreateStopRequest(
                 "Stop", null, null, null, null, lat, lon, null, null, null, null, null))).EnsureSuccessStatusCode();
         }
+        await factory.Services.GetRequiredService<IRouteCalculationQueue>().WaitForIdleAsync();
 
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<WegmarkerlDbContext>();

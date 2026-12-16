@@ -26,6 +26,7 @@ import {
   sanitizeAttribution,
   type MaxZoomRect,
 } from '@/components/map/mapSource';
+import { attachMissingStyleImageFallback } from '@/components/map/pmtilesStyle';
 import type { BBox, CountriesDataset, CountryGeometry } from './countriesData';
 import type { AtlasStroke } from './atlasStrokes';
 import {
@@ -404,6 +405,7 @@ export const AtlasMap = forwardRef<AtlasMapHandle, AtlasMapProps>(function Atlas
   const {
     isGoogle: tileIsGoogle,
     isVector: tileIsVector,
+    isPmTiles: tileIsPmTiles,
     tileUrl,
     attribution: tileAttribution,
     maxZoom: tileMaxZoom,
@@ -413,11 +415,12 @@ export const AtlasMap = forwardRef<AtlasMapHandle, AtlasMapProps>(function Atlas
     () => ({
       isGoogle: tileIsGoogle,
       isVector: tileIsVector,
+      ...(tileIsPmTiles ? { isPmTiles: true } : {}),
       tileUrl,
       attribution: tileAttribution,
       maxZoom: tileMaxZoom,
     }),
-    [tileIsGoogle, tileIsVector, tileUrl, tileAttribution, tileMaxZoom]
+    [tileIsGoogle, tileIsVector, tileIsPmTiles, tileUrl, tileAttribution, tileMaxZoom]
   );
 
   // Derived country indices for O(1) lookup and area-sorted hit testing.
@@ -683,7 +686,11 @@ export const AtlasMap = forwardRef<AtlasMapHandle, AtlasMapProps>(function Atlas
     setMapReady(false);
     setUsedFallback(false);
 
-    const primaryStyle = buildPrimaryAtlasStyle(tileSource, isDarkRef.current);
+    const primaryStyle = buildPrimaryAtlasStyle(tileSource, isDarkRef.current, {
+      lang: tileLang,
+      origin,
+      hasLocalFonts: config?.hasLocalTileFonts,
+    });
     const initialCam = initialCameraRef.current ?? {
       center: DEFAULT_CENTER,
       zoom: DEFAULT_ZOOM,
@@ -839,6 +846,8 @@ export const AtlasMap = forwardRef<AtlasMapHandle, AtlasMapProps>(function Atlas
       }
     };
 
+    const detachMissingImage = attachMissingStyleImageFallback(map);
+
     map.on('style.load', handleStyleLoad);
     map.on('load', handleLoad);
     map.on('error', handleError);
@@ -865,6 +874,7 @@ export const AtlasMap = forwardRef<AtlasMapHandle, AtlasMapProps>(function Atlas
       disposed = true;
       window.clearTimeout(fallbackTimer);
       resizeObserver?.disconnect();
+      detachMissingImage();
       if (primaryAttributionControl) {
         map.removeControl(primaryAttributionControl);
         primaryAttributionControl = null;

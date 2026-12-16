@@ -30,6 +30,7 @@ import type {
   ResetLinkDto,
   RoutingProvider,
   TemperatureUnit,
+  TransitRoutingProvider,
   UpdateAdminSettingsRequest,
   UserRole,
   WeatherProvider,
@@ -94,6 +95,8 @@ interface MapsSettingsForm {
   routingBaseUrl: string;
   routingApiKey: string;
   clearRoutingApiKey: boolean;
+  transitRoutingProvider: TransitRoutingProvider;
+  transitRoutingBaseUrl: string;
   geocodingProvider: GeocodingProvider;
   geocodingBaseUrl: string;
   weatherProvider: WeatherProvider;
@@ -122,6 +125,31 @@ interface PendingDisableTarget {
     email?: string;
     newPassword?: string;
   };
+}
+
+const ROUTING_DEFAULT_URLS: Partial<Record<RoutingProvider, string>> = {
+  osrm: 'https://routing.openstreetmap.de/routed-{profile}',
+  valhalla: 'https://valhalla1.openstreetmap.de',
+  openrouteservice: 'https://api.heigit.org/openrouteservice',
+};
+
+const KNOWN_ROUTING_DEFAULT_URLS = new Set<string>([
+  '',
+  'https://router.project-osrm.org',
+  'https://api.openrouteservice.org',
+  ...Object.values(ROUTING_DEFAULT_URLS).filter((v): v is string => Boolean(v)),
+]);
+
+function resolveDefaultRoutingUrl(
+  nextProvider: RoutingProvider,
+  currentUrl: string
+): string {
+  const normalized = currentUrl.trim().replace(/\/+$/, '');
+  const nextDefault = ROUTING_DEFAULT_URLS[nextProvider];
+  if (nextDefault && KNOWN_ROUTING_DEFAULT_URLS.has(normalized)) {
+    return nextDefault;
+  }
+  return currentUrl;
 }
 
 function toGeneralForm(s: AdminSettingsDto): GeneralSettingsForm {
@@ -154,6 +182,8 @@ function toMapsForm(s: AdminSettingsDto): MapsSettingsForm {
     routingBaseUrl: s.routingBaseUrl,
     routingApiKey: '',
     clearRoutingApiKey: false,
+    transitRoutingProvider: s.transitRoutingProvider ?? 'motis',
+    transitRoutingBaseUrl: s.transitRoutingBaseUrl ?? 'https://api.transitous.org',
     geocodingProvider: s.geocodingProvider,
     geocodingBaseUrl: s.geocodingBaseUrl,
     weatherProvider: s.weatherProvider,
@@ -251,6 +281,21 @@ export function AdminSettingsPage() {
       setGeneralForm(toGeneralForm(updated));
       queryClient.invalidateQueries({ queryKey: ['public-config'] });
       pushToast({ title: t('admin.settingsSaved') });
+    },
+    onError: toastError,
+  });
+
+  const bulkRecalcMutation = useMutation({
+    mutationFn: (onlyFallback: boolean) => api.admin.recalculateAllRoutes(onlyFallback),
+    onSuccess: (res) => {
+      pushToast({
+        title:
+          res.queuedCount > 0
+            ? res.truncated
+              ? t('admin.bulkRecalcQueuedTruncated', { count: res.queuedCount })
+              : t('admin.bulkRecalcQueued', { count: res.queuedCount })
+            : t('admin.bulkRecalcNone'),
+      });
     },
     onError: toastError,
   });
@@ -404,7 +449,10 @@ export function AdminSettingsPage() {
       mapProvider: 'osm',
       ...(preset ? { osmTileUrl: preset.url, osmTileAttribution: preset.attribution } : {}),
       ...(leavingGoogleRouting
-        ? { routingProvider: 'osrm' as const, routingBaseUrl: 'https://router.project-osrm.org' }
+        ? {
+            routingProvider: 'osrm' as const,
+            routingBaseUrl: ROUTING_DEFAULT_URLS.osrm!,
+          }
         : {}),
       ...(leavingGoogleGeocoding
         ? { geocodingProvider: 'photon' as const, geocodingBaseUrl: 'https://photon.komoot.io' }
@@ -979,12 +1027,17 @@ export function AdminSettingsPage() {
                     <FieldLabel>{t('admin.routingProvider')}</FieldLabel>
                     <Select
                       value={mapsForm.routingProvider}
-                      onValueChange={(v) =>
+                      onValueChange={(v) => {
+                        const nextProvider = v as RoutingProvider;
                         setMapsForm({
                           ...mapsForm,
-                          routingProvider: v as RoutingProvider,
-                        })
-                      }
+                          routingProvider: nextProvider,
+                          routingBaseUrl: resolveDefaultRoutingUrl(
+                            nextProvider,
+                            mapsForm.routingBaseUrl
+                          ),
+                        });
+                      }}
                       options={[
                         { value: 'none', label: t('admin.routingProviderNone') },
                         { value: 'osrm', label: t('admin.routingProviderOsrm') },
@@ -1081,6 +1134,73 @@ export function AdminSettingsPage() {
                     </div>
                   </div>
                     </>
+                  )}
+
+                  {mapsForm.routingProvider !== 'google' && (
+                    <>
+                      <div>
+                        <FieldLabel>{t('admin.transitRoutingProvider')}</FieldLabel>
+                        <Select
+                          value={mapsForm.transitRoutingProvider}
+                          onValueChange={(v) => {
+                            const next = v as TransitRoutingProvider;
+                            setMapsForm({
+                              ...mapsForm,
+                              transitRoutingProvider: next,
+                              transitRoutingBaseUrl:
+                                next === 'motis' && !mapsForm.transitRoutingBaseUrl.trim()
+                                  ? 'https://api.transitous.org'
+                                  : mapsForm.transitRoutingBaseUrl,
+                            });
+                          }}
+                          options={[
+                            { value: 'none', label: t('admin.transitRoutingNone') },
+                            { value: 'motis', label: t('admin.transitRoutingMotis') },
+                          ]}
+                        />
+                      </div>
+                      {mapsForm.transitRoutingProvider === 'motis' && (
+                        <div>
+                          <FieldLabel htmlFor="transit-route-url">
+                            {t('admin.transitRoutingBaseUrl')}
+                          </FieldLabel>
+                          <Input
+                            id="transit-route-url"
+                            value={mapsForm.transitRoutingBaseUrl}
+                            onChange={(e) =>
+                              setMapsForm({
+                                ...mapsForm,
+                                transitRoutingBaseUrl: e.target.value,
+                              })
+                            }
+                          />
+                        </div>
+                      )}
+                    </>
+                  )}
+
+                  {(mapsForm.routingProvider !== 'none' ||
+                    mapsForm.transitRoutingProvider === 'motis') && (
+                    <div className="sm:col-span-2 flex flex-wrap items-center gap-2 pt-1">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        loading={bulkRecalcMutation.isPending}
+                        onClick={() => bulkRecalcMutation.mutate(true)}
+                      >
+                        {t('admin.retryFallbackRoutes')}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        loading={bulkRecalcMutation.isPending}
+                        onClick={() => bulkRecalcMutation.mutate(false)}
+                      >
+                        {t('admin.recalculateAllRoutes')}
+                      </Button>
+                    </div>
                   )}
 
                   <div>

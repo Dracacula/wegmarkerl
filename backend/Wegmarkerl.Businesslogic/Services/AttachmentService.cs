@@ -232,7 +232,12 @@ public sealed class AttachmentService(
         await DeleteAttachmentsCoreAsync(tripId, attachments, touchTripOnCoverClear: false, cancellationToken);
     }
 
-    public async Task DeleteAttachmentsForLegsAsync(
+    /// <summary>
+    /// Preserves attachments (such as uploaded train/flight tickets) belonging to legs that were
+    /// replaced during stop insertion or reordering by re-attaching them to the parent trip so they
+    /// remain visible in the trip's Tickets panel.
+    /// </summary>
+    public async Task ReassignLegAttachmentsToTripAsync(
         Guid tripId,
         IReadOnlyCollection<Guid> legIds,
         CancellationToken cancellationToken = default)
@@ -247,7 +252,18 @@ public sealed class AttachmentService(
             .Where(a => a.TripId == tripId && a.OwnerType == AttachmentOwnerType.Leg && legIdList.Contains(a.OwnerId))
             .ToListAsync(cancellationToken);
 
-        await DeleteAttachmentsCoreAsync(tripId, attachments, touchTripOnCoverClear: false, cancellationToken);
+        if (attachments.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var attachment in attachments)
+        {
+            attachment.OwnerType = AttachmentOwnerType.Trip;
+            attachment.OwnerId = tripId;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     public Task DeleteAttachmentsForDayAsync(

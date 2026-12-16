@@ -13,7 +13,7 @@ public sealed class OsrmRoutingProvider(HttpClient httpClient) : IRoutingProvide
 
     public async Task<RouteResult?> CalculateRouteAsync(RouteRequest request, CancellationToken cancellationToken = default)
     {
-        var profile = request.Mode switch
+        var routeProfile = request.Mode switch
         {
             TravelMode.Walk => "foot",
             TravelMode.Bike => "bicycle",
@@ -21,11 +21,23 @@ public sealed class OsrmRoutingProvider(HttpClient httpClient) : IRoutingProvide
             _ => "foot"
         };
 
-        var baseUrl = request.BaseUrl.TrimEnd('/');
+        var urlProfile = request.Mode switch
+        {
+            TravelMode.Walk => "foot",
+            TravelMode.Bike => "bike",
+            TravelMode.Car => "car",
+            _ => "foot"
+        };
+
+        var rawBaseUrl = request.BaseUrl.TrimEnd('/');
+        var baseUrl = rawBaseUrl.Contains("{profile}", StringComparison.OrdinalIgnoreCase)
+            ? rawBaseUrl.Replace("{profile}", urlProfile, StringComparison.OrdinalIgnoreCase)
+            : rawBaseUrl;
+
         var url = string.Format(
             CultureInfo.InvariantCulture,
             "{0}/route/v1/{1}/{2},{3};{4},{5}?overview=full&geometries=geojson",
-            baseUrl, profile,
+            baseUrl, routeProfile,
             request.FromLongitude, request.FromLatitude,
             request.ToLongitude, request.ToLatitude);
 
@@ -137,7 +149,10 @@ public sealed class ValhallaRoutingProvider(HttpClient httpClient) : IRoutingPro
                 new { lat = request.ToLatitude, lon = request.ToLongitude }
             },
             costing,
-            units = "kilometers"
+            units = "kilometers",
+            format = "osrm",
+            shape_format = "geojson",
+            directions_type = "none"
         };
 
         using var response = await httpClient.PostAsJsonAsync(url, payload, cancellationToken);
@@ -147,18 +162,150 @@ public sealed class ValhallaRoutingProvider(HttpClient httpClient) : IRoutingPro
         }
 
         using var doc = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancellationToken), cancellationToken: cancellationToken);
+
+        // Preferred format=osrm + shape_format=geojson response.
+        if (doc.RootElement.TryGetProperty("routes", out var routes) &&
+            routes.ValueKind == JsonValueKind.Array &&
+            routes.GetArrayLength() > 0)
+        {
+            var route = routes[0];
+            var durationSec = route.GetProperty("duration").GetDouble();
+            var distanceMeters = route.GetProperty("distance").GetDouble();
+            var geometry = route.TryGetProperty("geometry", out var geo) && geo.ValueKind == JsonValueKind.Object
+                ? geo.GetRawText()
+                : null;
+
+            return new RouteResult(
+                Math.Max(1, (int)Math.Ceiling(durationSec / 60.0)),
+                (int)Math.Round(distanceMeters),
+                geometry);
+        }
+
+        // Fallback for native Valhalla JSON responses (polyline6 encoded legs[].shape).
         if (!doc.RootElement.TryGetProperty("trip", out var trip) || !trip.TryGetProperty("summary", out var summary))
         {
             return null;
         }
 
-        var durationSec = summary.GetProperty("time").GetDouble();
+        var nativeDurationSec = summary.GetProperty("time").GetDouble();
         var lengthKm = summary.GetProperty("length").GetDouble();
+        var decodedGeometry = DecodeTripLegsGeoJson(trip);
 
         return new RouteResult(
-            Math.Max(1, (int)Math.Ceiling(durationSec / 60.0)),
+            Math.Max(1, (int)Math.Ceiling(nativeDurationSec / 60.0)),
             (int)Math.Round(lengthKm * 1000.0),
-            null);
+            decodedGeometry);
+    }
+
+    internal static string? DecodeTripLegsGeoJson(JsonElement trip)
+    {
+        if (!trip.TryGetProperty("legs", out var legs) || legs.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        var coordinates = new List<double[]>();
+        foreach (var leg in legs.EnumerateArray())
+        {
+            if (!leg.TryGetProperty("shape", out var shapeEl) || shapeEl.ValueKind != JsonValueKind.String)
+            {
+                continue;
+            }
+
+            var encoded = shapeEl.GetString();
+            if (string.IsNullOrEmpty(encoded))
+            {
+                continue;
+            }
+
+            var decoded = DecodePolyline6(encoded);
+            if (decoded is null)
+            {
+                continue;
+            }
+
+            foreach (var coord in decoded)
+            {
+                if (coordinates.Count > 0 &&
+                    coordinates[^1][0] == coord[0] &&
+                    coordinates[^1][1] == coord[1])
+                {
+                    continue;
+                }
+                coordinates.Add(coord);
+            }
+        }
+
+        if (coordinates.Count < 2)
+        {
+            return null;
+        }
+
+        return JsonSerializer.Serialize(new
+        {
+            type = "LineString",
+            coordinates
+        });
+    }
+
+    public static List<double[]>? DecodePolyline6(string encoded) =>
+        DecodePolyline(encoded, precision: 6);
+
+    public static List<double[]>? DecodePolyline(string encoded, int precision = 6)
+    {
+        if (precision is < 1 or > 8)
+        {
+            return null;
+        }
+
+        var factor = Math.Pow(10, precision);
+        var coords = new List<double[]>();
+        var index = 0;
+        var lat = 0L;
+        var lon = 0L;
+
+        while (index < encoded.Length)
+        {
+            if (!TryDecodeNextValue(encoded, ref index, out var dLat) ||
+                !TryDecodeNextValue(encoded, ref index, out var dLon))
+            {
+                return null;
+            }
+
+            lat += dLat;
+            lon += dLon;
+            coords.Add([lon / factor, lat / factor]);
+        }
+
+        return coords.Count >= 2 ? coords : null;
+    }
+
+    private static bool TryDecodeNextValue(string encoded, ref int index, out long delta)
+    {
+        long result = 0;
+        var shift = 0;
+
+        while (index < encoded.Length)
+        {
+            var b = encoded[index++] - 63;
+            if (b < 0 || shift >= 60)
+            {
+                delta = 0;
+                return false;
+            }
+
+            result |= (long)(b & 0x1F) << shift;
+            shift += 5;
+
+            if (b < 0x20)
+            {
+                delta = (result & 1) != 0 ? ~(result >> 1) : (result >> 1);
+                return true;
+            }
+        }
+
+        delta = 0;
+        return false;
     }
 }
 

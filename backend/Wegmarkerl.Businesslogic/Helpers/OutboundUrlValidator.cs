@@ -1,22 +1,104 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Text.RegularExpressions;
 
 namespace Wegmarkerl.Businesslogic.Helpers;
 
 public sealed class OutboundUrlOptions
 {
     public bool AllowPrivateProviderUrls { get; init; }
+
+    /// <summary>
+    /// Exact hostnames (e.g. Docker Compose service names like <c>valhalla</c>) permitted to use
+    /// plain HTTP and private/Docker IPs without loosening SSRF rules globally.
+    /// Cloud metadata and link-local addresses stay blocked even for trusted hosts.
+    /// </summary>
+    public IReadOnlySet<string> TrustedProviderHosts { get; init; } =
+        new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+    public static IReadOnlySet<string> ParseTrustedHosts(string? raw)
+    {
+        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return set;
+        }
+
+        foreach (var entry in raw.Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var host = entry.TrimEnd('.');
+            if (!string.IsNullOrEmpty(host) && !OutboundUrlValidator.IsMetadataHostname(host))
+            {
+                set.Add(host);
+            }
+        }
+
+        return set;
+    }
+
+    public bool IsTrustedHostUrl(string? rawUrl)
+    {
+        if (TrustedProviderHosts.Count == 0 || string.IsNullOrWhiteSpace(rawUrl))
+        {
+            return false;
+        }
+
+        if (!Uri.TryCreate(rawUrl.Trim(), UriKind.Absolute, out var uri))
+        {
+            return false;
+        }
+
+        var host = uri.IdnHost.TrimEnd('.');
+        return !OutboundUrlValidator.IsMetadataHostname(host) && TrustedProviderHosts.Contains(host);
+    }
 }
 
-public static class OutboundUrlValidator
+public static partial class OutboundUrlValidator
 {
     private static readonly TimeSpan DnsTimeout = TimeSpan.FromSeconds(1);
+
+    public const string SelfHostedTilesPrefix = "/api/map/selfhosted/";
+
+    [GeneratedRegex(@"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}\.pmtiles$", RegexOptions.CultureInvariant)]
+    private static partial Regex SafePmTilesFileNameRegex();
+
+    public static bool IsSafePmTilesFileName(string? fileName) =>
+        !string.IsNullOrWhiteSpace(fileName) &&
+        !fileName.Contains("..", StringComparison.Ordinal) &&
+        SafePmTilesFileNameRegex().IsMatch(fileName);
+
+    /// <summary>
+    /// Returns true for a safe same-origin self-hosted PMTiles path such as
+    /// <c>/api/map/selfhosted/region.pmtiles</c> or <c>pmtiles:///api/map/selfhosted/region.pmtiles</c>.
+    /// </summary>
+    public static bool IsSafeSameOriginSelfHostedTilePath(string? rawUrl)
+    {
+        var trimmed = rawUrl?.Trim();
+        if (string.IsNullOrEmpty(trimmed))
+        {
+            return false;
+        }
+
+        if (trimmed.StartsWith("pmtiles://", StringComparison.OrdinalIgnoreCase))
+        {
+            trimmed = trimmed["pmtiles://".Length..];
+        }
+
+        if (!trimmed.StartsWith(SelfHostedTilesPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var fileName = trimmed[SelfHostedTilesPrefix.Length..];
+        return IsSafePmTilesFileName(fileName);
+    }
 
     public static async Task ValidateAsync(
         string? rawUrl,
         string fieldName,
         bool allowPrivateProviderUrls,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        IReadOnlySet<string>? trustedProviderHosts = null)
     {
         var trimmed = rawUrl?.Trim();
         if (string.IsNullOrEmpty(trimmed))
@@ -39,32 +121,37 @@ public static class OutboundUrlValidator
             throw new ValidationException($"{fieldName} must include a valid host.");
         }
 
+        var host = uri.IdnHost.TrimEnd('.');
+        var isTrustedHost = trustedProviderHosts is not null &&
+            !IsMetadataHostname(host) &&
+            trustedProviderHosts.Contains(host);
+        var allowPrivateForTarget = allowPrivateProviderUrls || isTrustedHost;
+
         var isHttps = uri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase);
         var isHttp = uri.Scheme.Equals(Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase);
 
-        if (!isHttps && !(allowPrivateProviderUrls && isHttp))
+        if (!isHttps && !(allowPrivateForTarget && isHttp))
         {
-            throw new ValidationException(allowPrivateProviderUrls
+            throw new ValidationException(allowPrivateForTarget
                 ? $"{fieldName} must use http or https."
                 : $"{fieldName} must use https.");
         }
 
-        // Private/LAN targets may be allowed for self-hosted providers, but cloud metadata
-        // endpoints and link-local addresses are never legitimate provider URLs.
-        var host = uri.IdnHost.TrimEnd('.');
-        if (allowPrivateProviderUrls ? IsMetadataHostname(host) : IsBlockedHostname(host))
+        // Private/LAN targets may be allowed for self-hosted providers or trusted hosts, but cloud
+        // metadata endpoints and link-local addresses are never legitimate provider URLs.
+        if (allowPrivateForTarget ? IsMetadataHostname(host) : IsBlockedHostname(host))
         {
             throw new ValidationException($"{fieldName} cannot target localhost or internal metadata hosts.");
         }
 
-        Func<IPAddress, bool> isBlocked = allowPrivateProviderUrls ? IsAlwaysBlockedAddress : IsDisallowedAddress;
+        Func<IPAddress, bool> isBlocked = allowPrivateForTarget ? IsAlwaysBlockedAddress : IsDisallowedAddress;
 
         var ipCandidate = uri.DnsSafeHost;
         if (IPAddress.TryParse(ipCandidate, out var literalIp))
         {
             if (isBlocked(literalIp))
             {
-                throw new ValidationException(allowPrivateProviderUrls
+                throw new ValidationException(allowPrivateForTarget
                     ? $"{fieldName} cannot target link-local or cloud metadata IP addresses."
                     : $"{fieldName} cannot target private, loopback, or link-local IP addresses.");
             }
@@ -81,7 +168,7 @@ public static class OutboundUrlValidator
             {
                 if (isBlocked(addr))
                 {
-                    throw new ValidationException(allowPrivateProviderUrls
+                    throw new ValidationException(allowPrivateForTarget
                         ? $"{fieldName} resolves to a link-local or cloud metadata IP address."
                         : $"{fieldName} resolves to a private, loopback, or link-local IP address.");
                 }

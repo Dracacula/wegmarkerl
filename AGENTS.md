@@ -44,12 +44,12 @@ Run `bash scripts/gate.sh` before every commit. It builds the backend and runs i
 - `frontend/src/i18n/en.json` and `de.json` must have identical keys and placeholders. German uses the informal "du".
 - Serve the SPA fallback only when `context.GetEndpoint() is null`. Never use `MapFallback`.
 - Every trip-scoped read or write is authorized through `ITripAuthorizationService` (`EnsureCanReadAsync`, `EnsureCanEditAsync`, `EnsureIsOwnerAsync`). That includes attachments, share links and invitations.
-- When an endpoint, request or response shape changes, update `docs/API_CONTRACT.md`. Add user-visible changes under `[Unreleased]` in `CHANGELOG.md`.
+- When an endpoint, request or response shape changes, update `docs/API_CONTRACT.md`. Add user-visible changes under `[Unreleased]` in `CHANGELOG.md`. Whenever changes make `README.md` outdated (features, default providers, Docker Compose setup, `.env` variables, or self-hosting options), update `README.md` as well.
 - Keep changes small and scoped. Don't swallow errors or loosen validation to get a build green.
 
 ## Security rules that must not regress
 
-- **Outbound requests:** URLs for OIDC, routing, geocoding and tiles go through `OutboundUrlValidator`. Private addresses are blocked unless `AllowPrivateProviderUrls` is set. Cloud metadata and link-local addresses are always blocked.
+- **Outbound requests:** URLs for OIDC, routing, geocoding and tiles go through `OutboundUrlValidator`. Private addresses are blocked unless `AllowPrivateProviderUrls` is set, or the exact host is listed in `TrustedProviderHosts` (data providers only, never OIDC). Cloud metadata and link-local addresses are always blocked.
 - **Uploads:** images pass through `ImageMetadataStripper`, which strips EXIF/XMP from JPEG, PNG and WebP, and comments and XMP from GIF. That applies to direct uploads and to trip ZIP imports.
 - **Abuse limits:**
   - Routing provider calls draw on `RoutingCallBudget`: per user, plus an instance-wide ceiling.

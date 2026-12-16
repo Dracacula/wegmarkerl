@@ -1035,6 +1035,10 @@ export function TripWorkspace() {
                         unit={configQuery.data?.defaultUnits ?? 'km'}
                         readOnly={readOnly}
                         highlighted={leg?.id === highlightedLegId}
+                        supportsTransit={
+                          configQuery.data?.transitRoutingEnabled ??
+                          configQuery.data?.routingProvider === 'google'
+                        }
                         onHighlight={setHighlightedLegId}
                         onUpdateLeg={async (legId, body) => {
                           await updateLegMutation.mutateAsync({ legId, body });

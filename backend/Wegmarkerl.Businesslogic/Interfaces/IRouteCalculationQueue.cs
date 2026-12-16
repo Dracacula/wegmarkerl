@@ -10,7 +10,9 @@ public sealed record RouteCalculationJob(
     double FromLat,
     double FromLon,
     double ToLat,
-    double ToLon);
+    double ToLon,
+    bool BypassCache = false,
+    DateTimeOffset? DepartureTimeUtc = null);
 
 public interface IRouteCalculationQueue
 {

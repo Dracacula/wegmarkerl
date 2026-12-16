@@ -17,12 +17,13 @@ public sealed class FakeRoutingProvider : IRoutingProvider
 {
     public string ProviderKey => "osrm";
     public bool ShouldFail { get; set; }
-    public int CallCount { get; private set; }
+    private int _callCount;
+    public int CallCount => Volatile.Read(ref _callCount);
     public Func<RouteRequest, CancellationToken, Task<RouteResult?>>? CustomHandler { get; set; }
 
     public Task<RouteResult?> CalculateRouteAsync(RouteRequest request, CancellationToken cancellationToken = default)
     {
-        CallCount++;
+        Interlocked.Increment(ref _callCount);
         if (CustomHandler is not null)
         {
             return CustomHandler(request, cancellationToken);

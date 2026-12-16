@@ -49,7 +49,8 @@ builder.Services.AddMemoryCache(options => options.SizeLimit = 10_000);
 
 builder.Services.AddSingleton(new OutboundUrlOptions
 {
-    AllowPrivateProviderUrls = builder.Configuration.GetValue<bool>("Wegmarkerl:AllowPrivateProviderUrls")
+    AllowPrivateProviderUrls = builder.Configuration.GetValue<bool>("Wegmarkerl:AllowPrivateProviderUrls"),
+    TrustedProviderHosts = OutboundUrlOptions.ParseTrustedHosts(builder.Configuration["Wegmarkerl:TrustedProviderHosts"])
 });
 
 builder.Services.Configure<ForwardedHeadersOptions>(options =>

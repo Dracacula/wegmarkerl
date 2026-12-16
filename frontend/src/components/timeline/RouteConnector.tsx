@@ -27,6 +27,8 @@ export interface RouteConnectorProps {
   unit?: DistanceUnit;
   readOnly?: boolean;
   highlighted?: boolean;
+  /** Whether the configured routing provider can auto-route Transit and Train legs. */
+  supportsTransit?: boolean;
   onHighlight?: (legId: string | null) => void;
   onUpdateLeg?: (legId: string, body: UpdateLegRequest) => Promise<void>;
   onInsertStopBetween?: () => void;
@@ -61,6 +63,7 @@ export function RouteConnector({
   unit = 'km',
   readOnly = false,
   highlighted = false,
+  supportsTransit = false,
   onHighlight,
   onUpdateLeg,
   onInsertStopBetween,
@@ -72,6 +75,7 @@ export function RouteConnector({
 
   const [mode, setMode] = useState<TravelMode>(leg?.mode ?? 'Walk');
   const [isManual, setIsManual] = useState(leg?.isManualOverride ?? false);
+  const [autoEnabledManual, setAutoEnabledManual] = useState(false);
   const [durationMinutes, setDurationMinutes] = useState(
     leg?.durationMinutes != null ? String(leg.durationMinutes) : ''
   );
@@ -89,6 +93,7 @@ export function RouteConnector({
     if (!leg) return;
     setMode(leg.mode);
     setIsManual(leg.isManualOverride);
+    setAutoEnabledManual(false);
     setDurationMinutes(leg.durationMinutes != null ? String(leg.durationMinutes) : '');
     setDistanceInput(metersToUnitInput(leg.distanceMeters, unit));
     setCarrier(leg.carrier ?? '');
@@ -127,6 +132,7 @@ export function RouteConnector({
         carrier: carrier.trim() || null,
         lineOrFlightNumber: lineOrFlightNumber.trim() || null,
         bookingRef: bookingRef.trim() || null,
+        forceRecalculate: forceAuto || undefined,
       });
       handleOpenChange(false);
     } finally {
@@ -201,8 +207,28 @@ export function RouteConnector({
               aria-pressed={active}
               onClick={() => {
                 setMode(m);
-                if (m === 'Transit' || m === 'Train' || m === 'Flight' || m === 'Custom') {
-                  setIsManual(true);
+                const isAutoRoutable =
+                  m === 'Walk' ||
+                  m === 'Bike' ||
+                  m === 'Car' ||
+                  (supportsTransit && (m === 'Transit' || m === 'Train'));
+                if (!isAutoRoutable) {
+                  if (!isManual) {
+                    setIsManual(true);
+                    setAutoEnabledManual(true);
+                    // Avoid copying old road-routing estimates onto a newly selected Flight/Train leg.
+                    if (m !== leg.mode) {
+                      setDurationMinutes('');
+                      setDistanceInput('');
+                    }
+                  }
+                } else if (autoEnabledManual) {
+                  setIsManual(false);
+                  setAutoEnabledManual(false);
+                  if (m === leg.mode) {
+                    setDurationMinutes(leg.durationMinutes != null ? String(leg.durationMinutes) : '');
+                    setDistanceInput(metersToUnitInput(leg.distanceMeters, unit));
+                  }
                 }
               }}
               className={`min-h-10 px-1.5 py-1.5 rounded-[var(--radius-control)] flex flex-col items-center justify-center gap-0.5 text-xs font-medium transition-colors cursor-pointer disabled:cursor-default ${
@@ -223,7 +249,10 @@ export function RouteConnector({
           <Switch
             id={`leg-manual-${leg.id}`}
             checked={isManual}
-            onCheckedChange={setIsManual}
+            onCheckedChange={(checked) => {
+              setIsManual(checked);
+              setAutoEnabledManual(false);
+            }}
             label={t('legs.manualOverride')}
           />
 

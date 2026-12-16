@@ -12,8 +12,8 @@ This is a personal project I build in my spare time. I'm sharing it as-is in cas
 
 - Plan a trip day by day: outbound travel, daily stops, transfers between cities and the trip home, all in one timeline next to a map.
 - Add stops by searching for a place or dropping a pin on the map. Reorder them by drag and drop, and later stop times shift automatically.
-- Walking, cycling and driving times are calculated for you, and route lines are drawn on the map.
-- Enter trains, flights, ferries and other transit by hand, with carrier, line or flight number, times and booking reference.
+- Walking, cycling and driving routes are calculated for you (via OSRM, Valhalla, OpenRouteService or Google), and route lines are drawn on the map.
+- Automatic public transit and train routing via MOTIS 2 (default: Transitous) or Google, or enter trains, flights, ferries and other transit by hand with carrier, line or flight number, times and booking reference.
 - Attach PDFs, ticket images, boarding passes and links to a trip, a day or a stop. Location data (EXIF/GPS) is removed from uploaded photos.
 - A simple image editor (crop, rotate, flip, annotate) and daily and hourly weather forecasts.
 - Mark stop notes as private so they don't show up in public share links.
@@ -24,7 +24,7 @@ This is a personal project I build in my spare time. I'm sharing it as-is in cas
 - Travel journal: a photo-album book of your past trips with a map plate, your photos and your own notes per trip.
 - Create read-only share links for the whole trip, some days or single stops. A link always shows the visible stops' names, places, times and non-private notes, plus the notes of transit legs between them; day notes come with whole-day links and the trip's general notes with whole-trip links. Booking references and ticket attachments are only included if you tick *Include tickets*. Packing lists, journal notes and member emails are never shared.
 - Works on phone, tablet and desktop. Installable as a PWA, with offline reading for pinned trips.
-- English and German, light and dark theme.
+- English and German, light and dark theme (including automatic dark map styles).
 - Export and import trips as ZIP files.
 - Local accounts or single sign-on through any OIDC provider (Authentik, Authelia, Keycloak, Pocket ID, ...).
 - No telemetry, no analytics, no update checks.
@@ -51,7 +51,7 @@ Screenshots show a demo instance with made-up trips and generated pictures.
 ### Requirements
 
 - A machine with Docker and Docker Compose (a VPS, NAS or Raspberry Pi is fine; images exist for `linux/amd64` and `linux/arm64`).
-- About 512 MB to 1 GB of RAM for the app and PostgreSQL.
+- About 512 MB to 1 GB of RAM for the app and PostgreSQL (more if you also enable the optional self-hosted Valhalla routing container; see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)).
 - A reverse proxy for HTTPS if you want to reach it from the internet (optional).
 
 ### 1. Create `docker-compose.yml`
@@ -90,25 +90,30 @@ services:
       Wegmarkerl__PublicBaseUrl: ${WEGMARKERL_PUBLIC_URL:-http://localhost:8080}
       Wegmarkerl__SetupToken: ${WEGMARKERL_SETUP_TOKEN:-}
       Wegmarkerl__AllowPrivateProviderUrls: ${ALLOW_PRIVATE_PROVIDER_URLS:-false}
+      Wegmarkerl__TrustedProviderHosts: ${TRUSTED_PROVIDER_HOSTS:-}
       RateLimiting__RoutingGlobalPermitLimit: ${ROUTING_GLOBAL_LIMIT:-60}
       Wegmarkerl__TrustForwardedHeaders: ${TRUST_FORWARDED_HEADERS:-false}
       Wegmarkerl__KnownProxies: ${KNOWN_PROXIES:-}
       Wegmarkerl__KnownNetworks: ${KNOWN_NETWORKS:-}
       Storage__UploadsPath: /data/uploads
       Storage__DataProtectionKeysPath: /data/dataprotection-keys
+      Storage__TilesPath: /data/tiles
     ports:
       - "${WEGMARKERL_BIND:-127.0.0.1}:${WEGMARKERL_PORT:-8080}:8080"
     volumes:
       - wegmarkerl_data:/data
+      - wegmarkerl_tiles:/data/tiles:ro
 
 volumes:
   wegmarkerl_pgdata:
     name: wegmarkerl_pgdata
   wegmarkerl_data:
     name: wegmarkerl_data
+  wegmarkerl_tiles:
+    name: wegmarkerl_tiles
 ```
 
-If you'd rather build from source, clone this repo, copy `deploy/.env.example` to `deploy/.env`, set `POSTGRES_PASSWORD` and run `docker compose -f deploy/docker-compose.yml up -d --build`.
+If you'd rather build from source or run optional self-hosted routing (**Valhalla**, `--profile routing`) and regional **PMTiles** basemaps (`--profile tiles`) alongside the app, clone this repo, copy `deploy/.env.example` to `deploy/.env`, set `POSTGRES_PASSWORD` and run `docker compose -f deploy/docker-compose.yml up -d --build`. See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) for the optional Compose profiles.
 
 ### 2. Create `.env`
 
@@ -160,12 +165,15 @@ Server-level settings live in `.env`. Everything else (sign-in, maps, place sear
 | `WEGMARKERL_PUBLIC_URL` | Recommended | `http://localhost:8080` | The address people use to open the app. Used for OIDC callbacks and share/invite links. If it starts with `https://`, session cookies are HTTPS-only and HSTS is sent, so open the app through this address. |
 | `WEGMARKERL_SETUP_TOKEN` | No | (random, logged) | One-time token needed to create the first admin account. If unset, a random one is printed in the log on each start until an account exists. |
 | `ALLOW_PRIVATE_PROVIDER_URLS` | No | `false` | Set to `true` when OIDC or self-hosted routing/geocoding/tile servers live on your LAN or Docker network. Cloud metadata and link-local addresses stay blocked. |
-| `ROUTING_GLOBAL_LIMIT` | No | `60` | Routing calls per minute for the whole instance, all users together. The default suits the free OSRM demo server (about one request per second); raise it with your own OSRM or a Google key. Above it, edited legs show as straight lines and *Recalculate* asks you to try again in a minute. |
+| `TRUSTED_PROVIDER_HOSTS` | No | (empty) | Narrower alternative to `ALLOW_PRIVATE_PROVIDER_URLS`: comma-separated exact hostnames (e.g. `valhalla`) allowed over HTTP/private IPs for data providers (never OIDC) and exempt from the public routing call budget. |
+| `ROUTING_GLOBAL_LIMIT` | No | `60` | Routing calls per minute for the whole instance, all users together. The default suits public fair-use servers (about one request per second); raise it for Google Maps, or list your local router in `TRUSTED_PROVIDER_HOSTS` to bypass it. Above it, edited legs show as straight lines and *Recalculate* asks you to try again in a minute. |
 | `WEGMARKERL_BIND` | No | `127.0.0.1` | Host interface the port is bound to. Use `0.0.0.0` only for direct LAN access without a proxy. |
 | `WEGMARKERL_PORT` | No | `8080` | Host port for the app. |
 | `TRUST_FORWARDED_HEADERS` | No | `false` | Set to `true` only behind a reverse proxy you control, so real client IPs and HTTPS are detected. |
 | `KNOWN_PROXIES` | No | (empty) | Comma-separated proxy IPs allowed to send forwarded headers. |
 | `KNOWN_NETWORKS` | No | (empty) | Comma-separated proxy networks in CIDR form, e.g. `172.16.0.0/12` for a proxy in Docker. |
+
+`deploy/.env.example` also defines optional variables for the self-hosted Valhalla routing profile (`COMPOSE_PROFILES=routing`, `VALHALLA_TILE_URLS`, `VALHALLA_THREADS`, `VALHALLA_FORCE_REBUILD`) and one-shot regional PMTiles extraction (`PMTILES_SOURCE_URL`, `PMTILES_FILENAME`, `PMTILES_BBOX`, `PMTILES_MAXZOOM`). See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) for details.
 
 ### Reverse proxy (HTTPS)
 
@@ -183,13 +191,14 @@ Then set `TRUST_FORWARDED_HEADERS=true` and `WEGMARKERL_PUBLIC_URL=https://trave
 
 Wegmarkerl works without any API keys. By default it uses:
 
-- **Maps:** OpenFreeMap
+- **Maps:** OpenFreeMap (with automatic light/dark switching), plus built-in presets for OSM Raster, OpenTopoMap, custom vector/raster styles, or self-hosted `.pmtiles` archives served same-origin at `/api/map/selfhosted/<file>.pmtiles`
 - **Place search:** Photon
-- **Routing:** OSRM demo server (or straight lines)
+- **Road routing:** Multi-mode OSRM (`routing.openstreetmap.de/routed-{profile}` for walking, cycling and driving), or switchable to Valhalla, OpenRouteService, Google Maps or straight lines
+- **Transit & train routing:** MOTIS 2 via the free public [Transitous](https://transitous.org) instance by default (switchable to manual-only `none`, your own MOTIS 2 server, or Google Maps)
 - **Weather:** Open-Meteo
 - **Sign-in:** local accounts, with optional OIDC single sign-on
 
-You can switch any of these in Admin Settings, for example to your own self-hosted servers or to Google Maps Platform with your own key. See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) for OIDC and provider setup and [`docs/EXTERNAL_SERVICES.md`](docs/EXTERNAL_SERVICES.md) for what each provider receives and how to self-host them.
+You can switch any of these in Admin Settings (and bulk-recalculate existing trip legs when switching routers), run optional self-hosted Valhalla routing and regional or worldwide PMTiles basemaps via the opt-in profiles in `deploy/docker-compose.yml`, or use Google Maps Platform with your own key. See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) for OIDC, provider setup, and which map/routing datasets to download (with disk and RAM sizing), and [`docs/EXTERNAL_SERVICES.md`](docs/EXTERNAL_SERVICES.md) for what each provider receives.
 
 ### Security notes
 
@@ -200,7 +209,7 @@ You can switch any of these in Admin Settings, for example to your own self-host
 
 ### Backups
 
-All data lives in two Docker volumes. Back up both:
+All persistent user data lives in two Docker volumes. Back up both (optional `wegmarkerl_tiles` and `wegmarkerl_valhalla_data` volumes only hold regenerable map and routing extracts):
 
 1. `wegmarkerl_pgdata`: the PostgreSQL database. The easiest way is a dump:
    ```bash

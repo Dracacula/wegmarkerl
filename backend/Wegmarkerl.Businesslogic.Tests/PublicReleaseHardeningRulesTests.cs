@@ -44,6 +44,45 @@ public sealed class PublicReleaseHardeningRulesTests
     }
 
     [Fact]
+    public async Task TrustedProviderHosts_AllowsExactHostOnly_AndStillBlocksMetadataAndOtherPrivateHosts()
+    {
+        var trusted = OutboundUrlOptions.ParseTrustedHosts("valhalla, photon, metadata.google.internal");
+        Assert.Contains("valhalla", trusted);
+        Assert.Contains("photon", trusted);
+        Assert.DoesNotContain("metadata.google.internal", trusted);
+
+        // Exact trusted host allowed over HTTP even when global AllowPrivateProviderUrls is false.
+        await OutboundUrlValidator.ValidateAsync(
+            "http://valhalla:8002", "RoutingBaseUrl", allowPrivateProviderUrls: false, trustedProviderHosts: trusted);
+
+        // Untrusted private or HTTP hosts stay rejected.
+        await Assert.ThrowsAsync<ValidationException>(() =>
+            OutboundUrlValidator.ValidateAsync(
+                "http://other-internal:8002", "RoutingBaseUrl", allowPrivateProviderUrls: false, trustedProviderHosts: trusted));
+        await Assert.ThrowsAsync<ValidationException>(() =>
+            OutboundUrlValidator.ValidateAsync(
+                "https://10.0.0.5", "RoutingBaseUrl", allowPrivateProviderUrls: false, trustedProviderHosts: trusted));
+        await Assert.ThrowsAsync<ValidationException>(() =>
+            OutboundUrlValidator.ValidateAsync(
+                "http://169.254.169.254/", "RoutingBaseUrl", allowPrivateProviderUrls: false, trustedProviderHosts: trusted));
+        await Assert.ThrowsAsync<ValidationException>(() =>
+            OutboundUrlValidator.ValidateAsync(
+                "http://metadata.google.internal/", "RoutingBaseUrl", allowPrivateProviderUrls: false, trustedProviderHosts: trusted));
+    }
+
+    [Theory]
+    [InlineData("/api/map/selfhosted/region.pmtiles", true)]
+    [InlineData("pmtiles:///api/map/selfhosted/europe-alps_2026.pmtiles", true)]
+    [InlineData("/api/map/selfhosted/../secret.pmtiles", false)]
+    [InlineData("/api/map/selfhosted/sub/region.pmtiles", false)]
+    [InlineData("/api/map/selfhosted/region.json", false)]
+    [InlineData("https://evil.example/api/map/selfhosted/region.pmtiles", false)]
+    public void SafeSameOriginSelfHostedTilePath_ValidatesStrictFilenameOnly(string url, bool expected)
+    {
+        Assert.Equal(expected, OutboundUrlValidator.IsSafeSameOriginSelfHostedTilePath(url));
+    }
+
+    [Fact]
     public void SetupToken_Configured_MatchesTrimmedValueOnly()
     {
         var provider = new SetupTokenProvider("  s3cret-token ");

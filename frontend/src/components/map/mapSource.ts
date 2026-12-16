@@ -7,20 +7,33 @@ export const DEFAULT_ATTRIBUTION = '© OpenFreeMap · © OpenStreetMap contribut
 export interface TileSource {
   isGoogle: boolean;
   isVector: boolean;
+  isPmTiles?: boolean;
   tileUrl: string;
   attribution: string;
   maxZoom: number;
 }
 
 /**
+ * Detects whether a basemap URL targets a PMTiles archive (e.g. `/api/map/selfhosted/region.pmtiles`,
+ * `pmtiles://...`, or `https://.../region.pmtiles`).
+ */
+export function isPmTilesUrl(url: string): boolean {
+  const trimmed = url.trim();
+  if (!trimmed) return false;
+  return /^pmtiles:\/\//i.test(trimmed) || /\.pmtiles(?:\?.*)?$/i.test(trimmed);
+}
+
+/**
  * Detects whether a basemap URL is a MapLibre vector style URL (e.g. OpenFreeMap
- * `/styles/liberty` or `*.json`) rather than a raster `{z}/{x}/{y}` tile template.
+ * `/styles/liberty`, Martin `/style/<id>`, PMTiles archives, or `*.json`) rather than a raster
+ * `{z}/{x}/{y}` template.
  */
 export function isVectorStyleUrl(url: string): boolean {
   const trimmed = url.trim();
   if (!trimmed) return false;
   if (/\{[zxy]\}/i.test(trimmed)) return false;
-  return /\/styles\/[^/]+(?:\/?|\?.*)$/i.test(trimmed) || /\.json(?:\?.*)?$/i.test(trimmed);
+  if (isPmTilesUrl(trimmed)) return true;
+  return /\/styles?\/[^/]+(?:\/?|\?.*)$/i.test(trimmed) || /\.json(?:\?.*)?$/i.test(trimmed);
 }
 
 /**
@@ -58,7 +71,8 @@ export function buildTileSource(
   config: PublicConfigDto | undefined,
   lang: 'de' | 'en',
   shareToken: string | undefined,
-  origin: string
+  origin: string,
+  theme: 'light' | 'dark' = 'light'
 ): TileSource {
   if (config?.mapProvider === 'google') {
     const share = shareToken ? `&share=${encodeURIComponent(shareToken)}` : '';
@@ -72,10 +86,32 @@ export function buildTileSource(
       maxZoom: 22,
     };
   }
-  const tileUrl = config?.osmTileUrl?.trim() || DEFAULT_TILE_URL;
+  const configuredTileUrl = config?.osmTileUrl?.trim() || DEFAULT_TILE_URL;
   // Built-in styles have fixed limits; a custom server uses the admin's "Max zoom".
-  const preset = TILE_PRESETS.find((p) => p.url === tileUrl);
+  const preset = TILE_PRESETS.find((p) => p.url === configuredTileUrl || p.darkUrl === configuredTileUrl);
   const safeAttribution = sanitizeAttribution(config?.osmTileAttribution) || DEFAULT_ATTRIBUTION;
+
+  if (!preset && isPmTilesUrl(configuredTileUrl)) {
+    let rawUrl = configuredTileUrl.replace(/^pmtiles:\/\//i, '');
+    if (rawUrl.startsWith('/')) {
+      const share = shareToken ? `${rawUrl.includes('?') ? '&' : '?'}share=${encodeURIComponent(shareToken)}` : '';
+      rawUrl = `${origin}${rawUrl}${share}`;
+    }
+    return {
+      isGoogle: false,
+      isVector: true,
+      isPmTiles: true,
+      tileUrl: `pmtiles://${rawUrl}`,
+      attribution: safeAttribution,
+      maxZoom: config?.tileMaxZoom ?? 19,
+    };
+  }
+
+  const tileUrl = preset
+    ? theme === 'dark' && preset.darkUrl
+      ? preset.darkUrl
+      : preset.url
+    : configuredTileUrl;
   return {
     isGoogle: false,
     isVector: preset ? preset.kind === 'vector' : isVectorStyleUrl(tileUrl),

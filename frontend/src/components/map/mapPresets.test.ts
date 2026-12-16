@@ -6,9 +6,12 @@ describe('resolveBasemapPreset', () => {
     expect(resolveBasemapPreset('google', TILE_PRESETS[0].url)).toBe('google');
   });
 
-  it('recognises each built-in tile preset by URL', () => {
+  it('recognises each built-in tile preset by URL and dark variant', () => {
     for (const preset of TILE_PRESETS) {
       expect(resolveBasemapPreset('osm', preset.url)).toBe(preset.id);
+      if (preset.darkUrl) {
+        expect(resolveBasemapPreset('osm', preset.darkUrl)).toBe(preset.id);
+      }
     }
   });
 

@@ -95,7 +95,9 @@ public sealed record AdminSettingsDto(
     bool GoogleApiKeyConfigured = false,
     int TileMaxZoom = 19,
     // Set only on the response of a save whose Google key check hit a used-up quota ("quota")
-    string? GoogleKeyWarning = null);
+    string? GoogleKeyWarning = null,
+    string TransitRoutingProvider = "motis",
+    string TransitRoutingBaseUrl = "https://api.transitous.org");
 
 public sealed record UpdateAdminSettingsRequest(
     bool AllowLocalRegistration,
@@ -129,7 +131,14 @@ public sealed record UpdateAdminSettingsRequest(
     bool ClearOidcClientSecret = false,
     bool ClearRoutingApiKey = false,
     bool ClearGoogleApiKey = false,
-    bool ClearWeatherApiKey = false);
+    bool ClearWeatherApiKey = false,
+    string TransitRoutingProvider = "motis",
+    string TransitRoutingBaseUrl = "https://api.transitous.org");
+
+public sealed record BulkRouteRecalculateResponse(
+    int QueuedCount,
+    int SkippedCount,
+    bool Truncated);
 
 public sealed record PublicConfigDto(
     string OsmTileUrl,
@@ -141,4 +150,7 @@ public sealed record PublicConfigDto(
     string MapProvider = "osm",
     string GoogleMapType = "roadmap",
     int TileMaxZoom = 19,
-    string GeocodingProvider = "photon");
+    string GeocodingProvider = "photon",
+    string RoutingProvider = "osrm",
+    bool HasLocalTileFonts = false,
+    bool TransitRoutingEnabled = false);

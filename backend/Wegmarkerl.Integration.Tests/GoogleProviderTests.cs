@@ -139,6 +139,27 @@ public sealed class GoogleProviderTests
 
         using var doc = JsonDocument.Parse(handler.Requests.Single().Body!);
         Assert.False(doc.RootElement.TryGetProperty("transitPreferences", out _));
+        Assert.False(doc.RootElement.TryGetProperty("departureTime", out _));
+    }
+
+    [Fact]
+    public async Task Routes_TransitWithFutureDepartureTime_IncludesDepartureTime_AndOmitsPast()
+    {
+        var future = DateTimeOffset.UtcNow.AddDays(2);
+        var handler = new StubHttpHandler().Respond(HttpStatusCode.OK, RouteResponse);
+        var provider = new GoogleRoutesProvider(new HttpClient(handler));
+
+        await provider.CalculateRouteAsync(Req(TravelMode.Transit) with { DepartureTimeUtc = future });
+        using (var doc = JsonDocument.Parse(handler.Requests[0].Body!))
+        {
+            Assert.Equal(future.ToUniversalTime().ToString("O"), doc.RootElement.GetProperty("departureTime").GetString());
+        }
+
+        await provider.CalculateRouteAsync(Req(TravelMode.Transit) with { DepartureTimeUtc = DateTimeOffset.UtcNow.AddHours(-2) });
+        using (var doc = JsonDocument.Parse(handler.Requests[1].Body!))
+        {
+            Assert.False(doc.RootElement.TryGetProperty("departureTime", out _));
+        }
     }
 
     [Theory]

@@ -45,6 +45,96 @@ Google's terms only allow Google routes and place results on a Google map, so We
 
 Built-in map styles (OpenStreetMap, OpenTopoMap) need no key. For a *Custom tile URL*, set **Max zoom** to the deepest zoom that server provides; beyond it the map enlarges the last tiles.
 
+## Optional: Self-Hosted Routing (Valhalla) & Basemap Tiles (PMTiles)
+
+**You do not need to self-host maps or routing.** Standard `docker compose up -d` starts only `postgres` and `wegmarkerl` and works worldwide out of the box using free, keyless public providers (**OpenFreeMap** for maps, **OSRM** `routing.openstreetmap.de/routed-{profile}` or **FOSSGIS Valhalla** `valhalla1.openstreetmap.de` for Walk/Bike/Car, **MOTIS 2 / Transitous** `api.transitous.org` for Transit/Train, **Photon** for search, and **Open-Meteo** for weather).
+
+If you want local offline maps, zero third-party routing/tile traffic, or no public fair-use rate limits, `deploy/docker-compose.yml` provides two **opt-in Compose profiles** (`routing` and `tiles`) that stay dormant unless enabled.
+
+### 1. Self-Hosted Road Routing with Valhalla (`routing` profile)
+
+Valhalla is the recommended self-hosted road router because a single container serves **Walk** (`pedestrian`), **Bike** (`bicycle`), and **Car** (`auto`) routes on the internal Docker network (no host port exposed). *(By contrast, `osrm-backend` serves only one profile per process and needs three separate containers behind a `{profile}` router.)*
+
+#### Which routing dataset (`.osm.pbf`) to download
+
+Valhalla builds its routing graph directly from OpenStreetMap `.osm.pbf` extracts from [Geofabrik](https://download.geofabrik.de/) or the full [OSM Planet](https://planet.openstreetmap.org/pbf/planet-latest.osm.pbf):
+
+| Coverage | Example `VALHALLA_TILE_URLS` | PBF size | Build RAM / time | Built tiles on disk | Runtime RAM |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| **Single country** | `https://download.geofabrik.de/europe/austria-latest.osm.pbf` | ~780 MB | ~2 GB / ~2–4 min | ~1.5 GB | ~512 MB–1 GB |
+| **Multi-country region (DACH)** | `https://download.geofabrik.de/europe/dach-latest.osm.pbf` | ~5 GB | ~6–8 GB / ~15–25 min | ~8 GB | ~2–4 GB |
+| **Continent (Europe)** | `https://download.geofabrik.de/europe-latest.osm.pbf` | ~32 GB | ~16–24 GB / ~1–2 h | ~35 GB | ~4–8 GB |
+| **Worldwide (Planet)** | `https://planet.openstreetmap.org/pbf/planet-latest.osm.pbf` | ~80 GB | ~32–64 GB / several hours | ~70 GB (~200 GB scratch) | ~8–16 GB (NVMe) |
+
+- **Tip for worldwide routing on a smaller VPS:** Because `use_tiles_ignore_pbf: "True"` is set in `deploy/docker-compose.yml`, you can build `valhalla_tiles.tar` once on a larger machine or temporary cloud VM and copy `/custom_files/valhalla_tiles.tar` into the `wegmarkerl_valhalla_data` volume on your VPS—the VPS then serves it directly without rebuilding.
+- **Avoid passing many separate PBF URLs:** Valhalla warns against building from multiple unmerged extracts; prefer a single parent Geofabrik extract (e.g. `europe/dach-latest.osm.pbf` or `europe-latest.osm.pbf`) or merge extracts first with `osmium merge`.
+
+#### Setup steps
+
+1. In `deploy/.env`, enable the `routing` profile, pick your `.osm.pbf` URL, and allow the internal `valhalla` hostname without loosening SSRF rules globally:
+   ```env
+   COMPOSE_PROFILES=routing
+   TRUSTED_PROVIDER_HOSTS=valhalla
+   VALHALLA_TILE_URLS=https://download.geofabrik.de/europe/austria-latest.osm.pbf
+   VALHALLA_THREADS=4
+   ```
+   - Keep `VALHALLA_THREADS=4` (or `<= 8`) on high-core hosts (16–32+ cores); Valhalla defaults to one thread per core and can otherwise hit container `nofile` limits on startup.
+2. Start the stack (`docker compose -f deploy/docker-compose.yml up -d`). Wegmarkerl starts immediately while Valhalla downloads the PBF and builds tiles in the background; check progress with `docker compose -f deploy/docker-compose.yml logs -f valhalla`.
+3. In **Admin Settings → Maps**, set **Routing provider** to **Valhalla** and **Routing base URL** to `http://valhalla:8002`, then click **Save** and **Recalculate all routes** (or **Retry fallback routes**). Hosts listed in `TRUSTED_PROVIDER_HOSTS` are automatically exempt from the 60/min public-demo routing budget.
+
+### 2. Self-Hosted Vector Basemap (`tiles` profile / PMTiles)
+
+Wegmarkerl serves mounted `.pmtiles` archives directly from `/data/tiles` over same-origin HTTP Range requests (`/api/map/selfhosted/<filename>.pmtiles`) and renders light/dark Protomaps vector styles in the browser—no extra always-on tile server, CORS config, or CSP loosening required, and virtually **0 MB extra RAM**.
+
+#### Which map dataset (`.pmtiles`) to download
+
+Use the official daily [Protomaps Basemaps](https://maps.protomaps.com/builds/) vector builds (`https://build.protomaps.com/<YYYYMMDD>.pmtiles`, schema v4):
+
+| Coverage | How to fetch | Example `PMTILES_BBOX` | Size on disk (`z0–14`) |
+| :--- | :--- | :--- | :---: |
+| **Single country (e.g. Austria + LI)** | `tiles-fetch` profile | `9.4,46.3,17.2,49.1` | ~1.1 GB |
+| **Multi-country region (DACH / Alps)** | `tiles-fetch` profile | `5.5,45.5,17.5,55.1` | ~4–6 GB |
+| **Continent (Europe)** | `tiles-fetch` profile | `-11,34,40,71` | ~25–30 GB |
+| **Worldwide (Full Planet)** | Direct `curl` download | *(none — full archive)* | ~125 GB |
+
+- **Note on regional bounds:** A bbox extract only contains tiles inside that rectangle; areas outside the box render as flat background. If you plan trips globally and don't want to store the ~125 GB planet archive, keep **OpenFreeMap** as your basemap even if you self-host Valhalla.
+
+#### Setup steps (regional extract)
+
+1. Pick the latest daily Protomaps build URL from [maps.protomaps.com/builds](https://maps.protomaps.com/builds/) and set your bounding box (`minLon,minLat,maxLon,maxLat`) in `deploy/.env`:
+   ```env
+   PMTILES_SOURCE_URL=https://build.protomaps.com/20261215.pmtiles
+   PMTILES_FILENAME=region.pmtiles
+   PMTILES_BBOX=9.4,46.3,17.2,49.1
+   PMTILES_MAXZOOM=14
+   ```
+2. Run the one-shot extractor (uses HTTP Range requests, so it downloads only your region into the `wegmarkerl_tiles` volume):
+   ```bash
+   docker compose -f deploy/docker-compose.yml --profile tiles run --rm tiles-fetch
+   ```
+3. In **Admin Settings → Maps**, select **Custom** basemap, set **Tile / style URL** to `/api/map/selfhosted/region.pmtiles`, and set **Attribution** to `© OpenStreetMap contributors · Protomaps`.
+
+#### Setup steps (worldwide `planet.pmtiles`)
+
+Download the full planet archive straight into the `wegmarkerl_tiles` volume (no `tiles-fetch` extraction needed):
+```bash
+docker run --rm -v wegmarkerl_tiles:/tiles curlimages/curl:latest \
+  -L -o /tiles/planet.pmtiles https://build.protomaps.com/<YYYYMMDD>.pmtiles
+```
+Then set **Admin Settings → Maps → Custom** to `/api/map/selfhosted/planet.pmtiles`.
+
+#### Optional: 100% air-gapped fonts (zero external CDN requests)
+
+By default, PMTiles styles load Noto Sans label glyphs and v4 POI/shield sprites from `protomaps.github.io/basemaps-assets`. To eliminate all third-party map asset requests, place Protomaps Noto Sans glyph PBF directories (`Noto Sans Regular/`, `Noto Sans Medium/`, `Noto Sans Italic/` from [protomaps/basemaps-assets](https://github.com/protomaps/basemaps-assets)) under `/data/tiles/fonts/` in the `wegmarkerl_tiles` volume. Wegmarkerl detects them automatically, serves `/api/map/selfhosted/fonts/{fontstack}/{range}.pbf`, and omits external sprites.
+
+### 3. Optional: Self-Hosted Transit & Train Routing (MOTIS 2)
+
+By default, **Transit** and **Train** legs use the free public [Transitous](https://transitous.org/) MOTIS 2 instance (`https://api.transitous.org`). To self-host transit routing:
+
+1. Run a [MOTIS 2](https://github.com/motis-project/motis) container on the same Docker network loaded with your regional OSM `.pbf` and GTFS timetable feeds (e.g., from [Mobility Database](https://mobilitydatabase.org/) or national open-data portals like Austrian ÖBB/VAO GTFS).
+2. Add its service hostname to `TRUSTED_PROVIDER_HOSTS` in `deploy/.env` (e.g., `TRUSTED_PROVIDER_HOSTS=valhalla,motis`).
+3. In **Admin Settings → Maps**, set **Transit & train routing** to **MOTIS 2** and **Transit routing base URL** to `http://motis:8080`.
+
 ## Self-Hosted Providers on a Private LAN
 
-If you run your own Photon, Nominatim, OSRM, Valhalla, or OIDC instance on a private network (RFC 1918 / loopback), set `Wegmarkerl__AllowPrivateProviderUrls=true` on the `wegmarkerl` container. By default, outbound provider requests block private/internal IP addresses to prevent SSRF. Cloud metadata endpoints and link-local addresses (`169.254.0.0/16`, `fe80::/10`) stay blocked even with this setting.
+If you run your own Photon, Nominatim, OSRM, Valhalla, or OIDC instance on a private network (RFC 1918 / loopback), prefer listing the exact hostname(s) in `TRUSTED_PROVIDER_HOSTS` (e.g. `TRUSTED_PROVIDER_HOSTS=valhalla,photon`). If you need broad LAN access across multiple hosts, set `ALLOW_PRIVATE_PROVIDER_URLS=true` (`Wegmarkerl__AllowPrivateProviderUrls=true`). Cloud metadata endpoints and link-local addresses (`169.254.0.0/16`, `fe80::/10`, `fd00:ec2::254`) stay blocked under both settings.

@@ -152,7 +152,10 @@ public static class DtoMapper
         s.MapProvider,
         s.GoogleMapType,
         !string.IsNullOrEmpty(s.GoogleApiKey),
-        s.TileMaxZoom);
+        s.TileMaxZoom,
+        null,
+        s.TransitRoutingProvider,
+        s.TransitRoutingBaseUrl);
 
     public static PublicConfigDto ToPublicDto(RuntimeSettings s) => new(
         s.OsmTileUrl,
@@ -164,5 +167,10 @@ public static class DtoMapper
         s.MapProvider,
         s.GoogleMapType,
         s.TileMaxZoom,
-        s.GeocodingProvider);
+        s.GeocodingProvider,
+        s.RoutingProvider,
+        HasLocalTileFonts: false,
+        TransitRoutingEnabled:
+            string.Equals(s.RoutingProvider, "google", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(s.TransitRoutingProvider, "motis", StringComparison.OrdinalIgnoreCase));
 }

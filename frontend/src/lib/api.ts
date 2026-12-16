@@ -2,6 +2,7 @@ import type {
   MaxZoomRect,
   AdminSettingsDto,
   AdminUserDto,
+  BulkRouteRecalculateResponse,
   AtlasResponseDto,
   AttachmentDto,
   AttachmentKind,
@@ -232,6 +233,11 @@ export const api = {
         method: 'PUT',
         body: JSON.stringify(body),
       }),
+    recalculateAllRoutes: (onlyFallback = true) =>
+      request<BulkRouteRecalculateResponse>(
+        `/api/admin/routing/recalculate?onlyFallback=${onlyFallback ? 'true' : 'false'}`,
+        { method: 'POST' }
+      ),
     listUsers: () => request<AdminUserDto[]>('/api/admin/users'),
     createUser: (body: {
       email: string;

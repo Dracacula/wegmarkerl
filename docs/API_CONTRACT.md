@@ -15,17 +15,23 @@ Auth uses HTTP-only session cookie (`wegmarkerl_session`) + `X-CSRF-Token` heade
 - `GET /api/auth/oidc/callback` → exchanges code, links/provisions user, sets cookie, redirects to `/`
 
 ## Admin Settings & Users (`/api/admin`) - requires `Admin` role
-- `GET /api/admin/settings` → `{ allowLocalRegistration, allowOidcAutoProvision, oidcEnabled, oidcDisplayName, oidcIssuerUrl, oidcClientId, oidcClientSecretConfigured, oidcScopes, oidcAdminGroupClaim, oidcAdminGroupValue, osmTileUrl, osmTileAttribution, tileMaxZoom (1–22, default 19; used for custom tile URLs), mapProvider: "osm"|"google", googleMapType: "roadmap"|"satellite"|"hybrid"|"terrain", googleApiKeyConfigured, routingProvider: "osrm"|"openrouteservice"|"valhalla"|"google", routingBaseUrl, routingApiKeyConfigured, geocodingProvider: "photon"|"nominatim"|"google", geocodingBaseUrl, maxUploadMb, defaultUnits: "km"|"mi" }`
+- `GET /api/admin/settings` → `{ allowLocalRegistration, allowOidcAutoProvision, oidcEnabled, oidcDisplayName, oidcIssuerUrl, oidcClientId, oidcClientSecretConfigured, oidcScopes, oidcAdminGroupClaim, oidcAdminGroupValue, osmTileUrl, osmTileAttribution, tileMaxZoom (1–22, default 19; used for custom tile URLs), mapProvider: "osm"|"google", googleMapType: "roadmap"|"satellite"|"hybrid"|"terrain", googleApiKeyConfigured, routingProvider: "osrm"|"openrouteservice"|"valhalla"|"google"|"none", routingBaseUrl, routingApiKeyConfigured, transitRoutingProvider: "none"|"motis", transitRoutingBaseUrl, geocodingProvider: "photon"|"nominatim"|"google", geocodingBaseUrl, maxUploadMb, defaultUnits: "km"|"mi" }`
 - `PUT /api/admin/settings` → same fields (`oidcClientSecret?`, `routingApiKey?`, `googleApiKey?` only updated if non-empty) → `200`
   - `400` when `mapProvider: "google"` and no Google key is supplied or stored, or when `routingProvider`/`geocodingProvider` is `"google"` while `mapProvider` is not (Google Maps Platform terms), or when `tileMaxZoom` is outside 1–22
   - When a new `googleApiKey` is supplied or `mapProvider` switches to `"google"`, the key is first tested against Map Tiles, Routes and Places (one cheap request each). If Google refuses it, nothing is saved and the response is `400` problem JSON with extra fields `{ code: "invalidKey"|"serviceDisabled"|"rejected"|"unreachable", field: "googleApiKey", api: "Map Tiles API"|"Routes API"|"Places API (New)"|null }`. Google server errors (5xx) count as `unreachable`. A used-up quota (429) is not a key problem: if nothing else fails, the save goes through and the `200` response carries `googleKeyWarning: "quota"` (absent/null otherwise and on `GET`)
+- `POST /api/admin/routing/recalculate[?onlyFallback=true|false]` → `200 { queuedCount, skippedCount, truncated }` (admin bulk recalculation across all trips; retries `Fallback` legs by default, or all non-manual routable legs when `onlyFallback=false`; caps public non-trusted routers at 100 legs per trigger while trusted self-hosted routers are uncapped)
 - `GET /api/admin/users` → `[{ id, email, displayName, role, isActive, createdAt }]`
 - `PATCH /api/admin/users/{userId}` `{ role?, isActive? }` → `200`
 - `POST /api/admin/users/{userId}/reset-link` → `{ resetUrl, expiresAt }`
 - `GET /api/admin/backup` → `application/zip` disaster-recovery archive
 
 ## Public Client Config (`/api/config`)
-- `GET /api/config` → `{ osmTileUrl, osmTileAttribution, tileMaxZoom, mapProvider, googleMapType, defaultUnits, maxUploadMb, weatherEnabled, defaultTemperatureUnit }` (safe public subset for MapLibre & upload UI; never contains API keys)
+- `GET /api/config` → `{ osmTileUrl, osmTileAttribution, tileMaxZoom, mapProvider, googleMapType, defaultUnits, maxUploadMb, weatherEnabled, defaultTemperatureUnit, geocodingProvider, routingProvider, hasLocalTileFonts, transitRoutingEnabled }` (safe public subset for MapLibre, timeline & upload UI; never contains API keys)
+
+## Self-Hosted PMTiles Basemaps (`/api/map/selfhosted`)
+Requires a signed-in session **or** `share=<token>` of an active share link (else `401`); rate limit `tiles` (1200/min/IP and per share link).
+- `GET` / `HEAD /api/map/selfhosted/{fileName}` → serves `{Storage:TilesPath}/{fileName}` (`*.pmtiles`, strict filename validation) with HTTP Range support (`206 Partial Content`, `Accept-Ranges: bytes`); `400` on invalid filename, `404` if missing.
+- `GET /api/map/selfhosted/fonts/{fontstack}/{range}` → serves optional local MapLibre glyph PBFs from `{Storage:TilesPath}/fonts/{fontstack}/{range}` (`*.pbf`).
 
 ## Google Map Tiles Proxy (`/api/map`)
 Only active when `mapProvider` is `"google"` (else `404`). Requires a signed-in session **or** `share=<token>` of an active share link (else `401`). The Google key never leaves the server.
@@ -82,9 +88,9 @@ Only active when `mapProvider` is `"google"` (else `404`). Requires a signed-in 
 - `DELETE /api/trips/{tripId}/stops/{stopId}` → `200 { affectedDay: TripDayDto }`
 
 ## Travel Legs (`/api/trips/{tripId}/legs`)
-- `PUT /api/trips/{tripId}/legs/{legId}` `{ mode, isManualOverride, durationMinutes?, distanceMeters?, carrier?, lineOrFlightNumber?, departureTime?, arrivalTime?, bookingRef?, notes? }` → `200 TravelLegDto` (when `isManualOverride: false`, recalculates via the configured routing provider; `Transit`/`Train` are routed only by the `google` provider)
+- `PUT /api/trips/{tripId}/legs/{legId}` `{ mode, isManualOverride, durationMinutes?, distanceMeters?, carrier?, lineOrFlightNumber?, departureTime?, arrivalTime?, bookingRef?, notes?, forceRecalculate? }` → `200 TravelLegDto` (when `isManualOverride: false`, recalculates via the configured routing provider on mode change, leaving manual override, transit departure-time change, `None`/`Pending` status, or `forceRecalculate: true` (which bypasses the 20-minute route cache); `Transit`/`Train` are routed by the `google` provider or the optional `motis` transit router, using an approximate UTC departure time derived from the origin stop's longitude offset when `departureTime` is in the future; switching to an unsupported mode clears any stale road geometry)
 - `POST /api/trips/{tripId}/days/{dayId}/recalculate-legs[?onlyProvider=google]` → `200 TravelLegDto[]`
-  - Reserves one routing call per affected leg from the caller's budget and the instance-wide budget before touching anything. If either can't cover the whole day: `429` and no leg changes.
+  - Reserves one routing call per routable leg (supported mode with both stop coordinates) from the caller's budget and the instance-wide budget before touching anything, and bypasses the 20-minute route cache on full day recalculation. If either budget can't cover the day: `429` and no leg changes.
   - `onlyProvider=google` recalculates only legs Google routed (any other value → `400`). The app calls it when an editor opens a day on a non-Google map.
   - `routeGeoJson` is a GeoJSON LineString, or for Google routes a Feature `{"type":"Feature","properties":{"provider":"google"},"geometry":<LineString>}`. Google lines are never drawn on a non-Google map. When the current router can't route a Google leg's mode (train, transit), only its line is removed; time and distance stay.
 

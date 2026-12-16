@@ -49,9 +49,14 @@ export function legLine(
   const from = stopsById.get(leg.fromStopId);
   const to = stopsById.get(leg.toStopId);
   if (from?.longitude != null && from?.latitude != null && to?.longitude != null && to?.latitude != null) {
+    // Wrap longitudes across the antimeridian so trans-Pacific legs draw the short way round.
+    let toLng = to.longitude;
+    const deltaLng = toLng - from.longitude;
+    if (deltaLng > 180) toLng -= 360;
+    else if (deltaLng < -180) toLng += 360;
     return [
       [from.longitude, from.latitude],
-      [to.longitude, to.latitude],
+      [toLng, to.latitude],
     ];
   }
   return null;

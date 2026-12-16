@@ -203,7 +203,16 @@ public sealed class RouteCalculationQueue(
             var pendingLegs = await db.TravelLegs
                 .AsNoTracking()
                 .Where(l => l.RoutingStatus == RouteCalculationStatus.Pending && !l.IsManualOverride)
-                .Select(l => new { l.Id, l.RouteVersion, l.Mode, l.FromStopId, l.ToStopId })
+                .Select(l => new
+                {
+                    l.Id,
+                    l.RouteVersion,
+                    l.Mode,
+                    l.FromStopId,
+                    l.ToStopId,
+                    l.DepartureTime,
+                    DayDate = l.TripDay != null ? l.TripDay.Date : null
+                })
                 .ToListAsync(stoppingToken);
 
             if (pendingLegs.Count == 0)
@@ -240,7 +249,10 @@ public sealed class RouteCalculationQueue(
                         from.Latitude.Value,
                         from.Longitude.Value,
                         to.Latitude.Value,
-                        to.Longitude.Value));
+                        to.Longitude.Value,
+                        BypassCache: false,
+                        DepartureTimeUtc: RoutingService.ResolveDepartureTimeUtc(
+                            leg.Mode, leg.DepartureTime, leg.DayDate, from.Longitude.Value)));
                 }
                 else
                 {
@@ -354,19 +366,15 @@ public sealed class RouteCalculationQueue(
     {
         RuntimeSettings settings;
         long activeSettingsVersion;
-        IRoutingProvider provider;
+        IRoutingProvider? provider;
+        string providerBaseUrl;
+        string? providerApiKey;
 
         try
         {
             settings = await settingsStore.GetAsync(jobCt);
             activeSettingsVersion = settingsStore.Version;
-
-            if (string.Equals(settings.RoutingProvider, RoutingService.NoneProviderKey, StringComparison.OrdinalIgnoreCase))
-            {
-                return BuildFallbackOrNoneOutcome(job, RouteCalculationStatus.Fallback, RouteCalculationStatus.None);
-            }
-
-            provider = routingResolver.Resolve(settings.RoutingProvider);
+            (provider, providerBaseUrl, providerApiKey) = RoutingService.ResolveProviderForMode(routingResolver, settings, job.Mode);
         }
         catch (OperationCanceledException) when (jobCt.IsCancellationRequested)
         {
@@ -377,19 +385,14 @@ public sealed class RouteCalculationQueue(
             return BuildFallbackOrNoneOutcome(job, RouteCalculationStatus.Fallback, RouteCalculationStatus.Fallback);
         }
 
-        var isGoogle = string.Equals(provider.ProviderKey, RoutingService.GoogleProviderKey, StringComparison.OrdinalIgnoreCase);
-        if (!provider.SupportsMode(job.Mode))
+        if (provider is null)
         {
-            return new RouteOutcome(
-                UpdateEstimates: false,
-                DurationMinutes: null,
-                DistanceMeters: null,
-                RouteGeoJson: null,
-                RouteComputedAt: null,
-                Status: RouteCalculationStatus.None);
+            return BuildFallbackOrNoneOutcome(job, RouteCalculationStatus.Fallback, RouteCalculationStatus.None);
         }
 
-        // Check in-memory route cache for non-Google providers.
+        var isGoogle = string.Equals(provider.ProviderKey, RoutingService.GoogleProviderKey, StringComparison.OrdinalIgnoreCase);
+
+        // Check in-memory route cache for non-Google providers unless explicitly bypassed.
         string? cacheKey = null;
         if (!isGoogle)
         {
@@ -400,9 +403,10 @@ public sealed class RouteCalculationQueue(
                 job.FromLat,
                 job.FromLon,
                 job.ToLat,
-                job.ToLon);
+                job.ToLon,
+                job.DepartureTimeUtc);
 
-            if (cache.TryGetValue(cacheKey, out RouteResult? cached) && cached is not null)
+            if (!job.BypassCache && cache.TryGetValue(cacheKey, out RouteResult? cached) && cached is not null)
             {
                 return new RouteOutcome(
                     UpdateEstimates: true,
@@ -423,8 +427,9 @@ public sealed class RouteCalculationQueue(
                     job.ToLat,
                     job.ToLon,
                     job.Mode,
-                    settings.RoutingBaseUrl,
-                    isGoogle ? settings.GoogleApiKey : settings.RoutingApiKey),
+                    providerBaseUrl,
+                    providerApiKey,
+                    job.DepartureTimeUtc),
                 jobCt);
 
             if (jobCt.IsCancellationRequested)

@@ -1,6 +1,7 @@
 import type maplibregl from 'maplibre-gl';
 import type { AtlasCountryState } from '@/lib/types';
 import type { TileSource } from '@/components/map/mapSource';
+import { buildPmTilesStyle } from '@/components/map/pmtilesStyle';
 import type { CountriesDataset, CountryGeometry, LngLat } from './countriesData';
 
 export const ATLAS_COUNTRIES_SOURCE_ID = 'atlas-countries';
@@ -209,8 +210,19 @@ export function buildPlainOutlineStyle(
  */
 export function buildPrimaryAtlasStyle(
   tileSource: TileSource,
-  isDark: boolean
+  isDark: boolean,
+  options?: { lang?: 'de' | 'en'; origin?: string; hasLocalFonts?: boolean }
 ): string | maplibregl.StyleSpecification {
+  if (tileSource.isPmTiles) {
+    return buildPmTilesStyle(tileSource, {
+      theme: isDark ? 'dark' : 'light',
+      lang: options?.lang ?? 'en',
+      origin: options?.origin ?? (typeof window !== 'undefined' ? window.location.origin : ''),
+      hasLocalFonts: options?.hasLocalFonts,
+      globe: true,
+    });
+  }
+
   if (tileSource.isVector) {
     return tileSource.tileUrl;
   }

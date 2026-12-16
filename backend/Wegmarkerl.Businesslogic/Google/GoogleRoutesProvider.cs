@@ -8,7 +8,7 @@ using Wegmarkerl.Entities.Enums;
 namespace Wegmarkerl.Businesslogic.Google;
 
 /// <summary>Google Maps Platform Routes API (computeRoutes). Ignores the OSM routing base URL.</summary>
-public sealed class GoogleRoutesProvider(HttpClient httpClient) : IRoutingProvider
+public sealed class GoogleRoutesProvider(HttpClient httpClient, TimeProvider? timeProvider = null) : IRoutingProvider
 {
     public const string Endpoint = "https://routes.googleapis.com/directions/v2:computeRoutes";
     private const string FieldMask = "routes.duration,routes.distanceMeters,routes.polyline.geoJsonLinestring";
@@ -45,10 +45,20 @@ public sealed class GoogleRoutesProvider(HttpClient httpClient) : IRoutingProvid
             // Traffic-unaware keeps requests on the cheaper Routes Essentials SKU.
             body["routingPreference"] = "TRAFFIC_UNAWARE";
         }
-        else if (request.Mode == TravelMode.Train)
+        else if (travelMode == "TRANSIT")
         {
-            // RAIL = train, subway and light rail/tram; no bus.
-            body["transitPreferences"] = new { allowedTravelModes = new[] { "RAIL" } };
+            if (request.Mode == TravelMode.Train)
+            {
+                // RAIL = train, subway and light rail/tram; no bus.
+                body["transitPreferences"] = new { allowedTravelModes = new[] { "RAIL" } };
+            }
+
+            // Google Routes API rejects past departureTime values with HTTP 400.
+            var now = (timeProvider ?? TimeProvider.System).GetUtcNow();
+            if (request.DepartureTimeUtc.HasValue && request.DepartureTimeUtc.Value > now)
+            {
+                body["departureTime"] = request.DepartureTimeUtc.Value.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
+            }
         }
 
         using var httpReq = new HttpRequestMessage(HttpMethod.Post, Endpoint)

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Wegmarkerl.API.Auth;
 using Wegmarkerl.Businesslogic.Services;
 using Wegmarkerl.Entities.DTOs;
@@ -13,6 +14,7 @@ public sealed class AdminController(
     SettingsService settingsService,
     AuthService authService,
     BackupService backupService,
+    RoutingService routingService,
     IConfiguration config) : ControllerBase
 {
     [HttpGet("settings")]
@@ -25,6 +27,11 @@ public sealed class AdminController(
         var adminId = SessionAuthHelper.GetRequiredUserId(User);
         return Ok(await settingsService.UpdateAdminSettingsAsync(request, adminId, ct));
     }
+
+    [EnableRateLimiting("routing")]
+    [HttpPost("routing/recalculate")]
+    public async Task<IActionResult> RecalculateAllRoutes([FromQuery] bool onlyFallback = true, CancellationToken ct = default) =>
+        Ok(await routingService.RecalculateAllTripsAsync(onlyFallback, ct));
 
     [HttpGet("users")]
     public async Task<IActionResult> ListUsers(CancellationToken ct) =>

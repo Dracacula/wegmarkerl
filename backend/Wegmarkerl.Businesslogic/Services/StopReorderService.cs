@@ -84,7 +84,7 @@ public sealed class StopReorderService(
         if (removedLegIds.Count > 0)
         {
             routeQueue?.CancelMany(removedLegIds);
-            await attachmentService.DeleteAttachmentsForLegsAsync(tripId, removedLegIds, cancellationToken);
+            await attachmentService.ReassignLegAttachmentsToTripAsync(tripId, removedLegIds, cancellationToken);
         }
 
         foreach (var job in pendingJobs)
@@ -172,12 +172,25 @@ public sealed class StopReorderService(
         if (coordsChanged)
         {
             var stopsById = orderedStops.ToDictionary(s => s.Id);
-            foreach (var leg in day.Legs.Where(l => !l.IsManualOverride && (l.FromStopId == stop.Id || l.ToStopId == stop.Id)))
+            foreach (var leg in day.Legs.Where(l => l.FromStopId == stop.Id || l.ToStopId == stop.Id))
             {
+                if (leg.IsManualOverride)
+                {
+                    if (leg.RouteGeoJson is not null || leg.RouteComputedAt is not null)
+                    {
+                        leg.RouteGeoJson = null;
+                        leg.RouteComputedAt = null;
+                        leg.RouteVersion++;
+                        recalculatedLegs.Add(leg);
+                    }
+                    continue;
+                }
+
                 if (stopsById.TryGetValue(leg.FromStopId, out var fromStop) &&
                     stopsById.TryGetValue(leg.ToStopId, out var toStop))
                 {
-                    var job = await routingService.PrepareLegForRouteAsync(leg, fromStop, toStop, cancellationToken, budgetUserId: userId);
+                    var job = await routingService.PrepareLegForRouteAsync(
+                        leg, fromStop, toStop, cancellationToken, budgetUserId: userId, dayDate: day.Date);
                     if (job is not null)
                     {
                         pendingJobs.Add(job);
@@ -275,7 +288,7 @@ public sealed class StopReorderService(
         if (removedLegIds.Count > 0)
         {
             routeQueue?.CancelMany(removedLegIds);
-            await attachmentService.DeleteAttachmentsForLegsAsync(tripId, removedLegIds, cancellationToken);
+            await attachmentService.ReassignLegAttachmentsToTripAsync(tripId, removedLegIds, cancellationToken);
         }
 
         foreach (var job in pendingJobs)
@@ -361,22 +374,24 @@ public sealed class StopReorderService(
 
         foreach (var pair in diff.PairsToCreate)
         {
+            var hasFrom = stopsById.TryGetValue(pair.FromStopId, out var fromStop);
+            var hasTo = stopsById.TryGetValue(pair.ToStopId, out var toStop);
             var leg = new TravelLeg
             {
                 Id = Guid.NewGuid(),
                 TripDayId = day.Id,
                 FromStopId = pair.FromStopId,
                 ToStopId = pair.ToStopId,
-                Mode = TravelMode.Walk,
+                Mode = RoutingService.InferDefaultMode(fromStop, toStop),
                 IsManualOverride = false,
                 RoutingStatus = RouteCalculationStatus.None,
                 RouteVersion = 0
             };
 
-            if (stopsById.TryGetValue(pair.FromStopId, out var fromStop) &&
-                stopsById.TryGetValue(pair.ToStopId, out var toStop))
+            if (hasFrom && hasTo)
             {
-                var job = await routingService.PrepareLegForRouteAsync(leg, fromStop, toStop, cancellationToken, budgetUserId: userId);
+                var job = await routingService.PrepareLegForRouteAsync(
+                    leg, fromStop!, toStop!, cancellationToken, budgetUserId: userId, dayDate: day.Date);
                 if (job is not null)
                 {
                     pendingJobs.Add(job);

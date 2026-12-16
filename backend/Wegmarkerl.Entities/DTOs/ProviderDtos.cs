@@ -9,7 +9,8 @@ public sealed record RouteRequest(
     double ToLongitude,
     TravelMode Mode,
     string BaseUrl,
-    string? ApiKey);
+    string? ApiKey,
+    DateTimeOffset? DepartureTimeUtc = null);
 
 public sealed record RouteResult(
     int DurationMinutes,

@@ -178,7 +178,8 @@ public sealed record UpdateLegRequest(
     TimeOnly? DepartureTime,
     TimeOnly? ArrivalTime,
     string? BookingRef,
-    string? Notes);
+    string? Notes,
+    bool ForceRecalculate = false);
 
 public sealed record AttachmentDto(
     Guid Id,

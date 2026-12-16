@@ -20,8 +20,10 @@ public sealed record RuntimeSettings
     public int TileMaxZoom { get; init; } = 19;
     public string? GoogleApiKey { get; init; }
     public string RoutingProvider { get; init; } = "osrm";
-    public string RoutingBaseUrl { get; init; } = "https://router.project-osrm.org";
+    public string RoutingBaseUrl { get; init; } = "https://routing.openstreetmap.de/routed-{profile}";
     public string? RoutingApiKey { get; init; }
+    public string TransitRoutingProvider { get; init; } = "motis";
+    public string TransitRoutingBaseUrl { get; init; } = "https://api.transitous.org";
     public string GeocodingProvider { get; init; } = "photon";
     public string GeocodingBaseUrl { get; init; } = "https://photon.komoot.io";
     public int MaxUploadMb { get; init; } = 20;

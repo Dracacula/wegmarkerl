@@ -15,6 +15,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Narrow `Wegmarkerl__TrustedProviderHosts` (`TRUSTED_PROVIDER_HOSTS`) SSRF allowlist so Docker-internal providers like `http://valhalla:8002` work without enabling global `ALLOW_PRIVATE_PROVIDER_URLS`, and trusted local routers are exempt from the 60/min public-demo routing call budget.
+- Same-origin self-hosted PMTiles basemap support (`GET/HEAD /api/map/selfhosted/{fileName}` with HTTP Range requests, optional `/api/map/selfhosted/fonts/{fontstack}/{range}` local glyphs—falling back to `protomaps.github.io` glyphs and v4 sprites when `/data/tiles/fonts/` is empty, and stripping sprite icons when running air-gapped with local fonts—plus client-side light/dark Protomaps vector styling in TripMap and AtlasMap).
+- Opt-in `routing` (Valhalla) and `tiles` (`tiles-fetch` regional PMTiles extractor) profiles in `deploy/docker-compose.yml`, documented in `docs/DEPLOYMENT.md` and `deploy/.env.example`.
+- **MOTIS 2 / Transitous** transit routing (`TransitRoutingProvider: "motis"`, default `https://api.transitous.org`) enabled by default so fresh installs pair road routing with keyless open-source `Transit` and `Train` routing (switchable to `none` for manual-only).
+- Admin bulk route recalculation endpoint (`POST /api/admin/routing/recalculate?onlyFallback=true|false`) and **Retry fallback routes** / **Recalculate all routes** buttons in Admin Settings.
+
+### Fixed
+- Inserting or reordering stops now preserves attachments from replaced legs by moving them to the parent trip (visible in the Tickets panel and full-trip shares, rather than day-scoped shares) instead of deleting them, and new legs infer their default travel mode from straight-line distance (`<=3 km Walk`, `<=300 km Car`, `>300 km Flight`).
+- Valhalla routing now returns full GeoJSON route geometry (via `format=osrm, shape_format=geojson` with polyline6 fallback) instead of drawing straight lines.
+- OSRM routing now supports `{profile}` URL templates (defaulting to `https://routing.openstreetmap.de/routed-{profile}`) so Walk, Bike, and Car calculate distinct routes instead of car-only routes on `router.project-osrm.org`.
+- Clicking **Recalculate** on an individual leg now forces a fresh route lookup (including on `Fallback` and already-calculated legs), and **Recalculate day routes** now bypasses the 20-minute in-memory route cache and only charges the routing budget for routable legs with coordinates.
+- Switching a leg to an unsupported mode (`Flight`, `Custom`, or `Transit`/`Train` on OSM routers) clears stale road geometry and estimates, moving a stop clears stale polylines on manual legs, and switching back to a road mode no longer leaves manual override stuck on.
+- Google Transit/Train routing now forwards future leg `departureTime` values (converted using an approximate longitude-derived local timezone offset) and no longer forces manual mode in the timeline popover.
+- Straight-line legs across the antimeridian (e.g. trans-Pacific flights) now wrap across the Pacific instead of crossing Europe.
+- Custom vector style URLs using Martin's `/style/<id>` path are now detected as vector styles.
+
+### Changed
+- OpenFreeMap automatically switches to its dark vector style (`styles/dark`) when dark mode is active.
+- Admin Settings now fills sensible provider default URLs when switching between OSRM, Valhalla, and OpenRouteService (updated to `https://api.heigit.org/openrouteservice`).
+
 ## [0.1.2] - 2026-12-15
 
 ### Fixed
