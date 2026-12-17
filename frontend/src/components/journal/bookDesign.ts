@@ -1,14 +1,30 @@
-import type {
-  JournalBookCoverDto,
-  JournalCoverColor,
-  JournalCoverEmblem,
-  SaveJournalCoverRequest,
-} from '@/lib/types';
+import type { JournalResponseDto } from '@/lib/types';
 import {
   parseJournalDocument,
   serializeJournalDocument,
   type JournalElement,
 } from './journalDocument';
+
+// Local copies of the removed server cover types; this old UI is deleted with the book rewrite.
+export type JournalCoverColor = 'forest' | 'burgundy' | 'navy' | 'linen';
+export type JournalCoverEmblem = 'compass' | 'globe' | 'anchor' | 'mountains' | 'sailboat';
+
+export interface JournalBookCoverDto {
+  coverColor: JournalCoverColor;
+  emblem: JournalCoverEmblem;
+  title: string;
+  subtitle: string;
+  coverPhotoAttachmentId: string | null;
+  goldFoil: boolean;
+  embossed: boolean;
+  updatedAt?: string | null;
+}
+
+export type SaveJournalCoverRequest = Omit<JournalBookCoverDto, 'updatedAt'>;
+
+export type LegacyJournalResponse = JournalResponseDto & {
+  cover?: JournalBookCoverDto | null;
+};
 
 export type BookStylePreset = 'archival' | 'editorial' | 'field' | 'keepsake';
 

@@ -6,7 +6,6 @@ import { useToast } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import type {
   AttachmentDto,
-  JournalBookCoverDto,
   JournalChapterDto,
   JournalChapterStateDto,
   JournalResponseDto,
@@ -14,6 +13,9 @@ import type {
 } from '@/lib/types';
 import {
   type BookDesignState,
+  type JournalBookCoverDto,
+  type LegacyJournalResponse,
+  type SaveJournalCoverRequest,
   type HardcoverDesign,
   type Page1AuthorDesign,
   type Page2IndexDesign,
@@ -41,6 +43,11 @@ import {
   type StickyColor,
 } from './journalDocument';
 import { buildFallbackChapterDocument } from './journalPagination';
+
+// The /journal/cover endpoint is gone (the book document replaced it); the old cover editor keeps compiling until it is deleted.
+function saveLegacyCover(_body: SaveJournalCoverRequest): Promise<JournalBookCoverDto> {
+  return Promise.reject(new Error('The journal cover endpoint was removed.'));
+}
 
 export type JournalSaveStatus = 'idle' | 'saving' | 'saved' | 'error' | 'conflict';
 
@@ -176,7 +183,10 @@ export function useJournal(): UseJournalResult {
   const [isSavingCover, setIsSavingCover] = useState(false);
 
   const [bookDesign, setBookDesign] = useState<BookDesignState>(() =>
-    loadStoredBookDesign(journalQuery.data?.cover, userId)
+    loadStoredBookDesign(
+      (journalQuery.data as LegacyJournalResponse | undefined)?.cover,
+      userId
+    )
   );
   const hydratedServerCoverRef = useRef(false);
   const coverSaveTimerRef = useRef<number | null>(null);
@@ -185,7 +195,10 @@ export function useJournal(): UseJournalResult {
     if (!journalQuery.data) return;
     if (hydratedServerCoverRef.current) return;
     hydratedServerCoverRef.current = true;
-    setBookDesign(loadStoredBookDesign(journalQuery.data.cover, userId));
+    setBookDesign(loadStoredBookDesign(
+        (journalQuery.data as LegacyJournalResponse).cover,
+        userId
+      ));
   }, [journalQuery.data, userId]);
 
   const historyByTripRef = useRef(historyByTrip);
@@ -845,10 +858,9 @@ export function useJournal(): UseJournalResult {
       coverSaveTimerRef.current = window.setTimeout(async () => {
         coverSaveTimerRef.current = null;
         try {
-          const saved: JournalBookCoverDto =
-            await api.atlas.saveJournalCover(serverPayload);
+          const saved = await saveLegacyCover(serverPayload);
           if (!unmountedRef.current) {
-            queryClient.setQueryData<JournalResponseDto>(
+            queryClient.setQueryData<LegacyJournalResponse>(
               JOURNAL_QUERY_KEY,
               (cur) => (cur ? { ...cur, cover: saved } : cur)
             );

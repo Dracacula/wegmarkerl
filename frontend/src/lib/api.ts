@@ -24,7 +24,7 @@ import type {
   ImportPackingResponse,
   InviteDto,
   InvitePreviewDto,
-  JournalBookCoverDto,
+  JournalBookDto,
   JournalChapterDto,
   JournalChapterStateDto,
   JournalResponseDto,
@@ -48,7 +48,7 @@ import type {
   SaveAsPackingListRequest,
   SavedListDto,
   SaveJournalChapterRequest,
-  SaveJournalCoverRequest,
+  SaveJournalBookRequest,
   SaveJournalNoteRequest,
   SaveScratchRequest,
   SharedTripDto,
@@ -100,6 +100,7 @@ export interface ApiErrorExtras {
   field?: string;
   api?: string | null;
   latestChapter?: JournalChapterDto;
+  latestBook?: JournalBookDto;
 }
 
 export class ApiError extends Error {
@@ -109,6 +110,7 @@ export class ApiError extends Error {
   field?: string;
   api?: string | null;
   latestChapter?: JournalChapterDto;
+  latestBook?: JournalBookDto;
 
   constructor(status: number, message: string, detail?: string, extras: ApiErrorExtras = {}) {
     super(message);
@@ -119,6 +121,7 @@ export class ApiError extends Error {
     this.field = extras.field;
     this.api = extras.api;
     this.latestChapter = extras.latestChapter;
+    this.latestBook = extras.latestBook;
   }
 }
 
@@ -161,6 +164,7 @@ async function request<T>(
         field: data.field,
         api: data.api,
         latestChapter: data.latestChapter,
+        latestBook: data.latest,
       };
     } catch {
       // ignore non-JSON errors
@@ -777,10 +781,10 @@ export const api = {
       }),
     journal: (): Promise<JournalResponseDto> =>
       request<JournalResponseDto>('/api/atlas/journal'),
-    saveJournalCover: (
-      body: SaveJournalCoverRequest
-    ): Promise<JournalBookCoverDto> =>
-      request<JournalBookCoverDto>('/api/atlas/journal/cover', {
+    book: (): Promise<JournalBookDto> =>
+      request<JournalBookDto>('/api/atlas/journal/book'),
+    saveBook: (body: SaveJournalBookRequest): Promise<JournalBookDto> =>
+      request<JournalBookDto>('/api/atlas/journal/book', {
         method: 'PUT',
         body: JSON.stringify(body),
       }),

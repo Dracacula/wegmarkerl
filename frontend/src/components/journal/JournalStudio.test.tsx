@@ -5,11 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setAppLocale } from '@/i18n';
 import { ToastProvider } from '@/components/ui';
 import { api } from '@/lib/api';
-import type {
-  JournalBookCoverDto,
-  JournalResponseDto,
-  SharedJournalDto,
-} from '@/lib/types';
+import type { SharedJournalDto } from '@/lib/types';
+import type { JournalBookCoverDto, LegacyJournalResponse } from './bookDesign';
 import type { CountriesDataset } from '@/components/atlas/countriesData';
 import * as journalPlateRenderer from './journalPlateRenderer';
 import {
@@ -36,8 +33,9 @@ const MOCK_COVER: JournalBookCoverDto = {
   embossed: true,
 };
 
-function makeJournalPayload(): JournalResponseDto {
+function makeJournalPayload(): LegacyJournalResponse {
   return {
+    today: '2026-06-01',
     trips: [
       {
         tripId: 'trip-at-1',
@@ -64,7 +62,7 @@ function makeJournalPayload(): JournalResponseDto {
         images: [],
         canUploadPhotos: true,
         days: [
-          { dayId: 'day-1', kind: 'Day', date: '2026-05-01', dayNumber: 1, title: 'Day 1' },
+          { dayId: 'day-1', kind: 'Day', date: '2026-05-01', dayNumber: 1, title: 'Day 1', isUpcoming: false },
         ],
         role: 'Owner',
         sharedJournalEnabled: false,
@@ -157,7 +155,6 @@ describe('JournalStudio (clean-slate 2D book)', () => {
     localStorage.clear();
     const payload = makeJournalPayload();
     vi.spyOn(api.atlas, 'journal').mockResolvedValue(payload);
-    vi.spyOn(api.atlas, 'saveJournalCover').mockResolvedValue(MOCK_COVER);
     vi.spyOn(api.atlas, 'saveJournalChapter').mockResolvedValue({
       ...payload.trips[0].activeChapter!,
       revision: 2,
@@ -361,6 +358,9 @@ describe('JournalStudio (clean-slate 2D book)', () => {
       images: trip.images,
       schemaVersion: 1,
       documentJson: trip.activeChapter!.documentJson,
+      cover: null,
+      today: '2026-06-01',
+      beginsOn: null,
     };
 
     render(

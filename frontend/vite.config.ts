@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { loadEnv } from 'vite';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
@@ -16,6 +17,8 @@ export default defineConfig(({ mode }) => {
       // (fileURLToPath(new URL('./src', import.meta.url)) would need @types/node, which is not installed.)
       alias: {
         '@': '/src',
+        // Repo-root catalog and fixtures shared with the backend; sits outside the Vite root.
+        '@shared': fileURLToPath(new URL('../shared', import.meta.url)),
       },
     },
     plugins: [
@@ -110,6 +113,7 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       port: 5173,
+      fs: { allow: ['..'] },
       proxy: {
         '/api': {
           target: 'http://localhost:8080',

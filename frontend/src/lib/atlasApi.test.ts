@@ -55,6 +55,7 @@ const SAMPLE_ATLAS: AtlasResponseDto = {
 };
 
 const SAMPLE_JOURNAL: JournalResponseDto = {
+  today: '2026-06-01',
   trips: [
     {
       tripId: 'trip-1',

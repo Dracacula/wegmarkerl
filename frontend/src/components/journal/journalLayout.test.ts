@@ -45,8 +45,8 @@ function makeTrip(overrides: Partial<JournalTripDto> = {}): JournalTripDto {
     ],
     canUploadPhotos: true,
     days: [
-      { dayId: 'day-1', kind: 'Day', date: '2026-09-12', dayNumber: 1, title: 'Day 1' },
-      { dayId: 'day-2', kind: 'Day', date: '2026-09-13', dayNumber: 2, title: 'Day 2' },
+      { dayId: 'day-1', kind: 'Day', date: '2026-09-12', dayNumber: 1, title: 'Day 1', isUpcoming: false },
+      { dayId: 'day-2', kind: 'Day', date: '2026-09-13', dayNumber: 2, title: 'Day 2', isUpcoming: false },
     ],
     role: 'Owner',
     sharedJournalEnabled: false,
@@ -176,7 +176,7 @@ describe('journalLayout (Stage B)', () => {
       countries: [],
       images: [],
       imageAttachmentIds: [],
-      days: [{ dayId: 'day-1', kind: 'Day', date: '2026-09-12', dayNumber: 1, title: 'Day 1' }],
+      days: [{ dayId: 'day-1', kind: 'Day', date: '2026-09-12', dayNumber: 1, title: 'Day 1', isUpcoming: false }],
     });
 
     const doc = buildRichKeepsakeChapterDocument(trip, 'en');

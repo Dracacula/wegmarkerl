@@ -236,6 +236,7 @@ function makeAtlasPayload(overrides: Partial<AtlasResponseDto> = {}): AtlasRespo
 
 function makeJournalPayload(): JournalResponseDto {
   return {
+    today: '2026-06-01',
     scratchedCount: 1,
     underFoilCount: 2,
     trips: [

@@ -311,6 +311,19 @@ export interface SharedJournalDto {
   images: JournalImageDto[];
   schemaVersion: number;
   documentJson: string;
+  cover: SharedJournalCoverDto | null;
+  today: string;
+  beginsOn: string | null;
+}
+
+export interface SharedJournalCoverDto {
+  title: string | null;
+  nameLine: string | null;
+  linen: string;
+  foil: string;
+  emblem: string;
+  front: string;
+  photoAttachmentId: string | null;
 }
 
 export interface SharedTripDto {
@@ -686,6 +699,7 @@ export interface JournalDayDto {
   kind: DayKind;
   date: string | null;
   title: string;
+  isUpcoming: boolean;
 }
 
 export interface JournalStopDto {
@@ -764,40 +778,28 @@ export interface JournalTripDto {
   transitLegs?: JournalTransitLegDto[];
 }
 
-export type JournalCoverColor = 'forest' | 'burgundy' | 'navy' | 'linen';
-export type JournalCoverEmblem =
-  | 'compass'
-  | 'globe'
-  | 'anchor'
-  | 'mountains'
-  | 'sailboat';
-
-export interface JournalBookCoverDto {
-  coverColor: JournalCoverColor;
-  emblem: JournalCoverEmblem;
-  title: string;
-  subtitle: string;
-  coverPhotoAttachmentId: string | null;
-  goldFoil: boolean;
-  embossed: boolean;
-  updatedAt?: string | null;
+export interface JournalBookDto {
+  documentJson: string;
+  revision: number;
+  updatedAt: string | null;
 }
 
-export interface SaveJournalCoverRequest {
-  coverColor: JournalCoverColor;
-  emblem: JournalCoverEmblem;
-  title: string;
-  subtitle: string;
-  coverPhotoAttachmentId: string | null;
-  goldFoil: boolean;
-  embossed: boolean;
+export interface SaveJournalBookRequest {
+  expectedRevision: number;
+  documentJson: string;
+}
+
+export interface JournalBookConflictResponseDto {
+  message: string;
+  latest: JournalBookDto;
 }
 
 export interface JournalResponseDto {
   trips: JournalTripDto[];
   scratchedCount: number;
   underFoilCount: number;
-  cover?: JournalBookCoverDto | null;
+  /** Server-local date (yyyy-MM-dd); the only clock the book uses to decide what is upcoming. */
+  today: string;
 }
 
 export interface SaveJournalNoteRequest {
