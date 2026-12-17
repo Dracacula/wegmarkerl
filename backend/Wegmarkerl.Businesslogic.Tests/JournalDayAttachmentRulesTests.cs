@@ -87,7 +87,7 @@ public sealed class JournalDayAttachmentRulesTests
 
         var date = new DateOnly(2026, 6, 1);
         JournalAutoFillDayFact Fact(Guid id, int order) =>
-            new(id, TripDayKind.Day, date.AddDays(order), order, order, false, [], tickets[id], false);
+            new(id, TripDayKind.Day, date.AddDays(order), order, order, false, [], tickets[id], null);
         var ctx = new JournalAutoFillContext(
             Guid.NewGuid(), date, date.AddDays(2), date.AddDays(10), [Fact(_day1, 1), Fact(_day2, 2)], []);
 

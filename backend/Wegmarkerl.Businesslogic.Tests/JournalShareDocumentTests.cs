@@ -14,7 +14,7 @@ public sealed class JournalShareDocumentTests
         DateOnly? date,
         TripDayKind kind = TripDayKind.Day,
         int? dayNumber = null) =>
-        new(id, kind, date, dayNumber ?? (kind == TripDayKind.Day ? sortOrder : null), sortOrder, false, [], null, false);
+        new(id, kind, date, dayNumber ?? (kind == TripDayKind.Day ? sortOrder : null), sortOrder, false, [], null, null);
 
     private static JournalPageDoc Opener() => new() { Id = "opener", Kind = JournalPageKinds.Opener };
 

@@ -47,15 +47,9 @@ internal static class JournalPagePlacement
             content.Add(TicketElement(ticket, day.Fact.ResolvedDate));
         }
 
-        if (day.HasWeather)
+        if (day.Fact.Weather is { } weather && day.HasWeather)
         {
-            content.Add(new JournalElementDoc
-            {
-                Id = NewId(),
-                Type = "weather",
-                Unit = "C",
-                DateLabel = day.Fact.ResolvedDate?.ToString("yyyy-MM-dd")
-            });
+            content.Add(WeatherElement(weather));
         }
 
         if (includeStarterNote)
@@ -150,6 +144,20 @@ internal static class JournalPagePlacement
         FillFreeSlots(page, layout, missing);
     }
 
+    /// <summary>Brings the weather the autopilot placed up to the day's latest snapshot, keeping its slot and geometry.</summary>
+    public static void RefreshWeather(JournalPageDoc page, JournalDayView day)
+    {
+        if (day.Fact.Weather is not { } weather || !day.HasWeather)
+        {
+            return;
+        }
+
+        foreach (var element in page.Elements.Where(e => e.Type == "weather"))
+        {
+            CopyWeather(element, weather);
+        }
+    }
+
     /// <summary>Content the autopilot derives from the trip. It is rebuilt on a re-layout and never counts as the user's own.</summary>
     public static bool IsGenerated(JournalElementDoc element) =>
         element.Type is "gallery" or "stops" or "weather" or "photo" or "ticket"
@@ -157,6 +165,22 @@ internal static class JournalPagePlacement
         || (element.Type == "note" && string.IsNullOrWhiteSpace(element.Text));
 
     public static bool HasUserContent(JournalPageDoc page) => page.Elements.Any(e => !IsGenerated(e));
+
+    private static JournalElementDoc WeatherElement(JournalAutoFillWeatherFact weather)
+    {
+        var element = new JournalElementDoc { Id = NewId(), Type = "weather", Unit = "C" };
+        CopyWeather(element, weather);
+        return element;
+    }
+
+    private static void CopyWeather(JournalElementDoc element, JournalAutoFillWeatherFact weather)
+    {
+        element.Condition = weather.Condition;
+        element.TempHighC = weather.TempMaxC;
+        element.TempLowC = weather.TempMinC;
+        element.LocationLabel = weather.LocationLabel;
+        element.DateLabel = weather.DateLabel;
+    }
 
     private static JournalElementDoc TicketElement(JournalAutoFillTicketFact ticket, DateOnly? date) => new()
     {

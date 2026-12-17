@@ -94,7 +94,10 @@ public static class DependencyInjection
         services.AddScoped<ShareProjectionService>();
         services.AddSingleton<ShareTokenCache>();
         services.AddScoped<GeocodingService>();
+        services.AddScoped<DayWeatherRecorder>();
         services.AddScoped<WeatherService>();
+        services.AddSingleton<DayWeatherCaptureService>();
+        services.AddHostedService(sp => sp.GetRequiredService<DayWeatherCaptureService>());
         services.AddScoped<BackupService>();
         services.AddScoped<PackingListService>();
         services.AddScoped<PackingFillService>();

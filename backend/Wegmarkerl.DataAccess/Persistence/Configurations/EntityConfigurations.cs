@@ -157,6 +157,21 @@ public sealed class TripDayConfiguration : IEntityTypeConfiguration<TripDay>
     }
 }
 
+public sealed class TripDayWeatherConfiguration : IEntityTypeConfiguration<TripDayWeather>
+{
+    public void Configure(EntityTypeBuilder<TripDayWeather> builder)
+    {
+        builder.ToTable("trip_day_weather");
+        builder.HasKey(x => x.TripDayId);
+        builder.Property(x => x.Condition).HasConversion<string>().HasMaxLength(20);
+        builder.Property(x => x.LocationLabel).HasMaxLength(60);
+        builder.HasOne(x => x.TripDay)
+            .WithOne(d => d.Weather)
+            .HasForeignKey<TripDayWeather>(x => x.TripDayId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 public sealed class CategoryConfiguration : IEntityTypeConfiguration<Category>
 {
     public void Configure(EntityTypeBuilder<Category> builder)

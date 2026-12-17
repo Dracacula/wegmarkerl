@@ -550,6 +550,12 @@ public sealed class JournalService(
             .Select(a => new JournalAttachmentRef(a.Id, a.OwnerType, a.OwnerId, a.CreatedAt))
             .ToListAsync(cancellationToken);
 
+        var rawWeather = await db.TripDayWeather
+            .AsNoTracking()
+            .Where(w => w.TripDay != null && w.TripDay.TripId == tripId)
+            .Select(w => new JournalFactWeather(w.TripDayId, w.Date, w.Condition, w.TempMinC, w.TempMaxC, w.LocationLabel))
+            .ToListAsync(cancellationToken);
+
         string? legacyNoteText = null;
         if (legacyNoteUserId.HasValue)
         {
@@ -569,7 +575,8 @@ public sealed class JournalService(
             rawStops.Select(s => new JournalFactStop(s.Id, s.TripDayId, s.Title, s.CountryCode, s.SortOrder)).ToList(),
             rawLegs.Select(l => new JournalFactLeg(l.Source, l.TripDayId)).ToList(),
             rawImages,
-            rawTickets);
+            rawTickets,
+            rawWeather);
         var result = JournalDayFactBuilder.Build(facts, legacyNoteText);
         return (result.Context, new HashSet<string>(result.UnlockedCountryCodes, StringComparer.Ordinal));
     }

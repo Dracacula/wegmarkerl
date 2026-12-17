@@ -28,7 +28,10 @@ public sealed class JournalAutoFillRulesTests
             stops,
             Ids(photos),
             ticketData ?? (ticket ? new JournalAutoFillTicketFact() : null),
-            weather);
+            weather ? Wx(date) : null);
+
+    private static JournalAutoFillWeatherFact Wx(DateOnly? date, double max = 21.5, string condition = "partly-cloudy") =>
+        new(condition, 12.0, max, "Vienna", (date ?? Today).ToString("yyyy-MM-dd"));
 
     private static IReadOnlyList<Guid> Ids(int count) =>
         Enumerable.Range(0, count).Select(_ => Guid.NewGuid()).ToList();
@@ -287,7 +290,7 @@ public sealed class JournalAutoFillRulesTests
             Assert.Contains(day.DayId.ToString(), doc.GeneratedDayKeys);
         }
 
-        var later = Fill(doc, Ctx([.. days.Select(d => d with { PhotoAttachmentIds = Ids(9), HasWeather = true })]));
+        var later = Fill(doc, Ctx([.. days.Select(d => d with { PhotoAttachmentIds = Ids(9), Weather = Wx(d.ResolvedDate) })]));
         Assert.All(later.Pages.Where(p => p.Kind == JournalPageKinds.Day), p => Assert.Empty(p.Elements));
     }
 
@@ -766,5 +769,102 @@ public sealed class JournalAutoFillRulesTests
 
         Assert.DoesNotContain(DayPage(doc, noStops).Elements, e => e.Type == "map");
         Assert.Null(Assert.Single(doc.Pages[0].Elements, e => e.Type == "map").DayId);
+    }
+
+    [Fact]
+    public void Autopilot_PlacesStoredWeather_InDayMixWeatherSlot()
+    {
+        var day = Day(1, Today.AddDays(-1), photos: 1, stops: true, weather: true);
+
+        var doc = Fill(null, Ctx([day]));
+
+        var page = DayPage(doc, day);
+        Assert.Equal("day-mix.v1", page.LayoutId);
+        var weather = Assert.Single(page.Elements, e => e.Type == "weather");
+        Assert.Equal("w1", weather.SlotId);
+        Assert.Equal("partly-cloudy", weather.Condition);
+        Assert.Equal(21.5, weather.TempHighC);
+        Assert.Equal(12.0, weather.TempLowC);
+        Assert.Equal("Vienna", weather.LocationLabel);
+        Assert.Equal(Today.AddDays(-1).ToString("yyyy-MM-dd"), weather.DateLabel);
+        Assert.Equal("C", weather.Unit);
+    }
+
+    [Fact]
+    public void Assist_PlacesStoredWeather_InDayMixWeatherSlot()
+    {
+        var day = Day(1, Today, weather: true);
+
+        var doc = Fill(Assist(), Ctx([day]));
+
+        Assert.Equal("w1", Assert.Single(DayPage(doc, day).Elements, e => e.Type == "weather").SlotId);
+    }
+
+    [Fact]
+    public void DayWithoutSnapshot_GetsNoWeatherElement()
+    {
+        var day = Day(1, Today.AddDays(-1), photos: 1, stops: true);
+
+        Assert.DoesNotContain(DayPage(Fill(null, Ctx([day])), day).Elements, e => e.Type == "weather");
+    }
+
+    [Fact]
+    public void UpcomingDay_GetsNoWeather()
+    {
+        var future = Day(1, Today.AddDays(1), photos: 1, stops: true, weather: true);
+        var undated = Day(2, null, photos: 1, stops: true, weather: true);
+
+        var doc = Fill(Assist(), Ctx([future, undated]));
+
+        Assert.DoesNotContain(doc.Pages.SelectMany(p => p.Elements), e => e.Type == "weather");
+    }
+
+    [Fact]
+    public void AutoPage_WeatherElementIsUpdatedInPlace_WhenANewerSnapshotArrives()
+    {
+        var day = Day(1, Today, photos: 1, stops: true, weather: true);
+        var first = Fill(null, Ctx([day]));
+        var placed = Assert.Single(DayPage(first, day).Elements, e => e.Type == "weather");
+
+        var later = Fill(first, Ctx([day with { Weather = Wx(Today, max: 27.0, condition: "sunny") }]));
+
+        var updated = Assert.Single(DayPage(later, day).Elements, e => e.Type == "weather");
+        Assert.Equal(placed.Id, updated.Id);
+        Assert.Equal(placed.SlotId, updated.SlotId);
+        Assert.Equal(27.0, updated.TempHighC);
+        Assert.Equal("sunny", updated.Condition);
+    }
+
+    [Fact]
+    public void UserPage_WeatherNeverChanged()
+    {
+        var day = Day(1, Today, photos: 1, stops: true, weather: true);
+        var doc = Fill(null, Ctx([day]));
+        var page = DayPage(doc, day);
+        page.ArrangedBy = JournalArrangedBy.User;
+        page.Elements.RemoveAll(e => e.Type == "weather");
+        var before = JournalDocumentJson.Serialize(doc);
+
+        var removedStaysRemoved = Fill(doc, Ctx([day]));
+        Assert.Equal(before, JournalDocumentJson.Serialize(removedStaysRemoved));
+
+        page.Elements.Add(new JournalElementDoc
+        {
+            Id = "mine", Type = "weather", Condition = "snow", TempHighC = -3, TempLowC = -9, SlotId = "w1", X = 70, Y = 3, W = 22, H = 10
+        });
+        var edited = Fill(doc, Ctx([day with { Weather = Wx(Today, max: 30.0) }]));
+        var kept = Assert.Single(DayPage(edited, day).Elements, e => e.Type == "weather");
+        Assert.Equal("snow", kept.Condition);
+        Assert.Equal(-3, kept.TempHighC);
+    }
+
+    [Fact]
+    public void Manual_NeverGetsWeather()
+    {
+        var day = Day(1, Today, photos: 1, stops: true, weather: true);
+
+        var doc = Fill(Manual(), Ctx([day]));
+
+        Assert.Empty(DayPage(doc, day).Elements);
     }
 }

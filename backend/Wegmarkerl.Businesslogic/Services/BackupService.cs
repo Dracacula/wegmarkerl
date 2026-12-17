@@ -30,6 +30,8 @@ public sealed class BackupService(
     private const long MaxTotalUncompressedBytes = MaxTripJsonBytes + MaxTotalAttachmentBytes;
     private const int MaxImportedCategories = 100;
     private const int MaxImportedDays = 365;
+    private const double MinDayWeatherTempC = -80;
+    private const double MaxDayWeatherTempC = 70;
     private const int MaxImportedStops = 5000;
     private const int ZipFileBufferSize = 65536;
 
@@ -110,7 +112,18 @@ public sealed class BackupService(
         int SortOrder,
         string? Notes,
         IReadOnlyList<ExportStopData> Stops,
-        IReadOnlyList<ExportLegData> Legs);
+        IReadOnlyList<ExportLegData> Legs,
+        ExportDayWeatherData? Weather = null);
+
+    private sealed record ExportDayWeatherData(
+        DateOnly Date,
+        WeatherCondition Condition,
+        double TempMinC,
+        double TempMaxC,
+        int? PrecipitationProbability,
+        double? WindSpeedKmh,
+        string? LocationLabel,
+        DateTimeOffset CapturedAt);
 
     private sealed record ExportStopData(
         Guid Id,
@@ -169,6 +182,7 @@ public sealed class BackupService(
             .AsNoTracking()
             .Include(t => t.Days).ThenInclude(d => d.Stops)
             .Include(t => t.Days).ThenInclude(d => d.Legs)
+            .Include(t => t.Days).ThenInclude(d => d.Weather)
             .Include(t => t.Categories)
             .Include(t => t.Attachments)
             .FirstOrDefaultAsync(t => t.Id == tripId, cancellationToken)
@@ -504,6 +518,7 @@ public sealed class BackupService(
                     });
                 }
 
+                day.Weather = ImportDayWeather(d.Weather, newDayId);
                 trip.Days.Add(day);
             }
 
@@ -720,6 +735,7 @@ public sealed class BackupService(
             .AsNoTracking()
             .Include(t => t.Days).ThenInclude(d => d.Stops)
             .Include(t => t.Days).ThenInclude(d => d.Legs)
+            .Include(t => t.Days).ThenInclude(d => d.Weather)
             .Include(t => t.Categories)
             .Include(t => t.Attachments)
             .Include(t => t.Members)
@@ -999,6 +1015,50 @@ public sealed class BackupService(
         return trimmed;
     }
 
+    private static TripDayWeather? ImportDayWeather(ExportDayWeatherData? source, Guid dayId)
+    {
+        if (source is null)
+        {
+            return null;
+        }
+
+        if (!Enum.IsDefined(source.Condition))
+        {
+            throw new ValidationException("Invalid trip archive: invalid day weather condition.");
+        }
+
+        if (!double.IsFinite(source.TempMinC) || !double.IsFinite(source.TempMaxC)
+            || source.TempMinC is < MinDayWeatherTempC or > MaxDayWeatherTempC
+            || source.TempMaxC is < MinDayWeatherTempC or > MaxDayWeatherTempC)
+        {
+            throw new ValidationException(
+                $"Invalid trip archive: day weather temperatures must be between {MinDayWeatherTempC} and {MaxDayWeatherTempC}.");
+        }
+
+        if (source.PrecipitationProbability is < 0 or > 100)
+        {
+            throw new ValidationException("Invalid trip archive: day weather precipitation must be between 0 and 100.");
+        }
+
+        if (source.WindSpeedKmh is { } wind && (!double.IsFinite(wind) || wind is < 0 or > 500))
+        {
+            throw new ValidationException("Invalid trip archive: day weather wind speed is out of range.");
+        }
+
+        return new TripDayWeather
+        {
+            TripDayId = dayId,
+            Date = source.Date,
+            Condition = source.Condition,
+            TempMinC = source.TempMinC,
+            TempMaxC = source.TempMaxC,
+            PrecipitationProbability = source.PrecipitationProbability,
+            WindSpeedKmh = source.WindSpeedKmh,
+            LocationLabel = ValidateOptionalString(source.LocationLabel, "Day weather location", DayWeatherCaptureRules.MaxLocationLabelLength),
+            CapturedAt = source.CapturedAt
+        };
+    }
+
     private static string? ValidateOptionalString(string? value, string fieldName, int maxLength)
     {
         if (string.IsNullOrWhiteSpace(value))
@@ -1244,7 +1304,13 @@ public sealed class BackupService(
                 d.Legs.Select(l => new ExportLegData(
                     l.Id, l.FromStopId, l.ToStopId, l.Mode, l.IsManualOverride,
                     l.DurationMinutes, l.DistanceMeters, l.RouteGeoJson, l.Carrier,
-                    l.LineOrFlightNumber, l.DepartureTime, l.ArrivalTime, l.BookingRef, l.Notes)).ToList())).ToList(),
+                    l.LineOrFlightNumber, l.DepartureTime, l.ArrivalTime, l.BookingRef, l.Notes)).ToList(),
+                d.Weather is null
+                    ? null
+                    : new ExportDayWeatherData(
+                        d.Weather.Date, d.Weather.Condition, d.Weather.TempMinC, d.Weather.TempMaxC,
+                        d.Weather.PrecipitationProbability, d.Weather.WindSpeedKmh, d.Weather.LocationLabel,
+                        d.Weather.CapturedAt))).ToList(),
             attachmentExports,
             trip.CoverAttachmentId,
             members,

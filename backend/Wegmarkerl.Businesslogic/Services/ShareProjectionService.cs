@@ -382,6 +382,8 @@ public sealed class ShareProjectionService(
                 .ThenInclude(d => d.Stops)
             .Include(t => t.Days)
                 .ThenInclude(d => d.Legs)
+            .Include(t => t.Days)
+                .ThenInclude(d => d.Weather)
             .Include(t => t.Attachments)
             .FirstOrDefaultAsync(t => t.Id == share.TripId, cancellationToken)
             ?? throw new NotFoundException("Trip not found.");

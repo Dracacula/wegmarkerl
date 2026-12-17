@@ -82,6 +82,7 @@ public sealed class TripDay
     public Trip? Trip { get; set; }
     public ICollection<TripStop> Stops { get; set; } = new List<TripStop>();
     public ICollection<TravelLeg> Legs { get; set; } = new List<TravelLeg>();
+    public TripDayWeather? Weather { get; set; }
 }
 
 public sealed class Category

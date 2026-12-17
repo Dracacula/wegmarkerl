@@ -35,6 +35,7 @@ public sealed class WegmarkerlDbContext(DbContextOptions<WegmarkerlDbContext> op
     public DbSet<JournalNote> JournalNotes => Set<JournalNote>();
     public DbSet<JournalChapter> JournalChapters => Set<JournalChapter>();
     public DbSet<JournalBook> JournalBooks => Set<JournalBook>();
+    public DbSet<TripDayWeather> TripDayWeather => Set<TripDayWeather>();
 
     public void ClearChangeTracker() => ChangeTracker.Clear();
 

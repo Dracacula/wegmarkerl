@@ -56,6 +56,7 @@ public sealed class WeatherService(
     IWeatherProviderResolver providerResolver,
     IMemoryCache cache,
     WeatherRequestCoalescer coalescer,
+    DayWeatherRecorder recorder,
     ILogger<WeatherService> logger)
 {
     private const int MaxBucketsPerDay = 6;
@@ -77,9 +78,47 @@ public sealed class WeatherService(
             .FirstOrDefaultAsync(d => d.Id == dayId && d.TripId == tripId, cancellationToken)
             ?? throw new NotFoundException("Day not found.");
 
-        var orderedStops = day.Stops.OrderBy(s => s.SortOrder).ToList();
-        return await BuildDayWeatherAsync(day.Date, orderedStops, cancellationToken);
+        var weather = await BuildDayWeatherAsync(day.Date, OrderedStops(day), cancellationToken);
+        await StoreSnapshotAsync(day, weather, cancellationToken);
+        return weather;
     }
+
+    /// <summary>Whether a provider is selected and usable. The background capture does nothing otherwise.</summary>
+    public async Task<bool> IsProviderConfiguredAsync(CancellationToken cancellationToken = default)
+    {
+        var settings = await settingsStore.GetAsync(cancellationToken);
+        if (string.Equals(settings.WeatherProvider, "disabled", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var provider = providerResolver.Resolve(settings.WeatherProvider);
+        return provider is not null && !(provider.RequiresApiKey && string.IsNullOrWhiteSpace(settings.WeatherApiKey));
+    }
+
+    /// <summary>Fetches a day's weather for the background capture; there is no user, so no authorization applies.</summary>
+    /// <returns>True when a snapshot was written.</returns>
+    public async Task<bool> CaptureDayAsync(Guid dayId, CancellationToken cancellationToken = default)
+    {
+        var day = await db.TripDays
+            .AsNoTracking()
+            .Include(d => d.Stops)
+            .FirstOrDefaultAsync(d => d.Id == dayId, cancellationToken);
+        if (day is null)
+        {
+            return false;
+        }
+
+        var weather = await BuildDayWeatherAsync(day.Date, OrderedStops(day), cancellationToken);
+        return await StoreSnapshotAsync(day, weather, cancellationToken);
+    }
+
+    private static List<TripStop> OrderedStops(TripDay day) => day.Stops.OrderBy(s => s.SortOrder).ToList();
+
+    private Task<bool> StoreSnapshotAsync(TripDay day, DayWeatherDto weather, CancellationToken cancellationToken) =>
+        weather is { Available: true, DaySummary: { } summary }
+            ? recorder.RecordAsync(day.Id, day.Date, summary, cancellationToken)
+            : Task.FromResult(false);
 
     public async Task<DayWeatherDto> GetSharedDayWeatherAsync(
         string token,

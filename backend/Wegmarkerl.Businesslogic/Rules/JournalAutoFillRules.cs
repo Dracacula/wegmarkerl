@@ -14,9 +14,18 @@ public sealed record JournalAutoFillTicketFact(
     string? LineNumber = null,
     TimeOnly? DepartureTime = null);
 
+/// <summary>A day's stored weather as a journal weather element shows it: element condition, °C, date as yyyy-MM-dd.</summary>
+public sealed record JournalAutoFillWeatherFact(
+    string Condition,
+    double TempMinC,
+    double TempMaxC,
+    string? LocationLabel,
+    string DateLabel);
+
 /// <param name="SortOrder">Position of the day in the itinerary.</param>
 /// <param name="PhotoAttachmentIds">Image attachments owned by the day, its stops and its legs, oldest first.</param>
 /// <param name="Ticket">Null when the day has no ticket.</param>
+/// <param name="Weather">Null until a snapshot of the day's own date is stored.</param>
 public sealed record JournalAutoFillDayFact(
     Guid DayId,
     TripDayKind Kind,
@@ -26,8 +35,9 @@ public sealed record JournalAutoFillDayFact(
     bool HasStops,
     IReadOnlyList<Guid> PhotoAttachmentIds,
     JournalAutoFillTicketFact? Ticket,
-    bool HasWeather)
+    JournalAutoFillWeatherFact? Weather)
 {
+    public bool HasWeather => Weather is not null;
     public int PhotoCount => PhotoAttachmentIds.Count;
     public bool HasPhotos => PhotoCount > 0;
     public bool HasTicket => Ticket is not null;
@@ -311,6 +321,8 @@ public static class JournalAutoFillRules
         {
             JournalPagePlacement.AddMissingContent(page, layout, day);
         }
+
+        JournalPagePlacement.RefreshWeather(page, day);
     }
 
     private static string ChooseLayout(JournalDayView day) =>

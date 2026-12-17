@@ -10,6 +10,15 @@ public sealed record JournalFactStop(Guid Id, Guid DayId, string Title, string? 
 
 public sealed record JournalFactLeg(JournalLegSource Source, Guid DayId);
 
+/// <summary>A day's stored weather snapshot; it only counts for the day while it is dated like the day.</summary>
+public sealed record JournalFactWeather(
+    Guid DayId,
+    DateOnly Date,
+    WeatherCondition Condition,
+    double TempMinC,
+    double TempMaxC,
+    string? LocationLabel);
+
 /// <summary>The raw trip data every journal path (member read, Atlas, share link) feeds into the fact builder.</summary>
 public sealed record JournalTripFacts(
     Guid TripId,
@@ -20,7 +29,8 @@ public sealed record JournalTripFacts(
     IReadOnlyList<JournalFactStop> Stops,
     IReadOnlyList<JournalFactLeg> Legs,
     IReadOnlyList<JournalAttachmentRef> Images,
-    IReadOnlyList<JournalAttachmentRef> Tickets);
+    IReadOnlyList<JournalAttachmentRef> Tickets,
+    IReadOnlyList<JournalFactWeather>? Weather = null);
 
 public sealed record JournalFactsResult(JournalAutoFillContext Context, IReadOnlyList<string> UnlockedCountryCodes);
 
@@ -30,6 +40,9 @@ public sealed record JournalFactsResult(JournalAutoFillContext Context, IReadOnl
 /// </summary>
 public static class JournalDayFactBuilder
 {
+    private const double MinElementTempC = -80;
+    private const double MaxElementTempC = 70;
+
     /// <param name="unlockedCountryCodes">Overrides the stamp-rule result for callers that already evaluated country state.</param>
     public static JournalFactsResult Build(
         JournalTripFacts facts,
@@ -61,6 +74,10 @@ public static class JournalDayFactBuilder
             legs.ToDictionary(l => l.Source.Id, l => l.Source),
             stops.ToDictionary(s => s.Id, s => s.Title));
 
+        var weatherByDay = (facts.Weather ?? [])
+            .GroupBy(w => w.DayId)
+            .ToDictionary(g => g.Key, g => g.First());
+
         var dayFacts = new List<JournalAutoFillDayFact>(days.Count);
         var resolvedDateByDayId = new Dictionary<Guid, DateOnly?>(days.Count);
         var ordinal = 0;
@@ -84,7 +101,7 @@ public static class JournalDayFactBuilder
                 dayIdsWithStops.Contains(day.Id),
                 photoIdsByDay.GetValueOrDefault(day.Id) ?? [],
                 ticketByDay.GetValueOrDefault(day.Id),
-                HasWeather: false));
+                WeatherFactOf(weatherByDay.GetValueOrDefault(day.Id), resolvedDate)));
         }
 
         var unlocked = unlockedCountryCodes ?? JournalStampRules.UnlockedCountryCodesInOrder(
@@ -104,7 +121,36 @@ public static class JournalDayFactBuilder
         return new JournalFactsResult(context, unlocked);
     }
 
-    /// <summary>Maps a trip loaded with its days, stops, legs and attachments.</summary>
+    private static JournalAutoFillWeatherFact? WeatherFactOf(JournalFactWeather? weather, DateOnly? resolvedDate)
+    {
+        if (weather is null || weather.Date != resolvedDate
+            || !double.IsFinite(weather.TempMinC) || !double.IsFinite(weather.TempMaxC))
+        {
+            return null;
+        }
+
+        return new JournalAutoFillWeatherFact(
+            ElementCondition(weather.Condition),
+            ClampTemperature(weather.TempMinC),
+            ClampTemperature(weather.TempMaxC),
+            weather.LocationLabel,
+            weather.Date.ToString("yyyy-MM-dd"));
+    }
+
+    private static double ClampTemperature(double celsius) => Math.Clamp(celsius, MinElementTempC, MaxElementTempC);
+
+    private static string ElementCondition(WeatherCondition condition) => condition switch
+    {
+        WeatherCondition.Clear => "sunny",
+        WeatherCondition.PartlyCloudy => "partly-cloudy",
+        WeatherCondition.Cloudy or WeatherCondition.Fog => "cloudy",
+        WeatherCondition.Drizzle or WeatherCondition.Rain or WeatherCondition.HeavyRain => "rain",
+        WeatherCondition.Snow => "snow",
+        WeatherCondition.Thunderstorm => "storm",
+        _ => "cloudy"
+    };
+
+    /// <summary>Maps a trip loaded with its days, stops, legs, attachments and stored day weather.</summary>
     public static JournalTripFacts FromTrip(Trip trip, DateOnly today)
     {
         static JournalAttachmentRef AsRef(Attachment a) => new(a.Id, a.OwnerType, a.OwnerId, a.CreatedAt);
@@ -129,6 +175,11 @@ public static class JournalDayFactBuilder
             trip.Attachments
                 .Where(a => a.Kind is AttachmentKind.TicketPdf or AttachmentKind.TicketImage)
                 .Select(AsRef)
+                .ToList(),
+            trip.Days
+                .Where(d => d.Weather is not null)
+                .Select(d => new JournalFactWeather(
+                    d.Id, d.Weather!.Date, d.Weather.Condition, d.Weather.TempMinC, d.Weather.TempMaxC, d.Weather.LocationLabel))
                 .ToList());
     }
 }

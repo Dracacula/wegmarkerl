@@ -70,6 +70,7 @@ public sealed class JournalDayFactBuilderTests
         Assert.Equal("RJ 60", second.Ticket!.LineNumber);
         Assert.Equal("Vienna", second.Ticket.FromLabel);
         Assert.False(second.HasWeather);
+        Assert.Null(second.Weather);
     }
 
     [Fact]
@@ -106,5 +107,72 @@ public sealed class JournalDayFactBuilderTests
         Assert.Equal([image.Id], fact.PhotoAttachmentIds);
         Assert.True(fact.HasTicket);
         Assert.True(fact.HasStops);
+    }
+
+    [Theory]
+    [InlineData(WeatherCondition.Clear, "sunny")]
+    [InlineData(WeatherCondition.PartlyCloudy, "partly-cloudy")]
+    [InlineData(WeatherCondition.Cloudy, "cloudy")]
+    [InlineData(WeatherCondition.Fog, "cloudy")]
+    [InlineData(WeatherCondition.Drizzle, "rain")]
+    [InlineData(WeatherCondition.Rain, "rain")]
+    [InlineData(WeatherCondition.HeavyRain, "rain")]
+    [InlineData(WeatherCondition.Snow, "snow")]
+    [InlineData(WeatherCondition.Thunderstorm, "storm")]
+    public void Build_MapsStoredWeatherOntoItsDay_WithAnAllowedElementCondition(WeatherCondition stored, string expected)
+    {
+        var day = new JournalFactDay(Guid.NewGuid(), TripDayKind.Day, new DateOnly(2026, 7, 1), 1);
+        var weather = new JournalFactWeather(day.Id, new DateOnly(2026, 7, 1), stored, 11.2, 19.8, "Vienna");
+
+        var fact = Assert.Single(JournalDayFactBuilder.Build(Facts([day]) with { Weather = [weather] }).Context.Days);
+
+        Assert.True(fact.HasWeather);
+        Assert.Equal(expected, fact.Weather!.Condition);
+        Assert.Contains(expected, JournalDocumentValidator.AllowedWeatherConditions);
+        Assert.Equal(19.8, fact.Weather.TempMaxC);
+        Assert.Equal(11.2, fact.Weather.TempMinC);
+        Assert.Equal("Vienna", fact.Weather.LocationLabel);
+        Assert.Equal("2026-07-01", fact.Weather.DateLabel);
+    }
+
+    [Fact]
+    public void Build_IgnoresASnapshotOfAnotherDate_AndKeepsTemperaturesInsideTheElementLimits()
+    {
+        var moved = new JournalFactDay(Guid.NewGuid(), TripDayKind.Day, new DateOnly(2026, 7, 2), 1);
+        var extreme = new JournalFactDay(Guid.NewGuid(), TripDayKind.Day, new DateOnly(2026, 7, 3), 2);
+
+        var result = JournalDayFactBuilder.Build(Facts([moved, extreme]) with
+        {
+            Weather =
+            [
+                new JournalFactWeather(moved.Id, new DateOnly(2026, 7, 1), WeatherCondition.Clear, 10, 20, null),
+                new JournalFactWeather(extreme.Id, new DateOnly(2026, 7, 3), WeatherCondition.Clear, -400, 900, null)
+            ]
+        });
+
+        Assert.Null(result.Context.Days[0].Weather);
+        Assert.Equal(-80, result.Context.Days[1].Weather!.TempMinC);
+        Assert.Equal(70, result.Context.Days[1].Weather!.TempMaxC);
+    }
+
+    [Fact]
+    public void FromTrip_CarriesTheDaysStoredWeather()
+    {
+        var day = new TripDay
+        {
+            Id = Guid.NewGuid(),
+            Kind = TripDayKind.Day,
+            Date = new DateOnly(2026, 7, 1),
+            Weather = new TripDayWeather
+            {
+                Date = new DateOnly(2026, 7, 1), Condition = WeatherCondition.Snow, TempMinC = -2, TempMaxC = 1, LocationLabel = "Graz"
+            }
+        };
+        var trip = new Trip { Id = TripId, StartDate = new DateOnly(2026, 7, 1), EndDate = new DateOnly(2026, 7, 3), Days = [day] };
+
+        var fact = Assert.Single(JournalDayFactBuilder.Build(JournalDayFactBuilder.FromTrip(trip, Today)).Context.Days);
+
+        Assert.Equal("snow", fact.Weather!.Condition);
+        Assert.Equal("Graz", fact.Weather.LocationLabel);
     }
 }

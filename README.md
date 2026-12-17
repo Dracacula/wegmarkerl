@@ -172,7 +172,7 @@ Works out of the box with no API keys:
 - **Place search:** Photon (or Nominatim, Google Maps)
 - **Road routing:** OSRM (`routing.openstreetmap.de/routed-{profile}`), or Valhalla, OpenRouteService, Google Maps, or straight lines
 - **Transit & train routing:** MOTIS 2 via [Transitous](https://transitous.org) (or manual-only, self-hosted MOTIS 2, Google Maps)
-- **Weather:** Open-Meteo (or OpenWeatherMap, WeatherAPI)
+- **Weather:** Open-Meteo (or OpenWeatherMap, WeatherAPI). While a trip day is happening, the server also fetches that day's weather in the background (every 3 hours, at most 20 days per run) and keeps a snapshot for the journal; set the weather provider to disabled to stop those calls
 - **Auth:** Local accounts, optional OIDC SSO
 
 See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) for OIDC, Google Maps, and self-hosted Valhalla/PMTiles setup, and [`docs/EXTERNAL_SERVICES.md`](docs/EXTERNAL_SERVICES.md) for privacy details and what each provider receives.

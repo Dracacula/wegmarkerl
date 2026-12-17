@@ -449,6 +449,21 @@ public sealed class AtlasService(
             .GroupBy(t => t.TripId)
             .ToDictionary(g => g.Key, g => g.Select(t => t.Ref).ToList());
 
+        var weatherRows = await (
+            from d in db.TripDays.AsNoTracking()
+            where qualifyingTripIds.Contains(d.TripId)
+            join w in db.TripDayWeather.AsNoTracking() on d.Id equals w.TripDayId
+            select new
+            {
+                d.TripId,
+                Fact = new JournalFactWeather(w.TripDayId, w.Date, w.Condition, w.TempMinC, w.TempMaxC, w.LocationLabel)
+            }
+        ).ToListAsync(cancellationToken);
+
+        var weatherByTrip = weatherRows
+            .GroupBy(w => w.TripId)
+            .ToDictionary(g => g.Key, g => g.Select(w => w.Fact).ToList());
+
         var memberDisplayRows = await (
             from m in db.TripMembers.AsNoTracking()
             where qualifyingTripIds.Contains(m.TripId)
@@ -616,7 +631,8 @@ public sealed class AtlasService(
                         .ToList(),
                     legSources.Values.Select(l => new JournalFactLeg(l, legDayByLegId[l.Id])).ToList(),
                     rawTripImages.Select(i => new JournalAttachmentRef(i.Id, i.OwnerType, i.OwnerId, i.CreatedAt)).ToList(),
-                    ticketsByTrip.TryGetValue(trip.TripId, out var ticketList) ? ticketList : []),
+                    ticketsByTrip.TryGetValue(trip.TripId, out var ticketList) ? ticketList : [],
+                    weatherByTrip.TryGetValue(trip.TripId, out var weatherList) ? weatherList : []),
                 legacyNoteText,
                 countries.Where(c => c.State != AtlasCountryState.Planned).Select(c => c.Code).ToList()).Context;
 

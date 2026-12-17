@@ -786,6 +786,43 @@ namespace Wegmarkerl.DataAccess.Persistence.Migrations
                     b.ToTable("trip_days", (string)null);
                 });
 
+            modelBuilder.Entity("Wegmarkerl.Entities.TripDayWeather", b =>
+                {
+                    b.Property<Guid>("TripDayId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CapturedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Condition")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<string>("LocationLabel")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<int?>("PrecipitationProbability")
+                        .HasColumnType("integer");
+
+                    b.Property<double>("TempMaxC")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("TempMinC")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("WindSpeedKmh")
+                        .HasColumnType("double precision");
+
+                    b.HasKey("TripDayId");
+
+                    b.ToTable("trip_day_weather", (string)null);
+                });
+
             modelBuilder.Entity("Wegmarkerl.Entities.TripEmailInvitation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1274,6 +1311,17 @@ namespace Wegmarkerl.DataAccess.Persistence.Migrations
                     b.Navigation("Trip");
                 });
 
+            modelBuilder.Entity("Wegmarkerl.Entities.TripDayWeather", b =>
+                {
+                    b.HasOne("Wegmarkerl.Entities.TripDay", "TripDay")
+                        .WithOne("Weather")
+                        .HasForeignKey("Wegmarkerl.Entities.TripDayWeather", "TripDayId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("TripDay");
+                });
+
             modelBuilder.Entity("Wegmarkerl.Entities.TripEmailInvitation", b =>
                 {
                     b.HasOne("Wegmarkerl.Entities.Trip", "Trip")
@@ -1376,6 +1424,8 @@ namespace Wegmarkerl.DataAccess.Persistence.Migrations
                     b.Navigation("Legs");
 
                     b.Navigation("Stops");
+
+                    b.Navigation("Weather");
                 });
 
             modelBuilder.Entity("Wegmarkerl.Entities.User", b =>
