@@ -577,7 +577,7 @@ export function drawJournalMapPlate(
   const placedLabels: PlacedLabel[] = [];
 
   if (projectedStops.length > 0) {
-    ctx.font = '600 10.5px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
+    ctx.font = '600 10.5px "Plus Jakarta Sans Variable", system-ui, -apple-system, sans-serif';
     ctx.textBaseline = 'middle';
 
     for (const { stop, pt } of projectedStops) {
@@ -629,7 +629,7 @@ export function drawJournalMapPlate(
     }
   } else if (countryNames && countryNames.size > 0) {
     // Fallback country labels when a trip has countries without geocoded stops.
-    ctx.font = '600 11px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
+    ctx.font = '600 11px "Plus Jakarta Sans Variable", system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (const country of tripCountries) {
@@ -892,7 +892,7 @@ export function drawUnderFoilPageSheet(
 
   const cleanedSubtitle = subtitle.trim();
   if (cleanedSubtitle) {
-    ctx.font = '600 11px "Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
+    ctx.font = '600 11px "Plus Jakarta Sans Variable", system-ui, -apple-system, sans-serif';
     drawDebossedText(cleanedSubtitle.toUpperCase(), cx, ruleY + 20);
   }
 }
