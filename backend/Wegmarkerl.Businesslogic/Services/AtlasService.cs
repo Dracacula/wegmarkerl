@@ -407,7 +407,7 @@ public sealed class AtlasService(
                 d.TripId,
                 l.TripDayId,
                 Leg = new JournalLegSource(
-                    l.Id, l.Mode, l.Carrier, l.LineOrFlightNumber, l.BookingRef, l.DepartureTime, l.FromStopId, l.ToStopId)
+                    l.Id, l.Mode, l.Carrier, l.LineOrFlightNumber, l.DepartureTime, l.FromStopId, l.ToStopId)
             }
         ).ToListAsync(cancellationToken);
 
@@ -442,7 +442,7 @@ public sealed class AtlasService(
             .AsNoTracking()
             .Where(a => qualifyingTripIds.Contains(a.TripId)
                 && (a.Kind == AttachmentKind.TicketPdf || a.Kind == AttachmentKind.TicketImage))
-            .Select(a => new { a.TripId, Ref = new JournalAttachmentRef(a.Id, a.OwnerType, a.OwnerId, a.CreatedAt, a.BookingCode) })
+            .Select(a => new { a.TripId, Ref = new JournalAttachmentRef(a.Id, a.OwnerType, a.OwnerId, a.CreatedAt) })
             .ToListAsync(cancellationToken);
 
         var ticketsByTrip = ticketRows

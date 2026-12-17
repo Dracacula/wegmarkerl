@@ -534,20 +534,20 @@ public sealed class JournalService(
             {
                 l.TripDayId,
                 Source = new JournalLegSource(
-                    l.Id, l.Mode, l.Carrier, l.LineOrFlightNumber, l.BookingRef, l.DepartureTime, l.FromStopId, l.ToStopId)
+                    l.Id, l.Mode, l.Carrier, l.LineOrFlightNumber, l.DepartureTime, l.FromStopId, l.ToStopId)
             })
             .ToListAsync(cancellationToken);
 
         var rawImages = await db.Attachments
             .AsNoTracking()
             .Where(a => a.TripId == tripId && a.Kind == AttachmentKind.Image)
-            .Select(a => new JournalAttachmentRef(a.Id, a.OwnerType, a.OwnerId, a.CreatedAt, a.BookingCode))
+            .Select(a => new JournalAttachmentRef(a.Id, a.OwnerType, a.OwnerId, a.CreatedAt))
             .ToListAsync(cancellationToken);
 
         var rawTickets = await db.Attachments
             .AsNoTracking()
             .Where(a => a.TripId == tripId && (a.Kind == AttachmentKind.TicketPdf || a.Kind == AttachmentKind.TicketImage))
-            .Select(a => new JournalAttachmentRef(a.Id, a.OwnerType, a.OwnerId, a.CreatedAt, a.BookingCode))
+            .Select(a => new JournalAttachmentRef(a.Id, a.OwnerType, a.OwnerId, a.CreatedAt))
             .ToListAsync(cancellationToken);
 
         string? legacyNoteText = null;

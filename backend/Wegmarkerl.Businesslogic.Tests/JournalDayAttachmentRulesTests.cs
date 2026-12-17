@@ -36,9 +36,9 @@ public sealed class JournalDayAttachmentRulesTests
     [Fact]
     public void TicketsByDay_PrefersTheLegTicketAndCarriesItsDetails()
     {
-        var legTicket = new JournalAttachmentRef(Guid.NewGuid(), AttachmentOwnerType.Leg, _leg, T0.AddHours(2), "LEG-CODE");
-        var dayTicket = new JournalAttachmentRef(Guid.NewGuid(), AttachmentOwnerType.Day, _day1, T0, "DAY-CODE");
-        var leg = new JournalLegSource(_leg, TravelMode.Train, "OeBB", "RJ 563", null, new TimeOnly(9, 5), _stop, _stop2);
+        var legTicket = new JournalAttachmentRef(Guid.NewGuid(), AttachmentOwnerType.Leg, _leg, T0.AddHours(2));
+        var dayTicket = new JournalAttachmentRef(Guid.NewGuid(), AttachmentOwnerType.Day, _day1, T0);
+        var leg = new JournalLegSource(_leg, TravelMode.Train, "OeBB", "RJ 563", new TimeOnly(9, 5), _stop, _stop2);
 
         var tickets = JournalDayAttachmentRules.TicketsByDay(
             [dayTicket, legTicket],
@@ -49,15 +49,15 @@ public sealed class JournalDayAttachmentRulesTests
             new Dictionary<Guid, string> { [_stop] = "Wien", [_stop2] = "Salzburg" });
 
         var ticket = Assert.Single(tickets).Value;
-        Assert.Equal(new JournalAutoFillTicketFact("train", "Wien", "Salzburg", "OeBB", "RJ 563", "LEG-CODE", new TimeOnly(9, 5)), ticket);
+        Assert.Equal(new JournalAutoFillTicketFact("train", "Wien", "Salzburg", "OeBB", "RJ 563", new TimeOnly(9, 5)), ticket);
     }
 
     [Fact]
-    public void TicketsByDay_DayLevelTicketKeepsOnlyItsBookingCode_AndWalkingLegsHaveNoMode()
+    public void TicketsByDay_DayLevelTicketIsAnEmptyFact_AndWalkingLegsHaveNoMode()
     {
-        var dayTicket = new JournalAttachmentRef(Guid.NewGuid(), AttachmentOwnerType.Day, _day2, T0, "DAY-CODE");
+        var dayTicket = new JournalAttachmentRef(Guid.NewGuid(), AttachmentOwnerType.Day, _day2, T0);
         var walkTicket = new JournalAttachmentRef(Guid.NewGuid(), AttachmentOwnerType.Leg, _leg, T0);
-        var walk = new JournalLegSource(_leg, TravelMode.Walk, null, null, "REF", null, _stop, _stop2);
+        var walk = new JournalLegSource(_leg, TravelMode.Walk, null, null, null, _stop, _stop2);
 
         var tickets = JournalDayAttachmentRules.TicketsByDay(
             [dayTicket, walkTicket],
@@ -67,8 +67,46 @@ public sealed class JournalDayAttachmentRulesTests
             new Dictionary<Guid, JournalLegSource> { [_leg] = walk },
             new Dictionary<Guid, string>());
 
-        Assert.Equal(new JournalAutoFillTicketFact(BookingRef: "DAY-CODE"), tickets[_day2]);
+        Assert.Equal(new JournalAutoFillTicketFact(), tickets[_day2]);
         Assert.Null(tickets[_day1].Mode);
-        Assert.Equal("REF", tickets[_day1].BookingRef);
+    }
+
+    [Fact]
+    public void AutoTicket_NeverCarriesABookingRef_FromALegOrAStandaloneAttachment()
+    {
+        var legTicket = new JournalAttachmentRef(Guid.NewGuid(), AttachmentOwnerType.Leg, _leg, T0);
+        var dayTicket = new JournalAttachmentRef(Guid.NewGuid(), AttachmentOwnerType.Day, _day2, T0);
+        var leg = new JournalLegSource(_leg, TravelMode.Train, "OeBB", "RJ 563", new TimeOnly(9, 5), _stop, _stop2);
+        var tickets = JournalDayAttachmentRules.TicketsByDay(
+            [legTicket, dayTicket],
+            Days,
+            StopDay,
+            LegDay,
+            new Dictionary<Guid, JournalLegSource> { [_leg] = leg },
+            new Dictionary<Guid, string> { [_stop] = "Wien", [_stop2] = "Salzburg" });
+
+        var date = new DateOnly(2026, 6, 1);
+        JournalAutoFillDayFact Fact(Guid id, int order) =>
+            new(id, TripDayKind.Day, date.AddDays(order), order, order, false, [], tickets[id], false);
+        var ctx = new JournalAutoFillContext(
+            Guid.NewGuid(), date, date.AddDays(2), date.AddDays(10), [Fact(_day1, 1), Fact(_day2, 2)], []);
+
+        var doc = JournalAutoFillRules.EnsureAutoFilled(null, ctx).Document;
+
+        var ticketElements = doc.Pages.SelectMany(p => p.Elements).Where(e => e.Type == "ticket").ToList();
+        Assert.Equal(2, ticketElements.Count);
+        Assert.All(ticketElements, e => Assert.Null(e.BookingRef));
+        Assert.Contains("RJ 563", JournalDocumentJson.Serialize(doc));
+    }
+
+    [Theory]
+    [InlineData(typeof(JournalAutoFillTicketFact))]
+    [InlineData(typeof(JournalLegSource))]
+    [InlineData(typeof(JournalAttachmentRef))]
+    public void AutoFillInputs_CarryNoBookingData(Type inputType)
+    {
+        Assert.DoesNotContain(
+            inputType.GetProperties(),
+            p => p.Name.Contains("Booking", StringComparison.OrdinalIgnoreCase));
     }
 }

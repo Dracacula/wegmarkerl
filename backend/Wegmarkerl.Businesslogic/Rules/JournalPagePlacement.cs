@@ -167,7 +167,6 @@ internal static class JournalPagePlacement
         DestinationLabel = Clip(ticket.ToLabel, MaxTicketLabelLength),
         Carrier = Clip(ticket.Carrier, MaxTicketLabelLength),
         LineNumber = Clip(ticket.LineNumber, MaxTicketLineLength),
-        BookingRef = Clip(ticket.BookingRef, MaxTicketLineLength),
         TimeLabel = Clip(ticket.DepartureTime?.ToString("HH:mm"), MaxTicketTimeLength),
         DateLabel = date?.ToString("yyyy-MM-dd")
     };

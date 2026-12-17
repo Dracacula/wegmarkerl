@@ -2,14 +2,16 @@ using Wegmarkerl.Entities.Enums;
 
 namespace Wegmarkerl.Businesslogic.Rules;
 
-/// <summary>Ticket details of a day, from its persisted ticket attachment or leg. Every field is optional.</summary>
+/// <summary>
+/// Ticket details of a day taken from its persisted leg. Every field is optional. There is deliberately no booking
+/// reference: booking data is share-redacted elsewhere and must not reach the chapter document through auto-fill.
+/// </summary>
 public sealed record JournalAutoFillTicketFact(
     string? Mode = null,
     string? FromLabel = null,
     string? ToLabel = null,
     string? Carrier = null,
     string? LineNumber = null,
-    string? BookingRef = null,
     TimeOnly? DepartureTime = null);
 
 /// <param name="SortOrder">Position of the day in the itinerary.</param>

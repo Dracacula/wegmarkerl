@@ -9,7 +9,7 @@ internal static class JournalItineraryReconcile
     private const double TitleNoteH = 8;
 
     /// <summary>
-    /// A page whose day is gone becomes a custom page when the user arranged it or added content to it, with its
+    /// A page whose day is gone becomes a custom page when it is arranged by the user (even empty) or holds user content, with its
     /// old day and date kept as a note. Any other page is dropped.
     /// </summary>
     public static void RetireVanishedDays(JournalDocument doc, JournalAutoFillContext ctx)
@@ -24,8 +24,7 @@ internal static class JournalItineraryReconcile
             }
 
             doc.GeneratedDayKeys.Remove(page.DayId);
-            var arrangedByUser = page.ArrangedBy == JournalArrangedBy.User && page.Elements.Count > 0;
-            if (!arrangedByUser && !JournalPagePlacement.HasUserContent(page))
+            if (page.ArrangedBy != JournalArrangedBy.User && !JournalPagePlacement.HasUserContent(page))
             {
                 doc.Pages.Remove(page);
                 continue;

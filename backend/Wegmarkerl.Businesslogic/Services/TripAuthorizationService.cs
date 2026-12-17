@@ -196,7 +196,7 @@ public sealed class TripAuthorizationService(
         }
 
         var dayIds = orderedDays.Select(d => d.Id).ToHashSet();
-        JournalAttachmentRef AsRef(Attachment a) => new(a.Id, a.OwnerType, a.OwnerId, a.CreatedAt, a.BookingCode);
+        JournalAttachmentRef AsRef(Attachment a) => new(a.Id, a.OwnerType, a.OwnerId, a.CreatedAt);
         var photoIdsByDay = JournalDayAttachmentRules.PhotoIdsByDay(
             trip.Attachments.Where(a => a.Kind == AttachmentKind.Image).Select(AsRef),
             dayIds, stopDayById, legDayById);
@@ -208,7 +208,7 @@ public sealed class TripAuthorizationService(
             orderedDays.SelectMany(d => d.Legs).ToDictionary(
                 l => l.Id,
                 l => new JournalLegSource(
-                    l.Id, l.Mode, l.Carrier, l.LineOrFlightNumber, l.BookingRef, l.DepartureTime, l.FromStopId, l.ToStopId)),
+                    l.Id, l.Mode, l.Carrier, l.LineOrFlightNumber, l.DepartureTime, l.FromStopId, l.ToStopId)),
             orderedDays.SelectMany(d => d.Stops).ToDictionary(s => s.Id, s => s.Title));
 
         var dayFacts = new List<JournalAutoFillDayFact>(orderedDays.Count);

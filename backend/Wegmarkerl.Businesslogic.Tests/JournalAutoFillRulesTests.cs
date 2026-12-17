@@ -352,6 +352,38 @@ public sealed class JournalAutoFillRulesTests
     }
 
     [Fact]
+    public void DayRemoved_KeepsAnEmptyUserArrangedPage_AsCustom()
+    {
+        var kept = Day(1, Today.AddDays(-2));
+        var removed = Day(2, Today.AddDays(-1));
+        var doc = Fill(Manual(), Ctx([kept, removed]));
+        var page = DayPage(doc, removed);
+        Assert.Empty(page.Elements);
+        Assert.Equal(JournalArrangedBy.User, page.ArrangedBy);
+
+        var updated = Fill(doc, Ctx([kept]));
+
+        var custom = Assert.Single(updated.Pages, p => p.Id == page.Id);
+        Assert.Equal(JournalPageKinds.Custom, custom.Kind);
+        Assert.Null(custom.DayId);
+        Assert.Contains(custom.Elements, e => e.Type == "note" && e.Text!.StartsWith("Day 2"));
+    }
+
+    [Fact]
+    public void DayRemoved_DropsAnEmptyAutoPage()
+    {
+        var kept = Day(1, Today.AddDays(-2));
+        var removed = Day(2, Today.AddDays(-1));
+        var doc = Fill(null, Ctx([kept, removed]));
+        var page = DayPage(doc, removed);
+        page.Elements.Clear();
+
+        var updated = Fill(doc, Ctx([kept]));
+
+        Assert.DoesNotContain(updated.Pages, p => p.Id == page.Id);
+    }
+
+    [Fact]
     public void DaysReordered_PagesFollow_UnlessManuallyPositioned()
     {
         var a = Day(1, Today.AddDays(-5));
@@ -669,7 +701,6 @@ public sealed class JournalAutoFillRulesTests
             ToLabel: "Salzburg Hbf",
             Carrier: "OeBB",
             LineNumber: "RJ 563",
-            BookingRef: "ABC123",
             DepartureTime: new TimeOnly(9, 5)));
 
         var page = DayPage(Fill(null, Ctx([day])), day);
@@ -682,7 +713,7 @@ public sealed class JournalAutoFillRulesTests
         Assert.Equal("Salzburg Hbf", ticket.DestinationLabel);
         Assert.Equal("OeBB", ticket.Carrier);
         Assert.Equal("RJ 563", ticket.LineNumber);
-        Assert.Equal("ABC123", ticket.BookingRef);
+        Assert.Null(ticket.BookingRef);
         Assert.Equal("09:05", ticket.TimeLabel);
         Assert.Equal("2026-06-14", ticket.DateLabel);
         Assert.Equal("n1", Assert.Single(page.Elements, e => e.Type == "note").SlotId);
@@ -705,7 +736,7 @@ public sealed class JournalAutoFillRulesTests
     {
         var long80 = new string('x', 80);
         var day = Day(1, Today.AddDays(-1), ticketData: new JournalAutoFillTicketFact(
-            Mode: "flight", FromLabel: long80, ToLabel: long80, Carrier: long80, LineNumber: long80, BookingRef: long80));
+            Mode: "flight", FromLabel: long80, ToLabel: long80, Carrier: long80, LineNumber: long80));
 
         var page = DayPage(Fill(null, Ctx([day])), day);
 
@@ -713,7 +744,6 @@ public sealed class JournalAutoFillRulesTests
         Assert.Equal(60, ticket.OriginLabel!.Length);
         Assert.Equal(60, ticket.Carrier!.Length);
         Assert.Equal(32, ticket.LineNumber!.Length);
-        Assert.Equal(32, ticket.BookingRef!.Length);
     }
 
     [Fact]

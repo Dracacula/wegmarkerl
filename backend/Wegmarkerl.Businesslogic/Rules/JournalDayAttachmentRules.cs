@@ -6,15 +6,13 @@ public sealed record JournalAttachmentRef(
     Guid Id,
     AttachmentOwnerType OwnerType,
     Guid OwnerId,
-    DateTimeOffset CreatedAt,
-    string? BookingCode = null);
+    DateTimeOffset CreatedAt);
 
 public sealed record JournalLegSource(
     Guid Id,
     TravelMode Mode,
     string? Carrier,
     string? LineOrFlightNumber,
-    string? BookingRef,
     TimeOnly? DepartureTime,
     Guid FromStopId,
     Guid ToStopId);
@@ -31,7 +29,7 @@ public static class JournalDayAttachmentRules
         GroupByDay(images, dayIds, stopDayById, legDayById)
             .ToDictionary(g => g.Key, g => (IReadOnlyList<Guid>)g.Value.Select(a => a.Id).ToList());
 
-    /// <summary>One ticket fact per day that has a ticket attachment. A ticket on a leg carries the leg's details; the others only a booking code.</summary>
+    /// <summary>One ticket fact per day that has a ticket attachment. A ticket on a leg carries the leg's details (never a booking reference); any other ticket is an empty fact.</summary>
     public static IReadOnlyDictionary<Guid, JournalAutoFillTicketFact> TicketsByDay(
         IEnumerable<JournalAttachmentRef> tickets,
         IReadOnlySet<Guid> dayIds,
@@ -45,8 +43,8 @@ public static class JournalDayAttachmentRules
         {
             var onLeg = attachments.FirstOrDefault(a => a.OwnerType == AttachmentOwnerType.Leg && legsById.ContainsKey(a.OwnerId));
             result[dayId] = onLeg is not null
-                ? FromLeg(legsById[onLeg.OwnerId], onLeg.BookingCode, stopTitleById)
-                : new JournalAutoFillTicketFact(BookingRef: attachments.Select(a => a.BookingCode).FirstOrDefault(c => !string.IsNullOrWhiteSpace(c)));
+                ? FromLeg(legsById[onLeg.OwnerId], stopTitleById)
+                : new JournalAutoFillTicketFact();
         }
 
         return result;
@@ -54,7 +52,6 @@ public static class JournalDayAttachmentRules
 
     private static JournalAutoFillTicketFact FromLeg(
         JournalLegSource leg,
-        string? attachmentBookingCode,
         IReadOnlyDictionary<Guid, string> stopTitleById) =>
         new(
             Mode: leg.Mode switch
@@ -69,7 +66,6 @@ public static class JournalDayAttachmentRules
             ToLabel: stopTitleById.GetValueOrDefault(leg.ToStopId),
             Carrier: leg.Carrier,
             LineNumber: leg.LineOrFlightNumber,
-            BookingRef: string.IsNullOrWhiteSpace(leg.BookingRef) ? attachmentBookingCode : leg.BookingRef,
             DepartureTime: leg.DepartureTime);
 
     private static Dictionary<Guid, List<JournalAttachmentRef>> GroupByDay(

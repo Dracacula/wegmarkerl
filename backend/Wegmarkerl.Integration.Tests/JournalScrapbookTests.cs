@@ -251,6 +251,69 @@ public sealed class JournalScrapbookTests
     }
 
     [Fact]
+    public async Task AutoFilledTickets_NeverCarryBookingRefs_FromLegsOrTicketAttachments()
+    {
+        using var baseFactory = new WegmarkerlWebApplicationFactory();
+        var (app, _) = CreateApp(baseFactory, new DateTimeOffset(2026, 7, 1, 10, 0, 0, TimeSpan.Zero));
+        using var _app = app;
+        var client = CreateCookieClient(app);
+        await RegisterAndAttachCsrfAsync(client, "tickets@scrapbook.test", "Traveller", TestSetup.Token);
+
+        var trip = await CreateTripAsync(client, "Rail Week", new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 3));
+        var from = (await CreateStopAsync(client, trip.Id, trip.Days[0].Id, "Wien", 48.2082, 16.3738)).Stop;
+        var to = (await CreateStopAsync(client, trip.Id, trip.Days[0].Id, "Salzburg", 47.8095, 13.055)).Stop;
+
+        var legId = Guid.NewGuid();
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<WegmarkerlDbContext>();
+            db.TravelLegs.Add(new Wegmarkerl.Entities.TravelLeg
+            {
+                Id = legId,
+                TripDayId = trip.Days[0].Id,
+                FromStopId = from.Id,
+                ToStopId = to.Id,
+                Mode = TravelMode.Train,
+                Carrier = "OeBB",
+                LineOrFlightNumber = "RJ 563",
+                BookingRef = "SECRET-LEG-REF"
+            });
+            db.Attachments.Add(new Wegmarkerl.Entities.Attachment
+            {
+                Id = Guid.NewGuid(),
+                TripId = trip.Id,
+                OwnerType = AttachmentOwnerType.Leg,
+                OwnerId = legId,
+                Kind = AttachmentKind.TicketPdf,
+                Label = "Rail ticket",
+                BookingCode = "SECRET-LEG-ATTACHMENT-CODE",
+                CreatedAt = DateTimeOffset.UtcNow
+            });
+            db.Attachments.Add(new Wegmarkerl.Entities.Attachment
+            {
+                Id = Guid.NewGuid(),
+                TripId = trip.Id,
+                OwnerType = AttachmentOwnerType.Day,
+                OwnerId = trip.Days[2].Id,
+                Kind = AttachmentKind.TicketPdf,
+                Label = "Return ticket",
+                BookingCode = "SECRET-DAY-ATTACHMENT-CODE",
+                CreatedAt = DateTimeOffset.UtcNow
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var journal = (await (await client.GetAsync("/api/atlas/journal")).Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions))!;
+        var chapter = Assert.Single(journal.Trips).ActiveChapter!;
+
+        Assert.DoesNotContain("SECRET", chapter.DocumentJson);
+        var doc = JournalDocumentJson.TryDeserialize(chapter.DocumentJson)!;
+        var tickets = doc.Pages.SelectMany(p => p.Elements).Where(e => e.Type == "ticket").ToList();
+        Assert.Equal(2, tickets.Count);
+        Assert.Contains(tickets, t => t.LineNumber == "RJ 563" && t.OriginLabel == "Wien" && t.DestinationLabel == "Salzburg");
+    }
+
+    [Fact]
     public async Task ChapterSave_AcceptsNewStampsOnlyForUnlockedCountries_AndKeepsStoredStampsAndSchemaV2()
     {
         using var baseFactory = new WegmarkerlWebApplicationFactory();
