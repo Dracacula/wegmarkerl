@@ -1,0 +1,360 @@
+using Wegmarkerl.Businesslogic.Rules;
+using Wegmarkerl.Entities.Enums;
+using Xunit;
+
+namespace Wegmarkerl.Businesslogic.Tests;
+
+public sealed class JournalShareDocumentTests
+{
+    private static readonly DateOnly Today = new(2026, 7, 2);
+
+    private static JournalAutoFillDayFact Day(
+        Guid id,
+        int sortOrder,
+        DateOnly? date,
+        TripDayKind kind = TripDayKind.Day,
+        int? dayNumber = null) =>
+        new(id, kind, date, dayNumber ?? (kind == TripDayKind.Day ? sortOrder : null), sortOrder, false, [], null, false);
+
+    private static JournalPageDoc Opener() => new() { Id = "opener", Kind = JournalPageKinds.Opener };
+
+    private static JournalPageDoc DayPage(Guid dayId, params JournalElementDoc[] elements) =>
+        new() { Id = $"p-{dayId}", Kind = JournalPageKinds.Day, DayId = dayId.ToString(), Elements = [.. elements] };
+
+    private static JournalPageDoc Custom(string id, params JournalElementDoc[] elements) =>
+        new() { Id = id, Kind = JournalPageKinds.Custom, Elements = [.. elements] };
+
+    private static JournalElementDoc Photo(Guid attachmentId) =>
+        new() { Id = $"ph-{attachmentId}", Type = "photo", AttachmentId = attachmentId.ToString() };
+
+    private static JournalElementDoc Strip(params Guid[] attachmentIds) =>
+        new() { Id = $"st-{Guid.NewGuid()}", Type = "photo-strip", AttachmentIds = attachmentIds.Select(i => i.ToString()).ToList() };
+
+    private static JournalElementDoc DayGallery(Guid dayId) =>
+        new() { Id = $"g-{dayId}", Type = "gallery", Scope = "day", DayId = dayId.ToString() };
+
+    private static JournalElementDoc AllGallery() => new() { Id = "g-all", Type = "gallery", Scope = "all" };
+
+    private static JournalDocument Doc(params JournalPageDoc[] pages) => new() { Pages = [.. pages] };
+
+    [Fact]
+    public void Build_RemovesUpcomingDayPagesAndFollowingCustomPages()
+    {
+        var past = Guid.NewGuid();
+        var today = Guid.NewGuid();
+        var future1 = Guid.NewGuid();
+        var future2 = Guid.NewGuid();
+        var days = new[]
+        {
+            Day(past, 1, new DateOnly(2026, 7, 1)),
+            Day(today, 2, Today),
+            Day(future1, 3, new DateOnly(2026, 7, 3)),
+            Day(future2, 4, new DateOnly(2026, 7, 4))
+        };
+        var doc = Doc(
+            Opener(),
+            Custom("c-before-days"),
+            DayPage(past),
+            Custom("c-after-past"),
+            DayPage(today),
+            DayPage(future1),
+            Custom("c-after-future1"),
+            Custom("c-after-future1-too"),
+            DayPage(future2),
+            Custom("c-after-future2"));
+
+        var view = JournalShareDocument.Build(doc, days, [], Today);
+
+        Assert.Equal(
+            ["opener", "c-before-days", $"p-{past}", "c-after-past", $"p-{today}"],
+            view.Document.Pages.Select(p => p.Id).ToArray());
+        Assert.Null(view.BeginsOn);
+    }
+
+    [Fact]
+    public void Build_AfterAHiddenStretch_ADayPageOfAPastDayIsKeptAgain()
+    {
+        var past = Guid.NewGuid();
+        var future = Guid.NewGuid();
+        var pastLater = Guid.NewGuid();
+        var days = new[]
+        {
+            Day(past, 1, new DateOnly(2026, 7, 1)),
+            Day(future, 2, new DateOnly(2026, 7, 9)),
+            Day(pastLater, 3, new DateOnly(2026, 7, 2))
+        };
+        var doc = Doc(Opener(), DayPage(past), DayPage(future), Custom("hidden"), DayPage(pastLater), Custom("shown"));
+
+        var view = JournalShareDocument.Build(doc, days, [], Today);
+
+        Assert.Equal(
+            ["opener", $"p-{past}", $"p-{pastLater}", "shown"],
+            view.Document.Pages.Select(p => p.Id).ToArray());
+    }
+
+    [Fact]
+    public void Build_UndatedDays_NeverShared()
+    {
+        var undated = Guid.NewGuid();
+        var undatedPhoto = Guid.NewGuid();
+        var tripPhoto = Guid.NewGuid();
+        var days = new[] { Day(undated, 1, null) };
+        var doc = Doc(Opener(), DayPage(undated, Photo(undatedPhoto), DayGallery(undated)), Custom("after"), Custom("opener-note", AllGallery()));
+
+        var view = JournalShareDocument.Build(
+            doc,
+            days,
+            [(undatedPhoto, undated), (tripPhoto, null)],
+            Today);
+
+        Assert.Equal(["opener"], view.Document.Pages.Select(p => p.Id).ToArray());
+        Assert.Empty(view.AllowedImageIds);
+        Assert.Null(view.BeginsOn);
+        Assert.DoesNotContain(undated.ToString(), JournalDocumentJson.Serialize(view.Document), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Build_AllowedIds_IncludePhotoStripAndGalleryOfPastDaysOnly()
+    {
+        var outbound = Guid.NewGuid();
+        var day1 = Guid.NewGuid();
+        var day2 = Guid.NewGuid();
+        var day3 = Guid.NewGuid();
+        var ret = Guid.NewGuid();
+        var days = new[]
+        {
+            Day(outbound, 0, new DateOnly(2026, 7, 1), TripDayKind.Outbound),
+            Day(day1, 1, new DateOnly(2026, 7, 1), dayNumber: 1),
+            Day(day2, 2, Today, dayNumber: 2),
+            Day(day3, 3, new DateOnly(2026, 7, 3), dayNumber: 3),
+            Day(ret, 4, new DateOnly(2026, 7, 3), TripDayKind.Return)
+        };
+
+        var stripImage = Guid.NewGuid();
+        var pinnedTripImage = Guid.NewGuid();
+        var day1GalleryImage = Guid.NewGuid();
+        var outboundImage = Guid.NewGuid();
+        var day2Image = Guid.NewGuid();
+        var allGalleryTripImage = Guid.NewGuid();
+        var futureImage = Guid.NewGuid();
+        var futureStripImage = Guid.NewGuid();
+        var returnImage = Guid.NewGuid();
+        var unreferencedDay1Image = Guid.NewGuid();
+        var notATripImage = Guid.NewGuid();
+
+        var doc = Doc(
+            Opener(),
+            DayPage(day1, Strip(stripImage), DayGallery(day1), Photo(pinnedTripImage)),
+            DayPage(day2, Photo(notATripImage)),
+            DayPage(day3, Strip(futureStripImage), DayGallery(day3)),
+            Custom("after-future", AllGallery()));
+
+        var view = JournalShareDocument.Build(
+            doc,
+            days,
+            [
+                (stripImage, day1),
+                (pinnedTripImage, null),
+                (day1GalleryImage, day1),
+                (outboundImage, outbound),
+                (day2Image, day2),
+                (allGalleryTripImage, null),
+                (futureImage, day3),
+                (futureStripImage, day3),
+                (returnImage, ret),
+                (unreferencedDay1Image, day1)
+            ],
+            Today);
+
+        Assert.Contains(stripImage, view.AllowedImageIds);
+        Assert.Contains(pinnedTripImage, view.AllowedImageIds);
+        Assert.Contains(day1GalleryImage, view.AllowedImageIds);
+        Assert.Contains(outboundImage, view.AllowedImageIds);
+        Assert.Contains(unreferencedDay1Image, view.AllowedImageIds);
+
+        Assert.DoesNotContain(day2Image, view.AllowedImageIds);
+        Assert.DoesNotContain(futureImage, view.AllowedImageIds);
+        Assert.DoesNotContain(futureStripImage, view.AllowedImageIds);
+        Assert.DoesNotContain(returnImage, view.AllowedImageIds);
+        Assert.DoesNotContain(allGalleryTripImage, view.AllowedImageIds);
+        Assert.DoesNotContain(notATripImage, view.AllowedImageIds);
+    }
+
+    [Fact]
+    public void Build_AllGalleryOnAShownPage_AllowsTripLevelAndPastImagesButNeverUpcomingOnes()
+    {
+        var day1 = Guid.NewGuid();
+        var day2 = Guid.NewGuid();
+        var pastImage = Guid.NewGuid();
+        var tripImage = Guid.NewGuid();
+        var futureImage = Guid.NewGuid();
+        var days = new[] { Day(day1, 1, new DateOnly(2026, 7, 1)), Day(day2, 2, new DateOnly(2026, 7, 5)) };
+        var doc = Doc(Opener(), Custom("album", AllGallery()));
+
+        var view = JournalShareDocument.Build(doc, days, [(pastImage, day1), (tripImage, null), (futureImage, day2)], Today);
+
+        Assert.Contains(pastImage, view.AllowedImageIds);
+        Assert.Contains(tripImage, view.AllowedImageIds);
+        Assert.DoesNotContain(futureImage, view.AllowedImageIds);
+    }
+
+    [Fact]
+    public void Build_DayGalleryMatchedByDayNumber_FoldsReturnDayIntoLastDay()
+    {
+        var day1 = Guid.NewGuid();
+        var day2 = Guid.NewGuid();
+        var ret = Guid.NewGuid();
+        var returnImage = Guid.NewGuid();
+        var days = new[]
+        {
+            Day(day1, 1, new DateOnly(2026, 6, 20), dayNumber: 1),
+            Day(day2, 2, new DateOnly(2026, 6, 21), dayNumber: 2),
+            Day(ret, 3, new DateOnly(2026, 6, 21), TripDayKind.Return)
+        };
+        var byNumber = new JournalElementDoc { Id = "g", Type = "gallery", Scope = "day", DayNumber = 2 };
+
+        var view = JournalShareDocument.Build(Doc(Opener(), DayPage(day2, byNumber)), days, [(returnImage, ret)], Today);
+
+        Assert.Contains(returnImage, view.AllowedImageIds);
+    }
+
+    [Fact]
+    public void Build_BeforeStart_OpenerOnlyWithBeginsOn()
+    {
+        var day1 = Guid.NewGuid();
+        var day2 = Guid.NewGuid();
+        var image = Guid.NewGuid();
+        var days = new[] { Day(day1, 1, new DateOnly(2026, 9, 1)), Day(day2, 2, new DateOnly(2026, 9, 2)) };
+        var doc = Doc(Opener(), DayPage(day1, Strip(image)), DayPage(day2), Custom("note"));
+
+        var view = JournalShareDocument.Build(doc, days, [(image, day1)], Today);
+
+        Assert.Equal(["opener"], view.Document.Pages.Select(p => p.Id).ToArray());
+        Assert.Equal(new DateOnly(2026, 9, 1), view.BeginsOn);
+        Assert.Empty(view.AllowedImageIds);
+    }
+
+    [Fact]
+    public void Build_DoesNotMutateTheInputDocument()
+    {
+        var future = Guid.NewGuid();
+        var doc = Doc(Opener(), DayPage(future));
+
+        _ = JournalShareDocument.Build(doc, [Day(future, 1, new DateOnly(2026, 9, 1))], [], Today);
+
+        Assert.Equal(2, doc.Pages.Count);
+    }
+
+    [Fact]
+    public void Build_PrunesDayKeysOfHiddenDays()
+    {
+        var past = Guid.NewGuid();
+        var future = Guid.NewGuid();
+        var doc = Doc(Opener(), DayPage(past), DayPage(future));
+        doc.GeneratedDayKeys = [JournalAutoFillRules.IntroKey, past.ToString(), future.ToString()];
+        doc.RemovedDayKeys = [future.ToString()];
+
+        var view = JournalShareDocument.Build(
+            doc,
+            [Day(past, 1, new DateOnly(2026, 7, 1)), Day(future, 2, new DateOnly(2026, 7, 9))],
+            [],
+            Today);
+
+        Assert.Equal([JournalAutoFillRules.IntroKey, past.ToString()], view.Document.GeneratedDayKeys);
+        Assert.Empty(view.Document.RemovedDayKeys);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Build_BookingRefOfTicketElements_IsStrippedUnlessTicketsAreIncluded(bool includeTickets)
+    {
+        var past = Guid.NewGuid();
+        var autoTicket = new JournalElementDoc { Id = "t1", Type = "ticket", BookingRef = "AUTO-123", Carrier = "ÖBB" };
+        var userTicket = new JournalElementDoc { Id = "t2", Type = "ticket", BookingRef = "PNR9Z", Carrier = "Lufthansa" };
+        var doc = Doc(Opener(), DayPage(past, autoTicket), Custom("c", userTicket));
+
+        var view = JournalShareDocument.Build(
+            doc,
+            [Day(past, 1, new DateOnly(2026, 7, 1))],
+            [],
+            Today,
+            includeTickets);
+
+        var tickets = view.Document.Pages.SelectMany(p => p.Elements).Where(e => e.Type == "ticket").ToList();
+        Assert.Equal(2, tickets.Count);
+        Assert.All(tickets, t => Assert.NotNull(t.Carrier));
+        if (includeTickets)
+        {
+            Assert.Equal(["AUTO-123", "PNR9Z"], tickets.Select(t => t.BookingRef!).ToArray());
+        }
+        else
+        {
+            Assert.All(tickets, t => Assert.Null(t.BookingRef));
+            Assert.DoesNotContain("PNR9Z", JournalDocumentJson.Serialize(view.Document), StringComparison.Ordinal);
+        }
+    }
+
+    private static JournalBookDocument Book(Guid? photo, string front = "photo", string? title = "Our book", string? nameLine = "Alex") => new()
+    {
+        Cover = new JournalBookCoverDoc
+        {
+            Title = title,
+            NameLine = nameLine,
+            Linen = "forest",
+            Foil = "silver",
+            Emblem = "wave",
+            Front = front,
+            PhotoAttachmentId = photo
+        }
+    };
+
+    [Fact]
+    public void BuildCover_PhotoOfThisTrip_IsKept()
+    {
+        var photo = Guid.NewGuid();
+
+        var cover = JournalShareDocument.BuildCover(Book(photo), new HashSet<Guid> { photo });
+
+        Assert.Equal("photo", cover.Front);
+        Assert.Equal(photo, cover.PhotoAttachmentId);
+        Assert.Equal("Our book", cover.Title);
+        Assert.Equal("forest", cover.Linen);
+    }
+
+    [Fact]
+    public void BuildCover_PhotoFromAnotherTripOrHiddenDay_FallsBackToLabel()
+    {
+        var foreign = Guid.NewGuid();
+
+        var cover = JournalShareDocument.BuildCover(Book(foreign), new HashSet<Guid>());
+
+        Assert.Equal("label", cover.Front);
+        Assert.Null(cover.PhotoAttachmentId);
+    }
+
+    [Fact]
+    public void BuildCover_NonPhotoFront_NeverExposesAStoredPhotoId()
+    {
+        var photo = Guid.NewGuid();
+
+        var cover = JournalShareDocument.BuildCover(Book(photo, front: "plain"), new HashSet<Guid> { photo });
+
+        Assert.Equal("plain", cover.Front);
+        Assert.Null(cover.PhotoAttachmentId);
+    }
+
+    [Fact]
+    public void BuildCover_NoBook_UsesCatalogDefaultsWithNullTexts()
+    {
+        var cover = JournalShareDocument.BuildCover(null, new HashSet<Guid>());
+
+        Assert.Null(cover.Title);
+        Assert.Null(cover.NameLine);
+        Assert.Equal(JournalCatalog.DefaultLinen, cover.Linen);
+        Assert.Equal(JournalCatalog.DefaultFoil, cover.Foil);
+        Assert.Equal(JournalCatalog.DefaultEmblem, cover.Emblem);
+        Assert.Equal(JournalCatalog.DefaultFront, cover.Front);
+        Assert.Null(cover.PhotoAttachmentId);
+    }
+}

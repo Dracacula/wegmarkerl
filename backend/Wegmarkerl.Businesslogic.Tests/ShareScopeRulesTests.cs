@@ -141,143 +141,38 @@ public sealed class ShareScopeRulesTests
         Assert.Null(projection.CoverAttachmentId);
 
         var now = new DateTimeOffset(2026, 6, 1, 12, 0, 0, TimeSpan.Zero);
-        var today = new DateOnly(2026, 6, 1);
-        Assert.True(ShareScopeRules.CanAccessAttachment(trip, journalShare, photo1, now, today: today));
-        Assert.True(ShareScopeRules.CanAccessAttachment(trip, journalShare, photo2, now, today: today));
-        Assert.False(ShareScopeRules.CanAccessAttachment(trip, journalShare, ticket1, now, today: today));
-        Assert.False(ShareScopeRules.CanAccessAttachment(trip, journalShare, linkAttachment, now, today: today));
+        var allowed = new HashSet<Guid> { photo1.Id, photo2.Id, ticket1.Id, linkAttachment.Id };
+        Assert.True(ShareScopeRules.CanAccessAttachment(trip, journalShare, photo1, now, allowed));
+        Assert.True(ShareScopeRules.CanAccessAttachment(trip, journalShare, photo2, now, allowed));
+        Assert.False(ShareScopeRules.CanAccessAttachment(trip, journalShare, ticket1, now, allowed));
+        Assert.False(ShareScopeRules.CanAccessAttachment(trip, journalShare, linkAttachment, now, allowed));
     }
 
-    [Fact]
-    public void CanAccessAttachment_EditorPersonalJournal_EnforcesPhotoAndGalleryScopeFoldingAndActiveDateFilter()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CanAccessAttachment_JournalLink_ServesOnlyImagesOfTheAllowedSet(bool personalChapter)
     {
-        var tripId = Guid.NewGuid();
-        var outboundId = Guid.NewGuid();
-        var day1Id = Guid.NewGuid();
-        var day2Id = Guid.NewGuid();
-        var returnId = Guid.NewGuid();
-        var stop1Id = Guid.NewGuid();
-        var stop2Id = Guid.NewGuid();
-
-        var stop1 = new TripStop { Id = stop1Id, TripDayId = day1Id, SortOrder = 0, Title = "Vienna" };
-        var stop2 = new TripStop { Id = stop2Id, TripDayId = day2Id, SortOrder = 0, Title = "Prague" };
-
-        var outbound = new TripDay { Id = outboundId, TripId = tripId, Kind = TripDayKind.Outbound, Date = new DateOnly(2026, 6, 10), SortOrder = 0, Title = "Outbound" };
-        var day1 = new TripDay { Id = day1Id, TripId = tripId, Kind = TripDayKind.Day, Date = new DateOnly(2026, 6, 10), SortOrder = 1, Title = "Day 1", Stops = [stop1] };
-        var day2 = new TripDay { Id = day2Id, TripId = tripId, Kind = TripDayKind.Day, Date = new DateOnly(2026, 6, 12), SortOrder = 2, Title = "Day 2", Stops = [stop2] };
-        var returnDay = new TripDay { Id = returnId, TripId = tripId, Kind = TripDayKind.Return, Date = new DateOnly(2026, 6, 12), SortOrder = 3, Title = "Return" };
-
-        var outboundPhoto = new Attachment { Id = Guid.NewGuid(), TripId = tripId, OwnerType = AttachmentOwnerType.Day, OwnerId = outboundId, Kind = AttachmentKind.Image, Label = "Train" };
-        var day1Photo = new Attachment { Id = Guid.NewGuid(), TripId = tripId, OwnerType = AttachmentOwnerType.Stop, OwnerId = stop1Id, Kind = AttachmentKind.Image, Label = "Vienna Cafe" };
-        var day2Photo = new Attachment { Id = Guid.NewGuid(), TripId = tripId, OwnerType = AttachmentOwnerType.Stop, OwnerId = stop2Id, Kind = AttachmentKind.Image, Label = "Prague Bridge" };
-        var returnPhoto = new Attachment { Id = Guid.NewGuid(), TripId = tripId, OwnerType = AttachmentOwnerType.Day, OwnerId = returnId, Kind = AttachmentKind.Image, Label = "Flight Home" };
-        var tripPhotoReferenced = new Attachment { Id = Guid.NewGuid(), TripId = tripId, OwnerType = AttachmentOwnerType.Trip, OwnerId = tripId, Kind = AttachmentKind.Image, Label = "Pinned Cover" };
-        var tripPhotoUnreferenced = new Attachment { Id = Guid.NewGuid(), TripId = tripId, OwnerType = AttachmentOwnerType.Trip, OwnerId = tripId, Kind = AttachmentKind.Image, Label = "Unreferenced" };
-        var day1Ticket = new Attachment { Id = Guid.NewGuid(), TripId = tripId, OwnerType = AttachmentOwnerType.Stop, OwnerId = stop1Id, Kind = AttachmentKind.TicketPdf, Label = "Ticket" };
-
-        var trip = new Trip
-        {
-            Id = tripId,
-            Title = "Central Europe",
-            StartDate = new DateOnly(2026, 6, 10),
-            EndDate = new DateOnly(2026, 6, 12),
-            Days = [outbound, day1, day2, returnDay],
-            Attachments = [outboundPhoto, day1Photo, day2Photo, returnPhoto, tripPhotoReferenced, tripPhotoUnreferenced, day1Ticket]
-        };
-
+        var (trip, _, _, _, _, photo1, _, photo2) = BuildSampleTrip();
         var share = new ShareLink
         {
             Id = Guid.NewGuid(),
-            TripId = tripId,
-            Token = "editor-personal-tok",
+            TripId = trip.Id,
+            Token = "journal-tok",
             ScopeType = ShareScopeType.Journal,
             IncludeJournal = true,
-            JournalChapterId = Guid.NewGuid()
+            JournalChapterId = personalChapter ? Guid.NewGuid() : null
         };
-
-        // Chapter has a Day 1 gallery + explicit photo element for tripPhotoReferenced (no Day 2 gallery, no "all" gallery).
-        var doc = new JournalDocument
-        {
-            Version = 1,
-            GeneratedDayKeys = ["intro", day1Id.ToString()],
-            Pages =
-            [
-                new JournalPageDoc
-                {
-                    Id = "p1",
-                    DayId = day1Id.ToString(),
-                    DayNumber = 1,
-                    Elements =
-                    [
-                        new JournalElementDoc { Id = "e1", Type = "gallery", X = 10, Y = 10, W = 40, H = 30, Scope = "day", DayId = day1Id.ToString(), DayNumber = 1 },
-                        new JournalElementDoc { Id = "e2", Type = "photo", X = 55, Y = 10, W = 35, H = 30, AttachmentId = tripPhotoReferenced.Id.ToString(), Frame = "polaroid" }
-                    ]
-                }
-            ]
-        };
-        var docJson = JournalDocumentJson.Serialize(doc);
-
         var now = new DateTimeOffset(2026, 6, 11, 12, 0, 0, TimeSpan.Zero);
-        var activeToday = new DateOnly(2026, 6, 11);
+        var foreign = new Attachment { Id = photo1.Id, TripId = Guid.NewGuid(), Kind = AttachmentKind.Image };
 
-        // Missing JSON fails closed.
-        Assert.False(ShareScopeRules.CanAccessAttachment(trip, share, day1Photo, now, journalChapterDocumentJson: null, today: activeToday));
+        var allowed = new HashSet<Guid> { photo1.Id };
 
-        // Day 1 photo + Outbound photo (folded into Day 1) + explicitly referenced trip photo are allowed.
-        Assert.True(ShareScopeRules.CanAccessAttachment(trip, share, day1Photo, now, docJson, activeToday));
-        Assert.True(ShareScopeRules.CanAccessAttachment(trip, share, outboundPhoto, now, docJson, activeToday));
-        Assert.True(ShareScopeRules.CanAccessAttachment(trip, share, tripPhotoReferenced, now, docJson, activeToday));
-
-        // Unreferenced trip photo, future Day 2 photo, future Return photo, and ticket are blocked.
-        Assert.False(ShareScopeRules.CanAccessAttachment(trip, share, tripPhotoUnreferenced, now, docJson, activeToday));
-        Assert.False(ShareScopeRules.CanAccessAttachment(trip, share, day2Photo, now, docJson, activeToday));
-        Assert.False(ShareScopeRules.CanAccessAttachment(trip, share, returnPhoto, now, docJson, activeToday));
-        Assert.False(ShareScopeRules.CanAccessAttachment(trip, share, day1Ticket, now, docJson, activeToday));
-
-        // Even with an "all" gallery, future Day 2 & Return photos remain blocked while the trip is active on June 11.
-        var allGalleryDoc = JournalDocumentJson.Serialize(new JournalDocument
-        {
-            Version = 1,
-            GeneratedDayKeys = ["intro"],
-            Pages =
-            [
-                new JournalPageDoc
-                {
-                    Id = "p1",
-                    Elements =
-                    [
-                        new JournalElementDoc { Id = "e1", Type = "gallery", X = 10, Y = 10, W = 80, H = 40, Scope = "all" }
-                    ]
-                }
-            ]
-        });
-        Assert.True(ShareScopeRules.CanAccessAttachment(trip, share, tripPhotoUnreferenced, now, allGalleryDoc, activeToday));
-        Assert.False(ShareScopeRules.CanAccessAttachment(trip, share, day2Photo, now, allGalleryDoc, activeToday));
-        Assert.False(ShareScopeRules.CanAccessAttachment(trip, share, returnPhoto, now, allGalleryDoc, activeToday));
-
-        // Once trip is completed (June 15), a Day 2 gallery also folds Return photos into the last day.
-        var day2GalleryDoc = JournalDocumentJson.Serialize(new JournalDocument
-        {
-            Version = 1,
-            GeneratedDayKeys = ["intro", day2Id.ToString()],
-            Pages =
-            [
-                new JournalPageDoc
-                {
-                    Id = "p2",
-                    DayId = day2Id.ToString(),
-                    DayNumber = 2,
-                    Elements =
-                    [
-                        new JournalElementDoc { Id = "e1", Type = "gallery", X = 10, Y = 10, W = 80, H = 40, Scope = "day", DayId = day2Id.ToString(), DayNumber = 2 }
-                    ]
-                }
-            ]
-        });
-        var afterTripToday = new DateOnly(2026, 6, 15);
-        Assert.True(ShareScopeRules.CanAccessAttachment(trip, share, day2Photo, now, day2GalleryDoc, afterTripToday));
-        Assert.True(ShareScopeRules.CanAccessAttachment(trip, share, returnPhoto, now, day2GalleryDoc, afterTripToday));
-        Assert.False(ShareScopeRules.CanAccessAttachment(trip, share, day1Photo, now, day2GalleryDoc, afterTripToday));
+        Assert.True(ShareScopeRules.CanAccessAttachment(trip, share, photo1, now, allowed));
+        Assert.False(ShareScopeRules.CanAccessAttachment(trip, share, photo2, now, allowed));
+        Assert.False(ShareScopeRules.CanAccessAttachment(trip, share, photo1, now, new HashSet<Guid>()));
+        Assert.False(ShareScopeRules.CanAccessAttachment(trip, share, photo1, now, null));
+        Assert.False(ShareScopeRules.CanAccessAttachment(trip, share, foreign, now, allowed));
     }
 
     [Fact]

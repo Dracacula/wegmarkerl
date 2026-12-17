@@ -136,8 +136,7 @@ public static class ShareScopeRules
         ShareLink share,
         Attachment attachment,
         DateTimeOffset now,
-        string? journalChapterDocumentJson = null,
-        DateOnly? today = null)
+        IReadOnlySet<Guid>? journalAllowedImageIds = null)
     {
         if (!IsActive(share, now))
         {
@@ -151,7 +150,10 @@ public static class ShareScopeRules
 
         if (share.ScopeType == ShareScopeType.Journal)
         {
-            return CanAccessJournalAttachment(trip, share, attachment, now, journalChapterDocumentJson, today);
+            // Fails closed: without the resolved share view no journal image is reachable.
+            return attachment.Kind == AttachmentKind.Image
+                && journalAllowedImageIds is not null
+                && journalAllowedImageIds.Contains(attachment.Id);
         }
 
         if (!share.IncludeTickets && IsTicketKind(attachment.Kind))
@@ -172,168 +174,5 @@ public static class ShareScopeRules
             AttachmentOwnerType.Leg => visibleLegIds.Contains(attachment.OwnerId),
             _ => false
         };
-    }
-
-    private sealed record JournalDayMeta(TripDay Day, int? DayNumber, DateOnly? ResolvedDate);
-
-    private static bool CanAccessJournalAttachment(
-        Trip trip,
-        ShareLink share,
-        Attachment attachment,
-        DateTimeOffset now,
-        string? journalChapterDocumentJson,
-        DateOnly? today)
-    {
-        if (attachment.Kind != AttachmentKind.Image)
-        {
-            return false;
-        }
-
-        var hasTripDates = trip.StartDate.HasValue || trip.EndDate.HasValue;
-        var effectiveToday = today ?? DateOnly.FromDateTime(now.UtcDateTime);
-        if (hasTripDates && !AtlasRules.IsTripStarted(trip.StartDate, trip.EndDate, effectiveToday))
-        {
-            return false;
-        }
-
-        var isTripOver = AtlasRules.IsTripOver(trip.StartDate, trip.EndDate, effectiveToday);
-        var isActiveFiltering = hasTripDates && !isTripOver;
-
-        var orderedDays = trip.Days
-            .OrderBy(d => d.SortOrder)
-            .ThenBy(d => d.Id)
-            .ToList();
-
-        var dayMetaById = new Dictionary<Guid, JournalDayMeta>(orderedDays.Count);
-        var stopDayById = new Dictionary<Guid, Guid>();
-        var legDayById = new Dictionary<Guid, Guid>();
-        Guid? firstDayId = null;
-        Guid? lastDayId = null;
-        var dayOrdinal = 0;
-
-        foreach (var day in orderedDays)
-        {
-            int? dayNumber = null;
-            if (day.Kind == TripDayKind.Day)
-            {
-                dayOrdinal++;
-                dayNumber = dayOrdinal;
-                firstDayId ??= day.Id;
-                lastDayId = day.Id;
-            }
-
-            var resolvedDate = AtlasRules.ResolveDayDate(trip.StartDate, trip.EndDate, day.Kind, day.Date, dayNumber);
-            dayMetaById[day.Id] = new JournalDayMeta(day, dayNumber, resolvedDate);
-
-            foreach (var stop in day.Stops)
-            {
-                stopDayById[stop.Id] = day.Id;
-            }
-
-            foreach (var leg in day.Legs)
-            {
-                legDayById[leg.Id] = day.Id;
-            }
-        }
-
-        var startedDayIds = dayMetaById.Values
-            .Where(m => !isActiveFiltering || (m.ResolvedDate.HasValue && m.ResolvedDate.Value <= effectiveToday))
-            .Select(m => m.Day.Id)
-            .ToHashSet();
-
-        Guid? rawDayId = attachment.OwnerType switch
-        {
-            AttachmentOwnerType.Day => dayMetaById.ContainsKey(attachment.OwnerId) ? attachment.OwnerId : null,
-            AttachmentOwnerType.Stop => stopDayById.TryGetValue(attachment.OwnerId, out var sid) ? sid : null,
-            AttachmentOwnerType.Leg => legDayById.TryGetValue(attachment.OwnerId, out var lid) ? lid : null,
-            _ => null
-        };
-
-        if (isActiveFiltering && rawDayId.HasValue && !startedDayIds.Contains(rawDayId.Value))
-        {
-            return false;
-        }
-
-        // Owner dynamic journal link authorizes all started/completed (or trip-level) Image attachments on the trip.
-        if (!share.JournalChapterId.HasValue)
-        {
-            return true;
-        }
-
-        // Editor personal journal link authorizes only images referenced by a photo element or matched by an active gallery element.
-        var doc = JournalDocumentJson.TryDeserialize(journalChapterDocumentJson);
-        if (doc?.Pages is null)
-        {
-            return false;
-        }
-
-        Guid? effectiveDayId = rawDayId;
-        if (rawDayId.HasValue && dayMetaById.TryGetValue(rawDayId.Value, out var imgDayMeta))
-        {
-            if (imgDayMeta.Day.Kind == TripDayKind.Outbound && firstDayId.HasValue)
-            {
-                effectiveDayId = firstDayId.Value;
-            }
-            else if (imgDayMeta.Day.Kind == TripDayKind.Return && lastDayId.HasValue)
-            {
-                effectiveDayId = lastDayId.Value;
-            }
-        }
-
-        int? effectiveDayNumber = effectiveDayId.HasValue && dayMetaById.TryGetValue(effectiveDayId.Value, out var effMeta)
-            ? effMeta.DayNumber
-            : null;
-
-        foreach (var page in doc.Pages)
-        {
-            if (page?.Elements is null)
-            {
-                continue;
-            }
-
-            foreach (var element in page.Elements)
-            {
-                if (element is null)
-                {
-                    continue;
-                }
-
-                if (string.Equals(element.Type, "photo", StringComparison.Ordinal))
-                {
-                    if (Guid.TryParse(element.AttachmentId, out var photoAttachmentId) &&
-                        photoAttachmentId == attachment.Id)
-                    {
-                        return true;
-                    }
-                }
-                else if (string.Equals(element.Type, "gallery", StringComparison.Ordinal))
-                {
-                    if (string.Equals(element.Scope, "all", StringComparison.Ordinal))
-                    {
-                        return true;
-                    }
-
-                    if (string.Equals(element.Scope, "day", StringComparison.Ordinal))
-                    {
-                        if (Guid.TryParse(element.DayId, out var galleryDayId))
-                        {
-                            if ((effectiveDayId.HasValue && effectiveDayId.Value == galleryDayId) ||
-                                (rawDayId.HasValue && rawDayId.Value == galleryDayId))
-                            {
-                                return true;
-                            }
-                        }
-                        else if (element.DayNumber.HasValue &&
-                                 effectiveDayNumber.HasValue &&
-                                 effectiveDayNumber.Value == element.DayNumber.Value)
-                        {
-                            return true;
-                        }
-                    }
-                }
-            }
-        }
-
-        return false;
     }
 }

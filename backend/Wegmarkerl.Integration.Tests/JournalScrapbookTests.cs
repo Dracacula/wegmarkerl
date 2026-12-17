@@ -565,6 +565,8 @@ public sealed class JournalScrapbookTests
             25.2797)).Stop;
 
         var day1Photo = await UploadFileAsync(ownerClient, trip.Id, AttachmentOwnerType.Stop, stop1.Id, AttachmentKind.Image, "Tallinn Photo", "tallinn.png", "image/png", MinimalPngBytes);
+        // Two photos: a day with a ticket and a single photo gets the ticket layout, which has no photo slot.
+        var day1SecondPhoto = await UploadFileAsync(ownerClient, trip.Id, AttachmentOwnerType.Stop, stop1.Id, AttachmentKind.Image, "Tallinn Harbour", "harbour.png", "image/png", MinimalPngBytes);
         var day3Photo = await UploadFileAsync(ownerClient, trip.Id, AttachmentOwnerType.Stop, stop3.Id, AttachmentKind.Image, "Future Photo", "vilnius.png", "image/png", MinimalPngBytes);
         var tripPhotoReferenced = await UploadFileAsync(ownerClient, trip.Id, AttachmentOwnerType.Trip, trip.Id, AttachmentKind.Image, "Referenced Cover", "cover.png", "image/png", MinimalPngBytes);
         var tripPhotoUnreferenced = await UploadFileAsync(ownerClient, trip.Id, AttachmentOwnerType.Trip, trip.Id, AttachmentKind.Image, "Unreferenced Extra", "extra.png", "image/png", MinimalPngBytes);
@@ -603,6 +605,7 @@ public sealed class JournalScrapbookTests
         Assert.Single(anonOwnerDto.Journal.Stops);
         Assert.Equal("Tallinn Old Town", anonOwnerDto.Journal.Stops[0].Title);
         Assert.Contains(anonOwnerDto.Journal.Images, i => i.Id == day1Photo.Id);
+        Assert.Contains(anonOwnerDto.Journal.Images, i => i.Id == day1SecondPhoto.Id);
         Assert.DoesNotContain(anonOwnerDto.Journal.Images, i => i.Id == day3Photo.Id);
 
         // Verify anonymous GET did NOT create any JournalChapter row in DB!
@@ -612,11 +615,12 @@ public sealed class JournalScrapbookTests
             Assert.Equal(0, await db.JournalChapters.CountAsync(c => c.TripId == trip.Id));
         }
 
-        // Owner journal link serves Day 1 image + trip image, blocks Day 3 future image and TicketPdf!
+        // Owner journal link serves what a shown page holds. A hidden image, a ticket and an image no shown page
+        // references all answer 404, so a link never confirms they exist.
         Assert.Equal(HttpStatusCode.OK, (await anonClient.GetAsync($"/api/shares/{ownerJournalShare.Token}/attachments/{day1Photo.Id}")).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await anonClient.GetAsync($"/api/shares/{ownerJournalShare.Token}/attachments/{tripPhotoUnreferenced.Id}")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await anonClient.GetAsync($"/api/shares/{ownerJournalShare.Token}/attachments/{day3Photo.Id}")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await anonClient.GetAsync($"/api/shares/{ownerJournalShare.Token}/attachments/{ticketPdf.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await anonClient.GetAsync($"/api/shares/{ownerJournalShare.Token}/attachments/{tripPhotoUnreferenced.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await anonClient.GetAsync($"/api/shares/{ownerJournalShare.Token}/attachments/{day3Photo.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await anonClient.GetAsync($"/api/shares/{ownerJournalShare.Token}/attachments/{ticketPdf.Id}")).StatusCode);
 
         // 2. Viewer is forbidden from listing/creating/revoking journal shares.
         Assert.Equal(HttpStatusCode.Forbidden, (await viewerClient.GetAsync($"/api/trips/{trip.Id}/journal/shares")).StatusCode);
@@ -630,14 +634,15 @@ public sealed class JournalScrapbookTests
         Assert.Equal(HttpStatusCode.OK, (await editorClient.PutAsJsonAsync($"/api/trips/{trip.Id}/journal/membership", new UpdateJournalMembershipRequest(true))).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await editorClient.PostAsJsonAsync($"/api/trips/{trip.Id}/journal/shares", new CreateJournalShareRequest("While Opted In"))).StatusCode);
 
-        // Editor opts out -> edits personal chapter with ONLY a photo element for tripPhotoReferenced (removing gallery!).
+        // Editor opts out -> edits personal chapter with ONLY a photo element for tripPhotoReferenced (removing galleries and day photos).
         var editorPersonalState = (await (await editorClient.PutAsJsonAsync(
             $"/api/trips/{trip.Id}/journal/membership",
             new UpdateJournalMembershipRequest(false))).Content.ReadFromJsonAsync<JournalChapterStateDto>(JsonOptions))!;
         var editorDoc = JournalDocumentJson.TryDeserialize(editorPersonalState.ActiveChapter.DocumentJson)!;
         foreach (var page in editorDoc.Pages)
         {
-            page.Elements.RemoveAll(e => e.Type == "gallery");
+            page.Elements.RemoveAll(e => e.Type is "gallery" or "photo");
+            page.ArrangedBy = JournalArrangedBy.User;
         }
         editorDoc.Pages[0].Elements.Add(new JournalElementDoc
         {
@@ -667,16 +672,16 @@ public sealed class JournalScrapbookTests
         Assert.Equal("Bob Editor", editorShare.CreatedByDisplayName);
 
         // Scoped-image enforcement on Editor's personal link:
-        // Referenced photo -> 200; Unreferenced Day 1 photo (gallery removed!), unreferenced trip photo, future photo, ticket -> 403!
+        // Referenced photo -> 200; Unreferenced Day 1 photo (gallery removed!), unreferenced trip photo, future photo, ticket -> 404!
         var editorSharedDto = (await (await anonClient.GetAsync($"/api/shares/{editorShare.Token}")).Content.ReadFromJsonAsync<SharedTripDto>(JsonOptions))!;
         Assert.Single(editorSharedDto.Journal!.Images);
         Assert.Equal(tripPhotoReferenced.Id, editorSharedDto.Journal.Images[0].Id);
 
         Assert.Equal(HttpStatusCode.OK, (await anonClient.GetAsync($"/api/shares/{editorShare.Token}/attachments/{tripPhotoReferenced.Id}")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await anonClient.GetAsync($"/api/shares/{editorShare.Token}/attachments/{day1Photo.Id}")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await anonClient.GetAsync($"/api/shares/{editorShare.Token}/attachments/{tripPhotoUnreferenced.Id}")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await anonClient.GetAsync($"/api/shares/{editorShare.Token}/attachments/{day3Photo.Id}")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await anonClient.GetAsync($"/api/shares/{editorShare.Token}/attachments/{ticketPdf.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await anonClient.GetAsync($"/api/shares/{editorShare.Token}/attachments/{day1Photo.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await anonClient.GetAsync($"/api/shares/{editorShare.Token}/attachments/{tripPhotoUnreferenced.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await anonClient.GetAsync($"/api/shares/{editorShare.Token}/attachments/{day3Photo.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await anonClient.GetAsync($"/api/shares/{editorShare.Token}/attachments/{ticketPdf.Id}")).StatusCode);
 
         // Owner sees BOTH Owner's link and Editor's personal link in GET /api/trips/{id}/shares with CreatedByDisplayName!
         var allShares = (await (await ownerClient.GetAsync($"/api/trips/{trip.Id}/shares")).Content.ReadFromJsonAsync<List<ShareLinkDto>>(JsonOptions))!;
@@ -921,6 +926,334 @@ public sealed class JournalScrapbookTests
         Assert.Contains(photo.Id, day3.ImageAttachmentIds);
         Assert.Contains(day3.Images, i => i.Id == photo.Id && i.DayId == trip.Days[2].Id);
         Assert.False(day3.Days![2].IsUpcoming);
+    }
+
+    private static async Task<ShareLinkDto> CreateJournalShareAsync(HttpClient client, Guid tripId)
+    {
+        var resp = await client.PostAsJsonAsync($"/api/trips/{tripId}/journal/shares", new CreateJournalShareRequest("Journal"));
+        Assert.Equal(HttpStatusCode.Created, resp.StatusCode);
+        return (await resp.Content.ReadFromJsonAsync<ShareLinkDto>(JsonOptions))!;
+    }
+
+    private static async Task<SharedJournalDto> GetSharedJournalAsync(HttpClient anon, string token)
+    {
+        var resp = await anon.GetAsync($"/api/shares/{token}");
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        return (await resp.Content.ReadFromJsonAsync<SharedTripDto>(JsonOptions))!.Journal!;
+    }
+
+    private static Task<HttpResponseMessage> GetSharedAttachmentAsync(HttpClient anon, string token, Guid attachmentId) =>
+        anon.GetAsync($"/api/shares/{token}/attachments/{attachmentId}");
+
+    private static JournalDocument ReadDocument(SharedJournalDto journal) =>
+        JournalDocumentJson.TryDeserialize(journal.DocumentJson)!;
+
+    private static async Task SaveChapterDocumentAsync(HttpClient client, Guid tripId, Action<JournalDocument> edit)
+    {
+        var journal = await GetJournalAsync(client);
+        var chapter = journal.Trips.Single(t => t.TripId == tripId).ActiveChapter!;
+        var doc = JournalDocumentJson.TryDeserialize(chapter.DocumentJson)!;
+        edit(doc);
+        var resp = await client.PutAsJsonAsync(
+            $"/api/trips/{tripId}/journal/chapter",
+            new SaveJournalChapterRequest(chapter.Id, chapter.Revision, JournalDocumentJson.Serialize(doc)));
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+    }
+
+    private static async Task SaveBookCoverAsync(HttpClient client, Guid? photoAttachmentId, string front)
+    {
+        var book = new JournalBookDocument
+        {
+            Cover = new JournalBookCoverDoc
+            {
+                Title = "Summer",
+                NameLine = "Alex",
+                Linen = JournalCatalog.DefaultLinen,
+                Foil = JournalCatalog.DefaultFoil,
+                Emblem = JournalCatalog.DefaultEmblem,
+                Front = front,
+                PhotoAttachmentId = photoAttachmentId
+            }
+        };
+        var resp = await client.PutAsJsonAsync(
+            "/api/atlas/journal/book",
+            new SaveJournalBookRequest(0, JournalBookDocumentJson.Serialize(book)));
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+    }
+
+    [Fact]
+    public async Task SharedJournal_PayloadHasNoUpcomingStopsOrCountries()
+    {
+        using var baseFactory = new WegmarkerlWebApplicationFactory();
+        var (app, clock) = CreateApp(baseFactory, new DateTimeOffset(2026, 9, 1, 12, 0, 0, TimeSpan.Zero));
+        using var _app = app;
+        var client = CreateCookieClient(app);
+        var anon = CreateCookieClient(app);
+        await RegisterAndAttachCsrfAsync(client, "payload@share.test", "Sharer", TestSetup.Token);
+        var trip = await CreateTripAsync(client, "Baltic Loop", new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 3));
+        await CreateStopAsync(client, trip.Id, trip.Days[0].Id, "Tallinn Old Town", 59.4370, 24.7536);
+        await CreateStopAsync(client, trip.Id, trip.Days[1].Id, "Riga Cathedral", 56.9496, 24.1052);
+        await CreateStopAsync(client, trip.Id, trip.Days[2].Id, "Vilnius Gate", 54.6872, 25.2797);
+        var share = await CreateJournalShareAsync(client, trip.Id);
+
+        var shared = await GetSharedJournalAsync(anon, share.Token);
+
+        Assert.Equal(new DateOnly(2026, 9, 1), shared.Today);
+        Assert.Null(shared.BeginsOn);
+        Assert.Equal([trip.Days[0].Id], shared.Days.Select(d => d.DayId).ToArray());
+        Assert.Equal(["Tallinn Old Town"], shared.Stops.Select(st => st.Title).ToArray());
+        Assert.Equal(["EE"], shared.Countries.Select(c => c.Code).ToArray());
+        var doc = ReadDocument(shared);
+        Assert.Equal(
+            [JournalPageKinds.Opener, JournalPageKinds.Day],
+            doc.Pages.Select(p => p.Kind).ToArray());
+        foreach (var hidden in new[] { trip.Days[1].Id, trip.Days[2].Id })
+        {
+            Assert.DoesNotContain(hidden.ToString(), shared.DocumentJson, StringComparison.Ordinal);
+        }
+
+        // The next day arrives: its page, stop and country join the link, nothing is persisted by the read itself.
+        clock.CurrentUtc = new DateTimeOffset(2026, 9, 2, 12, 0, 0, TimeSpan.Zero);
+        var nextDay = await GetSharedJournalAsync(anon, share.Token);
+        Assert.Equal(["EE", "LV"], nextDay.Countries.Select(c => c.Code).ToArray());
+        Assert.Equal(2, nextDay.Days.Count);
+        Assert.DoesNotContain("Vilnius Gate", nextDay.Stops.Select(st => st.Title));
+    }
+
+    [Fact]
+    public async Task SharedJournal_UndatedTrip_ExposesOnlyTheOpener()
+    {
+        using var baseFactory = new WegmarkerlWebApplicationFactory();
+        var (app, _) = CreateApp(baseFactory, new DateTimeOffset(2026, 9, 1, 12, 0, 0, TimeSpan.Zero));
+        using var _app = app;
+        var client = CreateCookieClient(app);
+        var anon = CreateCookieClient(app);
+        await RegisterAndAttachCsrfAsync(client, "undated@share.test", "Sharer", TestSetup.Token);
+        var trip = await CreateTripAsync(client, "Someday", null, null);
+        await CreateStopAsync(client, trip.Id, trip.Days[0].Id, "Secret Cabin", 59.4370, 24.7536);
+        var photo = await UploadFileAsync(client, trip.Id, AttachmentOwnerType.Day, trip.Days[0].Id, AttachmentKind.Image, "Cabin", "c.png", "image/png", MinimalPngBytes);
+        var share = await CreateJournalShareAsync(client, trip.Id);
+
+        var shared = await GetSharedJournalAsync(anon, share.Token);
+
+        Assert.Empty(shared.Days);
+        Assert.Empty(shared.Stops);
+        Assert.Empty(shared.Countries);
+        Assert.Empty(shared.Images);
+        Assert.Null(shared.BeginsOn);
+        Assert.Equal([JournalPageKinds.Opener], ReadDocument(shared).Pages.Select(p => p.Kind).ToArray());
+        Assert.DoesNotContain("Secret Cabin", shared.DocumentJson, StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.NotFound, (await GetSharedAttachmentAsync(anon, share.Token, photo.Id)).StatusCode);
+    }
+
+    [Fact]
+    public async Task SharedJournal_ImageOnUpcomingPage_Returns404()
+    {
+        using var baseFactory = new WegmarkerlWebApplicationFactory();
+        var (app, clock) = CreateApp(baseFactory, new DateTimeOffset(2026, 9, 1, 12, 0, 0, TimeSpan.Zero));
+        using var _app = app;
+        var client = CreateCookieClient(app);
+        var anon = CreateCookieClient(app);
+        await RegisterAndAttachCsrfAsync(client, "upcoming@share.test", "Sharer", TestSetup.Token);
+        var trip = await CreateTripAsync(client, "Three Days", new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 3));
+        var futurePhoto = await UploadFileAsync(client, trip.Id, AttachmentOwnerType.Day, trip.Days[2].Id, AttachmentKind.Image, "Later", "l.png", "image/png", MinimalPngBytes);
+        var share = await CreateJournalShareAsync(client, trip.Id);
+
+        Assert.Equal(HttpStatusCode.NotFound, (await GetSharedAttachmentAsync(anon, share.Token, futurePhoto.Id)).StatusCode);
+
+        clock.CurrentUtc = new DateTimeOffset(2026, 9, 3, 12, 0, 0, TimeSpan.Zero);
+        Assert.Equal(HttpStatusCode.OK, (await GetSharedAttachmentAsync(anon, share.Token, futurePhoto.Id)).StatusCode);
+    }
+
+    [Fact]
+    public async Task SharedJournal_PhotoStripImage_IsDownloadable()
+    {
+        using var baseFactory = new WegmarkerlWebApplicationFactory();
+        var (app, _) = CreateApp(baseFactory, new DateTimeOffset(2026, 9, 1, 12, 0, 0, TimeSpan.Zero));
+        using var _app = app;
+        var client = CreateCookieClient(app);
+        var anon = CreateCookieClient(app);
+        await RegisterAndAttachCsrfAsync(client, "strip@share.test", "Sharer", TestSetup.Token);
+        var trip = await CreateTripAsync(client, "Strip Trip", new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 3));
+        var stripPhoto = await UploadFileAsync(client, trip.Id, AttachmentOwnerType.Trip, trip.Id, AttachmentKind.Image, "Strip", "s.png", "image/png", MinimalPngBytes);
+        var loosePhoto = await UploadFileAsync(client, trip.Id, AttachmentOwnerType.Trip, trip.Id, AttachmentKind.Image, "Loose", "o.png", "image/png", MinimalPngBytes);
+        await SaveChapterDocumentAsync(client, trip.Id, doc =>
+        {
+            var dayPage = doc.Pages.First(p => p.Kind == JournalPageKinds.Day);
+            dayPage.ArrangedBy = JournalArrangedBy.User;
+            dayPage.Elements.Add(new JournalElementDoc
+            {
+                Id = "strip-1",
+                Type = "photo-strip",
+                X = 10,
+                Y = 60,
+                W = 80,
+                H = 25,
+                AttachmentIds = [stripPhoto.Id.ToString()]
+            });
+        });
+        var share = await CreateJournalShareAsync(client, trip.Id);
+
+        Assert.Equal(HttpStatusCode.OK, (await GetSharedAttachmentAsync(anon, share.Token, stripPhoto.Id)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await GetSharedAttachmentAsync(anon, share.Token, loosePhoto.Id)).StatusCode);
+        var shared = await GetSharedJournalAsync(anon, share.Token);
+        Assert.Equal([stripPhoto.Id], shared.Images.Select(i => i.Id).ToArray());
+    }
+
+    [Fact]
+    public async Task SharedJournal_CoverPhotoFromOtherTrip_FallsBackToLabel()
+    {
+        using var baseFactory = new WegmarkerlWebApplicationFactory();
+        var (app, _) = CreateApp(baseFactory, new DateTimeOffset(2026, 9, 1, 12, 0, 0, TimeSpan.Zero));
+        using var _app = app;
+        var client = CreateCookieClient(app);
+        var anon = CreateCookieClient(app);
+        await RegisterAndAttachCsrfAsync(client, "cover@share.test", "Sharer", TestSetup.Token);
+        var shared = await CreateTripAsync(client, "Shared Trip", new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 3));
+        var other = await CreateTripAsync(client, "Other Trip", new DateOnly(2026, 8, 1), new DateOnly(2026, 8, 3));
+        var ownCover = await UploadFileAsync(client, shared.Id, AttachmentOwnerType.Trip, shared.Id, AttachmentKind.Image, "Own", "a.png", "image/png", MinimalPngBytes);
+        var foreignCover = await UploadFileAsync(client, other.Id, AttachmentOwnerType.Trip, other.Id, AttachmentKind.Image, "Foreign", "b.png", "image/png", MinimalPngBytes);
+        var share = await CreateJournalShareAsync(client, shared.Id);
+
+        await SaveBookCoverAsync(client, foreignCover.Id, front: "photo");
+        var foreign = (await GetSharedJournalAsync(anon, share.Token)).Cover!;
+        Assert.Equal("label", foreign.Front);
+        Assert.Null(foreign.PhotoAttachmentId);
+        Assert.Equal(HttpStatusCode.Forbidden, (await GetSharedAttachmentAsync(anon, share.Token, foreignCover.Id)).StatusCode);
+
+        var book = (await (await client.GetAsync("/api/atlas/journal/book")).Content.ReadFromJsonAsync<JournalBookDto>(JsonOptions))!;
+        var update = JournalBookDocumentJson.TryDeserialize(book.DocumentJson)!;
+        update.Cover.PhotoAttachmentId = ownCover.Id;
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync(
+            "/api/atlas/journal/book",
+            new SaveJournalBookRequest(book.Revision, JournalBookDocumentJson.Serialize(update)))).StatusCode);
+
+        var own = (await GetSharedJournalAsync(anon, share.Token)).Cover!;
+        Assert.Equal("photo", own.Front);
+        Assert.Equal(ownCover.Id, own.PhotoAttachmentId);
+        Assert.Equal("Summer", own.Title);
+        Assert.Equal(HttpStatusCode.OK, (await GetSharedAttachmentAsync(anon, share.Token, ownCover.Id)).StatusCode);
+    }
+
+    [Fact]
+    public async Task SharedJournal_OwnerWithoutBook_GetsCatalogDefaultCover()
+    {
+        using var baseFactory = new WegmarkerlWebApplicationFactory();
+        var (app, _) = CreateApp(baseFactory, new DateTimeOffset(2026, 9, 1, 12, 0, 0, TimeSpan.Zero));
+        using var _app = app;
+        var client = CreateCookieClient(app);
+        var anon = CreateCookieClient(app);
+        await RegisterAndAttachCsrfAsync(client, "nobook@share.test", "Sharer", TestSetup.Token);
+        var trip = await CreateTripAsync(client, "Plain", new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 2));
+        var share = await CreateJournalShareAsync(client, trip.Id);
+
+        var cover = (await GetSharedJournalAsync(anon, share.Token)).Cover!;
+
+        Assert.Null(cover.Title);
+        Assert.Equal(JournalCatalog.DefaultLinen, cover.Linen);
+        Assert.Equal(JournalCatalog.DefaultFront, cover.Front);
+        Assert.Null(cover.PhotoAttachmentId);
+    }
+
+    [Fact]
+    public async Task SharedJournal_LinkCreatedBeforeStart_ShowsBeginsOn()
+    {
+        using var baseFactory = new WegmarkerlWebApplicationFactory();
+        var (app, clock) = CreateApp(baseFactory, new DateTimeOffset(2026, 8, 20, 12, 0, 0, TimeSpan.Zero));
+        using var _app = app;
+        var client = CreateCookieClient(app);
+        var anon = CreateCookieClient(app);
+        await RegisterAndAttachCsrfAsync(client, "before@share.test", "Sharer", TestSetup.Token);
+        var trip = await CreateTripAsync(client, "Autumn", new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 3));
+        await CreateStopAsync(client, trip.Id, trip.Days[0].Id, "Vienna Hotel", 48.2082, 16.3738);
+        var share = await CreateJournalShareAsync(client, trip.Id);
+
+        var before = await GetSharedJournalAsync(anon, share.Token);
+
+        Assert.Equal(new DateOnly(2026, 9, 1), before.BeginsOn);
+        Assert.Equal([JournalPageKinds.Opener], ReadDocument(before).Pages.Select(p => p.Kind).ToArray());
+        Assert.Empty(before.Days);
+        Assert.Empty(before.Stops);
+        Assert.Empty(before.Countries);
+        Assert.DoesNotContain("Vienna Hotel", before.DocumentJson, StringComparison.Ordinal);
+
+        clock.CurrentUtc = new DateTimeOffset(2026, 9, 1, 12, 0, 0, TimeSpan.Zero);
+        var started = await GetSharedJournalAsync(anon, share.Token);
+        Assert.Null(started.BeginsOn);
+        Assert.Equal(2, ReadDocument(started).Pages.Count);
+    }
+
+    [Fact]
+    public async Task SharedJournal_NeverContainsPrivateNotesPackingOrEmails()
+    {
+        using var baseFactory = new WegmarkerlWebApplicationFactory();
+        var (app, _) = CreateApp(baseFactory, new DateTimeOffset(2026, 9, 2, 12, 0, 0, TimeSpan.Zero));
+        using var _app = app;
+        var ownerClient = CreateCookieClient(app);
+        var memberClient = CreateCookieClient(app);
+        var anon = CreateCookieClient(app);
+        await RegisterAndAttachCsrfAsync(ownerClient, "owner@private.share.test", "Owner", TestSetup.Token);
+        var member = await RegisterAndAttachCsrfAsync(memberClient, "member@private.share.test", "Member");
+        var trip = await CreateTripAsync(ownerClient, "Private Things", new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 3));
+        await TestMembers.AddViaInvitationAsync(ownerClient, memberClient, trip.Id, member.Email, TripRole.Editor);
+        await CreateStopAsync(
+            ownerClient, trip.Id, trip.Days[0].Id, "Hostel", 59.4370, 24.7536,
+            notes: "PRIVATE_DOOR_CODE_4711", isPrivateNotes: true, bookingRef: "STOP-BOOKING-77");
+        var categoryId = Guid.NewGuid();
+        (await ownerClient.PutAsJsonAsync($"/api/trips/{trip.Id}/packing/categories/{categoryId}", new PutPackingCategoryRequest("Clothes"))).EnsureSuccessStatusCode();
+        (await ownerClient.PutAsJsonAsync($"/api/trips/{trip.Id}/packing/items/{Guid.NewGuid()}", new PutPackingItemRequest(categoryId, "SECRET_PACKING_ITEM"))).EnsureSuccessStatusCode();
+        var share = await CreateJournalShareAsync(ownerClient, trip.Id);
+
+        var raw = await (await anon.GetAsync($"/api/shares/{share.Token}")).Content.ReadAsStringAsync();
+
+        foreach (var secret in new[] { "PRIVATE_DOOR_CODE_4711", "STOP-BOOKING-77", "SECRET_PACKING_ITEM", "owner@private.share.test", member.Email })
+        {
+            Assert.DoesNotContain(secret, raw, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task SharedJournal_TicketBookingRef_IsStrippedUnlessTicketsAreIncluded()
+    {
+        using var baseFactory = new WegmarkerlWebApplicationFactory();
+        var (app, _) = CreateApp(baseFactory, new DateTimeOffset(2026, 9, 2, 12, 0, 0, TimeSpan.Zero));
+        using var _app = app;
+        var client = CreateCookieClient(app);
+        var anon = CreateCookieClient(app);
+        await RegisterAndAttachCsrfAsync(client, "pnr@share.test", "Sharer", TestSetup.Token);
+        var trip = await CreateTripAsync(client, "Rail", new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 3));
+        await SaveChapterDocumentAsync(client, trip.Id, doc =>
+        {
+            var dayPage = doc.Pages.First(p => p.Kind == JournalPageKinds.Day);
+            dayPage.ArrangedBy = JournalArrangedBy.User;
+            dayPage.Elements.Add(new JournalElementDoc
+            {
+                Id = "user-ticket",
+                Type = "ticket",
+                X = 10,
+                Y = 55,
+                W = 80,
+                H = 25,
+                Carrier = "ÖBB",
+                BookingRef = "PNR9Z"
+            });
+        });
+
+        var withoutTickets = await CreateJournalShareAsync(client, trip.Id);
+        var rawWithout = await (await anon.GetAsync($"/api/shares/{withoutTickets.Token}")).Content.ReadAsStringAsync();
+        var sharedWithout = JsonSerializer.Deserialize<SharedTripDto>(rawWithout, JsonOptions)!.Journal!;
+        var ticket = ReadDocument(sharedWithout).Pages.SelectMany(p => p.Elements).Single(e => e.Id == "user-ticket");
+        Assert.Equal("ÖBB", ticket.Carrier);
+        Assert.Null(ticket.BookingRef);
+        Assert.DoesNotContain("PNR9Z", rawWithout, StringComparison.Ordinal);
+
+        var withTickets = (await (await client.PostAsJsonAsync(
+            $"/api/trips/{trip.Id}/shares",
+            new CreateShareLinkRequest("With tickets", ShareScopeType.FullTrip, IncludeTickets: true, IncludeJournal: true)))
+            .Content.ReadFromJsonAsync<ShareLinkDto>(JsonOptions))!;
+        var sharedWith = await GetSharedJournalAsync(anon, withTickets.Token);
+        var ticketWith = ReadDocument(sharedWith).Pages.SelectMany(p => p.Elements).Single(e => e.Id == "user-ticket");
+        Assert.Equal("PNR9Z", ticketWith.BookingRef);
     }
 
     private static async Task<JournalResponseDto> GetJournalAsync(HttpClient client)

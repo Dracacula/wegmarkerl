@@ -313,7 +313,20 @@ public sealed record SharedJournalDto(
     IReadOnlyList<JournalStopDto> Stops,
     IReadOnlyList<JournalImageDto> Images,
     int SchemaVersion,
-    string DocumentJson);
+    string DocumentJson,
+    SharedJournalCoverDto? Cover,
+    DateOnly Today,
+    DateOnly? BeginsOn);
+
+/// <summary>Title and name line are null when the owner never wrote them; the client shows its localized default.</summary>
+public sealed record SharedJournalCoverDto(
+    string? Title,
+    string? NameLine,
+    string Linen,
+    string Foil,
+    string Emblem,
+    string Front,
+    Guid? PhotoAttachmentId);
 
 public sealed record SharedTripDto(
     Guid TripId,

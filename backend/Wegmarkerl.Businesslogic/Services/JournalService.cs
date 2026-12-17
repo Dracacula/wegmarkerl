@@ -560,67 +560,18 @@ public sealed class JournalService(
                 .FirstOrDefaultAsync(cancellationToken);
         }
 
-        var stopDayById = rawStops.ToDictionary(s => s.Id, s => s.TripDayId);
-        var legDayById = rawLegs.ToDictionary(l => l.Source.Id, l => l.TripDayId);
-        var dayIdsWithStops = rawStops.Select(s => s.TripDayId).ToHashSet();
-        var dayIds = rawDays.Select(d => d.Id).ToHashSet();
-        var photoIdsByDay = JournalDayAttachmentRules.PhotoIdsByDay(rawImages, dayIds, stopDayById, legDayById);
-        var ticketByDay = JournalDayAttachmentRules.TicketsByDay(
-            rawTickets,
-            dayIds,
-            stopDayById,
-            legDayById,
-            rawLegs.ToDictionary(l => l.Source.Id, l => l.Source),
-            rawStops.ToDictionary(s => s.Id, s => s.Title));
-
-        var dayFacts = new List<JournalAutoFillDayFact>(rawDays.Count);
-        var resolvedDateByDayId = new Dictionary<Guid, DateOnly?>(rawDays.Count);
-        var dayOrdinal = 0;
-        foreach (var day in rawDays)
-        {
-            int? ordinal = null;
-            if (day.Kind == TripDayKind.Day)
-            {
-                dayOrdinal++;
-                ordinal = dayOrdinal;
-            }
-
-            var resolvedDate = AtlasRules.ResolveDayDate(trip.StartDate, trip.EndDate, day.Kind, day.Date, ordinal);
-            resolvedDateByDayId[day.Id] = resolvedDate;
-            dayFacts.Add(new JournalAutoFillDayFact(
-                day.Id,
-                day.Kind,
-                resolvedDate,
-                ordinal,
-                day.SortOrder,
-                dayIdsWithStops.Contains(day.Id),
-                photoIdsByDay.GetValueOrDefault(day.Id) ?? [],
-                ticketByDay.GetValueOrDefault(day.Id),
-                HasWeather: false));
-        }
-
-        var daySortOrderById = rawDays.ToDictionary(d => d.Id, d => d.SortOrder);
-        var orderedUnlockedCodes = JournalStampRules.UnlockedCountryCodesInOrder(
-            trip.StartDate,
-            trip.EndDate,
-            rawStops
-                .OrderBy(s => daySortOrderById.GetValueOrDefault(s.TripDayId))
-                .ThenBy(s => s.SortOrder)
-                .Select(s => new JournalStopFact(
-                    s.CountryCode,
-                    resolvedDateByDayId.GetValueOrDefault(s.TripDayId))),
-            today);
-        var unlockedCountryCodes = new HashSet<string>(orderedUnlockedCodes, StringComparer.Ordinal);
-
-        var context = new JournalAutoFillContext(
+        var facts = new JournalTripFacts(
             trip.Id,
             trip.StartDate,
             trip.EndDate,
             today,
-            dayFacts,
-            orderedUnlockedCodes,
-            legacyNoteText);
-        return (context, unlockedCountryCodes);
+            rawDays.Select(d => new JournalFactDay(d.Id, d.Kind, d.Date, d.SortOrder)).ToList(),
+            rawStops.Select(s => new JournalFactStop(s.Id, s.TripDayId, s.Title, s.CountryCode, s.SortOrder)).ToList(),
+            rawLegs.Select(l => new JournalFactLeg(l.Source, l.TripDayId)).ToList(),
+            rawImages,
+            rawTickets);
+        var result = JournalDayFactBuilder.Build(facts, legacyNoteText);
+        return (result.Context, new HashSet<string>(result.UnlockedCountryCodes, StringComparer.Ordinal));
     }
 
     private Task<JournalChapter?> FindChapterAsync(

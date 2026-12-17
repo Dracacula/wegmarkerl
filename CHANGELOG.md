@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Journal share links now show your book cover and only the pages of days that have already arrived: upcoming and undated days (their pages, stops, countries and photos) stay out of the link, a link opened before the trip starts shows only the opening page with the start date, and ticket booking references never appear unless the link includes tickets
 - The journal book's cover, bookplate and contents page now belong to your account and sync between your devices; they are saved together in one per-user book document that is also part of the admin backup
 - The travel journal now has a chapter for every trip you are a member of, including planned trips (with draft pages for each day) and trips without dates, which are listed after the dated ones
 - Standalone Travel Journal Studio on its own top-level `/journal` route (with legacy `/atlas/journal` redirects), built on a pure 2D real-DOM spine-hinged book engine with Smyth-sewn binding, blind-embossed endpapers, 4 tactile inner paper textures (`cotton`, `dot-grid`, `ruled`, `laid`), and 4 preset-driven inner book styles (`Archival`, `Editorial`, `Field`, `Keepsake`)

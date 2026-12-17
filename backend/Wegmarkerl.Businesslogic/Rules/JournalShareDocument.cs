@@ -1,0 +1,238 @@
+using Wegmarkerl.Entities.DTOs;
+using Wegmarkerl.Entities.Enums;
+
+namespace Wegmarkerl.Businesslogic.Rules;
+
+public sealed record JournalShareView(
+    JournalDocument Document,
+    IReadOnlySet<Guid> AllowedImageIds,
+    DateOnly? BeginsOn);
+
+/// <summary>
+/// What a share link may show of a chapter. Pure and the only filter on the share path: pages of upcoming or undated
+/// days (and the custom pages that follow them) are dropped, and only images the remaining pages can show stay
+/// downloadable. Every share consumer (payload and attachment access) derives from the same view.
+/// </summary>
+public static class JournalShareDocument
+{
+    private const string LabelFront = "label";
+    private const string PhotoFront = "photo";
+
+    /// <param name="tripImages">Every image of the trip with the day that owns it (null for trip-level images).</param>
+    /// <param name="includeTickets">Booking references are removed from every element unless the link includes tickets.</param>
+    public static JournalShareView Build(
+        JournalDocument filled,
+        IReadOnlyList<JournalAutoFillDayFact> days,
+        IReadOnlyList<(Guid Id, Guid? DayId)> tripImages,
+        DateOnly today,
+        bool includeTickets = false)
+    {
+        var shownDayIds = ShownDayIds(days, today);
+        var doc = JournalDocumentJson.Clone(filled);
+        doc.Pages = KeepShownPages(doc.Pages, shownDayIds);
+        doc.GeneratedDayKeys = doc.GeneratedDayKeys.Where(k => k == JournalAutoFillRules.IntroKey || IsShown(k, shownDayIds)).ToList();
+        doc.RemovedDayKeys = doc.RemovedDayKeys.Where(k => IsShown(k, shownDayIds)).ToList();
+
+        if (!includeTickets)
+        {
+            foreach (var element in doc.Pages.SelectMany(p => p.Elements))
+            {
+                element.BookingRef = null;
+            }
+        }
+
+        var shareable = ShareableImages(days, tripImages, today);
+        var allowed = new HashSet<Guid>();
+        foreach (var element in doc.Pages.SelectMany(p => p.Elements))
+        {
+            switch (element.Type)
+            {
+                case "photo":
+                    AllowIfShareable(element.AttachmentId, shareable, allowed);
+                    break;
+                case "photo-strip":
+                    foreach (var id in element.AttachmentIds ?? [])
+                    {
+                        AllowIfShareable(id, shareable, allowed);
+                    }
+
+                    break;
+                case "gallery":
+                    AllowGallery(element, shareable, days, allowed);
+                    break;
+            }
+        }
+
+        return new JournalShareView(doc, allowed, doc.Pages.Any(p => p.Kind == JournalPageKinds.Day) ? null : BeginsOn(days, today));
+    }
+
+    /// <summary>Ids of the days a link may show: dated, and not after today.</summary>
+    public static IReadOnlySet<Guid> ShownDayIds(IEnumerable<JournalAutoFillDayFact> days, DateOnly today) =>
+        days.Where(d => !JournalAutoFillRules.IsUpcoming(d.ResolvedDate, today)).Select(d => d.DayId).ToHashSet();
+
+    /// <summary>Trip images that no hidden day owns. An outbound or return day's photos show on the first or last day's page, so either day hiding them hides them.</summary>
+    public static IReadOnlySet<Guid> ShareableImageIds(
+        IReadOnlyList<JournalAutoFillDayFact> days,
+        IReadOnlyList<(Guid Id, Guid? DayId)> tripImages,
+        DateOnly today) =>
+        ShareableImages(days, tripImages, today).Keys.ToHashSet();
+
+    public static SharedJournalCoverDto BuildCover(JournalBookDocument? book, IReadOnlySet<Guid> shareableImageIds)
+    {
+        var cover = (book ?? JournalBookDocument.CreateDefault()).Cover ?? new JournalBookCoverDoc();
+        var front = OrDefault(cover.Front, JournalCatalog.DefaultFront);
+        Guid? photoId = null;
+        if (front == PhotoFront && cover.PhotoAttachmentId is { } id)
+        {
+            if (shareableImageIds.Contains(id))
+            {
+                photoId = id;
+            }
+            else
+            {
+                front = LabelFront;
+            }
+        }
+
+        return new SharedJournalCoverDto(
+            cover.Title,
+            cover.NameLine,
+            OrDefault(cover.Linen, JournalCatalog.DefaultLinen),
+            OrDefault(cover.Foil, JournalCatalog.DefaultFoil),
+            OrDefault(cover.Emblem, JournalCatalog.DefaultEmblem),
+            front,
+            photoId);
+    }
+
+    private static string OrDefault(string? value, string fallback) => string.IsNullOrEmpty(value) ? fallback : value;
+
+    private static bool IsShown(string key, IReadOnlySet<Guid> shownDayIds) =>
+        Guid.TryParse(key, out var id) && shownDayIds.Contains(id);
+
+    /// <summary>The opener always stays. A custom page follows the visibility of the day page before it.</summary>
+    private static List<JournalPageDoc> KeepShownPages(IEnumerable<JournalPageDoc> pages, IReadOnlySet<Guid> shownDayIds)
+    {
+        var kept = new List<JournalPageDoc>();
+        var hidden = false;
+        foreach (var page in pages)
+        {
+            if (page.Kind == JournalPageKinds.Opener)
+            {
+                kept.Add(page);
+            }
+            else if (page.Kind == JournalPageKinds.Day)
+            {
+                hidden = !IsShown(page.DayId ?? string.Empty, shownDayIds);
+                if (!hidden)
+                {
+                    kept.Add(page);
+                }
+            }
+            else if (!hidden)
+            {
+                kept.Add(page);
+            }
+        }
+
+        return kept;
+    }
+
+    private sealed record ShareableImage(Guid? RawDayId, Guid? EffectiveDayId);
+
+    private static Dictionary<Guid, ShareableImage> ShareableImages(
+        IReadOnlyList<JournalAutoFillDayFact> days,
+        IReadOnlyList<(Guid Id, Guid? DayId)> tripImages,
+        DateOnly today)
+    {
+        var factById = days.GroupBy(d => d.DayId).ToDictionary(g => g.Key, g => g.First());
+
+        var result = new Dictionary<Guid, ShareableImage>();
+        foreach (var (id, rawDayId) in tripImages)
+        {
+            if (rawDayId is null)
+            {
+                result[id] = new ShareableImage(null, null);
+                continue;
+            }
+
+            if (!factById.TryGetValue(rawDayId.Value, out var raw))
+            {
+                continue;
+            }
+
+            var effective = factById[EffectiveDayId(days, raw.DayId)!.Value];
+            if (!JournalAutoFillRules.IsUpcoming(raw.ResolvedDate, today)
+                && !JournalAutoFillRules.IsUpcoming(effective.ResolvedDate, today))
+            {
+                result[id] = new ShareableImage(raw.DayId, effective.DayId);
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>The day whose page shows an image: an outbound day folds into the first day, a return day into the last.</summary>
+    public static Guid? EffectiveDayId(IReadOnlyList<JournalAutoFillDayFact> days, Guid? rawDayId)
+    {
+        var raw = days.FirstOrDefault(d => d.DayId == rawDayId);
+        if (raw is null)
+        {
+            return rawDayId;
+        }
+
+        var dayKindFacts = days.Where(d => d.Kind == TripDayKind.Day).OrderBy(d => d.SortOrder).ToList();
+        return raw.Kind switch
+        {
+            TripDayKind.Outbound when dayKindFacts.Count > 0 => dayKindFacts[0].DayId,
+            TripDayKind.Return when dayKindFacts.Count > 0 => dayKindFacts[^1].DayId,
+            _ => raw.DayId
+        };
+    }
+
+    private static void AllowIfShareable(string? rawId, Dictionary<Guid, ShareableImage> shareable, HashSet<Guid> allowed)
+    {
+        if (Guid.TryParse(rawId, out var id) && shareable.ContainsKey(id))
+        {
+            allowed.Add(id);
+        }
+    }
+
+    private static void AllowGallery(
+        JournalElementDoc gallery,
+        Dictionary<Guid, ShareableImage> shareable,
+        IReadOnlyList<JournalAutoFillDayFact> days,
+        HashSet<Guid> allowed)
+    {
+        if (gallery.Scope == "all")
+        {
+            allowed.UnionWith(shareable.Keys);
+            return;
+        }
+
+        if (gallery.Scope != "day")
+        {
+            return;
+        }
+
+        var hasDayId = Guid.TryParse(gallery.DayId, out var dayId);
+        foreach (var (id, image) in shareable)
+        {
+            var matches = hasDayId
+                ? image.EffectiveDayId == dayId || image.RawDayId == dayId
+                : gallery.DayNumber is { } number
+                    && image.EffectiveDayId is { } effectiveId
+                    && days.Any(d => d.DayId == effectiveId && d.DayNumber == number);
+            if (matches)
+            {
+                allowed.Add(id);
+            }
+        }
+    }
+
+    /// <summary>The first day's date, only while it is still ahead; a finished or undated trip has no start to announce.</summary>
+    private static DateOnly? BeginsOn(IReadOnlyList<JournalAutoFillDayFact> days, DateOnly today)
+    {
+        var first = days.Where(d => d.Kind == TripDayKind.Day).OrderBy(d => d.SortOrder).FirstOrDefault();
+        return first?.ResolvedDate is { } date && date > today ? date : null;
+    }
+}

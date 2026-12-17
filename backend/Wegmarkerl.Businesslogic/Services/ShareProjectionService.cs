@@ -457,164 +457,52 @@ public sealed class ShareProjectionService(
     {
         var today = DateOnly.FromDateTime(_time.GetLocalNow().DateTime);
         var now = DateTimeOffset.UtcNow;
-        var isStarted = AtlasRules.IsTripStarted(trip.StartDate, trip.EndDate, today);
 
-        JournalChapter? chapter;
-        if (share.JournalChapterId.HasValue)
+        var resolved = await JournalShareResolver.ResolveAsync(db, trip, share, today, cancellationToken);
+        if (resolved is null)
         {
-            chapter = await db.JournalChapters
-                .AsNoTracking()
-                .FirstOrDefaultAsync(c => c.Id == share.JournalChapterId.Value && c.TripId == trip.Id, cancellationToken);
-
-            if (chapter is null)
+            if (share.ScopeType == ShareScopeType.Journal)
             {
-                if (share.ScopeType == ShareScopeType.Journal)
-                {
-                    throw new NotFoundException("Shared journal chapter not found.");
-                }
-                return null;
-            }
-        }
-        else
-        {
-            if (!isStarted)
-            {
-                return null;
+                throw new NotFoundException("Shared journal chapter not found.");
             }
 
-            if (trip.SharedJournalEnabled)
-            {
-                chapter = await db.JournalChapters
-                    .AsNoTracking()
-                    .FirstOrDefaultAsync(c => c.TripId == trip.Id && c.OwnerUserId == null, cancellationToken);
-            }
-            else
-            {
-                var ownerUserId = await db.TripMembers
-                    .AsNoTracking()
-                    .Where(m => m.TripId == trip.Id && m.Role == TripRole.Owner)
-                    .OrderBy(m => m.AddedAt)
-                    .Select(m => (Guid?)m.UserId)
-                    .FirstOrDefaultAsync(cancellationToken)
-                    ?? trip.CreatedByUserId;
-
-                chapter = await db.JournalChapters
-                    .AsNoTracking()
-                    .FirstOrDefaultAsync(c => c.TripId == trip.Id && c.OwnerUserId == ownerUserId, cancellationToken);
-            }
-        }
-
-        if (!isStarted && chapter is null)
-        {
             return null;
         }
 
-        string resolvedDocumentJson;
-        int schemaVersion;
-        if (isStarted)
-        {
-            var existingDoc = chapter is null ? null : JournalDocumentJson.TryDeserialize(chapter.DocumentJson);
-            var autoFillContext = await _journalService.BuildAutoFillContextAsync(
-                trip.Id,
-                legacyNoteUserId: null,
-                cancellationToken);
-            var fillResult = JournalAutoFillRules.EnsureAutoFilled(existingDoc, autoFillContext);
-            resolvedDocumentJson = !fillResult.Changed && chapter is not null
-                ? chapter.DocumentJson
-                : JournalDocumentJson.Serialize(fillResult.Document);
-            schemaVersion = chapter?.SchemaVersion ?? JournalDocumentValidator.CurrentSchemaVersion;
-        }
-        else
-        {
-            resolvedDocumentJson = chapter!.DocumentJson;
-            schemaVersion = chapter.SchemaVersion;
-        }
-
+        var isStarted = AtlasRules.IsTripStarted(trip.StartDate, trip.EndDate, today);
         var isTripOver = AtlasRules.IsTripOver(trip.StartDate, trip.EndDate, today);
         var isActive = !isTripOver;
 
-        var orderedDays = trip.Days
-            .OrderBy(d => d.SortOrder)
-            .ThenBy(d => d.Id)
-            .ToList();
+        var dayFacts = resolved.Context.Days;
+        var shownDayIds = JournalShareDocument.ShownDayIds(dayFacts, today);
+        var shownDays = dayFacts.Where(d => shownDayIds.Contains(d.DayId)).ToList();
+        var tripDayById = trip.Days.ToDictionary(d => d.Id);
 
-        var dayMetas = new List<(TripDay Day, int? DayNumber, DateOnly? ResolvedDate)>(orderedDays.Count);
-        var dayMetaById = new Dictionary<Guid, (TripDay Day, int? DayNumber, DateOnly? ResolvedDate)>(orderedDays.Count);
-        var stopDayById = new Dictionary<Guid, Guid>();
-        var legDayById = new Dictionary<Guid, Guid>();
-        Guid? firstDayId = null;
-        Guid? lastDayId = null;
-        var dayOrdinal = 0;
-
-        foreach (var day in orderedDays)
-        {
-            int? dayNumber = null;
-            if (day.Kind == TripDayKind.Day)
-            {
-                dayOrdinal++;
-                dayNumber = dayOrdinal;
-                firstDayId ??= day.Id;
-                lastDayId = day.Id;
-            }
-
-            var resolvedDate = AtlasRules.ResolveDayDate(trip.StartDate, trip.EndDate, day.Kind, day.Date, dayNumber);
-            var meta = (day, dayNumber, resolvedDate);
-            dayMetas.Add(meta);
-            dayMetaById[day.Id] = meta;
-
-            foreach (var stop in day.Stops)
-            {
-                stopDayById[stop.Id] = day.Id;
-            }
-
-            foreach (var leg in day.Legs)
-            {
-                legDayById[leg.Id] = day.Id;
-            }
-        }
-
-        var dayKindMetas = dayMetas.Where(m => m.Day.Kind == TripDayKind.Day).ToList();
         int? currentDayNumber = null;
-        if (isActive && isStarted && dayKindMetas.Count > 0)
+        if (isActive && isStarted)
         {
-            var exactToday = dayKindMetas.FirstOrDefault(m => m.ResolvedDate == today);
-            if (exactToday.Day is not null)
-            {
-                currentDayNumber = exactToday.DayNumber;
-            }
-            else
-            {
-                var latestStarted = dayKindMetas
-                    .Where(m => m.ResolvedDate.HasValue && m.ResolvedDate.Value <= today)
-                    .LastOrDefault();
-                currentDayNumber = latestStarted.Day is not null ? latestStarted.DayNumber : null;
-            }
+            var dayKindFacts = dayFacts.Where(d => d.Kind == TripDayKind.Day).ToList();
+            currentDayNumber = (dayKindFacts.FirstOrDefault(d => d.ResolvedDate == today)
+                ?? dayKindFacts.LastOrDefault(d => d.ResolvedDate.HasValue && d.ResolvedDate.Value <= today))?.DayNumber;
         }
 
-        var startedDayMetas = isStarted
-            ? dayMetas
-                .Where(m => isTripOver || (m.ResolvedDate.HasValue && m.ResolvedDate.Value <= today))
-                .ToList()
-            : [];
-        var startedDayIds = startedDayMetas.Select(m => m.Day.Id).ToHashSet();
-
-        var dayDtos = startedDayMetas
-            .Select(m => new JournalDayDto(
-                m.Day.Id,
-                m.DayNumber,
-                m.Day.Kind,
-                m.ResolvedDate,
-                m.Day.Title,
-                JournalAutoFillRules.IsUpcoming(m.ResolvedDate, today)))
+        var dayDtos = shownDays
+            .Select(d => new JournalDayDto(
+                d.DayId,
+                d.DayNumber,
+                d.Kind,
+                d.ResolvedDate,
+                tripDayById[d.DayId].Title,
+                IsUpcoming: false))
             .ToList();
 
         var stops = new List<JournalStopDto>();
         var seenCountries = new HashSet<string>(StringComparer.Ordinal);
         var countries = new List<JournalCountryDto>();
 
-        foreach (var dayMeta in startedDayMetas)
+        foreach (var dayFact in shownDays)
         {
-            var orderedStops = dayMeta.Day.Stops
+            var orderedStops = tripDayById[dayFact.DayId].Stops
                 .OrderBy(s => s.SortOrder)
                 .ThenBy(s => s.Id);
 
@@ -630,8 +518,8 @@ public sealed class ShareProjectionService(
 
                 stops.Add(new JournalStopDto(
                     stop.Id,
-                    dayMeta.Day.Id,
-                    dayMeta.DayNumber,
+                    dayFact.DayId,
+                    dayFact.DayNumber,
                     stop.Title,
                     categoryName,
                     normalizedCode,
@@ -650,59 +538,26 @@ public sealed class ShareProjectionService(
             }
         }
 
-        var orderedImages = trip.Attachments
+        var rawDayByImageId = dayFacts
+            .SelectMany(d => d.PhotoAttachmentIds.Select(id => (Id: id, DayId: d.DayId)))
+            .ToDictionary(x => x.Id, x => x.DayId);
+
+        var visibleImages = trip.Attachments
             .Where(a => a.Kind == AttachmentKind.Image)
             .OrderByDescending(a => a.CreatedAt)
             .ThenByDescending(a => a.Id)
+            .Where(a => resolved.View.AllowedImageIds.Contains(a.Id)
+                && ShareScopeRules.CanAccessAttachment(trip, share, a, now, resolved.View.AllowedImageIds))
+            .Select(a => new JournalImageDto(
+                a.Id,
+                a.Label,
+                a.OwnerType,
+                a.OwnerId,
+                rawDayByImageId.TryGetValue(a.Id, out var rawDayId)
+                    ? JournalShareDocument.EffectiveDayId(dayFacts, rawDayId)
+                    : null,
+                a.CreatedAt))
             .ToList();
-
-        var visibleImages = new List<JournalImageDto>(orderedImages.Count);
-        foreach (var img in orderedImages)
-        {
-            Guid? rawDayId = img.OwnerType switch
-            {
-                AttachmentOwnerType.Day => dayMetaById.ContainsKey(img.OwnerId) ? img.OwnerId : null,
-                AttachmentOwnerType.Stop => stopDayById.TryGetValue(img.OwnerId, out var sid) ? sid : null,
-                AttachmentOwnerType.Leg => legDayById.TryGetValue(img.OwnerId, out var lid) ? lid : null,
-                _ => null
-            };
-
-            if (!isStarted)
-            {
-                continue;
-            }
-
-            if (isActive && rawDayId.HasValue && !startedDayIds.Contains(rawDayId.Value))
-            {
-                continue;
-            }
-
-            if (!ShareScopeRules.CanAccessAttachment(trip, share, img, now, resolvedDocumentJson, today))
-            {
-                continue;
-            }
-
-            Guid? effectiveDayId = rawDayId;
-            if (rawDayId.HasValue && dayMetaById.TryGetValue(rawDayId.Value, out var imgDayMeta))
-            {
-                if (imgDayMeta.Day.Kind == TripDayKind.Outbound && firstDayId.HasValue)
-                {
-                    effectiveDayId = firstDayId.Value;
-                }
-                else if (imgDayMeta.Day.Kind == TripDayKind.Return && lastDayId.HasValue)
-                {
-                    effectiveDayId = lastDayId.Value;
-                }
-            }
-
-            visibleImages.Add(new JournalImageDto(
-                img.Id,
-                img.Label,
-                img.OwnerType,
-                img.OwnerId,
-                effectiveDayId,
-                img.CreatedAt));
-        }
 
         return new SharedJournalDto(
             trip.Id,
@@ -715,8 +570,11 @@ public sealed class ShareProjectionService(
             countries,
             stops,
             visibleImages,
-            schemaVersion,
-            resolvedDocumentJson);
+            JournalDocumentValidator.CurrentSchemaVersion,
+            JournalDocumentJson.Serialize(resolved.View.Document),
+            resolved.Cover,
+            today,
+            resolved.View.BeginsOn);
     }
 
     private async Task<IReadOnlyList<ShareLinkDto>> MapShareLinksWithCreatorsAsync(

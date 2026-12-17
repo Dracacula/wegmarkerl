@@ -520,18 +520,18 @@ public sealed class AtlasService(
                 ? lMap
                 : new Dictionary<Guid, Guid>();
 
-            var orderedVisibleStops = tripStopRows
+            var orderedStops = tripStopRows
                 .OrderBy(s => s.DaySortOrder)
                 .ThenBy(s => s.DayId)
                 .ThenBy(s => s.StopSortOrder)
                 .ThenBy(s => s.StopId)
                 .ToList();
 
-            var stops = new List<JournalStopDto>(orderedVisibleStops.Count);
+            var stops = new List<JournalStopDto>(orderedStops.Count);
             var seenCountries = new HashSet<string>(StringComparer.Ordinal);
             var countries = new List<JournalCountryDto>();
 
-            foreach (var stop in orderedVisibleStops)
+            foreach (var stop in orderedStops)
             {
                 var normalizedCode = NormalizeOptionalCode(stop.CountryCode);
                 dayMetaByDayId.TryGetValue(stop.DayId, out var stopDayMeta);
@@ -558,8 +558,6 @@ public sealed class AtlasService(
             }
 
             var rawTripImages = imagesByTrip.TryGetValue(trip.TripId, out var imgList) ? imgList : [];
-            var dayIdsWithStops = tripStopRows.Select(s => s.DayId).ToHashSet();
-            var rawDayIdsWithPhotos = new HashSet<Guid>();
             var visibleImages = new List<JournalImageDto>(rawTripImages.Count);
             var visibleImageIds = new List<Guid>(rawTripImages.Count);
 
@@ -572,11 +570,6 @@ public sealed class AtlasService(
                     AttachmentOwnerType.Leg => legDayByLegId.TryGetValue(img.OwnerId, out var lid) ? lid : null,
                     _ => null
                 };
-
-                if (rawDayId.HasValue)
-                {
-                    rawDayIdsWithPhotos.Add(rawDayId.Value);
-                }
 
                 if (isActive && rawDayId.HasValue && !startedDayIds.Contains(rawDayId.Value))
                 {
@@ -608,39 +601,24 @@ public sealed class AtlasService(
 
             notesByTrip.TryGetValue(trip.TripId, out var legacyNoteText);
 
-            var tripDayIds = tripDayMetas.Select(m => m.Day.Id).ToHashSet();
-            var photoIdsByDay = JournalDayAttachmentRules.PhotoIdsByDay(
-                rawTripImages.Select(i => new JournalAttachmentRef(i.Id, i.OwnerType, i.OwnerId, i.CreatedAt)),
-                tripDayIds, stopDayByStopId, legDayByLegId);
-            var ticketByDay = JournalDayAttachmentRules.TicketsByDay(
-                ticketsByTrip.TryGetValue(trip.TripId, out var ticketList) ? ticketList : [],
-                tripDayIds,
-                stopDayByStopId,
-                legDayByLegId,
-                legSourcesByTrip.TryGetValue(trip.TripId, out var legSources) ? legSources : [],
-                tripStopRows.ToDictionary(s => s.StopId, s => s.StopTitle));
-
-            var autoFillDays = tripDayMetas
-                .Select(m => new JournalAutoFillDayFact(
-                    m.Day.Id,
-                    m.Day.Kind,
-                    m.ResolvedDate,
-                    m.DayNumber,
-                    m.Day.SortOrder,
-                    dayIdsWithStops.Contains(m.Day.Id),
-                    photoIdsByDay.GetValueOrDefault(m.Day.Id) ?? [],
-                    ticketByDay.GetValueOrDefault(m.Day.Id),
-                    HasWeather: false))
-                .ToList();
-
-            var autoFillContext = new JournalAutoFillContext(
-                trip.TripId,
-                trip.StartDate,
-                trip.EndDate,
-                today,
-                autoFillDays,
-                countries.Where(c => c.State != AtlasCountryState.Planned).Select(c => c.Code).ToList(),
-                legacyNoteText);
+            var legSources = legSourcesByTrip.TryGetValue(trip.TripId, out var legSourceMap)
+                ? legSourceMap
+                : new Dictionary<Guid, JournalLegSource>();
+            var autoFillContext = JournalDayFactBuilder.Build(
+                new JournalTripFacts(
+                    trip.TripId,
+                    trip.StartDate,
+                    trip.EndDate,
+                    today,
+                    tripDayRows.Select(d => new JournalFactDay(d.Id, d.Kind, d.Date, d.SortOrder)).ToList(),
+                    tripStopRows
+                        .Select(s => new JournalFactStop(s.StopId, s.DayId, s.StopTitle, s.CountryCode, s.StopSortOrder))
+                        .ToList(),
+                    legSources.Values.Select(l => new JournalFactLeg(l, legDayByLegId[l.Id])).ToList(),
+                    rawTripImages.Select(i => new JournalAttachmentRef(i.Id, i.OwnerType, i.OwnerId, i.CreatedAt)).ToList(),
+                    ticketsByTrip.TryGetValue(trip.TripId, out var ticketList) ? ticketList : []),
+                legacyNoteText,
+                countries.Where(c => c.State != AtlasCountryState.Planned).Select(c => c.Code).ToList()).Context;
 
             var (activeChapter, activeDoc) = await _journalService.EnsureAndGetActiveChapterAsync(
                 trip.TripId,
