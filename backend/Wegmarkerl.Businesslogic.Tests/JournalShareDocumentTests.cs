@@ -295,6 +295,48 @@ public sealed class JournalShareDocumentTests
         }
     }
 
+    private static JournalElementDoc Stamp(string? countryCode, string id) =>
+        new() { Id = id, Type = "stamp", CountryCode = countryCode };
+
+    [Fact]
+    public void Build_StampsOfCountriesOutsideShownDays_AreDroppedFromEveryKeptPage()
+    {
+        var past = Guid.NewGuid();
+        var future = Guid.NewGuid();
+        var doc = Doc(
+            new JournalPageDoc
+            {
+                Id = "opener",
+                Kind = JournalPageKinds.Opener,
+                Elements = [Stamp("IT", "opener-it"), Stamp("AT", "opener-at"), Stamp(null, "opener-legacy")]
+            },
+            DayPage(past, Stamp("it", "day-it-lower"), Stamp("AT", "day-at")),
+            Custom("scrap", Stamp("IT", "custom-it"), Stamp("AT", "custom-at")),
+            DayPage(future));
+
+        var view = JournalShareDocument.Build(
+            doc,
+            [Day(past, 1, new DateOnly(2026, 7, 1)), Day(future, 2, new DateOnly(2026, 7, 9))],
+            [],
+            Today,
+            shownCountryCodes: new HashSet<string> { "AT" });
+
+        var kept = view.Document.Pages.SelectMany(p => p.Elements).Where(e => e.Type == "stamp").Select(e => e.Id).ToArray();
+        Assert.Equal(["opener-at", "opener-legacy", "day-at", "custom-at"], kept);
+    }
+
+    [Fact]
+    public void Build_WithoutShownCountries_DropsEveryCountryStamp()
+    {
+        var past = Guid.NewGuid();
+        var doc = Doc(Opener(), DayPage(past, Stamp("AT", "s")));
+        doc.Pages[0].Elements.Add(Stamp("IT", "o"));
+
+        var view = JournalShareDocument.Build(doc, [Day(past, 1, new DateOnly(2026, 7, 1))], [], Today);
+
+        Assert.DoesNotContain(view.Document.Pages.SelectMany(p => p.Elements), e => e.Type == "stamp");
+    }
+
     private static JournalBookDocument Book(Guid? photo, string front = "photo", string? title = "Our book", string? nameLine = "Alex") => new()
     {
         Cover = new JournalBookCoverDoc

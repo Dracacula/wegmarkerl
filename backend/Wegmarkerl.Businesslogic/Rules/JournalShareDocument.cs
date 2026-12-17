@@ -20,18 +20,30 @@ public static class JournalShareDocument
 
     /// <param name="tripImages">Every image of the trip with the day that owns it (null for trip-level images).</param>
     /// <param name="includeTickets">Booking references are removed from every element unless the link includes tickets.</param>
+    /// <param name="shownCountryCodes">Countries of the stops on shown days. A stamp of any other country is dropped from every kept page, the opener included, because the stored opener can carry a country another trip unlocked. Null means none.</param>
     public static JournalShareView Build(
         JournalDocument filled,
         IReadOnlyList<JournalAutoFillDayFact> days,
         IReadOnlyList<(Guid Id, Guid? DayId)> tripImages,
         DateOnly today,
-        bool includeTickets = false)
+        bool includeTickets = false,
+        IReadOnlySet<string>? shownCountryCodes = null)
     {
         var shownDayIds = ShownDayIds(days, today);
         var doc = JournalDocumentJson.Clone(filled);
         doc.Pages = KeepShownPages(doc.Pages, shownDayIds);
         doc.GeneratedDayKeys = doc.GeneratedDayKeys.Where(k => k == JournalAutoFillRules.IntroKey || IsShown(k, shownDayIds)).ToList();
         doc.RemovedDayKeys = doc.RemovedDayKeys.Where(k => IsShown(k, shownDayIds)).ToList();
+
+        var shownCountries = (shownCountryCodes ?? new HashSet<string>())
+            .Select(c => c.Trim().ToUpperInvariant())
+            .ToHashSet(StringComparer.Ordinal);
+        foreach (var page in doc.Pages)
+        {
+            page.Elements.RemoveAll(e => e.Type == "stamp"
+                && e.CountryCode is { } code
+                && !shownCountries.Contains(code.Trim().ToUpperInvariant()));
+        }
 
         if (!includeTickets)
         {

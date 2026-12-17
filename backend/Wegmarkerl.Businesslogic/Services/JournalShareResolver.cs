@@ -55,7 +55,16 @@ internal static class JournalShareResolver
         var filled = JournalAutoFillRules.EnsureAutoFilled(existing, context).Document;
 
         var tripImages = TripImages(trip, context.Days);
-        var view = JournalShareDocument.Build(filled, context.Days, tripImages, today, share.IncludeTickets);
+        var shownDayIds = JournalShareDocument.ShownDayIds(context.Days, today);
+        var shownCountryCodes = trip.Days
+            .Where(d => shownDayIds.Contains(d.Id))
+            .SelectMany(d => d.Stops)
+            .Select(s => s.CountryCode)
+            .Where(c => !string.IsNullOrWhiteSpace(c))
+            .Select(c => c!.Trim().ToUpperInvariant())
+            .ToHashSet(StringComparer.Ordinal);
+        var view = JournalShareDocument.Build(
+            filled, context.Days, tripImages, today, share.IncludeTickets, shownCountryCodes);
 
         var bookOwnerId = chapter?.OwnerUserId ?? tripOwnerId;
         var book = await db.JournalBooks

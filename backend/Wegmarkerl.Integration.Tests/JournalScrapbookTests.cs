@@ -1212,6 +1212,106 @@ public sealed class JournalScrapbookTests
         }
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SharedJournal_CountryUnlockedByAnotherTrip_NeverStampsAnUpcomingOrUndatedTrip(bool undated)
+    {
+        using var baseFactory = new WegmarkerlWebApplicationFactory();
+        var (app, _) = CreateApp(baseFactory, new DateTimeOffset(2026, 9, 1, 12, 0, 0, TimeSpan.Zero));
+        using var _app = app;
+        var client = CreateCookieClient(app);
+        var anon = CreateCookieClient(app);
+        await RegisterAndAttachCsrfAsync(client, "stamp@share.test", "Sharer", TestSetup.Token);
+
+        // An earlier trip already unlocked Italy in the user's Atlas.
+        var earlier = await CreateTripAsync(client, "Venice 2024", new DateOnly(2024, 5, 1), new DateOnly(2024, 5, 2));
+        await CreateStopAsync(client, earlier.Id, earlier.Days[0].Id, "Venice", 45.4408, 12.3155);
+
+        var upcoming = undated
+            ? await CreateTripAsync(client, "Someday Italy", null, null)
+            : await CreateTripAsync(client, "Italy Next Month", new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 3));
+        await CreateStopAsync(client, upcoming.Id, upcoming.Days[0].Id, "Rome", 41.9028, 12.4964);
+
+        // The member read stamps the opener with the Atlas-unlocked country and stores it.
+        var journal = await GetJournalAsync(client);
+        var stored = journal.Trips.Single(t => t.TripId == upcoming.Id).ActiveChapter!.DocumentJson;
+        Assert.Contains("\"countryCode\":\"IT\"", stored, StringComparison.Ordinal);
+
+        var share = await CreateJournalShareAsync(client, upcoming.Id);
+        var shared = await GetSharedJournalAsync(anon, share.Token);
+
+        Assert.Empty(shared.Countries);
+        Assert.DoesNotContain("\"IT\"", shared.DocumentJson, StringComparison.Ordinal);
+        Assert.DoesNotContain("countryCode", shared.DocumentJson, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task SharedJournal_StampOfCountryOnAShownDay_Stays()
+    {
+        using var baseFactory = new WegmarkerlWebApplicationFactory();
+        var (app, _) = CreateApp(baseFactory, new DateTimeOffset(2026, 9, 1, 12, 0, 0, TimeSpan.Zero));
+        using var _app = app;
+        var client = CreateCookieClient(app);
+        var anon = CreateCookieClient(app);
+        await RegisterAndAttachCsrfAsync(client, "stamp2@share.test", "Sharer", TestSetup.Token);
+        var trip = await CreateTripAsync(client, "Tallinn Start", new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 3));
+        await CreateStopAsync(client, trip.Id, trip.Days[0].Id, "Tallinn", 59.4370, 24.7536);
+        await CreateStopAsync(client, trip.Id, trip.Days[2].Id, "Vilnius", 54.6872, 25.2797);
+        _ = await GetJournalAsync(client);
+        var share = await CreateJournalShareAsync(client, trip.Id);
+
+        var shared = await GetSharedJournalAsync(anon, share.Token);
+
+        var stamps = ReadDocument(shared).Pages.SelectMany(p => p.Elements).Where(e => e.Type == "stamp").ToList();
+        Assert.Equal(["EE"], stamps.Select(e => e.CountryCode!).ToArray());
+    }
+
+    [Fact]
+    public async Task SharedJournal_StoredV1Chapter_IsUpgradedAndStillFiltersUpcomingDays()
+    {
+        using var baseFactory = new WegmarkerlWebApplicationFactory();
+        var (app, _) = CreateApp(baseFactory, new DateTimeOffset(2026, 9, 2, 12, 0, 0, TimeSpan.Zero));
+        using var _app = app;
+        var client = CreateCookieClient(app);
+        var anon = CreateCookieClient(app);
+        var me = await RegisterAndAttachCsrfAsync(client, "v1share@share.test", "Legacy", TestSetup.Token);
+        var trip = await CreateTripAsync(client, "Old Book", new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 3));
+
+        var generatedKeys = string.Join(",", trip.Days.Select(d => $"\"{d.Id}\"").Prepend("\"intro\""));
+        string Note(string text) => $"{{\"id\":\"n-{text}\",\"type\":\"note\",\"x\":10,\"y\":10,\"w\":50,\"h\":20,\"text\":\"{text}\"}}";
+        var v1Json = "{\"version\":1,\"generatedDayKeys\":[" + generatedKeys + "],\"pages\":["
+            + "{\"id\":\"p-1\",\"elements\":[]},"
+            + $"{{\"id\":\"p-2\",\"dayId\":\"{trip.Days[0].Id}\",\"dayNumber\":1,\"elements\":[{Note("PAST_V1_NOTE")}]}},"
+            + $"{{\"id\":\"p-3\",\"dayId\":\"{trip.Days[2].Id}\",\"dayNumber\":3,\"elements\":[{Note("FUTURE_V1_NOTE")}]}}]}}";
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<WegmarkerlDbContext>();
+            db.JournalChapters.Add(new Wegmarkerl.Entities.JournalChapter
+            {
+                Id = Guid.NewGuid(),
+                TripId = trip.Id,
+                OwnerUserId = me.Id,
+                SchemaVersion = 1,
+                DocumentJson = v1Json,
+                Revision = 1,
+                UpdatedByUserId = me.Id,
+                CreatedAt = DateTimeOffset.UtcNow,
+                UpdatedAt = DateTimeOffset.UtcNow
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var share = await CreateJournalShareAsync(client, trip.Id);
+        var shared = await GetSharedJournalAsync(anon, share.Token);
+
+        Assert.Equal(2, shared.SchemaVersion);
+        Assert.Contains("PAST_V1_NOTE", shared.DocumentJson, StringComparison.Ordinal);
+        Assert.DoesNotContain("FUTURE_V1_NOTE", shared.DocumentJson, StringComparison.Ordinal);
+        Assert.DoesNotContain(ReadDocument(shared).Pages, p => p.DayId == trip.Days[2].Id.ToString());
+        Assert.DoesNotContain(trip.Days[2].Id.ToString(), shared.DocumentJson, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task SharedJournal_TicketBookingRef_IsStrippedUnlessTicketsAreIncluded()
     {
