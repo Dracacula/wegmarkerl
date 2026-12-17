@@ -7,6 +7,7 @@ import {
   chooseAutopilotLayout,
   COVER_OPTIONS,
   findLayout,
+  firstFreeSlot,
   LAYOUTS,
   suggestLayouts,
 } from './catalog';
@@ -105,5 +106,26 @@ describe('applyLayout', () => {
 
   it('returns the page unchanged for an unknown layout', () => {
     expect(applyLayout(page, 'missing.v9')).toBe(page);
+  });
+});
+
+describe('firstFreeSlot', () => {
+  const page = (elements: Partial<JournalElement>[], layoutId: string | null = 'photo-note.v1') =>
+    ({ id: 'p', kind: 'day', layoutId, arrangedBy: 'auto', elements }) as unknown as JournalPageDocV2;
+
+  it('returns the first slot of the layout that accepts the kind', () => {
+    expect(firstFreeSlot(page([]), 'photo')?.id).toBe('p1');
+    expect(firstFreeSlot(page([]), 'note')?.id).toBe('n1');
+  });
+
+  it('skips slots already held by an element via slotId', () => {
+    expect(firstFreeSlot(page([{ id: 'a', type: 'note', slotId: 'n1' }]), 'note')).toBeUndefined();
+    expect(firstFreeSlot(page([{ id: 'a', type: 'photo', slotId: 'p1' }]), 'note')?.id).toBe('n1');
+  });
+
+  it('is undefined without a known layout or a matching slot kind', () => {
+    expect(firstFreeSlot(page([], null), 'photo')).toBeUndefined();
+    expect(firstFreeSlot(page([], 'nope'), 'photo')).toBeUndefined();
+    expect(firstFreeSlot(page([]), 'sticker')).toBeUndefined();
   });
 });

@@ -50,6 +50,14 @@ export function findLayout(id: string | null | undefined): JournalLayout | undef
   return id ? LAYOUT_BY_ID.get(id) : undefined;
 }
 
+/** First slot of the page's layout that accepts `kind` and that no element holds via `slotId`. */
+export function firstFreeSlot(page: JournalPageDocV2, kind: string): LayoutSlot | undefined {
+  const layout = findLayout(page.layoutId);
+  if (!layout) return undefined;
+  const held = new Set(page.elements.map((el) => el.slotId));
+  return layout.slots.find((slot) => slot.accepts.includes(kind) && !held.has(slot.id));
+}
+
 type Placed = Pick<JournalElement, 'id' | 'type' | 'x' | 'y' | 'zIndex'>;
 
 /** Reading order (y, x, zIndex), stable; each slot in order takes the first unassigned element it accepts. */
