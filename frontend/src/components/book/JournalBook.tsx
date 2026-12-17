@@ -183,6 +183,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
         canNext={canStep(index, 1, mode, length)}
         onPrev={() => step(-1)}
         onNext={() => step(1)}
+        closed={view.right?.kind === 'cover'}
         links={links}
         fixtures={
           <>

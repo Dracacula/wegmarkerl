@@ -34,6 +34,8 @@ interface BookShellProps {
   canNext: boolean;
   onPrev(): void;
   onNext(): void;
+  /** The cover board is not paper: no gutter shading over it. */
+  closed: boolean;
   links: readonly PagerLink[];
   /** Fore-edge tabs and the ribbon sit on the book frame. */
   fixtures: ReactNode;
@@ -107,7 +109,7 @@ function RoundButton({ label, disabled, onClick, children }: { label: string; di
 }
 
 export function BookShell(props: BookShellProps) {
-  const { mode, left, right, stack, title, subtitle, pageLabel, canPrev, canNext, onPrev, onNext, links, fixtures } = props;
+  const { mode, left, right, stack, title, subtitle, pageLabel, canPrev, canNext, onPrev, onNext, closed, links, fixtures } = props;
   const { t } = useTranslation();
   const { ref, viewport } = useDeskViewport();
   const scale = computeBookScale(viewport, mode, BOOK_CHROME[mode]);
@@ -161,7 +163,9 @@ export function BookShell(props: BookShellProps) {
               {right && (
                 <div className="relative" style={{ borderRadius: '0 3px 3px 0', boxShadow: stackShadow('right', stack.right) }}>
                   {right}
-                  <span aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ borderRadius: 'inherit', background: BOOK_FRAME_STYLE.rightShade }} />
+                  {!closed && (
+                    <span aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ borderRadius: 'inherit', background: BOOK_FRAME_STYLE.rightShade }} />
+                  )}
                   {canNext && <CornerCurl />}
                   {!left && canPrev && <Edge side="prev" label={prevLabel} onClick={onPrev} />}
                   {canNext && <Edge side="next" label={nextLabel} onClick={onNext} />}

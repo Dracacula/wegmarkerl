@@ -42,9 +42,15 @@ export default async function ({ page, baseUrl, viewport, shot }) {
   const wanted = hit.found.key;
   await shot('desktop-spread');
   await assertBookFontsLoaded(page);
-  await page.evaluate(() => document.documentElement.classList.add('dark'));
+  await page.evaluate(() => {
+    document.documentElement.classList.add('dark');
+    document.documentElement.dataset.theme = 'dark';
+  });
   await shot('desktop-spread-dark');
-  await page.evaluate(() => document.documentElement.classList.remove('dark'));
+  await page.evaluate(() => {
+    document.documentElement.classList.remove('dark');
+    delete document.documentElement.dataset.theme;
+  });
 
   await page.setViewportSize(MOBILE_SIZE);
   await page.waitForTimeout(LIMITS.settleMs);
