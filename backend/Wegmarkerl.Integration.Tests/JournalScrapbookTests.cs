@@ -29,18 +29,19 @@ public sealed class JournalScrapbookTests
 
     private static readonly byte[] MinimalPdfBytes = Encoding.ASCII.GetBytes("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF");
 
-    private sealed class MutableTimeProvider(DateTimeOffset initialUtc) : TimeProvider
+    private sealed class MutableTimeProvider(DateTimeOffset initialUtc, TimeZoneInfo? localZone = null) : TimeProvider
     {
         public DateTimeOffset CurrentUtc { get; set; } = initialUtc;
         public override DateTimeOffset GetUtcNow() => CurrentUtc;
-        public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
+        public override TimeZoneInfo LocalTimeZone => localZone ?? TimeZoneInfo.Utc;
     }
 
     private static (WebApplicationFactory<Program> App, MutableTimeProvider Clock) CreateApp(
         WegmarkerlWebApplicationFactory baseFactory,
-        DateTimeOffset initialUtc)
+        DateTimeOffset initialUtc,
+        TimeZoneInfo? localZone = null)
     {
-        var clock = new MutableTimeProvider(initialUtc);
+        var clock = new MutableTimeProvider(initialUtc, localZone);
         var app = baseFactory.WithWebHostBuilder(builder =>
         {
             builder.ConfigureServices(services =>
@@ -891,8 +892,183 @@ public sealed class JournalScrapbookTests
         Assert.Equal("Lisbon Sun", legacyImported.Title);
     }
 
+    private static async Task<JournalResponseDto> GetJournalAsync(HttpClient client)
+    {
+        var resp = await client.GetAsync("/api/atlas/journal");
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        return (await resp.Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions))!;
+    }
+
     [Fact]
-    public async Task JournalBookCover_PersistsCustomization_ValidatesOwnership_AndSurvivesReload()
+    public async Task GetJournal_PlannedTrip_HasChapterWithDraftPagesAndUpcomingDays()
+    {
+        using var baseFactory = new WegmarkerlWebApplicationFactory();
+        var (app, _) = CreateApp(baseFactory, new DateTimeOffset(2026, 6, 15, 10, 0, 0, TimeSpan.Zero));
+        using var _app = app;
+        var client = CreateCookieClient(app);
+        await RegisterAndAttachCsrfAsync(client, "planned@scrapbook.test", "Planner", TestSetup.Token);
+        var trip = await CreateTripAsync(client, "Summer Plan", new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 3));
+        await CreateStopAsync(client, trip.Id, trip.Days[0].Id, "Vienna", 48.2082, 16.3738);
+
+        var journal = await GetJournalAsync(client);
+
+        var jt = Assert.Single(journal.Trips);
+        Assert.True(jt.IsUpcoming);
+        Assert.Equal(3, jt.Days!.Count);
+        Assert.All(jt.Days, d => Assert.True(d.IsUpcoming));
+        var chapter = Assert.IsType<JournalChapterDto>(jt.ActiveChapter);
+        Assert.Equal(1, chapter.Revision);
+        var doc = JournalDocumentJson.TryDeserialize(chapter.DocumentJson)!;
+        Assert.Equal(JournalPageKinds.Opener, doc.Pages[0].Kind);
+        Assert.Equal(trip.Days.Select(d => d.Id.ToString()), doc.Pages.Skip(1).Select(p => p.DayId));
+        Assert.All(doc.Pages.Skip(1), p => Assert.Equal(JournalPageKinds.Day, p.Kind));
+    }
+
+    [Fact]
+    public async Task GetJournal_UndatedTrip_IsListedLast_AllDaysUpcoming()
+    {
+        using var baseFactory = new WegmarkerlWebApplicationFactory();
+        var (app, _) = CreateApp(baseFactory, new DateTimeOffset(2026, 6, 15, 10, 0, 0, TimeSpan.Zero));
+        using var _app = app;
+        var client = CreateCookieClient(app);
+        await RegisterAndAttachCsrfAsync(client, "undated@scrapbook.test", "Dreamer", TestSetup.Token);
+
+        var zeta = await CreateTripAsync(client, "Zeta Someday", null, null);
+        var alpha = await CreateTripAsync(client, "Alpha Someday", null, null);
+        var twinA = await CreateTripAsync(client, "Twin", null, null);
+        var twinB = await CreateTripAsync(client, "Twin", null, null);
+        var dated = await CreateTripAsync(client, "Dated Last Created", new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 2));
+        await CreateStopAsync(client, dated.Id, dated.Days[0].Id, "Vienna", 48.2082, 16.3738);
+
+        var journal = await GetJournalAsync(client);
+
+        var twinsById = new[] { twinA.Id, twinB.Id }.OrderBy(id => id).ToArray();
+        Assert.Equal(
+            [dated.Id, alpha.Id, twinsById[0], twinsById[1], zeta.Id],
+            journal.Trips.Select(t => t.TripId).ToArray());
+
+        foreach (var jt in journal.Trips.Skip(1))
+        {
+            Assert.True(jt.IsUpcoming);
+            var day = Assert.Single(jt.Days!);
+            Assert.Null(day.Date);
+            Assert.True(day.IsUpcoming);
+            var doc = JournalDocumentJson.TryDeserialize(jt.ActiveChapter!.DocumentJson)!;
+            Assert.Equal(JournalPageKinds.Opener, doc.Pages[0].Kind);
+            Assert.Equal(day.DayId.ToString(), Assert.Single(doc.Pages.Skip(1)).DayId);
+        }
+
+        Assert.Equal(1, journal.UnderFoilCount + journal.ScratchedCount);
+    }
+
+    [Fact]
+    public async Task GetJournal_ReturnsServerLocalToday()
+    {
+        using var baseFactory = new WegmarkerlWebApplicationFactory();
+        // 20:00 UTC on Jun 15 is already 06:00 on Jun 16 at UTC+10.
+        var zone = TimeZoneInfo.CreateCustomTimeZone("test+10", TimeSpan.FromHours(10), "test+10", "test+10");
+        var (app, _) = CreateApp(baseFactory, new DateTimeOffset(2026, 6, 15, 20, 0, 0, TimeSpan.Zero), zone);
+        using var _app = app;
+        var client = CreateCookieClient(app);
+        await RegisterAndAttachCsrfAsync(client, "today@scrapbook.test", "Clock", TestSetup.Token);
+        var trip = await CreateTripAsync(client, "Starts Local Today", new DateOnly(2026, 6, 16), new DateOnly(2026, 6, 17));
+
+        var journal = await GetJournalAsync(client);
+
+        Assert.Equal(new DateOnly(2026, 6, 16), journal.Today);
+        var jt = Assert.Single(journal.Trips);
+        Assert.Equal(trip.Id, jt.TripId);
+        Assert.False(jt.IsUpcoming);
+        var day = Assert.Single(jt.Days!);
+        Assert.Equal(new DateOnly(2026, 6, 16), day.Date);
+        Assert.False(day.IsUpcoming);
+        var doc = JournalDocumentJson.TryDeserialize(jt.ActiveChapter!.DocumentJson)!;
+        Assert.Equal(3, doc.Pages.Count);
+    }
+
+    [Fact]
+    public async Task GetJournal_ItineraryDayAdded_ReconciledOnNextRead()
+    {
+        using var baseFactory = new WegmarkerlWebApplicationFactory();
+        var (app, _) = CreateApp(baseFactory, new DateTimeOffset(2026, 6, 15, 10, 0, 0, TimeSpan.Zero));
+        using var _app = app;
+        var client = CreateCookieClient(app);
+        await RegisterAndAttachCsrfAsync(client, "reconcile@scrapbook.test", "Planner", TestSetup.Token);
+        var trip = await CreateTripAsync(client, "Growing Plan", new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 2));
+
+        var before = Assert.Single((await GetJournalAsync(client)).Trips);
+        var docBefore = JournalDocumentJson.TryDeserialize(before.ActiveChapter!.DocumentJson)!;
+        Assert.Equal(3, docBefore.Pages.Count);
+
+        var addResp = await client.PostAsJsonAsync(
+            $"/api/trips/{trip.Id}/days",
+            new CreateDayRequest(TripDayKind.Day, new DateOnly(2026, 7, 3), "Bonus day", null));
+        Assert.Equal(HttpStatusCode.Created, addResp.StatusCode);
+        var newDay = (await addResp.Content.ReadFromJsonAsync<TripDayDto>(JsonOptions))!;
+
+        var after = Assert.Single((await GetJournalAsync(client)).Trips);
+        var docAfter = JournalDocumentJson.TryDeserialize(after.ActiveChapter!.DocumentJson)!;
+        Assert.Equal(4, docAfter.Pages.Count);
+        Assert.Equal(newDay.Id.ToString(), docAfter.Pages[^1].DayId);
+        Assert.Contains(newDay.Id, after.Days!.Select(d => d.DayId));
+        Assert.Equal(before.ActiveChapter.Revision + 1, after.ActiveChapter.Revision);
+    }
+
+    [Fact]
+    public async Task GetJournal_SecondRead_DoesNotBumpRevision()
+    {
+        using var baseFactory = new WegmarkerlWebApplicationFactory();
+        var (app, _) = CreateApp(baseFactory, new DateTimeOffset(2026, 6, 15, 10, 0, 0, TimeSpan.Zero));
+        using var _app = app;
+        var client = CreateCookieClient(app);
+        await RegisterAndAttachCsrfAsync(client, "stable@scrapbook.test", "Steady", TestSetup.Token);
+        var planned = await CreateTripAsync(client, "Planned", new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 3));
+        await CreateStopAsync(client, planned.Id, planned.Days[0].Id, "Vienna", 48.2082, 16.3738);
+        await CreateTripAsync(client, "Someday", null, null);
+        var past = await CreateTripAsync(client, "Past", new DateOnly(2026, 5, 1), new DateOnly(2026, 5, 2));
+        await CreateStopAsync(client, past.Id, past.Days[0].Id, "Graz", 47.0707, 15.4395);
+
+        var first = await GetJournalAsync(client);
+        var second = await GetJournalAsync(client);
+
+        Assert.Equal(3, first.Trips.Count);
+        Assert.Equal(
+            first.Trips.Select(t => (t.TripId, t.ActiveChapter!.Id, t.ActiveChapter.Revision, t.ActiveChapter.DocumentJson, t.ActiveChapter.UpdatedAt)),
+            second.Trips.Select(t => (t.TripId, t.ActiveChapter!.Id, t.ActiveChapter.Revision, t.ActiveChapter.DocumentJson, t.ActiveChapter.UpdatedAt)));
+        Assert.All(second.Trips, t => Assert.Equal(1, t.ActiveChapter!.Revision));
+    }
+
+    [Fact]
+    public async Task SaveChapter_OnStaleRevisionAfterServerFill_Returns409WithLatest()
+    {
+        using var baseFactory = new WegmarkerlWebApplicationFactory();
+        var (app, _) = CreateApp(baseFactory, new DateTimeOffset(2026, 6, 15, 10, 0, 0, TimeSpan.Zero));
+        using var _app = app;
+        var client = CreateCookieClient(app);
+        await RegisterAndAttachCsrfAsync(client, "stale@scrapbook.test", "Editor", TestSetup.Token);
+        var trip = await CreateTripAsync(client, "Stale Plan", new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 2));
+
+        var held = Assert.Single((await GetJournalAsync(client)).Trips).ActiveChapter!;
+
+        var addResp = await client.PostAsJsonAsync(
+            $"/api/trips/{trip.Id}/days",
+            new CreateDayRequest(TripDayKind.Day, new DateOnly(2026, 7, 3), "Bonus day", null));
+        Assert.Equal(HttpStatusCode.Created, addResp.StatusCode);
+        var filled = Assert.Single((await GetJournalAsync(client)).Trips).ActiveChapter!;
+        Assert.Equal(held.Revision + 1, filled.Revision);
+
+        var staleSave = await client.PutAsJsonAsync(
+            $"/api/trips/{trip.Id}/journal/chapter",
+            new SaveJournalChapterRequest(held.Id, held.Revision, held.DocumentJson));
+
+        Assert.Equal(HttpStatusCode.Conflict, staleSave.StatusCode);
+        var conflict = (await staleSave.Content.ReadFromJsonAsync<JournalConflictResponseDto>(JsonOptions))!;
+        Assert.Equal(filled.Revision, conflict.LatestChapter.Revision);
+        Assert.Equal(filled.DocumentJson, conflict.LatestChapter.DocumentJson);
+    }
+
+    [Fact]
+    public async Task JournalBookCover_PersistsCustomization_AndValidatesOwnership()
     {
         using var baseFactory = new WegmarkerlWebApplicationFactory();
         var (app, _) = CreateApp(baseFactory, new DateTimeOffset(2026, 9, 10, 12, 0, 0, TimeSpan.Zero));
@@ -909,14 +1085,6 @@ public sealed class JournalScrapbookTests
 
         var ownerPhoto = await UploadFileAsync(ownerClient, ownerTrip.Id, AttachmentOwnerType.Trip, ownerTrip.Id, AttachmentKind.Image, "Benagil", "benagil.png", "image/png", MinimalPngBytes);
         var otherPhoto = await UploadFileAsync(otherClient, otherTrip.Id, AttachmentOwnerType.Trip, otherTrip.Id, AttachmentKind.Image, "Secret", "secret.png", "image/png", MinimalPngBytes);
-
-        // Default cover returned on GET /api/atlas/journal.
-        var initial = await (await ownerClient.GetAsync("/api/atlas/journal")).Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions);
-        Assert.NotNull(initial?.Cover);
-        Assert.Equal("forest", initial!.Cover!.CoverColor);
-        Assert.Equal("compass", initial.Cover.Emblem);
-        Assert.True(initial.Cover.GoldFoil);
-        Assert.False(initial.Cover.Embossed);
 
         // Foreign photo attachment rejected.
         var badPhotoResp = await ownerClient.PutAsJsonAsync(
@@ -944,12 +1112,13 @@ public sealed class JournalScrapbookTests
         Assert.False(saved.GoldFoil);
         Assert.True(saved.Embossed);
 
-        // Reload via GET /api/atlas/journal returns the saved cover.
-        var reloaded = await (await ownerClient.GetAsync("/api/atlas/journal")).Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions);
-        Assert.NotNull(reloaded?.Cover);
-        Assert.Equal("burgundy", reloaded!.Cover!.CoverColor);
-        Assert.Equal(ownerPhoto.Id, reloaded.Cover.CoverPhotoAttachmentId);
-        Assert.True(reloaded.Cover.Embossed);
+        // The saved row survives in storage (the journal read no longer carries the cover).
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<WegmarkerlDbContext>();
+        var row = await db.JournalBookCovers.AsNoTracking().SingleAsync();
+        Assert.Equal("burgundy", row.CoverColor);
+        Assert.Equal(ownerPhoto.Id, row.CoverPhotoAttachmentId);
+        Assert.True(row.Embossed);
     }
 
     private static string ReadZipEntryText(byte[] zipBytes, string entryName)

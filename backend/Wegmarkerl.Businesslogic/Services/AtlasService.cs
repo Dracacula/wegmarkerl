@@ -275,11 +275,10 @@ public sealed class AtlasService(
         Guid userId,
         CancellationToken cancellationToken = default)
     {
-        var datedTrips = await (
+        var memberTrips = await (
             from m in db.TripMembers.AsNoTracking()
             where m.UserId == userId
             join t in db.Trips.AsNoTracking() on m.TripId equals t.Id
-            where t.StartDate != null || t.EndDate != null
             select new JournalTripMemberRow(
                 t.Id,
                 t.Title,
@@ -291,22 +290,21 @@ public sealed class AtlasService(
         ).ToListAsync(cancellationToken);
 
         var scratches = await LoadUserScratchesAsync(userId, cancellationToken);
-        var cover = await _journalService.GetCoverAsync(userId, cancellationToken);
         var today = GetServerToday();
 
-        if (datedTrips.Count == 0)
+        if (memberTrips.Count == 0)
         {
-            return new JournalResponseDto(Array.Empty<JournalTripDto>(), 0, 0, cover);
+            return new JournalResponseDto(Array.Empty<JournalTripDto>(), 0, 0, today);
         }
 
-        var allDatedTripIds = datedTrips.Select(t => t.TripId).ToList();
-        var tripHeaderMap = datedTrips.ToDictionary(
+        var memberTripIds = memberTrips.Select(t => t.TripId).ToList();
+        var tripHeaderMap = memberTrips.ToDictionary(
             t => t.TripId,
             t => new TripDateHeader(t.TripId, t.Title, t.StartDate, t.EndDate));
 
         var allDays = await db.TripDays
             .AsNoTracking()
-            .Where(d => allDatedTripIds.Contains(d.TripId))
+            .Where(d => memberTripIds.Contains(d.TripId))
             .OrderBy(d => d.SortOrder)
             .ThenBy(d => d.Id)
             .Select(d => new JournalDayRow(d.Id, d.TripId, d.Kind, d.Date, d.Title, d.SortOrder))
@@ -317,7 +315,7 @@ public sealed class AtlasService(
             .ToDictionary(g => g.Key, g => g.ToList());
 
         var dayMetaByDayId = new Dictionary<Guid, ResolvedDayMeta>(allDays.Count);
-        foreach (var trip in datedTrips)
+        foreach (var trip in memberTrips)
         {
             if (!daysByTrip.TryGetValue(trip.TripId, out var tripDays))
             {
@@ -339,10 +337,10 @@ public sealed class AtlasService(
             }
         }
 
-        // Evaluate all dated country stops for accurate ScratchedCount / UnderFoilCount.
+        // Undated trips never unlock a country, so AtlasRules.Evaluate skips their stops.
         var allCountryStops = await (
             from d in db.TripDays.AsNoTracking()
-            where allDatedTripIds.Contains(d.TripId)
+            where memberTripIds.Contains(d.TripId)
             join s in db.TripStops.AsNoTracking() on d.Id equals s.TripDayId
             where s.CountryCode != null
             select new { d.TripId, DayId = d.Id, CountryCode = s.CountryCode! }
@@ -360,16 +358,18 @@ public sealed class AtlasService(
         var eval = AtlasRules.Evaluate(atlasFacts, scratches, today);
         var countryEvalByCode = eval.Countries.ToDictionary(c => c.Code, StringComparer.Ordinal);
 
-        var orderedTrips = datedTrips
+        // The server is the only chronological sorter: dated trips first, undated ones by title, then id.
+        var orderedTrips = memberTrips
+            .Where(t => t.StartDate.HasValue || t.EndDate.HasValue)
             .OrderBy(t => (t.StartDate ?? t.EndDate)!.Value)
             .ThenBy(t => (t.EndDate ?? t.StartDate)!.Value)
             .ThenBy(t => t.TripId)
+            .Concat(memberTrips
+                .Where(t => !t.StartDate.HasValue && !t.EndDate.HasValue)
+                .OrderBy(t => t.Title, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(t => t.Title, StringComparer.Ordinal)
+                .ThenBy(t => t.TripId))
             .ToList();
-
-        if (orderedTrips.Count == 0)
-        {
-            return new JournalResponseDto(Array.Empty<JournalTripDto>(), eval.ScratchedCount, eval.UnderFoilCount, cover);
-        }
 
         var qualifyingTripIds = orderedTrips.Select(t => t.TripId).ToList();
 
@@ -509,7 +509,8 @@ public sealed class AtlasService(
                     m.DayNumber,
                     m.Day.Kind,
                     m.ResolvedDate,
-                    m.Day.Title))
+                    m.Day.Title,
+                    JournalAutoFillRules.IsUpcoming(m.ResolvedDate, today)))
                 .ToList();
 
             var tripStopRows = stopsByTrip.TryGetValue(trip.TripId, out var sList) ? sList : [];
@@ -680,7 +681,7 @@ public sealed class AtlasService(
                 IsUpcoming: isUpcoming));
         }
 
-        return new JournalResponseDto(trips, eval.ScratchedCount, eval.UnderFoilCount, cover);
+        return new JournalResponseDto(trips, eval.ScratchedCount, eval.UnderFoilCount, today);
     }
 
     public async Task SaveJournalNoteAsync(

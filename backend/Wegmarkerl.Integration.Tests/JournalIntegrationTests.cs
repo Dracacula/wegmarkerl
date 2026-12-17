@@ -174,7 +174,7 @@ public sealed class JournalIntegrationTests
     }
 
     [Fact]
-    public async Task GetJournal_OrdersOldestFirst_ExcludesNonQualifyingTrips_AndComputesFirstVisitAndItinerary()
+    public async Task GetJournal_OrdersOldestFirstThenUndated_ExcludesNonMemberTrips_AndComputesFirstVisitAndItinerary()
     {
         using var baseFactory = new WegmarkerlWebApplicationFactory();
         // Server today: 2026-06-15
@@ -201,7 +201,7 @@ public sealed class JournalIntegrationTests
         var noGeoTrip = await CreateTripWithDayAsync(ownerClient, "No Coords Past", new DateOnly(2026, 2, 1), new DateOnly(2026, 2, 2));
         await CreateStopAsync(ownerClient, noGeoTrip.Id, noGeoTrip.Days[0].Id, "Nowhere", null, null);
 
-        // Undated trip with country stop -> excluded.
+        // Undated trip with country stop -> listed after every dated trip, upcoming, and unlocks no country.
         var undatedTrip = await CreateTripWithDayAsync(ownerClient, "Undated", null, null);
         await CreateStopAsync(ownerClient, undatedTrip.Id, undatedTrip.Days[0].Id, "Paris", 48.8566, 2.3522);
 
@@ -227,9 +227,9 @@ public sealed class JournalIntegrationTests
 
         Assert.Equal(1, journal!.ScratchedCount);
         Assert.Equal(2, journal.UnderFoilCount);
-        Assert.Equal(5, journal.Trips.Count);
+        Assert.Equal(6, journal.Trips.Count);
 
-        // Oldest first: No Coords Past (Feb), March Vienna (Mar), May Return (May), Active Today (Jun), Future Trip (Jul).
+        // Oldest first: No Coords Past (Feb), March Vienna (Mar), May Return (May), Active Today (Jun), Future Trip (Jul), then Undated.
         Assert.Equal(noGeoTrip.Id, journal.Trips[0].TripId);
         Assert.Empty(journal.Trips[0].Countries);
         Assert.Equal(earlierTrip.Id, journal.Trips[1].TripId);
@@ -242,6 +242,9 @@ public sealed class JournalIntegrationTests
         Assert.True(journal.Trips[4].IsUpcoming);
         Assert.False(journal.Trips[4].IsActive);
         Assert.Equal(AtlasCountryState.Planned, Assert.Single(journal.Trips[4].Countries).State);
+        Assert.Equal(undatedTrip.Id, journal.Trips[5].TripId);
+        Assert.True(journal.Trips[5].IsUpcoming);
+        Assert.Empty(journal.Trips[5].Countries);
 
         // March trip: AT is Scratched and FirstVisit == true.
         var firstCountry = Assert.Single(journal.Trips[1].Countries);

@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- The travel journal now has a chapter for every trip you are a member of, including planned trips (with draft pages for each day) and trips without dates, which are listed after the dated ones
 - Standalone Travel Journal Studio on its own top-level `/journal` route (with legacy `/atlas/journal` redirects), built on a pure 2D real-DOM spine-hinged book engine with Smyth-sewn binding, blind-embossed endpapers, 4 tactile inner paper textures (`cotton`, `dot-grid`, `ruled`, `laid`), and 4 preset-driven inner book styles (`Archival`, `Editorial`, `Field`, `Keepsake`)
 - Bespoke warm-stationery visual Design Toolbox (`Werkzeugkiste` card deck with miniature element previews and direct drag-and-drop onto pages on desktop; rounded bottom sheet with custom illustrated SVG icon tiles on mobile) spanning Cover, Front Matter, and Chapter contexts
 - Interactive golden-foiled passport stamps for un-scratched countries (clicking opens the Atlas directly to that country to scratch) that transform into authentic vintage ink passport stamps once scratched

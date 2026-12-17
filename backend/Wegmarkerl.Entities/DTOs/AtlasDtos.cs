@@ -43,7 +43,8 @@ public sealed record JournalDayDto(
     int? DayNumber,
     TripDayKind Kind,
     DateOnly? Date,
-    string Title);
+    string Title,
+    bool IsUpcoming);
 
 public sealed record JournalStopDto(
     Guid StopId,
@@ -123,7 +124,7 @@ public sealed record JournalResponseDto(
     IReadOnlyList<JournalTripDto> Trips,
     int ScratchedCount,
     int UnderFoilCount,
-    JournalBookCoverDto? Cover = null);
+    DateOnly Today);
 
 public sealed record SaveJournalNoteRequest(string? Text);
 

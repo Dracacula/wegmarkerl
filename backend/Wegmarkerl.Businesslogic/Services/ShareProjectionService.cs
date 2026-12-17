@@ -604,7 +604,8 @@ public sealed class ShareProjectionService(
                 m.DayNumber,
                 m.Day.Kind,
                 m.ResolvedDate,
-                m.Day.Title))
+                m.Day.Title,
+                JournalAutoFillRules.IsUpcoming(m.ResolvedDate, today)))
             .ToList();
 
         var stops = new List<JournalStopDto>();
