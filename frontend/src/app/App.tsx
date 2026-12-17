@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useSyncExternalStore } from 'react';
 import {
   createBrowserRouter,
+  type RouteObject,
   Navigate,
   Route,
   RouterProvider,
@@ -234,7 +235,18 @@ function PwaUpdateBanner() {
 }
 
 // A data router: `useBlocker` (the journal's unsaved-work guard) needs one. Every route still lives in `AppRoutes`.
-const router = createBrowserRouter([{ path: '*', element: <AppRoutes /> }]);
+// Its own error boundary would show router defaults for render and lazy-chunk errors, so the app's boundary sits inside the route.
+export const appRouteObjects: RouteObject[] = [
+  {
+    path: '*',
+    element: (
+      <ErrorBoundary>
+        <AppRoutes />
+      </ErrorBoundary>
+    ),
+  },
+];
+const router = createBrowserRouter(appRouteObjects);
 
 export function App() {
   return (
