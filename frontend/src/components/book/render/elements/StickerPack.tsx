@@ -4,7 +4,7 @@ import {
   STICKER_DEFAULT_COLORS,
   type StickerColorVariant,
   type StickerId,
-} from './journalDocument';
+} from '@/components/book/domain/chapterDocument';
 
 export type StickerCategory = 'tape' | 'travel';
 
@@ -29,7 +29,7 @@ export const STICKER_COLOR_VARIANTS: Record<
   ink: {
     id: 'ink',
     labelKey: 'journal.stickers.colors.ink',
-    cssColor: 'var(--ink-primary)',
+    cssColor: 'var(--book-ink)',
   },
   terracotta: {
     id: 'terracotta',
@@ -44,7 +44,7 @@ export const STICKER_COLOR_VARIANTS: Record<
   forest: {
     id: 'forest',
     labelKey: 'journal.stickers.colors.forest',
-    cssColor: 'var(--route-primary)',
+    cssColor: 'var(--book-green)',
   },
   kraft: {
     id: 'kraft',
@@ -953,7 +953,7 @@ function renderStickerSvgContent(stickerId: StickerId): {
               cx="47"
               cy="42"
               r="13.5"
-              fill="var(--journal-paper, transparent)"
+              fill="var(--book-paper, transparent)"
               fillOpacity="0.4"
               stroke="currentColor"
               strokeWidth="2"

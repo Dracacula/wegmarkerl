@@ -1380,5 +1380,15 @@
         "flagPin": "Flag pin"
       }
     }
+  },
+  "book": {
+    "page": {
+      "day": "Day {{number}}",
+      "upcoming": "Upcoming",
+      "planned": "Planned",
+      "photosLand": "Photos from this day land here",
+      "photoHere": "A photo goes here",
+      "forecast": "Forecast"
+    }
   }
 }

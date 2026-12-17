@@ -52,7 +52,7 @@ import {
   WEATHER_CONDITION_OPTIONS,
 } from '@/components/book/config/elementStyles';
 import { formatCoordinatesLabel } from './elements/ExtendedKeepsakeViews';
-import { STICKER_COLOR_VARIANTS } from './StickerPack';
+import { STICKER_COLOR_VARIANTS } from '@/components/book/render/elements/StickerPack';
 import { nudgeRotation } from './canvasTransform';
 
 export interface ElementPortalToolbarProps {

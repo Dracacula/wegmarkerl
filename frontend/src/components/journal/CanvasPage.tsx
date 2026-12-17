@@ -42,8 +42,8 @@ import {
 import {
   drawJournalMapPlate,
   drawUnderFoilPageSheet,
-} from './journalPlateRenderer';
-import { StickerGraphic } from './StickerPack';
+} from '@/components/book/render/mapPlate';
+import { StickerGraphic } from '@/components/book/render/elements/StickerPack';
 import {
   QuoteElementView,
   StatsElementView,

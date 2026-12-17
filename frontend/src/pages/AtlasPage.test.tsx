@@ -24,7 +24,7 @@ import type {
 } from '@/components/atlas/AtlasMap';
 import type { CountriesDataset, CountryGeometry } from '@/components/atlas/countriesData';
 import * as countriesDataModule from '@/components/atlas/countriesData';
-import * as journalPlateRenderer from '@/components/journal/journalPlateRenderer';
+import * as journalPlateRenderer from '@/components/book/render/mapPlate';
 import { AtlasPage } from './AtlasPage';
 import { JournalPage } from './JournalPage';
 

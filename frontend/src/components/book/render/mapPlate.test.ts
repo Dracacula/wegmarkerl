@@ -6,7 +6,7 @@ import {
   drawUnderFoilPageSheet,
   prepareCanvas,
   resetJournalPlateRendererCaches,
-} from './journalPlateRenderer';
+} from './mapPlate';
 
 interface RecordedFillText {
   text: string;

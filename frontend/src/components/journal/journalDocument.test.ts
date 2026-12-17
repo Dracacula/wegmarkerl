@@ -23,7 +23,7 @@ import {
   type JournalScopeImage,
   type JournalScopeStop,
 } from './journalDocument';
-import { STICKER_CATALOG, STICKER_COLOR_VARIANTS } from './StickerPack';
+import { STICKER_CATALOG, STICKER_COLOR_VARIANTS } from '@/components/book/render/elements/StickerPack';
 
 describe('journalDocument serialization and normalization', () => {
   it('returns an empty v1 document for null, empty, or corrupted JSON', () => {

@@ -41,3 +41,6 @@ export const ELEMENT_LIMITS = {
 } as const;
 
 export const CONTENTS_ROWS_PER_PAGE = 12;
+
+/** One legacy `cqw` at the fixed stage width, so type sized in those units keeps its proportions. */
+export const STAGE_UNIT_PX = PAGE_W / 100;

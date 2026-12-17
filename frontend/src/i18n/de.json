@@ -1380,5 +1380,15 @@
         "flagPin": "Fähnchen-Pin"
       }
     }
+  },
+  "book": {
+    "page": {
+      "day": "Tag {{number}}",
+      "upcoming": "Bevorstehend",
+      "planned": "Geplant",
+      "photosLand": "Fotos von diesem Tag landen hier",
+      "photoHere": "Hier kommt ein Foto hin",
+      "forecast": "Vorhersage"
+    }
   }
 }

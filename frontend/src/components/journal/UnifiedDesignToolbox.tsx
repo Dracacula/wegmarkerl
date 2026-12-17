@@ -92,7 +92,7 @@ import {
   type StatsStyleId,
   type StopsLayoutId,
 } from '@/components/book/config/elementStyles';
-import { STICKER_CATALOG, STICKER_COLOR_VARIANTS, StickerGraphic } from './StickerPack';
+import { STICKER_CATALOG, STICKER_COLOR_VARIANTS, StickerGraphic } from '@/components/book/render/elements/StickerPack';
 import {
   attachToolboxDragData,
   MiniBookPresetPreview,

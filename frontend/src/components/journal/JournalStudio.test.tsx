@@ -8,7 +8,7 @@ import { api } from '@/lib/api';
 import type { SharedJournalDto } from '@/lib/types';
 import type { JournalBookCoverDto, LegacyJournalResponse } from './bookDesign';
 import type { CountriesDataset } from '@/components/atlas/countriesData';
-import * as journalPlateRenderer from './journalPlateRenderer';
+import * as journalPlateRenderer from '@/components/book/render/mapPlate';
 import {
   autoArrangePageElements,
   buildRichKeepsakeChapterDocument,

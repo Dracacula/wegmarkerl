@@ -1,0 +1,131 @@
+import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+import { MapPin } from 'lucide-react';
+import type { StopsElement } from '../../domain/chapterDocument';
+import { stopsForScope } from '../../domain/dayScope';
+import { PAGE_CHROME } from '../../config/pageChrome';
+import { useIsUpcoming } from '../useIsUpcoming';
+import type { ElementViewProps } from './viewTypes';
+
+export function StopsView({ element, trip, today }: ElementViewProps<StopsElement>) {
+  const { t } = useTranslation();
+  const pencil = useIsUpcoming(trip, today, element.dayId, element.dayNumber);
+  const stops = useMemo(
+    () => stopsForScope(trip, element.scope, element.dayId, element.dayNumber),
+    [trip, element.scope, element.dayId, element.dayNumber]
+  );
+  const layout = element.layout ?? 'list';
+  const showLines = element.showConnectingLines !== false;
+  const visible = stops.slice(0, PAGE_CHROME.maxStopsListed);
+  const overflow = stops.length - visible.length;
+  const accent = pencil ? 'var(--book-pencil)' : 'var(--book-green)';
+  const textColor = pencil ? 'var(--book-ink-3)' : 'var(--book-ink)';
+
+  const heading = pencil
+    ? t('book.page.planned')
+    : element.scope === 'day' && element.dayNumber
+      ? t('journal.dayStopsHeading', { day: element.dayNumber })
+      : t('atlas.journal.stopsLabel');
+
+  return (
+    <div
+      data-testid={`book-stops-${element.id}`}
+      data-stops-layout={layout}
+      data-pencil={pencil ? 'true' : 'false'}
+      className="flex h-full w-full flex-col overflow-hidden"
+    >
+      <div className="mb-[calc(1.0*var(--ju))] flex items-center justify-between border-b border-[var(--book-rule)] pb-[calc(0.6*var(--ju))]">
+        <span
+          className="truncate font-semibold uppercase tracking-[0.16em] text-[var(--book-ink-3)]"
+          style={{ fontSize: 'calc(1.65 * var(--ju))' }}
+        >
+          {heading}
+        </span>
+        <span className="font-numeric tabular-nums text-[var(--book-ink-3)]" style={{ fontSize: 'calc(1.55 * var(--ju))' }}>
+          {stops.length}
+        </span>
+      </div>
+
+      {visible.length === 0 ? (
+        <div className="font-serif italic text-[var(--book-ink-3)]" style={{ fontSize: 'calc(2.1 * var(--ju))' }}>
+          {t('journal.noStopsForScope')}
+        </div>
+      ) : (
+        <ol
+          className="relative min-h-0 overflow-hidden"
+          style={{ display: 'flex', flexDirection: 'column', gap: layout === 'timeline' ? 'calc(1.1 * var(--ju))' : 'calc(0.95 * var(--ju))' }}
+        >
+          {showLines && visible.length > 1 && (
+            <span
+              aria-hidden="true"
+              className="absolute"
+              style={{
+                top: 'calc(1.4 * var(--ju))',
+                bottom: 'calc(1.4 * var(--ju))',
+                left: layout === 'timeline' ? 'calc(1.45 * var(--ju))' : 'calc(1.0 * var(--ju))',
+                borderLeft: `1.5px ${pencil ? 'dotted' : layout === 'timeline' ? 'solid' : 'dotted'} ${accent}`,
+                opacity: layout === 'timeline' && !pencil ? 0.55 : 1,
+              }}
+            />
+          )}
+          {visible.map((stop, idx) => (
+            <li
+              key={stop.stopId ?? `${stop.title}-${idx}`}
+              className="relative flex items-center"
+              style={{ gap: 'calc(1.4 * var(--ju))' }}
+            >
+              {layout === 'timeline' ? (
+                <span
+                  className="relative z-[1] flex shrink-0 items-center justify-center rounded-full font-numeric font-bold"
+                  style={{
+                    width: 'calc(2.9 * var(--ju))',
+                    height: 'calc(2.9 * var(--ju))',
+                    fontSize: 'calc(1.45 * var(--ju))',
+                    background: pencil ? 'var(--book-paper)' : 'var(--book-green)',
+                    color: pencil ? 'var(--book-ink-3)' : 'var(--book-on-green)',
+                    boxShadow: pencil ? `0 0 0 1.5px ${accent}` : undefined,
+                  }}
+                >
+                  {idx + 1}
+                </span>
+              ) : (
+                <span
+                  className="relative z-[1] flex shrink-0 items-center justify-center rounded-full"
+                  style={{
+                    width: 'calc(2.1 * var(--ju))',
+                    height: 'calc(2.1 * var(--ju))',
+                    background: 'var(--book-paper)',
+                    boxShadow: `0 0 0 ${pencil ? '1.5px' : '2px'} ${accent}`,
+                  }}
+                >
+                  <MapPin className="h-[60%] w-[60%]" style={{ color: accent }} />
+                </span>
+              )}
+              <div className="flex min-w-0 flex-1 items-baseline justify-between gap-2">
+                <span
+                  className="truncate font-serif font-medium"
+                  style={{ fontSize: 'calc(2.25 * var(--ju))', color: textColor }}
+                >
+                  {stop.title}
+                </span>
+                {stop.startTime && (
+                  <time className="shrink-0 font-numeric tabular-nums text-[var(--book-ink-3)]" style={{ fontSize: 'calc(1.65 * var(--ju))' }}>
+                    {stop.startTime.slice(0, 5)}
+                  </time>
+                )}
+              </div>
+            </li>
+          ))}
+          {overflow > 0 && (
+            <li
+              className="italic text-[var(--book-ink-3)]"
+              style={{ fontSize: 'calc(1.75 * var(--ju))', paddingInlineStart: 'calc(3.5 * var(--ju))' }}
+            >
+              +{overflow} {t('atlas.journal.moreStops', { count: overflow })}
+            </li>
+          )}
+        </ol>
+      )}
+    </div>
+  );
+}
