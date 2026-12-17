@@ -3,13 +3,14 @@ import { Clock } from 'lucide-react';
 import { formatVisitDateRange, getCountryName } from '@/components/atlas/atlasMath';
 import type { JournalTripDto } from '@/lib/types';
 import { PAGE_CHROME } from '../config/pageChrome';
-import { PAGE_W } from '../config/stage';
+import { PAGE_HEADER_W, PAGE_W } from '../config/stage';
 import { findLayout } from '../domain/catalog';
 import type { JournalPageDocV2 } from '../domain/chapterDocument';
 import { findDay } from '../domain/dayScope';
 import { formatPageDate, LONG_DAY_FORMAT } from './pageDates';
 
 const OPENER_TITLE_SLOT = 'title';
+const ELLIPSIS = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } as const;
 
 export function Folio({ number }: { number: number }) {
   const onRight = number % 2 === 1;
@@ -36,7 +37,7 @@ export function UpcomingMark() {
       data-testid="book-upcoming-mark"
       className="absolute inline-flex items-center gap-[5px] rounded-[5px] border-[1.5px] border-dashed border-[var(--book-pencil)] text-[var(--book-ink-3)]"
       style={{
-        right: PAGE_W - PAGE_CHROME.headerX - PAGE_CHROME.headerW,
+        right: PAGE_W - PAGE_CHROME.headerX - PAGE_HEADER_W.upcoming,
         top: PAGE_CHROME.headerY + PAGE_CHROME.pencilMarkTop,
         padding: '5px 10px',
         fontFamily: 'var(--font-hand)',
@@ -51,7 +52,17 @@ export function UpcomingMark() {
   );
 }
 
-function DayHeader({ page, trip, locale }: { page: JournalPageDocV2; trip: JournalTripDto; locale: string }) {
+function DayHeader({
+  page,
+  trip,
+  locale,
+  upcoming,
+}: {
+  page: JournalPageDocV2;
+  trip: JournalTripDto;
+  locale: string;
+  upcoming: boolean;
+}) {
   const { t } = useTranslation();
   const day = findDay(trip, page.dayId, page.dayNumber);
   const number = day?.dayNumber ?? page.dayNumber ?? null;
@@ -62,14 +73,23 @@ function DayHeader({ page, trip, locale }: { page: JournalPageDocV2; trip: Journ
     <div
       data-testid="book-page-header"
       className="absolute"
-      style={{ left: PAGE_CHROME.headerX, top: PAGE_CHROME.headerY, width: PAGE_CHROME.headerW, height: PAGE_CHROME.headerH }}
+      style={{
+        left: PAGE_CHROME.headerX,
+        top: PAGE_CHROME.headerY,
+        width: upcoming ? PAGE_HEADER_W.upcoming : PAGE_HEADER_W.arrived,
+        height: PAGE_CHROME.headerH,
+      }}
     >
       {number !== null && number > 0 && (
         <span className="block font-numeric font-semibold text-[var(--book-green-ink)]" style={{ fontSize: 13, lineHeight: '14px', letterSpacing: '0.06em' }}>
           {t('book.page.day', { number })}
         </span>
       )}
-      <h3 className="truncate font-medium" style={{ fontSize: 31, lineHeight: '34px', letterSpacing: '-0.02em' }}>
+      <h3
+        data-testid="book-page-title"
+        className="font-medium"
+        style={{ fontSize: 31, lineHeight: '34px', letterSpacing: '-0.02em', ...ELLIPSIS }}
+      >
         {title || dateLabel}
       </h3>
       {title && dateLabel && (
@@ -96,7 +116,7 @@ function OpenerHeader({ page, trip, locale }: { page: JournalPageDocV2; trip: Jo
       style={
         slot
           ? { left: `${slot.x}%`, top: `${slot.y}%`, width: `${slot.w}%`, height: `${slot.h}%` }
-          : { left: PAGE_CHROME.headerX, top: PAGE_CHROME.headerY, width: PAGE_CHROME.headerW, height: PAGE_CHROME.headerH }
+          : { left: PAGE_CHROME.headerX, top: PAGE_CHROME.headerY, width: PAGE_HEADER_W.upcoming, height: PAGE_CHROME.headerH }
       }
     >
       <h2 className="line-clamp-2 font-medium" style={{ fontSize: 46, lineHeight: 1, letterSpacing: '-0.025em' }}>
@@ -120,12 +140,14 @@ export function PageHeader({
   page,
   trip,
   locale,
+  upcoming,
 }: {
   page: JournalPageDocV2 | null;
   trip: JournalTripDto;
   locale: string;
+  upcoming: boolean;
 }) {
-  if (page?.kind === 'day') return <DayHeader page={page} trip={trip} locale={locale} />;
+  if (page?.kind === 'day') return <DayHeader page={page} trip={trip} locale={locale} upcoming={upcoming} />;
   if (page?.kind === 'opener') return <OpenerHeader page={page} trip={trip} locale={locale} />;
   return null;
 }

@@ -58,7 +58,7 @@ export function PageStage({ page, leaf, trip, today, mode, shareToken, overlay, 
           className="absolute inset-0 overflow-hidden"
           style={{ background: 'var(--book-grain), var(--book-paper)' }}
         >
-          <PageHeader page={page} trip={trip} locale={i18n.language} />
+          <PageHeader page={page} trip={trip} locale={i18n.language} upcoming={leaf.upcoming} />
           {leaf.upcoming && <UpcomingMark />}
 
           {elements.map((element) => {

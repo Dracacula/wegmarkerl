@@ -3,6 +3,7 @@ import { fireEvent, render } from '@testing-library/react';
 import { setAppLocale } from '@/i18n';
 import type { JournalDayDto, JournalTripDto } from '@/lib/types';
 import { PAGE_H, PAGE_W } from '../config/stage';
+import { findLayout } from '../domain/catalog';
 import type { BookLeaf } from '../domain/bookSequence';
 import {
   createDefaultElement,
@@ -268,5 +269,34 @@ describe('PageStage', () => {
       <PageStage page={withElements(base, [stamp])} leaf={leaf(false)} trip={bare} today={TODAY} mode="read" />
     );
     expect(getByTestId('book-element-sp')).toBeEmptyDOMElement();
+  });
+
+  it('keeps the arrived day header clear of the weather slot and truncates a long title', () => {
+    const w1 = findLayout('day-mix.v1')!.slots.find((slot) => slot.id === 'w1')!;
+    const longTitle = 'Wanderung durch die Dolomiten zum Rifugio Auronzo und weiter';
+    const longTrip = {
+      ...trip,
+      days: [{ ...day('past', 1, '2026-05-01'), title: longTitle }, trip.days![1]],
+    } as JournalTripDto;
+    const page = pageOf('past', 'day-mix.v1');
+
+    const arrived = render(
+      <PageStage page={page} leaf={leaf(false)} trip={longTrip} today={TODAY} mode="read" />
+    );
+    const header = arrived.getByTestId('book-page-header');
+    const right = parseFloat(header.style.left) + parseFloat(header.style.width);
+    expect(right).toBeLessThanOrEqual((w1.x / 100) * PAGE_W);
+
+    const title = arrived.getByTestId('book-page-title');
+    expect(title).toHaveTextContent(longTitle);
+    expect(title.style).toMatchObject({ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' });
+    arrived.unmount();
+
+    const upcoming = render(
+      <PageStage page={page} leaf={leaf(true)} trip={longTrip} today={TODAY} mode="read" />
+    );
+    expect(parseFloat(upcoming.getByTestId('book-page-header').style.width)).toBeGreaterThan(
+      (w1.x / 100) * PAGE_W
+    );
   });
 });

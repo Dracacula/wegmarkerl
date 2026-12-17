@@ -2,7 +2,6 @@
 export const PAGE_CHROME = {
   headerX: 40,
   headerY: 34,
-  headerW: 412,
   headerH: 64,
   folioInset: 40,
   folioBottom: 18,
