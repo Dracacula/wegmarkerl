@@ -36,7 +36,8 @@
       { "id": "p1", "x": 10, "y": 15, "w": 80, "h": 35, "accepts": ["photo", "gallery", "photo-strip"] },
       { "id": "p2", "x": 10, "y": 53, "w": 38, "h": 22, "accepts": ["photo", "gallery", "photo-strip"] },
       { "id": "n1", "x": 52, "y": 53, "w": 38, "h": 22, "accepts": ["note", "quote"] },
-      { "id": "s1", "x": 10, "y": 78, "w": 80, "h": 13, "accepts": ["stops"] }
+      { "id": "s1", "x": 10, "y": 78, "w": 80, "h": 13, "accepts": ["stops"] },
+      { "id": "w1", "x": 70, "y": 3, "w": 22, "h": 10, "accepts": ["weather"] }
     ] },
     { "id": "opener.v1", "name": "opener", "internal": true, "slots": [
       { "id": "title", "x": 8.13, "y": 6.63, "w": 58.94, "h": 17.47, "accepts": ["title"] },

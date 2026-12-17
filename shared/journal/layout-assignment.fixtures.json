@@ -92,5 +92,22 @@
       { "id": "n", "type": "note", "x": 5, "y": 60, "zIndex": 3 }
     ],
     "expected": { "t": "t1", "n": "n1" }
+  },
+  {
+    "name": "day mix takes the weather in its corner slot and keeps the other slots",
+    "layoutId": "day-mix.v1",
+    "elements": [
+      { "id": "w", "type": "weather", "x": 70, "y": 3, "zIndex": 4 },
+      { "id": "g", "type": "gallery", "x": 10, "y": 15, "zIndex": 1 },
+      { "id": "n", "type": "note", "x": 52, "y": 53, "zIndex": 3 },
+      { "id": "s", "type": "stops", "x": 10, "y": 78, "zIndex": 2 }
+    ],
+    "expected": { "g": "p1", "n": "n1", "s": "s1", "w": "w1" }
+  },
+  {
+    "name": "weather is not accepted by layouts without a weather slot",
+    "layoutId": "diary.v1",
+    "elements": [{ "id": "w", "type": "weather", "x": 5, "y": 5, "zIndex": 1 }],
+    "expected": {}
   }
 ]

@@ -524,7 +524,7 @@ public sealed class JournalService(
         var rawStops = await db.TripStops
             .AsNoTracking()
             .Where(s => s.TripDay != null && s.TripDay.TripId == tripId)
-            .Select(s => new { s.Id, s.TripDayId, s.CountryCode })
+            .Select(s => new { s.Id, s.TripDayId, s.CountryCode, s.SortOrder })
             .ToListAsync(cancellationToken);
 
         var rawLegs = await db.TravelLegs
@@ -536,6 +536,12 @@ public sealed class JournalService(
         var rawImages = await db.Attachments
             .AsNoTracking()
             .Where(a => a.TripId == tripId && a.Kind == AttachmentKind.Image)
+            .Select(a => new { a.OwnerType, a.OwnerId })
+            .ToListAsync(cancellationToken);
+
+        var rawTickets = await db.Attachments
+            .AsNoTracking()
+            .Where(a => a.TripId == tripId && (a.Kind == AttachmentKind.TicketPdf || a.Kind == AttachmentKind.TicketImage))
             .Select(a => new { a.OwnerType, a.OwnerId })
             .ToListAsync(cancellationToken);
 
@@ -552,21 +558,11 @@ public sealed class JournalService(
         var stopDayById = rawStops.ToDictionary(s => s.Id, s => s.TripDayId);
         var legDayById = rawLegs.ToDictionary(l => l.Id, l => l.TripDayId);
         var dayIdsWithStops = rawStops.Select(s => s.TripDayId).ToHashSet();
-        var dayIdsWithPhotos = new HashSet<Guid>();
-        foreach (var img in rawImages)
-        {
-            Guid? ownerDayId = img.OwnerType switch
-            {
-                AttachmentOwnerType.Day => img.OwnerId,
-                AttachmentOwnerType.Stop => stopDayById.TryGetValue(img.OwnerId, out var sid) ? sid : null,
-                AttachmentOwnerType.Leg => legDayById.TryGetValue(img.OwnerId, out var lid) ? lid : null,
-                _ => null
-            };
-            if (ownerDayId.HasValue)
-            {
-                dayIdsWithPhotos.Add(ownerDayId.Value);
-            }
-        }
+        var dayIds = rawDays.Select(d => d.Id).ToHashSet();
+        var photoCountByDay = JournalDayAttachmentRules.CountByDay(
+            rawImages.Select(i => (i.OwnerType, i.OwnerId)), dayIds, stopDayById, legDayById);
+        var ticketCountByDay = JournalDayAttachmentRules.CountByDay(
+            rawTickets.Select(t => (t.OwnerType, t.OwnerId)), dayIds, stopDayById, legDayById);
 
         var dayFacts = new List<JournalAutoFillDayFact>(rawDays.Count);
         var resolvedDateByDayId = new Dictionary<Guid, DateOnly?>(rawDays.Count);
@@ -587,17 +583,25 @@ public sealed class JournalService(
                 day.Kind,
                 resolvedDate,
                 ordinal,
+                day.SortOrder,
                 dayIdsWithStops.Contains(day.Id),
-                dayIdsWithPhotos.Contains(day.Id)));
+                photoCountByDay.GetValueOrDefault(day.Id),
+                ticketCountByDay.ContainsKey(day.Id),
+                HasWeather: false));
         }
 
-        var unlockedCountryCodes = JournalStampRules.UnlockedCountryCodes(
+        var daySortOrderById = rawDays.ToDictionary(d => d.Id, d => d.SortOrder);
+        var orderedUnlockedCodes = JournalStampRules.UnlockedCountryCodesInOrder(
             trip.StartDate,
             trip.EndDate,
-            rawStops.Select(s => new JournalStopFact(
-                s.CountryCode,
-                resolvedDateByDayId.GetValueOrDefault(s.TripDayId))),
+            rawStops
+                .OrderBy(s => daySortOrderById.GetValueOrDefault(s.TripDayId))
+                .ThenBy(s => s.SortOrder)
+                .Select(s => new JournalStopFact(
+                    s.CountryCode,
+                    resolvedDateByDayId.GetValueOrDefault(s.TripDayId))),
             today);
+        var unlockedCountryCodes = new HashSet<string>(orderedUnlockedCodes, StringComparer.Ordinal);
 
         var context = new JournalAutoFillContext(
             trip.Id,
@@ -605,8 +609,7 @@ public sealed class JournalService(
             trip.EndDate,
             today,
             dayFacts,
-            unlockedCountryCodes.Count > 0,
-            rawImages.Count > 0,
+            orderedUnlockedCodes,
             legacyNoteText);
         return (context, unlockedCountryCodes);
     }

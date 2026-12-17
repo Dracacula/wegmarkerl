@@ -15,6 +15,10 @@ public static class JournalDocumentJson
     public static string Serialize(JournalDocument document) =>
         JsonSerializer.Serialize(document, SerializerOptions);
 
+    /// <summary>Deep copy through the serializer, so a field added to the model can never be dropped by a hand-written copy.</summary>
+    public static JournalDocument Clone(JournalDocument document) =>
+        JsonSerializer.Deserialize<JournalDocument>(Serialize(document), SerializerOptions)!;
+
     public static JournalDocument? TryDeserialize(string? json)
     {
         if (string.IsNullOrWhiteSpace(json))

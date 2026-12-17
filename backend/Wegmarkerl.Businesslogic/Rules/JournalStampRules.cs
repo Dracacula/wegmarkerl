@@ -8,9 +8,17 @@ public static class JournalStampRules
         DateOnly? tripStart,
         DateOnly? tripEnd,
         IEnumerable<JournalStopFact> stops,
+        DateOnly today) =>
+        new HashSet<string>(UnlockedCountryCodesInOrder(tripStart, tripEnd, stops, today), StringComparer.Ordinal);
+
+    /// <summary>Distinct unlocked country codes in the order the stops are given; pass stops in itinerary order (day order, then stop order).</summary>
+    public static IReadOnlyList<string> UnlockedCountryCodesInOrder(
+        DateOnly? tripStart,
+        DateOnly? tripEnd,
+        IEnumerable<JournalStopFact> stops,
         DateOnly today)
     {
-        var codes = new HashSet<string>(StringComparer.Ordinal);
+        var codes = new List<string>();
         foreach (var stop in stops)
         {
             var code = stop.CountryCode?.Trim();
@@ -18,7 +26,11 @@ public static class JournalStampRules
                 char.IsAsciiLetter(code[0]) && char.IsAsciiLetter(code[1]) &&
                 AtlasRules.IsStopUnlocked(tripStart, tripEnd, stop.ResolvedDate, today))
             {
-                codes.Add(code.ToUpperInvariant());
+                var normalized = code.ToUpperInvariant();
+                if (!codes.Contains(normalized))
+                {
+                    codes.Add(normalized);
+                }
             }
         }
 

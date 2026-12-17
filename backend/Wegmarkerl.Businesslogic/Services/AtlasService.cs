@@ -428,6 +428,17 @@ public sealed class AtlasService(
                     .ThenByDescending(i => i.Id)
                     .ToList());
 
+        var ticketRows = await db.Attachments
+            .AsNoTracking()
+            .Where(a => qualifyingTripIds.Contains(a.TripId)
+                && (a.Kind == AttachmentKind.TicketPdf || a.Kind == AttachmentKind.TicketImage))
+            .Select(a => new { a.TripId, a.OwnerType, a.OwnerId })
+            .ToListAsync(cancellationToken);
+
+        var ticketsByTrip = ticketRows
+            .GroupBy(t => t.TripId)
+            .ToDictionary(g => g.Key, g => g.Select(t => (t.OwnerType, t.OwnerId)).ToList());
+
         var memberDisplayRows = await (
             from m in db.TripMembers.AsNoTracking()
             where qualifyingTripIds.Contains(m.TripId)
@@ -586,14 +597,26 @@ public sealed class AtlasService(
 
             notesByTrip.TryGetValue(trip.TripId, out var legacyNoteText);
 
+            var tripDayIds = tripDayMetas.Select(m => m.Day.Id).ToHashSet();
+            var photoCountByDay = JournalDayAttachmentRules.CountByDay(
+                rawTripImages.Select(i => (i.OwnerType, i.OwnerId)),
+                tripDayIds, stopDayByStopId, legDayByLegId);
+            var ticketRowsOfTrip = ticketsByTrip.TryGetValue(trip.TripId, out var ticketList) ? ticketList : [];
+            var ticketCountByDay = JournalDayAttachmentRules.CountByDay(
+                ticketRowsOfTrip.Select(t => (t.OwnerType, t.OwnerId)),
+                tripDayIds, stopDayByStopId, legDayByLegId);
+
             var autoFillDays = tripDayMetas
                 .Select(m => new JournalAutoFillDayFact(
                     m.Day.Id,
                     m.Day.Kind,
                     m.ResolvedDate,
                     m.DayNumber,
+                    m.Day.SortOrder,
                     dayIdsWithStops.Contains(m.Day.Id),
-                    rawDayIdsWithPhotos.Contains(m.Day.Id)))
+                    photoCountByDay.GetValueOrDefault(m.Day.Id),
+                    ticketCountByDay.ContainsKey(m.Day.Id),
+                    HasWeather: false))
                 .ToList();
 
             var autoFillContext = new JournalAutoFillContext(
@@ -602,9 +625,8 @@ public sealed class AtlasService(
                 trip.EndDate,
                 today,
                 autoFillDays,
-                HasUnlockedCountry: countries.Any(c => c.State != AtlasCountryState.Planned),
-                HasAnyPhotos: visibleImages.Count > 0,
-                LegacyNoteText: legacyNoteText);
+                countries.Where(c => c.State != AtlasCountryState.Planned).Select(c => c.Code).ToList(),
+                legacyNoteText);
 
             var (activeChapter, activeDoc) = await _journalService.EnsureAndGetActiveChapterAsync(
                 trip.TripId,

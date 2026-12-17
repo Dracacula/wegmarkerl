@@ -35,6 +35,30 @@ public sealed class JournalCatalogTests
     }
 
     [Fact]
+    public void DayMix_HasAWeatherSlotThatOverlapsNoOtherSlot()
+    {
+        var layout = JournalCatalog.FindLayout("day-mix.v1")!;
+
+        var weather = Assert.Single(layout.Slots, s => s.Accepts.Contains("weather"));
+        Assert.Equal("w1", weather.Id);
+        Assert.Equal(["weather"], weather.Accepts);
+        foreach (var other in layout.Slots.Where(s => s.Id != weather.Id))
+        {
+            var overlaps = weather.X < other.X + other.W && other.X < weather.X + weather.W
+                && weather.Y < other.Y + other.H && other.Y < weather.Y + weather.H;
+            Assert.False(overlaps, $"w1 overlaps {other.Id}");
+        }
+    }
+
+    [Fact]
+    public void WeatherIsOnlyAcceptedByDayMix()
+    {
+        Assert.Equal(
+            ["day-mix.v1"],
+            JournalCatalog.Layouts.Values.Where(l => l.Slots.Any(s => s.Accepts.Contains("weather"))).Select(l => l.Id));
+    }
+
+    [Fact]
     public void Catalog_LayoutIdsAreVersioned()
     {
         Assert.All(JournalCatalog.Layouts.Keys, id => Assert.Matches(@"^[a-z-]+\.v\d+$", id));

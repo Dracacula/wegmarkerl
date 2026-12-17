@@ -195,28 +195,15 @@ public sealed class TripAuthorizationService(
             }
         }
 
-        var dayIdsWithPhotos = new HashSet<Guid>();
-        var hasAnyPhotos = false;
-        foreach (var att in trip.Attachments)
-        {
-            if (att.Kind != AttachmentKind.Image)
-            {
-                continue;
-            }
-
-            hasAnyPhotos = true;
-            Guid? ownerDayId = att.OwnerType switch
-            {
-                AttachmentOwnerType.Day => att.OwnerId,
-                AttachmentOwnerType.Stop => stopDayById.TryGetValue(att.OwnerId, out var sid) ? sid : null,
-                AttachmentOwnerType.Leg => legDayById.TryGetValue(att.OwnerId, out var lid) ? lid : null,
-                _ => null
-            };
-            if (ownerDayId.HasValue)
-            {
-                dayIdsWithPhotos.Add(ownerDayId.Value);
-            }
-        }
+        var dayIds = orderedDays.Select(d => d.Id).ToHashSet();
+        var photoCountByDay = JournalDayAttachmentRules.CountByDay(
+            trip.Attachments.Where(a => a.Kind == AttachmentKind.Image).Select(a => (a.OwnerType, a.OwnerId)),
+            dayIds, stopDayById, legDayById);
+        var ticketCountByDay = JournalDayAttachmentRules.CountByDay(
+            trip.Attachments
+                .Where(a => a.Kind is AttachmentKind.TicketPdf or AttachmentKind.TicketImage)
+                .Select(a => (a.OwnerType, a.OwnerId)),
+            dayIds, stopDayById, legDayById);
 
         var dayFacts = new List<JournalAutoFillDayFact>(orderedDays.Count);
         var resolvedDateByDayId = new Dictionary<Guid, DateOnly?>(orderedDays.Count);
@@ -237,16 +224,20 @@ public sealed class TripAuthorizationService(
                 day.Kind,
                 resolvedDate,
                 ordinal,
+                day.SortOrder,
                 dayIdsWithStops.Contains(day.Id),
-                dayIdsWithPhotos.Contains(day.Id)));
+                photoCountByDay.GetValueOrDefault(day.Id),
+                ticketCountByDay.ContainsKey(day.Id),
+                HasWeather: false));
         }
 
-        var hasUnlockedCountry = orderedDays
-            .SelectMany(d => d.Stops)
-            .Any(s =>
-                !string.IsNullOrWhiteSpace(s.CountryCode) &&
-                resolvedDateByDayId.TryGetValue(s.TripDayId, out var d) &&
-                AtlasRules.IsStopUnlocked(trip.StartDate, trip.EndDate, d, today));
+        var unlockedCountryCodes = JournalStampRules.UnlockedCountryCodesInOrder(
+            trip.StartDate,
+            trip.EndDate,
+            orderedDays
+                .SelectMany(d => d.Stops.OrderBy(s => s.SortOrder))
+                .Select(s => new JournalStopFact(s.CountryCode, resolvedDateByDayId.GetValueOrDefault(s.TripDayId))),
+            today);
 
         return new JournalAutoFillContext(
             trip.Id,
@@ -254,8 +245,6 @@ public sealed class TripAuthorizationService(
             trip.EndDate,
             today,
             dayFacts,
-            hasUnlockedCountry,
-            hasAnyPhotos,
-            LegacyNoteText: null);
+            unlockedCountryCodes);
     }
 }

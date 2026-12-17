@@ -201,7 +201,7 @@ public sealed class JournalScrapbookTests
         await CreateStopAsync(client, trip.Id, trip.Days[1].Id, "Bratislava", 48.1486, 17.1077);
         await CreateStopAsync(client, trip.Id, trip.Days[2].Id, "Budapest", 47.4979, 19.0402);
 
-        // Day 1 fetch: active trip appears with Day 1 only and intro spread (2 pages).
+        // Day 1 fetch: only Day 1 is visible, yet the book already holds the opener and a draft page for every trip day.
         var journalDay1 = (await (await client.GetAsync("/api/atlas/journal")).Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions))!;
         var jt1 = Assert.Single(journalDay1.Trips);
         Assert.True(jt1.IsActive);
@@ -212,14 +212,17 @@ public sealed class JournalScrapbookTests
         Assert.NotNull(jt1.ActiveChapter);
 
         var doc1 = JournalDocumentJson.TryDeserialize(jt1.ActiveChapter!.DocumentJson)!;
-        Assert.Equal(2, doc1.Pages.Count);
+        Assert.Equal(4, doc1.Pages.Count);
+        Assert.Equal(JournalPageKinds.Opener, doc1.Pages[0].Kind);
         Assert.Contains("intro", doc1.GeneratedDayKeys);
-        Assert.Contains(trip.Days[0].Id.ToString(), doc1.GeneratedDayKeys);
-        Assert.Contains(doc1.Pages[0].Elements, e => e.Type == "stamp");
+        Assert.All(trip.Days, d => Assert.Contains(d.Id.ToString(), doc1.GeneratedDayKeys));
+        var stamp = Assert.Single(doc1.Pages[0].Elements, e => e.Type == "stamp");
+        Assert.Equal("AT", stamp.CountryCode);
 
-        // User deletes the stamp element and edits the note, then saves.
+        // User deletes the stamp element and edits the note, then saves. Arranging a page marks it as the user's.
         doc1.Pages[0].Elements.RemoveAll(e => e.Type == "stamp");
-        doc1.Pages[1].Elements.First(e => e.Type == "note").Text = "Day 1 coffee by the canal";
+        doc1.Pages[0].ArrangedBy = JournalArrangedBy.User;
+        doc1.Pages.SelectMany(p => p.Elements).First(e => e.Type == "note").Text = "Day 1 coffee by the canal";
         var saveResp = await client.PutAsJsonAsync(
             $"/api/trips/{trip.Id}/journal/chapter",
             new SaveJournalChapterRequest(jt1.ActiveChapter.Id, jt1.ActiveChapter.Revision, JournalDocumentJson.Serialize(doc1)));
@@ -233,7 +236,7 @@ public sealed class JournalScrapbookTests
         Assert.DoesNotContain(docReload1.Pages.SelectMany(p => p.Elements), e => e.Type == "stamp");
         Assert.Equal("Day 1 coffee by the canal", JournalAutoFillRules.ExtractPrimaryNoteText(docReload1));
 
-        // Advance clock to Day 2 (2026-07-02): Day 2 page is appended once; Day 1 deletion still preserved.
+        // Advance clock to Day 2 (2026-07-02): no page is added or duplicated; Day 1 deletion still preserved.
         clock.CurrentUtc = new DateTimeOffset(2026, 7, 2, 10, 0, 0, TimeSpan.Zero);
         var journalDay2 = (await (await client.GetAsync("/api/atlas/journal")).Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions))!;
         var jt2 = Assert.Single(journalDay2.Trips);
@@ -242,8 +245,8 @@ public sealed class JournalScrapbookTests
         Assert.Equal(["Vienna", "Bratislava"], jt2.Stops.Select(s => s.Title).ToArray());
 
         var doc2 = JournalDocumentJson.TryDeserialize(jt2.ActiveChapter!.DocumentJson)!;
-        Assert.Equal(3, doc2.Pages.Count);
-        Assert.Equal(trip.Days[1].Id.ToString(), doc2.Pages[2].DayId);
+        Assert.Equal(4, doc2.Pages.Count);
+        Assert.Equal(trip.Days.Select(d => d.Id.ToString()), doc2.Pages.Skip(1).Select(p => p.DayId));
         Assert.DoesNotContain(doc2.Pages.SelectMany(p => p.Elements), e => e.Type == "stamp");
     }
 
@@ -285,7 +288,7 @@ public sealed class JournalScrapbookTests
         var locked = await SaveAsync(chapter, doc);
         Assert.Equal(HttpStatusCode.BadRequest, locked.StatusCode);
 
-        doc.Pages[0].Elements.RemoveAll(e => e.Id == "stamp-it");
+        doc.Pages[0].Elements.RemoveAll(e => e.Id == "stamp-it" || e.Type == "stamp");
         doc.Pages[0].Elements.Add(StampFor("stamp-at", "AT"));
         var accepted = await SaveAsync(chapter, doc);
         Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
@@ -380,7 +383,7 @@ public sealed class JournalScrapbookTests
         var ownerJournal1 = (await (await ownerClient.GetAsync("/api/atlas/journal")).Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions))!;
         var ownerPersonal = ownerJournal1.Trips[0].ActiveChapter!;
         var ownerDoc = JournalDocumentJson.TryDeserialize(ownerPersonal.DocumentJson)!;
-        ownerDoc.Pages[1].Elements.First(e => e.Type == "note").Text = "Owner initial memory";
+        ownerDoc.Pages.SelectMany(p => p.Elements).First(e => e.Type == "note").Text = "Owner initial memory";
         var saveOwnerPersonal = await ownerClient.PutAsJsonAsync(
             $"/api/trips/{trip.Id}/journal/chapter",
             new SaveJournalChapterRequest(ownerPersonal.Id, ownerPersonal.Revision, JournalDocumentJson.Serialize(ownerDoc)));
@@ -418,7 +421,7 @@ public sealed class JournalScrapbookTests
         Assert.True(editorSharedState.ActiveChapter.CanEdit);
 
         var sharedDoc = JournalDocumentJson.TryDeserialize(editorSharedState.ActiveChapter.DocumentJson)!;
-        sharedDoc.Pages[1].Elements.First(e => e.Type == "note").Text = "Co-edited by Editor";
+        sharedDoc.Pages.SelectMany(p => p.Elements).First(e => e.Type == "note").Text = "Co-edited by Editor";
         var editorSaveResp = await editorClient.PutAsJsonAsync(
             $"/api/trips/{trip.Id}/journal/chapter",
             new SaveJournalChapterRequest(editorSharedState.ActiveChapter.Id, editorSharedState.ActiveChapter.Revision, JournalDocumentJson.Serialize(sharedDoc)));
@@ -445,7 +448,7 @@ public sealed class JournalScrapbookTests
         Assert.NotEqual(enabledState.ActiveChapter.Id, personalState.ActiveChapter.Id);
 
         var personalDoc = JournalDocumentJson.TryDeserialize(personalState.ActiveChapter.DocumentJson)!;
-        personalDoc.Pages[1].Elements.First(e => e.Type == "note").Text = "Editor private scrapbook";
+        personalDoc.Pages.SelectMany(p => p.Elements).First(e => e.Type == "note").Text = "Editor private scrapbook";
         var savePersonalResp = await editorClient.PutAsJsonAsync(
             $"/api/trips/{trip.Id}/journal/chapter",
             new SaveJournalChapterRequest(personalState.ActiveChapter.Id, personalState.ActiveChapter.Revision, JournalDocumentJson.Serialize(personalDoc)));
@@ -665,7 +668,7 @@ public sealed class JournalScrapbookTests
         var journal = (await (await ownerClient.GetAsync("/api/atlas/journal")).Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions))!;
         var ch = journal.Trips[0].ActiveChapter!;
         var doc = JournalDocumentJson.TryDeserialize(ch.DocumentJson)!;
-        doc.Pages[1].Elements.First(e => e.Type == "note").Text = "RED_TORII_GATES_JOURNAL_TEXT";
+        doc.Pages.SelectMany(p => p.Elements).First(e => e.Type == "note").Text = "RED_TORII_GATES_JOURNAL_TEXT";
         Assert.Equal(HttpStatusCode.OK, (await ownerClient.PutAsJsonAsync(
             $"/api/trips/{trip.Id}/journal/chapter",
             new SaveJournalChapterRequest(ch.Id, ch.Revision, JournalDocumentJson.Serialize(doc)))).StatusCode);
@@ -730,8 +733,8 @@ public sealed class JournalScrapbookTests
             $"/api/trips/{trip.Id}/journal/settings",
             new UpdateJournalSettingsRequest(true))).Content.ReadFromJsonAsync<JournalChapterStateDto>(JsonOptions))!;
         var ownerDoc = JournalDocumentJson.TryDeserialize(ownerSharedState.ActiveChapter.DocumentJson)!;
-        ownerDoc.Pages[1].Elements.First(e => e.Type == "note").Text = "OWNER_SHARED_SCRAPBOOK_SECRET";
-        ownerDoc.Pages[0].Elements.Add(new JournalElementDoc
+        ownerDoc.Pages.SelectMany(p => p.Elements).First(e => e.Type == "note").Text = "OWNER_SHARED_SCRAPBOOK_SECRET";
+        ownerDoc.Pages.Single(p => p.DayId == day1.Id.ToString()).Elements.Add(new JournalElementDoc
         {
             Id = "tram-photo",
             Type = "photo",
@@ -754,14 +757,14 @@ public sealed class JournalScrapbookTests
             $"/api/trips/{trip.Id}/journal/membership",
             new UpdateJournalMembershipRequest(false))).Content.ReadFromJsonAsync<JournalChapterStateDto>(JsonOptions))!.ActiveChapter;
         var editorDoc = JournalDocumentJson.TryDeserialize(editorPersonal.DocumentJson)!;
-        editorDoc.Pages[1].Elements.First(e => e.Type == "note").Text = "EDITOR_PERSONAL_ONLY_TEXT";
+        editorDoc.Pages.SelectMany(p => p.Elements).First(e => e.Type == "note").Text = "EDITOR_PERSONAL_ONLY_TEXT";
         Assert.Equal(HttpStatusCode.OK, (await editorClient.PutAsJsonAsync(
             $"/api/trips/{trip.Id}/journal/chapter",
             new SaveJournalChapterRequest(editorPersonal.Id, editorPersonal.Revision, JournalDocumentJson.Serialize(editorDoc)))).StatusCode);
 
         var viewerChapter = (await (await viewerClient.GetAsync("/api/atlas/journal")).Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions))!.Trips[0].ActiveChapter!;
         var viewerDoc = JournalDocumentJson.TryDeserialize(viewerChapter.DocumentJson)!;
-        viewerDoc.Pages[1].Elements.First(e => e.Type == "note").Text = "VIEWER_PERSONAL_ONLY_TEXT";
+        viewerDoc.Pages.SelectMany(p => p.Elements).First(e => e.Type == "note").Text = "VIEWER_PERSONAL_ONLY_TEXT";
         Assert.Equal(HttpStatusCode.OK, (await viewerClient.PutAsJsonAsync(
             $"/api/trips/{trip.Id}/journal/chapter",
             new SaveJournalChapterRequest(viewerChapter.Id, viewerChapter.Revision, JournalDocumentJson.Serialize(viewerDoc)))).StatusCode);
@@ -802,9 +805,9 @@ public sealed class JournalScrapbookTests
         Assert.Contains(newDay1Id.ToString(), importedDoc.GeneratedDayKeys);
         Assert.Contains(newDay2Id.ToString(), importedDoc.GeneratedDayKeys);
         Assert.DoesNotContain(day1.Id.ToString(), importedDoc.GeneratedDayKeys);
-        Assert.Equal(newDay1Id.ToString(), importedDoc.Pages[0].DayId);
+        Assert.Single(importedDoc.Pages, p => p.DayId == newDay1Id.ToString());
 
-        var remappedPhotoElem = importedDoc.Pages[0].Elements.Single(e => e.Id == "tram-photo");
+        var remappedPhotoElem = importedDoc.Pages.Single(p => p.DayId == newDay1Id.ToString()).Elements.Single(e => e.Id == "tram-photo");
         Assert.Equal(newPhotoId.ToString(), remappedPhotoElem.AttachmentId);
         Assert.Equal("Yellow tram", remappedPhotoElem.Caption);
 
