@@ -68,6 +68,13 @@ internal static class JournalPagePlacement
         FontScale = 1.0
     };
 
+    public static JournalElementDoc LegacyNote(string text)
+    {
+        var note = Note(text);
+        JournalLegacyNoteMarker.Mark(note);
+        return note;
+    }
+
     /// <summary>Candidates are stacked in the order given; the slot assignment reads them in that order.</summary>
     public static IReadOnlyList<JournalElementDoc> Stack(IReadOnlyList<JournalElementDoc> candidates)
     {

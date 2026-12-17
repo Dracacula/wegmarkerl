@@ -1267,6 +1267,182 @@ public sealed class JournalScrapbookTests
         Assert.Equal(["EE"], stamps.Select(e => e.CountryCode!).ToArray());
     }
 
+    private const string LegacyHead = "LEGACYHEAD";
+    private const string LegacyTail = "LEGACYTAIL";
+
+    private static string LongLegacyNote()
+    {
+        var filler = string.Join("\n", Enumerable.Repeat("Morning coffee in the sunlit piazza watching the tram roll past old stone facades.", 23));
+        return $"{LegacyHead} {filler} {LegacyTail}";
+    }
+
+    private static async Task SaveLegacyNoteAsync(HttpClient client, Guid tripId, string text) =>
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PutAsJsonAsync($"/api/trips/{tripId}/journal-note", new SaveJournalNoteRequest(text))).StatusCode);
+
+    private static async Task<(Guid ChapterId, int Revision, JournalDocument Doc)> ReadChapterAsync(HttpClient client, Guid tripId)
+    {
+        var chapter = (await GetJournalAsync(client)).Trips.Single(t => t.TripId == tripId).ActiveChapter!;
+        return (chapter.Id, chapter.Revision, JournalDocumentJson.TryDeserialize(chapter.DocumentJson)!);
+    }
+
+    private static List<JournalElementDoc> LegacyNotes(JournalDocument doc) =>
+        doc.Pages.SelectMany(p => p.Elements).Where(e => e.Type == "note" && e.LegacyNote == true).ToList();
+
+    private static async Task<(WebApplicationFactory<Program> App, HttpClient Client, HttpClient Anon, TripDetailDto Trip)> SeedTripWithLegacyNoteAsync(
+        WegmarkerlWebApplicationFactory baseFactory, string email, string? legacyNote)
+    {
+        var (app, _) = CreateApp(baseFactory, new DateTimeOffset(2026, 9, 2, 12, 0, 0, TimeSpan.Zero));
+        var client = CreateCookieClient(app);
+        var anon = CreateCookieClient(app);
+        await RegisterAndAttachCsrfAsync(client, email, "Sharer", TestSetup.Token);
+        var trip = await CreateTripAsync(client, "Legacy Trip", new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 3));
+        await CreateStopAsync(client, trip.Id, trip.Days[0].Id, "Tallinn", 59.4370, 24.7536);
+        if (legacyNote is not null)
+        {
+            await SaveLegacyNoteAsync(client, trip.Id, legacyNote);
+        }
+
+        return (app, client, anon, trip);
+    }
+
+    [Fact]
+    public async Task SharedJournal_MigratedLegacyNote_NotShared()
+    {
+        using var baseFactory = new WegmarkerlWebApplicationFactory();
+        var (app, client, anon, trip) = await SeedTripWithLegacyNoteAsync(baseFactory, "legacy1@share.test", LongLegacyNote());
+        using var _app = app;
+        var stored = (await ReadChapterAsync(client, trip.Id)).Doc;
+        Assert.Contains(stored.Pages, p => p.Kind == JournalPageKinds.Custom && p.Elements.Any(e => e.LegacyNote == true));
+        var share = await CreateJournalShareAsync(client, trip.Id);
+
+        var shared = await GetSharedJournalAsync(anon, share.Token);
+
+        Assert.DoesNotContain(LegacyHead, shared.DocumentJson, StringComparison.Ordinal);
+        Assert.DoesNotContain(LegacyTail, shared.DocumentJson, StringComparison.Ordinal);
+        Assert.DoesNotContain("tram roll past", shared.DocumentJson, StringComparison.Ordinal);
+        var doc = ReadDocument(shared);
+        Assert.DoesNotContain(doc.Pages, p => p.Kind == JournalPageKinds.Custom);
+        Assert.Empty(LegacyNotes(doc));
+        Assert.Equal(JournalPageKinds.Opener, doc.Pages[0].Kind);
+        Assert.DoesNotContain(doc.Pages[0].Elements, e => e.Type == "note");
+    }
+
+    [Fact]
+    public async Task SharedJournal_LegacyNoteEditedInBook_IsShared()
+    {
+        using var baseFactory = new WegmarkerlWebApplicationFactory();
+        var (app, client, anon, trip) = await SeedTripWithLegacyNoteAsync(baseFactory, "legacy2@share.test", LongLegacyNote());
+        using var _app = app;
+        var opener = (await ReadChapterAsync(client, trip.Id)).Doc.Pages[0];
+        Assert.Contains(opener.Elements, e => e.Type == "note" && e.LegacyNote == true);
+        await SaveChapterDocumentAsync(client, trip.Id, doc =>
+        {
+            // The client echoes the marker it was given; only the server decides that an edit clears it.
+            var note = doc.Pages[0].Elements.Single(e => e.Type == "note");
+            note.Text = "Rewritten for sharing";
+        });
+        var share = await CreateJournalShareAsync(client, trip.Id);
+
+        var shared = await GetSharedJournalAsync(anon, share.Token);
+
+        var doc = ReadDocument(shared);
+        Assert.Equal("Rewritten for sharing", doc.Pages[0].Elements.Single(e => e.Type == "note").Text);
+        Assert.DoesNotContain(LegacyHead, shared.DocumentJson, StringComparison.Ordinal);
+        Assert.DoesNotContain(doc.Pages, p => p.Kind == JournalPageKinds.Custom);
+    }
+
+    [Fact]
+    public async Task SharedJournal_EditedSpillPageShares_WhileUntouchedSpillPageStaysPrivate()
+    {
+        using var baseFactory = new WegmarkerlWebApplicationFactory();
+        var (app, client, anon, trip) = await SeedTripWithLegacyNoteAsync(baseFactory, "legacy3@share.test", LongLegacyNote());
+        using var _app = app;
+        var spill = (await ReadChapterAsync(client, trip.Id)).Doc.Pages.Where(p => p.Kind == JournalPageKinds.Custom).ToList();
+        Assert.True(spill.Count >= 2);
+        var editedPageId = spill[0].Id;
+        await SaveChapterDocumentAsync(client, trip.Id, doc =>
+            doc.Pages.Single(p => p.Id == editedPageId).Elements.Single(e => e.Type == "note").Text = "Edited spill");
+        var share = await CreateJournalShareAsync(client, trip.Id);
+
+        var shared = ReadDocument(await GetSharedJournalAsync(anon, share.Token));
+
+        var customPages = shared.Pages.Where(p => p.Kind == JournalPageKinds.Custom).ToList();
+        var page = Assert.Single(customPages);
+        Assert.Equal(editedPageId, page.Id);
+        Assert.Equal("Edited spill", page.Elements.Single().Text);
+    }
+
+    [Fact]
+    public async Task Put_UnchangedLegacyNote_KeepsMarker()
+    {
+        using var baseFactory = new WegmarkerlWebApplicationFactory();
+        var (app, client, _, trip) = await SeedTripWithLegacyNoteAsync(baseFactory, "legacy4@share.test", "A private memory");
+        using var _app = app;
+        Assert.Single(LegacyNotes((await ReadChapterAsync(client, trip.Id)).Doc));
+
+        await SaveChapterDocumentAsync(client, trip.Id, doc =>
+        {
+            foreach (var note in doc.Pages.SelectMany(p => p.Elements).Where(e => e.Type == "note"))
+            {
+                note.LegacyNote = null;
+            }
+        });
+
+        var note = Assert.Single(LegacyNotes((await ReadChapterAsync(client, trip.Id)).Doc));
+        Assert.Equal("A private memory", note.Text);
+    }
+
+    [Fact]
+    public async Task Put_ChangedLegacyNote_ClearsMarker_EvenWhenClientEchoesIt()
+    {
+        using var baseFactory = new WegmarkerlWebApplicationFactory();
+        var (app, client, _, trip) = await SeedTripWithLegacyNoteAsync(baseFactory, "legacy5@share.test", "A private memory");
+        using var _app = app;
+
+        await SaveChapterDocumentAsync(client, trip.Id, doc =>
+            doc.Pages.SelectMany(p => p.Elements).Single(e => e.Type == "note" && e.LegacyNote == true).Text = "A public memory");
+
+        var stored = (await ReadChapterAsync(client, trip.Id)).Doc;
+        Assert.Empty(LegacyNotes(stored));
+        Assert.Contains(stored.Pages.SelectMany(p => p.Elements), e => e.Text == "A public memory");
+    }
+
+    [Fact]
+    public async Task Put_ClientMarkerOnUnmarkedNote_IsKept()
+    {
+        using var baseFactory = new WegmarkerlWebApplicationFactory();
+        var (app, client, _, trip) = await SeedTripWithLegacyNoteAsync(baseFactory, "legacy6@share.test", null);
+        using var _app = app;
+
+        await SaveChapterDocumentAsync(client, trip.Id, doc =>
+            doc.Pages.SelectMany(p => p.Elements).First(e => e.Type == "note").LegacyNote = true);
+
+        Assert.Single(LegacyNotes((await ReadChapterAsync(client, trip.Id)).Doc));
+    }
+
+    [Fact]
+    public async Task LegacySync_ExistingChapter_KeepsMarker()
+    {
+        using var baseFactory = new WegmarkerlWebApplicationFactory();
+        var (app, client, anon, trip) = await SeedTripWithLegacyNoteAsync(baseFactory, "legacy7@share.test", null);
+        using var _app = app;
+        Assert.Empty(LegacyNotes((await ReadChapterAsync(client, trip.Id)).Doc));
+
+        await SaveLegacyNoteAsync(client, trip.Id, "SYNCED_LEGACY_TEXT");
+
+        var note = Assert.Single(LegacyNotes((await ReadChapterAsync(client, trip.Id)).Doc));
+        Assert.Equal("SYNCED_LEGACY_TEXT", note.Text);
+        var share = await CreateJournalShareAsync(client, trip.Id);
+        Assert.DoesNotContain("SYNCED_LEGACY_TEXT", (await GetSharedJournalAsync(anon, share.Token)).DocumentJson, StringComparison.Ordinal);
+
+        // The person rewrites it in the book, then the legacy note is saved again: the overwrite is legacy text again.
+        await SaveChapterDocumentAsync(client, trip.Id, doc =>
+            doc.Pages.SelectMany(p => p.Elements).Single(e => e.Type == "note" && e.LegacyNote == true).Text = "Book text");
+        Assert.Empty(LegacyNotes((await ReadChapterAsync(client, trip.Id)).Doc));
+        await SaveLegacyNoteAsync(client, trip.Id, "SYNCED_AGAIN");
+        Assert.Equal("SYNCED_AGAIN", Assert.Single(LegacyNotes((await ReadChapterAsync(client, trip.Id)).Doc)).Text);
+    }
+
     [Fact]
     public async Task SharedJournal_StoredV1Chapter_IsUpgradedAndStillFiltersUpcomingDays()
     {

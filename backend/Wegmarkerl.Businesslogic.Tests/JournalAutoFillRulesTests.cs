@@ -622,6 +622,21 @@ public sealed class JournalAutoFillRulesTests
     }
 
     [Fact]
+    public void LegacyNoteSeeds_OpenerAndSpillNotesAreMarked_AnEmptyStarterNoteIsNot()
+    {
+        var paragraph = "Morning coffee in the sunlit piazza watching the tram roll past old stone facades. ";
+        var legacyNote = string.Join("\n", Enumerable.Repeat(paragraph, 23));
+
+        var seeded = Fill(null, Ctx([Day(1, new DateOnly(2026, 5, 1))], legacyNote: legacyNote));
+        var seededNotes = seeded.Pages.Where(p => p.Kind != JournalPageKinds.Day).SelectMany(p => p.Elements).Where(e => e.Type == "note").ToList();
+        Assert.True(seededNotes.Count >= 2);
+        Assert.All(seededNotes, n => Assert.True(n.LegacyNote));
+
+        var blank = Fill(null, Ctx([Day(1, new DateOnly(2026, 5, 1))]));
+        Assert.All(blank.Pages.SelectMany(p => p.Elements).Where(e => e.Type == "note"), n => Assert.Null(n.LegacyNote));
+    }
+
+    [Fact]
     public void ARunThatChangesTheDocument_KeepsEveryExistingElementField()
     {
         var day = Day(1, Today.AddDays(-1));

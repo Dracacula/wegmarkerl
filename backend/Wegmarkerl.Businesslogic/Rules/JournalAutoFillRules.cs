@@ -173,7 +173,7 @@ public static class JournalAutoFillRules
             Style = "ledger",
             DistanceUnit = "km"
         });
-        candidates.Add(JournalPagePlacement.Note(noteText));
+        candidates.Add(JournalPagePlacement.LegacyNote(noteText));
 
         var opener = new JournalPageDoc
         {
@@ -204,7 +204,7 @@ public static class JournalAutoFillRules
                 LayoutId = layout.Id,
                 ArrangedBy = JournalArrangedBy.User
             };
-            JournalPagePlacement.FillFreeSlots(page, layout, [JournalPagePlacement.Note(chunk)]);
+            JournalPagePlacement.FillFreeSlots(page, layout, [JournalPagePlacement.LegacyNote(chunk)]);
             doc.Pages.Insert(insertAt++, page);
             remainder = next;
         }

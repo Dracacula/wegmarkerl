@@ -32,6 +32,7 @@ public static class JournalShareDocument
         var shownDayIds = ShownDayIds(days, today);
         var doc = JournalDocumentJson.Clone(filled);
         doc.Pages = KeepShownPages(doc.Pages, shownDayIds);
+        DropLegacyNotes(doc.Pages);
         doc.GeneratedDayKeys = doc.GeneratedDayKeys.Where(k => k == JournalAutoFillRules.IntroKey || IsShown(k, shownDayIds)).ToList();
         doc.RemovedDayKeys = doc.RemovedDayKeys.Where(k => IsShown(k, shownDayIds)).ToList();
 
@@ -147,6 +148,16 @@ public static class JournalShareDocument
         }
 
         return kept;
+    }
+
+    /// <summary>Legacy-note elements never reach a link. A custom page left empty by that was a spill page, so it goes too; pages that were already empty stay.</summary>
+    private static void DropLegacyNotes(List<JournalPageDoc> pages)
+    {
+        pages.RemoveAll(page =>
+        {
+            var removed = page.Elements.RemoveAll(e => e.LegacyNote == true);
+            return removed > 0 && page.Kind == JournalPageKinds.Custom && page.Elements.Count == 0;
+        });
     }
 
     private sealed record ShareableImage(Guid? RawDayId, Guid? EffectiveDayId);

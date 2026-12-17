@@ -30,6 +30,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Public read-only Travel Journal share links (`Journal` scope and `Include travel journal` on `FullTrip` links), with scoped image access and automatic revocation when a member is removed or demoted
 - Tap-to-check PWA updates on the Settings version label with `Cache-Control: no-cache` on `/sw.js`, `/index.html`, and `/manifest.webmanifest`
 
+### Fixed
+- A journal note you wrote before the journal book existed (the old single note per trip) no longer shows up on share links after it moves into your book. It stays private until you edit that note's text in the book; spill pages made only of it are left out too.
+
 ### Changed
 - Journal chapters use schema v2: existing chapters upgrade automatically, chapters hold up to 120 pages, and a new passport stamp is only accepted for a country the trip has already unlocked (one stamp per country; stored stamps stay)
 - Atlas country foil now unlocks on departure day (and per country on the first day visited, Advent-calendar style), while the Travel Journal opens immediately on `/journal` without foil gating and includes upcoming trips in its customizable Index

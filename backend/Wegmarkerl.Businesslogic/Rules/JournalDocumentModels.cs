@@ -292,4 +292,8 @@ public sealed class JournalElementDoc
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? StripStyle { get; set; }
+
+    /// <summary>Set on notes seeded from the pre-journal legacy note, which README promises is never shared. The server owns it: see <c>JournalLegacyNoteMarker</c>.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? LegacyNote { get; set; }
 }

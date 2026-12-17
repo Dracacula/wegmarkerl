@@ -177,12 +177,14 @@ public sealed class JournalService(
 
         var allowedImageSet = new HashSet<Guid>(tripImageIds);
         var unlockedCountryCodes = await GetUnlockedCountryCodesAsync(tripId, cancellationToken);
-        var existingStamps = JournalStampRules.ExistingStamps(JournalDocumentJson.TryDeserialize(chapter.DocumentJson));
+        var storedDocument = JournalDocumentJson.TryDeserialize(chapter.DocumentJson);
+        var existingStamps = JournalStampRules.ExistingStamps(storedDocument);
         var validated = JournalDocumentValidator.ValidateOrThrow(
             request.DocumentJson,
             allowedImageSet,
             unlockedCountryCodes,
             existingStamps);
+        JournalLegacyNoteMarker.Reconcile(validated, storedDocument);
 
         if (chapter.Revision != request.ExpectedRevision)
         {
@@ -481,6 +483,8 @@ public sealed class JournalService(
         }
 
         firstNote.Text = normalizedText;
+        firstNote.LegacyNote = null;
+        JournalLegacyNoteMarker.Mark(firstNote);
         chapter.DocumentJson = JournalDocumentJson.Serialize(doc);
         chapter.Revision++;
         chapter.UpdatedByUserId = userId;
