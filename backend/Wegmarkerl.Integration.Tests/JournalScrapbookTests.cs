@@ -892,6 +892,37 @@ public sealed class JournalScrapbookTests
         Assert.Equal("Lisbon Sun", legacyImported.Title);
     }
 
+    [Fact]
+    public async Task ActiveTripJournal_HidesPhotosOfUpcomingDays_WhileListingTheirDayAndStop_UntilTheDayArrives()
+    {
+        using var baseFactory = new WegmarkerlWebApplicationFactory();
+        var (app, clock) = CreateApp(baseFactory, new DateTimeOffset(2026, 7, 1, 10, 0, 0, TimeSpan.Zero));
+        using var _app = app;
+        var client = CreateCookieClient(app);
+        await RegisterAndAttachCsrfAsync(client, "hidden-photo@scrapbook.test", "Writer", TestSetup.Token);
+        var trip = await CreateTripAsync(client, "Danube Week", new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 3));
+        await CreateStopAsync(client, trip.Id, trip.Days[0].Id, "Vienna", 48.2082, 16.3738);
+        var futureStop = await CreateStopAsync(client, trip.Id, trip.Days[2].Id, "Budapest", 47.4979, 19.0402);
+        var photo = await UploadFileAsync(
+            client, trip.Id, AttachmentOwnerType.Day, trip.Days[2].Id, AttachmentKind.Image, "Parliament", "p.png", "image/png", MinimalPngBytes);
+
+        var day1 = Assert.Single((await GetJournalAsync(client)).Trips);
+        Assert.Equal(3, day1.Days!.Count);
+        Assert.True(day1.Days[2].IsUpcoming);
+        Assert.Contains(day1.Stops, st => st.StopId == futureStop.Stop.Id && st.DayId == trip.Days[2].Id);
+        Assert.DoesNotContain(photo.Id, day1.ImageAttachmentIds);
+        Assert.DoesNotContain(day1.Images, i => i.Id == photo.Id);
+        var docDay1 = JournalDocumentJson.TryDeserialize(day1.ActiveChapter!.DocumentJson)!;
+        Assert.Contains(docDay1.Pages, p => p.DayId == trip.Days[2].Id.ToString());
+        Assert.DoesNotContain(docDay1.Pages.SelectMany(p => p.Elements), e => e.AttachmentId == photo.Id.ToString());
+
+        clock.CurrentUtc = new DateTimeOffset(2026, 7, 3, 10, 0, 0, TimeSpan.Zero);
+        var day3 = Assert.Single((await GetJournalAsync(client)).Trips);
+        Assert.Contains(photo.Id, day3.ImageAttachmentIds);
+        Assert.Contains(day3.Images, i => i.Id == photo.Id && i.DayId == trip.Days[2].Id);
+        Assert.False(day3.Days![2].IsUpcoming);
+    }
+
     private static async Task<JournalResponseDto> GetJournalAsync(HttpClient client)
     {
         var resp = await client.GetAsync("/api/atlas/journal");
