@@ -1,15 +1,27 @@
-import { describe, expect, it } from 'vitest';
-import { render } from '@testing-library/react';
+import { useState } from 'react';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import { setAppLocale } from '@/i18n';
+import { UnsavedDialog } from '../render/UnsavedDialog';
 import { hasUnsavedWork, useUnsavedGuard } from './useUnsavedGuard';
 
-function Guard({ active }: { active: boolean }) {
-  useUnsavedGuard(active);
-  return null;
+let setStatusStuck: (stuck: boolean) => void = () => {};
+
+function Guarded({ initiallyStuck }: { initiallyStuck: boolean }) {
+  const [stuck, setStuck] = useState(initiallyStuck);
+  setStatusStuck = setStuck;
+  const blocker = useUnsavedGuard(hasUnsavedWork([stuck ? 'conflict' : 'saved']));
+  return <UnsavedDialog blocker={blocker} />;
 }
 
-function mount(active: boolean) {
-  return render(<RouterProvider router={createMemoryRouter([{ path: '*', element: <Guard active={active} /> }])} />);
+function mount(initiallyStuck: boolean) {
+  const router = createMemoryRouter([
+    { path: '/', element: <Guarded initiallyStuck={initiallyStuck} /> },
+    { path: '/other', element: <p>elsewhere</p> },
+  ]);
+  render(<RouterProvider router={router} />);
+  return router;
 }
 
 function unloadPrevented(): boolean {
@@ -19,6 +31,8 @@ function unloadPrevented(): boolean {
 }
 
 describe('unsaved guard', () => {
+  beforeAll(() => setAppLocale('en'));
+
   it('counts a conflict or a failed save as unsaved work, saving and saved are not', () => {
     expect(hasUnsavedWork(['idle', 'saved', 'saving', undefined])).toBe(false);
     expect(hasUnsavedWork(['idle', 'conflict'])).toBe(true);
@@ -27,13 +41,43 @@ describe('unsaved guard', () => {
   });
 
   it('asks before the tab closes only while there is unsaved work', () => {
-    const quiet = mount(false);
+    mount(false);
     expect(unloadPrevented()).toBe(false);
-    quiet.unmount();
-
-    const stuck = mount(true);
+    act(() => setStatusStuck(true));
     expect(unloadPrevented()).toBe(true);
-    stuck.unmount();
+    act(() => setStatusStuck(false));
     expect(unloadPrevented()).toBe(false);
+  });
+
+  it('blocks navigation while a document is in conflict and lets the reader stay', async () => {
+    const router = mount(true);
+    await act(() => router.navigate('/other'));
+
+    expect(router.state.location.pathname).toBe('/');
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Unsaved changes');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Stay' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('leaves when the reader chooses to', async () => {
+    const router = mount(true);
+    await act(() => router.navigate('/other'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Leave anyway' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/other'));
+  });
+
+  it('navigates freely once the status recovers, and closes a dialog left open by the recovery', async () => {
+    const router = mount(true);
+    await act(() => router.navigate('/other'));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+
+    act(() => setStatusStuck(false));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(router.state.location.pathname).toBe('/');
+
+    await act(() => router.navigate('/other'));
+    expect(router.state.location.pathname).toBe('/other');
   });
 });

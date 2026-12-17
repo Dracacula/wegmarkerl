@@ -11,6 +11,11 @@ export function hasUnsavedWork(statuses: readonly (RevisionedStatus | undefined)
 export function useUnsavedGuard(active: boolean) {
   const blocker = useBlocker(active);
 
+  // A dialog still open when the work gets saved has nothing left to warn about: the reader stays, unblocked.
+  useEffect(() => {
+    if (!active && blocker.state === 'blocked') blocker.reset();
+  }, [active, blocker]);
+
   useEffect(() => {
     if (!active) return;
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
