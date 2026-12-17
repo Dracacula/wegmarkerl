@@ -1,0 +1,119 @@
+import type { JournalTripDto } from '@/lib/types';
+import { PAGE_STACK, TABS } from '../config/shell';
+import type { JournalBookDocument } from './bookDocument';
+import { spreadAt, type BookLeaf } from './bookSequence';
+import type { BookMode } from './stageScale';
+
+/** In a spread the view is named by its left leaf; the cover stands alone at 0. */
+export function normalizeIndex(index: number, mode: BookMode, length: number): number {
+  const last = Math.max(0, length - 1);
+  const clamped = Math.min(Math.max(0, index), last);
+  if (mode === 'single' || clamped <= 0) return clamped;
+  return clamped % 2 === 1 ? clamped : clamped - 1;
+}
+
+export function stepIndex(index: number, direction: 1 | -1, mode: BookMode, length: number): number {
+  const current = normalizeIndex(index, mode, length);
+  if (mode === 'single') return normalizeIndex(current + direction, mode, length);
+  if (direction === 1) return normalizeIndex(current === 0 ? 1 : current + 2, mode, length);
+  return normalizeIndex(current - 2, mode, length);
+}
+
+export function canStep(index: number, direction: 1 | -1, mode: BookMode, length: number): boolean {
+  const current = normalizeIndex(index, mode, length);
+  return stepIndex(current, direction, mode, length) !== current;
+}
+
+/** The opener (or, for a chapter without pages, its single leaf) of a trip. */
+export function chapterOpenerIndex(seq: readonly BookLeaf[], tripId: string): number {
+  return seq.findIndex((leaf) => leaf.tripId === tripId && leaf.kind !== 'padding');
+}
+
+export function contentsIndex(seq: readonly BookLeaf[]): number {
+  return seq.findIndex((leaf) => leaf.kind === 'contents');
+}
+
+/** The first day page whose date is the server's today. */
+export function todayLeafIndex(
+  seq: readonly BookLeaf[],
+  trips: readonly JournalTripDto[],
+  dayIdOf: (leaf: BookLeaf) => string | undefined,
+  today: string
+): number {
+  if (!today) return -1;
+  const dates = new Map<string, string | null>();
+  for (const trip of trips) for (const day of trip.days ?? []) dates.set(day.dayId, day.date);
+  return seq.findIndex((leaf) => {
+    if (leaf.kind !== 'day') return false;
+    const dayId = dayIdOf(leaf);
+    return dayId !== undefined && dates.get(dayId) === today;
+  });
+}
+
+export interface PageLabel {
+  kind: 'cover' | 'insideCover' | 'page' | 'pages';
+  numbers: number[];
+}
+
+export function pageLabel(seq: readonly BookLeaf[], index: number, mode: BookMode): PageLabel {
+  const { left, right } = spreadAt(seq, normalizeIndex(index, mode, seq.length), mode);
+  const numbers = [left, right].flatMap((leaf) => (leaf?.number != null ? [leaf.number] : []));
+  if (numbers.length === 2) return { kind: 'pages', numbers };
+  if (numbers.length === 1) return { kind: 'page', numbers };
+  return { kind: (left ?? right)?.kind === 'cover' ? 'cover' : 'insideCover', numbers };
+}
+
+export function totalPages(seq: readonly BookLeaf[]): number {
+  return seq.reduce((max, leaf) => Math.max(max, leaf.number ?? 0), 0);
+}
+
+/** Stack steps on each side: thicker where more leaves lie. */
+export function stackSteps(before: number, after: number): { left: number; right: number } {
+  const total = before + after;
+  if (total === 0) return { left: 0, right: 0 };
+  const steps = (count: number) => (count === 0 ? 0 : Math.max(1, Math.round((PAGE_STACK.maxSteps * count) / total)));
+  return { left: steps(before), right: steps(after) };
+}
+
+export interface TabItem {
+  key: string;
+  kind: 'contents' | 'chapter';
+  tripId?: string;
+  label: string;
+  active: boolean;
+}
+
+export function chapterTitle(trip: JournalTripDto, book: JournalBookDocument): string {
+  return book.contents.chapters[trip.tripId]?.title?.trim() || trip.title;
+}
+
+export function buildTabItems(
+  trips: readonly JournalTripDto[],
+  book: JournalBookDocument,
+  contentsLabel: string,
+  activeTripId: string | undefined,
+  contentsActive: boolean
+): TabItem[] {
+  const chapters = trips
+    .filter((trip) => book.contents.chapters[trip.tripId]?.hidden !== true)
+    .map(
+      (trip): TabItem => ({
+        key: trip.tripId,
+        kind: 'chapter',
+        tripId: trip.tripId,
+        label: chapterTitle(trip, book),
+        active: trip.tripId === activeTripId,
+      })
+    );
+  return [{ key: 'contents', kind: 'contents', label: contentsLabel, active: contentsActive }, ...chapters];
+}
+
+/** Contents always stays; with many chapters the window around the open one remains. */
+export function visibleTabs(items: readonly TabItem[]): { shown: TabItem[]; hidden: number } {
+  if (items.length <= TABS.maxVisible) return { shown: [...items], hidden: 0 };
+  const [contents, ...chapters] = items;
+  const room = TABS.maxVisible - 1;
+  const activeAt = Math.max(0, chapters.findIndex((item) => item.active));
+  const start = Math.min(Math.max(0, activeAt - Math.floor(room / 2)), chapters.length - room);
+  return { shown: [contents, ...chapters.slice(start, start + room)], hidden: chapters.length - room };
+}

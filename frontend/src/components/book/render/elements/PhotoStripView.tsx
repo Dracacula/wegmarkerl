@@ -4,10 +4,11 @@ import { cn } from '@/lib/utils';
 import { ELEMENT_LIMITS } from '../../config/stage';
 import type { PhotoStripElement } from '../../domain/chapterDocument';
 import { useIsUpcoming } from '../useIsUpcoming';
+import { LightboxTrigger } from './ActionTriggers';
 import { canEditInPlace, patcherFor, type ElementViewProps } from './viewTypes';
 
 export function PhotoStripView(props: ElementViewProps<PhotoStripElement>) {
-  const { element, trip, today, shareToken, onPatch } = props;
+  const { element, trip, today, mode, shareToken, onPatch } = props;
   const editable = canEditInPlace(props);
   const upcoming = useIsUpcoming(trip, today);
   const patch = patcherFor<PhotoStripElement>('photo-strip', onPatch);
@@ -16,6 +17,8 @@ export function PhotoStripView(props: ElementViewProps<PhotoStripElement>) {
   const fallbackIds = upcoming ? [] : trip.images.slice(0, 3).map((img) => img.id);
   const resolvedIds =
     element.attachmentIds.length > 0 ? element.attachmentIds.slice(0, 3) : fallbackIds;
+
+  const group = resolvedIds.map((id) => ({ url: api.attachments.url(id, shareToken), label: element.caption ?? '' }));
 
   const surfaceClass =
     stripStyle === 'dark'
@@ -55,12 +58,14 @@ export function PhotoStripView(props: ElementViewProps<PhotoStripElement>) {
               key={`${attId}-${slotIdx}`}
               className="block h-full w-full overflow-hidden rounded-[2px] bg-black/10"
             >
-              <img
-                src={api.attachments.url(attId, shareToken)}
-                alt={element.caption ?? ''}
-                className="h-full w-full object-cover"
-                draggable={false}
-              />
+              <LightboxTrigger images={group} index={slotIdx} mode={mode}>
+                <img
+                  src={api.attachments.url(attId, shareToken)}
+                  alt={element.caption ?? ''}
+                  className="h-full w-full object-cover"
+                  draggable={false}
+                />
+              </LightboxTrigger>
             </div>
           );
         })}

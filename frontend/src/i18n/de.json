@@ -1389,6 +1389,55 @@
       "photosLand": "Fotos von diesem Tag landen hier",
       "photoHere": "Hier kommt ein Foto hin",
       "forecast": "Vorhersage"
+    },
+    "loading": "Dein Buch wird geöffnet …",
+    "error": "Das Buch konnte nicht geöffnet werden.",
+    "crumb": {
+      "root": "Journal",
+      "chapterOf": "Kapitel {{current}} von {{total}}"
+    },
+    "nav": {
+      "label": "Seiten",
+      "prevPage": "Vorherige Seite",
+      "nextPage": "Nächste Seite",
+      "prevPages": "Vorherige Seiten",
+      "nextPages": "Nächste Seiten",
+      "today": "Zu heute",
+      "cover": "Vordereinband",
+      "insideCover": "Innendeckel",
+      "pageOf": "Seite {{page}} von {{total}}",
+      "pagesOf": "Seiten {{from}} und {{to}} von {{total}}"
+    },
+    "tabs": {
+      "contents": "Inhalt",
+      "chapter": "Kapitel: {{title}}",
+      "more": "{{count}} weitere"
+    },
+    "ribbon": {
+      "today": "Heute"
+    },
+    "lightbox": {
+      "title": "Foto",
+      "open": "Foto öffnen",
+      "openNamed": "Foto öffnen: {{label}}",
+      "close": "Schließen",
+      "prev": "Vorheriges Foto",
+      "next": "Nächstes Foto",
+      "counter": "{{current}} von {{total}}"
+    },
+    "stamp": {
+      "openInAtlas": "{{country}} im Atlas öffnen"
+    },
+    "guard": {
+      "title": "Nicht gespeicherte Änderungen",
+      "body": "Einige Änderungen konnten noch nicht gespeichert werden. Wenn du jetzt gehst, gehen sie verloren.",
+      "stay": "Bleiben",
+      "leave": "Trotzdem gehen"
+    },
+    "sync": {
+      "photoLabel": "Foto",
+      "notImage": "Keine Bilddatei",
+      "chapterGone": "Das Kapitel ist nicht mehr verfügbar"
     }
   }
 }

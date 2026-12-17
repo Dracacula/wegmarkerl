@@ -1,9 +1,10 @@
 import { forwardRef, useEffect, useImperativeHandle } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { createMemoryRouter, RouterProvider, useLocation } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setAppLocale } from '@/i18n';
+import { defaultBookDocument } from '@/components/book/domain/bookDocument';
 import { AuthProvider } from '@/app/AuthContext';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 import { AppHeader, BrandMark } from '@/components/layout/Shell';
@@ -298,17 +299,20 @@ function renderAtlasPage(initialPath = '/atlas') {
       <ThemeProvider>
         <ToastProvider>
           <AuthProvider>
-            <MemoryRouter initialEntries={[initialPath]}>
-              <Routes>
-                <Route path="/" element={<NonAtlasStubPage />} />
-                <Route path="/trips/:tripId" element={<NonAtlasStubPage />} />
-                <Route path="/atlas" element={<AtlasPage />} />
-                <Route path="/journal" element={<JournalPage />} />
-                <Route path="/journal/:tripId" element={<JournalPage />} />
-                <Route path="/atlas/journal" element={<JournalPage />} />
-                <Route path="/atlas/journal/:tripId" element={<JournalPage />} />
-              </Routes>
-            </MemoryRouter>
+            <RouterProvider
+              router={createMemoryRouter(
+                [
+                  { path: '/', element: <NonAtlasStubPage /> },
+                  { path: '/trips/:tripId', element: <NonAtlasStubPage /> },
+                  { path: '/atlas', element: <AtlasPage /> },
+                  { path: '/journal', element: <JournalPage /> },
+                  { path: '/journal/:tripId', element: <JournalPage /> },
+                  { path: '/atlas/journal', element: <JournalPage /> },
+                  { path: '/atlas/journal/:tripId', element: <JournalPage /> },
+                ],
+                { initialEntries: [initialPath] }
+              )}
+            />
           </AuthProvider>
         </ToastProvider>
       </ThemeProvider>
@@ -353,6 +357,11 @@ describe('AtlasPage', () => {
     vi.spyOn(api.auth, 'me').mockResolvedValue(AUTH_USER);
     vi.spyOn(api.config, 'get').mockResolvedValue(PUBLIC_CONFIG);
     vi.spyOn(api.atlas, 'journal').mockResolvedValue(makeJournalPayload());
+    vi.spyOn(api.atlas, 'book').mockResolvedValue({
+      documentJson: JSON.stringify(defaultBookDocument()),
+      revision: 1,
+      updatedAt: null,
+    });
     vi.spyOn(countriesDataModule, 'loadCountriesData').mockResolvedValue(makeDataset());
     vi.spyOn(journalPlateRenderer, 'drawJournalMapPlate').mockImplementation(() => {});
     vi.spyOn(journalPlateRenderer, 'drawUnderFoilPageSheet').mockImplementation(() => {});
@@ -436,7 +445,7 @@ describe('AtlasPage', () => {
     // Open Journal from trip page -> click Journal again -> returns to remembered route
     fireEvent.click(screen.getByRole('button', { name: 'Journal' }));
     await waitFor(() => {
-      expect(screen.getByTestId('journal-book-stage')).toBeInTheDocument();
+      expect(screen.getByTestId('book')).toBeInTheDocument();
     });
     const journalActiveBtn = screen.getByRole('button', { name: 'Journal' });
     expect(journalActiveBtn).toHaveAttribute('aria-pressed', 'true');
@@ -466,7 +475,7 @@ describe('AtlasPage', () => {
 
     renderAtlasPage('/journal/trip-at-1');
     await waitFor(() => {
-      expect(screen.getByTestId('journal-book-stage')).toBeInTheDocument();
+      expect(screen.getByTestId('book')).toBeInTheDocument();
     });
     fireEvent.click(await screen.findByRole('button', { name: 'Journal' }));
     await waitFor(() => {
@@ -541,8 +550,8 @@ describe('AtlasPage', () => {
     fireEvent.click(stampBtn);
 
     await waitFor(() => {
-      expect(screen.getByTestId('journal-book-stage')).toBeInTheDocument();
-      expect(screen.getByText('Alpine Spring')).toBeInTheDocument();
+      expect(screen.getByTestId('book')).toBeInTheDocument();
+      expect(screen.getAllByText('Alpine Spring')).not.toHaveLength(0);
     });
 
     // Switch back to Map via AppHeader Atlas button
@@ -558,7 +567,7 @@ describe('AtlasPage', () => {
 
     renderAtlasPage('/journal/trip-it-1');
 
-    expect(await screen.findByText('Dolomites Escape')).toBeInTheDocument();
+    expect(await screen.findAllByText('Dolomites Escape')).not.toHaveLength(0);
     expect(
       screen.queryByRole('button', { name: /Scratch Italy on the globe/i })
     ).not.toBeInTheDocument();
@@ -763,7 +772,7 @@ describe('AtlasPage', () => {
     // Leave Map -> Journal via header Journal button
     fireEvent.click(screen.getByRole('button', { name: 'Journal' }));
     await waitFor(() => {
-      expect(screen.getByTestId('journal-book-stage')).toBeInTheDocument();
+      expect(screen.getByTestId('book')).toBeInTheDocument();
     });
 
     // Suppress snapshot emission on remount to verify no stale pins flash

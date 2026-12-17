@@ -1,8 +1,9 @@
 import React, { Suspense, lazy, useSyncExternalStore } from 'react';
 import {
-  BrowserRouter,
+  createBrowserRouter,
   Navigate,
   Route,
+  RouterProvider,
   Routes,
   useLocation,
   useParams,
@@ -232,6 +233,9 @@ function PwaUpdateBanner() {
   );
 }
 
+// A data router: `useBlocker` (the journal's unsaved-work guard) needs one. Every route still lives in `AppRoutes`.
+const router = createBrowserRouter([{ path: '*', element: <AppRoutes /> }]);
+
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
@@ -239,9 +243,7 @@ export function App() {
         <ToastProvider>
           <AuthProvider>
             <ErrorBoundary>
-              <BrowserRouter>
-                <AppRoutes />
-              </BrowserRouter>
+              <RouterProvider router={router} />
               <PwaUpdateBanner />
             </ErrorBoundary>
           </AuthProvider>

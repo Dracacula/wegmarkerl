@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import type { PhotoElement } from '../../domain/chapterDocument';
+import { LightboxTrigger } from './ActionTriggers';
 import { HatchedPlaceholder } from './HatchedPlaceholder';
 import { TapeStrip } from './TapeStrip';
 import { canEditInPlace, patcherFor, type ElementViewProps } from './viewTypes';
@@ -10,7 +11,7 @@ const DECKLE_EDGE =
   'polygon(1% 0%, 6% 1.2%, 14% 0.2%, 23% 1.4%, 34% 0.3%, 46% 1.3%, 58% 0.2%, 70% 1.4%, 82% 0.3%, 93% 1.2%, 99% 0.2%, 100% 12%, 98.8% 26%, 99.8% 42%, 98.9% 58%, 100% 76%, 99% 98%, 90% 99.6%, 78% 98.5%, 65% 99.8%, 52% 98.7%, 38% 99.7%, 24% 98.5%, 12% 99.6%, 1% 98.4%, 0% 82%, 1.1% 64%, 0.2% 46%, 1.2% 28%, 0.1% 12%)';
 
 export function PhotoView(props: ElementViewProps<PhotoElement>) {
-  const { element, shareToken, onPatch } = props;
+  const { element, shareToken, onPatch, mode } = props;
   const { t } = useTranslation();
   const editable = canEditInPlace(props);
   const patch = patcherFor<PhotoElement>('photo', onPatch);
@@ -19,6 +20,7 @@ export function PhotoView(props: ElementViewProps<PhotoElement>) {
     return <HatchedPlaceholder testId={`book-photo-${element.id}`} kind="empty" label={t('book.page.photoHere')} />;
   }
 
+  const photoUrl = api.attachments.url(element.attachmentId, shareToken);
   const polaroid = element.frame === 'polaroid';
   const taped = element.frame === 'taped';
   const deckle = element.frame === 'deckle';
@@ -49,13 +51,15 @@ export function PhotoView(props: ElementViewProps<PhotoElement>) {
     >
       {taped && <TapeStrip className="-top-[5%] left-1/2 z-[2] h-[11%] w-[36%] -translate-x-1/2 -rotate-2" />}
       <div className="min-h-0 flex-1 overflow-hidden bg-[var(--book-paper-warm)]">
-        <img
-          src={api.attachments.url(element.attachmentId, shareToken)}
-          alt={element.caption ?? ''}
-          className="block h-full w-full object-cover"
-          draggable={false}
-          loading="lazy"
-        />
+        <LightboxTrigger images={[{ url: photoUrl, label: element.caption ?? '' }]} index={0} mode={mode}>
+          <img
+            src={photoUrl}
+            alt={element.caption ?? ''}
+            className="block h-full w-full object-cover"
+            draggable={false}
+            loading="lazy"
+          />
+        </LightboxTrigger>
       </div>
       {showCaption && (polaroid || deckle || editable || hasCaption) && (
         <div style={{ paddingTop: 'calc(0.9 * var(--ju))', paddingInline: 'calc(0.4 * var(--ju))' }}>

@@ -4,6 +4,7 @@ import type { ArchivalInkId } from '../../config/palettes';
 import { resolveStampDesign, type StampDesignId } from '../../config/stampDesigns';
 import type { StampElement } from '../../domain/chapterDocument';
 import { useIsDark } from '../useIsDark';
+import { CountryTrigger } from './ActionTriggers';
 import { StampStyleSvg } from './StampGraphics';
 import type { ElementViewProps } from './viewTypes';
 
@@ -43,7 +44,7 @@ function FoilSeal({ countryCode, countryName }: { countryCode: string; countryNa
   );
 }
 
-export function StampView({ element, trip }: ElementViewProps<StampElement>) {
+export function StampView({ element, trip, mode }: ElementViewProps<StampElement>) {
   const { i18n } = useTranslation();
   const locale = i18n.language;
   const isDark = useIsDark();
@@ -58,14 +59,16 @@ export function StampView({ element, trip }: ElementViewProps<StampElement>) {
     const code = element.countryCode.toUpperCase();
     return (
       <div data-testid={`book-stamp-ink-${code}`} data-stamp-state="scratched" className="flex h-full w-full items-center justify-center">
-        <StampStyleSvg
-          countryCode={code}
-          countryName={getCountryName(code, locale) || code}
-          dateLabel={dateLabel}
-          stampStyle={resolveStampDesign(element.stampStyle).id}
-          inkColor={element.inkColor ?? 'terracotta'}
-          isDarkPaper={isDark}
-        />
+        <CountryTrigger code={code} name={getCountryName(code, locale) || code} mode={mode}>
+          <StampStyleSvg
+            countryCode={code}
+            countryName={getCountryName(code, locale) || code}
+            dateLabel={dateLabel}
+            stampStyle={resolveStampDesign(element.stampStyle).id}
+            inkColor={element.inkColor ?? 'terracotta'}
+            isDarkPaper={isDark}
+          />
+        </CountryTrigger>
       </div>
     );
   }
@@ -100,14 +103,16 @@ export function StampView({ element, trip }: ElementViewProps<StampElement>) {
             data-stamp-ink={inkColor}
             className="flex h-full w-full items-center justify-center"
           >
-            <StampStyleSvg
-              countryCode={code}
-              countryName={countryName}
-              dateLabel={dateLabel}
-              stampStyle={stampStyle}
-              inkColor={inkColor}
-              isDarkPaper={isDark}
-            />
+            <CountryTrigger code={code} name={countryName} mode={mode}>
+              <StampStyleSvg
+                countryCode={code}
+                countryName={countryName}
+                dateLabel={dateLabel}
+                stampStyle={stampStyle}
+                inkColor={inkColor}
+                isDarkPaper={isDark}
+              />
+            </CountryTrigger>
           </div>
         );
       })}

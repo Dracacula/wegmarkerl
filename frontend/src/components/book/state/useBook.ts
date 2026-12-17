@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import i18n from '@/i18n';
 import { api } from '@/lib/api';
 import type { AttachmentDto, JournalBookDto, JournalResponseDto, JournalTripDto } from '@/lib/types';
 import {
@@ -27,7 +28,6 @@ export const JOURNAL_QUERY_KEY = ['atlas', 'journal'] as const;
 export const BOOK_QUERY_KEY = ['atlas', 'book'] as const;
 
 const EMPTY_TRIPS: readonly JournalTripDto[] = [];
-const PHOTO_FALLBACK_LABEL = 'Photo';
 
 export interface QuickAddPayloads {
   note: { text: string; title?: string };
@@ -154,7 +154,7 @@ export function useBook(): UseBookResult {
   const saveChapter = useCallback(
     async (tripId: string, json: string, expectedRevision: number) => {
       const chapterId = tripsRef.current.find((t) => t.tripId === tripId)?.activeChapter?.id;
-      if (!chapterId) throw new Error('Chapter is no longer available');
+      if (!chapterId) throw new Error(i18n.t('book.sync.chapterGone'));
       await queryClient.cancelQueries({ queryKey: JOURNAL_QUERY_KEY });
       const saved = await api.atlas.saveJournalChapter(tripId, { chapterId, expectedRevision, documentJson: json });
       queryClient.setQueryData<JournalResponseDto>(JOURNAL_QUERY_KEY, (current) =>
@@ -225,12 +225,12 @@ export function useBook(): UseBookResult {
 
   const uploadPhoto = useCallback(
     async (tripId: string, file: File): Promise<AttachmentDto> => {
-      if (!file.type.startsWith('image/')) throw new Error('Not an image file');
+      if (!file.type.startsWith('image/')) throw new Error(i18n.t('book.sync.notImage'));
       const uploaded = await api.attachments.upload(tripId, {
         ownerType: 'Trip',
         ownerId: tripId,
         kind: 'Image',
-        label: stripExtension(file.name) || PHOTO_FALLBACK_LABEL,
+        label: stripExtension(file.name) || i18n.t('book.sync.photoLabel'),
         file,
       });
       await queryClient.invalidateQueries({ queryKey: JOURNAL_QUERY_KEY });

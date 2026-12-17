@@ -1389,6 +1389,55 @@
       "photosLand": "Photos from this day land here",
       "photoHere": "A photo goes here",
       "forecast": "Forecast"
+    },
+    "loading": "Opening your book…",
+    "error": "The book could not be opened.",
+    "crumb": {
+      "root": "Journal",
+      "chapterOf": "Chapter {{current}} of {{total}}"
+    },
+    "nav": {
+      "label": "Pages",
+      "prevPage": "Previous page",
+      "nextPage": "Next page",
+      "prevPages": "Previous pages",
+      "nextPages": "Next pages",
+      "today": "Go to today",
+      "cover": "Front cover",
+      "insideCover": "Inside cover",
+      "pageOf": "Page {{page}} of {{total}}",
+      "pagesOf": "Pages {{from}} and {{to}} of {{total}}"
+    },
+    "tabs": {
+      "contents": "Contents",
+      "chapter": "Chapter: {{title}}",
+      "more": "{{count}} more"
+    },
+    "ribbon": {
+      "today": "Today"
+    },
+    "lightbox": {
+      "title": "Photo",
+      "open": "Open photo",
+      "openNamed": "Open photo: {{label}}",
+      "close": "Close",
+      "prev": "Previous photo",
+      "next": "Next photo",
+      "counter": "{{current}} of {{total}}"
+    },
+    "stamp": {
+      "openInAtlas": "Open {{country}} in the Atlas"
+    },
+    "guard": {
+      "title": "Unsaved changes",
+      "body": "Some changes could not be saved yet. If you leave now, they are lost.",
+      "stay": "Stay",
+      "leave": "Leave anyway"
+    },
+    "sync": {
+      "photoLabel": "Photo",
+      "notImage": "Not an image file",
+      "chapterGone": "Chapter is no longer available"
     }
   }
 }

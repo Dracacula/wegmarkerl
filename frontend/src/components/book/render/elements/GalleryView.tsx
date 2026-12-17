@@ -6,22 +6,35 @@ import type { JournalImageDto } from '@/lib/types';
 import type { GalleryElement } from '../../domain/chapterDocument';
 import { imagesForScope } from '../../domain/dayScope';
 import { PAGE_CHROME } from '../../config/pageChrome';
+import type { LightboxImage } from '../BookActionsContext';
+import type { StageMode } from '../PageRenderContext';
 import { useIsUpcoming } from '../useIsUpcoming';
 import { HatchedPlaceholder } from './HatchedPlaceholder';
+import { LightboxTrigger } from './ActionTriggers';
 import type { ElementViewProps } from './viewTypes';
 
 const FRAME_CLASS =
   'relative overflow-hidden rounded-[2px] border border-[var(--book-rule)] bg-[var(--book-print)] shadow-[var(--book-shadow-photo)]';
 
-function GalleryImage({ image, shareToken }: { image: JournalImageDto; shareToken?: string }) {
+interface GalleryImageProps {
+  image: JournalImageDto;
+  group: readonly LightboxImage[];
+  index: number;
+  mode: StageMode;
+  shareToken?: string;
+}
+
+function GalleryImage({ image, group, index, mode, shareToken }: GalleryImageProps) {
   return (
-    <img
-      src={api.attachments.url(image.id, shareToken)}
-      alt={image.label}
-      className="block h-full w-full object-cover"
-      draggable={false}
-      loading="lazy"
-    />
+    <LightboxTrigger images={group} index={index} mode={mode}>
+      <img
+        src={api.attachments.url(image.id, shareToken)}
+        alt={image.label}
+        className="block h-full w-full object-cover"
+        draggable={false}
+        loading="lazy"
+      />
+    </LightboxTrigger>
   );
 }
 
@@ -39,7 +52,7 @@ function SprocketRow() {
   );
 }
 
-export function GalleryView({ element, trip, today, shareToken }: ElementViewProps<GalleryElement>) {
+export function GalleryView({ element, trip, today, mode, shareToken }: ElementViewProps<GalleryElement>) {
   const { t } = useTranslation();
   const upcoming = useIsUpcoming(trip, today, element.dayId, element.dayNumber);
   const images = useMemo(
@@ -51,6 +64,8 @@ export function GalleryView({ element, trip, today, shareToken }: ElementViewPro
     0,
     layout === 'filmstrip' ? PAGE_CHROME.maxFilmstripImages : PAGE_CHROME.maxGalleryImages
   );
+
+  const group = visible.map((img) => ({ url: api.attachments.url(img.id, shareToken), label: img.label }));
 
   if (upcoming) {
     return (
@@ -85,9 +100,9 @@ export function GalleryView({ element, trip, today, shareToken }: ElementViewPro
       >
         <SprocketRow />
         <div className="grid min-h-0 flex-1 grid-cols-3" style={{ gap: 'calc(1.0 * var(--ju))' }}>
-          {visible.map((img) => (
+          {visible.map((img, position) => (
             <div key={img.id} className="overflow-hidden rounded-[1px] bg-black">
-              <GalleryImage image={img} shareToken={shareToken} />
+              <GalleryImage image={img} group={group} index={position} mode={mode} shareToken={shareToken} />
             </div>
           ))}
         </div>
@@ -110,7 +125,7 @@ export function GalleryView({ element, trip, today, shareToken }: ElementViewPro
             className={cn(FRAME_CLASS, idx === 0 ? 'col-span-3 row-span-2' : 'col-span-2 row-span-1')}
             style={{ padding: 'calc(0.6 * var(--ju))' }}
           >
-            <GalleryImage image={img} shareToken={shareToken} />
+            <GalleryImage image={img} group={group} index={idx} mode={mode} shareToken={shareToken} />
           </div>
         ))}
       </div>
@@ -124,9 +139,9 @@ export function GalleryView({ element, trip, today, shareToken }: ElementViewPro
       className={cn('grid h-full w-full', visible.length === 1 ? 'grid-cols-1' : 'grid-cols-2')}
       style={{ gap: 'calc(1.2 * var(--ju))' }}
     >
-      {visible.map((img) => (
+      {visible.map((img, position) => (
         <div key={img.id} className={FRAME_CLASS} style={{ padding: 'calc(0.7 * var(--ju))' }}>
-          <GalleryImage image={img} shareToken={shareToken} />
+          <GalleryImage image={img} group={group} index={position} mode={mode} shareToken={shareToken} />
         </div>
       ))}
     </div>

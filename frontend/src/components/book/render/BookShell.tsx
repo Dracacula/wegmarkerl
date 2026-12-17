@@ -1,0 +1,206 @@
+import type { CSSProperties, ReactNode } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import {
+  BOOK_CHROME,
+  BOOK_FRAME,
+  BOOK_FRAME_STYLE,
+  CORNER_CURL_PX,
+  CORNER_CURL_STYLE,
+  DESK_BAR_H,
+  EDGE_STRIP_W,
+  PAGER_GAP,
+} from '../config/shell';
+import { PAGE_H, PAGE_W } from '../config/stage';
+import { computeBookScale, type BookMode } from '../domain/stageScale';
+import { useDeskViewport } from './useDeskViewport';
+
+export interface PagerLink {
+  key: string;
+  label: string;
+  icon: ReactNode;
+  onClick(): void;
+}
+
+interface BookShellProps {
+  mode: BookMode;
+  left: ReactNode;
+  right: ReactNode;
+  stack: { left: number; right: number };
+  title: string;
+  subtitle?: string;
+  pageLabel: string;
+  canPrev: boolean;
+  canNext: boolean;
+  onPrev(): void;
+  onNext(): void;
+  links: readonly PagerLink[];
+  /** Fore-edge tabs and the ribbon sit on the book frame. */
+  fixtures: ReactNode;
+}
+
+const FOCUS = 'outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--book-focus)]';
+
+function stackShadow(side: 'left' | 'right', steps: number): string {
+  const sign = side === 'left' ? -1 : 1;
+  return Array.from({ length: steps }, (_, i) => {
+    const k = i + 1;
+    const colour = k % 2 === 1 ? 'var(--book-paper-edge)' : 'var(--book-deck)';
+    return `${sign * k}px ${Math.floor(k / 2)}px 0 ${colour}`;
+  }).join(', ');
+}
+
+/** The closed book has only its linen board; the cover itself is drawn by its own task. */
+export function CoverBoard() {
+  return (
+    <div
+      data-testid="book-cover"
+      style={{
+        width: PAGE_W,
+        height: PAGE_H,
+        borderRadius: '2px 5px 5px 2px',
+        background: BOOK_FRAME_STYLE.background,
+        boxShadow: 'inset 0 0 0 1px var(--book-linen-edge)',
+      }}
+    />
+  );
+}
+
+function Edge({ side, label, onClick }: { side: 'prev' | 'next'; label: string; onClick(): void }) {
+  return (
+    <button
+      type="button"
+      tabIndex={-1}
+      data-testid={`book-edge-${side}`}
+      aria-label={label}
+      onClick={onClick}
+      className={`absolute top-0 z-[5] h-full cursor-pointer border-0 bg-transparent p-0 ${FOCUS}`}
+      style={{ width: EDGE_STRIP_W, ...(side === 'prev' ? { left: 0 } : { right: 0 }) }}
+    />
+  );
+}
+
+function CornerCurl() {
+  const box: CSSProperties = { position: 'absolute', inset: 0 };
+  return (
+    <span aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 z-[3]" style={{ width: CORNER_CURL_PX, height: CORNER_CURL_PX }}>
+      <span style={{ ...box, clipPath: 'polygon(100% 0, 100% 100%, 0 100%)', background: CORNER_CURL_STYLE.under }} />
+      <span style={{ ...box, filter: CORNER_CURL_STYLE.shadow }}>
+        <span style={{ ...box, clipPath: 'polygon(0 0, 100% 0, 0 100%)', background: CORNER_CURL_STYLE.fold }} />
+      </span>
+    </span>
+  );
+}
+
+function RoundButton({ label, disabled, onClick, children }: { label: string; disabled: boolean; onClick(): void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+      className={`grid h-9 w-9 place-items-center rounded-full border-0 bg-[var(--book-pop)] text-[var(--book-desk-ink)] shadow-[0_0_0_1px_var(--book-desk-line),0_1px_2px_rgb(40_30_10/.12)] disabled:opacity-40 ${FOCUS}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+export function BookShell(props: BookShellProps) {
+  const { mode, left, right, stack, title, subtitle, pageLabel, canPrev, canNext, onPrev, onNext, links, fixtures } = props;
+  const { t } = useTranslation();
+  const { ref, viewport } = useDeskViewport();
+  const scale = computeBookScale(viewport, mode, BOOK_CHROME[mode]);
+
+  const pad = BOOK_FRAME[mode];
+  const leaves = (left ? 1 : 0) + (right ? 1 : 0);
+  const frameW = leaves * PAGE_W + pad.left + pad.right;
+  const frameH = PAGE_H + pad.top + pad.bottom;
+  const prevLabel = t(mode === 'spread' ? 'book.nav.prevPages' : 'book.nav.prevPage');
+  const nextLabel = t(mode === 'spread' ? 'book.nav.nextPages' : 'book.nav.nextPage');
+
+  return (
+    <section
+      ref={ref}
+      data-testid="book"
+      data-book-mode={mode}
+      className="relative flex min-h-0 flex-1 flex-col overflow-hidden text-[var(--book-desk-ink)]"
+      style={{ background: 'var(--book-weave), var(--book-desk)' }}
+    >
+      <div className="flex shrink-0 items-center gap-2 px-6 text-[var(--book-desk-muted)]" style={{ height: DESK_BAR_H }}>
+        <b className="min-w-0 truncate text-lg font-semibold text-[var(--book-desk-ink)]" style={{ fontFamily: 'var(--font-serif)' }}>
+          {title}
+        </b>
+        {subtitle && <span className="shrink-0 text-sm">{subtitle}</span>}
+      </div>
+
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center" style={{ paddingBottom: PAGER_GAP }}>
+        <div className="relative shrink-0" style={{ width: frameW * scale, height: frameH * scale }}>
+          <div
+            className="absolute left-1/2 top-0"
+            style={{ width: frameW, height: frameH, transform: `translateX(-50%) scale(${scale})`, transformOrigin: 'top center' }}
+          >
+            <div
+              className="relative flex"
+              style={{
+                width: frameW,
+                height: frameH,
+                padding: `${pad.top}px ${pad.right}px ${pad.bottom}px ${pad.left}px`,
+                borderRadius: BOOK_FRAME.radius,
+                background: BOOK_FRAME_STYLE.background,
+                boxShadow: BOOK_FRAME_STYLE.shadow,
+              }}
+            >
+              {left && (
+                <div className="relative" style={{ borderRadius: '3px 0 0 3px', boxShadow: stackShadow('left', stack.left) }}>
+                  {left}
+                  <span aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ borderRadius: 'inherit', background: BOOK_FRAME_STYLE.leftShade }} />
+                  {canPrev && <Edge side="prev" label={prevLabel} onClick={onPrev} />}
+                </div>
+              )}
+              {right && (
+                <div className="relative" style={{ borderRadius: '0 3px 3px 0', boxShadow: stackShadow('right', stack.right) }}>
+                  {right}
+                  <span aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ borderRadius: 'inherit', background: BOOK_FRAME_STYLE.rightShade }} />
+                  {canNext && <CornerCurl />}
+                  {!left && canPrev && <Edge side="prev" label={prevLabel} onClick={onPrev} />}
+                  {canNext && <Edge side="next" label={nextLabel} onClick={onNext} />}
+                </div>
+              )}
+              {fixtures}
+            </div>
+          </div>
+        </div>
+
+        <nav
+          aria-label={t('book.nav.label')}
+          className="flex shrink-0 items-center justify-center gap-3.5 text-[var(--book-desk-muted)]"
+          style={{ marginTop: PAGER_GAP }}
+        >
+          <RoundButton label={prevLabel} disabled={!canPrev} onClick={onPrev}>
+            <ChevronLeft aria-hidden="true" width={18} height={18} />
+          </RoundButton>
+          <b className="font-numeric text-sm font-semibold tabular-nums text-[var(--book-desk-ink)]" style={{ letterSpacing: '0.02em' }}>
+            {pageLabel}
+          </b>
+          <RoundButton label={nextLabel} disabled={!canNext} onClick={onNext}>
+            <ChevronRight aria-hidden="true" width={18} height={18} />
+          </RoundButton>
+          {links.map((link) => (
+            <span key={link.key} className="contents">
+              <span aria-hidden="true" className="h-[18px] w-px bg-[var(--book-desk-line)]" />
+              <button
+                type="button"
+                onClick={link.onClick}
+                className={`inline-flex items-center gap-1.5 border-0 bg-transparent p-0 text-sm font-semibold text-[var(--book-desk-ink)] ${FOCUS}`}
+              >
+                {link.icon}
+                {link.label}
+              </button>
+            </span>
+          ))}
+        </nav>
+      </div>
+    </section>
+  );
+}
