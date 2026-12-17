@@ -1,7 +1,7 @@
 /** Page chrome positions in stage px (sheet e of the design). */
 export const PAGE_CHROME = {
   headerX: 40,
-  headerY: 34,
+  headerY: 26,
   headerH: 64,
   folioInset: 40,
   folioBottom: 18,
