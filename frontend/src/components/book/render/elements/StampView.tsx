@@ -83,7 +83,9 @@ export function StampView({ element, trip, mode }: ElementViewProps<StampElement
           return (
             <div key={code} className="flex h-full w-full min-w-0 items-center justify-center overflow-hidden">
               <div className="aspect-square h-full max-h-full min-w-0 max-w-full">
-                <FoilSeal countryCode={code} countryName={countryName} />
+                <CountryTrigger code={code} name={countryName} mode={mode}>
+                  <FoilSeal countryCode={code} countryName={countryName} />
+                </CountryTrigger>
               </div>
             </div>
           );
