@@ -70,7 +70,7 @@ public sealed class JournalAutoFillRulesTests
 
         // Document validates cleanly.
         var json = JournalDocumentJson.Serialize(result.Document);
-        var validation = JournalDocumentValidator.Validate(json, new HashSet<Guid>());
+        var validation = JournalDocumentValidator.Validate(json, new HashSet<Guid>(), new HashSet<string>(), JournalStampRules.StampElementIds(result.Document));
         Assert.True(validation.IsValid, validation.Error);
     }
 
@@ -197,7 +197,7 @@ public sealed class JournalAutoFillRulesTests
 
         // Generated document passes validator cleanly.
         var json = JournalDocumentJson.Serialize(result.Document);
-        var validation = JournalDocumentValidator.Validate(json, new HashSet<Guid>());
+        var validation = JournalDocumentValidator.Validate(json, new HashSet<Guid>(), new HashSet<string>(), JournalStampRules.StampElementIds(result.Document));
         Assert.True(validation.IsValid, validation.Error);
     }
 
@@ -205,14 +205,14 @@ public sealed class JournalAutoFillRulesTests
     public void EnsureAutoFilled_RespectsMaxPagesCapOnVeryLongTrips()
     {
         var start = new DateOnly(2026, 1, 1);
-        var days = Enumerable.Range(0, 75)
+        var days = Enumerable.Range(0, 130)
             .Select(i => new JournalAutoFillDayFact(Guid.NewGuid(), TripDayKind.Day, start.AddDays(i), i + 1, true, false))
             .ToList();
 
         var ctx = new JournalAutoFillContext(
             Guid.NewGuid(),
             start,
-            start.AddDays(74),
+            start.AddDays(129),
             Today,
             days,
             HasUnlockedCountry: true,
@@ -221,7 +221,7 @@ public sealed class JournalAutoFillRulesTests
         var result = JournalAutoFillRules.EnsureAutoFilled(null, ctx);
 
         Assert.Equal(JournalDocumentValidator.MaxPages, result.Document.Pages.Count);
-        var validation = JournalDocumentValidator.Validate(JournalDocumentJson.Serialize(result.Document), new HashSet<Guid>());
+        var validation = JournalDocumentValidator.Validate(JournalDocumentJson.Serialize(result.Document), new HashSet<Guid>(), new HashSet<string>(), JournalStampRules.StampElementIds(result.Document));
         Assert.True(validation.IsValid, validation.Error);
     }
 }

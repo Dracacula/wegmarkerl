@@ -12,10 +12,10 @@ public static class JournalDocumentJson
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
 
-    public static string Serialize(JournalDocumentV1 document) =>
+    public static string Serialize(JournalDocument document) =>
         JsonSerializer.Serialize(document, SerializerOptions);
 
-    public static JournalDocumentV1? TryDeserialize(string? json)
+    public static JournalDocument? TryDeserialize(string? json)
     {
         if (string.IsNullOrWhiteSpace(json))
         {
@@ -24,7 +24,8 @@ public static class JournalDocumentJson
 
         try
         {
-            return JsonSerializer.Deserialize<JournalDocumentV1>(json, SerializerOptions);
+            var raw = JsonSerializer.Deserialize<JournalDocument>(json, SerializerOptions);
+            return raw is null ? null : JournalDocumentUpgrade.ToCurrent(raw);
         }
         catch (JsonException)
         {
@@ -33,10 +34,52 @@ public static class JournalDocumentJson
     }
 }
 
-public sealed class JournalDocumentV1
+public static class JournalFillModes
 {
-    public int Version { get; set; } = 1;
+    public const string Autopilot = "autopilot";
+    public const string Assist = "assist";
+    public const string Manual = "manual";
+
+    public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
+    {
+        Autopilot,
+        Assist,
+        Manual
+    };
+}
+
+public static class JournalPageKinds
+{
+    public const string Opener = "opener";
+    public const string Day = "day";
+    public const string Custom = "custom";
+
+    public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
+    {
+        Opener,
+        Day,
+        Custom
+    };
+}
+
+public static class JournalArrangedBy
+{
+    public const string Auto = "auto";
+    public const string User = "user";
+
+    public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
+    {
+        Auto,
+        User
+    };
+}
+
+public sealed class JournalDocument
+{
+    public int Version { get; set; } = JournalDocumentValidator.CurrentSchemaVersion;
+    public string FillMode { get; set; } = JournalFillModes.Autopilot;
     public List<string> GeneratedDayKeys { get; set; } = [];
+    public List<string> RemovedDayKeys { get; set; } = [];
     public List<JournalPageDoc> Pages { get; set; } = [];
 }
 
@@ -49,6 +92,16 @@ public sealed class JournalPageDoc
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? DayNumber { get; set; }
+
+    public string Kind { get; set; } = JournalPageKinds.Custom;
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? LayoutId { get; set; }
+
+    public string ArrangedBy { get; set; } = JournalArrangedBy.Auto;
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? ManuallyPositioned { get; set; }
 
     public List<JournalElementDoc> Elements { get; set; } = [];
 }
@@ -70,6 +123,9 @@ public sealed class JournalElementDoc
     public double H { get; set; }
     public double Rotation { get; set; }
     public int ZIndex { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? SlotId { get; set; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Style { get; set; }

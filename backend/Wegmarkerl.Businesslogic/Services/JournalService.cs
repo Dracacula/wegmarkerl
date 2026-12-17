@@ -35,7 +35,7 @@ public sealed class JournalService(
         return chapter.OwnerUserId == userId;
     }
 
-    public async Task<(JournalChapterDto Chapter, JournalDocumentV1 Document)> EnsureAndGetActiveChapterAsync(
+    public async Task<(JournalChapterDto Chapter, JournalDocument Document)> EnsureAndGetActiveChapterAsync(
         Guid tripId,
         Guid userId,
         TripRole role,
@@ -176,7 +176,13 @@ public sealed class JournalService(
             .ToListAsync(cancellationToken);
 
         var allowedImageSet = new HashSet<Guid>(tripImageIds);
-        JournalDocumentValidator.ValidateOrThrow(request.DocumentJson, allowedImageSet);
+        var unlockedCountryCodes = await GetUnlockedCountryCodesAsync(tripId, cancellationToken);
+        var existingStampIds = JournalStampRules.StampElementIds(JournalDocumentJson.TryDeserialize(chapter.DocumentJson));
+        var validated = JournalDocumentValidator.ValidateOrThrow(
+            request.DocumentJson,
+            allowedImageSet,
+            unlockedCountryCodes,
+            existingStampIds);
 
         if (chapter.Revision != request.ExpectedRevision)
         {
@@ -187,7 +193,7 @@ public sealed class JournalService(
         }
 
         var now = timeProvider.GetUtcNow();
-        chapter.DocumentJson = request.DocumentJson;
+        chapter.DocumentJson = JournalDocumentJson.Serialize(validated);
         chapter.SchemaVersion = JournalDocumentValidator.CurrentSchemaVersion;
         chapter.Revision++;
         chapter.UpdatedByUserId = userId;
@@ -485,7 +491,18 @@ public sealed class JournalService(
     public async Task<JournalAutoFillContext> BuildAutoFillContextAsync(
         Guid tripId,
         Guid? legacyNoteUserId,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        (await BuildTripFactsAsync(tripId, legacyNoteUserId, cancellationToken)).Context;
+
+    public async Task<IReadOnlySet<string>> GetUnlockedCountryCodesAsync(
+        Guid tripId,
+        CancellationToken cancellationToken = default) =>
+        (await BuildTripFactsAsync(tripId, null, cancellationToken)).UnlockedCountryCodes;
+
+    private async Task<(JournalAutoFillContext Context, IReadOnlySet<string> UnlockedCountryCodes)> BuildTripFactsAsync(
+        Guid tripId,
+        Guid? legacyNoteUserId,
+        CancellationToken cancellationToken)
     {
         var today = DateOnly.FromDateTime(timeProvider.GetLocalNow().DateTime);
 
@@ -574,20 +591,24 @@ public sealed class JournalService(
                 dayIdsWithPhotos.Contains(day.Id)));
         }
 
-        var hasUnlockedCountry = rawStops.Any(s =>
-            !string.IsNullOrWhiteSpace(s.CountryCode) &&
-            resolvedDateByDayId.TryGetValue(s.TripDayId, out var d) &&
-            AtlasRules.IsStopUnlocked(trip.StartDate, trip.EndDate, d, today));
+        var unlockedCountryCodes = JournalStampRules.UnlockedCountryCodes(
+            trip.StartDate,
+            trip.EndDate,
+            rawStops.Select(s => new JournalStopFact(
+                s.CountryCode,
+                resolvedDateByDayId.GetValueOrDefault(s.TripDayId))),
+            today);
 
-        return new JournalAutoFillContext(
+        var context = new JournalAutoFillContext(
             trip.Id,
             trip.StartDate,
             trip.EndDate,
             today,
             dayFacts,
-            hasUnlockedCountry,
+            unlockedCountryCodes.Count > 0,
             rawImages.Count > 0,
             legacyNoteText);
+        return (context, unlockedCountryCodes);
     }
 
     public async Task<JournalBookCoverDto> GetCoverAsync(
@@ -780,13 +801,22 @@ public sealed class JournalService(
             }
         }
 
+        var documentJson = chapter.DocumentJson;
+        var schemaVersion = chapter.SchemaVersion;
+        if (schemaVersion < JournalDocumentValidator.CurrentSchemaVersion &&
+            JournalDocumentJson.TryDeserialize(documentJson) is { } upgraded)
+        {
+            documentJson = JournalDocumentJson.Serialize(upgraded);
+            schemaVersion = JournalDocumentValidator.CurrentSchemaVersion;
+        }
+
         return new JournalChapterDto(
             chapter.Id,
             chapter.TripId,
             IsShared: chapter.OwnerUserId is null,
             chapter.OwnerUserId,
-            chapter.SchemaVersion,
-            chapter.DocumentJson,
+            schemaVersion,
+            documentJson,
             chapter.Revision,
             canEdit,
             chapter.UpdatedByUserId,

@@ -248,6 +248,65 @@ public sealed class JournalScrapbookTests
     }
 
     [Fact]
+    public async Task ChapterSave_AcceptsNewStampsOnlyForUnlockedCountries_AndKeepsStoredStampsAndSchemaV2()
+    {
+        using var baseFactory = new WegmarkerlWebApplicationFactory();
+        var (app, clock) = CreateApp(baseFactory, new DateTimeOffset(2026, 7, 1, 10, 0, 0, TimeSpan.Zero));
+        using var _app = app;
+        var client = CreateCookieClient(app);
+        await RegisterAndAttachCsrfAsync(client, "stamps@scrapbook.test", "Stamper", TestSetup.Token);
+
+        var trip = await CreateTripAsync(client, "Alps to Venice", new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 4));
+        await CreateStopAsync(client, trip.Id, trip.Days[0].Id, "Vienna", 48.2082, 16.3738); // AT unlocked Jul 1
+        await CreateStopAsync(client, trip.Id, trip.Days[3].Id, "Venice", 45.4408, 12.3155); // IT unlocked Jul 4
+
+        async Task<JournalChapterDto> LoadChapterAsync()
+        {
+            var journal = (await (await client.GetAsync("/api/atlas/journal")).Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions))!;
+            return Assert.Single(journal.Trips).ActiveChapter!;
+        }
+
+        Task<HttpResponseMessage> SaveAsync(JournalChapterDto chapter, JournalDocument doc) =>
+            client.PutAsJsonAsync(
+                $"/api/trips/{trip.Id}/journal/chapter",
+                new SaveJournalChapterRequest(chapter.Id, chapter.Revision, JournalDocumentJson.Serialize(doc)));
+
+        JournalElementDoc StampFor(string id, string country) => new()
+        {
+            Id = id, Type = "stamp", X = 10, Y = 10, W = 30, H = 18, Rotation = 0, ZIndex = 20, CountryCode = country
+        };
+
+        var chapter = await LoadChapterAsync();
+        Assert.Equal(2, chapter.SchemaVersion);
+        var doc = JournalDocumentJson.TryDeserialize(chapter.DocumentJson)!;
+        Assert.Equal(2, doc.Version);
+
+        doc.Pages[0].Elements.Add(StampFor("stamp-it", "IT"));
+        var locked = await SaveAsync(chapter, doc);
+        Assert.Equal(HttpStatusCode.BadRequest, locked.StatusCode);
+
+        doc.Pages[0].Elements.RemoveAll(e => e.Id == "stamp-it");
+        doc.Pages[0].Elements.Add(StampFor("stamp-at", "AT"));
+        var accepted = await SaveAsync(chapter, doc);
+        Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
+        chapter = (await accepted.Content.ReadFromJsonAsync<JournalChapterDto>(JsonOptions))!;
+        Assert.Equal(2, chapter.SchemaVersion);
+
+        clock.CurrentUtc = new DateTimeOffset(2026, 7, 4, 10, 0, 0, TimeSpan.Zero);
+        doc = JournalDocumentJson.TryDeserialize(chapter.DocumentJson)!;
+        doc.Pages[0].Elements.Add(StampFor("stamp-it", "IT"));
+        Assert.Equal(HttpStatusCode.OK, (await SaveAsync(chapter, doc)).StatusCode);
+
+        // Rolling the clock back locks Italy again; the stored stamp must survive a re-save.
+        clock.CurrentUtc = new DateTimeOffset(2026, 7, 1, 10, 0, 0, TimeSpan.Zero);
+        chapter = await LoadChapterAsync();
+        doc = JournalDocumentJson.TryDeserialize(chapter.DocumentJson)!;
+        Assert.Contains(doc.Pages.SelectMany(p => p.Elements), e => e.Id == "stamp-it");
+        doc.Pages.SelectMany(p => p.Elements).First(e => e.Type == "note").Text = "edited while Italy is locked";
+        Assert.Equal(HttpStatusCode.OK, (await SaveAsync(chapter, doc)).StatusCode);
+    }
+
+    [Fact]
     public async Task SharedJournalCollaboration_OptInConflictOptOutAndViewerForbidden()
     {
         using var baseFactory = new WegmarkerlWebApplicationFactory();

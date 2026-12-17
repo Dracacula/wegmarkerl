@@ -1013,10 +1013,10 @@ public sealed class BackupService(
             throw new ValidationException("Invalid trip archive: journal chapter document exceeds maximum size.");
         }
 
-        JournalDocumentV1? doc;
+        JournalDocument? doc;
         try
         {
-            doc = JsonSerializer.Deserialize<JournalDocumentV1>(rawDocumentJson, JournalDocumentJson.SerializerOptions);
+            doc = JsonSerializer.Deserialize<JournalDocument>(rawDocumentJson, JournalDocumentJson.SerializerOptions);
         }
         catch (JsonException)
         {
@@ -1028,31 +1028,40 @@ public sealed class BackupService(
             throw new ValidationException("Invalid trip archive: incomplete journal chapter document.");
         }
 
-        var remappedKeys = new List<string>(doc.GeneratedDayKeys.Count);
-        var seenKeys = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var key in doc.GeneratedDayKeys)
+        doc = JournalDocumentUpgrade.ToCurrent(doc);
+
+        List<string> RemapDayKeys(IEnumerable<string>? keys)
         {
-            if (string.IsNullOrWhiteSpace(key))
+            var remapped = new List<string>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var key in keys ?? [])
             {
-                continue;
+                if (string.IsNullOrWhiteSpace(key))
+                {
+                    continue;
+                }
+
+                string? mappedKey;
+                if (Guid.TryParse(key, out var oldDayId))
+                {
+                    mappedKey = dayMap.TryGetValue(oldDayId, out var newDayId) ? newDayId.ToString() : null;
+                }
+                else
+                {
+                    mappedKey = key;
+                }
+
+                if (mappedKey is not null && seen.Add(mappedKey))
+                {
+                    remapped.Add(mappedKey);
+                }
             }
 
-            string? mappedKey;
-            if (Guid.TryParse(key, out var oldDayId))
-            {
-                mappedKey = dayMap.TryGetValue(oldDayId, out var newDayId) ? newDayId.ToString() : null;
-            }
-            else
-            {
-                mappedKey = key;
-            }
-
-            if (mappedKey is not null && seenKeys.Add(mappedKey))
-            {
-                remappedKeys.Add(mappedKey);
-            }
+            return remapped;
         }
-        doc.GeneratedDayKeys = remappedKeys;
+
+        doc.GeneratedDayKeys = RemapDayKeys(doc.GeneratedDayKeys);
+        doc.RemovedDayKeys = RemapDayKeys(doc.RemovedDayKeys);
 
         foreach (var page in doc.Pages)
         {
@@ -1066,6 +1075,10 @@ public sealed class BackupService(
                 page.DayId = dayMap.TryGetValue(oldPageDayId, out var newPageDayId)
                     ? newPageDayId.ToString()
                     : null;
+                if (page.DayId is null && page.Kind == JournalPageKinds.Day)
+                {
+                    page.Kind = JournalPageKinds.Custom;
+                }
             }
 
             if (page.Elements is null)
@@ -1128,7 +1141,11 @@ public sealed class BackupService(
         }
 
         var remappedJson = JournalDocumentJson.Serialize(doc);
-        var validation = JournalDocumentValidator.Validate(remappedJson, importedImageIds);
+        var validation = JournalDocumentValidator.Validate(
+            remappedJson,
+            importedImageIds,
+            new HashSet<string>(StringComparer.Ordinal),
+            JournalStampRules.StampElementIds(doc));
         if (!validation.IsValid)
         {
             throw new ValidationException($"Invalid trip archive: {validation.Error}");

@@ -7,9 +7,14 @@ public enum ElementUniquenessScope
     PerCountry
 }
 
-public sealed class JournalValidationContext(IReadOnlySet<Guid> tripImageAttachmentIds)
+public sealed class JournalValidationContext(
+    IReadOnlySet<Guid> tripImageAttachmentIds,
+    IReadOnlySet<string> unlockedCountryCodes,
+    IReadOnlySet<string> existingStampElementIds)
 {
     public IReadOnlySet<Guid> TripImageAttachmentIds { get; } = tripImageAttachmentIds;
+    public IReadOnlySet<string> UnlockedCountryCodes { get; } = unlockedCountryCodes;
+    public IReadOnlySet<string> ExistingStampElementIds { get; } = existingStampElementIds;
     public HashSet<string> SeenSingletons { get; } = new(StringComparer.Ordinal);
     public HashSet<string> SeenStampCountries { get; } = new(StringComparer.OrdinalIgnoreCase);
 }
@@ -66,6 +71,7 @@ public static class JournalElementRuleRegistry
 
     private static string? ValidateStamp(JournalElementDoc element, JournalValidationContext context)
     {
+        var grandfathered = context.ExistingStampElementIds.Contains(element.Id);
         string countryKey = LegacyStampKey;
         if (element.CountryCode is not null)
         {
@@ -75,6 +81,15 @@ public static class JournalElementRuleRegistry
                 return $"Stamp element '{element.Id}' has an invalid countryCode.";
             }
             countryKey = code.ToUpperInvariant();
+
+            if (!grandfathered && !context.UnlockedCountryCodes.Contains(countryKey))
+            {
+                return $"Stamp element '{element.Id}' for country '{countryKey}' is not unlocked yet.";
+            }
+        }
+        else if (!grandfathered)
+        {
+            return $"Stamp element '{element.Id}' requires a countryCode.";
         }
 
         if (!context.SeenStampCountries.Add(countryKey))

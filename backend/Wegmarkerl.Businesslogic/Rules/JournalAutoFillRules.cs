@@ -21,7 +21,7 @@ public sealed record JournalAutoFillContext(
     string? LegacyNoteText = null);
 
 public sealed record JournalAutoFillResult(
-    JournalDocumentV1 Document,
+    JournalDocument Document,
     bool Changed);
 
 /// <summary>
@@ -45,7 +45,7 @@ public static class JournalAutoFillRules
     private const double ContinuationNoteMaxH = 84.0;
 
     public static JournalAutoFillResult EnsureAutoFilled(
-        JournalDocumentV1? existingDocument,
+        JournalDocument? existingDocument,
         JournalAutoFillContext context)
     {
         var doc = CloneOrInitialize(existingDocument);
@@ -119,6 +119,7 @@ public static class JournalAutoFillRules
                 Id = Guid.NewGuid().ToString(),
                 DayId = firstDayIdStr,
                 DayNumber = firstDay?.DayNumber,
+                Kind = PageKindFor(firstDayIdStr),
                 Elements = leftElements
             });
 
@@ -220,6 +221,7 @@ public static class JournalAutoFillRules
                 Id = Guid.NewGuid().ToString(),
                 DayId = firstDayIdStr,
                 DayNumber = firstDay?.DayNumber,
+                Kind = PageKindFor(firstDayIdStr),
                 Elements = rightElements
             });
 
@@ -237,6 +239,7 @@ public static class JournalAutoFillRules
                     Id = Guid.NewGuid().ToString(),
                     DayId = firstDayIdStr,
                     DayNumber = firstDay?.DayNumber,
+                    Kind = PageKindFor(firstDayIdStr),
                     Elements =
                     [
                         new JournalElementDoc
@@ -287,6 +290,7 @@ public static class JournalAutoFillRules
                 Id = Guid.NewGuid().ToString(),
                 DayId = dayKey,
                 DayNumber = day.DayNumber,
+                Kind = JournalPageKinds.Day,
                 Elements =
                 [
                     new JournalElementDoc
@@ -367,7 +371,7 @@ public static class JournalAutoFillRules
         return new JournalAutoFillResult(doc, changed);
     }
 
-    public static string ExtractPrimaryNoteText(JournalDocumentV1? doc)
+    public static string ExtractPrimaryNoteText(JournalDocument? doc)
     {
         if (doc?.Pages is null)
         {
@@ -432,11 +436,11 @@ public static class JournalAutoFillRules
         return result;
     }
 
-    private static JournalDocumentV1 CloneOrInitialize(JournalDocumentV1? existing)
+    private static JournalDocument CloneOrInitialize(JournalDocument? existing)
     {
         if (existing is null)
         {
-            return new JournalDocumentV1
+            return new JournalDocument
             {
                 Version = JournalDocumentValidator.CurrentSchemaVersion,
                 GeneratedDayKeys = [],
@@ -444,15 +448,21 @@ public static class JournalAutoFillRules
             };
         }
 
-        return new JournalDocumentV1
+        return new JournalDocument
         {
-            Version = existing.Version == 0 ? JournalDocumentValidator.CurrentSchemaVersion : existing.Version,
+            Version = JournalDocumentValidator.CurrentSchemaVersion,
+            FillMode = existing.FillMode,
             GeneratedDayKeys = [.. (existing.GeneratedDayKeys ?? [])],
+            RemovedDayKeys = [.. (existing.RemovedDayKeys ?? [])],
             Pages = (existing.Pages ?? []).Select(p => new JournalPageDoc
             {
                 Id = p.Id,
                 DayId = p.DayId,
                 DayNumber = p.DayNumber,
+                Kind = p.Kind,
+                LayoutId = p.LayoutId,
+                ArrangedBy = p.ArrangedBy,
+                ManuallyPositioned = p.ManuallyPositioned,
                 Elements = (p.Elements ?? []).Select(e => new JournalElementDoc
                 {
                     Id = e.Id,
@@ -463,6 +473,7 @@ public static class JournalAutoFillRules
                     H = e.H,
                     Rotation = e.Rotation,
                     ZIndex = e.ZIndex,
+                    SlotId = e.SlotId,
                     Style = e.Style,
                     CountryCode = e.CountryCode,
                     Scope = e.Scope,
@@ -503,6 +514,9 @@ public static class JournalAutoFillRules
             }).ToList()
         };
     }
+
+    private static string PageKindFor(string? dayId) =>
+        dayId is null ? JournalPageKinds.Custom : JournalPageKinds.Day;
 
     private static int CountWrappedLines(string text)
     {

@@ -7,13 +7,13 @@ namespace Wegmarkerl.Businesslogic.Rules;
 public sealed record JournalDocumentValidationResult(
     bool IsValid,
     string? Error,
-    JournalDocumentV1? Document);
+    JournalDocument? Document);
 
 public static class JournalDocumentValidator
 {
-    public const int CurrentSchemaVersion = 1;
+    public const int CurrentSchemaVersion = 2;
     public const int MaxDocumentUtf8Bytes = 512 * 1024;
-    public const int MaxPages = 60;
+    public const int MaxPages = 120;
     public const int MaxElementsPerPage = 40;
     public const int MaxGeneratedDayKeys = 500;
     public const int MaxIdLength = 64;
@@ -215,11 +215,13 @@ public static class JournalDocumentValidator
         "dark"
     };
 
-    public static JournalDocumentV1 ValidateOrThrow(
+    public static JournalDocument ValidateOrThrow(
         string? documentJson,
-        IReadOnlySet<Guid> tripImageAttachmentIds)
+        IReadOnlySet<Guid> tripImageAttachmentIds,
+        IReadOnlySet<string> unlockedCountryCodes,
+        IReadOnlySet<string> existingStampElementIds)
     {
-        var result = Validate(documentJson, tripImageAttachmentIds);
+        var result = Validate(documentJson, tripImageAttachmentIds, unlockedCountryCodes, existingStampElementIds);
         if (!result.IsValid || result.Document is null)
         {
             throw new ValidationException(result.Error ?? "Invalid journal document.");
@@ -228,9 +230,15 @@ public static class JournalDocumentValidator
         return result.Document;
     }
 
+    /// <summary>
+    /// A new stamp needs a country the trip has unlocked; stamps already stored
+    /// (<paramref name="existingStampElementIds"/>) stay valid after a country locks again.
+    /// </summary>
     public static JournalDocumentValidationResult Validate(
         string? documentJson,
-        IReadOnlySet<Guid> tripImageAttachmentIds)
+        IReadOnlySet<Guid> tripImageAttachmentIds,
+        IReadOnlySet<string> unlockedCountryCodes,
+        IReadOnlySet<string> existingStampElementIds)
     {
         if (string.IsNullOrWhiteSpace(documentJson))
         {
@@ -247,10 +255,10 @@ public static class JournalDocumentValidator
             return Fail($"Journal document exceeds the maximum size of {MaxDocumentUtf8Bytes} bytes.");
         }
 
-        JournalDocumentV1? doc;
+        JournalDocument? doc;
         try
         {
-            doc = JsonSerializer.Deserialize<JournalDocumentV1>(documentJson, JournalDocumentJson.SerializerOptions);
+            doc = JsonSerializer.Deserialize<JournalDocument>(documentJson, JournalDocumentJson.SerializerOptions);
         }
         catch (JsonException)
         {
@@ -262,9 +270,31 @@ public static class JournalDocumentValidator
             return Fail("Journal document JSON is required.");
         }
 
-        if (doc.Version != CurrentSchemaVersion)
+        if (doc.Version is not (1 or CurrentSchemaVersion))
         {
             return Fail($"Unsupported journal document version {doc.Version}. Expected {CurrentSchemaVersion}.");
+        }
+
+        doc = JournalDocumentUpgrade.ToCurrent(doc);
+
+        if (doc.FillMode is null || !JournalFillModes.All.Contains(doc.FillMode))
+        {
+            return Fail($"Unknown fillMode '{doc.FillMode}'.");
+        }
+
+        if (doc.RemovedDayKeys is null)
+        {
+            return Fail("removedDayKeys is required.");
+        }
+
+        if (doc.RemovedDayKeys.Count > MaxGeneratedDayKeys)
+        {
+            return Fail($"removedDayKeys exceeds the maximum of {MaxGeneratedDayKeys} entries.");
+        }
+
+        if (doc.RemovedDayKeys.Any(key => !Guid.TryParse(key, out _)))
+        {
+            return Fail("removedDayKeys contains an invalid day id.");
         }
 
         if (doc.GeneratedDayKeys is null)
@@ -297,7 +327,7 @@ public static class JournalDocumentValidator
 
         var pageIds = new HashSet<string>(StringComparer.Ordinal);
         var elementIds = new HashSet<string>(StringComparer.Ordinal);
-        var context = new JournalValidationContext(tripImageAttachmentIds);
+        var context = new JournalValidationContext(tripImageAttachmentIds, unlockedCountryCodes, existingStampElementIds);
 
         for (var p = 0; p < doc.Pages.Count; p++)
         {
@@ -315,6 +345,21 @@ public static class JournalDocumentValidator
             if (!pageIds.Add(page.Id))
             {
                 return Fail($"Duplicate page id '{page.Id}'.");
+            }
+
+            if (page.Kind is null || !JournalPageKinds.All.Contains(page.Kind))
+            {
+                return Fail($"Page '{page.Id}' has an unknown kind '{page.Kind}'.");
+            }
+
+            if (page.ArrangedBy is null || !JournalArrangedBy.All.Contains(page.ArrangedBy))
+            {
+                return Fail($"Page '{page.Id}' has an unknown arrangedBy '{page.ArrangedBy}'.");
+            }
+
+            if (IsInvalidKey(page.LayoutId))
+            {
+                return Fail($"Page '{page.Id}' has an invalid layoutId.");
             }
 
             if (page.DayId is not null && !Guid.TryParse(page.DayId, out _))
@@ -371,6 +416,11 @@ public static class JournalDocumentValidator
             return $"Duplicate element id '{element.Id}'.";
         }
 
+        if (IsInvalidKey(element.SlotId))
+        {
+            return $"Element '{element.Id}' has an invalid slotId.";
+        }
+
         if (!double.IsFinite(element.X) || !double.IsFinite(element.Y) ||
             !double.IsFinite(element.W) || !double.IsFinite(element.H))
         {
@@ -415,6 +465,9 @@ public static class JournalDocumentValidator
 
         return rule.Validate(element, context);
     }
+
+    private static bool IsInvalidKey(string? value) =>
+        value is not null && (value.Length > MaxIdLength || value.Contains('\0'));
 
     private static JournalDocumentValidationResult Fail(string error) =>
         new(false, error, null);

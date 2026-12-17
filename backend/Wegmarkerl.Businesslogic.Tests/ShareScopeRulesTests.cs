@@ -196,7 +196,7 @@ public sealed class ShareScopeRulesTests
         };
 
         // Chapter has a Day 1 gallery + explicit photo element for tripPhotoReferenced (no Day 2 gallery, no "all" gallery).
-        var doc = new JournalDocumentV1
+        var doc = new JournalDocument
         {
             Version = 1,
             GeneratedDayKeys = ["intro", day1Id.ToString()],
@@ -235,7 +235,7 @@ public sealed class ShareScopeRulesTests
         Assert.False(ShareScopeRules.CanAccessAttachment(trip, share, day1Ticket, now, docJson, activeToday));
 
         // Even with an "all" gallery, future Day 2 & Return photos remain blocked while the trip is active on June 11.
-        var allGalleryDoc = JournalDocumentJson.Serialize(new JournalDocumentV1
+        var allGalleryDoc = JournalDocumentJson.Serialize(new JournalDocument
         {
             Version = 1,
             GeneratedDayKeys = ["intro"],
@@ -256,7 +256,7 @@ public sealed class ShareScopeRulesTests
         Assert.False(ShareScopeRules.CanAccessAttachment(trip, share, returnPhoto, now, allGalleryDoc, activeToday));
 
         // Once trip is completed (June 15), a Day 2 gallery also folds Return photos into the last day.
-        var day2GalleryDoc = JournalDocumentJson.Serialize(new JournalDocumentV1
+        var day2GalleryDoc = JournalDocumentJson.Serialize(new JournalDocument
         {
             Version = 1,
             GeneratedDayKeys = ["intro", day2Id.ToString()],

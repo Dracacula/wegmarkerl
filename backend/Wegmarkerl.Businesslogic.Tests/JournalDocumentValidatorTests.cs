@@ -5,7 +5,7 @@ namespace Wegmarkerl.Businesslogic.Tests;
 
 public sealed class JournalDocumentValidatorTests
 {
-    private static JournalDocumentV1 CreateValidDocument(Guid? tripImageId = null)
+    private static JournalDocument CreateValidDocument(Guid? tripImageId = null)
     {
         var dayId = Guid.NewGuid().ToString();
         var elements = new List<JournalElementDoc>
@@ -36,9 +36,9 @@ public sealed class JournalDocumentValidatorTests
             });
         }
 
-        return new JournalDocumentV1
+        return new JournalDocument
         {
-            Version = 1,
+            Version = 2,
             GeneratedDayKeys = ["intro", dayId],
             Pages =
             [
@@ -52,6 +52,27 @@ public sealed class JournalDocumentValidatorTests
             ]
         };
     }
+
+    private static readonly IReadOnlySet<string> DefaultUnlocked =
+        new HashSet<string>(StringComparer.Ordinal) { "AT", "IT" };
+
+    private static JournalDocumentValidationResult Check(
+        string? json,
+        IReadOnlySet<Guid> imageIds,
+        IReadOnlySet<string>? unlocked = null,
+        IReadOnlySet<string>? existingStampIds = null) =>
+        JournalDocumentValidator.Validate(
+            json,
+            imageIds,
+            unlocked ?? DefaultUnlocked,
+            existingStampIds ?? new HashSet<string>(StringComparer.Ordinal));
+
+    private static string Json(JournalDocument doc) => JournalDocumentJson.Serialize(doc);
+
+    private static JournalDocument EmptyDocument(int pages = 0) => new()
+    {
+        Pages = Enumerable.Range(0, pages).Select(i => new JournalPageDoc { Id = $"p-{i}" }).ToList()
+    };
 
     [Fact]
     public void Validate_AcceptsCompleteValidDocumentWithAllElementTypesAndAllStickers()
@@ -77,7 +98,7 @@ public sealed class JournalDocumentValidatorTests
             });
         }
 
-        var result = JournalDocumentValidator.Validate(
+        var result = Check(
             JournalDocumentJson.Serialize(doc),
             new HashSet<Guid> { imageId });
 
@@ -90,17 +111,17 @@ public sealed class JournalDocumentValidatorTests
     {
         var emptySet = new HashSet<Guid>();
 
-        Assert.False(JournalDocumentValidator.Validate(null, emptySet).IsValid);
-        Assert.False(JournalDocumentValidator.Validate("   ", emptySet).IsValid);
-        Assert.False(JournalDocumentValidator.Validate("{not-json", emptySet).IsValid);
+        Assert.False(Check(null, emptySet).IsValid);
+        Assert.False(Check("   ", emptySet).IsValid);
+        Assert.False(Check("{not-json", emptySet).IsValid);
 
         var wrongVersion = CreateValidDocument();
-        wrongVersion.Version = 2;
-        Assert.False(JournalDocumentValidator.Validate(JournalDocumentJson.Serialize(wrongVersion), emptySet).IsValid);
+        wrongVersion.Version = 3;
+        Assert.False(Check(JournalDocumentJson.Serialize(wrongVersion), emptySet).IsValid);
 
         // Oversized (> 512 KB) payload.
-        var huge = "{\"version\":1,\"generatedDayKeys\":[],\"pages\":[],\"pad\":\"" + new string('a', 525_000) + "\"}";
-        Assert.False(JournalDocumentValidator.Validate(huge, emptySet).IsValid);
+        var huge = "{\"version\":2,\"generatedDayKeys\":[],\"pages\":[],\"pad\":\"" + new string('a', 525_000) + "\"}";
+        Assert.False(Check(huge, emptySet).IsValid);
     }
 
     [Fact]
@@ -116,7 +137,7 @@ public sealed class JournalDocumentValidatorTests
             ]
         });
 
-        var mapRes = JournalDocumentValidator.Validate(JournalDocumentJson.Serialize(docWithTwoMaps), new HashSet<Guid>());
+        var mapRes = Check(JournalDocumentJson.Serialize(docWithTwoMaps), new HashSet<Guid>());
         Assert.False(mapRes.IsValid);
         Assert.Contains("map", mapRes.Error!, StringComparison.OrdinalIgnoreCase);
 
@@ -134,7 +155,7 @@ public sealed class JournalDocumentValidatorTests
             CountryCode = "at"
         });
 
-        var stampRes = JournalDocumentValidator.Validate(JournalDocumentJson.Serialize(docWithTwoStamps), new HashSet<Guid>());
+        var stampRes = Check(JournalDocumentJson.Serialize(docWithTwoStamps), new HashSet<Guid>());
         Assert.False(stampRes.IsValid);
         Assert.Contains("stamp", stampRes.Error!, StringComparison.OrdinalIgnoreCase);
 
@@ -152,25 +173,25 @@ public sealed class JournalDocumentValidatorTests
             CountryCode = "IT"
         });
 
-        Assert.True(JournalDocumentValidator.Validate(JournalDocumentJson.Serialize(docWithTwoCountries), new HashSet<Guid>()).IsValid);
+        Assert.True(Check(JournalDocumentJson.Serialize(docWithTwoCountries), new HashSet<Guid>()).IsValid);
     }
 
     [Fact]
     public void Validate_EnforcesPageAndElementCaps()
     {
-        var tooManyPages = new JournalDocumentV1
+        var tooManyPages = new JournalDocument
         {
-            Version = 1,
+            Version = 2,
             GeneratedDayKeys = [],
             Pages = Enumerable.Range(0, JournalDocumentValidator.MaxPages + 1)
                 .Select(i => new JournalPageDoc { Id = $"p-{i}", Elements = [] })
                 .ToList()
         };
-        Assert.False(JournalDocumentValidator.Validate(JournalDocumentJson.Serialize(tooManyPages), new HashSet<Guid>()).IsValid);
+        Assert.False(Check(JournalDocumentJson.Serialize(tooManyPages), new HashSet<Guid>()).IsValid);
 
-        var tooManyElements = new JournalDocumentV1
+        var tooManyElements = new JournalDocument
         {
-            Version = 1,
+            Version = 2,
             GeneratedDayKeys = [],
             Pages =
             [
@@ -194,7 +215,7 @@ public sealed class JournalDocumentValidatorTests
                 }
             ]
         };
-        Assert.False(JournalDocumentValidator.Validate(JournalDocumentJson.Serialize(tooManyElements), new HashSet<Guid>()).IsValid);
+        Assert.False(Check(JournalDocumentJson.Serialize(tooManyElements), new HashSet<Guid>()).IsValid);
     }
 
     [Fact]
@@ -206,16 +227,16 @@ public sealed class JournalDocumentValidatorTests
         doc.Pages[0].Elements[5].Y = -2;
         doc.Pages[0].Elements[5].W = 20;
         doc.Pages[0].Elements[5].H = 10;
-        Assert.True(JournalDocumentValidator.Validate(JournalDocumentJson.Serialize(doc), new HashSet<Guid>()).IsValid);
+        Assert.True(Check(JournalDocumentJson.Serialize(doc), new HashSet<Guid>()).IsValid);
 
         // Completely off-page (x=99, w=20 -> only 5% visible < 12% required).
         doc.Pages[0].Elements[5].X = 99;
-        Assert.False(JournalDocumentValidator.Validate(JournalDocumentJson.Serialize(doc), new HashSet<Guid>()).IsValid);
+        Assert.False(Check(JournalDocumentJson.Serialize(doc), new HashSet<Guid>()).IsValid);
 
         // Rotation out of range.
         doc.Pages[0].Elements[5].X = 10;
         doc.Pages[0].Elements[5].Rotation = 181;
-        Assert.False(JournalDocumentValidator.Validate(JournalDocumentJson.Serialize(doc), new HashSet<Guid>()).IsValid);
+        Assert.False(Check(JournalDocumentJson.Serialize(doc), new HashSet<Guid>()).IsValid);
     }
 
     [Fact]
@@ -226,7 +247,7 @@ public sealed class JournalDocumentValidatorTests
 
         // Foreign attachmentId rejected.
         var foreignPhotoDoc = CreateValidDocument(foreignImageId);
-        var foreignRes = JournalDocumentValidator.Validate(
+        var foreignRes = Check(
             JournalDocumentJson.Serialize(foreignPhotoDoc),
             new HashSet<Guid> { allowedImageId });
         Assert.False(foreignRes.IsValid);
@@ -235,21 +256,21 @@ public sealed class JournalDocumentValidatorTests
         // FontScale out of bounds [0.65, 1.85].
         var badScaleLow = CreateValidDocument();
         badScaleLow.Pages[0].Elements.Single(e => e.Type == "note").FontScale = 0.64;
-        Assert.False(JournalDocumentValidator.Validate(JournalDocumentJson.Serialize(badScaleLow), new HashSet<Guid>()).IsValid);
+        Assert.False(Check(JournalDocumentJson.Serialize(badScaleLow), new HashSet<Guid>()).IsValid);
 
         var badScaleHigh = CreateValidDocument();
         badScaleHigh.Pages[0].Elements.Single(e => e.Type == "note").FontScale = 1.86;
-        Assert.False(JournalDocumentValidator.Validate(JournalDocumentJson.Serialize(badScaleHigh), new HashSet<Guid>()).IsValid);
+        Assert.False(Check(JournalDocumentJson.Serialize(badScaleHigh), new HashSet<Guid>()).IsValid);
 
         // Note text > 4,000 chars.
         var longNote = CreateValidDocument();
         longNote.Pages[0].Elements.Single(e => e.Type == "note").Text = new string('x', 4001);
-        Assert.False(JournalDocumentValidator.Validate(JournalDocumentJson.Serialize(longNote), new HashSet<Guid>()).IsValid);
+        Assert.False(Check(JournalDocumentJson.Serialize(longNote), new HashSet<Guid>()).IsValid);
 
         // Unsupported stickerId.
         var badSticker = CreateValidDocument();
         badSticker.Pages[0].Elements.Single(e => e.Type == "sticker").StickerId = "not-a-real-sticker";
-        Assert.False(JournalDocumentValidator.Validate(JournalDocumentJson.Serialize(badSticker), new HashSet<Guid>()).IsValid);
+        Assert.False(Check(JournalDocumentJson.Serialize(badSticker), new HashSet<Guid>()).IsValid);
 
         // Unknown element type.
         var unknownType = CreateValidDocument();
@@ -264,7 +285,7 @@ public sealed class JournalDocumentValidatorTests
             Rotation = 0,
             ZIndex = 9
         });
-        Assert.False(JournalDocumentValidator.Validate(JournalDocumentJson.Serialize(unknownType), new HashSet<Guid>()).IsValid);
+        Assert.False(Check(JournalDocumentJson.Serialize(unknownType), new HashSet<Guid>()).IsValid);
     }
 
     [Fact]
@@ -287,30 +308,30 @@ public sealed class JournalDocumentValidatorTests
         note.StickyColor = "sage";
         note.Locked = false;
 
-        var ok = JournalDocumentValidator.Validate(JournalDocumentJson.Serialize(doc), new HashSet<Guid> { imgId });
+        var ok = Check(JournalDocumentJson.Serialize(doc), new HashSet<Guid> { imgId });
         Assert.True(ok.IsValid, ok.Error);
 
         // Reject invalid note variant.
         note.Variant = "neon";
-        Assert.False(JournalDocumentValidator.Validate(JournalDocumentJson.Serialize(doc), new HashSet<Guid> { imgId }).IsValid);
+        Assert.False(Check(JournalDocumentJson.Serialize(doc), new HashSet<Guid> { imgId }).IsValid);
 
         // Reject invalid sticky color.
         note.Variant = "sticky";
         note.StickyColor = "purple";
-        Assert.False(JournalDocumentValidator.Validate(JournalDocumentJson.Serialize(doc), new HashSet<Guid> { imgId }).IsValid);
+        Assert.False(Check(JournalDocumentJson.Serialize(doc), new HashSet<Guid> { imgId }).IsValid);
 
         // Reject width > 196.
         note.StickyColor = "sky";
         photo.W = 200;
-        Assert.False(JournalDocumentValidator.Validate(JournalDocumentJson.Serialize(doc), new HashSet<Guid> { imgId }).IsValid);
+        Assert.False(Check(JournalDocumentJson.Serialize(doc), new HashSet<Guid> { imgId }).IsValid);
     }
 
     [Fact]
     public void Validate_SupportsKeepsakeWidgets_StatsQuoteTicketWeather_AndRejectsInvalidValues()
     {
-        var doc = new JournalDocumentV1
+        var doc = new JournalDocument
         {
-            Version = 1,
+            Version = 2,
             GeneratedDayKeys = ["intro"],
             Pages =
             [
@@ -386,16 +407,172 @@ public sealed class JournalDocumentValidatorTests
             ]
         };
 
-        var valid = JournalDocumentValidator.Validate(JournalDocumentJson.Serialize(doc), new HashSet<Guid>());
+        var valid = Check(JournalDocumentJson.Serialize(doc), new HashSet<Guid>());
         Assert.True(valid.IsValid, valid.Error);
 
         // Invalid weather condition rejected.
         doc.Pages[0].Elements[3].Condition = "volcano";
-        Assert.False(JournalDocumentValidator.Validate(JournalDocumentJson.Serialize(doc), new HashSet<Guid>()).IsValid);
+        Assert.False(Check(JournalDocumentJson.Serialize(doc), new HashSet<Guid>()).IsValid);
 
         // Invalid ticket mode rejected.
         doc.Pages[0].Elements[3].Condition = "sunny";
         doc.Pages[0].Elements[2].Mode = "rocket";
-        Assert.False(JournalDocumentValidator.Validate(JournalDocumentJson.Serialize(doc), new HashSet<Guid>()).IsValid);
+        Assert.False(Check(JournalDocumentJson.Serialize(doc), new HashSet<Guid>()).IsValid);
+    }
+
+    private static JournalElementDoc Note(string id, string? text = "hello") => new()
+    {
+        Id = id, Type = "note", X = 8, Y = 8, W = 50, H = 20, Rotation = 0, ZIndex = 1, Text = text, FontScale = 1.0
+    };
+
+    private static JournalElementDoc Stamp(string id, string? country) => new()
+    {
+        Id = id, Type = "stamp", X = 8, Y = 8, W = 30, H = 18, Rotation = 0, ZIndex = 1, CountryCode = country
+    };
+
+    private static JournalDocument DocWith(params JournalElementDoc[] elements) => new()
+    {
+        Pages = [new JournalPageDoc { Id = "p-0", Elements = [.. elements] }]
+    };
+
+    [Fact]
+    public void Validate_AcceptsUpTo120Pages_Rejects121()
+    {
+        Assert.Equal(120, JournalDocumentValidator.MaxPages);
+        Assert.True(Check(Json(EmptyDocument(120)), new HashSet<Guid>()).IsValid);
+        Assert.False(Check(Json(EmptyDocument(121)), new HashSet<Guid>()).IsValid);
+    }
+
+    [Fact]
+    public void Validate_RejectsUnknownFillMode()
+    {
+        foreach (var mode in JournalFillModes.All)
+        {
+            var ok = EmptyDocument();
+            ok.FillMode = mode;
+            Assert.True(Check(Json(ok), new HashSet<Guid>()).IsValid, mode);
+        }
+
+        var bad = EmptyDocument();
+        bad.FillMode = "turbo";
+        Assert.False(Check(Json(bad), new HashSet<Guid>()).IsValid);
+    }
+
+    [Fact]
+    public void Validate_RejectsUnknownKindOrArrangedBy()
+    {
+        var badKind = EmptyDocument(1);
+        badKind.Pages[0].Kind = "cover";
+        Assert.False(Check(Json(badKind), new HashSet<Guid>()).IsValid);
+
+        var badArranged = EmptyDocument(1);
+        badArranged.Pages[0].ArrangedBy = "robot";
+        Assert.False(Check(Json(badArranged), new HashSet<Guid>()).IsValid);
+
+        var good = EmptyDocument(3);
+        good.Pages[0].Kind = JournalPageKinds.Opener;
+        good.Pages[1].Kind = JournalPageKinds.Day;
+        good.Pages[1].ArrangedBy = JournalArrangedBy.User;
+        good.Pages[1].ManuallyPositioned = true;
+        Assert.True(Check(Json(good), new HashSet<Guid>()).IsValid);
+    }
+
+    [Fact]
+    public void Validate_UnknownLayoutIdOrSlotId_IsAccepted()
+    {
+        var doc = DocWith(Note("n-1"));
+        doc.Pages[0].LayoutId = "layout-that-does-not-exist";
+        doc.Pages[0].Elements[0].SlotId = "slot-that-does-not-exist";
+
+        var result = Check(Json(doc), new HashSet<Guid>());
+
+        Assert.True(result.IsValid, result.Error);
+        Assert.Equal("layout-that-does-not-exist", result.Document!.Pages[0].LayoutId);
+        Assert.Equal("slot-that-does-not-exist", result.Document.Pages[0].Elements[0].SlotId);
+    }
+
+    [Fact]
+    public void Validate_RemovedDayKeys_CappedAt500AndMustBeGuids()
+    {
+        var atCap = EmptyDocument();
+        atCap.RemovedDayKeys = Enumerable.Range(0, 500).Select(_ => Guid.NewGuid().ToString()).ToList();
+        Assert.True(Check(Json(atCap), new HashSet<Guid>()).IsValid);
+
+        var overCap = EmptyDocument();
+        overCap.RemovedDayKeys = Enumerable.Range(0, 501).Select(_ => Guid.NewGuid().ToString()).ToList();
+        Assert.False(Check(Json(overCap), new HashSet<Guid>()).IsValid);
+
+        var notGuid = EmptyDocument();
+        notGuid.RemovedDayKeys = ["intro"];
+        Assert.False(Check(Json(notGuid), new HashSet<Guid>()).IsValid);
+    }
+
+    [Fact]
+    public void Validate_NoteTextUpTo4000Chars()
+    {
+        Assert.True(Check(Json(DocWith(Note("n-1", new string('x', 4000)))), new HashSet<Guid>()).IsValid);
+        Assert.False(Check(Json(DocWith(Note("n-1", new string('x', 4001)))), new HashSet<Guid>()).IsValid);
+    }
+
+    [Fact]
+    public void Validate_V1Document_IsUpgradedBeforeValidation()
+    {
+        var v1 = DocWith(Note("n-1"));
+        v1.Version = 1;
+
+        var result = Check(Json(v1), new HashSet<Guid>());
+
+        Assert.True(result.IsValid, result.Error);
+        Assert.Equal(2, result.Document!.Version);
+        Assert.Equal(JournalArrangedBy.User, result.Document.Pages[0].ArrangedBy);
+    }
+
+    [Fact]
+    public void Validate_NewStamp_RequiresUnlockedCountry()
+    {
+        var doc = DocWith(Stamp("s-1", "FR"));
+        var locked = Check(Json(doc), new HashSet<Guid>(), unlocked: new HashSet<string> { "AT" });
+        Assert.False(locked.IsValid);
+        Assert.Contains("s-1", locked.Error!);
+        Assert.Contains("FR", locked.Error!);
+
+        var unlocked = Check(Json(doc), new HashSet<Guid>(), unlocked: new HashSet<string> { "AT", "FR" });
+        Assert.True(unlocked.IsValid, unlocked.Error);
+
+        var lowerCase = DocWith(Stamp("s-1", "fr"));
+        Assert.True(Check(Json(lowerCase), new HashSet<Guid>(), unlocked: new HashSet<string> { "FR" }).IsValid);
+    }
+
+    [Fact]
+    public void Validate_ExistingStamp_StaysValidWhenCountryNoLongerUnlocked()
+    {
+        var doc = DocWith(Stamp("s-1", "FR"));
+
+        var result = Check(
+            Json(doc),
+            new HashSet<Guid>(),
+            unlocked: new HashSet<string>(),
+            existingStampIds: new HashSet<string> { "s-1" });
+
+        Assert.True(result.IsValid, result.Error);
+
+        var dup = DocWith(Stamp("s-1", "FR"), Stamp("s-2", "fr"));
+        Assert.False(Check(
+            Json(dup),
+            new HashSet<Guid>(),
+            unlocked: new HashSet<string> { "FR" },
+            existingStampIds: new HashSet<string> { "s-1", "s-2" }).IsValid);
+    }
+
+    [Fact]
+    public void Validate_NewStampWithoutCountry_IsRejected()
+    {
+        var doc = DocWith(Stamp("s-1", null));
+
+        Assert.False(Check(Json(doc), new HashSet<Guid>()).IsValid);
+        Assert.True(Check(
+            Json(doc),
+            new HashSet<Guid>(),
+            existingStampIds: new HashSet<string> { "s-1" }).IsValid);
     }
 }
