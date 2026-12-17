@@ -498,12 +498,13 @@ public sealed class AtlasService(
                 }
             }
 
-            var visibleDayMetas = tripDayMetas
+            // Photos of days that have not arrived stay hidden; days and stops of the plan are always listed.
+            var startedDayIds = tripDayMetas
                 .Where(m => isTripOver || isUpcoming || (m.ResolvedDate.HasValue && m.ResolvedDate.Value <= today))
-                .ToList();
-            var startedDayIds = visibleDayMetas.Select(m => m.Day.Id).ToHashSet();
+                .Select(m => m.Day.Id)
+                .ToHashSet();
 
-            var dayDtos = visibleDayMetas
+            var dayDtos = tripDayMetas
                 .Select(m => new JournalDayDto(
                     m.Day.Id,
                     m.DayNumber,
@@ -520,7 +521,6 @@ public sealed class AtlasService(
                 : new Dictionary<Guid, Guid>();
 
             var orderedVisibleStops = tripStopRows
-                .Where(s => startedDayIds.Contains(s.DayId))
                 .OrderBy(s => s.DaySortOrder)
                 .ThenBy(s => s.DayId)
                 .ThenBy(s => s.StopSortOrder)

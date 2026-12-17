@@ -202,14 +202,14 @@ public sealed class JournalScrapbookTests
         await CreateStopAsync(client, trip.Id, trip.Days[1].Id, "Bratislava", 48.1486, 17.1077);
         await CreateStopAsync(client, trip.Id, trip.Days[2].Id, "Budapest", 47.4979, 19.0402);
 
-        // Day 1 fetch: only Day 1 is visible, yet the book already holds the opener and a draft page for every trip day.
+        // Day 1 fetch: every trip day is listed (only Day 1 has arrived), with the plan's stops, and the book holds a draft page per day.
         var journalDay1 = (await (await client.GetAsync("/api/atlas/journal")).Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions))!;
         var jt1 = Assert.Single(journalDay1.Trips);
         Assert.True(jt1.IsActive);
         Assert.Equal(1, jt1.CurrentDayNumber);
-        Assert.Single(jt1.Days!);
-        Assert.Single(jt1.Stops);
-        Assert.Equal("Vienna", jt1.Stops[0].Title);
+        Assert.Equal(trip.Days.Select(d => d.Id), jt1.Days!.Select(d => d.DayId));
+        Assert.Equal([false, true, true], jt1.Days!.Select(d => d.IsUpcoming));
+        Assert.Equal(["Vienna", "Bratislava", "Budapest"], jt1.Stops.Select(st => st.Title));
         Assert.NotNull(jt1.ActiveChapter);
 
         var doc1 = JournalDocumentJson.TryDeserialize(jt1.ActiveChapter!.DocumentJson)!;
@@ -242,8 +242,8 @@ public sealed class JournalScrapbookTests
         var journalDay2 = (await (await client.GetAsync("/api/atlas/journal")).Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions))!;
         var jt2 = Assert.Single(journalDay2.Trips);
         Assert.Equal(2, jt2.CurrentDayNumber);
-        Assert.Equal(2, jt2.Days!.Count);
-        Assert.Equal(["Vienna", "Bratislava"], jt2.Stops.Select(s => s.Title).ToArray());
+        Assert.Equal([false, false, true], jt2.Days!.Select(d => d.IsUpcoming));
+        Assert.Equal(["Vienna", "Bratislava", "Budapest"], jt2.Stops.Select(s => s.Title).ToArray());
 
         var doc2 = JournalDocumentJson.TryDeserialize(jt2.ActiveChapter!.DocumentJson)!;
         Assert.Equal(4, doc2.Pages.Count);
@@ -979,9 +979,8 @@ public sealed class JournalScrapbookTests
         var jt = Assert.Single(journal.Trips);
         Assert.Equal(trip.Id, jt.TripId);
         Assert.False(jt.IsUpcoming);
-        var day = Assert.Single(jt.Days!);
-        Assert.Equal(new DateOnly(2026, 6, 16), day.Date);
-        Assert.False(day.IsUpcoming);
+        Assert.Equal([new DateOnly(2026, 6, 16), new DateOnly(2026, 6, 17)], jt.Days!.Select(d => d.Date!.Value));
+        Assert.Equal([false, true], jt.Days!.Select(d => d.IsUpcoming));
         var doc = JournalDocumentJson.TryDeserialize(jt.ActiveChapter!.DocumentJson)!;
         Assert.Equal(3, doc.Pages.Count);
     }
