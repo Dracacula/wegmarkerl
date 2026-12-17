@@ -24,8 +24,9 @@ import type {
 } from '@/components/atlas/AtlasMap';
 import type { CountriesDataset, CountryGeometry } from '@/components/atlas/countriesData';
 import * as countriesDataModule from '@/components/atlas/countriesData';
-import * as journalPlateRenderer from '@/components/atlas/journalPlateRenderer';
+import * as journalPlateRenderer from '@/components/journal/journalPlateRenderer';
 import { AtlasPage } from './AtlasPage';
+import { JournalPage } from './JournalPage';
 
 const mockFlyToCountry = vi.fn();
 const mockZoomIn = vi.fn();
@@ -301,8 +302,10 @@ function renderAtlasPage(initialPath = '/atlas') {
                 <Route path="/" element={<NonAtlasStubPage />} />
                 <Route path="/trips/:tripId" element={<NonAtlasStubPage />} />
                 <Route path="/atlas" element={<AtlasPage />} />
-                <Route path="/atlas/journal" element={<AtlasPage />} />
-                <Route path="/atlas/journal/:tripId" element={<AtlasPage />} />
+                <Route path="/journal" element={<JournalPage />} />
+                <Route path="/journal/:tripId" element={<JournalPage />} />
+                <Route path="/atlas/journal" element={<JournalPage />} />
+                <Route path="/atlas/journal/:tripId" element={<JournalPage />} />
               </Routes>
             </MemoryRouter>
           </AuthProvider>
@@ -429,10 +432,10 @@ describe('AtlasPage', () => {
       expect(screen.getByTestId('non-atlas-route')).toHaveTextContent('/trips/trip-42?tab=packing');
     });
 
-    // Open Journal from trip page -> switch to Atlas -> switch to Journal -> click Journal again -> returns to remembered route
+    // Open Journal from trip page -> click Journal again -> returns to remembered route
     fireEvent.click(screen.getByRole('button', { name: 'Journal' }));
     await waitFor(() => {
-      expect(screen.getByTestId('journal-book')).toBeInTheDocument();
+      expect(screen.getByTestId('journal-book-stage')).toBeInTheDocument();
     });
     const journalActiveBtn = screen.getByRole('button', { name: 'Journal' });
     expect(journalActiveBtn).toHaveAttribute('aria-pressed', 'true');
@@ -446,7 +449,7 @@ describe('AtlasPage', () => {
     });
   });
 
-  it('toggles back to "/" by default when landing directly on /atlas or /atlas/journal', async () => {
+  it('toggles back to "/" by default when landing directly on /atlas or /journal', async () => {
     vi.spyOn(api.atlas, 'get').mockResolvedValue(makeAtlasPayload());
 
     const first = renderAtlasPage('/atlas');
@@ -460,9 +463,9 @@ describe('AtlasPage', () => {
     first.unmount();
     sessionStorage.clear();
 
-    renderAtlasPage('/atlas/journal/trip-at-1');
+    renderAtlasPage('/journal/trip-at-1');
     await waitFor(() => {
-      expect(screen.getByTestId('journal-book')).toBeInTheDocument();
+      expect(screen.getByTestId('journal-book-stage')).toBeInTheDocument();
     });
     fireEvent.click(await screen.findByRole('button', { name: 'Journal' }));
     await waitFor(() => {
@@ -526,7 +529,7 @@ describe('AtlasPage', () => {
     });
   });
 
-  it('opens /atlas/journal/:tripId from a passport stamp and switches back to /atlas via header Atlas button', async () => {
+  it('opens /journal/:tripId from a passport stamp and switches back to /atlas via header Atlas button', async () => {
     vi.spyOn(api.atlas, 'get').mockResolvedValue(makeAtlasPayload());
 
     renderAtlasPage('/atlas');
@@ -537,10 +540,9 @@ describe('AtlasPage', () => {
     fireEvent.click(stampBtn);
 
     await waitFor(() => {
-      expect(screen.getByTestId('journal-book')).toBeInTheDocument();
+      expect(screen.getByTestId('journal-book-stage')).toBeInTheDocument();
       expect(screen.getByText('Alpine Spring')).toBeInTheDocument();
     });
-    expect(screen.queryByTestId('journal-turning-flap')).not.toBeInTheDocument();
 
     // Switch back to Map via AppHeader Atlas button
     fireEvent.click(screen.getByRole('button', { name: /^Atlas/i }));
@@ -553,7 +555,7 @@ describe('AtlasPage', () => {
   it('opens under-foil trip directly in Journal without any under-foil badge in the journal toolbar', async () => {
     vi.spyOn(api.atlas, 'get').mockResolvedValue(makeAtlasPayload());
 
-    renderAtlasPage('/atlas/journal/trip-it-1');
+    renderAtlasPage('/journal/trip-it-1');
 
     expect(await screen.findByText('Dolomites Escape')).toBeInTheDocument();
     expect(
@@ -760,7 +762,7 @@ describe('AtlasPage', () => {
     // Leave Map -> Journal via header Journal button
     fireEvent.click(screen.getByRole('button', { name: 'Journal' }));
     await waitFor(() => {
-      expect(screen.getByTestId('journal-book')).toBeInTheDocument();
+      expect(screen.getByTestId('journal-book-stage')).toBeInTheDocument();
     });
 
     // Suppress snapshot emission on remount to verify no stale pins flash

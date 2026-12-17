@@ -725,6 +725,21 @@ export interface JournalChapterDto {
   updatedAt: string;
 }
 
+export interface JournalTransitLegDto {
+  legId: string;
+  mode: TravelMode;
+  fromTitle: string;
+  toTitle: string;
+  distanceMeters: number | null;
+  durationMinutes: number | null;
+  carrier?: string | null;
+  lineOrFlightNumber?: string | null;
+  departureTime?: string | null;
+  arrivalTime?: string | null;
+  bookingRef?: string | null;
+  date?: string | null;
+}
+
 export interface JournalTripDto {
   tripId: string;
   title: string;
@@ -745,6 +760,8 @@ export interface JournalTripDto {
   ownerDisplayName?: string | null;
   activeChapter?: JournalChapterDto | null;
   isUpcoming?: boolean;
+  totalDistanceMeters?: number | null;
+  transitLegs?: JournalTransitLegDto[];
 }
 
 export type JournalCoverColor = 'forest' | 'burgundy' | 'navy' | 'linen';

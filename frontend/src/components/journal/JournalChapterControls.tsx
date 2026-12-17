@@ -24,10 +24,6 @@ import { api } from '@/lib/api';
 import type { JournalTripDto, ShareLinkDto } from '@/lib/types';
 import type { JournalConflictState } from './useJournal';
 
-/* ============================================================================
- * Editor Opt-In Banner
- * ========================================================================== */
-
 export interface JournalEditorOptInBannerProps {
   trip: JournalTripDto;
   busy?: boolean;
@@ -93,10 +89,6 @@ export function JournalEditorOptInBanner({
   );
 }
 
-/* ============================================================================
- * Optimistic Concurrency Conflict Banner (409)
- * ========================================================================== */
-
 export interface JournalConflictBannerProps {
   conflict: JournalConflictState;
   onLoadLatest: () => void;
@@ -129,12 +121,7 @@ export function JournalConflictBanner({
         </span>
       </div>
       <div className="flex items-center gap-1.5 shrink-0">
-        <Button
-          type="button"
-          variant="primary"
-          size="sm"
-          onClick={onLoadLatest}
-        >
+        <Button type="button" variant="primary" size="sm" onClick={onLoadLatest}>
           {t('atlas.journal.conflictLoadLatest')}
         </Button>
         <Button
@@ -149,10 +136,6 @@ export function JournalConflictBanner({
     </div>
   );
 }
-
-/* ============================================================================
- * Chapter Settings & Public Journal Share Popover
- * ========================================================================== */
 
 export interface JournalChapterSettingsPopoverProps {
   trip: JournalTripDto;
@@ -177,8 +160,7 @@ export function JournalChapterSettingsPopover({
   const isOwner = trip.role === 'Owner';
   const isEditor = trip.role === 'Editor';
   const isSharedChapter = Boolean(trip.activeChapter?.isShared);
-  const canManageJournalShares =
-    isOwner || (isEditor && !isSharedChapter);
+  const canManageJournalShares = isOwner || (isEditor && !isSharedChapter);
 
   const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const sharesQueryKey = useMemo(
@@ -255,14 +237,13 @@ export function JournalChapterSettingsPopover({
           variant="secondary"
           size="sm"
           aria-label={t('atlas.journal.chapterSettingsAria')}
-          className="h-8 rounded-full px-2.5 text-xs gap-1.5"
+          className="h-8 rounded-lg px-2.5 text-xs gap-1.5"
         >
           <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
           <span className="hidden md:inline">{t('atlas.journal.shareButton')}</span>
         </Button>
       }
     >
-      {/* Collaboration mode */}
       {isOwner && (
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-3">
@@ -316,7 +297,6 @@ export function JournalChapterSettingsPopover({
         </div>
       )}
 
-      {/* Share journal public links */}
       {canManageJournalShares && (
         <div className="pt-3 border-t border-[var(--border-subtle)] space-y-3">
           <div>

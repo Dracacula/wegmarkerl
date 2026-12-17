@@ -1,0 +1,1034 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Journal book feel prototype</title>
+<meta name="claude:search" content="Throwaway interaction prototype for the Wegmarkerl travel journal book. The cover swings open as a stiff board, pages turn by dragging a paper curl in reading and in design mode. In design mode a tray under the book offers layouts, photos, notes and stickers; things are held by brass pins, snap to chalk lines and can be carried across the spread and onto the next pages. Type the cover title, bookplate and contents heading, pick linen, foil and emblem, add, delete and restore pages. Works with mouse, touch and keyboard.">
+<!-- THROWAWAY. Not product code. Vanilla JS, no dependencies, no network.
+     Intended self-hosted faces (not loaded here): Fraunces (titles), Kalam (notes), Barlow Semi Condensed (numerals), Instrument Sans (controls). -->
+<style>
+/* Layout idea: one fixed 492x664 stage per page, scaled by a single transform. The book is the same physical object in both modes; design mode only adds tools. */
+:root{color-scheme:light;
+  --desk:#E2DAC8;--desk-calm:#EAE4D6;--desk-ink:#2A2920;--desk-muted:#675F4E;--line:rgb(60 48 20/.18);
+  --linen:#1B5E4B;--linen-edge:#124033;--paper:#FAF7F0;--paper-warm:#F3EDE0;--paper-edge:#E6DFCE;--deck:#CFC6AF;--print:#FFFEFA;
+  --ink:#15222B;--ink-3:#5A6B78;--pencil:#8D979C;--brass:#B5873A;--brass-ink:#7A5514;--brass-soft:rgb(181 135 58/.16);
+  --green:#1B5E4B;--on-green:#fff;--danger:#B83B2E;--chalk:#D2452D;--pop:#FFFDF8;--seg:rgb(60 48 20/.1);--rule:rgb(21 34 43/.1);
+  --gutter:rgb(28 24 18/.22);--stamp:#A8402B;--back:#F1EBDD;
+  --plate-sea:#DCE6E4;--plate-land:#F4EFE2;--plate-coast:#9FB1AE;--plate-grid:rgb(21 34 43/.07);--plate-river:#A9C6CF;--plate-river-ink:#4F7C8C;--plate-route:#1B5E4B;--plate-casing:#FFFEFA;--plate-ink:#15222B;--plate-muted:#6E8791;
+  --f-display:'Fraunces',Georgia,'Times New Roman',serif;--f-hand:'Kalam','Segoe Print','Bradley Hand','Comic Sans MS',cursive;--f-ui:'Instrument Sans',ui-sans-serif,system-ui,sans-serif;--f-num:'Barlow Semi Condensed','Arial Narrow',sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;
+  --desk:#101816;--desk-calm:#131B19;--desk-ink:#E9E4D6;--desk-muted:#9AA29B;--line:rgb(255 244 214/.15);
+  --linen:#143C31;--linen-edge:#0A211A;--paper:#1B2429;--paper-warm:#222D33;--paper-edge:#2C3941;--deck:#11181C;--print:#E9E5DA;
+  --ink:#EEE9DC;--ink-3:#95A2A6;--pencil:#6B797F;--brass:#D4A44C;--brass-ink:#E3BE74;--brass-soft:rgb(212 164 76/.18);
+  --green:#3F9C80;--on-green:#06201A;--danger:#E0705F;--chalk:#FF8364;--pop:#1F2A30;--seg:rgb(255 244 214/.09);--rule:rgb(230 236 239/.1);
+  --gutter:rgb(0 0 0/.5);--stamp:#E27F66;--back:#222D33;
+  --plate-sea:#18272E;--plate-land:#27343B;--plate-coast:#4A5D66;--plate-grid:rgb(255 255 255/.05);--plate-river:#3C5F6C;--plate-river-ink:#8FB7C4;--plate-route:#7FCBB0;--plate-casing:#141C20;--plate-ink:#E6E1D3;--plate-muted:#7F9299}}
+:root[data-theme="dark"]{color-scheme:dark;
+  --desk:#101816;--desk-calm:#131B19;--desk-ink:#E9E4D6;--desk-muted:#9AA29B;--line:rgb(255 244 214/.15);
+  --linen:#143C31;--linen-edge:#0A211A;--paper:#1B2429;--paper-warm:#222D33;--paper-edge:#2C3941;--deck:#11181C;--print:#E9E5DA;
+  --ink:#EEE9DC;--ink-3:#95A2A6;--pencil:#6B797F;--brass:#D4A44C;--brass-ink:#E3BE74;--brass-soft:rgb(212 164 76/.18);
+  --green:#3F9C80;--on-green:#06201A;--danger:#E0705F;--chalk:#FF8364;--pop:#1F2A30;--seg:rgb(255 244 214/.09);--rule:rgb(230 236 239/.1);
+  --gutter:rgb(0 0 0/.5);--stamp:#E27F66;--back:#222D33;
+  --plate-sea:#18272E;--plate-land:#27343B;--plate-coast:#4A5D66;--plate-grid:rgb(255 255 255/.05);--plate-river:#3C5F6C;--plate-river-ink:#8FB7C4;--plate-route:#7FCBB0;--plate-casing:#141C20;--plate-ink:#E6E1D3;--plate-muted:#7F9299}
+:root{--thread:var(--brass-ink);--pin:radial-gradient(circle at 34% 28%,#FBEBB9,#C9A14E 52%,#7A5514);--foil-flat:#DDBE72;--foil:linear-gradient(176deg,#F6E6B4,#D2AC57 55%,#B08A36);--ep-bg:light-dark(#E9DFC6,#24302D);--ep-dot:light-dark(rgb(27 94 75/.32),rgb(212 164 76/.28));--kraft:light-dark(#E9DCC0,#3A3628)}
+:root{--weave:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cg fill='none'%3E%3Cpath d='M0 2h16M0 6h16M0 10h16M0 14h16' stroke='%23FFFFFF' stroke-opacity='0.045' stroke-width='1'/%3E%3Cpath d='M2 0v16M6 0v16M10 0v16M14 0v16' stroke='%23000000' stroke-opacity='0.065' stroke-width='1'/%3E%3Cpath d='M0 4h8M8 12h8' stroke='%23FFFFFF' stroke-opacity='0.03' stroke-width='1'/%3E%3Cpath d='M4 0v8M12 8v8' stroke='%23000000' stroke-opacity='0.035' stroke-width='1'/%3E%3C/g%3E%3C/svg%3E");--grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E");--ribbon:linear-gradient(90deg,#8E6A22,#C9A14E 45%,#9F7A2C);--tape:light-dark(rgb(224 198 142/.74),rgb(214 184 122/.42));--washi:light-dark(rgb(27 94 75/.26),rgb(95 180 150/.3));--corner-fold:light-dark(#E4DCC9,#2B3943);--corner-under:light-dark(#EFE8D8,#232F36);--tray:light-dark(#FBF8F1,#182126);--rule-strong:light-dark(rgb(21 34 43/.2),rgb(230 236 239/.22));--ink-2:light-dark(#3C505C,#C5CAC6);--danger-soft:light-dark(rgb(184 59 46/.10),rgb(224 112 95/.14));--shadow-pop:0 0 0 1px var(--line),0 4px 10px -2px rgb(40 30 10/.12),0 16px 32px -8px rgb(40 30 10/.24)}
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;display:flex;flex-direction:column;overflow:hidden;overscroll-behavior:none;background:var(--weave),var(--desk);color:var(--desk-ink);font:14px/1.4 var(--f-ui);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:disabled{cursor:default}
+:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+svg{display:block}
+.ic{flex:none}
+.bar{flex:none;display:flex;align-items:center;gap:8px;height:calc(52px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 12px 0}
+.bar a{color:inherit;font-weight:600;text-decoration:none;white-space:nowrap}
+.bar .sp{flex:1}
+.seg{display:inline-flex;padding:3px;border-radius:999px;background:var(--seg)}
+.seg button{height:34px;padding:0 16px;border-radius:999px;font-weight:600;color:var(--desk-muted)}
+.seg button[aria-pressed="true"]{background:var(--pop);color:var(--desk-ink);box-shadow:0 0 0 1px var(--line),0 1px 2px rgb(40 30 10/.14)}
+.ib{width:40px;height:40px;display:grid;place-items:center;border-radius:50%}
+.ib:disabled{opacity:.35}
+.edit-only{visibility:hidden}.is-edit .edit-only{visibility:visible}
+#wrap{flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;gap:14px;padding:40px 12px 44px}
+.nav{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--pop);box-shadow:0 0 0 1px var(--line),0 1px 3px rgb(40 30 10/.16)}
+.nav:disabled{opacity:.3}
+#next{margin-inline-start:34px}
+#stage{position:relative;flex:none;touch-action:none;user-select:none;-webkit-user-select:none}
+#book{position:absolute;left:0;top:0;transform-origin:0 0}
+#book::before{content:"";position:absolute;inset:-12px -16px;border-radius:9px;background:var(--weave),linear-gradient(155deg,rgb(255 255 255/.09),transparent 42%,rgb(0 0 0/.22)),var(--linen);box-shadow:0 0 0 1px var(--linen-edge),0 1px 2px rgb(16 26 32/.18),0 8px 18px -4px rgb(16 26 32/.22),0 22px 44px -12px rgb(16 26 32/.3),0 36px 68px -20px rgb(16 26 32/.2),inset 0 1px 0 rgb(255 255 255/.16);transition:left .2s cubic-bezier(.23,1,.32,1)}
+#book.is-closed::before{left:486px}
+#static{position:absolute;inset:0}
+#carry{position:absolute;inset:0;z-index:20;pointer-events:none}
+.view{position:absolute;left:0;top:0;width:100%;height:100%}
+.slot{position:absolute;top:0;width:492px;height:664px}
+.page{position:absolute;left:0;top:0;width:492px;height:664px;overflow:hidden;background:var(--grain),var(--paper);color:var(--ink);font-family:var(--f-display)}
+.page::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:3}
+.page.is-left::after{background:linear-gradient(90deg,transparent 86%,rgb(0 0 0/.05) 95%,var(--gutter))}
+.page.is-right::after{background:linear-gradient(270deg,transparent 86%,rgb(0 0 0/.05) 95%,var(--gutter))}
+.slot::before{content:"";position:absolute;inset:0;background:var(--paper)}
+.slot.is-bare::before{display:none}
+.slot.s-l::before{box-shadow:-1px 0 0 var(--paper-edge),-2px 1px 0 var(--deck),-3px 1px 0 var(--paper-edge),-4px 2px 0 var(--deck)}
+.slot.s-r::before{box-shadow:1px 0 0 var(--paper-edge),2px 1px 0 var(--deck),3px 1px 0 var(--paper-edge),4px 2px 0 var(--deck),5px 2px 0 var(--paper-edge),6px 3px 0 var(--deck),7px 3px 0 var(--paper-edge),8px 4px 0 var(--deck)}
+.slot.is-lifted>.page,.slot.is-lifted>.curl{visibility:hidden}
+.is-edit .page.is-plain::before{content:"";position:absolute;inset:28px;border:1px dashed var(--rule);pointer-events:none}
+.curl{position:absolute;right:0;bottom:0;width:58px;height:58px;z-index:3}
+.curl::before{content:"";position:absolute;inset:0;clip-path:polygon(100% 0,100% 100%,0 100%);background:linear-gradient(135deg,rgb(20 16 8/.34) 50%,var(--corner-under) 60%)}
+.curl i{position:absolute;inset:0;filter:drop-shadow(-2px -2px 3px rgb(20 16 8/.22))}
+.curl i::before{content:"";position:absolute;inset:0;clip-path:polygon(0 0,100% 0,0 100%);background:linear-gradient(135deg,var(--paper) 0,var(--corner-fold) 34%,var(--paper) 44%,var(--corner-fold) 50%)}
+.pg-h{position:absolute;left:40px;top:34px;right:40px;pointer-events:none}
+.pg-h span{display:block;font:600 13px var(--f-num);letter-spacing:.06em;color:var(--green)}
+.pg-h h3{margin:0;font:500 31px/34px var(--f-display);letter-spacing:-.02em}
+.pg-h em{font:italic 400 13.5px var(--f-display);color:var(--ink-3)}
+.pg-h .up{position:absolute;right:0;top:4px;padding:4px 10px;border:1.5px dashed var(--pencil);border-radius:5px;font:700 14px var(--f-hand);color:var(--ink-3);transform:rotate(3deg)}
+.folio{position:absolute;bottom:18px;font:500 11.5px var(--f-num);letter-spacing:.06em;color:var(--ink-3)}
+.is-left .folio{left:40px}.is-right .folio{right:40px}
+.endpaper{position:absolute;inset:0;display:grid;place-items:center;background:var(--paper-warm);font:italic 15px var(--f-display);color:var(--ink-3)}
+.el{position:absolute;left:0;top:0;transform-origin:50% 50%}
+.is-edit .el{cursor:grab}
+.el.dragging{cursor:grabbing;will-change:transform;filter:drop-shadow(0 14px 14px rgb(30 20 0/.28))}
+.el-photo,.el-map{background:var(--print);padding:7px;box-shadow:0 1px 2px rgb(40 30 10/.16),0 6px 14px -4px rgb(40 30 10/.26)}
+.el-photo svg,.el-map svg{width:100%;height:100%;pointer-events:none}
+.el-note{background:repeating-linear-gradient(transparent 0 23px,var(--rule) 23px 24px);overflow:hidden}
+.el-note p{margin:0;padding-top:3px;font:400 16.5px/24px var(--f-hand);pointer-events:none}
+.el-stamp{color:var(--stamp);opacity:.86}.el-stamp svg,.el-sticker svg{width:100%;height:100%;pointer-events:none}
+.el-sticker{color:var(--green)}.el-sticker.k-sun{color:var(--brass)}
+.el-sticker.k-tape{background:repeating-linear-gradient(115deg,var(--washi) 0 7px,transparent 7px 12px),var(--tape);clip-path:polygon(0 0,3% 25%,0 50%,3% 75%,0 100%,100% 100%,97% 75%,100% 50%,97% 25%,100% 0)}
+/* tools on the paper: stitched thread, brass pins, a chalk line, a tag tied to the thing */
+.el.is-sel{outline:calc(1.5px*var(--inv)) dashed var(--thread);outline-offset:calc(3px*var(--inv))}
+.el.is-sel.k-tape{clip-path:none}
+.handle{position:absolute;width:15px;height:15px;margin:-7.5px;border-radius:50%;background:var(--pin);box-shadow:0 0 0 .5px #7A5514,1px 2px 2px rgb(30 20 0/.45),3px 5px 4px -2px rgb(30 20 0/.35);transform:scale(var(--inv));z-index:6;cursor:nwse-resize}
+.handle::after{content:"";position:absolute;inset:-15px;border-radius:50%}
+.handle[data-h="nw"]{left:0;top:0}.handle[data-h="ne"]{left:100%;top:0;cursor:nesw-resize}.handle[data-h="sw"]{left:0;top:100%;cursor:nesw-resize}.handle[data-h="se"]{left:100%;top:100%}
+.handle[data-h="rot"]{left:50%;top:100%;margin-top:calc(24px*var(--inv) - 11px);width:22px;height:22px;margin-left:-11px;cursor:grab}
+.el.dragging .handle{display:none}
+.guides{position:absolute;inset:0;pointer-events:none;z-index:5}
+.guides i{position:absolute;background:var(--chalk);box-shadow:0 0 calc(3px*var(--inv)) var(--chalk)}
+.guides .v{width:calc(1.5px*var(--inv))}.guides .h{height:calc(1.5px*var(--inv))}
+.abar{position:absolute;z-index:7;display:flex;align-items:center;gap:2px;height:38px;padding:0 5px 0 9px;border-radius:5px;background:var(--grain),var(--pop);box-shadow:var(--shadow-pop);color:var(--ink);font-family:var(--f-ui);white-space:nowrap;transform:translate(-50%,-100%) scale(var(--inv));transform-origin:50% 100%}
+.abar.below{transform:translate(-50%,0) scale(var(--inv));transform-origin:50% 0}
+.abar::before{content:"";flex:none;width:10px;height:10px;margin-inline-end:8px;border-radius:50%;background:var(--desk);box-shadow:0 0 0 2px var(--brass),inset 0 1px 1px rgb(0 0 0/.4)}
+.abar::after{content:"";position:absolute;left:50%;top:100%;width:1.5px;height:14px;margin-left:-.75px;background:var(--thread)}
+.abar.below::after{top:auto;bottom:100%}
+.abar b{font-weight:600;font-size:12.5px;padding-inline-end:8px;margin-inline-end:4px;border-inline-end:1px solid var(--rule-strong)}
+.abar button{position:relative;width:34px;height:32px;display:grid;place-items:center;border-radius:6px;color:var(--ink-2)}
+.abar button::after{content:"";position:absolute;inset:-6px -2px}
+.abar button.del{color:var(--danger)}
+.picker{position:absolute;left:46px;right:46px;top:150px;text-align:center;font-family:var(--f-ui);z-index:2}
+.picker b{display:block;font:500 22px var(--f-display);margin-bottom:18px}
+.picker div{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.picker button,.lay{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px 8px;border-radius:8px;font-weight:500;font-size:12px;color:var(--ink-2);white-space:nowrap;border:1px solid transparent}
+.picker button{box-shadow:inset 0 0 0 1px var(--rule)}
+.lay-pg{position:relative;width:40px;height:54px;background:var(--paper);box-shadow:0 0 0 1px var(--rule-strong),0 1px 2px rgb(40 30 10/.12);border-radius:1.5px}
+.picker .lay-pg{width:58px;height:78px}
+.lay-pg u{position:absolute;border-radius:1px;background:color-mix(in oklab,var(--brass) 42%,var(--paper))}
+.lay-pg u.n{background:repeating-linear-gradient(var(--ink-3) 0 1px,transparent 1px 4px);opacity:.5}
+/* chrome that belongs to the book in design mode: page flags, brass plus buttons, their menus */
+#chrome{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .18s}
+.is-edit #chrome{opacity:1}
+.is-edit #chrome>*{pointer-events:auto}
+.ptab{position:absolute;top:-30px;height:34px;display:flex;align-items:center;gap:8px;padding:0 4px 5px 10px;border-radius:5px 5px 0 0;background:var(--grain),var(--paper-warm);box-shadow:0 0 0 1px var(--line),0 -2px 5px -1px rgb(20 16 8/.2);font-size:12px;color:var(--ink-3);white-space:nowrap}
+.ptab b{color:var(--ink);font:600 13px var(--f-num);letter-spacing:.02em}
+.ptab.on{background:var(--grain),var(--paper)}.ptab.on b{color:var(--brass-ink)}
+.mini{width:28px;height:26px;display:grid;place-items:center;border-radius:5px;color:var(--ink-2);position:relative}
+.mini::after{content:"";position:absolute;inset:-9px -8px}
+.addpg{position:absolute;width:30px;height:30px;margin-left:-15px;border-radius:50%;display:grid;place-items:center;background:var(--pin);color:#35260A;box-shadow:inset 0 1px 0 rgb(255 255 255/.45),0 0 0 1px #7A5514,0 2px 3px rgb(30 20 0/.4),2px 5px 6px -2px rgb(30 20 0/.35)}
+.addpg::after{content:"";position:absolute;inset:-7px}
+.addpg:active,.nav:active,.btn:active{transform:scale(.96)}
+.menu{position:absolute;z-index:30;min-width:214px;padding:6px;border-radius:12px;background:var(--pop);box-shadow:var(--shadow-pop);color:var(--ink)}
+.menu h5{margin:0;padding:6px 10px 4px;font:600 12px var(--f-ui);color:var(--ink-3)}
+.mi{display:flex;align-items:center;gap:10px;width:100%;height:40px;padding:0 10px;border-radius:7px;font-weight:500;font-size:13px;white-space:nowrap;text-align:start}
+.mi .ic{color:var(--ink-3)}.mi.del,.mi.del .ic{color:var(--danger)}
+.mi small{margin-inline-start:auto;padding-inline-start:14px;color:var(--ink-3);font-size:11.5px}
+.menu hr{border:0;height:1px;background:var(--rule);margin:5px 4px}
+@media (hover:hover){.mi:hover,.tile:not(:disabled):hover,.lay:hover,.picker button:hover{background:var(--brass-soft)}}
+/* things that stick out of the book: chapter tabs on the fore-edge, the ribbon for today */
+#tabs{position:absolute;display:flex;flex-direction:column;gap:5px}
+.tab{writing-mode:vertical-rl;padding:12px 6px 12px 7px;min-height:74px;border-radius:0 7px 7px 0;background:var(--paper-warm);color:var(--ink-3);font:600 11.5px var(--f-ui);box-shadow:1px 1px 0 var(--deck),2px 2px 5px rgb(20 16 8/.18);text-align:center;white-space:nowrap}
+.tab.on{background:var(--paper);color:var(--ink);padding-inline-end:11px;box-shadow:inset -3px 0 0 var(--green),1px 1px 0 var(--deck),2px 2px 6px rgb(20 16 8/.22)}
+#ribbon{position:absolute;width:13px;height:40px;background:var(--ribbon);clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 7px),0 100%)}
+/* front matter: cover board, inside cover, contents */
+.page.is-void{background:none}.page.is-void::after{display:none}
+.page.is-cover{background:var(--weave),linear-gradient(155deg,rgb(255 255 255/.08),transparent 45%,rgb(0 0 0/.2)),var(--linen);box-shadow:inset 0 0 0 1px rgb(0 0 0/.16)}
+.page.is-cover::after{background:linear-gradient(90deg,rgb(0 0 0/.26) 0,rgb(255 255 255/.08) 11px,transparent 17px)}
+.cv-in{position:absolute;inset:26px 26px 26px 44px;border:1px solid rgb(0 0 0/.22);border-radius:2px;box-shadow:0 1px 0 rgb(255 255 255/.08);display:flex;flex-direction:column;align-items:center;text-align:center;padding:58px 30px 0}
+.cv-emblem{flex:none;width:92px;height:92px;color:var(--foil-flat);filter:drop-shadow(0 1px 0 rgb(0 0 0/.4))}
+.cv-title{margin:32px 0 0;max-width:100%;font:500 50px/1.06 var(--f-display);letter-spacing:-.012em;overflow-wrap:anywhere;background:var(--foil) 0 0/100% 1.06em;-webkit-background-clip:text;background-clip:text;color:transparent;caret-color:var(--foil-flat);filter:drop-shadow(0 1px 0 rgb(0 0 0/.42))}
+.cv-owner{margin-top:16px;max-width:100%;font:600 17px var(--f-num);letter-spacing:.08em;color:var(--foil-flat)}
+.cv-window{position:relative;flex:none;margin-top:auto;margin-bottom:52px;width:244px;height:182px;box-shadow:0 0 0 4px rgb(0 0 0/.14)}
+.cv-window svg{width:100%;height:100%}
+.cv-window::after{content:"";position:absolute;inset:0;box-shadow:inset 0 4px 9px rgb(0 0 0/.6),inset 0 0 0 1px rgb(0 0 0/.3)}
+[data-edit]{outline:0;border-radius:2px}
+.is-edit [data-edit]{cursor:text;user-select:text;-webkit-user-select:text;min-width:40px;outline:calc(1.5px*var(--inv)) dashed var(--thread);outline-offset:6px}
+.is-edit .cv-in [data-edit]{outline-color:var(--foil-flat)}
+.is-edit [data-edit]:focus{outline-style:solid}
+.page.is-endp{background:radial-gradient(circle,var(--ep-dot) 0 1.6px,transparent 2.1px) 0 0/16px 16px,radial-gradient(circle,var(--ep-dot) 0 1.6px,transparent 2.1px) 8px 8px/16px 16px,var(--ep-bg)}
+.plate-own{position:absolute;left:116px;top:244px;width:260px;padding:20px 16px 18px;text-align:center;background:var(--grain),var(--paper);box-shadow:0 0 0 1px var(--brass),0 0 0 4px var(--paper),0 0 0 5px var(--brass),0 6px 14px -4px rgb(40 30 10/.3);transform:rotate(-1deg)}
+.plate-own span{display:block;font:600 12px var(--f-num);letter-spacing:.08em;color:var(--ink-3)}
+.plate-own b{display:inline-block;margin-top:6px;font:400 21px/1.25 var(--f-hand);color:var(--ink)}
+.plate-own small{display:none;margin-top:10px;font:500 11.5px var(--f-ui);color:var(--brass-ink)}
+.is-edit .plate-own small{display:block}.plate-own.is-own small{display:none!important}
+.toc{position:absolute;left:40px;right:40px;top:46px}
+.toc h3{display:inline-block;margin:0;font:500 40px/1 var(--f-display);letter-spacing:-.025em}
+.toc .epi{margin:14px 0 0;width:fit-content;max-width:270px;font:400 17px/24px var(--f-hand);color:var(--ink-3)}
+.toc ol{list-style:none;margin:24px 0 0;padding:0}
+.toc li{display:flex;align-items:center;margin:0 -8px}
+.toc .go{flex:1;min-width:0;display:flex;align-items:baseline;gap:9px;height:36px;padding:0 8px 0 4px;border-radius:6px;font:500 17px var(--f-display);text-align:start;white-space:nowrap}
+.toc .fold{flex:none;width:26px;height:36px;display:grid;place-items:center;color:var(--ink-3);border-radius:6px}
+.toc .fold svg{transition:transform .15s}.toc .fold[aria-expanded="true"] svg{transform:rotate(90deg)}
+.toc li b{font-weight:500;overflow:hidden;text-overflow:ellipsis}
+.toc li small{font:500 12px var(--f-num);letter-spacing:.04em;color:var(--ink-3)}
+.toc li small.td{padding:2px 7px;border-radius:3px;background:var(--brass-soft);color:var(--brass-ink);font-weight:600}
+.toc li i{flex:1;min-width:16px;align-self:center;margin-top:8px;border-bottom:1.5px dotted var(--pencil)}
+.toc li span{font:600 14px var(--f-num);font-variant-numeric:tabular-nums}
+.toc li.up b{color:var(--pencil);font-style:italic;font-weight:400}
+.toc li.day{padding-inline-start:38px}
+.toc li.day .go{height:28px;font-size:14.5px}
+.toc li.day b{font-family:var(--f-hand);font-size:15px}
+@media (hover:hover){.toc .go:hover,.toc .fold:hover{background:var(--brass-soft)}}
+/* cover samples: fabric, foil, emblem dies */
+.samples{position:absolute;right:40px;top:104px;width:260px;display:flex;flex-direction:column;gap:12px;font-family:var(--f-ui);color:var(--desk-ink)}
+.samples>b{align-self:flex-start;margin-top:12px;padding:2px 10px 1px;border-radius:2px;background:var(--kraft);box-shadow:0 1px 2px rgb(40 30 10/.28);font:700 16px/1.3 var(--f-hand);color:var(--ink);transform:rotate(-1.5deg)}
+.samples>div{display:flex;gap:10px;flex-wrap:wrap}
+.sw{position:relative;filter:drop-shadow(0 2px 2px rgb(40 30 10/.32))}
+.sw i{display:block;width:40px;height:54px;background:var(--weave),linear-gradient(155deg,rgb(255 255 255/.1),transparent 50%,rgb(0 0 0/.18)),var(--c);clip-path:polygon(0 4%,10% 0,20% 4%,30% 0,40% 4%,50% 0,60% 4%,70% 0,80% 4%,90% 0,100% 4%,100% 96%,90% 100%,80% 96%,70% 100%,60% 96%,50% 100%,40% 96%,30% 100%,20% 96%,10% 100%,0 96%)}
+.sw.on{transform:translateY(-5px) rotate(-3deg)}
+.sw.on::after{content:"";position:absolute;left:50%;top:6px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--pin);box-shadow:1px 2px 2px rgb(30 20 0/.5)}
+.fo{width:40px;height:40px;border-radius:50%;box-shadow:inset 0 1px 0 rgb(255 255 255/.5),0 0 0 1px rgb(0 0 0/.25),0 2px 3px rgb(30 20 0/.3)}
+.fo.on,.die.on{outline:2px dashed var(--thread);outline-offset:3px}
+.die{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--pin);color:#35260A;box-shadow:inset 0 1px 0 rgb(255 255 255/.45),0 0 0 1px #7A5514,0 2px 3px rgb(30 20 0/.35)}
+.die svg{width:26px;height:26px}
+/* the tray under the book */
+#tray{display:none;flex:none;position:relative;z-index:25;background:var(--grain),var(--tray);box-shadow:0 -1px 0 var(--line),0 -10px 24px -14px rgb(40 30 10/.3);color:var(--ink);padding-bottom:env(safe-area-inset-bottom)}
+#tray::before{content:"";position:absolute;inset:-5px 0 auto 0;height:5px;background:var(--weave),var(--linen);box-shadow:0 -1px 0 var(--linen-edge)}
+.is-edit #tray{display:block}
+.grab{display:none;width:38px;height:5px;border-radius:3px;background:var(--pencil);margin:8px auto 2px}
+.tray-tabs{display:flex;align-items:center;gap:4px;height:42px;padding:0 20px;border-bottom:1px solid var(--rule);overflow-x:auto;scrollbar-width:none}
+.tt{flex:none;display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 12px;border-radius:8px;font-weight:600;font-size:13px;color:var(--ink-3);white-space:nowrap}
+.tt[aria-selected="true"]{background:var(--brass-soft);color:var(--ink);box-shadow:inset 0 -2px 0 var(--brass)}
+.tray-row{display:flex;gap:10px;height:96px;padding:10px 20px 12px;overflow-x:auto;overscroll-behavior:contain;scrollbar-width:none}
+.lay{flex:none;width:82px}.lay.is-sel{background:var(--brass-soft);border-color:var(--brass)}
+.tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;flex:none;width:78px;height:72px;border-radius:10px;background:var(--paper);box-shadow:0 0 0 1px var(--rule-strong),0 2px 3px -1px rgb(40 30 10/.2);font-size:11.5px;font-weight:600;color:var(--ink-2);white-space:nowrap}
+.tile .ic,.tile svg{color:var(--brass-ink)}
+.tile:disabled{opacity:.42}
+.tile .tp{width:44px;height:14px;background:repeating-linear-gradient(115deg,var(--washi) 0 7px,transparent 7px 12px),var(--tape)}
+#tray .samples{position:static;width:auto;flex-direction:row;align-items:center;gap:8px 14px;flex-wrap:nowrap}
+#tray .samples>b{display:none}
+#tray .samples>div{gap:8px;flex-wrap:nowrap}
+#tray .samples .sw i{width:30px;height:42px}
+.on-cover .tray-tabs{display:none}
+@media (min-width:820px){.on-cover #tray{visibility:hidden}}
+/* page turn layer: an opaque leaf, shaded on its back, casting a shadow only on what lies beneath */
+#turn{position:absolute;top:0;width:492px;height:664px;z-index:10;pointer-events:none}
+#turn.mir{transform:scaleX(-1);transform-origin:0 0}
+#turn.mir .page{transform:scaleX(-1)}
+#turn>div{position:absolute;left:0;top:0;width:492px;height:664px}
+.t-clip{overflow:hidden}
+.t-cast{position:absolute;left:0;top:-1500px;height:3000px;transform-origin:0 50%;background:linear-gradient(90deg,rgb(20 16 8/.4),rgb(20 16 8/.12) 35%,transparent)}
+.t-backwrap{filter:drop-shadow(0 0 1px rgb(20 16 8/.55)) drop-shadow(-3px 8px 12px rgb(20 16 8/.34))}
+.t-back{position:absolute;left:0;top:0;width:492px;height:664px;transform-origin:0 0;background:var(--grain),var(--back);overflow:hidden}
+.t-back.is-blank{background:repeating-linear-gradient(0deg,rgb(120 96 50/.05) 0 1px,transparent 1px 3px),repeating-linear-gradient(90deg,rgb(120 96 50/.035) 0 1px,transparent 1px 5px),radial-gradient(circle at 70% 30%,rgb(255 255 255/.35),transparent 60%),var(--grain),var(--back)}
+.t-back::after{content:"";position:absolute;inset:0;z-index:4;background:rgb(120 96 50/.07);pointer-events:none}
+.t-shade{position:absolute;left:0;top:-1500px;height:3000px;transform-origin:0 50%;z-index:5;background:linear-gradient(90deg,rgb(20 16 8/.3),rgb(20 16 8/.12) 9%,rgb(20 16 8/.03) 36%,rgb(20 16 8/.08))}
+/* the cover is a stiff board on a hinge */
+#turn.brd{perspective:2400px;perspective-origin:0 50%}
+#turn>.bd{left:0;top:-12px;width:508px;height:688px;transform-origin:0 50%;transform-style:preserve-3d}
+.bd-f,.bd-b{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:0 9px 9px 0;background:var(--weave),linear-gradient(155deg,rgb(255 255 255/.09),transparent 42%,rgb(0 0 0/.22)),var(--linen);box-shadow:inset 0 0 0 1px var(--linen-edge)}
+.bd-f .page{top:12px}
+.bd-b{transform:rotateY(180deg) translateZ(7px);border-radius:9px 0 0 9px}
+.bd-b .page{left:16px;top:12px}
+.bd-f::after,.bd-b::after{content:"";position:absolute;inset:0;border-radius:inherit;background:#000;opacity:var(--sh,0);pointer-events:none}
+.bd-e{position:absolute;left:508px;top:3px;width:7px;height:682px;transform-origin:0 50%;transform:rotateY(90deg);background:var(--linen-edge)}
+#turn>.bd-sh{left:0;top:-6px;width:508px;height:676px;transform-origin:0 50%;background:linear-gradient(90deg,rgb(20 16 8/.55),rgb(20 16 8/.2));filter:blur(9px)}
+.foot{flex:none;display:flex;align-items:center;justify-content:center;min-height:36px;padding:2px 12px 8px;text-align:center}
+.is-read .foot{padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+.foot b{font:600 14px var(--f-num);letter-spacing:.03em;color:var(--desk-ink);font-variant-numeric:tabular-nums}
+.scrim{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px;background:rgb(10 14 12/.5)}
+.scrim[hidden]{display:none}
+.dialog{width:min(400px,100%);padding:22px;border-radius:16px;background:var(--pop);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 24px 60px -12px rgb(0 0 0/.5)}
+.dl-ic{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;background:var(--danger-soft);color:var(--danger)}
+.dialog h2{margin:14px 0 8px;font:500 23px/1.15 var(--f-display);letter-spacing:-.015em}
+.dialog p{margin:0;color:var(--ink-2);line-height:1.5}
+.loss{list-style:none;margin:14px 0 0;padding:12px 14px;border-radius:10px;background:var(--paper-warm);font-size:13px;display:grid;gap:7px}
+.loss li{display:flex;gap:9px;align-items:center}.loss .ic{color:var(--ink-3)}
+.loss .keep,.loss .keep .ic{color:var(--green)}
+.dialog .row{display:flex;justify-content:flex-end;gap:8px;margin-top:20px;flex-wrap:wrap}
+.btn{height:42px;padding:0 18px;border-radius:999px;font-weight:600;display:inline-flex;align-items:center;gap:7px}
+.btn-quiet{box-shadow:inset 0 0 0 1px var(--line)}
+.btn-danger{background:var(--danger);color:#fff}
+#toast{position:fixed;left:50%;top:calc(64px + env(safe-area-inset-top));transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:12px;padding:10px 10px 10px 16px;border-radius:12px;background:var(--ink);color:var(--paper);font-weight:500;white-space:nowrap}
+#toast[hidden]{display:none}
+#toast button{height:32px;padding:0 12px;border-radius:8px;font-weight:700;color:var(--brass)}
+#light{cursor:zoom-out}
+#light svg{width:min(92vw,900px);height:auto;aspect-ratio:4/3;border:10px solid var(--print);box-shadow:0 30px 80px rgb(0 0 0/.6)}
+.fade{animation:fade .18s ease-out}
+@keyframes fade{from{opacity:.4}to{opacity:1}}
+@media (max-width:819px){.nav,#tabs,#ribbon{display:none}#wrap{padding:38px 12px 46px}.bar a span{display:none}
+  #tray{border-radius:18px 18px 0 0;box-shadow:0 0 0 1px var(--line),0 -12px 28px -12px rgb(40 30 10/.4)}#tray::before{display:none}.grab{display:block}
+  .tray-tabs{padding:0 8px;gap:0}.tt{padding:0 8px;gap:5px;font-size:12.5px}.tray-row{padding:10px 12px 10px;gap:8px;height:92px}}
+@media (max-width:430px){.tt{padding:0 6px;gap:4px;font-size:12px}.tt .ic{width:15px;height:15px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body class="is-read">
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+<defs>
+  <linearGradient id="g-day" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8FBBD3"/><stop offset="1" stop-color="#EEDFC2"/></linearGradient>
+  <linearGradient id="g-noon" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6FA9CC"/><stop offset="1" stop-color="#CFE3EA"/></linearGradient>
+  <linearGradient id="g-dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#56658F"/><stop offset=".55" stop-color="#D98F74"/><stop offset="1" stop-color="#F3C98F"/></linearGradient>
+  <linearGradient id="g-sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2D7193"/><stop offset="1" stop-color="#69A9BF"/></linearGradient>
+  <pattern id="p-tile" width="30" height="30" patternUnits="userSpaceOnUse"><rect width="30" height="30" fill="#F4F1E8"/><path d="M15 3 27 15 15 27 3 15z" fill="none" stroke="#2C5C9A" stroke-width="1.6"/><circle cx="15" cy="15" r="4.5" fill="#2C5C9A"/><circle cx="15" cy="15" r="1.8" fill="#E7B93F"/><path d="M0 0h6a6 6 0 0 1-6 6zM30 0v6a6 6 0 0 1-6-6zM0 30v-6a6 6 0 0 1 6 6zM30 30h-6a6 6 0 0 1 6-6z" fill="#5C8AC4"/><path d="M0 0h30v30H0z" fill="none" stroke="#D9D3C2" stroke-width=".6"/></pattern>
+  <filter id="f-ink" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="1.6"/></filter>
+
+  <g id="sc-roofs"><rect width="120" height="90" fill="url(#g-day)"/><rect y="34" width="120" height="16" fill="#6C9CB4"/><rect y="32" width="120" height="3" fill="#8FA59A"/><rect x="57" y="18" width="7" height="26" fill="#F4EEE0"/><path d="M55.5 18l5-8 5 8z" fill="#B4532F"/>
+    <rect x="0" y="50" width="27" height="40" fill="#F1E6D2"/><path d="M-3 50 13 39l16 11z" fill="#C2623D"/><rect x="27" y="57" width="22" height="33" fill="#EBD3BF"/><path d="M25 57 38 47l13 10z" fill="#B4532F"/>
+    <rect x="49" y="48" width="21" height="42" fill="#F6EFE2"/><path d="M47 48 59.5 38 72 48z" fill="#CC6E45"/><rect x="70" y="59" width="26" height="31" fill="#DDE3DD"/><path d="M68 59 83 49l15 10z" fill="#BD5B36"/>
+    <rect x="96" y="53" width="24" height="37" fill="#F3E2CF"/><path d="M94 53 108 44l14 9z" fill="#C7673F"/>
+    <g fill="#55707C"><rect x="6" y="58" width="4" height="7"/><rect x="16" y="58" width="4" height="7"/><rect x="32" y="65" width="4" height="7"/><rect x="41" y="65" width="4" height="7"/><rect x="54" y="56" width="4" height="7"/><rect x="62" y="56" width="4" height="7"/><rect x="76" y="67" width="4" height="7"/><rect x="87" y="67" width="4" height="7"/><rect x="102" y="61" width="4" height="7"/><rect x="111" y="61" width="4" height="7"/></g><path d="M4 76h20M30 80h17" stroke="#fff" stroke-width=".7"/></g>
+
+  <g id="sc-tower"><rect width="120" height="90" fill="url(#g-noon)"/><rect y="60" width="120" height="30" fill="url(#g-sea)"/><rect y="58" width="120" height="3" fill="#88A38F"/>
+    <g fill="#E9DDC3"><rect x="30" y="48" width="34" height="16"/><rect x="50" y="22" width="20" height="42"/><rect x="47" y="34" width="26" height="4"/><rect x="48" y="18" width="4" height="6"/><rect x="58" y="16" width="4" height="8"/><rect x="68" y="18" width="4" height="6"/><rect x="28" y="44" width="5" height="6"/><rect x="38" y="44" width="5" height="6"/></g>
+    <g fill="#B9A988"><rect x="57" y="27" width="6" height="5"/><rect x="57" y="42" width="6" height="8"/><rect x="36" y="54" width="4" height="5"/><rect x="45" y="54" width="4" height="5"/></g><path d="M30 68h36M36 73h26M44 78h14" stroke="#DDEAEC" stroke-width="1" opacity=".6"/><circle cx="98" cy="16" r="6" fill="#FBF3D8" opacity=".8"/></g>
+
+  <g id="sc-tiles"><rect width="120" height="90" fill="url(#p-tile)"/></g>
+
+  <g id="sc-pena"><rect width="120" height="90" fill="url(#g-noon)"/><path d="M0 62 28 44l22 10 26-16 44 22v30H0z" fill="#557F55"/><path d="M0 72 30 58l30 12 32-10 28 12v18H0z" fill="#3E6846"/>
+    <rect x="42" y="32" width="26" height="22" fill="#E3B23B"/><rect x="40" y="29" width="30" height="4" fill="#C99A2B"/><circle cx="55" cy="29" r="6" fill="#E3B23B"/><rect x="70" y="20" width="12" height="34" fill="#BE4630"/><path d="M68 20h16v-4h-3v2h-3v-2h-4v2h-3v-2h-3z" fill="#A53A27"/><rect x="30" y="38" width="12" height="16" fill="#BE4630"/><path d="M29 38h14l-7-7z" fill="#8E3323"/>
+    <g fill="#5A4636"><rect x="47" y="40" width="4" height="7"/><rect x="58" y="40" width="4" height="7"/><rect x="74" y="28" width="4" height="7"/></g><g fill="#2F5639"><circle cx="18" cy="62" r="7"/><circle cx="96" cy="60" r="8"/><circle cx="106" cy="66" r="6"/></g></g>
+
+  <g id="sc-bridge"><rect width="120" height="90" fill="url(#g-dusk)"/><rect y="62" width="120" height="28" fill="#3B5878"/>
+    <g><rect x="0" y="40" width="11" height="24" fill="#E9C7A6"/><rect x="11" y="46" width="9" height="18" fill="#C9664A"/><rect x="20" y="42" width="10" height="22" fill="#EAD9B8"/><rect x="92" y="44" width="10" height="20" fill="#D9A06A"/><rect x="102" y="38" width="9" height="26" fill="#EDE0C6"/><rect x="111" y="46" width="9" height="18" fill="#B9583E"/></g>
+    <g stroke="#27323C" fill="none" stroke-linecap="round"><path d="M14 62Q60 6 106 62" stroke-width="2.4"/><path d="M0 30h120" stroke-width="2.2"/><path d="M8 62h104" stroke-width="1.8"/><path d="M30 30v15M42 30v8M54 30v4M66 30v4M78 30v8M90 30v15M24 52v10M36 42v20M48 36v26M60 34v28M72 36v26M84 42v20M96 52v10" stroke-width=".9"/></g>
+    <path d="M20 70h30M60 76h36M34 82h22" stroke="#F3C98F" stroke-width="1" opacity=".55"/></g>
+
+  <g id="sc-nata"><rect width="120" height="90" fill="#DCC7A6"/><path d="M0 0h120v20H0z" fill="#CDB691"/><circle cx="54" cy="50" r="31" fill="#FBFAF4"/><circle cx="54" cy="50" r="24" fill="none" stroke="#E4E0D3" stroke-width="1"/>
+    <circle cx="54" cy="50" r="17" fill="#B8762B"/><circle cx="54" cy="50" r="13" fill="#E8AE3F"/><g fill="#7B4A1D"><circle cx="50" cy="46" r="3"/><circle cx="59" cy="53" r="2.4"/><circle cx="52" cy="56" r="1.6"/><circle cx="60" cy="45" r="1.4"/></g>
+    <circle cx="104" cy="22" r="14" fill="#FBFAF4"/><circle cx="104" cy="22" r="10" fill="#4A2D1D"/><path d="M0 78h20l6 12H0z" fill="#2C5C9A" opacity=".8"/></g>
+
+  <g id="sc-coast"><rect width="120" height="90" fill="url(#g-noon)"/><rect y="46" width="120" height="44" fill="url(#g-sea)"/><path d="M52 90 60 62l14-10 16-2 12-10h18v50z" fill="#B58A55"/><path d="M60 62l14-10 16-2 12-10h18v8l-14 4-12 10-16 2z" fill="#6F8D4F"/>
+    <rect x="98" y="22" width="6" height="19" fill="#F6F2E8"/><rect x="97" y="18" width="8" height="5" fill="#BE4630"/><path d="M6 60h22M18 70h26M4 80h30M36 56h14" stroke="#E6F1F2" stroke-width="1" opacity=".7"/></g>
+
+  <g id="sc-douro"><rect width="120" height="90" fill="url(#g-day)"/><path d="M0 40 40 26l30 10 50-14v68H0z" fill="#7C9A5A"/><path d="M0 52 46 40l40 10 34-8v48H0z" fill="#5F8349"/><path d="M0 90V66c30-10 50 6 78-2 18-5 30-8 42-6v32z" fill="#587F97"/>
+    <g stroke="#48693A" stroke-width=".8" fill="none"><path d="M2 46c14-4 26-7 38-10M2 50c16-4 30-8 44-10M52 46c12 2 24 4 34 4M56 52c10 1 20 2 30 2"/></g><rect x="88" y="36" width="12" height="8" fill="#F4EEE0"/><path d="M86 36l8-5 8 5z" fill="#B4532F"/></g>
+
+  <g id="sc-tram"><rect width="120" height="90" fill="#CFE0E6"/><path d="M0 0h34v90H0z" fill="#E7C4A2"/><path d="M86 0h34v90H86z" fill="#DCE5DF"/><path d="M34 90 52 30h16l18 60z" fill="#B9B2A4"/><g fill="#6A7F88"><rect x="6" y="10" width="8" height="12"/><rect x="20" y="10" width="8" height="12"/><rect x="6" y="32" width="8" height="12"/><rect x="20" y="32" width="8" height="12"/><rect x="92" y="12" width="8" height="12"/><rect x="106" y="12" width="8" height="12"/><rect x="92" y="36" width="8" height="12"/><rect x="106" y="36" width="8" height="12"/></g>
+    <path d="M0 6h120" stroke="#3A4A52" stroke-width=".6"/><path d="M60 6v24" stroke="#3A4A52" stroke-width=".8"/>
+    <rect x="40" y="30" width="40" height="40" rx="4" fill="#F0BE2A"/><rect x="40" y="30" width="40" height="8" rx="3" fill="#FBF6E6"/><rect x="44" y="41" width="14" height="12" rx="1" fill="#33464F"/><rect x="62" y="41" width="14" height="12" rx="1" fill="#33464F"/><rect x="40" y="58" width="40" height="5" fill="#FBF6E6"/><circle cx="60" cy="66" r="2.2" fill="#FFF7D6"/><text x="60" y="37" font-size="5.5" text-anchor="middle" font-family="sans-serif" font-weight="700" fill="#33464F">28</text><path d="M52 90l4-20M68 90l-4-20" stroke="#8D877B" stroke-width="1.2"/></g>
+
+  <!-- map plate: Portugal's west coast, route Lisbon > Sintra > Porto > Pinhao -->
+  <g id="plate-map">
+    <rect x="-70" y="-10" width="440" height="250" fill="var(--plate-sea)"/>
+    <path d="M104 0C100 14 108 26 112 38c2 14-2 26 0 40 1 14-8 26-12 38-4 10-12 18-20 26-8 4-20 6-24 12 4 6 14 6 22 8 6 4 14 2 18 8-4 8-10 14-8 26 2 10 8 16 10 34H370V-10H104z" fill="var(--plate-land)" stroke="var(--plate-coast)" stroke-width="1"/>
+    <path d="M96 170c8-6 18-10 28-12-8 8-16 14-26 16z" fill="var(--plate-sea)" stroke="var(--plate-coast)" stroke-width=".8"/>
+    <g fill="none" stroke="var(--plate-grid)" stroke-width=".6"><path d="M-70 58h440M-70 116h440M-70 174h440M0 -10v250M75 -10v250M150 -10v250M225 -10v250M300 -10v250"/></g>
+    <g fill="none" stroke="var(--plate-river)" stroke-width="1.4" stroke-linecap="round"><path d="M112 42c20 2 36-8 56-4 16 3 30-4 44 0 20 4 40-6 88-2"/><path d="M122 158c26-6 50 2 76-6 30-8 60 0 102-10"/></g>
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M92 160C80 156 72 154 62 152M62 152l-10 4" stroke="var(--plate-casing)" stroke-width="4.5"/><path d="M92 160c8-40 16-76 26-118" stroke="var(--plate-casing)" stroke-width="4.5"/><path d="M118 42c24-6 48-8 72-6" stroke="var(--plate-casing)" stroke-width="4.5"/>
+      <path d="M92 160C80 156 72 154 62 152M62 152l-10 4" stroke="var(--plate-route)" stroke-width="2"/><path d="M92 160c8-40 16-76 26-118" stroke="var(--plate-route)" stroke-width="2"/><path d="M118 42c24-6 48-8 72-6" stroke="var(--plate-route)" stroke-width="2" stroke-dasharray="5 4"/></g>
+    <g fill="var(--plate-casing)" stroke="var(--plate-route)" stroke-width="1.6"><circle cx="92" cy="160" r="4.5"/><circle cx="118" cy="42" r="4.5"/><circle cx="62" cy="152" r="3"/><circle cx="52" cy="156" r="3"/><circle cx="190" cy="36" r="3"/></g>
+    <g font-family="'Barlow Semi Condensed','Arial Narrow',sans-serif" fill="var(--plate-ink)"><text x="102" y="176" font-size="12" font-weight="600">Lisboa</text><text x="128" y="56" font-size="12" font-weight="600">Porto</text><text x="48" y="143" font-size="9">Sintra</text><text x="14" y="168" font-size="9">Cabo da Roca</text><text x="196" y="30" font-size="9">Pinhão</text>
+      <text x="24" y="96" font-size="9" letter-spacing="2.5" fill="var(--plate-muted)" font-style="italic">ATLANTIC</text><text x="206" y="70" font-size="8" fill="var(--plate-river-ink)" font-style="italic">Douro</text><text x="210" y="142" font-size="8" fill="var(--plate-river-ink)" font-style="italic">Tejo</text></g>
+    <g stroke="var(--plate-ink)" fill="none" stroke-width="1"><path d="M228 208h50M228 205v6M253 206v4M278 205v6"/></g><text x="253" y="222" font-size="8" text-anchor="middle" font-family="'Barlow Semi Condensed','Arial Narrow',sans-serif" fill="var(--plate-ink)">100 km</text>
+    <g transform="translate(266 32)" stroke="var(--plate-ink)" fill="none" stroke-width=".9"><circle r="11"/><path d="M0-15V15M-15 0H15"/><path d="M0-11 3 0 0 11-3 0z" fill="var(--plate-ink)"/></g>
+  </g>
+
+  <path id="stamp-arc" d="M60 60m-43 0a43 43 0 1 1 86 0a43 43 0 1 1-86 0"/>
+  <g id="stamp-pt" fill="none" stroke="currentColor">
+    <circle cx="60" cy="60" r="56" stroke-width="2.4"/><circle cx="60" cy="60" r="51" stroke-width=".9"/><circle cx="60" cy="60" r="33" stroke-width="1" stroke-dasharray="3 2.5"/>
+    <text font-family="'Barlow Semi Condensed','Arial Narrow',sans-serif" font-size="11.5" font-weight="600" letter-spacing="2.2" fill="currentColor" stroke="none"><textPath href="#stamp-arc" startOffset="2%">PORTUGAL  ✦  LISBOA  ✦  ENTRADA  ✦</textPath></text>
+    <text x="60" y="56" text-anchor="middle" font-family="'Barlow Semi Condensed','Arial Narrow',sans-serif" font-size="15" font-weight="600" fill="currentColor" stroke="none">03 MAY</text>
+    <text x="60" y="72" text-anchor="middle" font-family="'Barlow Semi Condensed','Arial Narrow',sans-serif" font-size="12" letter-spacing="2" fill="currentColor" stroke="none">2026</text>
+    <path d="M40 80h40" stroke-width="1"/>
+  </g>
+  <g id="st-compass" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><circle cx="30" cy="30" r="26"/><circle cx="30" cy="30" r="20" stroke-dasharray="1.5 3"/><path d="M30 6 35 25 54 30 35 35 30 54 25 35 6 30 25 25z"/><path d="M30 6 30 54M6 30h48" stroke-width=".7"/><path d="M30 6 35 25 30 30z" fill="currentColor"/><path d="M30 54 25 35 30 30z" fill="currentColor"/></g>
+  <g id="st-sun" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="30" cy="30" r="11" fill="currentColor" fill-opacity=".22"/><path d="M30 6v8M30 46v8M6 30h8M46 30h8M13 13l6 6M41 41l6 6M13 47l6-6M41 19l6-6"/></g>
+</defs></svg>
+<header class="bar">
+  <a href="index.html" aria-label="Back to all sheets">&larr; <span>Sheets</span></a>
+  <span class="sp"></span>
+  <div class="seg" role="group" aria-label="Mode"><button type="button" id="mRead" aria-pressed="true">Read</button><button type="button" id="mEdit" aria-pressed="false">Design</button></div>
+  <span class="sp"></span>
+  <button type="button" class="ib edit-only" id="undo" aria-label="Undo" disabled></button>
+  <button type="button" class="ib edit-only" id="redo" aria-label="Redo" disabled></button>
+</header>
+<main id="wrap">
+  <button type="button" class="nav" id="prev" aria-label="Previous page"></button>
+  <div id="stage"><div id="tabs"></div><button type="button" id="ribbon" aria-label="Go to today's page"></button><div id="book"><div id="static"></div><div id="carry"></div></div><div id="chrome"></div></div>
+  <button type="button" class="nav" id="next" aria-label="Next page"></button>
+</main>
+<footer class="foot"><b id="pos" aria-live="polite"></b></footer>
+<section id="tray" aria-label="Toolbox"><i class="grab"></i><div class="tray-tabs" role="tablist" id="trayTabs"></div><div class="tray-row" id="trayRow"></div></section>
+<div class="scrim" id="confirm" hidden><div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="cT" aria-describedby="cB"><span class="dl-ic" id="cI"></span><h2 id="cT"></h2><p id="cB"></p><ul class="loss" id="cL"></ul><div class="row"><button type="button" class="btn btn-quiet" id="cNo">Keep page</button><button type="button" class="btn btn-danger" id="cYes">Delete page</button></div></div></div>
+<div class="scrim" id="light" hidden><svg viewBox="0 0 120 90" preserveAspectRatio="xMidYMid slice"><use id="lightUse" href="#sc-roofs"/></svg></div>
+<div id="toast" hidden><span id="toastT"></span><button type="button" id="toastU">Undo</button></div>
+<script>
+(function () {
+'use strict';
+var W = 492, H = 664, MARGIN = 28, SNAP = 6;
+var IC = {"grid":"<svg class=\"ic\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"8\" height=\"8\" rx=\"1\"/><rect x=\"13\" y=\"3\" width=\"8\" height=\"5\" rx=\"1\"/><rect x=\"13\" y=\"10\" width=\"8\" height=\"11\" rx=\"1\"/><rect x=\"3\" y=\"13\" width=\"8\" height=\"8\" rx=\"1\"/></svg>","map":"<svg class=\"ic\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z\"/><path d=\"M9 4v14M15 6v14\"/></svg>","photo":"<svg class=\"ic\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"1.5\"/><circle cx=\"8.5\" cy=\"9.5\" r=\"1.5\"/><path d=\"m4 17 5-5 4 4 3-2 4 4\"/></svg>","sticker":"<svg class=\"ic\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 3a9 9 0 1 0 9 9c-5 0-9-4-9-9z\"/><path d=\"M12 3c2 5 4 7 9 9\"/></svg>","note":"<svg class=\"ic\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 3h14v12l-6 6H5z\"/><path d=\"M19 15h-6v6M8 8h8M8 12h5\"/></svg>","stamp":"<svg class=\"ic\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"8.5\"/><circle cx=\"12\" cy=\"12\" r=\"5\" stroke-dasharray=\"2 2.2\"/></svg>","stops":"<svg class=\"ic\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"6\" cy=\"5\" r=\"2\"/><circle cx=\"6\" cy=\"19\" r=\"2\"/><path d=\"M6 7v10M11 5h9M11 12h6M11 19h9\"/></svg>","stats":"<svg class=\"ic\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 20V11M10.5 20V5M16 20v-6M21 20H3\"/></svg>","weather":"<svg class=\"ic\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4\"/></svg>","pin":"<svg class=\"ic\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11z\"/><circle cx=\"12\" cy=\"10\" r=\"2.5\"/></svg>","gallery":"<svg class=\"ic\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"12\" height=\"12\" rx=\"1\"/><path d=\"M18 8h3v13H8v-3\"/></svg>","strip":"<svg class=\"ic\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"7\" y=\"2\" width=\"10\" height=\"20\" rx=\"1\"/><path d=\"M9.5 5h5v4h-5zM9.5 10.5h5v4h-5zM9.5 16h5v3h-5z\"/></svg>","quote":"<svg class=\"ic\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 17c2-1 3-3 3-5H5V7h5v5c0 3-2 5-5 5zM14 17c2-1 3-3 3-5h-3V7h5v5c0 3-2 5-5 5z\"/></svg>","checklist":"<svg class=\"ic\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"4\" y=\"5\" width=\"4\" height=\"4\" rx=\".6\"/><rect x=\"4\" y=\"14\" width=\"4\" height=\"4\" rx=\".6\"/><path d=\"M11 7h9M11 16h9\"/></svg>","ticket":"<svg class=\"ic\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 8a2 2 0 0 0 0 4v5h18v-5a2 2 0 0 1 0-4V7H3z\"/><path d=\"M14.5 7v10\" stroke-dasharray=\"2 2\"/></svg>","divider":"<svg class=\"ic\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 12h6M15 12h6\"/><path d=\"m12 9 3 3-3 3-3-3z\"/></svg>","layers":"<svg class=\"ic\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m12 4 9 5-9 5-9-5z\"/><path d=\"m3 14 9 5 9-5\"/></svg>","copy":"<svg class=\"ic\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"8\" y=\"8\" width=\"12\" height=\"12\" rx=\"1.5\"/><path d=\"M16 8V4H4v12h4\"/></svg>","trash":"<svg class=\"ic\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6\"/></svg>","more":"<svg class=\"ic\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"6\" cy=\"12\" r=\"1.3\" fill=\"currentColor\"/><circle cx=\"12\" cy=\"12\" r=\"1.3\" fill=\"currentColor\"/><circle cx=\"18\" cy=\"12\" r=\"1.3\" fill=\"currentColor\"/></svg>","plus":"<svg class=\"ic\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 5v14M5 12h14\"/></svg>","undo":"<svg class=\"ic\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M8 6 4 10l4 4\"/><path d=\"M4 10h10a5 5 0 0 1 0 10h-3\"/></svg>","redo":"<svg class=\"ic\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m16 6 4 4-4 4\"/><path d=\"M20 10H10a5 5 0 0 0 0 10h3\"/></svg>","left":"<svg class=\"ic\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m14 6-6 6 6 6\"/></svg>","right":"<svg class=\"ic\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m10 6 6 6-6 6\"/></svg>","warn":"<svg class=\"ic\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 4 2.5 20h19z\"/><path d=\"M12 10v5M12 17.5v.01\"/></svg>","check":"<svg class=\"ic\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m5 12.5 4.5 4.5L19 7.5\"/></svg>"};
+var $ = function (s) { return document.querySelector(s); };
+var stage = $('#stage'), book = $('#book'), stat = $('#static'), chrome = $('#chrome'), carry = $('#carry');
+var reduce = matchMedia('(prefers-reduced-motion: reduce)');
+var uid = 1;
+function mk(type, x, y, w, h, r, extra) { var e = { id: 'e' + (uid++), type: type, x: x, y: y, w: w, h: h, r: r || 0 }; for (var k in extra) e[k] = extra[k]; return e; }
+var SCENES = ['roofs', 'tower', 'tiles', 'pena', 'bridge', 'nata', 'coast', 'douro', 'tram'];
+var NAMES = { photo: 'Photo', note: 'Note', map: 'Map', stamp: 'Stamp', sticker: 'Sticker' };
+
+var CHAPTERS = [{ t: 'Lake Garda', d: 'June 2024' }, { t: 'Lisbon & Porto', d: 'May 2026', now: true }, { t: 'Dolomites', d: 'July 2026', up: true }];
+var pages = [
+  { ch: 0, day: 'Chapter 1', title: 'Lake Garda', sub: 'June 2024', els: [mk('photo', 60, 120, 372, 262, -1.5, { scene: 'coast' }), mk('note', 60, 420, 372, 72, 0, { text: 'Four days of swimming, lemons and one very slow ferry.' })] },
+  { ch: 1, day: 'Chapter 2', title: 'Lisbon & Porto', sub: '3 to 9 May 2026', els: [mk('map', 40, 150, 300, 230, -1.2), mk('stamp', 334, 130, 126, 126, 11), mk('note', 40, 420, 412, 96, 0, { text: 'First time in Portugal. Two cities, one long train ride, and far more pastéis de nata planned than is sensible.' })] },
+  { ch: 1, day: 'Day 1', title: 'Alfama', sub: 'Sunday 3 May', els: [mk('photo', 36, 108, 268, 208, -2, { scene: 'roofs' }), mk('photo', 300, 340, 156, 124, 4, { scene: 'tram' }), mk('note', 40, 344, 240, 168, 0, { text: 'Landed at noon, dropped the bags and walked straight uphill. All stairs, laundry lines and cats.' })] },
+  { ch: 1, day: 'Day 2', title: 'Belém', sub: 'Monday 4 May', els: [mk('photo', 146, 112, 200, 150, 0, { scene: 'tower' }), mk('photo', 40, 300, 150, 150, -3, { scene: 'nata' }), mk('note', 214, 300, 240, 144, 0, { text: 'Queued 25 minutes for pastéis de Belém and would do it again.' })] },
+  { ch: 1, day: 'Day 3', title: 'Sintra', sub: 'Tuesday 5 May', today: true, els: [mk('photo', 36, 106, 262, 232, -1.5, { scene: 'pena' }), mk('photo', 308, 108, 148, 112, 2, { scene: 'coast' }), mk('photo', 304, 232, 152, 112, -2, { scene: 'tiles' }), mk('note', 40, 380, 412, 72, 0, { text: 'Every staircase here ends in a view.' })] },
+  { ch: 1, day: 'Day 4', title: 'Train to Porto', sub: 'Wednesday 6 May', up: true, els: [mk('note', 60, 120, 372, 96, 0, { text: 'Alfa Pendular, 09:39 from Santa Apolónia. Window seat on the ocean side.' })] },
+  { ch: 1, day: 'Day 5', title: 'Douro valley', sub: 'Thursday 7 May', up: true, els: [] },
+  { ch: 2, day: 'Chapter 3', title: 'Dolomites', sub: 'July 2026', up: true, els: [mk('sticker', 330, 110, 90, 90, 8, { kind: 'compass' })] }
+];
+var COVER = { kind: 'cover' }, ENDP = { kind: 'endp' }, TOC = { kind: 'toc', els: [mk('photo', 338, 40, 114, 88, 5, { scene: 'coast' })] };
+var meta = { title: 'Places we went', owner: 'Mara and Jonas, since 2021', plate: '', heading: 'Contents', epi: 'For all the days we want to keep.', linen: 0, foil: 0, emblem: 0 };
+var removed = [];
+var LINENS = [['Forest', null], ['Navy', '#22395C'], ['Oxblood', '#7A2E2E'], ['Sand', '#A8946B'], ['Charcoal', '#2F3438']];
+var FOILS = [['Brass', '#DDBE72', 'linear-gradient(176deg,#F6E6B4,#D2AC57 55%,#B08A36)'], ['Silver', '#D9DEE1', 'linear-gradient(176deg,#FFFFFF,#C5CCD1 55%,#8E979D)'], ['Blind, no metal', 'rgb(0 0 0/.42)', 'linear-gradient(rgb(0 0 0/.42),rgb(0 0 0/.42))']];
+var EMBLEMS = [['Compass', '<use href="#st-compass"/>'], ['Mountains', '<path d="M5 47 22 19l8 13 7-11 18 26z"/>'], ['Wave', '<path d="M6 20c6-8 10-8 16 0s10 8 16 0 10-8 16 0M6 32c6-8 10-8 16 0s10 8 16 0 10-8 16 0M6 44c6-8 10-8 16 0s10 8 16 0 10-8 16 0"/>'], ['Plane', '<path d="M6 29 54 8 40 52 28 35zM28 35 54 8"/>'], ['No emblem', '<path d="M18 18l24 24M42 18 18 42"/>']];
+var LAYS = {
+  pn: ['Photo and note', [[46, 110, 400, 270, -1.5]], [[46, 410, 400, 120, 0]]],
+  pp: ['Two photos', [[50, 108, 260, 196, -3], [180, 330, 262, 198, 2.5]], []],
+  bp: ['Big photo', [[40, 104, 412, 340, 0]], [[40, 470, 412, 72, 0]]],
+  bl: ['Blank', [], []]
+};
+var TRAY = {
+  trip: [['map', 'Map', 1], ['stops', 'Stops', 0], ['stats', 'Trip stats', 0], ['weather', 'Weather', 0], ['stamp', 'Stamp', 1], ['pin', 'Place pin', 0]],
+  memories: [['photo', 'Photo', 1], ['gallery', 'Gallery', 0], ['strip', 'Photo strip', 0], ['note', 'Note', 1], ['quote', 'Quote', 0], ['checklist', 'Checklist', 0], ['ticket', 'Ticket', 0]],
+  decor: [['compass', 'Compass', 1], ['sun', 'Sun', 1], ['tape', 'Tape', 1], ['divider', 'Divider', 0]]
+};
+var TABS = [['layouts', 'grid', 'Layouts'], ['trip', 'map', 'From the trip'], ['memories', 'photo', 'Memories'], ['decor', 'sticker', 'Decor']];
+
+var mode = 'read', index = 0, single = false, scale = 1, sel = null, busy = false, inited = false, tocOpen = 1, lastP = null, tab = 'layouts';
+var undoStack = [], redoStack = [], before = null;
+
+/* ---------- model helpers ---------- */
+function step() { return single ? 1 : 2; }
+/* The book is one sequence: cover, (inside cover), contents, then the pages. On a spread the cover sits alone on the right. */
+function fm() { return single ? 2 : 4; }
+function at(i) { var f = single ? [COVER, TOC] : [null, COVER, ENDP, TOC]; return i < 0 ? undefined : i < f.length ? f[i] : pages[i - f.length]; }
+function pg(pi) { return pi === -1 ? TOC : pages[pi]; }
+function seqOf(pi) { return pi === -1 ? fm() - 1 : pi + fm(); }
+function maxIndex() { var n = fm() + pages.length - 1; return single ? n : n - (n % 2); }
+function can(dir) { var i = index + dir * step(); return i >= 0 && i <= maxIndex(); }
+function bookW() { return single ? W : 2 * W; }
+function findEl(s) { if (!s) return null; var p = pg(s.p); if (!p) return null; for (var i = 0; i < p.els.length; i++) if (p.els[i].id === s.id) return p.els[i]; return null; }
+function snapshot() { return JSON.stringify({ pages: pages, meta: meta, toc: TOC.els, removed: removed }); }
+function begin() { before = snapshot(); }
+function commit() { if (before !== null && before !== snapshot()) { undoStack.push(before); redoStack = []; } before = null; syncBar(); }
+function restore(json) { var o = JSON.parse(json); pages = o.pages; meta = o.meta; TOC.els = o.toc; removed = o.removed; applyMeta(); sel = null; index = Math.min(index, maxIndex()); render(true); }
+/* pages of the open view that can hold things: [{pi, k}] */
+function visible() { var out = []; (single ? [index] : [index, index + 1]).forEach(function (i, k) { var p = at(i); if (p && (p.kind === 'toc' || !p.kind)) out.push({ pi: p.kind ? -1 : i - fm(), k: k }); }); return out; }
+function activeP() { var v = visible().map(function (o) { return o.pi; }); if (!v.length) return null; if (sel && v.indexOf(sel.p) >= 0) return sel.p; if (lastP !== null && v.indexOf(lastP) >= 0) return lastP; return v[v.length - 1]; }
+
+/* ---------- rendering ---------- */
+function inner(e) {
+  if (e.type === 'photo') return '<svg viewBox="0 0 120 90" preserveAspectRatio="xMidYMid slice"><use href="#sc-' + e.scene + '"/></svg>';
+  if (e.type === 'map') return '<svg viewBox="0 0 300 230" preserveAspectRatio="xMidYMid slice"><use href="#plate-map"/></svg>';
+  if (e.type === 'stamp') return '<svg viewBox="0 0 120 120"><use href="#stamp-pt"/></svg>';
+  if (e.type === 'sticker') return e.kind === 'tape' ? '' : '<svg viewBox="0 0 60 60"><use href="#st-' + e.kind + '"/></svg>';
+  var p = document.createElement('p'); p.textContent = e.text; return p.outerHTML;
+}
+function place(n, e) { n.style.width = e.w + 'px'; n.style.height = e.h + 'px'; n.style.transform = 'translate3d(' + e.x + 'px,' + e.y + 'px,0) rotate(' + e.r + 'deg)'; }
+function elNode(e, pi) { var n = document.createElement('div'); n.className = 'el el-' + e.type + (e.kind ? ' k-' + e.kind : ''); n.dataset.id = e.id; n.dataset.p = pi; place(n, e); n.innerHTML = inner(e); return n; }
+function applyMeta() {
+  var r = document.documentElement.style, c = LINENS[meta.linen][1];
+  if (c) { r.setProperty('--linen', c); r.setProperty('--linen-edge', 'color-mix(in oklab,' + c + ' 66%,#000)'); } else { r.removeProperty('--linen'); r.removeProperty('--linen-edge'); }
+  r.setProperty('--foil-flat', FOILS[meta.foil][1]); r.setProperty('--foil', FOILS[meta.foil][2]);
+}
+function emblemSvg(k, cls) { return '<svg class="' + cls + '" viewBox="0 0 60 60" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">' + EMBLEMS[k][1] + '</svg>'; }
+function samplesHtml() {
+  var on = function (a, b) { return a === b ? ' on' : ''; };
+  return '<div class="samples"><b>Linen</b><div>' + LINENS.map(function (l, k) { return '<button type="button" class="sw' + on(k, meta.linen) + '" data-linen="' + k + '" aria-label="Linen: ' + l[0] + '" aria-pressed="' + (k === meta.linen) + '" style="--c:' + (l[1] || '#1B5E4B') + '"><i></i></button>'; }).join('') +
+    '</div><b>Foil</b><div>' + FOILS.map(function (f, k) { return '<button type="button" class="fo' + on(k, meta.foil) + '" data-foil="' + k + '" aria-label="Foil: ' + f[0] + '" aria-pressed="' + (k === meta.foil) + '" style="background:' + f[2] + ',var(--linen)"></button>'; }).join('') +
+    '</div><b>Emblem</b><div>' + EMBLEMS.map(function (e, k) { return '<button type="button" class="die' + on(k, meta.emblem) + '" data-emblem="' + k + '" aria-label="Emblem: ' + e[0] + '" aria-pressed="' + (k === meta.emblem) + '">' + emblemSvg(k, '') + '</button>'; }).join('') + '</div></div>';
+}
+function textOf(key) { return key === 'plate' ? (meta.plate || meta.owner) : meta[key]; }
+function wireEdit(d) {
+  d.querySelectorAll('[data-edit]').forEach(function (n) {
+    n.textContent = textOf(n.dataset.edit);
+    if (mode !== 'edit') return;
+    try { n.contentEditable = 'plaintext-only'; } catch (x) { n.contentEditable = 'true'; }
+    n.spellcheck = false; n.setAttribute('role', 'textbox'); n.setAttribute('aria-label', { title: 'Book title', owner: 'Name line', plate: 'Name on the bookplate', heading: 'Contents heading', epi: 'Dedication' }[n.dataset.edit]);
+  });
+}
+function layThumb(key, cls) { var L = LAYS[key]; return '<span class="lay-pg">' + L[1].map(function (r) { return '<u style="left:' + r[0] / 4.92 + '%;top:' + r[1] / 6.64 + '%;width:' + r[2] / 4.92 + '%;height:' + r[3] / 6.64 + '%"></u>'; }).join('') + L[2].map(function (r) { return '<u class="n" style="left:' + r[0] / 4.92 + '%;top:' + r[1] / 6.64 + '%;width:' + r[2] / 4.92 + '%;height:' + r[3] / 6.64 + '%"></u>'; }).join('') + '</span>'; }
+function tocHtml() {
+  var h = '', chev = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+  CHAPTERS.forEach(function (c, ci) {
+    var first = -1, days = []; pages.forEach(function (p, k) { if (p.ch !== ci) return; if (first < 0) first = k; else days.push(k); });
+    if (first < 0) return;
+    h += '<li class="ch' + (c.up ? ' up' : '') + '"><button type="button" class="fold" data-fold="' + ci + '" aria-expanded="' + (tocOpen === ci) + '" aria-label="Days of this chapter"' + (days.length ? '' : ' style="visibility:hidden"') + '>' + chev + '</button><button type="button" class="go" data-goto="' + first + '"><b data-t="c' + ci + '"></b><small>' + c.d + '</small>' + (c.now ? '<small class="td">today</small>' : '') + '<i></i><span>' + (first + 2) + '</span></button></li>';
+    if (tocOpen === ci) days.forEach(function (k) { h += '<li class="day' + (pages[k].up ? ' up' : '') + '"><button type="button" class="go" data-goto="' + k + '"><b data-t="p' + k + '"></b><small>' + (pages[k].day.indexOf('Day') === 0 ? pages[k].day : '') + '</small><i></i><span>' + (k + 2) + '</span></button></li>'; });
+  });
+  return '<div class="toc"><h3 data-edit="heading"></h3><p class="epi" data-edit="epi"></p><ol>' + h + '</ol></div>';
+}
+function pageEl(i) {
+  var p = at(i), d = document.createElement('div');
+  d.className = 'page ' + (single || i % 2 ? 'is-right' : 'is-left');
+  if (p === null) { d.className += ' is-void'; if (mode === 'edit') d.innerHTML = samplesHtml(); return d; }
+  if (!p) { d.innerHTML = '<div class="endpaper">The end, for now</div>'; return d; }
+  if (p.kind === 'cover') {
+    d.className += ' is-cover';
+    d.innerHTML = '<div class="cv-in">' + (meta.emblem < 4 ? emblemSvg(meta.emblem, 'cv-emblem') : '<span class="cv-emblem"></span>') + '<h3 class="cv-title" data-edit="title"></h3><span class="cv-owner" data-edit="owner"></span><div class="cv-window"><svg viewBox="0 0 120 90" preserveAspectRatio="xMidYMid slice"><use href="#sc-tram"/></svg></div></div>';
+    wireEdit(d); return d;
+  }
+  if (p.kind === 'endp') { d.className += ' is-endp'; d.innerHTML = '<div class="plate-own' + (meta.plate ? ' is-own' : '') + '"><span>This book belongs to</span><b data-edit="plate"></b><small>follows the cover</small></div>'; wireEdit(d); return d; }
+  var pi = p.kind === 'toc' ? -1 : i - fm();
+  d.className += ' is-plain'; d.dataset.i = i; d.dataset.pi = pi;
+  if (pi === -1) {
+    d.innerHTML = tocHtml();
+    d.querySelectorAll('[data-t]').forEach(function (b) { var t = b.dataset.t; b.textContent = t[0] === 'c' ? CHAPTERS[+t.slice(1)].t : pages[+t.slice(1)].title; });
+    wireEdit(d);
+  } else {
+    var h = document.createElement('div'); h.className = 'pg-h';
+    h.innerHTML = '<span></span><h3></h3><em></em>' + (p.up ? '<i class="up">Upcoming</i>' : '');
+    h.children[0].textContent = p.day; h.children[1].textContent = p.title; h.children[2].textContent = p.sub;
+    d.appendChild(h);
+  }
+  p.els.forEach(function (e) { d.appendChild(elNode(e, pi)); });
+  if (p.pick) d.insertAdjacentHTML('beforeend', '<div class="picker"><b>Start with a layout</b><div>' + ['pn', 'pp', 'bl'].map(function (k) { return '<button type="button" data-lay="' + k + '" data-p="' + pi + '">' + layThumb(k) + LAYS[k][0] + '</button>'; }).join('') + '</div></div>');
+  d.insertAdjacentHTML('beforeend', '<span class="folio">' + (pi + 2) + '</span><div class="guides"></div>');
+  return d;
+}
+function viewEl(idx) {
+  var v = document.createElement('div'); v.className = 'view';
+  (single ? [idx] : [idx, idx + 1]).forEach(function (i, k) {
+    var s = document.createElement('div'), q = at(i), last = single || k === 1; s.className = 'slot ' + (last ? 's-r' : 's-l'); s.style.left = (k * W) + 'px';
+    if (q === null || (q && (q.kind === 'cover' || q.kind === 'endp'))) s.className += ' is-bare';
+    s.appendChild(pageEl(i));
+    if (last && q && q.kind !== 'cover' && idx + step() <= maxIndex()) s.insertAdjacentHTML('beforeend', '<span class="curl"><i></i></span>');
+    v.appendChild(s);
+  });
+  return v;
+}
+function render(fade) {
+  var held = g && g.kind === 'drag' ? g.node : null;
+  stat.innerHTML = ''; carry.innerHTML = ''; if (held) carry.appendChild(held);
+  book.classList.toggle('is-closed', !single && index === 0);
+  document.body.classList.toggle('on-cover', index === 0);
+  var v = viewEl(index); stat.appendChild(v);
+  if (fade) v.classList.add('fade');
+  if (sel && findEl(sel)) markSel(); else sel = null;
+  drawChrome(); drawBookmarks(); drawTray(); syncBar();
+}
+function drawChrome() {
+  var html = '', act = activeP();
+  visible().forEach(function (o) {
+    var pi = o.pi, x0 = o.k * W * scale, spine = !single && o.k === 0, p = pg(pi);
+    html += '<div class="ptab' + (pi === act ? ' on' : '') + '" style="left:' + (x0 + 14) + 'px"><b></b>' + (pi < 0 ? '<span>page 1</span>' : '<span>page ' + (pi + 2) + '</span><button type="button" class="mini" data-menu="' + pi + '" aria-haspopup="menu" aria-label="Options for page ' + (pi + 2) + '">' + IC.more + '</button>') + '</div>';
+    html += '<button type="button" class="addpg" data-plus="' + pi + '" aria-haspopup="menu" style="left:' + (single ? W * scale - 26 : spine ? W * scale : x0 + W * scale + 16 * scale + 44) + 'px;top:' + (single ? H * scale + 12 : spine ? H * scale - 5 : H * scale - 34) + 'px" aria-label="Add a page after ' + (pi < 0 ? 'the contents' : 'page ' + (pi + 2)) + '">' + IC.plus + '</button>';
+  });
+  chrome.innerHTML = html;
+  var v = visible(); chrome.querySelectorAll('.ptab b').forEach(function (b, k) { var pi = v[k].pi; b.textContent = pi < 0 ? 'Contents' : (pages[pi].day.indexOf('Day') === 0 ? pages[pi].day : pages[pi].title); });
+}
+function chapterAt() { var v = visible(); for (var k = 0; k < v.length; k++) if (v[k].pi >= 0) return pages[v[k].pi].ch; return v.length ? -1 : null; }
+function drawBookmarks() {
+  var t = $('#tabs'), cur = chapterAt();
+  t.style.left = (bookW() * scale + 16 * scale - 9) + 'px'; t.style.top = (30 * scale) + 'px';
+  t.innerHTML = '<button type="button" class="tab' + (cur === -1 ? ' on' : '') + '" data-tab-ch="-1">Contents</button>' + CHAPTERS.map(function (c, ci) { return '<button type="button" class="tab' + (cur === ci ? ' on' : '') + '" data-tab-ch="' + ci + '"></button>'; }).join('');
+  t.querySelectorAll('[data-tab-ch]').forEach(function (b) { var ci = +b.dataset.tabCh; if (ci >= 0) b.textContent = CHAPTERS[ci].t; });
+  var r = $('#ribbon'); r.style.left = (W * scale + 52) + 'px'; r.style.top = (H * scale + 12 * scale - 14) + 'px';
+}
+function drawTray() {
+  var row = $('#trayRow'), cover = index === 0;
+  $('#trayTabs').innerHTML = TABS.map(function (t) { return '<button type="button" class="tt" role="tab" aria-selected="' + (t[0] === tab) + '" data-tab="' + t[0] + '">' + IC[t[1]] + t[2] + '</button>'; }).join('');
+  if (cover) { row.innerHTML = single ? samplesHtml() : ''; return; }
+  if (tab === 'layouts') row.innerHTML = ['pn', 'pp', 'bp', 'bl'].map(function (k) { return '<button type="button" class="lay" data-lay="' + k + '">' + layThumb(k) + LAYS[k][0] + '</button>'; }).join('');
+  else row.innerHTML = TRAY[tab].map(function (t) {
+    var art = t[0] === 'compass' || t[0] === 'sun' ? '<svg viewBox="0 0 60 60" width="30" height="30"><use href="#st-' + t[0] + '"/></svg>' : t[0] === 'tape' ? '<i class="tp"></i>' : IC[t[0]];
+    return '<button type="button" class="tile" data-thing="' + t[0] + '"' + (t[2] ? '' : ' disabled') + '>' + art + '<span>' + t[1] + '</span></button>';
+  }).join('');
+}
+function syncBar() {
+  var n = pages.length + 1, a = index - fm() + 2, b = a + 1, txt;
+  if (index === 0) txt = 'Front cover';
+  else if (a < 2) txt = single ? 'Contents, page 1 of ' + n : 'Inside cover and contents';
+  else txt = single || b > n ? 'Page ' + a + ' of ' + n : 'Pages ' + a + ' and ' + b + ' of ' + n;
+  $('#pos').textContent = txt;
+  $('#prev').disabled = !can(-1); $('#next').disabled = !can(1);
+  $('#undo').disabled = !undoStack.length; $('#redo').disabled = !redoStack.length;
+}
+function layout() {
+  var wrap = $('#wrap'), cs = getComputedStyle(wrap), was = single;
+  single = innerWidth < 820;
+  if (inited && was !== single) { var pi = index - (was ? 2 : 4); index = pi >= 0 ? pi + fm() : index === 0 ? 0 : single ? 1 : 2; }
+  inited = true;
+  var navs = single ? 0 : 2 * (44 + 14) + 34;
+  var aw = wrap.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - navs - (single ? 8 : 40);
+  var ah = wrap.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  scale = Math.max(0.3, Math.min(aw / bookW(), ah / H, 1.25));
+  stage.style.width = bookW() * scale + 'px'; stage.style.height = H * scale + 'px';
+  book.style.width = bookW() + 'px'; book.style.height = H + 'px';
+  book.style.transform = 'scale(' + scale + ')';
+  book.style.setProperty('--inv', 1 / scale);
+  if (!single) index -= index % 2;
+  index = Math.max(0, Math.min(index, maxIndex()));
+  render();
+}
+
+/* ---------- selection: thread, pins and a tag tied to the thing ---------- */
+function nodeOf(s) { return stat.querySelector('.el[data-id="' + s.id + '"]'); }
+function dropTag() { stat.querySelectorAll('.abar').forEach(function (n) { n.remove(); }); }
+function drawTag() {
+  dropTag();
+  var e = findEl(sel), n = e && nodeOf(sel); if (!n || mode !== 'edit') return;
+  var below = e.y < 82, t = document.createElement('div');
+  t.className = 'abar' + (below ? ' below' : ''); t.setAttribute('role', 'toolbar'); t.setAttribute('aria-label', NAMES[e.type]);
+  t.style.left = Math.max(100, Math.min(W - 100, e.x + e.w / 2)) + 'px'; t.style.top = Math.max(below ? 0 : 60, Math.min(H - 60, below ? e.y + e.h + 60 : e.y - 16)) + 'px';
+  t.innerHTML = '<b>' + NAMES[e.type] + '</b><button type="button" data-act="front" aria-label="Bring to front">' + IC.layers + '</button><button type="button" data-act="dup" aria-label="Duplicate">' + IC.copy + '</button><button type="button" class="del" data-act="del" aria-label="Delete">' + IC.trash + '</button>';
+  n.parentNode.appendChild(t);
+}
+function markSel() {
+  stat.querySelectorAll('.el.is-sel').forEach(function (n) { n.classList.remove('is-sel'); n.querySelectorAll('.handle').forEach(function (h) { h.remove(); }); });
+  dropTag();
+  if (!sel) return;
+  var n = nodeOf(sel); if (!n) return;
+  n.classList.add('is-sel');
+  ['nw', 'ne', 'sw', 'se', 'rot'].forEach(function (h) { var i = document.createElement('i'); i.className = 'handle'; i.dataset.h = h; n.appendChild(i); });
+  drawTag();
+}
+function select(n) { sel = n ? { p: +n.dataset.p, id: n.dataset.id } : null; if (sel) lastP = sel.p; markSel(); drawChrome(); }
+
+/* ---------- snapping ---------- */
+function snapAxis(pos, size, cands) {
+  var best = null;
+  cands.forEach(function (c) { [0, size / 2, size].forEach(function (off) { var d = c.v - (pos + off); if (Math.abs(d) <= SNAP && (!best || Math.abs(d) < Math.abs(best.d))) best = { d: d, c: c }; }); });
+  return best;
+}
+function drawGuides(pageNode, e, sx, sy) {
+  var g = pageNode.querySelector('.guides'), html = ''; if (!g) return;
+  if (sx) { var o = sx.c.o, t = o ? Math.min(e.y, o.y) - 10 : 0, b = o ? Math.max(e.y + e.h, o.y + o.h) + 10 : H; html += '<i class="v" style="left:' + sx.c.v + 'px;top:' + t + 'px;height:' + (b - t) + 'px"></i>'; }
+  if (sy) { var p = sy.c.o, l = p ? Math.min(e.x, p.x) - 10 : 0, r = p ? Math.max(e.x + e.w, p.x + p.w) + 10 : W; html += '<i class="h" style="top:' + sy.c.v + 'px;left:' + l + 'px;width:' + (r - l) + 'px"></i>'; }
+  g.innerHTML = html;
+}
+function clearGuides() { stat.querySelectorAll('.guides').forEach(function (g) { g.innerHTML = ''; }); }
+
+/* ---------- paper curl, in both modes ---------- */
+var turn = null, afterTurn = null;
+function poly(pts) { return 'polygon(' + pts.map(function (p) { return p[0].toFixed(1) + 'px ' + p[1].toFixed(1) + 'px'; }).join(',') + ')'; }
+function constrain(P, C) {
+  var x = P.x, y = P.y, dx = x, dy = y - C.y, d = Math.hypot(dx, dy);
+  if (d > W) { x = dx / d * W; y = C.y + dy / d * W; }
+  var fy = H - C.y, D = Math.hypot(W, H); dx = x; dy = y - fy; d = Math.hypot(dx, dy);
+  if (d > D) { x = dx / d * D; y = fy + dy / d * D; }
+  return { x: x, y: y };
+}
+function turnDone(complete, dir) {
+  busy = false; chrome.style.opacity = '';
+  if (complete) index += dir * step();
+  render();
+  if (afterTurn) { var f = afterTurn; afterTurn = null; f(); }
+}
+function startTurn(dir, cy) {
+  var cfg;
+  if (!single && dir > 0) cfg = { mir: false, ox: W, front: index + 1, back: index + 2, under: index + 3, hide: 1, fwd: true };
+  else if (!single) cfg = { mir: true, ox: W, front: index, back: index - 1, under: index - 2, hide: 0, fwd: true };
+  else if (dir > 0) cfg = { mir: false, ox: 0, front: index, back: null, under: index + 1, hide: 0, fwd: true };
+  else cfg = { mir: false, ox: 0, front: index - 1, back: null, under: null, hide: null, fwd: false };
+  var L = document.createElement('div'); L.id = 'turn'; if (cfg.mir) L.className = 'mir'; L.style.left = cfg.ox + 'px';
+  var under = document.createElement('div'), clip = document.createElement('div'), cast = document.createElement('div'), front = document.createElement('div'), bw = document.createElement('div'), back = document.createElement('div'), shade = document.createElement('div');
+  clip.className = 't-clip'; cast.className = 't-cast'; bw.className = 't-backwrap'; back.className = 't-back'; shade.className = 't-shade';
+  if (cfg.under !== null) under.appendChild(pageEl(cfg.under));
+  front.appendChild(pageEl(cfg.front));
+  if (cfg.back !== null) back.appendChild(pageEl(cfg.back)); else back.classList.add('is-blank');
+  back.appendChild(shade); bw.appendChild(back); clip.appendChild(cast);
+  L.appendChild(under); L.appendChild(clip); L.appendChild(front); L.appendChild(bw);
+  book.insertBefore(L, carry);
+  chrome.style.opacity = 0; closeMenu();
+  var slots = stat.querySelectorAll('.slot');
+  if (cfg.hide !== null && slots[cfg.hide]) slots[cfg.hide].classList.add('is-lifted');
+  var C = { x: W, y: cy }, far = { x: -W, y: cy };
+  turn = { dir: dir, cfg: cfg, C: C, L: L, front: front, back: back, bw: bw, shade: shade, cast: cast, P: cfg.fwd ? { x: W, y: cy } : { x: far.x, y: far.y }, target: null, end: cfg.fwd ? far : C, home: cfg.fwd ? C : far, raf: 0 };
+  applyTurn(turn.P);
+}
+function applyTurn(P) {
+  var t = turn, C = t.C; P = constrain(P, C); t.P = P;
+  var dx = C.x - P.x, dy = C.y - P.y, d = Math.hypot(dx, dy);
+  if (d < 0.5) { t.front.style.clipPath = 'none'; t.front.style.visibility = ''; t.bw.style.display = 'none'; t.cast.style.display = 'none'; return; }
+  var nx = dx / d, ny = dy / d, mx = (C.x + P.x) / 2, my = (C.y + P.y) / 2;
+  var rect = [[0, 0], [W, 0], [W, H], [0, H]];
+  function side(p) { return (p[0] - mx) * nx + (p[1] - my) * ny; }
+  function clipTo(neg) {
+    var out = [];
+    for (var i = 0; i < 4; i++) {
+      var a = rect[i], b = rect[(i + 1) % 4], sa = side(a), sb = side(b), ia = neg ? sa <= 0 : sa >= 0, ib = neg ? sb <= 0 : sb >= 0;
+      if (ia) out.push(a);
+      if (ia !== ib) { var k = sa / (sa - sb); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); }
+    }
+    return out;
+  }
+  var fr = clipTo(true), lift = clipTo(false);
+  if (fr.length < 3) t.front.style.visibility = 'hidden'; else { t.front.style.visibility = ''; t.front.style.clipPath = poly(fr); }
+  if (lift.length < 3) { t.bw.style.display = 'none'; t.cast.style.display = 'none'; return; }
+  t.bw.style.display = ''; t.cast.style.display = '';
+  var mn = mx * nx + my * ny, r00 = 1 - 2 * nx * nx, r01 = -2 * nx * ny, r11 = 1 - 2 * ny * ny;
+  t.back.style.transform = 'matrix(' + (-r00) + ',' + (-r01) + ',' + r01 + ',' + r11 + ',' + (r00 * W + 2 * mn * nx) + ',' + (r01 * W + 2 * mn * ny) + ')';
+  t.back.style.clipPath = poly(lift.map(function (p) { return [W - p[0], p[1]]; }));
+  var ang = Math.atan2(ny, nx), angB = Math.atan2(ny, -nx), half = Math.max(d / 2, 2);
+  t.shade.style.width = half + 'px';
+  t.shade.style.transform = 'translate(' + (W - mx) + 'px,' + my + 'px) rotate(' + angB + 'rad)';
+  t.cast.style.width = Math.min(70, half) + 'px';
+  t.cast.style.transform = 'translate(' + mx + 'px,' + my + 'px) rotate(' + ang + 'rad)';
+}
+function followTurn() {
+  var t = turn; if (!t || !t.target) return;
+  t.P = { x: t.P.x + (t.target.x - t.P.x) * 0.34, y: t.P.y + (t.target.y - t.P.y) * 0.34 };
+  applyTurn(t.P);
+  t.raf = requestAnimationFrame(followTurn);
+}
+function settleTurn(complete, auto) {
+  var t = turn; cancelAnimationFrame(t.raf); t.target = null; busy = true;
+  var from = t.P, to = complete ? t.end : t.home, dist = Math.hypot(to.x - from.x, to.y - from.y);
+  var ms = auto ? 620 : Math.max(160, Math.min(420, dist * 0.5)), t0 = performance.now(), lift = auto ? (t.C.y > H / 2 ? -1 : 1) * 80 : 0;
+  (function frame(now) {
+    var k = Math.min(1, (now - t0) / ms), e = auto ? (k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2) : 1 - Math.pow(1 - k, 3);
+    applyTurn({ x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e + Math.sin(Math.PI * e) * lift });
+    if (k < 1) { t.raf = requestAnimationFrame(frame); return; }
+    t.L.remove(); turn = null; turnDone(complete, t.dir);
+  })(t0);
+}
+
+/* ---------- the cover: a stiff board swinging on its hinge ---------- */
+var board = null;
+function isCoverTurn(dir) { return (index === 0 && dir > 0) || (index === step() && dir < 0); }
+function startBoard(dir) {
+  var L = document.createElement('div'); L.id = 'turn'; L.className = 'brd'; L.style.left = (single ? 0 : W) + 'px';
+  var under = document.createElement('div'), sh = document.createElement('div'), bd = document.createElement('div'), f = document.createElement('div'), bk = document.createElement('div'), ed = document.createElement('i');
+  sh.className = 'bd-sh'; bd.className = 'bd'; f.className = 'bd-f'; bk.className = 'bd-b'; ed.className = 'bd-e';
+  under.appendChild(pageEl(single ? 1 : 3));
+  f.appendChild(pageEl(single ? 0 : 1)); if (!single) bk.appendChild(pageEl(2));
+  bd.appendChild(bk); bd.appendChild(f); bd.appendChild(ed);
+  L.appendChild(under); L.appendChild(sh); L.appendChild(bd); book.insertBefore(L, carry);
+  if (!single) book.classList.add('is-closed');
+  chrome.style.opacity = 0; closeMenu();
+  stat.querySelectorAll('.slot').forEach(function (s) { s.classList.add('is-lifted'); if (!single) s.classList.add('is-bare'); });
+  var open = single ? -102 : -180;
+  board = { dir: dir, L: L, bd: bd, sh: sh, open: open, th: dir > 0 ? 0 : open, raf: 0 };
+  setBoard(board.th);
+}
+function setBoard(th) {
+  var b = board, r = th * Math.PI / 180, s = Math.sin(-r), c = Math.cos(r); b.th = th;
+  b.bd.style.transform = 'rotateY(' + th.toFixed(2) + 'deg)'; b.bd.style.setProperty('--sh', (0.34 * s).toFixed(3));
+  b.sh.style.transform = 'scaleX(' + (c * 1.03).toFixed(4) + ')'; b.sh.style.opacity = (0.85 * s).toFixed(3);
+}
+function boardFromPointer(ev) {
+  var lx = (ev.clientX - g.rect.left) / scale - (single ? 0 : W), c, lim = Math.cos(board.open * Math.PI / 180);
+  if (board.dir > 0) c = lx >= 0 ? lx / Math.max(80, g.lx0) : lx / W;
+  else if (!single) c = lx <= 0 ? -(lx / Math.min(-80, g.lx0)) : lx / W;
+  else c = lim + (ev.clientX - g.x0) / scale / W * 1.25;
+  setBoard(-Math.acos(Math.max(lim, Math.min(1, c))) * 180 / Math.PI);
+}
+function settleBoard(complete, auto) {
+  var b = board, to = (b.dir > 0) === complete ? b.open : 0, from = b.th, ms = auto ? 780 : Math.max(180, Math.abs(to - from) * 3.2), t0 = performance.now(); busy = true;
+  (function frame(now) {
+    var k = Math.min(1, (now - t0) / ms), e = auto ? (k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2) : 1 - Math.pow(1 - k, 3);
+    setBoard(from + (to - from) * e);
+    if (k < 1) { b.raf = requestAnimationFrame(frame); return; }
+    b.L.remove(); board = null; turnDone(complete, b.dir);
+  })(t0);
+}
+function go(dir) {
+  if (busy || turn || board || !can(dir)) return;
+  if (mode === 'edit' && sel && !(g && g.kind === 'drag')) select(null);
+  if (reduce.matches) { index += dir * step(); render(true); return; }
+  if (isCoverTurn(dir)) { startBoard(dir); settleBoard(true, true); return; }
+  startTurn(dir, H); settleTurn(true, true);
+}
+function showPage(i) {
+  var t = seqOf(i); if (!single) t -= t % 2; t = Math.max(0, Math.min(t, maxIndex()));
+  if (!reduce.matches && Math.abs(t - index) === step()) { render(); go(t > index ? 1 : -1); } else { index = t; render(true); }
+}
+
+/* ---------- pointer gestures ---------- */
+var g = null;
+function toSheet(ev) {
+  var r = g.rect, lx = (ev.clientX - r.left) / scale, ly = (ev.clientY - r.top) / scale;
+  return { x: single ? lx : (turn.cfg.mir ? W - lx : lx - W), y: ly };
+}
+function dropPage(k) { var v = visible(); for (var i = 0; i < v.length; i++) if (v[i].k === k) return { pi: v[i].pi, k: k, node: stat.querySelectorAll('.slot')[k].querySelector('.page') }; return null; }
+function edgeWatch(ev) {
+  var r = g.rect, dir = ev.clientX > r.right - 26 ? 1 : ev.clientX < r.left + 26 ? -1 : 0;
+  if (dir === g.edge) return;
+  clearTimeout(g.edgeT); g.edge = dir;
+  if (dir) g.edgeT = setTimeout(function () { if (g && g.kind === 'drag' && !busy && !turn && can(dir) && !isCoverTurn(dir)) { clearGuides(); go(dir); } }, 620);
+}
+function carryMove(ev) {
+  var e = g.el, dx = ev.clientX - g.x0, dy = ev.clientY - g.y0;
+  var sx = Math.max(24 - e.w, Math.min(bookW() - 24, g.sx0 + dx / scale)), sy = Math.max(24 - e.h, Math.min(H - 24, g.sy0 + dy / scale));
+  if (!turn && !busy) {
+    var k = single ? 0 : (sx + e.w / 2 >= W ? 1 : 0), tp = dropPage(k) || dropPage(1 - k);
+    clearGuides();
+    if (tp) {
+      var px = sx - tp.k * W, others = pg(tp.pi).els;
+      var cx = [{ v: MARGIN }, { v: W / 2 }, { v: W - MARGIN }], cy = [{ v: MARGIN }, { v: H / 2 }, { v: H - MARGIN }];
+      others.forEach(function (o) { cx.push({ v: o.x, o: o }, { v: o.x + o.w / 2, o: o }, { v: o.x + o.w, o: o }); cy.push({ v: o.y, o: o }, { v: o.y + o.h / 2, o: o }, { v: o.y + o.h, o: o }); });
+      var ax = snapAxis(px, e.w, cx), ay = snapAxis(sy, e.h, cy);
+      if (ax) { px += ax.d; sx = px + tp.k * W; } if (ay) sy += ay.d;
+      drawGuides(tp.node, { x: px, y: sy, w: e.w, h: e.h }, ax, ay);
+    }
+  }
+  g.sx = sx; g.sy = sy;
+  place(g.node, { x: sx, y: sy, w: e.w, h: e.h, r: e.r });
+  edgeWatch(ev);
+}
+function finishDrop(gg) {
+  var e = gg.el, k = single ? 0 : (gg.sx + e.w / 2 >= W ? 1 : 0), tp = dropPage(k) || dropPage(1 - k);
+  carry.innerHTML = ''; clearGuides();
+  if (!tp) { restore(before); before = null; return; }
+  e.x = Math.max(24 - e.w, Math.min(W - 24, gg.sx - tp.k * W)); e.y = gg.sy;
+  var p = pg(tp.pi); p.pick = false; p.els.push(e);
+  sel = { p: tp.pi, id: e.id }; lastP = tp.pi; commit(); render();
+}
+stage.addEventListener('pointerdown', function (ev) {
+  if (busy || g || ev.button > 0) return;
+  var t = ev.target;
+  if (!t.closest('.menu')) closeMenu();
+  if (t.closest('button') || t.closest('[contenteditable]')) return;
+  g = { id: ev.pointerId, x0: ev.clientX, y0: ev.clientY, lastX: ev.clientX, lastT: ev.timeStamp, vx: 0, touch: ev.pointerType === 'touch', target: t, rect: book.getBoundingClientRect(), kind: null, edge: 0 };
+  g.lx0 = (ev.clientX - g.rect.left) / scale - (single ? 0 : W);
+  if (mode === 'edit') {
+    var pn = t.closest('#static .page[data-pi]'); if (pn && lastP !== +pn.dataset.pi) { lastP = +pn.dataset.pi; if (!sel) drawChrome(); }
+    var h = t.closest('.handle'), n = t.closest('#static .el');
+    if (h && sel) { g.kind = h.dataset.h === 'rot' ? 'rotate' : 'resize'; g.h = h.dataset.h; g.e0 = JSON.parse(JSON.stringify(findEl(sel))); g.node = nodeOf(sel); dropTag(); begin(); }
+    else if (n && (!g.touch || (sel && sel.id === n.dataset.id))) { select(n); g.kind = 'drag?'; g.node = nodeOf(sel); }
+    else if (n) { g.kind = 'tap?'; g.n = n; }
+    else g.kind = 'turn?';
+  } else g.kind = 'turn?';
+  stage.setPointerCapture(ev.pointerId);
+});
+stage.addEventListener('pointermove', function (ev) {
+  if (!g || ev.pointerId !== g.id) return;
+  var dx = ev.clientX - g.x0, dy = ev.clientY - g.y0, dt = ev.timeStamp - g.lastT;
+  if (dt > 0) { g.vx = (ev.clientX - g.lastX) / dt; g.lastX = ev.clientX; g.lastT = ev.timeStamp; }
+  var horiz = Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 0.8;
+  if (g.kind === 'tap?' && horiz) g.kind = 'turn?';
+  if (g.kind === 'drag?' && Math.hypot(dx, dy) > 3) {
+    /* pick the thing up: it leaves its page and is carried above the whole book until it is put down */
+    var e = findEl(sel), src = sel.p, k = single ? 0 : seqOf(src) - index; begin();
+    pg(src).els = pg(src).els.filter(function (o) { return o.id !== e.id; });
+    g.kind = 'drag'; g.el = e; g.sx0 = e.x + k * W; g.sy0 = e.y; g.sx = g.sx0; g.sy = g.sy0;
+    dropTag(); carry.appendChild(g.node); g.node.classList.add('dragging');
+  }
+  if (g.kind === 'drag') carryMove(ev);
+  else if (g.kind === 'resize') {
+    var r = findEl(sel), a = g.e0.r * Math.PI / 180, cs = Math.cos(a), sn = Math.sin(a);
+    var lx = (dx * cs + dy * sn) / scale, ly = (-dx * sn + dy * cs) / scale, kx = g.h[1] === 'e' ? 1 : -1, ky = g.h[0] === 's' ? 1 : -1;
+    var w = Math.max(40, g.e0.w + kx * lx), hh = r.type === 'note' ? Math.max(40, g.e0.h + ky * ly) : w * g.e0.h / g.e0.w;
+    var ox = kx * (w - g.e0.w) / 2, oy = ky * (hh - g.e0.h) / 2;
+    var ccx = g.e0.x + g.e0.w / 2 + ox * cs - oy * sn, ccy = g.e0.y + g.e0.h / 2 + ox * sn + oy * cs;
+    r.w = w; r.h = hh; r.x = ccx - w / 2; r.y = ccy - hh / 2; place(g.node, r);
+  } else if (g.kind === 'rotate') {
+    var q = findEl(sel), b = g.node.closest('.page').getBoundingClientRect();
+    var px = b.left + (q.x + q.w / 2) * scale, py = b.top + (q.y + q.h / 2) * scale;
+    var deg = Math.atan2(ev.clientY - py, ev.clientX - px) * 180 / Math.PI - 90, near = Math.round(deg / 45) * 45;
+    q.r = Math.abs(deg - near) < 4 ? near : Math.round(deg); place(g.node, q);
+  } else if (g.kind === 'turn?' && horiz) {
+    var dir = dx < 0 ? 1 : -1;
+    if (!can(dir)) { g.kind = 'none'; return; }
+    if (reduce.matches) { g.kind = 'none'; index += dir * step(); render(true); return; }
+    if (sel) select(null);
+    if (isCoverTurn(dir)) { g.kind = 'board'; startBoard(dir); boardFromPointer(ev); }
+    else { g.kind = 'turn'; startTurn(dir, (g.y0 - g.rect.top) / scale < H * 0.38 ? 0 : H); turn.target = toSheet(ev); followTurn(); }
+  }
+  else if (g.kind === 'turn') turn.target = toSheet(ev);
+  else if (g.kind === 'board') boardFromPointer(ev);
+});
+function endGesture(ev) {
+  if (!g || ev.pointerId !== g.id) return;
+  var k = g.kind, gg = g, cancelled = ev.type === 'pointercancel'; g = null; clearTimeout(gg.edgeT);
+  if (k === 'drag') {
+    if (cancelled) { carry.innerHTML = ''; clearGuides(); restore(before); before = null; }
+    else if (turn || busy) afterTurn = function () { finishDrop(gg); };
+    else finishDrop(gg);
+  }
+  else if (k === 'resize' || k === 'rotate') { commit(); markSel(); }
+  else if (k === 'drag?') drawTag();
+  else if (k === 'tap?') select(gg.n);
+  else if (k === 'turn') {
+    var t = turn, fwd = t.cfg.fwd, flick = Math.abs(gg.vx) > 0.45, towardEnd = t.cfg.mir || !fwd ? gg.vx > 0 : gg.vx < 0;
+    var past = fwd ? t.P.x < W * 0.35 : t.P.x > -W * 0.35;
+    settleTurn(!cancelled && (flick ? towardEnd : past), false);
+  } else if (k === 'board') {
+    var fl = Math.abs(gg.vx) > 0.45, mid = single ? -50 : -90, done = board.dir > 0 ? (fl ? gg.vx < 0 : board.th < mid + 15) : (fl ? gg.vx > 0 : board.th > mid - 15);
+    settleBoard(!cancelled && done, false);
+  } else if (k === 'turn?' && ev.type === 'pointerup') {
+    if (gg.target.closest('.curl')) { go(1); return; }
+    if (mode === 'edit') { if (sel) select(null); return; }
+    var ph = gg.target.closest('.el-photo');
+    if (ph) { var e = findEl({ p: +ph.dataset.p, id: ph.dataset.id }); $('#lightUse').setAttribute('href', '#sc-' + e.scene); setTimeout(function () { $('#light').hidden = false; }, 60); return; }
+    if (gg.target.closest('.is-cover')) { go(1); return; }
+    var fx = (ev.clientX - gg.rect.left) / gg.rect.width;
+    if (fx > 0.8) go(1); else if (fx < 0.2) go(-1);
+  }
+}
+stage.addEventListener('pointerup', endGesture);
+stage.addEventListener('pointercancel', endGesture);
+
+/* ---------- pages: add, delete, restore, layouts ---------- */
+function pick() { return SCENES[Math.floor(Math.random() * SCENES.length)]; }
+function closeMenu() { var m = chrome.querySelector('.menu'); if (m) m.remove(); }
+function openMenu(anchor, html, above) {
+  closeMenu();
+  var m = document.createElement('div'); m.className = 'menu'; m.setAttribute('role', 'menu'); m.innerHTML = html; chrome.appendChild(m);
+  var a = anchor.getBoundingClientRect(), s = stage.getBoundingClientRect(), mw = m.offsetWidth, mh = m.offsetHeight;
+  var x = Math.max(8 - s.left, Math.min(innerWidth - mw - 8 - s.left, a.left - s.left + a.width / 2 - mw / 2));
+  var y = above ? a.top - s.top - mh - 8 : a.bottom - s.top + 8;
+  if (y + s.top + mh > innerHeight - 8) y = a.top - s.top - mh - 8;
+  m.style.left = x + 'px'; m.style.top = y + 'px';
+  var f = m.querySelector('button'); if (f) f.focus();
+}
+function addPage(after, withPicker) {
+  var at0 = after + 1, ref = pages[after] || pages[at0] || { ch: 1 }; begin();
+  pages.splice(at0, 0, { ch: ref.ch, day: 'Own page', title: 'Untitled', sub: 'Added by you', pick: withPicker, els: [] });
+  commit(); sel = null; lastP = at0; showPage(at0);
+}
+function dayNo(p) { var m = /^Day (\d+)/.exec(p.day); return m ? +m[1] : 0; }
+function restoreDay(k) {
+  var p = removed[k], pos = pages.length; begin(); removed.splice(k, 1);
+  for (var i = 0; i < pages.length; i++) { if (pages[i].ch > p.ch || (pages[i].ch === p.ch && dayNo(pages[i]) > dayNo(p))) { pos = i; break; } }
+  pages.splice(pos, 0, p); commit(); sel = null; lastP = pos; showPage(pos);
+}
+function applyLayout(pi, key) {
+  if (pi === null || pi < 0) return;
+  var p = pages[pi], L = LAYS[key]; begin(); p.pick = false;
+  [['photo', L[1]], ['note', L[2]]].forEach(function (t) {
+    var have = p.els.filter(function (e) { return e.type === t[0]; });
+    t[1].forEach(function (r, k) { var e = have[k]; if (!e) { e = mk(t[0], 0, 0, 0, 0, 0, t[0] === 'photo' ? { scene: pick() } : { text: 'Write here.' }); p.els.push(e); } e.x = r[0]; e.y = r[1]; e.w = r[2]; e.h = r[3]; e.r = r[4]; });
+  });
+  commit(); sel = null; lastP = pi; render();
+}
+function addThing(kind) {
+  var pi = activeP(); if (pi === null) return;
+  var p = pg(pi), n = p.els.length % 4, ox = 150 + n * 16, oy = 230 + n * 16, e;
+  if (kind === 'photo') e = mk('photo', ox - 40, oy - 40, 220, 165, -2, { scene: pick() });
+  else if (kind === 'note') e = mk('note', ox - 70, oy + 30, 280, 96, 0, { text: 'Write here.' });
+  else if (kind === 'map') e = mk('map', ox - 70, oy - 60, 260, 200, -1.2);
+  else if (kind === 'stamp') e = mk('stamp', ox + 40, oy - 40, 120, 120, 9);
+  else if (kind === 'tape') e = mk('sticker', ox, oy, 120, 24, -4, { kind: 'tape' });
+  else e = mk('sticker', ox + 50, oy, 76, 76, 8, { kind: kind });
+  begin(); p.pick = false; p.els.push(e); commit(); sel = { p: pi, id: e.id }; lastP = pi; render();
+}
+chrome.addEventListener('click', function (ev) {
+  var t = ev.target, b;
+  if (busy || turn || board) return;
+  if ((b = t.closest('[data-plus]'))) {
+    var pi = +b.dataset.plus, h = '<h5>Add a page after ' + (pi < 0 ? 'the contents' : 'page ' + (pi + 2)) + '</h5><button type="button" class="mi" role="menuitem" data-new="' + pi + '" data-pick="1">' + IC.grid + 'Pick a layout</button><button type="button" class="mi" role="menuitem" data-new="' + pi + '">' + IC.note + 'Blank page</button>';
+    if (removed.length) h += '<hr><h5>Restore a day page</h5>' + removed.map(function (p, k) { return '<button type="button" class="mi" role="menuitem" data-restore="' + k + '">' + IC.undo + '<span></span></button>'; }).join('');
+    openMenu(b, h, true);
+    chrome.querySelectorAll('[data-restore] span').forEach(function (s, k) { s.textContent = removed[k].day + ', ' + removed[k].title; });
+  }
+  else if ((b = t.closest('[data-menu]'))) openMenu(b, '<button type="button" class="mi" role="menuitem" data-dup="' + b.dataset.menu + '">' + IC.copy + 'Duplicate page</button><hr><button type="button" class="mi del" role="menuitem" data-del="' + b.dataset.menu + '">' + IC.trash + 'Delete page…</button>');
+  else if ((b = t.closest('[data-new]'))) { closeMenu(); addPage(+b.dataset.new, !!b.dataset.pick); }
+  else if ((b = t.closest('[data-restore]'))) { closeMenu(); restoreDay(+b.dataset.restore); }
+  else if ((b = t.closest('[data-dup]'))) { closeMenu(); var i = +b.dataset.dup, c = JSON.parse(JSON.stringify(pages[i])); c.els.forEach(function (e) { e.id = 'e' + (uid++); }); c.day = 'Own page'; begin(); pages.splice(i + 1, 0, c); commit(); sel = null; lastP = i + 1; showPage(i + 1); }
+  else if ((b = t.closest('[data-del]'))) { closeMenu(); askDelete(+b.dataset.del); }
+});
+stat.addEventListener('click', function (ev) {
+  var t = ev.target, b;
+  if (busy || turn || board) return;
+  if ((b = t.closest('[data-fold]'))) { tocOpen = tocOpen === +b.dataset.fold ? -1 : +b.dataset.fold; render(); return; }
+  if ((b = t.closest('[data-goto]'))) { showPage(+b.dataset.goto); return; }
+  if ((b = t.closest('[data-act]'))) {
+    var e = findEl(sel); if (!e) return; var p = pg(sel.p), a = b.dataset.act;
+    if (a === 'del') { removeSel(); return; }
+    begin();
+    if (a === 'dup') { var c = JSON.parse(JSON.stringify(e)); c.id = 'e' + (uid++); c.x += 18; c.y += 18; p.els.push(c); sel = { p: sel.p, id: c.id }; }
+    else p.els = p.els.filter(function (o) { return o !== e; }).concat([e]);
+    commit(); render(); return;
+  }
+  if ((b = t.closest('[data-lay]')) && mode === 'edit') applyLayout(+b.dataset.p, b.dataset.lay);
+});
+$('#tray').addEventListener('click', function (ev) {
+  var t = ev.target, b;
+  if (busy || turn || board) return;
+  if ((b = t.closest('[data-tab]'))) { tab = b.dataset.tab; drawTray(); $('#trayTabs [aria-selected="true"]').focus(); }
+  else if ((b = t.closest('[data-lay]'))) applyLayout(activeP(), b.dataset.lay);
+  else if ((b = t.closest('[data-thing]'))) addThing(b.dataset.thing);
+});
+$('#tabs').addEventListener('click', function (ev) {
+  var b = ev.target.closest('[data-tab-ch]'); if (!b || busy || turn || board) return;
+  var ci = +b.dataset.tabCh, first = -1; pages.forEach(function (p, k) { if (first < 0 && p.ch === ci) first = k; });
+  showPage(ci < 0 || first < 0 ? -1 : first);
+});
+$('#ribbon').addEventListener('click', function () { if (busy || turn || board) return; for (var k = 0; k < pages.length; k++) if (pages[k].today) { showPage(k); return; } });
+var pendingDel = -1, lastFocus = null;
+function askDelete(i) {
+  var p = pages[i], n = p.els.length, isDay = dayNo(p) > 0; pendingDel = i; lastFocus = document.activeElement;
+  $('#cT').textContent = 'Delete page ' + (i + 2) + ', ' + p.title + '?';
+  $('#cB').textContent = 'The page and how it is arranged are removed from the book.';
+  $('#cL').innerHTML = '<li>' + IC.note + '<span>' + (n ? n + (n === 1 ? ' thing' : ' things') + ' placed on it go with the page' : 'Nothing is placed on it') + '</span></li><li class="keep">' + IC.check + '<span>Photos and stops stay in your trip</span></li>' + (isDay ? '<li class="keep">' + IC.undo + '<span>You can restore the day page later from the plus button</span></li>' : '');
+  $('#confirm').hidden = false; $('#cNo').focus();
+}
+function closeConfirm() { $('#confirm').hidden = true; pendingDel = -1; if (lastFocus && lastFocus.isConnected) lastFocus.focus(); }
+$('#cNo').addEventListener('click', closeConfirm);
+$('#confirm').addEventListener('click', function (ev) { if (ev.target === this) closeConfirm(); });
+$('#cYes').addEventListener('click', function () {
+  var i = pendingDel; closeConfirm(); begin();
+  var p = pages.splice(i, 1)[0]; if (dayNo(p) > 0) removed.push(p);
+  commit(); sel = null; index = Math.min(index, maxIndex()); render(true); toast('Page deleted');
+});
+var toastT = 0;
+function toast(msg) { $('#toastT').textContent = msg; $('#toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(function () { $('#toast').hidden = true; }, 6000); }
+$('#toastU').addEventListener('click', function () { $('#toast').hidden = true; undo(); });
+$('#light').addEventListener('click', function () { this.hidden = true; });
+
+/* ---------- typing on the cover, the bookplate and the contents page; cover samples ---------- */
+stat.addEventListener('focusin', function (ev) { if (ev.target.dataset && ev.target.dataset.edit) begin(); });
+stat.addEventListener('focusout', function (ev) {
+  var n = ev.target, key = n.dataset && n.dataset.edit; if (!key) return;
+  var v = n.textContent.replace(/\s+/g, ' ').trim();
+  if (key === 'plate') { meta.plate = v === meta.owner ? '' : v; n.textContent = textOf('plate'); n.parentNode.classList.toggle('is-own', !!meta.plate); }
+  else { v = v || meta[key]; n.textContent = v; meta[key] = v; }
+  commit();
+});
+document.addEventListener('click', function (ev) {
+  var b = ev.target.closest('[data-linen],[data-foil],[data-emblem]'); if (!b || busy || turn || board) return;
+  begin();
+  if (b.dataset.linen) meta.linen = +b.dataset.linen; if (b.dataset.foil) meta.foil = +b.dataset.foil; if (b.dataset.emblem) meta.emblem = +b.dataset.emblem;
+  commit(); applyMeta(); render();
+});
+
+/* ---------- undo, mode, keys ---------- */
+function undo() { if (!undoStack.length || busy || g) return; redoStack.push(snapshot()); restore(undoStack.pop()); }
+function redo() { if (!redoStack.length || busy || g) return; undoStack.push(snapshot()); restore(redoStack.pop()); }
+$('#undo').addEventListener('click', undo); $('#redo').addEventListener('click', redo);
+function removeSel() { var p = pg(sel.p); begin(); p.els = p.els.filter(function (e) { return e.id !== sel.id; }); commit(); sel = null; render(); }
+function setMode(m) {
+  if (busy || turn || board || g) return;
+  mode = m; sel = null; document.body.classList.toggle('is-edit', m === 'edit'); document.body.classList.toggle('is-read', m !== 'edit');
+  $('#mRead').setAttribute('aria-pressed', String(m === 'read')); $('#mEdit').setAttribute('aria-pressed', String(m === 'edit'));
+  layout();
+}
+$('#mRead').addEventListener('click', function () { setMode('read'); });
+$('#mEdit').addEventListener('click', function () { setMode('edit'); });
+$('#prev').addEventListener('click', function () { go(-1); });
+$('#next').addEventListener('click', function () { go(1); });
+addEventListener('keydown', function (ev) {
+  if (!$('#confirm').hidden) { if (ev.key === 'Escape') closeConfirm(); return; }
+  if (!$('#light').hidden) { if (ev.key === 'Escape') $('#light').hidden = true; return; }
+  if (ev.target.dataset && ev.target.dataset.edit) { if (ev.key === 'Enter' || ev.key === 'Escape') { ev.preventDefault(); ev.target.blur(); } return; }
+  if (ev.key === 'Escape' && chrome.querySelector('.menu')) { closeMenu(); return; }
+  var e = mode === 'edit' ? findEl(sel) : null, z = (ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z';
+  if (z) { ev.preventDefault(); if (ev.shiftKey) redo(); else undo(); return; }
+  if (ev.key === 'PageDown') { go(1); return; } if (ev.key === 'PageUp') { go(-1); return; }
+  var arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }, a = arrows[ev.key];
+  if (a && ev.target.closest && ev.target.closest('#tray,.menu')) return;
+  if (a && e) { ev.preventDefault(); begin(); var n = ev.shiftKey ? 10 : 1; e.x += a[0] * n; e.y += a[1] * n; commit(); place(nodeOf(sel), e); drawTag(); return; }
+  if (a && a[0]) { go(a[0]); return; }
+  if (e && (ev.key === 'Delete' || ev.key === 'Backspace')) { ev.preventDefault(); removeSel(); return; }
+  if (ev.key === 'Escape' && sel) select(null);
+});
+$('#undo').innerHTML = IC.undo; $('#redo').innerHTML = IC.redo; $('#prev').innerHTML = IC.left; $('#next').innerHTML = IC.right; $('#cI').innerHTML = IC.warn;
+addEventListener('resize', layout);
+applyMeta();
+layout();
+})();
+</script>
+</body>
+</html>

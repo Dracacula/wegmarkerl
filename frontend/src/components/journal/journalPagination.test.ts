@@ -179,7 +179,7 @@ describe('buildJournalPages', () => {
     expect(pages.map((p) => p.pageNumber)).toEqual([1, 2, 3, 4]);
   });
 
-  it('buildFallbackChapterDocument includes map, stamp, stops, optional gallery, and note', () => {
+  it('buildFallbackChapterDocument builds Rich Keepsake intro spread with stats, weather, and quote', () => {
     const trip = makeTrip({
       tripId: 't-fb',
       images: makeImages(2),
@@ -187,10 +187,16 @@ describe('buildJournalPages', () => {
     });
     const doc = buildFallbackChapterDocument(trip);
     expect(doc.pages).toHaveLength(2);
-    expect(doc.pages[0].elements.map((e) => e.type)).toEqual(['map', 'stamp']);
+    expect(doc.pages[0].elements.map((e) => e.type)).toEqual([
+      'map',
+      'stamp',
+      'stats',
+    ]);
     expect(doc.pages[1].elements.map((e) => e.type)).toEqual([
       'stops',
       'gallery',
+      'weather',
+      'quote',
       'note',
     ]);
   });

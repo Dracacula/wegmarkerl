@@ -38,6 +38,13 @@ Run `bash scripts/gate.sh` before every commit. It builds the backend and runs i
 - For faster loops, use `bash scripts/gate.sh --backend` or `--frontend`.
 - Or run filtered tests: `dotnet test backend/Wegmarkerl.Integration.Tests --filter <Name>`, or `npx vitest run <path>`.
 
+## UI Check
+
+- **Run:** `ui-check` from the repo root. It reads `ui-check.config.mjs` (base URL, login, routes, ignored requests) and writes screenshots and `report.json` to `.ui-check/`.
+- **App:** the dev setup from "Run it locally" (default `http://localhost:5173`). To check a built container, set `WAYMARK_UI_URL`, e.g. `http://127.0.0.1:18090` for the local demo container.
+- **Login:** `docs/design/ui-check/login.mjs` signs in with `WAYMARK_UI_EMAIL` and `WAYMARK_UI_PASSWORD` from the environment. Never commit credentials. For the local demo instance, use the seeded accounts from the local seed script (`.work/screenshots/seed.py`, not committed). Otherwise ask the user for a test account. A fresh instance must finish the admin setup first.
+- **Flows** for a feature live in `docs/design/<YYYY-MM-DD>-<topic>/flow.mjs`. List them under `flows` in the config.
+
 ## Conventions
 
 - Keep `Wegmarkerl.Entities` free of framework dependencies.

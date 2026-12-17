@@ -1,0 +1,373 @@
+namespace Wegmarkerl.Businesslogic.Rules;
+
+public enum ElementUniquenessScope
+{
+    None,
+    ChapterSingleton,
+    PerCountry
+}
+
+public sealed class JournalValidationContext(IReadOnlySet<Guid> tripImageAttachmentIds)
+{
+    public IReadOnlySet<Guid> TripImageAttachmentIds { get; } = tripImageAttachmentIds;
+    public HashSet<string> SeenSingletons { get; } = new(StringComparer.Ordinal);
+    public HashSet<string> SeenStampCountries { get; } = new(StringComparer.OrdinalIgnoreCase);
+}
+
+public sealed record JournalElementRuleDescriptor(
+    string Type,
+    ElementUniquenessScope Uniqueness,
+    Func<JournalElementDoc, JournalValidationContext, string?> Validate);
+
+public static class JournalElementRuleRegistry
+{
+    public const string LegacyStampKey = "__LEGACY__";
+    public const int MaxChecklistItems = 12;
+    public const int MaxChecklistItemLength = 120;
+
+    public static readonly IReadOnlyDictionary<string, JournalElementRuleDescriptor> Rules =
+        BuildDefaultRules();
+
+    private static IReadOnlyDictionary<string, JournalElementRuleDescriptor> BuildDefaultRules()
+    {
+        var list = new JournalElementRuleDescriptor[]
+        {
+            new("map", ElementUniquenessScope.ChapterSingleton, ValidateMap),
+            new("stamp", ElementUniquenessScope.PerCountry, ValidateStamp),
+            new("stops", ElementUniquenessScope.None, ValidateStops),
+            new("gallery", ElementUniquenessScope.None, ValidateGallery),
+            new("photo", ElementUniquenessScope.None, ValidatePhoto),
+            new("note", ElementUniquenessScope.None, ValidateNote),
+            new("sticker", ElementUniquenessScope.None, ValidateSticker),
+            new("stats", ElementUniquenessScope.None, ValidateStats),
+            new("quote", ElementUniquenessScope.None, ValidateQuote),
+            new("ticket", ElementUniquenessScope.None, ValidateTicket),
+            new("weather", ElementUniquenessScope.None, ValidateWeather),
+            new("checklist", ElementUniquenessScope.None, ValidateChecklist),
+            new("location-pin", ElementUniquenessScope.None, ValidateLocationPin),
+            new("divider", ElementUniquenessScope.None, ValidateDivider),
+            new("photo-strip", ElementUniquenessScope.None, ValidatePhotoStrip)
+        };
+
+        return list.ToDictionary(rule => rule.Type, StringComparer.Ordinal);
+    }
+
+    private static bool IsInvalidText(string? value, int maxLength) =>
+        value is not null && (value.Length > maxLength || value.Contains('\0'));
+
+    private static string? ValidateMap(JournalElementDoc element, JournalValidationContext _)
+    {
+        if (element.Style is not null && !JournalDocumentValidator.AllowedMapStyles.Contains(element.Style))
+        {
+            return $"Map element '{element.Id}' has an invalid style '{element.Style}'.";
+        }
+        return null;
+    }
+
+    private static string? ValidateStamp(JournalElementDoc element, JournalValidationContext context)
+    {
+        string countryKey = LegacyStampKey;
+        if (element.CountryCode is not null)
+        {
+            var code = element.CountryCode.Trim();
+            if (code.Length != 2 || !char.IsAsciiLetter(code[0]) || !char.IsAsciiLetter(code[1]))
+            {
+                return $"Stamp element '{element.Id}' has an invalid countryCode.";
+            }
+            countryKey = code.ToUpperInvariant();
+        }
+
+        if (!context.SeenStampCountries.Add(countryKey))
+        {
+            return $"Duplicate stamp for country '{countryKey}' in chapter.";
+        }
+
+        if (element.StampStyle is not null && !JournalDocumentValidator.AllowedStampStyles.Contains(element.StampStyle))
+        {
+            return $"Stamp element '{element.Id}' has an invalid stampStyle '{element.StampStyle}'.";
+        }
+
+        if (element.InkColor is not null && !JournalDocumentValidator.AllowedInkColors.Contains(element.InkColor))
+        {
+            return $"Stamp element '{element.Id}' has an invalid inkColor '{element.InkColor}'.";
+        }
+
+        return null;
+    }
+
+    private static string? ValidateStops(JournalElementDoc element, JournalValidationContext _)
+    {
+        var scopedError = ValidateScoped(element);
+        if (scopedError is not null) return scopedError;
+        if (element.Layout is not null && !JournalDocumentValidator.AllowedStopsLayouts.Contains(element.Layout))
+        {
+            return $"Stops element '{element.Id}' has an invalid layout '{element.Layout}'.";
+        }
+        return null;
+    }
+
+    private static string? ValidateGallery(JournalElementDoc element, JournalValidationContext _)
+    {
+        var scopedError = ValidateScoped(element);
+        if (scopedError is not null) return scopedError;
+        if (element.Layout is not null && !JournalDocumentValidator.AllowedGalleryLayouts.Contains(element.Layout))
+        {
+            return $"Gallery element '{element.Id}' has an invalid layout '{element.Layout}'.";
+        }
+        return null;
+    }
+
+    private static string? ValidateScoped(JournalElementDoc element)
+    {
+        if (element.Scope is not ("all" or "day"))
+        {
+            return $"Element '{element.Id}' has an invalid scope '{element.Scope}'.";
+        }
+        if (element.DayId is not null && !Guid.TryParse(element.DayId, out _))
+        {
+            return $"Element '{element.Id}' has an invalid dayId.";
+        }
+        if (element.DayNumber is <= 0)
+        {
+            return $"Element '{element.Id}' has an invalid dayNumber.";
+        }
+        if (element.Scope == "day" && element.DayId is null && element.DayNumber is null)
+        {
+            return $"Day-scoped element '{element.Id}' must specify dayId or dayNumber.";
+        }
+        return null;
+    }
+
+    private static string? ValidatePhoto(JournalElementDoc element, JournalValidationContext context)
+    {
+        if (string.IsNullOrWhiteSpace(element.AttachmentId) || !Guid.TryParse(element.AttachmentId, out var attId))
+        {
+            return $"Photo element '{element.Id}' has an invalid attachmentId.";
+        }
+        if (!context.TripImageAttachmentIds.Contains(attId))
+        {
+            return $"Photo element '{element.Id}' references an attachment that is not an image on this trip.";
+        }
+        if (string.IsNullOrWhiteSpace(element.Frame) || !JournalDocumentValidator.AllowedPhotoFrames.Contains(element.Frame))
+        {
+            return $"Photo element '{element.Id}' has an invalid frame '{element.Frame}'.";
+        }
+        if (IsInvalidText(element.Caption, JournalDocumentValidator.MaxCaptionLength))
+        {
+            return $"Photo element '{element.Id}' caption exceeds {JournalDocumentValidator.MaxCaptionLength} characters or contains invalid characters.";
+        }
+        return null;
+    }
+
+    private static string? ValidateNote(JournalElementDoc element, JournalValidationContext _)
+    {
+        if (element.Text is null)
+        {
+            return $"Note element '{element.Id}' must include text.";
+        }
+        if (IsInvalidText(element.Text, JournalDocumentValidator.MaxNoteTextLength))
+        {
+            return $"Note element '{element.Id}' text exceeds {JournalDocumentValidator.MaxNoteTextLength} characters or contains invalid characters.";
+        }
+        if (IsInvalidText(element.Title, JournalDocumentValidator.MaxNoteTitleLength))
+        {
+            return $"Note element '{element.Id}' title exceeds {JournalDocumentValidator.MaxNoteTitleLength} characters or contains invalid characters.";
+        }
+        if (element.FontScale is not { } fontScale || !double.IsFinite(fontScale) ||
+            fontScale < JournalDocumentValidator.MinFontScale || fontScale > JournalDocumentValidator.MaxFontScale)
+        {
+            return $"Note element '{element.Id}' fontScale must be between {JournalDocumentValidator.MinFontScale} and {JournalDocumentValidator.MaxFontScale}.";
+        }
+        if (element.Variant is not null && !JournalDocumentValidator.AllowedNoteVariants.Contains(element.Variant))
+        {
+            return $"Note element '{element.Id}' has an invalid variant '{element.Variant}'.";
+        }
+        if (element.StickyColor is not null && !JournalDocumentValidator.AllowedStickyColors.Contains(element.StickyColor))
+        {
+            return $"Note element '{element.Id}' has an invalid stickyColor '{element.StickyColor}'.";
+        }
+        if (element.FontFamily is not null && !JournalDocumentValidator.AllowedNoteFontFamilies.Contains(element.FontFamily))
+        {
+            return $"Note element '{element.Id}' has an invalid fontFamily '{element.FontFamily}'.";
+        }
+        return null;
+    }
+
+    private static string? ValidateSticker(JournalElementDoc element, JournalValidationContext _)
+    {
+        if (string.IsNullOrWhiteSpace(element.StickerId) || !JournalDocumentValidator.AllowedStickerIds.Contains(element.StickerId))
+        {
+            return $"Sticker element '{element.Id}' has an unsupported stickerId '{element.StickerId}'.";
+        }
+        if (element.ColorVariant is not null && !JournalDocumentValidator.AllowedStickerColorVariants.Contains(element.ColorVariant))
+        {
+            return $"Sticker element '{element.Id}' has an invalid colorVariant '{element.ColorVariant}'.";
+        }
+        return null;
+    }
+
+    private static string? ValidateStats(JournalElementDoc element, JournalValidationContext _)
+    {
+        if (element.Style is not null && !JournalDocumentValidator.AllowedStatsStyles.Contains(element.Style))
+        {
+            return $"Stats element '{element.Id}' has an invalid style '{element.Style}'.";
+        }
+        if (element.DistanceUnit is not null && element.DistanceUnit is not ("km" or "mi"))
+        {
+            return $"Stats element '{element.Id}' has an invalid distanceUnit '{element.DistanceUnit}'.";
+        }
+        if (IsInvalidText(element.Title, 80) || IsInvalidText(element.HighlightLabel, 80))
+        {
+            return $"Stats element '{element.Id}' contains an overlong or invalid field.";
+        }
+        return null;
+    }
+
+    private static string? ValidateQuote(JournalElementDoc element, JournalValidationContext _)
+    {
+        if (IsInvalidText(element.Text, 420) || IsInvalidText(element.Attribution, 90))
+        {
+            return $"Quote element '{element.Id}' contains an overlong or invalid field.";
+        }
+        if (element.Style is not null && !JournalDocumentValidator.AllowedQuoteStyles.Contains(element.Style))
+        {
+            return $"Quote element '{element.Id}' has an invalid style '{element.Style}'.";
+        }
+        return null;
+    }
+
+    private static string? ValidateTicket(JournalElementDoc element, JournalValidationContext _)
+    {
+        if (element.Mode is not null && !JournalDocumentValidator.AllowedTicketModes.Contains(element.Mode))
+        {
+            return $"Ticket element '{element.Id}' has an invalid mode '{element.Mode}'.";
+        }
+        if (IsInvalidText(element.OriginCode, 12) ||
+            IsInvalidText(element.DestinationCode, 12) ||
+            IsInvalidText(element.FromCode, 12) ||
+            IsInvalidText(element.ToCode, 12) ||
+            IsInvalidText(element.OriginLabel, 60) ||
+            IsInvalidText(element.DestinationLabel, 60) ||
+            IsInvalidText(element.FromLabel, 60) ||
+            IsInvalidText(element.ToLabel, 60) ||
+            IsInvalidText(element.Carrier, 60) ||
+            IsInvalidText(element.LineNumber, 32) ||
+            IsInvalidText(element.LineRef, 32) ||
+            IsInvalidText(element.DateLabel, 40) ||
+            IsInvalidText(element.TimeLabel, 24) ||
+            IsInvalidText(element.BookingRef, 32))
+        {
+            return $"Ticket element '{element.Id}' contains an overlong or invalid field.";
+        }
+        return null;
+    }
+
+    private static string? ValidateWeather(JournalElementDoc element, JournalValidationContext _)
+    {
+        if (element.Condition is not null && !JournalDocumentValidator.AllowedWeatherConditions.Contains(element.Condition))
+        {
+            return $"Weather element '{element.Id}' has an invalid condition '{element.Condition}'.";
+        }
+        if (element.TempHighC is { } high && (!double.IsFinite(high) || high < -80 || high > 70))
+        {
+            return $"Weather element '{element.Id}' tempHighC must be between -80 and 70.";
+        }
+        if (element.TempLowC is { } low && (!double.IsFinite(low) || low < -80 || low > 70))
+        {
+            return $"Weather element '{element.Id}' tempLowC must be between -80 and 70.";
+        }
+        if (element.Unit is not null && element.Unit is not ("C" or "F"))
+        {
+            return $"Weather element '{element.Id}' has an invalid unit '{element.Unit}'.";
+        }
+        if (IsInvalidText(element.LocationLabel, 60) || IsInvalidText(element.DateLabel, 40) || IsInvalidText(element.Caption, 80))
+        {
+            return $"Weather element '{element.Id}' contains an overlong or invalid field.";
+        }
+        return null;
+    }
+
+    private static string? ValidateChecklist(JournalElementDoc element, JournalValidationContext _)
+    {
+        if (IsInvalidText(element.Title, 80))
+        {
+            return $"Checklist element '{element.Id}' title is invalid.";
+        }
+        if (element.Tint is not null && !JournalDocumentValidator.AllowedStickyColors.Contains(element.Tint))
+        {
+            return $"Checklist element '{element.Id}' has an invalid tint '{element.Tint}'.";
+        }
+        if (element.Items is not null)
+        {
+            if (element.Items.Count > MaxChecklistItems)
+            {
+                return $"Checklist element '{element.Id}' exceeds {MaxChecklistItems} items.";
+            }
+            foreach (var item in element.Items)
+            {
+                if (item is null || IsInvalidText(item.Text, MaxChecklistItemLength))
+                {
+                    return $"Checklist element '{element.Id}' contains an invalid item.";
+                }
+            }
+        }
+        return null;
+    }
+
+    private static string? ValidateLocationPin(JournalElementDoc element, JournalValidationContext _)
+    {
+        if (IsInvalidText(element.Label, 60) || IsInvalidText(element.Coordinates, 60) || IsInvalidText(element.ElevationLabel, 32))
+        {
+            return $"Location pin element '{element.Id}' contains an overlong or invalid field.";
+        }
+        if (element.Style is not null && !JournalDocumentValidator.AllowedLocationPinStyles.Contains(element.Style))
+        {
+            return $"Location pin element '{element.Id}' has an invalid style '{element.Style}'.";
+        }
+        return null;
+    }
+
+    private static string? ValidateDivider(JournalElementDoc element, JournalValidationContext _)
+    {
+        if (IsInvalidText(element.Label, 80))
+        {
+            return $"Divider element '{element.Id}' label is invalid.";
+        }
+        if (element.Style is not null && !JournalDocumentValidator.AllowedDividerStyles.Contains(element.Style))
+        {
+            return $"Divider element '{element.Id}' has an invalid style '{element.Style}'.";
+        }
+        if (element.InkColor is not null && !JournalDocumentValidator.AllowedInkColors.Contains(element.InkColor))
+        {
+            return $"Divider element '{element.Id}' has an invalid inkColor '{element.InkColor}'.";
+        }
+        return null;
+    }
+
+    private static string? ValidatePhotoStrip(JournalElementDoc element, JournalValidationContext context)
+    {
+        if (element.StripStyle is not null && !JournalDocumentValidator.AllowedPhotoStripStyles.Contains(element.StripStyle))
+        {
+            return $"Photo strip element '{element.Id}' has an invalid stripStyle '{element.StripStyle}'.";
+        }
+        if (IsInvalidText(element.Caption, JournalDocumentValidator.MaxCaptionLength))
+        {
+            return $"Photo strip element '{element.Id}' caption is invalid.";
+        }
+        if (element.AttachmentIds is not null)
+        {
+            if (element.AttachmentIds.Count > 3)
+            {
+                return $"Photo strip element '{element.Id}' may contain at most 3 photos.";
+            }
+            foreach (var rawAttId in element.AttachmentIds)
+            {
+                if (string.IsNullOrWhiteSpace(rawAttId) || !Guid.TryParse(rawAttId, out var attId) || !context.TripImageAttachmentIds.Contains(attId))
+                {
+                    return $"Photo strip element '{element.Id}' references an invalid trip image.";
+                }
+            }
+        }
+        return null;
+    }
+}

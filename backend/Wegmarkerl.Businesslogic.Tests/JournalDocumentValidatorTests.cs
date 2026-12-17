@@ -104,7 +104,7 @@ public sealed class JournalDocumentValidatorTests
     }
 
     [Fact]
-    public void Validate_RejectsMoreThanOneMapOrStampAcrossChapter()
+    public void Validate_AllowsOneMapPerChapterAndOneStampPerCountry()
     {
         var docWithTwoMaps = CreateValidDocument();
         docWithTwoMaps.Pages.Add(new JournalPageDoc
@@ -130,12 +130,29 @@ public sealed class JournalDocumentValidatorTests
             W = 20,
             H = 15,
             Rotation = 0,
-            ZIndex = 9
+            ZIndex = 9,
+            CountryCode = "at"
         });
 
         var stampRes = JournalDocumentValidator.Validate(JournalDocumentJson.Serialize(docWithTwoStamps), new HashSet<Guid>());
         Assert.False(stampRes.IsValid);
         Assert.Contains("stamp", stampRes.Error!, StringComparison.OrdinalIgnoreCase);
+
+        var docWithTwoCountries = CreateValidDocument();
+        docWithTwoCountries.Pages[0].Elements.Add(new JournalElementDoc
+        {
+            Id = "el-stamp-it",
+            Type = "stamp",
+            X = 10,
+            Y = 10,
+            W = 20,
+            H = 15,
+            Rotation = 0,
+            ZIndex = 9,
+            CountryCode = "IT"
+        });
+
+        Assert.True(JournalDocumentValidator.Validate(JournalDocumentJson.Serialize(docWithTwoCountries), new HashSet<Guid>()).IsValid);
     }
 
     [Fact]
@@ -286,5 +303,99 @@ public sealed class JournalDocumentValidatorTests
         note.StickyColor = "sky";
         photo.W = 200;
         Assert.False(JournalDocumentValidator.Validate(JournalDocumentJson.Serialize(doc), new HashSet<Guid> { imgId }).IsValid);
+    }
+
+    [Fact]
+    public void Validate_SupportsKeepsakeWidgets_StatsQuoteTicketWeather_AndRejectsInvalidValues()
+    {
+        var doc = new JournalDocumentV1
+        {
+            Version = 1,
+            GeneratedDayKeys = ["intro"],
+            Pages =
+            [
+                new JournalPageDoc
+                {
+                    Id = "p-keepsake",
+                    Elements =
+                    [
+                        new JournalElementDoc
+                        {
+                            Id = "el-stats",
+                            Type = "stats",
+                            X = 7,
+                            Y = 60,
+                            W = 86,
+                            H = 24,
+                            Rotation = 0,
+                            ZIndex = 1,
+                            Style = "ledger",
+                            DistanceUnit = "km",
+                            HighlightLabel = "Alpine Crossing"
+                        },
+                        new JournalElementDoc
+                        {
+                            Id = "el-quote",
+                            Type = "quote",
+                            X = 51,
+                            Y = 44,
+                            W = 42,
+                            H = 19,
+                            Rotation = 0,
+                            ZIndex = 2,
+                            Style = "serif",
+                            Text = "Every mountain path opens a new horizon.",
+                            Attribution = "Day 2"
+                        },
+                        new JournalElementDoc
+                        {
+                            Id = "el-ticket",
+                            Type = "ticket",
+                            X = 7,
+                            Y = 12,
+                            W = 86,
+                            H = 22,
+                            Rotation = 0,
+                            ZIndex = 3,
+                            Mode = "train",
+                            OriginCode = "VIE",
+                            OriginLabel = "Vienna",
+                            DestinationCode = "INN",
+                            DestinationLabel = "Innsbruck",
+                            Carrier = "OEBB",
+                            LineNumber = "RJX 162"
+                        },
+                        new JournalElementDoc
+                        {
+                            Id = "el-weather",
+                            Type = "weather",
+                            X = 7,
+                            Y = 44,
+                            W = 41,
+                            H = 19,
+                            Rotation = 0,
+                            ZIndex = 4,
+                            Condition = "partly-cloudy",
+                            TempHighC = 21.5,
+                            TempLowC = 11.0,
+                            Unit = "C",
+                            LocationLabel = "Innsbruck"
+                        }
+                    ]
+                }
+            ]
+        };
+
+        var valid = JournalDocumentValidator.Validate(JournalDocumentJson.Serialize(doc), new HashSet<Guid>());
+        Assert.True(valid.IsValid, valid.Error);
+
+        // Invalid weather condition rejected.
+        doc.Pages[0].Elements[3].Condition = "volcano";
+        Assert.False(JournalDocumentValidator.Validate(JournalDocumentJson.Serialize(doc), new HashSet<Guid>()).IsValid);
+
+        // Invalid ticket mode rejected.
+        doc.Pages[0].Elements[3].Condition = "sunny";
+        doc.Pages[0].Elements[2].Mode = "rocket";
+        Assert.False(JournalDocumentValidator.Validate(JournalDocumentJson.Serialize(doc), new HashSet<Guid>()).IsValid);
     }
 }

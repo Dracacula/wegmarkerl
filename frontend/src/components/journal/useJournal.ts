@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { useOptionalAuth } from '@/app/AuthContext';
 import { useToast } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import type {
@@ -10,8 +11,16 @@ import type {
   JournalChapterStateDto,
   JournalResponseDto,
   JournalTripDto,
-  SaveJournalCoverRequest,
 } from '@/lib/types';
+import {
+  type BookDesignState,
+  type HardcoverDesign,
+  type Page1AuthorDesign,
+  type Page2IndexDesign,
+  loadStoredBookDesign,
+  persistStoredBookDesign,
+  toServerCoverRequest,
+} from './bookDesign';
 import {
   canRedo,
   canUndo,
@@ -77,23 +86,14 @@ export interface UpdateDocumentOptions {
   immediate?: boolean;
 }
 
-export const DEFAULT_JOURNAL_COVER: JournalBookCoverDto = {
-  coverColor: 'forest',
-  emblem: 'compass',
-  title: '',
-  subtitle: '',
-  coverPhotoAttachmentId: null,
-  goldFoil: true,
-  embossed: false,
-  updatedAt: null,
-};
-
 export interface UseJournalResult {
   journal: JournalResponseDto | undefined;
   trips: readonly JournalTripDto[];
-  cover: JournalBookCoverDto;
+  bookDesign: BookDesignState;
   isSavingCover: boolean;
-  saveCover: (next: SaveJournalCoverRequest) => Promise<void>;
+  updateCoverDesign: (patch: Partial<HardcoverDesign>) => void;
+  updatePage1Design: (updater: (prev: Page1AuthorDesign) => Page1AuthorDesign) => void;
+  updatePage2Design: (updater: (prev: Page2IndexDesign) => Page2IndexDesign) => void;
   scratchedCount: number;
   underFoilCount: number;
   documentOverrides: ReadonlyMap<string, JournalDocumentV1>;
@@ -150,6 +150,8 @@ export function useJournal(): UseJournalResult {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const { pushToast } = useToast();
+  const auth = useOptionalAuth();
+  const userId = auth?.user?.id ?? null;
 
   const journalQuery = useQuery({
     queryKey: JOURNAL_QUERY_KEY,
@@ -171,9 +173,20 @@ export function useJournal(): UseJournalResult {
     Map<string, JournalConflictState>
   >(() => new Map());
   const [uploadingTripId, setUploadingTripId] = useState<string | null>(null);
-  const [coverOverride, setCoverOverride] = useState<JournalBookCoverDto | null>(null);
   const [isSavingCover, setIsSavingCover] = useState(false);
+
+  const [bookDesign, setBookDesign] = useState<BookDesignState>(() =>
+    loadStoredBookDesign(journalQuery.data?.cover, userId)
+  );
+  const hydratedServerCoverRef = useRef(false);
   const coverSaveTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!journalQuery.data) return;
+    if (hydratedServerCoverRef.current) return;
+    hydratedServerCoverRef.current = true;
+    setBookDesign(loadStoredBookDesign(journalQuery.data.cover, userId));
+  }, [journalQuery.data, userId]);
 
   const historyByTripRef = useRef(historyByTrip);
   historyByTripRef.current = historyByTrip;
@@ -315,7 +328,6 @@ export function useJournal(): UseJournalResult {
               });
               setTripStatus(tripId, 'conflict');
             }
-            // Do not mark dirty again until user picks Load latest or Overwrite.
           } else if (localVersionRef.current.get(tripId) === version) {
             dirtyTripsRef.current.add(tripId);
             setTripStatus(tripId, 'error');
@@ -405,10 +417,6 @@ export function useJournal(): UseJournalResult {
     [scheduleSave]
   );
 
-  /**
-   * Records a pre-gesture snapshot onto the undo stack after a live pointer drag/resize/rotate
-   * that used `recordHistory: false` for smooth 60fps frames.
-   */
   const commitHistorySnapshot = useCallback(
     (tripId: string, beforeDoc: JournalDocumentV1) => {
       const currentHist = historyByTripRef.current.get(tripId);
@@ -699,13 +707,6 @@ export function useJournal(): UseJournalResult {
         return [];
       }
 
-      if (validFiles.length < files.length && !unmountedRef.current) {
-        pushToast({
-          title: t('atlas.journal.invalidPhotoError'),
-          tone: 'danger',
-        });
-      }
-
       setUploadingTripId(tripId);
       const uploadedList: AttachmentDto[] = [];
       let uploadFailedAny = false;
@@ -834,25 +835,19 @@ export function useJournal(): UseJournalResult {
     [addQuickElement]
   );
 
-  const cover = coverOverride ?? journalQuery.data?.cover ?? DEFAULT_JOURNAL_COVER;
-
-  const saveCover = useCallback(
-    async (next: SaveJournalCoverRequest) => {
-      const optimistic: JournalBookCoverDto = {
-        ...next,
-        updatedAt: new Date().toISOString(),
-      };
-      setCoverOverride(optimistic);
+  const scheduleServerCoverSave = useCallback(
+    (nextCover: HardcoverDesign) => {
       if (coverSaveTimerRef.current !== null) {
         window.clearTimeout(coverSaveTimerRef.current);
       }
       setIsSavingCover(true);
+      const serverPayload = toServerCoverRequest(nextCover);
       coverSaveTimerRef.current = window.setTimeout(async () => {
         coverSaveTimerRef.current = null;
         try {
-          const saved = await api.atlas.saveJournalCover(next);
+          const saved: JournalBookCoverDto =
+            await api.atlas.saveJournalCover(serverPayload);
           if (!unmountedRef.current) {
-            setCoverOverride(saved);
             queryClient.setQueryData<JournalResponseDto>(
               JOURNAL_QUERY_KEY,
               (cur) => (cur ? { ...cur, cover: saved } : cur)
@@ -870,9 +865,50 @@ export function useJournal(): UseJournalResult {
             setIsSavingCover(false);
           }
         }
-      }, 350);
+      }, 360);
     },
     [pushToast, queryClient, t]
+  );
+
+  const updateCoverDesign = useCallback(
+    (patch: Partial<HardcoverDesign>) => {
+      setBookDesign((prev) => {
+        const next: BookDesignState = {
+          ...prev,
+          cover: { ...prev.cover, ...patch },
+        };
+        persistStoredBookDesign(next, userId);
+        scheduleServerCoverSave(next.cover);
+        return next;
+      });
+    },
+    [scheduleServerCoverSave, userId]
+  );
+
+  const updatePage1Design = useCallback(
+    (updater: (prev: Page1AuthorDesign) => Page1AuthorDesign) => {
+      setBookDesign((prev) => {
+        const nextPage1 = updater(prev.page1);
+        if (nextPage1 === prev.page1) return prev;
+        const next: BookDesignState = { ...prev, page1: nextPage1 };
+        persistStoredBookDesign(next, userId);
+        return next;
+      });
+    },
+    [userId]
+  );
+
+  const updatePage2Design = useCallback(
+    (updater: (prev: Page2IndexDesign) => Page2IndexDesign) => {
+      setBookDesign((prev) => {
+        const nextPage2 = updater(prev.page2);
+        if (nextPage2 === prev.page2) return prev;
+        const next: BookDesignState = { ...prev, page2: nextPage2 };
+        persistStoredBookDesign(next, userId);
+        return next;
+      });
+    },
+    [userId]
   );
 
   useEffect(() => {
@@ -887,6 +923,9 @@ export function useJournal(): UseJournalResult {
       window.removeEventListener('beforeunload', onBeforeUnload);
       unmountedRef.current = true;
 
+      if (coverSaveTimerRef.current !== null) {
+        window.clearTimeout(coverSaveTimerRef.current);
+      }
       for (const timer of debounceTimersRef.current.values()) {
         window.clearTimeout(timer);
       }
@@ -910,9 +949,11 @@ export function useJournal(): UseJournalResult {
   return {
     journal: journalQuery.data,
     trips,
-    cover,
+    bookDesign,
     isSavingCover,
-    saveCover,
+    updateCoverDesign,
+    updatePage1Design,
+    updatePage2Design,
     scratchedCount: journalQuery.data?.scratchedCount ?? 0,
     underFoilCount: journalQuery.data?.underFoilCount ?? 0,
     documentOverrides,

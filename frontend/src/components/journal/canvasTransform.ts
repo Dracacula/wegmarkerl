@@ -69,6 +69,14 @@ export const ELEMENT_SIZE_BOUNDS: Record<JournalElementType, ElementSizeBounds> 
     photo: { minW: 14, minH: 12, maxW: 92, maxH: 88 },
     note: { minW: 20, minH: 10, maxW: 94, maxH: 88 },
     sticker: { minW: 6, minH: 4, maxW: 70, maxH: 70 },
+    stats: { minW: 36, minH: 16, maxW: 94, maxH: 60 },
+    quote: { minW: 30, minH: 14, maxW: 94, maxH: 70 },
+    ticket: { minW: 40, minH: 16, maxW: 94, maxH: 48 },
+    weather: { minW: 24, minH: 14, maxW: 76, maxH: 48 },
+    checklist: { minW: 24, minH: 14, maxW: 94, maxH: 76 },
+    'location-pin': { minW: 24, minH: 8, maxW: 92, maxH: 30 },
+    divider: { minW: 24, minH: 5, maxW: 96, maxH: 20 },
+    'photo-strip': { minW: 14, minH: 24, maxW: 60, maxH: 88 },
   };
 
 const PROPORTIONAL_CORNER_TYPES = new Set<JournalElementType>([

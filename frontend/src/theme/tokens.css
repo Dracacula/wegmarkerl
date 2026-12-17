@@ -66,6 +66,7 @@
     inset 0 1px 0 rgb(255 255 255 / 0.16),
     inset 0 -2px 2px rgb(0 0 0 / 0.24);
   --journal-paper: #FAF7F0;
+  --journal-paper-warm: #F3EDE0;
   --journal-paper-edge: #E6DFCE;
   --journal-paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.045'/%3E%3C/svg%3E");
   --journal-deck-base: #E8E1D0;
@@ -78,6 +79,7 @@
   --journal-gutter-deep: rgb(28 24 18 / 0.20);
   --journal-gutter-crease: rgb(18 16 12 / 0.34);
   --journal-rule: rgb(21 34 43 / 0.085);
+  --journal-rule-strong: rgb(21 34 43 / 0.16);
   --journal-spine-shadow: rgb(21 34 43 / 0.28);
   --journal-tape: rgb(224 198 142 / 0.62);
   --journal-tape-edge: rgb(182 152 96 / 0.28);
@@ -116,7 +118,8 @@
   --radius-drawer: 16px;
   --radius-pill: 9999px;
 
-  --font-sans: 'Instrument Sans Variable', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-sans: 'Plus Jakarta Sans', 'Instrument Sans Variable', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-serif: 'Fraunces', Georgia, 'Times New Roman', serif;
   --font-numeric: 'Barlow Semi Condensed', var(--font-sans);
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -202,6 +205,7 @@
     inset 0 1px 0 rgb(255 255 255 / 0.10),
     inset 0 -2px 2px rgb(0 0 0 / 0.44);
   --journal-paper: #182127;
+  --journal-paper-warm: #1F2B33;
   --journal-paper-edge: #27343D;
   --journal-paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.055'/%3E%3C/svg%3E");
   --journal-deck-base: #232F37;
@@ -214,6 +218,7 @@
   --journal-gutter-deep: rgb(0 0 0 / 0.52);
   --journal-gutter-crease: rgb(0 0 0 / 0.78);
   --journal-rule: rgb(230 236 239 / 0.085);
+  --journal-rule-strong: rgb(230 236 239 / 0.16);
   --journal-spine-shadow: rgb(0 0 0 / 0.62);
   --journal-tape: rgb(214 184 122 / 0.34);
   --journal-tape-edge: rgb(240 218 168 / 0.16);
@@ -548,14 +553,16 @@ p, li, blockquote {
     border-radius: 8px;
   }
 
-  /* Woven satin heirloom bookmark ribbon with angled shadow onto paper */
+  /* Woven satin heirloom bookmark ribbon (interactive index handle) */
   .journal-ribbon {
     position: absolute;
-    top: 0;
+    top: -4px;
     left: 50%;
     transform: translateX(-50%);
-    width: 24px;
-    height: 50px;
+    width: 26px;
+    height: 54px;
+    border: 0;
+    padding: 0;
     background-color: #C77A17;
     background-image:
       repeating-linear-gradient(
@@ -575,8 +582,198 @@ p, li, blockquote {
       linear-gradient(180deg, #DC932A 0%, #BD7011 72%, #A25C0A 100%);
     clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 85%, 0 100%);
     filter: drop-shadow(2px 4px 5px rgb(16 26 32 / 0.30));
-    z-index: 6;
+    z-index: 8;
+    transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), filter 200ms ease;
+  }
+
+  button.journal-ribbon {
+    cursor: pointer;
+    pointer-events: auto;
+  }
+
+  @media (hover: hover) {
+    button.journal-ribbon:hover {
+      transform: translateX(-50%) translateY(5px);
+      filter: drop-shadow(2px 7px 7px rgb(16 26 32 / 0.38));
+    }
+  }
+
+  .journal-ribbon-single {
+    position: absolute;
+    top: 0;
+    right: 18px;
+    width: 24px;
+    height: 40px;
+    border: 0;
+    padding: 0;
+    background-color: #C77A17;
+    background-image:
+      repeating-linear-gradient(
+        -45deg,
+        rgb(255 255 255 / 0.09) 0,
+        rgb(255 255 255 / 0.09) 1.5px,
+        transparent 1.5px,
+        transparent 4px
+      ),
+      linear-gradient(180deg, #DC932A 0%, #BD7011 72%, #A25C0A 100%);
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%);
+    filter: drop-shadow(1px 3px 4px rgb(16 26 32 / 0.28));
+    z-index: 8;
+    cursor: pointer;
+    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .journal-ribbon-single:active {
+    transform: translateY(4px);
+  }
+
+  /* Protruding physical die-cut chapter edge tabs on the right side of the book */
+  .journal-edge-tabs {
+    position: absolute;
+    top: 34px;
+    bottom: 64px;
+    right: -30px;
+    width: 34px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    z-index: 2;
     pointer-events: none;
+  }
+
+  .journal-edge-tabs-single {
+    position: absolute;
+    top: 48px;
+    bottom: 64px;
+    right: 0;
+    width: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    z-index: 7;
+    pointer-events: none;
+  }
+
+  .journal-edge-tab {
+    pointer-events: auto;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    max-height: 62px;
+    flex: 0 1 50px;
+    width: 100%;
+    border: 1px solid var(--journal-rule-strong);
+    border-left: 0;
+    border-radius: 0 7px 7px 0;
+    background-color: var(--journal-paper-warm);
+    background-image: var(--journal-paper-grain);
+    color: var(--ink-secondary);
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    box-shadow: 2px 2px 5px rgb(16 26 32 / 0.16), inset 3px 0 5px -2px rgb(0 0 0 / 0.14);
+    transition:
+      transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 160ms ease,
+      color 160ms ease,
+      border-color 160ms ease;
+  }
+
+  .journal-edge-tab[data-active='true'] {
+    background-color: var(--route-primary);
+    border-color: var(--route-primary);
+    color: var(--ink-inverse);
+    transform: translateX(4px);
+    box-shadow: 3px 3px 8px rgb(16 26 32 / 0.26);
+    z-index: 3;
+  }
+
+  @media (hover: hover) {
+    .journal-edge-tab:not([data-active='true']):hover {
+      transform: translateX(3px);
+      border-color: var(--journal-handle-brass);
+      color: var(--ink-primary);
+    }
+  }
+
+  .journal-edge-tab-single {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 38px;
+    flex: 0 1 44px;
+    width: 100%;
+    border: 1px solid var(--journal-rule-strong);
+    border-right: 0;
+    border-radius: 7px 0 0 7px;
+    background-color: var(--journal-paper-warm);
+    color: var(--ink-secondary);
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: -2px 2px 5px rgb(16 26 32 / 0.16);
+    transition: transform 160ms ease, background-color 160ms ease, color 160ms ease;
+  }
+
+  .journal-edge-tab-single[data-active='true'] {
+    background-color: var(--route-primary);
+    border-color: var(--route-primary);
+    color: var(--ink-inverse);
+    transform: translateX(-2px);
+  }
+
+  /* Live pointer-driven 3D page-drag curl overrides */
+  .journal-flap-dragging {
+    transition: none !important;
+  }
+
+  .journal-flap-settling {
+    transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+  }
+
+  .journal-drag-cast {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    pointer-events: none;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .journal-folio-strip {
+    position: absolute;
+    bottom: 6px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 3;
+    pointer-events: none;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    color: var(--ink-muted);
+    opacity: 0.78;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Perforated ticket stub subtle notches */
+  .journal-ticket-stub {
+    position: relative;
+  }
+
+  /* 3D Cover drag-to-open stage */
+  .journal-cover-drag-stage {
+    perspective: 2400px;
+  }
+
+  .journal-cover-book-3d {
+    transform-origin: left center;
+    will-change: transform;
   }
 
   .journal-pages {
@@ -687,12 +884,12 @@ p, li, blockquote {
     height: 100%;
     z-index: 1;
     background-color: var(--journal-paper);
-    background-image: var(--journal-paper-grain);
-    background-size: 140px 140px;
+    background-image: var(--journal-paper-surface, var(--journal-paper-grain));
+    background-size: var(--journal-paper-surface-size, 96px 96px);
     overflow: hidden;
   }
 
-  /* Sculpted curved-page lighting and cotton-rag sheen across every leaf */
+  /* Refined flat-laying Smyth-sewn page curvature & warm cotton sheen */
   .journal-leaf-left::before,
   .journal-leaf-right::before,
   .journal-leaf-single::before {
@@ -706,87 +903,148 @@ p, li, blockquote {
   .journal-leaf-left {
     left: 0;
     width: 480px;
-    border-radius: 8px 0 0 8px;
+    border-radius: 6px 0 0 6px;
     box-shadow:
-      inset -24px 0 32px -14px var(--journal-spine-shadow),
-      inset 3px 0 0 var(--journal-paper-edge),
+      inset -18px 0 26px -14px rgb(42 32 18 / 0.22),
+      inset 2px 0 0 var(--journal-paper-edge),
+      inset 0 1px 0 rgb(255 253 246 / 0.45),
       inset 0 -1px 0 var(--journal-paper-edge);
   }
 
   .journal-leaf-left::before {
     background: linear-gradient(
       90deg,
-      var(--journal-edge-shade) 0%,
-      transparent 5%,
-      var(--journal-page-highlight) 32%,
-      transparent 66%,
-      var(--journal-gutter-mid) 84%,
-      var(--journal-gutter-deep) 95%,
-      var(--journal-gutter-crease) 100%
+      rgb(72 56 34 / 0.06) 0%,
+      transparent 4%,
+      rgb(255 253 246 / 0.24) 28%,
+      transparent 64%,
+      rgb(46 36 22 / 0.045) 86%,
+      rgb(36 28 16 / 0.13) 96%,
+      rgb(24 18 10 / 0.24) 100%
     );
   }
 
   .journal-leaf-right {
     right: 0;
     width: 480px;
-    border-radius: 0 8px 8px 0;
+    border-radius: 0 6px 6px 0;
     box-shadow:
-      inset 24px 0 32px -14px var(--journal-spine-shadow),
-      inset -3px 0 0 var(--journal-paper-edge),
+      inset 18px 0 26px -14px rgb(42 32 18 / 0.22),
+      inset -2px 0 0 var(--journal-paper-edge),
+      inset 0 1px 0 rgb(255 253 246 / 0.45),
       inset 0 -1px 0 var(--journal-paper-edge);
   }
 
   .journal-leaf-right::before {
     background: linear-gradient(
       90deg,
-      var(--journal-gutter-crease) 0%,
-      var(--journal-gutter-deep) 5%,
-      var(--journal-gutter-mid) 16%,
-      transparent 34%,
-      var(--journal-page-highlight) 68%,
-      transparent 95%,
-      var(--journal-edge-shade) 100%
+      rgb(24 18 10 / 0.24) 0%,
+      rgb(36 28 16 / 0.13) 4%,
+      rgb(46 36 22 / 0.045) 14%,
+      transparent 36%,
+      rgb(255 253 246 / 0.24) 72%,
+      transparent 96%,
+      rgb(72 56 34 / 0.06) 100%
     );
   }
 
   .journal-leaf-single {
     left: 0;
     width: 100%;
-    border-radius: 8px;
+    border-radius: 6px;
     box-shadow:
-      inset 16px 0 22px -10px var(--journal-spine-shadow),
-      inset -3px 0 0 var(--journal-paper-edge),
+      inset 14px 0 20px -10px rgb(42 32 18 / 0.20),
+      inset -2px 0 0 var(--journal-paper-edge),
       inset 0 -1px 0 var(--journal-paper-edge);
   }
 
   .journal-leaf-single::before {
     background: linear-gradient(
       90deg,
-      var(--journal-gutter-deep) 0%,
-      var(--journal-gutter-mid) 9%,
-      transparent 24%,
-      var(--journal-page-highlight) 62%,
+      rgb(36 28 16 / 0.14) 0%,
+      rgb(46 36 22 / 0.05) 8%,
+      transparent 22%,
+      rgb(255 253 246 / 0.22) 64%,
       transparent 94%,
-      var(--journal-edge-shade) 100%
+      rgb(72 56 34 / 0.05) 100%
     );
   }
 
+  /* Smyth-sewn center spine valley with subtle linen signature stitch marks */
   .journal-spine-line {
     position: absolute;
     top: 0;
     bottom: 0;
     left: 50%;
-    width: 4px;
+    width: 6px;
     transform: translateX(-50%);
     background: linear-gradient(
       90deg,
       transparent 0%,
-      var(--journal-gutter-crease) 45%,
-      var(--journal-spine-shadow) 55%,
+      rgb(28 22 14 / 0.24) 44%,
+      rgb(255 248 232 / 0.22) 50%,
+      rgb(28 22 14 / 0.26) 56%,
       transparent 100%
     );
-    z-index: 2;
+    z-index: 4;
     pointer-events: none;
+  }
+
+  .journal-spine-line::after {
+    content: '';
+    position: absolute;
+    top: 38px;
+    bottom: 38px;
+    left: 50%;
+    width: 1.5px;
+    transform: translateX(-50%);
+    background-image: repeating-linear-gradient(
+      to bottom,
+      rgb(245 236 214 / 0.72) 0px,
+      rgb(245 236 214 / 0.72) 10px,
+      transparent 10px,
+      transparent 54px
+    );
+    opacity: 0.75;
+  }
+
+  /* Metallic brushed gold-foil seal for un-scratched Atlas passport stamps */
+  @keyframes journal-foil-sweep {
+    0% { transform: translateX(-130%) skewX(-22deg); }
+    100% { transform: translateX(230%) skewX(-22deg); }
+  }
+
+  .journal-gold-foil-stamp {
+    position: relative;
+    overflow: hidden;
+    background:
+      radial-gradient(circle at 24% 22%, rgb(255 248 214 / 0.72) 0%, transparent 44%),
+      linear-gradient(132deg, #C7962E 0%, #F1D784 26%, #C38F28 50%, #F7E4A3 76%, #B47E1E 100%);
+    box-shadow:
+      inset 0 1px 1px rgb(255 251 232 / 0.72),
+      inset 0 -1.5px 2px rgb(98 63 8 / 0.45),
+      0 2px 8px rgb(82 54 12 / 0.24);
+  }
+
+  .journal-gold-foil-stamp::after {
+    content: '';
+    position: absolute;
+    inset: -20% -30%;
+    width: 44%;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgb(255 253 238 / 0.56) 50%,
+      transparent 100%
+    );
+    transform: translateX(-130%) skewX(-22deg);
+    pointer-events: none;
+  }
+
+  @media (hover: hover) {
+    .journal-gold-foil-stamp:hover::after {
+      animation: journal-foil-sweep 760ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
   }
 
   /* Sweeping cast shadow projected across the underlying spread during 3D turns */
@@ -1038,7 +1296,7 @@ p, li, blockquote {
     bottom: 0;
     width: 52px;
     height: 52px;
-    z-index: 3;
+    z-index: 16;
     border: 0;
     padding: 0;
     margin: 0;
@@ -1878,6 +2136,492 @@ p, li, blockquote {
       0 16px 32px -8px rgb(21 34 43 / 0.26);
     backdrop-filter: blur(10px);
   }
+
+  /* =========================================================================
+   * Alpine Atlas 2D Editorial Book & Floating Studio Styles (.jb-*)
+   * ======================================================================= */
+  .font-serif {
+    font-family: var(--font-serif);
+    font-optical-sizing: auto;
+  }
+
+  .jb-stage {
+    position: relative;
+  }
+
+  /* Crisp 2D Alpine Atlas hardcover frame with subtle fake-3D depth */
+  .jb-hardcover {
+    position: relative;
+    border-radius: 14px;
+    background-color: var(--journal-cover);
+    background-image:
+      var(--journal-linen-pattern),
+      linear-gradient(
+        165deg,
+        rgb(255 255 255 / 0.08) 0%,
+        transparent 46%,
+        rgb(0 0 0 / 0.14) 100%
+      );
+    box-shadow:
+      0 0 0 1px var(--journal-cover-edge),
+      0 2px 4px rgb(16 26 32 / 0.12),
+      0 12px 24px -8px rgb(16 26 32 / 0.22),
+      0 28px 52px -16px rgb(16 26 32 / 0.22),
+      inset 0 1px 0 rgb(255 255 255 / 0.14),
+      inset 0 -1px 2px rgb(0 0 0 / 0.20);
+    user-select: none;
+  }
+
+  .jb-hardcover::before {
+    content: '';
+    position: absolute;
+    inset: 4px;
+    border-radius: 10px;
+    border: 1px solid var(--journal-cover-stitch);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Open desktop spread center spine seam */
+  .jb-hardcover-spread::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 28px;
+    transform: translateX(-50%);
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      var(--journal-cover-hinge) 26%,
+      var(--journal-cover-spine) 44%,
+      rgb(0 0 0 / 0.18) 50%,
+      var(--journal-cover-spine) 56%,
+      var(--journal-cover-hinge) 74%,
+      transparent 100%
+    );
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Single-page physical 2D book on mobile: soft left cloth spine + crisp right board */
+  .jb-hardcover-single {
+    border-radius: 5px 14px 14px 5px;
+    box-shadow:
+      0 0 0 1px var(--journal-cover-edge),
+      inset 8px 0 14px -6px rgb(0 0 0 / 0.30),
+      0 10px 22px -8px rgb(16 26 32 / 0.22),
+      0 22px 40px -14px rgb(16 26 32 / 0.20);
+  }
+
+  .jb-hardcover-single::before {
+    inset: 3px 3px 3px 5px;
+    border-radius: 2px 11px 11px 2px;
+  }
+
+  /* Authentic woven cloth spine headbands visible at top & bottom of open binding */
+  .jb-headband-top,
+  .jb-headband-bottom {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 30px;
+    height: 7px;
+    border-radius: 3px;
+    background-image: repeating-linear-gradient(
+      90deg,
+      #FAF6EE 0,
+      #FAF6EE 3px,
+      #C97A16 3px,
+      #C97A16 6px
+    );
+    box-shadow:
+      inset 0 1px 2px rgb(0 0 0 / 0.28),
+      0 1px 2px rgb(0 0 0 / 0.22);
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  .jb-headband-top {
+    top: 5px;
+  }
+
+  .jb-headband-bottom {
+    bottom: 8px;
+  }
+
+  /* Closed book stepped ivory page block protruding cleanly along right edge */
+  .jb-closed-pages-edge {
+    position: absolute;
+    top: 10px;
+    bottom: 10px;
+    right: -10px;
+    width: 12px;
+    border-radius: 0 6px 6px 0;
+    background-color: var(--journal-deck-base);
+    background-image:
+      repeating-linear-gradient(
+        90deg,
+        var(--journal-deck-highlight) 0,
+        var(--journal-deck-highlight) 1px,
+        var(--journal-deck-stripe) 1px,
+        var(--journal-deck-stripe) 2.4px
+      ),
+      linear-gradient(180deg, rgb(0 0 0 / 0.12), transparent 12%, transparent 88%, rgb(0 0 0 / 0.16));
+    box-shadow:
+      1px 0 0 var(--journal-cover-edge),
+      4px 6px 14px -2px rgb(16 26 32 / 0.26);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Silk ochre bookmark tail peeking naturally from beneath the closed book */
+  .jb-closed-ribbon-tail {
+    position: absolute;
+    bottom: -24px;
+    left: 78px;
+    width: 18px;
+    height: 30px;
+    background-image: linear-gradient(180deg, #B86E14 0%, #D98E28 55%, #B46A10 100%);
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
+    filter: drop-shadow(1px 4px 5px rgb(16 26 32 / 0.25));
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Inner paper block viewport (pure 2D stacking — zero CSS 3D mirroring bugs!) */
+  .jb-paper-well {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 7px;
+    touch-action: pan-y;
+    z-index: 1;
+  }
+
+  /* Crisp fake-3D stepped paper edges (dynamically sized by reading progress) */
+  .jb-deck-left,
+  .jb-deck-right,
+  .jb-deck-bottom {
+    position: absolute;
+    pointer-events: none;
+    z-index: 0;
+    transition: width 220ms var(--ease-out), left 220ms var(--ease-out), right 220ms var(--ease-out);
+  }
+
+  .jb-deck-left {
+    top: 2px;
+    bottom: -2px;
+    left: -5px;
+    width: 6px;
+    border-radius: 3px 0 0 4px;
+    background-color: var(--journal-deck-base);
+    background-image:
+      repeating-linear-gradient(
+        90deg,
+        var(--journal-deck-stripe) 0,
+        var(--journal-deck-stripe) 1px,
+        var(--journal-deck-highlight) 1px,
+        var(--journal-deck-highlight) 2px
+      ),
+      linear-gradient(90deg, var(--journal-deck-shadow) 0%, transparent 72%);
+  }
+
+  .jb-deck-right {
+    top: 2px;
+    bottom: -2px;
+    right: -5px;
+    width: 6px;
+    border-radius: 0 3px 4px 0;
+    background-color: var(--journal-deck-base);
+    background-image:
+      repeating-linear-gradient(
+        90deg,
+        var(--journal-deck-highlight) 0,
+        var(--journal-deck-highlight) 1px,
+        var(--journal-deck-stripe) 1px,
+        var(--journal-deck-stripe) 2px
+      ),
+      linear-gradient(270deg, var(--journal-deck-shadow) 0%, transparent 72%);
+  }
+
+  .jb-deck-bottom {
+    left: 2px;
+    right: 2px;
+    bottom: -4px;
+    height: 5px;
+    border-radius: 0 0 4px 4px;
+    background-color: var(--journal-deck-base);
+    background-image:
+      repeating-linear-gradient(
+        180deg,
+        var(--journal-deck-highlight) 0,
+        var(--journal-deck-highlight) 1px,
+        var(--journal-deck-stripe) 1px,
+        var(--journal-deck-stripe) 2px
+      ),
+      linear-gradient(180deg, transparent 25%, var(--journal-deck-shadow) 100%);
+  }
+
+  /* Archival paper leaves with clean spine crease shading */
+  .jb-leaf {
+    position: absolute;
+    top: 0;
+    height: 100%;
+    background-color: var(--journal-paper);
+    background-image: var(--journal-paper-grain);
+    background-size: 140px 140px;
+    overflow: hidden;
+  }
+
+  .jb-leaf::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 3;
+  }
+
+  .jb-leaf-left {
+    left: 0;
+    width: 50%;
+    border-radius: 6px 0 0 6px;
+    box-shadow:
+      inset -18px 0 24px -14px var(--journal-spine-shadow),
+      inset 1.5px 0 0 var(--journal-paper-edge);
+  }
+
+  .jb-leaf-left::after {
+    background: linear-gradient(
+      90deg,
+      var(--journal-edge-shade) 0%,
+      transparent 5%,
+      var(--journal-page-highlight) 36%,
+      transparent 70%,
+      var(--journal-gutter-mid) 88%,
+      var(--journal-gutter-deep) 97%,
+      var(--journal-gutter-crease) 100%
+    );
+  }
+
+  .jb-leaf-right {
+    right: 0;
+    width: 50%;
+    border-radius: 0 6px 6px 0;
+    box-shadow:
+      inset 18px 0 24px -14px var(--journal-spine-shadow),
+      inset -1.5px 0 0 var(--journal-paper-edge);
+  }
+
+  .jb-leaf-right::after {
+    background: linear-gradient(
+      90deg,
+      var(--journal-gutter-crease) 0%,
+      var(--journal-gutter-deep) 3%,
+      var(--journal-gutter-mid) 12%,
+      transparent 30%,
+      var(--journal-page-highlight) 64%,
+      transparent 95%,
+      var(--journal-edge-shade) 100%
+    );
+  }
+
+  .jb-leaf-single {
+    left: 0;
+    width: 100%;
+    border-radius: 3px 6px 6px 3px;
+    box-shadow:
+      inset 14px 0 20px -10px var(--journal-spine-shadow),
+      inset -1.5px 0 0 var(--journal-paper-edge);
+  }
+
+  .jb-leaf-single::after {
+    background: linear-gradient(
+      90deg,
+      var(--journal-gutter-crease) 0%,
+      var(--journal-gutter-deep) 3%,
+      var(--journal-gutter-mid) 10%,
+      transparent 24%,
+      var(--journal-page-highlight) 64%,
+      transparent 95%,
+      var(--journal-edge-shade) 100%
+    );
+  }
+
+  /* Slim ochre-amber bookmark ribbon handle (jumps straight to Contents/TOC) */
+  .jb-ribbon {
+    position: absolute;
+    top: -4px;
+    border: 0;
+    padding: 0;
+    background-color: var(--walk-accent);
+    background-image:
+      linear-gradient(
+        90deg,
+        rgb(96 50 4 / 0.24) 0%,
+        rgb(255 228 176 / 0.30) 32%,
+        rgb(255 244 220 / 0.08) 58%,
+        rgb(92 48 2 / 0.22) 100%
+      ),
+      linear-gradient(180deg, #DC932A 0%, #C47A18 72%, #A6620C 100%);
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 84%, 0 100%);
+    filter: drop-shadow(1px 3px 4px rgb(16 26 32 / 0.24));
+    z-index: 15;
+    transition: transform 160ms var(--ease-out), filter 160ms ease;
+  }
+
+  .jb-ribbon-spread {
+    left: 50%;
+    transform: translateX(-50%);
+    width: 22px;
+    height: 46px;
+    cursor: pointer;
+  }
+
+  @media (hover: hover) {
+    button.jb-ribbon-spread:hover {
+      transform: translateX(-50%) translateY(4px);
+      filter: drop-shadow(1px 5px 6px rgb(16 26 32 / 0.30));
+    }
+  }
+
+  .jb-ribbon-single {
+    left: 14px;
+    top: -3px;
+    width: 20px;
+    height: 36px;
+    cursor: pointer;
+  }
+
+  .jb-ribbon-single:active {
+    transform: translateY(3px);
+  }
+
+  /* Protruding die-cut chapter edge tabs (always seated cleanly outside page text) */
+  .jb-tabs-rail {
+    position: absolute;
+    top: 28px;
+    bottom: 56px;
+    right: -32px;
+    width: 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    z-index: 5;
+    pointer-events: none;
+  }
+
+  .jb-tabs-rail-mobile {
+    position: absolute;
+    top: 24px;
+    bottom: 52px;
+    right: -25px;
+    width: 25px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    z-index: 5;
+    pointer-events: none;
+  }
+
+  .jb-tab {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    max-height: 54px;
+    flex: 0 1 46px;
+    width: 100%;
+    border: 1px solid var(--border-strong);
+    border-left: 0;
+    border-radius: 0 7px 7px 0;
+    background-color: var(--journal-paper);
+    color: var(--ink-secondary);
+    font-family: var(--font-serif);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    cursor: pointer;
+    box-shadow: 2px 2px 5px rgb(16 26 32 / 0.12), inset 3px 0 4px -2px rgb(0 0 0 / 0.10);
+    transition:
+      transform 150ms var(--ease-out),
+      background-color 140ms ease,
+      color 140ms ease,
+      border-color 140ms ease;
+  }
+
+  .jb-tab[data-active='true'] {
+    background-color: var(--route-primary);
+    border-color: var(--route-primary);
+    color: var(--ink-inverse);
+    transform: translateX(3px);
+    box-shadow: 2px 3px 8px rgb(16 26 32 / 0.22);
+  }
+
+  @media (hover: hover) {
+    .jb-tab:not([data-active='true']):hover {
+      transform: translateX(3px);
+      border-color: var(--route-primary);
+      color: var(--ink-primary);
+    }
+  }
+
+  /* Tactile 2D Alpine hardcover face */
+  .jb-cover-surface {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 6px 14px 14px 6px;
+    background-image:
+      var(--journal-linen-pattern),
+      linear-gradient(
+        148deg,
+        rgb(255 255 255 / 0.09) 0%,
+        transparent 46%,
+        rgb(0 0 0 / 0.16) 100%
+      );
+    box-shadow:
+      inset 12px 0 18px -6px rgb(0 0 0 / 0.30),
+      inset 22px 0 6px -10px rgb(255 255 255 / 0.12),
+      inset -1px 0 2px rgb(255 255 255 / 0.14),
+      inset 0 1px 2px rgb(255 255 255 / 0.14),
+      inset 0 -2px 5px rgb(0 0 0 / 0.22),
+      0 18px 40px -12px rgb(16 26 22 / 0.34),
+      0 4px 12px -3px rgb(16 26 22 / 0.18);
+    overflow: hidden;
+  }
+
+  /* Draggable floating visual toolbox surface (crisp layered hairline elevation) */
+  .jb-floating-palette {
+    background-color: var(--surface);
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--elevation-drawer);
+    overscroll-behavior: contain;
+  }
+
+  .jb-tool-card {
+    background-color: var(--surface);
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--elevation-card);
+    transition:
+      transform 140ms var(--ease-out),
+      border-color 140ms ease,
+      box-shadow 140ms ease,
+      background-color 140ms ease;
+  }
+
+  .jb-tool-card:active {
+    transform: scale(0.98);
+  }
+
+  @media (hover: hover) {
+    .jb-tool-card:not([data-disabled='true']):hover {
+      border-color: var(--border-strong);
+      box-shadow: var(--elevation-popover);
+    }
+  }
 }
 
 @keyframes journal-cast-depart {
@@ -2028,11 +2772,15 @@ p, li, blockquote {
   }
   .journal-flap,
   .journal-flap-solo,
+  .journal-flap-settling,
   .journal-flap-face::after,
   .journal-flip-cast::before,
   .journal-flip-cast::after,
   .journal-corner::before,
   .journal-corner::after,
+  .journal-ribbon,
+  .journal-edge-tab,
+  .journal-cover-book-3d,
   .journal-polaroid,
   .journal-foil-pill {
     transition: none;

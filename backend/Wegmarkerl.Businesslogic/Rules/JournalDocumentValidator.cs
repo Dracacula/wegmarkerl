@@ -9,11 +9,6 @@ public sealed record JournalDocumentValidationResult(
     string? Error,
     JournalDocumentV1? Document);
 
-/// <summary>
-/// Pure validator for version-1 scrapbook JournalChapter DocumentJson payloads.
-/// Enforces schema, size, page/element caps, normalized geometry reachability,
-/// fontScale bounds, sticker allowlist, and trip-owned Image attachment IDs.
-/// </summary>
 public static class JournalDocumentValidator
 {
     public const int CurrentSchemaVersion = 1;
@@ -24,7 +19,7 @@ public static class JournalDocumentValidator
     public const int MaxIdLength = 64;
     public const int MaxNoteTextLength = 4000;
     public const int MaxNoteTitleLength = 120;
-    public const int MaxCaptionLength = 200;
+    public const int MaxCaptionLength = 240;
     public const double MinFontScale = 0.65;
     public const double MaxFontScale = 1.85;
     public const double MinElementSize = 2.0;
@@ -69,7 +64,10 @@ public static class JournalDocumentValidator
         "lined",
         "lined-untitled",
         "unlined",
-        "sticky"
+        "sticky",
+        "grid",
+        "index-card",
+        "torn-paper"
     };
 
     public static readonly IReadOnlySet<string> AllowedStickyColors = new HashSet<string>(StringComparer.Ordinal)
@@ -77,7 +75,34 @@ public static class JournalDocumentValidator
         "yellow",
         "sage",
         "rose",
-        "sky"
+        "sky",
+        "cream",
+        "kraft"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedNoteFontFamilies = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "serif",
+        "sans",
+        "handwritten"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedStampStyles = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "round",
+        "rectangle",
+        "oval",
+        "diamond",
+        "wax-seal"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedInkColors = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "terracotta",
+        "forest",
+        "navy",
+        "brass",
+        "charcoal"
     };
 
     public static readonly IReadOnlySet<string> AllowedCoverColors = new HashSet<string>(StringComparer.Ordinal)
@@ -110,13 +135,84 @@ public static class JournalDocumentValidator
     {
         "polaroid",
         "taped",
-        "clean"
+        "clean",
+        "deckle"
     };
 
     public static readonly IReadOnlySet<string> AllowedMapStyles = new HashSet<string>(StringComparer.Ordinal)
     {
         "taped",
-        "clean"
+        "clean",
+        "framed"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedGalleryLayouts = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "grid",
+        "collage",
+        "filmstrip"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedStopsLayouts = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "list",
+        "timeline"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedStatsStyles = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "ledger",
+        "editorial"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedQuoteStyles = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "serif",
+        "minimal",
+        "ribbon"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedTicketModes = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "train",
+        "flight",
+        "ferry",
+        "bus",
+        "drive"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedWeatherConditions = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "sunny",
+        "partly-cloudy",
+        "cloudy",
+        "rain",
+        "snow",
+        "storm",
+        "windy",
+        "clear-night"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedLocationPinStyles = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "badge",
+        "ledger",
+        "stamp"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedDividerStyles = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "ribbon",
+        "compass",
+        "minimal",
+        "botanical"
+    };
+
+    public static readonly IReadOnlySet<string> AllowedPhotoStripStyles = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "classic",
+        "warm",
+        "dark"
     };
 
     public static JournalDocumentV1 ValidateOrThrow(
@@ -201,8 +297,7 @@ public static class JournalDocumentValidator
 
         var pageIds = new HashSet<string>(StringComparer.Ordinal);
         var elementIds = new HashSet<string>(StringComparer.Ordinal);
-        var mapCount = 0;
-        var stampCount = 0;
+        var context = new JournalValidationContext(tripImageAttachmentIds);
 
         for (var p = 0; p < doc.Pages.Count; p++)
         {
@@ -250,22 +345,12 @@ public static class JournalDocumentValidator
                     return Fail($"Page '{page.Id}' contains a null element at index {e}.");
                 }
 
-                var elementError = ValidateElement(element, elementIds, tripImageAttachmentIds, ref mapCount, ref stampCount);
+                var elementError = ValidateElement(element, elementIds, context);
                 if (elementError is not null)
                 {
                     return Fail(elementError);
                 }
             }
-        }
-
-        if (mapCount > 1)
-        {
-            return Fail("A journal chapter may contain at most 1 map element.");
-        }
-
-        if (stampCount > 1)
-        {
-            return Fail("A journal chapter may contain at most 1 stamp element.");
         }
 
         return new JournalDocumentValidationResult(true, null, doc);
@@ -274,9 +359,7 @@ public static class JournalDocumentValidator
     private static string? ValidateElement(
         JournalElementDoc element,
         HashSet<string> seenElementIds,
-        IReadOnlySet<Guid> tripImageAttachmentIds,
-        ref int mapCount,
-        ref int stampCount)
+        JournalValidationContext context)
     {
         if (string.IsNullOrWhiteSpace(element.Id) || element.Id.Length > MaxIdLength || element.Id.Contains('\0'))
         {
@@ -320,118 +403,17 @@ public static class JournalDocumentValidator
             return $"Element '{element.Id}' zIndex must be between {MinZIndex} and {MaxZIndex}.";
         }
 
-        switch (element.Type)
+        if (!JournalElementRuleRegistry.Rules.TryGetValue(element.Type, out var rule))
         {
-            case "map":
-                mapCount++;
-                if (element.Style is not null && !AllowedMapStyles.Contains(element.Style))
-                {
-                    return $"Map element '{element.Id}' has an invalid style '{element.Style}'.";
-                }
-                return null;
-
-            case "stamp":
-                stampCount++;
-                if (element.CountryCode is not null)
-                {
-                    var code = element.CountryCode.Trim();
-                    if (code.Length != 2 || !char.IsAsciiLetter(code[0]) || !char.IsAsciiLetter(code[1]))
-                    {
-                        return $"Stamp element '{element.Id}' has an invalid countryCode.";
-                    }
-                }
-                return null;
-
-            case "stops":
-            case "gallery":
-                return ValidateScopedElement(element);
-
-            case "photo":
-                if (string.IsNullOrWhiteSpace(element.AttachmentId) || !Guid.TryParse(element.AttachmentId, out var attId))
-                {
-                    return $"Photo element '{element.Id}' has an invalid attachmentId.";
-                }
-                if (!tripImageAttachmentIds.Contains(attId))
-                {
-                    return $"Photo element '{element.Id}' references an attachment that is not an image on this trip.";
-                }
-                if (string.IsNullOrWhiteSpace(element.Frame) || !AllowedPhotoFrames.Contains(element.Frame))
-                {
-                    return $"Photo element '{element.Id}' has an invalid frame '{element.Frame}'.";
-                }
-                if (element.Caption is not null && (element.Caption.Length > MaxCaptionLength || element.Caption.Contains('\0')))
-                {
-                    return $"Photo element '{element.Id}' caption exceeds {MaxCaptionLength} characters or contains invalid characters.";
-                }
-                return null;
-
-            case "note":
-                if (element.Text is null)
-                {
-                    return $"Note element '{element.Id}' must include text.";
-                }
-                if (element.Text.Length > MaxNoteTextLength || element.Text.Contains('\0'))
-                {
-                    return $"Note element '{element.Id}' text exceeds {MaxNoteTextLength} characters or contains invalid characters.";
-                }
-                if (element.Title is not null && (element.Title.Length > MaxNoteTitleLength || element.Title.Contains('\0')))
-                {
-                    return $"Note element '{element.Id}' title exceeds {MaxNoteTitleLength} characters or contains invalid characters.";
-                }
-                if (element.FontScale is not { } fontScale || !double.IsFinite(fontScale) ||
-                    fontScale < MinFontScale || fontScale > MaxFontScale)
-                {
-                    return $"Note element '{element.Id}' fontScale must be between {MinFontScale} and {MaxFontScale}.";
-                }
-                if (element.Variant is not null && !AllowedNoteVariants.Contains(element.Variant))
-                {
-                    return $"Note element '{element.Id}' has an invalid variant '{element.Variant}'.";
-                }
-                if (element.StickyColor is not null && !AllowedStickyColors.Contains(element.StickyColor))
-                {
-                    return $"Note element '{element.Id}' has an invalid stickyColor '{element.StickyColor}'.";
-                }
-                return null;
-
-            case "sticker":
-                if (string.IsNullOrWhiteSpace(element.StickerId) || !AllowedStickerIds.Contains(element.StickerId))
-                {
-                    return $"Sticker element '{element.Id}' has an unsupported stickerId '{element.StickerId}'.";
-                }
-                if (element.ColorVariant is not null && !AllowedStickerColorVariants.Contains(element.ColorVariant))
-                {
-                    return $"Sticker element '{element.Id}' has an invalid colorVariant '{element.ColorVariant}'.";
-                }
-                return null;
-
-            default:
-                return $"Element '{element.Id}' has an unknown type '{element.Type}'.";
-        }
-    }
-
-    private static string? ValidateScopedElement(JournalElementDoc element)
-    {
-        if (element.Scope is not ("all" or "day"))
-        {
-            return $"Element '{element.Id}' has an invalid scope '{element.Scope}'.";
+            return $"Element '{element.Id}' has an unknown type '{element.Type}'.";
         }
 
-        if (element.DayId is not null && !Guid.TryParse(element.DayId, out _))
+        if (rule.Uniqueness == ElementUniquenessScope.ChapterSingleton && !context.SeenSingletons.Add(element.Type))
         {
-            return $"Element '{element.Id}' has an invalid dayId.";
+            return $"A journal chapter may contain at most 1 {element.Type} element.";
         }
 
-        if (element.DayNumber is <= 0)
-        {
-            return $"Element '{element.Id}' has an invalid dayNumber.";
-        }
-
-        if (element.Scope == "day" && element.DayId is null && element.DayNumber is null)
-        {
-            return $"Day-scoped element '{element.Id}' must specify dayId or dayNumber.";
-        }
-
-        return null;
+        return rule.Validate(element, context);
     }
 
     private static JournalDocumentValidationResult Fail(string error) =>

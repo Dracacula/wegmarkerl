@@ -1,11 +1,11 @@
 import type { JournalStopDto, JournalTripDto } from '@/lib/types';
-import { getCountryName } from './atlasMath';
+import { getCountryName } from '@/components/atlas/atlasMath';
 import {
   parseJournalDocument,
   type JournalDocumentV1,
-  type JournalElement,
   type JournalPageDoc,
 } from './journalDocument';
+import { buildRichKeepsakeChapterDocument } from './journalLayout';
 
 export const MAX_STORY_STOPS = 8;
 export const PHOTOS_PER_PAGE = 3;
@@ -191,106 +191,13 @@ export function splitJournalNote(
 }
 
 /**
- * Synthesizes a clean 2-page scrapbook intro spread when a trip DTO does not carry
- * a persisted `activeChapter.documentJson` (e.g. legacy fixtures or before first load).
+ * Synthesizes a calibrated Rich Keepsake Spread when a trip DTO does not carry
+ * a persisted `activeChapter.documentJson`.
  */
 export function buildFallbackChapterDocument(
   trip: JournalTripDto
 ): JournalDocumentV1 {
-  const firstDay =
-    trip.days?.find((d) => d.kind === 'Day') ?? trip.days?.[0] ?? null;
-
-  const leftElements: JournalElement[] = [
-    {
-      id: `fallback-map-${trip.tripId}`,
-      type: 'map',
-      x: 8,
-      y: 12,
-      w: 84,
-      h: 52,
-      rotation: 0,
-      zIndex: 1,
-      style: 'taped',
-    },
-  ];
-
-  if (trip.countries.length > 0) {
-    leftElements.push({
-      id: `fallback-stamp-${trip.tripId}`,
-      type: 'stamp',
-      x: 56,
-      y: 56,
-      w: 34,
-      h: 18,
-      rotation: -2,
-      zIndex: 2,
-      countryCode: null,
-    });
-  }
-
-  const rightElements: JournalElement[] = [
-    {
-      id: `fallback-stops-${trip.tripId}`,
-      type: 'stops',
-      x: 8,
-      y: 16,
-      w: trip.images.length > 0 ? 50 : 84,
-      h: 32,
-      rotation: 0,
-      zIndex: 1,
-      scope: 'all',
-      dayId: null,
-      dayNumber: null,
-    },
-  ];
-
-  if (trip.images.length > 0) {
-    rightElements.push({
-      id: `fallback-gallery-${trip.tripId}`,
-      type: 'gallery',
-      x: 60,
-      y: 16,
-      w: 32,
-      h: 28,
-      rotation: 0,
-      zIndex: 2,
-      scope: 'all',
-      dayId: null,
-      dayNumber: null,
-    });
-  }
-
-  rightElements.push({
-    id: `fallback-note-${trip.tripId}`,
-    type: 'note',
-    x: 8,
-    y: 52,
-    w: 84,
-    h: 34,
-    rotation: 0,
-    zIndex: 3,
-    text: trip.note ?? '',
-    fontScale: 1.0,
-  });
-
-  return {
-    version: 1,
-    generatedDayKeys: ['intro'],
-    pages: [
-      {
-        id: `fallback-page-0-${trip.tripId}`,
-        dayId: firstDay?.dayId ?? null,
-        dayNumber: firstDay?.dayNumber ?? null,
-        elements: leftElements,
-      },
-      {
-        id: `fallback-page-1-${trip.tripId}`,
-        dayId: firstDay?.dayId ?? null,
-        dayNumber: firstDay?.dayNumber ?? null,
-        elements: rightElements,
-      },
-    ],
-  };
+  return buildRichKeepsakeChapterDocument(trip, 'en');
 }
 
 export function resolveTripChapterDocument(
@@ -315,13 +222,6 @@ type DistributiveOmit<T, K extends keyof T> = T extends unknown
   ? Omit<T, K>
   : never;
 
-/**
- * Builds the flat sequence of journal pages across all started trips:
- * - Page 0: Title, Page 1: Contents (1-based pageNumber = index + 1)
- * - Each trip chapter always starts on an even 0-based index (left page in a 2-page spread),
- *   rendering its `JournalPageDoc` pages plus a quiet right-hand `chapter-padding` leaf
- *   whenever the chapter has an odd number of pages.
- */
 export function buildJournalPages(
   trips: readonly JournalTripDto[],
   documentOverrides?: ReadonlyMap<string, JournalDocumentV1>
@@ -370,10 +270,6 @@ export function buildJournalPages(
   return pages;
 }
 
-/**
- * Builds a single-chapter page sequence for public `ShareScopeType.Journal` or
- * `IncludeJournal` shared views (no Title/TOC cover pages; opens directly on the chapter).
- */
 export function buildSingleChapterPages(
   trip: JournalTripDto,
   doc: JournalDocumentV1

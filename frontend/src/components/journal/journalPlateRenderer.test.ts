@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { JournalTripDto } from '@/lib/types';
-import type { CountriesDataset, CountryGeometry, LngLat } from './countriesData';
+import type { CountriesDataset, CountryGeometry, LngLat } from '@/components/atlas/countriesData';
 import {
   drawJournalMapPlate,
   drawUnderFoilPageSheet,

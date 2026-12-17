@@ -26,20 +26,20 @@ public sealed record JournalAutoFillResult(
 
 /// <summary>
 /// Pure, idempotent daily auto-fill rules for Travel Journal scrapbook chapters.
-/// Populates the Trip Intro spread once ('intro') and each eligible trip day once (by TripDay.Id),
+/// Populates the Rich Keepsake Trip Intro spread once ('intro') and each eligible trip day once (by TripDay.Id),
 /// never re-adding deleted elements or overwriting user geometry.
 /// </summary>
 public static class JournalAutoFillRules
 {
     public const string IntroKey = "intro";
 
-    // Conservative ruled-note capacity constants derived from 492x664 page geometry at fontScale = 1.0:
-    // 2.75cqw font (~13.5px) at w = 84% (~413px) fits ~48 chars/line; ruled line pitch = 4.54cqw (~3.36% height).
+    // Conservative ruled-note capacity constants derived from 480x640 page geometry at fontScale = 1.0:
+    // 2.75cqw font (~13.2px) at w = 86% (~412px) fits ~48 chars/line; ruled line pitch = 4.54cqw (~3.36% height).
     private const int CharsPerNoteLine = 48;
     private const double LineHeightPercent = 3.36;
     private const double NoteHeaderOverheadPercent = 5.0;
-    private const double IntroNoteY = 52.0;
-    private const double IntroNoteDefaultH = 28.0;
+    private const double IntroNoteY = 66.0;
+    private const double IntroNoteDefaultH = 24.0;
     private const double NoteBottomMarginPercent = 94.0;
     private const double ContinuationNoteY = 10.0;
     private const double ContinuationNoteMaxH = 84.0;
@@ -67,17 +67,17 @@ public static class JournalAutoFillRules
             var isMultiDay = allDayKindCount > 1 || eligibleDays.Count > 1;
             var firstDayIdStr = firstDay?.DayId.ToString();
 
-            // Page 1 (Left): Map + optional Passport Stamp (if >= 1 unlocked country) + open bottom paper.
+            // Page 1 (Left): Taped Map + optional Passport Stamp + Journey Stats ledger.
             var leftElements = new List<JournalElementDoc>
             {
                 new()
                 {
                     Id = Guid.NewGuid().ToString(),
                     Type = "map",
-                    X = 8,
+                    X = 7,
                     Y = 12,
-                    W = 84,
-                    H = 52,
+                    W = 86,
+                    H = 43,
                     Rotation = 0,
                     ZIndex = 1,
                     Style = "taped"
@@ -90,15 +90,29 @@ public static class JournalAutoFillRules
                 {
                     Id = Guid.NewGuid().ToString(),
                     Type = "stamp",
-                    X = 56,
-                    Y = 56,
-                    W = 34,
-                    H = 18,
+                    X = 61,
+                    Y = 42,
+                    W = 31,
+                    H = 15,
                     Rotation = -2,
                     ZIndex = 2,
                     CountryCode = null
                 });
             }
+
+            leftElements.Add(new JournalElementDoc
+            {
+                Id = Guid.NewGuid().ToString(),
+                Type = "stats",
+                X = 7,
+                Y = 60,
+                W = 86,
+                H = 24,
+                Rotation = 0,
+                ZIndex = 3,
+                Style = "ledger",
+                DistanceUnit = "km"
+            });
 
             doc.Pages.Add(new JournalPageDoc
             {
@@ -108,17 +122,18 @@ public static class JournalAutoFillRules
                 Elements = leftElements
             });
 
-            // Page 2 (Right): Stops + optional Day 1 / past-trip Gallery + starter Note (with legacy spill).
+            // Page 2 (Right): Stops + optional Gallery + Weather Log + Quote Card + starter Note (with legacy spill).
+            var includeIntroGallery = firstDayHasPhotos || (isTripOver && context.HasAnyPhotos);
             var rightElements = new List<JournalElementDoc>
             {
                 new()
                 {
                     Id = Guid.NewGuid().ToString(),
                     Type = "stops",
-                    X = 8,
-                    Y = 16,
-                    W = 50,
-                    H = 32,
+                    X = 7,
+                    Y = 12,
+                    W = includeIntroGallery ? 46 : 86,
+                    H = 29,
                     Rotation = 0,
                     ZIndex = 1,
                     Scope = isMultiDay && firstDay is not null ? "day" : "all",
@@ -127,7 +142,6 @@ public static class JournalAutoFillRules
                 }
             };
 
-            var includeIntroGallery = firstDayHasPhotos || (isTripOver && context.HasAnyPhotos);
             if (includeIntroGallery)
             {
                 var galleryScopeDay = isMultiDay && firstDay is not null && firstDayHasPhotos;
@@ -135,10 +149,10 @@ public static class JournalAutoFillRules
                 {
                     Id = Guid.NewGuid().ToString(),
                     Type = "gallery",
-                    X = 60,
-                    Y = 16,
-                    W = 32,
-                    H = 28,
+                    X = 56,
+                    Y = 12,
+                    W = 37,
+                    H = 29,
                     Rotation = 0,
                     ZIndex = 2,
                     Scope = galleryScopeDay ? "day" : "all",
@@ -147,8 +161,37 @@ public static class JournalAutoFillRules
                 });
             }
 
+            rightElements.Add(new JournalElementDoc
+            {
+                Id = Guid.NewGuid().ToString(),
+                Type = "weather",
+                X = 7,
+                Y = 44,
+                W = 41,
+                H = 19,
+                Rotation = 0,
+                ZIndex = 3,
+                Condition = "partly-cloudy",
+                Unit = "C",
+                DateLabel = firstDay?.ResolvedDate?.ToString("yyyy-MM-dd")
+            });
+
+            rightElements.Add(new JournalElementDoc
+            {
+                Id = Guid.NewGuid().ToString(),
+                Type = "quote",
+                X = 51,
+                Y = 44,
+                W = 42,
+                H = 19,
+                Rotation = 0,
+                ZIndex = 4,
+                Style = "serif",
+                Text = string.Empty
+            });
+
             var legacyNote = context.LegacyNoteText ?? string.Empty;
-            var introMaxH = NoteBottomMarginPercent - IntroNoteY; // 42%
+            var introMaxH = NoteBottomMarginPercent - IntroNoteY; // 28%
             var introMaxLines = Math.Max(1, (int)Math.Floor((introMaxH - NoteHeaderOverheadPercent) / LineHeightPercent));
             var continuationMaxLines = Math.Max(1, (int)Math.Floor((ContinuationNoteMaxH - NoteHeaderOverheadPercent) / LineHeightPercent));
 
@@ -162,12 +205,12 @@ public static class JournalAutoFillRules
             {
                 Id = Guid.NewGuid().ToString(),
                 Type = "note",
-                X = 8,
+                X = 7,
                 Y = IntroNoteY,
-                W = 84,
+                W = 86,
                 H = desiredFirstH,
                 Rotation = 0,
-                ZIndex = 3,
+                ZIndex = 5,
                 Text = firstChunk,
                 FontScale = 1.0
             });
@@ -200,9 +243,9 @@ public static class JournalAutoFillRules
                         {
                             Id = Guid.NewGuid().ToString(),
                             Type = "note",
-                            X = 8,
+                            X = 7,
                             Y = ContinuationNoteY,
-                            W = 84,
+                            W = 86,
                             H = noteH,
                             Rotation = 0,
                             ZIndex = 1,
@@ -250,10 +293,10 @@ public static class JournalAutoFillRules
                     {
                         Id = Guid.NewGuid().ToString(),
                         Type = "stops",
-                        X = 8,
-                        Y = 10,
-                        W = 84,
-                        H = 28,
+                        X = 7,
+                        Y = 12,
+                        W = 47,
+                        H = 32,
                         Rotation = 0,
                         ZIndex = 1,
                         Scope = "day",
@@ -264,15 +307,55 @@ public static class JournalAutoFillRules
                     {
                         Id = Guid.NewGuid().ToString(),
                         Type = "gallery",
-                        X = 8,
-                        Y = 42,
-                        W = 84,
-                        H = 26,
+                        X = 57,
+                        Y = 12,
+                        W = 36,
+                        H = 32,
                         Rotation = 0,
                         ZIndex = 2,
                         Scope = "day",
                         DayId = dayKey,
                         DayNumber = day.DayNumber
+                    },
+                    new JournalElementDoc
+                    {
+                        Id = Guid.NewGuid().ToString(),
+                        Type = "weather",
+                        X = 7,
+                        Y = 47,
+                        W = 41,
+                        H = 18,
+                        Rotation = 0,
+                        ZIndex = 3,
+                        Condition = "partly-cloudy",
+                        Unit = "C",
+                        DateLabel = day.ResolvedDate?.ToString("yyyy-MM-dd")
+                    },
+                    new JournalElementDoc
+                    {
+                        Id = Guid.NewGuid().ToString(),
+                        Type = "quote",
+                        X = 51,
+                        Y = 47,
+                        W = 42,
+                        H = 18,
+                        Rotation = 0,
+                        ZIndex = 4,
+                        Style = "minimal",
+                        Text = string.Empty
+                    },
+                    new JournalElementDoc
+                    {
+                        Id = Guid.NewGuid().ToString(),
+                        Type = "note",
+                        X = 7,
+                        Y = 68,
+                        W = 86,
+                        H = 22,
+                        Rotation = 0,
+                        ZIndex = 5,
+                        Text = string.Empty,
+                        FontScale = 1.0
                     }
                 ]
             });
@@ -392,7 +475,30 @@ public static class JournalAutoFillRules
                     Text = e.Text,
                     FontScale = e.FontScale,
                     StickerId = e.StickerId,
-                    ColorVariant = e.ColorVariant
+                    ColorVariant = e.ColorVariant,
+                    Locked = e.Locked,
+                    ShowConnectingLines = e.ShowConnectingLines,
+                    ShowCaption = e.ShowCaption,
+                    Variant = e.Variant,
+                    StickyColor = e.StickyColor,
+                    DistanceUnit = e.DistanceUnit,
+                    HighlightLabel = e.HighlightLabel,
+                    Attribution = e.Attribution,
+                    Mode = e.Mode,
+                    OriginCode = e.OriginCode,
+                    OriginLabel = e.OriginLabel,
+                    DestinationCode = e.DestinationCode,
+                    DestinationLabel = e.DestinationLabel,
+                    Carrier = e.Carrier,
+                    LineNumber = e.LineNumber,
+                    DateLabel = e.DateLabel,
+                    TimeLabel = e.TimeLabel,
+                    BookingRef = e.BookingRef,
+                    Condition = e.Condition,
+                    TempHighC = e.TempHighC,
+                    TempLowC = e.TempLowC,
+                    Unit = e.Unit,
+                    LocationLabel = e.LocationLabel
                 }).ToList()
             }).ToList()
         };

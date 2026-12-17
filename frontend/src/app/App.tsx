@@ -32,6 +32,7 @@ import { AdminSettingsPage } from '@/pages/AdminSettingsPage';
 import { ErrorBoundary } from './ErrorBoundary';
 
 const AtlasPage = lazy(() => import('@/pages/AtlasPage'));
+const JournalPage = lazy(() => import('@/pages/JournalPage'));
 
 function AtlasRouteFallback() {
   const { t } = useTranslation();
@@ -103,6 +104,16 @@ function LegacyInviteRedirect() {
   );
 }
 
+function LegacyJournalRedirect() {
+  const { tripId } = useParams<{ tripId?: string }>();
+  return (
+    <Navigate
+      to={tripId ? `/journal/${encodeURIComponent(tripId)}` : '/journal'}
+      replace
+    />
+  );
+}
+
 function AppRoutes() {
   return (
     <Routes>
@@ -141,25 +152,27 @@ function AppRoutes() {
         }
       />
       <Route
-        path="/atlas/journal"
+        path="/journal"
         element={
           <RequireAuth>
             <Suspense fallback={<AtlasRouteFallback />}>
-              <AtlasPage />
+              <JournalPage />
             </Suspense>
           </RequireAuth>
         }
       />
       <Route
-        path="/atlas/journal/:tripId"
+        path="/journal/:tripId"
         element={
           <RequireAuth>
             <Suspense fallback={<AtlasRouteFallback />}>
-              <AtlasPage />
+              <JournalPage />
             </Suspense>
           </RequireAuth>
         }
       />
+      <Route path="/atlas/journal" element={<Navigate to="/journal" replace />} />
+      <Route path="/atlas/journal/:tripId" element={<LegacyJournalRedirect />} />
       <Route
         path="/admin"
         element={

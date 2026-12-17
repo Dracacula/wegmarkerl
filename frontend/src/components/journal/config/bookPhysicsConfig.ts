@@ -1,0 +1,15 @@
+export const BOOK_PHYSICS_CONFIG = {
+  pageWidthPx: 480,
+  pageHeightPx: 640,
+  coverBezelPx: 14,
+  coverMidpointThreshold: 0.5,
+  coverDeckRevealThreshold: 0.82,
+  swipeStartThresholdPx: 9,
+  swipeCommitThreshold: 0.3,
+  turnAnimationDurationMs: 360,
+  floatingHandleSizePx: 48,
+  floatingViewportMarginPx: 12,
+  floatingPanelDesktopWidthPx: 328,
+  floatingPanelMobileMaxHeightRatio: 0.58,
+  historyMaxDepth: 40,
+} as const;

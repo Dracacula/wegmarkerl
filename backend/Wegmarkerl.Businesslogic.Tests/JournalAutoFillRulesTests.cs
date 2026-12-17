@@ -48,20 +48,25 @@ public sealed class JournalAutoFillRulesTests
         Assert.DoesNotContain(outboundId.ToString(), result.Document.GeneratedDayKeys);
         Assert.DoesNotContain(returnId.ToString(), result.Document.GeneratedDayKeys);
 
-        // Page 1 has Map + Stamp.
+        // Page 1 has Map + Stamp + Journey Stats ledger.
         Assert.Contains(result.Document.Pages[0].Elements, e => e.Type == "map" && e.Style == "taped");
         Assert.Contains(result.Document.Pages[0].Elements, e => e.Type == "stamp");
+        Assert.Contains(result.Document.Pages[0].Elements, e => e.Type == "stats" && e.Style == "ledger");
 
-        // Page 2 has Day 1 Stops, Day 1 Gallery (triggered by Outbound photos folding into Day 1), and starter Note.
+        // Page 2 has Day 1 Stops, Day 1 Gallery (triggered by Outbound photos folding into Day 1), Weather, Quote, and starter Note.
         Assert.Contains(result.Document.Pages[1].Elements, e => e.Type == "stops" && e.Scope == "day" && e.DayId == day1Id.ToString());
         Assert.Contains(result.Document.Pages[1].Elements, e => e.Type == "gallery" && e.Scope == "day" && e.DayId == day1Id.ToString());
+        Assert.Contains(result.Document.Pages[1].Elements, e => e.Type == "weather" && e.Condition == "partly-cloudy");
+        Assert.Contains(result.Document.Pages[1].Elements, e => e.Type == "quote" && e.Style == "serif");
         Assert.Contains(result.Document.Pages[1].Elements, e => e.Type == "note" && e.FontScale == 1.0);
 
-        // Page 3 has Day 2 Stops + Gallery.
+        // Page 3 has Day 2 Stops + Gallery + Weather + Quote + Note.
         Assert.Equal(day2Id.ToString(), result.Document.Pages[2].DayId);
         Assert.Equal(2, result.Document.Pages[2].DayNumber);
         Assert.Contains(result.Document.Pages[2].Elements, e => e.Type == "stops" && e.DayId == day2Id.ToString());
         Assert.Contains(result.Document.Pages[2].Elements, e => e.Type == "gallery" && e.DayId == day2Id.ToString());
+        Assert.Contains(result.Document.Pages[2].Elements, e => e.Type == "weather");
+        Assert.Contains(result.Document.Pages[2].Elements, e => e.Type == "quote");
 
         // Document validates cleanly.
         var json = JournalDocumentJson.Serialize(result.Document);

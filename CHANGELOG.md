@@ -16,17 +16,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- Dynamic Travel Journal scrapbook canvas in the hardcover book style with closed-book hardcover view and customizable front-cover editor (4 linen colors, 5 emblems, custom title/subtitle, cover photo, gold foil & relief embossing)
-- Seamless spread-wide element dragging and resizing across the center fold, floating draggable left `Werkzeugkiste` (desktop) and bottom-sheet `Werkzeugkiste` (mobile), page creation & deletion (with confirmation for occupied pages), and a `"Back to index"` jump button
-- Toolbox elements with live sync, lock/duplicate, and proportional scaling: Map (`1/1`), Passport Stamp (`1/1`), live Stops (`all` or specific day, with connecting route lines vs. plain list toggle), live Gallery (`all` or specific day), single Photos placeable anywhere on the spread (with inline editable & hideable captions and frame styles), Note fields in 4 variants (`lined` with editable title, `lined-untitled`, `unlined`, and 4-color `sticky` notes), and 19 bespoke SVG travel stickers & tapes
-- Right-click (desktop) and long-press (mobile) Quick Add for notes and photos outside Design mode
-- Idempotent daily auto-fill as each trip day begins (preserving deleted/moved elements and migrating existing `JournalNote` texts)
+- Standalone Travel Journal Studio on its own top-level `/journal` route (with legacy `/atlas/journal` redirects), built on a pure 2D real-DOM spine-hinged book engine with Smyth-sewn binding, blind-embossed endpapers, 4 tactile inner paper textures (`cotton`, `dot-grid`, `ruled`, `laid`), and 4 preset-driven inner book styles (`Archival`, `Editorial`, `Field`, `Keepsake`)
+- Bespoke warm-stationery visual Design Toolbox (`Werkzeugkiste` card deck with miniature element previews and direct drag-and-drop onto pages on desktop; rounded bottom sheet with custom illustrated SVG icon tiles on mobile) spanning Cover, Front Matter, and Chapter contexts
+- Interactive golden-foiled passport stamps for un-scratched countries (clicking opens the Atlas directly to that country to scratch) that transform into authentic vintage ink passport stamps once scratched
+- Bird's-eye Spread Overview modal (`G` shortcut), live magnetic editorial alignment snap guides when dragging canvas elements, optional synthesized paper-turn sound toggle, and a cleaner top bar without the legacy paginator
+- Rich Keepsake widgets (`stats` journey ledger, `weather` log, `quote` card, and `ticket` stub) alongside route map, passport stamp, live stops, photo gallery, single photos, 4 note styles, and 19 bespoke SVG travel stickers & tapes
+- Revised Rich Keepsake Spread Auto-Fill (composing map, stamp, journey stats, stops, gallery, weather log, quote card, and starter notes) plus on-demand **Auto-Arrange Page** and **Auto-Fill Keepsake Spread** actions (both undo-safe)
 - Collaborative trip journal chapters (Owner toggle with opt-in/opt-out per Editor and optimistic concurrency conflict resolution)
 - Public read-only Travel Journal share links (`Journal` scope and `Include travel journal` on `FullTrip` links), with scoped image access and automatic revocation when a member is removed or demoted
 - Tap-to-check PWA updates on the Settings version label with `Cache-Control: no-cache` on `/sw.js`, `/index.html`, and `/manifest.webmanifest`
 
 ### Changed
-- Atlas country foil now unlocks on departure day (and per country on the first day visited, Advent-calendar style), while the Travel Journal opens immediately without foil gating and includes upcoming trips in its auto-generated Index
+- Atlas country foil now unlocks on departure day (and per country on the first day visited, Advent-calendar style), while the Travel Journal opens immediately on `/journal` without foil gating and includes upcoming trips in its customizable Index
 
 ## [0.3.0] - 2026-12-16
 

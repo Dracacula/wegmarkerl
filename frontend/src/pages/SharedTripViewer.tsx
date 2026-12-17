@@ -19,7 +19,7 @@ import {
 } from '@/components/ui';
 import { SettingsMenu } from '@/components/layout/SettingsMenu';
 import { useTheme } from '@/theme/ThemeProvider';
-import { ReadOnlyJournalBook } from '@/components/atlas/Journal';
+import { ReadOnlyJournalBook } from '@/components/journal';
 import { loadCountriesData } from '@/components/atlas/countriesData';
 import {
   TripLayout,

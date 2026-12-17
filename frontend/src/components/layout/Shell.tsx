@@ -8,8 +8,13 @@ import { LAST_NON_ATLAS_PATH_KEY } from '@/lib/sessionKeys';
 
 export { LAST_NON_ATLAS_PATH_KEY };
 
-function isAtlasPath(pathname: string): boolean {
-  return pathname === '/atlas' || pathname.startsWith('/atlas/');
+function isAtlasOrJournalPath(pathname: string): boolean {
+  return (
+    pathname === '/atlas' ||
+    pathname.startsWith('/atlas/') ||
+    pathname === '/journal' ||
+    pathname.startsWith('/journal/')
+  );
 }
 
 function saveLastNonAtlasPath(path: string): void {
@@ -27,7 +32,7 @@ function getLastNonAtlasPath(): string {
       stored &&
       stored.startsWith('/') &&
       !stored.startsWith('//') &&
-      !isAtlasPath(stored.split(/[?#]/)[0])
+      !isAtlasOrJournalPath(stored.split(/[?#]/)[0])
     ) {
       return stored;
     }
@@ -37,14 +42,24 @@ function getLastNonAtlasPath(): string {
   return '/';
 }
 
-export function BrandMark({ to }: { to?: string }) {
+export function BrandMark({
+  to,
+  compactOnMobile = false,
+}: {
+  to?: string;
+  compactOnMobile?: boolean;
+}) {
   const { t } = useTranslation();
   const content = (
     <>
       <span className="h-7 w-7 rounded-[var(--radius-control)] bg-[var(--route-primary)] text-[var(--ink-inverse)] inline-flex items-center justify-center shrink-0">
         <Compass className="h-4 w-4" />
       </span>
-      <span className="font-semibold text-sm tracking-tight text-[var(--ink-primary)] truncate">
+      <span
+        className={`font-semibold text-sm tracking-tight text-[var(--ink-primary)] truncate ${
+          compactOnMobile ? 'hidden sm:inline' : ''
+        }`}
+      >
         {t('app.name')}
       </span>
     </>
@@ -66,11 +81,14 @@ function AtlasHeaderNav({ waitingCount }: { waitingCount: number }) {
   const navigate = useNavigate();
 
   const isAtlasActive = location.pathname === '/atlas' || location.pathname === '/atlas/';
-  const isJournalActive = location.pathname.startsWith('/atlas/journal');
+  const isJournalActive =
+    location.pathname === '/journal' ||
+    location.pathname.startsWith('/journal/') ||
+    location.pathname.startsWith('/atlas/journal');
   const hasWaiting = waitingCount > 0;
 
   useEffect(() => {
-    if (!isAtlasPath(location.pathname)) {
+    if (!isAtlasOrJournalPath(location.pathname)) {
       saveLastNonAtlasPath(`${location.pathname}${location.search}`);
     }
   }, [location.pathname, location.search]);
@@ -88,7 +106,7 @@ function AtlasHeaderNav({ waitingCount }: { waitingCount: number }) {
       navigate(getLastNonAtlasPath());
       return;
     }
-    if (!isAtlasPath(location.pathname)) {
+    if (!isAtlasOrJournalPath(location.pathname)) {
       saveLastNonAtlasPath(`${location.pathname}${location.search}`);
     }
     navigate('/atlas');
@@ -99,10 +117,15 @@ function AtlasHeaderNav({ waitingCount }: { waitingCount: number }) {
       navigate(getLastNonAtlasPath());
       return;
     }
-    if (!isAtlasPath(location.pathname)) {
+    if (!isAtlasOrJournalPath(location.pathname)) {
       saveLastNonAtlasPath(`${location.pathname}${location.search}`);
     }
-    navigate('/atlas/journal');
+    const tripMatch = /^\/trips\/([^/?#]+)/.exec(location.pathname);
+    if (tripMatch && tripMatch[1]) {
+      navigate(`/journal/${encodeURIComponent(tripMatch[1])}`);
+      return;
+    }
+    navigate('/journal');
   };
 
   const baseBtnClass =
@@ -157,6 +180,7 @@ export function AppHeader({
   trailing,
   sticky = false,
   hideAtlasNav = false,
+  alwaysShowCenter = false,
   className = '',
 }: {
   leading: React.ReactNode;
@@ -164,6 +188,7 @@ export function AppHeader({
   trailing?: React.ReactNode;
   sticky?: boolean;
   hideAtlasNav?: boolean;
+  alwaysShowCenter?: boolean;
   className?: string;
 }) {
   const inRouter = useInRouterContext();
@@ -173,14 +198,30 @@ export function AppHeader({
 
   return (
     <header
-      className={`h-[var(--mobile-header-height)] md:h-[var(--header-height)] px-3 sm:px-5 bg-[var(--surface)] border-b border-[var(--border-subtle)] flex items-center justify-between gap-2 sm:gap-3 shrink-0 ${
+      className={`h-[var(--mobile-header-height)] md:h-[var(--header-height)] px-2.5 sm:px-5 bg-[var(--surface)] border-b border-[var(--border-subtle)] flex items-center justify-between gap-1.5 sm:gap-3 shrink-0 ${
         sticky ? 'sticky top-0 z-20' : ''
       } ${className}`}
     >
-      <div className="flex items-center gap-2 min-w-0 flex-1 md:flex-initial">{leading}</div>
-      {center && <div className="hidden md:flex items-center justify-center shrink-0">{center}</div>}
+      <div
+        className={`flex items-center gap-2 min-w-0 ${
+          alwaysShowCenter ? 'shrink-0' : 'flex-1 md:flex-initial'
+        }`}
+      >
+        {leading}
+      </div>
+      {center && (
+        <div
+          className={
+            alwaysShowCenter
+              ? 'flex items-center justify-center min-w-0 flex-1 overflow-x-auto atlas-scroll-hidden'
+              : 'hidden md:flex items-center justify-center shrink-0'
+          }
+        >
+          {center}
+        </div>
+      )}
       {(showAtlasNav || trailing) && (
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           {showAtlasNav && <AtlasHeaderNav waitingCount={waitingCount} />}
           {trailing}
         </div>
