@@ -402,12 +402,22 @@ public sealed class AtlasService(
             from d in db.TripDays.AsNoTracking()
             where qualifyingTripIds.Contains(d.TripId)
             join l in db.TravelLegs.AsNoTracking() on d.Id equals l.TripDayId
-            select new { d.TripId, l.Id, l.TripDayId }
+            select new
+            {
+                d.TripId,
+                l.TripDayId,
+                Leg = new JournalLegSource(
+                    l.Id, l.Mode, l.Carrier, l.LineOrFlightNumber, l.BookingRef, l.DepartureTime, l.FromStopId, l.ToStopId)
+            }
         ).ToListAsync(cancellationToken);
+
+        var legSourcesByTrip = legRows
+            .GroupBy(l => l.TripId)
+            .ToDictionary(g => g.Key, g => g.ToDictionary(l => l.Leg.Id, l => l.Leg));
 
         var legDayByTrip = legRows
             .GroupBy(l => l.TripId)
-            .ToDictionary(g => g.Key, g => g.ToDictionary(l => l.Id, l => l.TripDayId));
+            .ToDictionary(g => g.Key, g => g.ToDictionary(l => l.Leg.Id, l => l.TripDayId));
 
         var notesByTrip = await db.JournalNotes
             .AsNoTracking()
@@ -432,12 +442,12 @@ public sealed class AtlasService(
             .AsNoTracking()
             .Where(a => qualifyingTripIds.Contains(a.TripId)
                 && (a.Kind == AttachmentKind.TicketPdf || a.Kind == AttachmentKind.TicketImage))
-            .Select(a => new { a.TripId, a.OwnerType, a.OwnerId })
+            .Select(a => new { a.TripId, Ref = new JournalAttachmentRef(a.Id, a.OwnerType, a.OwnerId, a.CreatedAt, a.BookingCode) })
             .ToListAsync(cancellationToken);
 
         var ticketsByTrip = ticketRows
             .GroupBy(t => t.TripId)
-            .ToDictionary(g => g.Key, g => g.Select(t => (t.OwnerType, t.OwnerId)).ToList());
+            .ToDictionary(g => g.Key, g => g.Select(t => t.Ref).ToList());
 
         var memberDisplayRows = await (
             from m in db.TripMembers.AsNoTracking()
@@ -598,13 +608,16 @@ public sealed class AtlasService(
             notesByTrip.TryGetValue(trip.TripId, out var legacyNoteText);
 
             var tripDayIds = tripDayMetas.Select(m => m.Day.Id).ToHashSet();
-            var photoCountByDay = JournalDayAttachmentRules.CountByDay(
-                rawTripImages.Select(i => (i.OwnerType, i.OwnerId)),
+            var photoIdsByDay = JournalDayAttachmentRules.PhotoIdsByDay(
+                rawTripImages.Select(i => new JournalAttachmentRef(i.Id, i.OwnerType, i.OwnerId, i.CreatedAt)),
                 tripDayIds, stopDayByStopId, legDayByLegId);
-            var ticketRowsOfTrip = ticketsByTrip.TryGetValue(trip.TripId, out var ticketList) ? ticketList : [];
-            var ticketCountByDay = JournalDayAttachmentRules.CountByDay(
-                ticketRowsOfTrip.Select(t => (t.OwnerType, t.OwnerId)),
-                tripDayIds, stopDayByStopId, legDayByLegId);
+            var ticketByDay = JournalDayAttachmentRules.TicketsByDay(
+                ticketsByTrip.TryGetValue(trip.TripId, out var ticketList) ? ticketList : [],
+                tripDayIds,
+                stopDayByStopId,
+                legDayByLegId,
+                legSourcesByTrip.TryGetValue(trip.TripId, out var legSources) ? legSources : [],
+                tripStopRows.ToDictionary(s => s.StopId, s => s.StopTitle));
 
             var autoFillDays = tripDayMetas
                 .Select(m => new JournalAutoFillDayFact(
@@ -614,8 +627,8 @@ public sealed class AtlasService(
                     m.DayNumber,
                     m.Day.SortOrder,
                     dayIdsWithStops.Contains(m.Day.Id),
-                    photoCountByDay.GetValueOrDefault(m.Day.Id),
-                    ticketCountByDay.ContainsKey(m.Day.Id),
+                    photoIdsByDay.GetValueOrDefault(m.Day.Id) ?? [],
+                    ticketByDay.GetValueOrDefault(m.Day.Id),
                     HasWeather: false))
                 .ToList();
 

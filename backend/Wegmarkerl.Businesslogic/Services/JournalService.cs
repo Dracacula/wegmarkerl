@@ -524,25 +524,30 @@ public sealed class JournalService(
         var rawStops = await db.TripStops
             .AsNoTracking()
             .Where(s => s.TripDay != null && s.TripDay.TripId == tripId)
-            .Select(s => new { s.Id, s.TripDayId, s.CountryCode, s.SortOrder })
+            .Select(s => new { s.Id, s.TripDayId, s.CountryCode, s.SortOrder, s.Title })
             .ToListAsync(cancellationToken);
 
         var rawLegs = await db.TravelLegs
             .AsNoTracking()
             .Where(l => l.TripDay != null && l.TripDay.TripId == tripId)
-            .Select(l => new { l.Id, l.TripDayId })
+            .Select(l => new
+            {
+                l.TripDayId,
+                Source = new JournalLegSource(
+                    l.Id, l.Mode, l.Carrier, l.LineOrFlightNumber, l.BookingRef, l.DepartureTime, l.FromStopId, l.ToStopId)
+            })
             .ToListAsync(cancellationToken);
 
         var rawImages = await db.Attachments
             .AsNoTracking()
             .Where(a => a.TripId == tripId && a.Kind == AttachmentKind.Image)
-            .Select(a => new { a.OwnerType, a.OwnerId })
+            .Select(a => new JournalAttachmentRef(a.Id, a.OwnerType, a.OwnerId, a.CreatedAt, a.BookingCode))
             .ToListAsync(cancellationToken);
 
         var rawTickets = await db.Attachments
             .AsNoTracking()
             .Where(a => a.TripId == tripId && (a.Kind == AttachmentKind.TicketPdf || a.Kind == AttachmentKind.TicketImage))
-            .Select(a => new { a.OwnerType, a.OwnerId })
+            .Select(a => new JournalAttachmentRef(a.Id, a.OwnerType, a.OwnerId, a.CreatedAt, a.BookingCode))
             .ToListAsync(cancellationToken);
 
         string? legacyNoteText = null;
@@ -556,13 +561,17 @@ public sealed class JournalService(
         }
 
         var stopDayById = rawStops.ToDictionary(s => s.Id, s => s.TripDayId);
-        var legDayById = rawLegs.ToDictionary(l => l.Id, l => l.TripDayId);
+        var legDayById = rawLegs.ToDictionary(l => l.Source.Id, l => l.TripDayId);
         var dayIdsWithStops = rawStops.Select(s => s.TripDayId).ToHashSet();
         var dayIds = rawDays.Select(d => d.Id).ToHashSet();
-        var photoCountByDay = JournalDayAttachmentRules.CountByDay(
-            rawImages.Select(i => (i.OwnerType, i.OwnerId)), dayIds, stopDayById, legDayById);
-        var ticketCountByDay = JournalDayAttachmentRules.CountByDay(
-            rawTickets.Select(t => (t.OwnerType, t.OwnerId)), dayIds, stopDayById, legDayById);
+        var photoIdsByDay = JournalDayAttachmentRules.PhotoIdsByDay(rawImages, dayIds, stopDayById, legDayById);
+        var ticketByDay = JournalDayAttachmentRules.TicketsByDay(
+            rawTickets,
+            dayIds,
+            stopDayById,
+            legDayById,
+            rawLegs.ToDictionary(l => l.Source.Id, l => l.Source),
+            rawStops.ToDictionary(s => s.Id, s => s.Title));
 
         var dayFacts = new List<JournalAutoFillDayFact>(rawDays.Count);
         var resolvedDateByDayId = new Dictionary<Guid, DateOnly?>(rawDays.Count);
@@ -585,8 +594,8 @@ public sealed class JournalService(
                 ordinal,
                 day.SortOrder,
                 dayIdsWithStops.Contains(day.Id),
-                photoCountByDay.GetValueOrDefault(day.Id),
-                ticketCountByDay.ContainsKey(day.Id),
+                photoIdsByDay.GetValueOrDefault(day.Id) ?? [],
+                ticketByDay.GetValueOrDefault(day.Id),
                 HasWeather: false));
         }
 

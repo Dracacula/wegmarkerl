@@ -1,32 +1,50 @@
 namespace Wegmarkerl.Businesslogic.Rules;
 
-/// <summary>What the itinerary says about one day, with outbound and return facts folded in and date-bound content already gated.</summary>
+/// <summary>What the itinerary says about one day, with outbound and return facts folded in.</summary>
 internal sealed record JournalDayView(
     JournalAutoFillDayFact Fact,
     bool Upcoming,
-    int PhotoCount,
-    bool HasTicket)
+    IReadOnlyList<Guid> PhotoIds,
+    JournalAutoFillTicketFact? Ticket)
 {
     public string DayKey => Fact.DayId.ToString();
-    public int VisiblePhotoCount => Upcoming ? 0 : PhotoCount;
-    public bool HasGallery => VisiblePhotoCount > 0;
+    public bool HasTicket => Ticket is not null;
+
+    /// <summary>Photos are date-bound: an upcoming day shows none.</summary>
+    public IReadOnlyList<Guid> VisiblePhotoIds => Upcoming ? [] : PhotoIds;
     public bool HasWeather => !Upcoming && Fact.HasWeather;
 }
 
 /// <summary>Puts elements into layout slots. Elements placed here carry the slot id and the slot rectangle.</summary>
 internal static class JournalPagePlacement
 {
+    public const string PhotoFrame = "clean";
+
+    private const int MaxTicketLabelLength = 60;
+    private const int MaxTicketLineLength = 32;
+    private const int MaxTicketTimeLength = 24;
+
+    /// <summary>Generated content of a day in reading order: photos, map, stops, ticket, weather, then the starter note.</summary>
     public static IReadOnlyList<JournalElementDoc> DayContent(JournalDayView day, bool includeStarterNote)
     {
         var content = new List<JournalElementDoc>();
-        if (day.HasGallery)
+        content.AddRange(day.VisiblePhotoIds.Select(id => new JournalElementDoc
         {
-            content.Add(Scoped("gallery", day));
-        }
+            Id = NewId(),
+            Type = "photo",
+            AttachmentId = id.ToString(),
+            Frame = PhotoFrame
+        }));
 
         if (day.Fact.HasStops)
         {
+            content.Add(new JournalElementDoc { Id = NewId(), Type = "map", DayId = day.DayKey });
             content.Add(Scoped("stops", day));
+        }
+
+        if (day.Ticket is { } ticket)
+        {
+            content.Add(TicketElement(ticket, day.Fact.ResolvedDate));
         }
 
         if (day.HasWeather)
@@ -122,20 +140,48 @@ internal static class JournalPagePlacement
         page.LayoutId = layout.Id;
     }
 
-    /// <summary>Adds generated content types the page does not show yet, without moving anything.</summary>
+    /// <summary>Adds generated content the page does not show yet (a photo by attachment, anything else by type), without moving anything.</summary>
     public static void AddMissingContent(JournalPageDoc page, JournalLayout layout, JournalDayView day)
     {
         var missing = DayContent(day, includeStarterNote: false)
-            .Where(candidate => page.Elements.All(e => e.Type != candidate.Type))
+            .Where(candidate => !page.Elements.Any(e => e.Type == candidate.Type
+                && (candidate.Type != "photo" || e.AttachmentId == candidate.AttachmentId)))
             .ToList();
         FillFreeSlots(page, layout, missing);
     }
 
+    /// <summary>Content the autopilot derives from the trip. It is rebuilt on a re-layout and never counts as the user's own.</summary>
     public static bool IsGenerated(JournalElementDoc element) =>
-        element.Type is "gallery" or "stops" or "weather"
+        element.Type is "gallery" or "stops" or "weather" or "photo" or "ticket"
+        || (element.Type == "map" && element.DayId is not null)
         || (element.Type == "note" && string.IsNullOrWhiteSpace(element.Text));
 
     public static bool HasUserContent(JournalPageDoc page) => page.Elements.Any(e => !IsGenerated(e));
+
+    private static JournalElementDoc TicketElement(JournalAutoFillTicketFact ticket, DateOnly? date) => new()
+    {
+        Id = NewId(),
+        Type = "ticket",
+        Mode = ticket.Mode,
+        OriginLabel = Clip(ticket.FromLabel, MaxTicketLabelLength),
+        DestinationLabel = Clip(ticket.ToLabel, MaxTicketLabelLength),
+        Carrier = Clip(ticket.Carrier, MaxTicketLabelLength),
+        LineNumber = Clip(ticket.LineNumber, MaxTicketLineLength),
+        BookingRef = Clip(ticket.BookingRef, MaxTicketLineLength),
+        TimeLabel = Clip(ticket.DepartureTime?.ToString("HH:mm"), MaxTicketTimeLength),
+        DateLabel = date?.ToString("yyyy-MM-dd")
+    };
+
+    private static string? Clip(string? value, int max)
+    {
+        var text = value?.Replace("\0", string.Empty).Trim();
+        if (string.IsNullOrEmpty(text))
+        {
+            return null;
+        }
+
+        return text.Length <= max ? text : text[..max];
+    }
 
     private static void Snap(JournalElementDoc element, JournalLayoutSlot slot)
     {

@@ -15,6 +15,7 @@ public sealed class JournalAutoFillRulesTests
         int photos = 0,
         bool stops = false,
         bool ticket = false,
+        JournalAutoFillTicketFact? ticketData = null,
         bool weather = false,
         TripDayKind kind = TripDayKind.Day,
         Guid? id = null) =>
@@ -25,9 +26,15 @@ public sealed class JournalAutoFillRulesTests
             kind == TripDayKind.Day ? sortOrder : null,
             sortOrder,
             stops,
-            photos,
-            ticket,
+            Ids(photos),
+            ticketData ?? (ticket ? new JournalAutoFillTicketFact() : null),
             weather);
+
+    private static IReadOnlyList<Guid> Ids(int count) =>
+        Enumerable.Range(0, count).Select(_ => Guid.NewGuid()).ToList();
+
+    private static string[] PhotoIds(JournalPageDoc page) =>
+        page.Elements.Where(e => e.Type == "photo").OrderBy(e => e.SlotId).Select(e => e.AttachmentId!).ToArray();
 
     private static JournalAutoFillContext Ctx(
         IReadOnlyList<JournalAutoFillDayFact> days,
@@ -53,9 +60,13 @@ public sealed class JournalAutoFillRulesTests
 
     private static void AssertValid(JournalDocument doc)
     {
+        var photoIds = doc.Pages.SelectMany(p => p.Elements)
+            .Where(e => e.Type == "photo")
+            .Select(e => Guid.Parse(e.AttachmentId!))
+            .ToHashSet();
         var validation = JournalDocumentValidator.Validate(
             JournalDocumentJson.Serialize(doc),
-            new HashSet<Guid>(),
+            photoIds,
             new HashSet<string>(),
             JournalStampRules.ExistingStamps(doc));
         Assert.True(validation.IsValid, validation.Error);
@@ -102,6 +113,8 @@ public sealed class JournalAutoFillRulesTests
             Assert.Equal(JournalArrangedBy.Auto, page.ArrangedBy);
             Assert.Contains(page.Elements, e => e.Type == "stops");
             Assert.DoesNotContain(page.Elements, e => e.Type is "gallery" or "photo" or "weather");
+            Assert.Equal("map", Assert.Single(page.Elements, e => e.Type == "map").Type);
+            Assert.Equal("m1", Assert.Single(page.Elements, e => e.Type == "map").SlotId);
             Assert.Contains(day.DayId.ToString(), doc.GeneratedDayKeys);
         }
 
@@ -126,9 +139,9 @@ public sealed class JournalAutoFillRulesTests
 
         var doc = Fill(null, ctx);
 
-        Assert.DoesNotContain(DayPage(doc, tomorrow).Elements, e => e.Type is "gallery" or "weather");
-        Assert.DoesNotContain(DayPage(doc, undated).Elements, e => e.Type is "gallery" or "weather");
-        Assert.Contains(DayPage(doc, todayDay).Elements, e => e.Type == "gallery");
+        Assert.DoesNotContain(DayPage(doc, tomorrow).Elements, e => e.Type is "photo" or "weather");
+        Assert.DoesNotContain(DayPage(doc, undated).Elements, e => e.Type is "photo" or "weather");
+        Assert.Equal(2, DayPage(doc, todayDay).Elements.Count(e => e.Type == "photo"));
     }
 
     [Theory]
@@ -164,7 +177,7 @@ public sealed class JournalAutoFillRulesTests
         var page = DayPage(Fill(null, Ctx([day])), day);
 
         Assert.Equal("day-mix.v1", page.LayoutId);
-        Assert.Equal("p1", Assert.Single(page.Elements, e => e.Type == "gallery").SlotId);
+        Assert.Equal("p1", Assert.Single(page.Elements, e => e.Type == "photo").SlotId);
         Assert.Equal("s1", Assert.Single(page.Elements, e => e.Type == "stops").SlotId);
         Assert.Equal("n1", Assert.Single(page.Elements, e => e.Type == "note").SlotId);
         var weather = Assert.Single(page.Elements, e => e.Type == "weather");
@@ -203,7 +216,8 @@ public sealed class JournalAutoFillRulesTests
 
         var relaidA = relaid.Pages.Single(p => p.DayId == a.ToString());
         Assert.Equal("two-photos.v1", relaidA.LayoutId);
-        Assert.Equal("p1", Assert.Single(relaidA.Elements, e => e.Type == "gallery").SlotId);
+        Assert.Equal(["p1", "p2"], relaidA.Elements.Where(e => e.Type == "photo").Select(e => e.SlotId).Order());
+        Assert.DoesNotContain(relaidA.Elements, e => e.Type == "gallery");
         Assert.Contains(relaidA.Elements, e => e.Type == "note" && e.Text == "Typed by the user");
 
         var relaidB = relaid.Pages.Single(p => p.DayId == b.ToString());
@@ -217,7 +231,7 @@ public sealed class JournalAutoFillRulesTests
         var doc = Fill(Assist(), Ctx([day]));
         var page = DayPage(doc, day);
         Assert.Equal("day-mix.v1", page.LayoutId);
-        Assert.DoesNotContain(page.Elements, e => e.Type == "gallery");
+        Assert.DoesNotContain(page.Elements, e => e.Type == "photo");
         var geometryBefore = page.Elements.ToDictionary(e => e.Id, e => (e.X, e.Y, e.W, e.H, e.SlotId));
 
         var withContent = Ctx([Day(1, Today.AddDays(-1), photos: 4, stops: true, weather: true, id: day.DayId)]);
@@ -231,7 +245,7 @@ public sealed class JournalAutoFillRulesTests
             Assert.Equal(geometry, (element.X, element.Y, element.W, element.H, element.SlotId));
         }
 
-        Assert.Equal("p1", Assert.Single(updatedPage.Elements, e => e.Type == "gallery").SlotId);
+        Assert.Equal(["p1", "p2"], updatedPage.Elements.Where(e => e.Type == "photo").Select(e => e.SlotId).Order());
         Assert.Equal("w1", Assert.Single(updatedPage.Elements, e => e.Type == "weather").SlotId);
     }
 
@@ -243,11 +257,14 @@ public sealed class JournalAutoFillRulesTests
         var page = DayPage(doc, day);
         page.Elements.Add(new JournalElementDoc { Id = "mine", Type = "note", Text = "mine", FontScale = 1.0, X = 10, Y = 15, W = 80, H = 35, SlotId = "p1", ZIndex = 9 });
 
-        var updated = Fill(doc, Ctx([Day(1, Today.AddDays(-1), photos: 2, id: day.DayId)]));
+        var withPhotos = Day(1, Today.AddDays(-1), photos: 2, id: day.DayId);
+        var updated = Fill(doc, Ctx([withPhotos]));
 
         var updatedPage = updated.Pages.Single(p => p.DayId == day.DayId.ToString());
         Assert.Equal("mine", Assert.Single(updatedPage.Elements, e => e.SlotId == "p1").Id);
-        Assert.Equal("p2", Assert.Single(updatedPage.Elements, e => e.Type == "gallery").SlotId);
+        var placed = Assert.Single(updatedPage.Elements, e => e.Type == "photo");
+        Assert.Equal("p2", placed.SlotId);
+        Assert.Equal(withPhotos.PhotoAttachmentIds[0].ToString(), placed.AttachmentId);
     }
 
     [Fact]
@@ -270,7 +287,7 @@ public sealed class JournalAutoFillRulesTests
             Assert.Contains(day.DayId.ToString(), doc.GeneratedDayKeys);
         }
 
-        var later = Fill(doc, Ctx([.. days.Select(d => d with { PhotoCount = 9, HasWeather = true })]));
+        var later = Fill(doc, Ctx([.. days.Select(d => d with { PhotoAttachmentIds = Ids(9), HasWeather = true })]));
         Assert.All(later.Pages.Where(p => p.Kind == JournalPageKinds.Day), p => Assert.Empty(p.Elements));
     }
 
@@ -420,7 +437,7 @@ public sealed class JournalAutoFillRulesTests
         var manualDoc = Fill(Manual(), Ctx([a]));
 
         manualDoc.FillMode = JournalFillModes.Autopilot;
-        var withNewDay = Fill(manualDoc, Ctx([a with { PhotoCount = 4 }, b with { PhotoCount = 4 }]));
+        var withNewDay = Fill(manualDoc, Ctx([a with { PhotoAttachmentIds = Ids(4) }, b with { PhotoAttachmentIds = Ids(4) }]));
 
         var pageA = DayPage(withNewDay, a);
         Assert.Null(pageA.LayoutId);
@@ -429,7 +446,7 @@ public sealed class JournalAutoFillRulesTests
 
         withNewDay.FillMode = JournalFillModes.Manual;
         var c = Day(3, Today);
-        var back = Fill(withNewDay, Ctx([a with { PhotoCount = 4 }, b with { PhotoCount = 4 }, c]));
+        var back = Fill(withNewDay, Ctx([a with { PhotoAttachmentIds = Ids(4) }, b with { PhotoAttachmentIds = Ids(4) }, c]));
 
         Assert.Equal("photo-grid.v1", DayPage(back, b).LayoutId);
         Assert.Null(DayPage(back, c).LayoutId);
@@ -496,7 +513,7 @@ public sealed class JournalAutoFillRulesTests
         var filledPage = DayPage(filled, restored);
         Assert.Equal(pageId, filledPage.Id);
         Assert.Equal("two-photos.v1", filledPage.LayoutId);
-        Assert.Contains(filledPage.Elements, e => e.Type == "gallery");
+        Assert.Equal(2, filledPage.Elements.Count(e => e.Type == "photo"));
         Assert.Equal(doc.Pages.Count, filled.Pages.Count);
         Assert.Equal(1, filled.GeneratedDayKeys.Count(k => k == restored.DayId.ToString()));
         Assert.False(JournalAutoFillRules.EnsureAutoFilled(filled, ctx).Changed);
@@ -596,5 +613,128 @@ public sealed class JournalAutoFillRulesTests
         Assert.Equal("grid", rich.Layout);
         Assert.Equal(["a", "b"], rich.AttachmentIds);
         Assert.Equal("red", rich.InkColor);
+    }
+
+    [Theory]
+    [InlineData(1, "day-mix.v1", 1)]
+    [InlineData(2, "two-photos.v1", 2)]
+    [InlineData(3, "two-photos.v1", 2)]
+    [InlineData(4, "photo-grid.v1", 4)]
+    [InlineData(7, "photo-grid.v1", 4)]
+    public void Autopilot_PlacesOnePhotoElementPerPhotoSlot_InOrder_AndLeavesTheRestUnplaced(int photos, string layoutId, int placed)
+    {
+        var day = Day(1, Today.AddDays(-1), photos: photos);
+
+        var page = DayPage(Fill(null, Ctx([day])), day);
+
+        Assert.Equal(layoutId, page.LayoutId);
+        Assert.DoesNotContain(page.Elements, e => e.Type == "gallery");
+        var photoElements = page.Elements.Where(e => e.Type == "photo").OrderBy(e => e.SlotId).ToList();
+        Assert.Equal(placed, photoElements.Count);
+        Assert.Equal(
+            day.PhotoAttachmentIds.Take(placed).Select(id => id.ToString()),
+            photoElements.Select(e => e.AttachmentId));
+        var slots = JournalCatalog.FindLayout(layoutId)!.Slots;
+        Assert.All(photoElements, e =>
+        {
+            var slot = slots.Single(s => s.Id == e.SlotId);
+            Assert.Equal((slot.X, slot.Y, slot.W, slot.H), (e.X, e.Y, e.W, e.H));
+        });
+    }
+
+    [Fact]
+    public void Autopilot_Relayout_RebuildsPhotoElementsForTheNewLayout()
+    {
+        var id = Guid.NewGuid();
+        var ids = Ids(5);
+        var date = Today.AddDays(-1);
+        var doc = Fill(null, Ctx([Day(1, date, id: id) with { PhotoAttachmentIds = ids.Take(2).ToList() }]));
+        Assert.Equal(["p1", "p2"], doc.Pages[1].Elements.Where(e => e.Type == "photo").Select(e => e.SlotId).Order());
+
+        var relaid = Fill(doc, Ctx([Day(1, date, id: id) with { PhotoAttachmentIds = ids }]));
+
+        var page = relaid.Pages[1];
+        Assert.Equal("photo-grid.v1", page.LayoutId);
+        Assert.Equal(
+            ids.Take(4).Select(x => x.ToString()),
+            page.Elements.Where(e => e.Type == "photo").OrderBy(e => e.SlotId).Select(e => e.AttachmentId));
+    }
+
+    [Fact]
+    public void TicketDay_PlacesATicketElementInT1_FilledFromTheTicketData()
+    {
+        var day = Day(1, new DateOnly(2026, 6, 14), ticketData: new JournalAutoFillTicketFact(
+            Mode: "train",
+            FromLabel: "Wien Hbf",
+            ToLabel: "Salzburg Hbf",
+            Carrier: "OeBB",
+            LineNumber: "RJ 563",
+            BookingRef: "ABC123",
+            DepartureTime: new TimeOnly(9, 5)));
+
+        var page = DayPage(Fill(null, Ctx([day])), day);
+
+        Assert.Equal("ticket-note.v1", page.LayoutId);
+        var ticket = Assert.Single(page.Elements, e => e.Type == "ticket");
+        Assert.Equal("t1", ticket.SlotId);
+        Assert.Equal("train", ticket.Mode);
+        Assert.Equal("Wien Hbf", ticket.OriginLabel);
+        Assert.Equal("Salzburg Hbf", ticket.DestinationLabel);
+        Assert.Equal("OeBB", ticket.Carrier);
+        Assert.Equal("RJ 563", ticket.LineNumber);
+        Assert.Equal("ABC123", ticket.BookingRef);
+        Assert.Equal("09:05", ticket.TimeLabel);
+        Assert.Equal("2026-06-14", ticket.DateLabel);
+        Assert.Equal("n1", Assert.Single(page.Elements, e => e.Type == "note").SlotId);
+    }
+
+    [Fact]
+    public void TicketDay_WithoutDetails_StillGetsATicketWithTheDate_EvenWhenUpcoming()
+    {
+        var day = Day(1, Today.AddDays(5), ticket: true);
+
+        var page = DayPage(Fill(null, Ctx([day])), day);
+
+        var ticket = Assert.Single(page.Elements, e => e.Type == "ticket");
+        Assert.Equal("t1", ticket.SlotId);
+        Assert.Equal(day.ResolvedDate!.Value.ToString("yyyy-MM-dd"), ticket.DateLabel);
+    }
+
+    [Fact]
+    public void TicketDay_TruncatesOverlongTicketData_SoTheDocumentStaysValid()
+    {
+        var long80 = new string('x', 80);
+        var day = Day(1, Today.AddDays(-1), ticketData: new JournalAutoFillTicketFact(
+            Mode: "flight", FromLabel: long80, ToLabel: long80, Carrier: long80, LineNumber: long80, BookingRef: long80));
+
+        var page = DayPage(Fill(null, Ctx([day])), day);
+
+        var ticket = Assert.Single(page.Elements, e => e.Type == "ticket");
+        Assert.Equal(60, ticket.OriginLabel!.Length);
+        Assert.Equal(60, ticket.Carrier!.Length);
+        Assert.Equal(32, ticket.LineNumber!.Length);
+        Assert.Equal(32, ticket.BookingRef!.Length);
+    }
+
+    [Fact]
+    public void MapStopsDay_GetsADayScopedMapInM1_AlsoWhenUpcoming_AndTheOpenerMapHasNoDay()
+    {
+        var past = Day(1, Today.AddDays(-1), stops: true);
+        var upcoming = Day(2, Today.AddDays(2), stops: true);
+        var noStops = Day(3, Today.AddDays(3));
+
+        var doc = Fill(null, Ctx([past, upcoming, noStops]));
+
+        foreach (var day in new[] { past, upcoming })
+        {
+            var page = DayPage(doc, day);
+            Assert.Equal("map-stops.v1", page.LayoutId);
+            var map = Assert.Single(page.Elements, e => e.Type == "map");
+            Assert.Equal("m1", map.SlotId);
+            Assert.Equal(day.DayId.ToString(), map.DayId);
+        }
+
+        Assert.DoesNotContain(DayPage(doc, noStops).Elements, e => e.Type == "map");
+        Assert.Null(Assert.Single(doc.Pages[0].Elements, e => e.Type == "map").DayId);
     }
 }

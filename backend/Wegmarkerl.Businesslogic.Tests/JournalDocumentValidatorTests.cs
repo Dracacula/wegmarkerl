@@ -125,6 +125,31 @@ public sealed class JournalDocumentValidatorTests
     }
 
     [Fact]
+    public void Validate_AllowsOneChapterMapAndOneMapPerDay_ButRejectsTwoForTheSameDay()
+    {
+        var dayA = Guid.NewGuid().ToString();
+        var dayB = Guid.NewGuid().ToString();
+        JournalElementDoc Map(string id, string? dayId) =>
+            new() { Id = id, Type = "map", X = 10, Y = 10, W = 50, H = 40, Rotation = 0, ZIndex = 1, DayId = dayId };
+
+        var ok = CreateValidDocument();
+        ok.Pages.Add(new JournalPageDoc { Id = "page-a", Elements = [Map("map-a", dayA)] });
+        ok.Pages.Add(new JournalPageDoc { Id = "page-b", Elements = [Map("map-b", dayB)] });
+        Assert.True(Check(JournalDocumentJson.Serialize(ok), new HashSet<Guid>()).IsValid);
+
+        var sameDay = CreateValidDocument();
+        sameDay.Pages.Add(new JournalPageDoc { Id = "page-a", Elements = [Map("map-a", dayA)] });
+        sameDay.Pages.Add(new JournalPageDoc { Id = "page-a2", Elements = [Map("map-a2", dayA.ToUpperInvariant())] });
+        var rejected = Check(JournalDocumentJson.Serialize(sameDay), new HashSet<Guid>());
+        Assert.False(rejected.IsValid);
+        Assert.Contains("map", rejected.Error!, StringComparison.OrdinalIgnoreCase);
+
+        var badDay = CreateValidDocument();
+        badDay.Pages.Add(new JournalPageDoc { Id = "page-x", Elements = [Map("map-x", "not-a-guid")] });
+        Assert.False(Check(JournalDocumentJson.Serialize(badDay), new HashSet<Guid>()).IsValid);
+    }
+
+    [Fact]
     public void Validate_AllowsOneMapPerChapterAndOneStampPerCountry()
     {
         var docWithTwoMaps = CreateValidDocument();

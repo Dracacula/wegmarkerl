@@ -3,7 +3,8 @@ namespace Wegmarkerl.Businesslogic.Rules;
 public enum ElementUniquenessScope
 {
     None,
-    ChapterSingleton,
+    /// <summary>At most one element per dayId, and at most one without a dayId (the chapter-wide one).</summary>
+    PerDay,
     PerCountry
 }
 
@@ -15,7 +16,7 @@ public sealed class JournalValidationContext(
     public IReadOnlySet<Guid> TripImageAttachmentIds { get; } = tripImageAttachmentIds;
     public IReadOnlySet<string> UnlockedCountryCodes { get; } = unlockedCountryCodes;
     public IReadOnlyDictionary<string, string?> ExistingStamps { get; } = existingStamps;
-    public HashSet<string> SeenSingletons { get; } = new(StringComparer.Ordinal);
+    public HashSet<(string Type, string? DayId)> SeenDayScoped { get; } = [];
     public HashSet<string> SeenStampCountries { get; } = new(StringComparer.OrdinalIgnoreCase);
 }
 
@@ -37,7 +38,7 @@ public static class JournalElementRuleRegistry
     {
         var list = new JournalElementRuleDescriptor[]
         {
-            new("map", ElementUniquenessScope.ChapterSingleton, ValidateMap),
+            new("map", ElementUniquenessScope.PerDay, ValidateMap),
             new("stamp", ElementUniquenessScope.PerCountry, ValidateStamp),
             new("stops", ElementUniquenessScope.None, ValidateStops),
             new("gallery", ElementUniquenessScope.None, ValidateGallery),
@@ -60,8 +61,12 @@ public static class JournalElementRuleRegistry
     private static bool IsInvalidText(string? value, int maxLength) =>
         value is not null && (value.Length > maxLength || value.Contains('\0'));
 
-    private static string? ValidateMap(JournalElementDoc element, JournalValidationContext _)
+    private static string? ValidateMap(JournalElementDoc element, JournalValidationContext context)
     {
+        if (element.DayId is not null && !Guid.TryParse(element.DayId, out _))
+        {
+            return $"Map element '{element.Id}' has an invalid dayId.";
+        }
         if (element.Style is not null && !JournalDocumentValidator.AllowedMapStyles.Contains(element.Style))
         {
             return $"Map element '{element.Id}' has an invalid style '{element.Style}'.";

@@ -2,8 +2,19 @@ using Wegmarkerl.Entities.Enums;
 
 namespace Wegmarkerl.Businesslogic.Rules;
 
+/// <summary>Ticket details of a day, from its persisted ticket attachment or leg. Every field is optional.</summary>
+public sealed record JournalAutoFillTicketFact(
+    string? Mode = null,
+    string? FromLabel = null,
+    string? ToLabel = null,
+    string? Carrier = null,
+    string? LineNumber = null,
+    string? BookingRef = null,
+    TimeOnly? DepartureTime = null);
+
 /// <param name="SortOrder">Position of the day in the itinerary.</param>
-/// <param name="PhotoCount">Image attachments owned by the day, its stops and its legs.</param>
+/// <param name="PhotoAttachmentIds">Image attachments owned by the day, its stops and its legs, oldest first.</param>
+/// <param name="Ticket">Null when the day has no ticket.</param>
 public sealed record JournalAutoFillDayFact(
     Guid DayId,
     TripDayKind Kind,
@@ -11,11 +22,13 @@ public sealed record JournalAutoFillDayFact(
     int? DayNumber,
     int SortOrder,
     bool HasStops,
-    int PhotoCount,
-    bool HasTicket,
+    IReadOnlyList<Guid> PhotoAttachmentIds,
+    JournalAutoFillTicketFact? Ticket,
     bool HasWeather)
 {
+    public int PhotoCount => PhotoAttachmentIds.Count;
     public bool HasPhotos => PhotoCount > 0;
+    public bool HasTicket => Ticket is not null;
 }
 
 /// <param name="UnlockedCountryCodes">Unlocked country codes in itinerary order (day order, then stop order).</param>
@@ -286,6 +299,7 @@ public static class JournalAutoFillRules
             var target = ChooseLayout(day);
             if (target != page.LayoutId)
             {
+                page.Elements.RemoveAll(e => e.Type == "photo");
                 JournalPagePlacement.ApplyLayout(page, JournalCatalog.FindLayout(target)!);
             }
         }
@@ -298,7 +312,7 @@ public static class JournalAutoFillRules
     }
 
     private static string ChooseLayout(JournalDayView day) =>
-        JournalCatalog.ChooseAutopilotLayout(day.VisiblePhotoCount, day.Fact.HasStops, day.HasTicket);
+        JournalCatalog.ChooseAutopilotLayout(day.VisiblePhotoIds.Count, day.Fact.HasStops, day.HasTicket);
 
     /// <summary>Day-kind days and distinct-date transit days with content get a page; outbound and return fold into the first and last day.</summary>
     private static List<JournalDayView> BuildDayViews(JournalAutoFillContext context)
@@ -310,6 +324,9 @@ public static class JournalAutoFillRules
         var lastId = dayKindDays.LastOrDefault()?.DayId;
         var outbound = ordered.Where(d => d.Kind == TripDayKind.Outbound).ToList();
         var returns = ordered.Where(d => d.Kind == TripDayKind.Return).ToList();
+
+        IEnumerable<JournalAutoFillDayFact> outboundFor(JournalAutoFillDayFact d) => d.DayId == firstId ? outbound : [];
+        IEnumerable<JournalAutoFillDayFact> returnsFor(JournalAutoFillDayFact d) => d.DayId == lastId ? returns : [];
 
         var views = new List<JournalDayView>();
         foreach (var day in ordered)
@@ -324,22 +341,14 @@ public static class JournalAutoFillRules
                 continue;
             }
 
-            var folded = new List<JournalAutoFillDayFact> { day };
-            if (day.DayId == firstId)
-            {
-                folded.AddRange(outbound);
-            }
+            var folded = new[] { day }.Concat(outboundFor(day)).Concat(returnsFor(day)).ToList();
 
-            if (day.DayId == lastId)
-            {
-                folded.AddRange(returns);
-            }
-
+            var photoOrder = outboundFor(day).Concat([day]).Concat(returnsFor(day));
             views.Add(new JournalDayView(
                 day,
                 IsUpcoming(day.ResolvedDate, context.Today),
-                folded.Sum(f => f.PhotoCount),
-                folded.Any(f => f.HasTicket)));
+                photoOrder.SelectMany(f => f.PhotoAttachmentIds).ToList(),
+                folded.Select(f => f.Ticket).FirstOrDefault(t => t is not null)));
         }
 
         return views;

@@ -458,9 +458,13 @@ public static class JournalDocumentValidator
             return $"Element '{element.Id}' has an unknown type '{element.Type}'.";
         }
 
-        if (rule.Uniqueness == ElementUniquenessScope.ChapterSingleton && !context.SeenSingletons.Add(element.Type))
+        if (rule.Uniqueness == ElementUniquenessScope.PerDay)
         {
-            return $"A journal chapter may contain at most 1 {element.Type} element.";
+            var dayKey = Guid.TryParse(element.DayId, out var dayId) ? dayId.ToString() : element.DayId;
+            if (!context.SeenDayScoped.Add((element.Type, dayKey)))
+            {
+                return $"A journal chapter may contain at most 1 {element.Type} element per day and 1 without a day.";
+            }
         }
 
         return rule.Validate(element, context);

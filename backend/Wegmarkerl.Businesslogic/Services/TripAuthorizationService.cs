@@ -196,14 +196,20 @@ public sealed class TripAuthorizationService(
         }
 
         var dayIds = orderedDays.Select(d => d.Id).ToHashSet();
-        var photoCountByDay = JournalDayAttachmentRules.CountByDay(
-            trip.Attachments.Where(a => a.Kind == AttachmentKind.Image).Select(a => (a.OwnerType, a.OwnerId)),
+        JournalAttachmentRef AsRef(Attachment a) => new(a.Id, a.OwnerType, a.OwnerId, a.CreatedAt, a.BookingCode);
+        var photoIdsByDay = JournalDayAttachmentRules.PhotoIdsByDay(
+            trip.Attachments.Where(a => a.Kind == AttachmentKind.Image).Select(AsRef),
             dayIds, stopDayById, legDayById);
-        var ticketCountByDay = JournalDayAttachmentRules.CountByDay(
-            trip.Attachments
-                .Where(a => a.Kind is AttachmentKind.TicketPdf or AttachmentKind.TicketImage)
-                .Select(a => (a.OwnerType, a.OwnerId)),
-            dayIds, stopDayById, legDayById);
+        var ticketByDay = JournalDayAttachmentRules.TicketsByDay(
+            trip.Attachments.Where(a => a.Kind is AttachmentKind.TicketPdf or AttachmentKind.TicketImage).Select(AsRef),
+            dayIds,
+            stopDayById,
+            legDayById,
+            orderedDays.SelectMany(d => d.Legs).ToDictionary(
+                l => l.Id,
+                l => new JournalLegSource(
+                    l.Id, l.Mode, l.Carrier, l.LineOrFlightNumber, l.BookingRef, l.DepartureTime, l.FromStopId, l.ToStopId)),
+            orderedDays.SelectMany(d => d.Stops).ToDictionary(s => s.Id, s => s.Title));
 
         var dayFacts = new List<JournalAutoFillDayFact>(orderedDays.Count);
         var resolvedDateByDayId = new Dictionary<Guid, DateOnly?>(orderedDays.Count);
@@ -226,8 +232,8 @@ public sealed class TripAuthorizationService(
                 ordinal,
                 day.SortOrder,
                 dayIdsWithStops.Contains(day.Id),
-                photoCountByDay.GetValueOrDefault(day.Id),
-                ticketCountByDay.ContainsKey(day.Id),
+                photoIdsByDay.GetValueOrDefault(day.Id) ?? [],
+                ticketByDay.GetValueOrDefault(day.Id),
                 HasWeather: false));
         }
 
