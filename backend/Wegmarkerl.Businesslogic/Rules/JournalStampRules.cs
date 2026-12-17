@@ -25,22 +25,23 @@ public static class JournalStampRules
         return codes;
     }
 
-    public static IReadOnlySet<string> StampElementIds(JournalDocument? document)
+    /// <summary>Stamp element id to its stored upper-case countryCode (null for the legacy no-country stamp).</summary>
+    public static IReadOnlyDictionary<string, string?> ExistingStamps(JournalDocument? document)
     {
-        var ids = new HashSet<string>(StringComparer.Ordinal);
+        var stamps = new Dictionary<string, string?>(StringComparer.Ordinal);
         if (document?.Pages is null)
         {
-            return ids;
+            return stamps;
         }
 
         foreach (var element in document.Pages.Where(p => p?.Elements is not null).SelectMany(p => p.Elements))
         {
             if (element?.Type == "stamp")
             {
-                ids.Add(element.Id);
+                stamps[element.Id] = element.CountryCode?.Trim().ToUpperInvariant();
             }
         }
 
-        return ids;
+        return stamps;
     }
 }

@@ -307,6 +307,55 @@ public sealed class JournalScrapbookTests
     }
 
     [Fact]
+    public async Task JournalRead_ReturnsStoredV1ChapterAsSchemaV2()
+    {
+        using var baseFactory = new WegmarkerlWebApplicationFactory();
+        var (app, _) = CreateApp(baseFactory, new DateTimeOffset(2026, 7, 1, 10, 0, 0, TimeSpan.Zero));
+        using var _app = app;
+        var client = CreateCookieClient(app);
+        var me = await RegisterAndAttachCsrfAsync(client, "legacy@scrapbook.test", "Legacy", TestSetup.Token);
+        var trip = await CreateTripAsync(client, "Old Book", new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 3));
+
+        var generatedKeys = string.Join(",", trip.Days.Select(d => $"\"{d.Id}\"").Prepend("\"intro\""));
+        var v1Json = "{\"version\":1,\"generatedDayKeys\":[" + generatedKeys + "],\"pages\":["
+            + "{\"id\":\"p-1\",\"elements\":[]},"
+            + $"{{\"id\":\"p-2\",\"dayId\":\"{trip.Days[0].Id}\",\"dayNumber\":1,\"elements\":[]}}]}}";
+
+        var chapterId = Guid.NewGuid();
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<WegmarkerlDbContext>();
+            db.JournalChapters.Add(new Wegmarkerl.Entities.JournalChapter
+            {
+                Id = chapterId,
+                TripId = trip.Id,
+                OwnerUserId = me.Id,
+                SchemaVersion = 1,
+                DocumentJson = v1Json,
+                Revision = 1,
+                UpdatedByUserId = me.Id,
+                CreatedAt = DateTimeOffset.UtcNow,
+                UpdatedAt = DateTimeOffset.UtcNow
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var journal = (await (await client.GetAsync("/api/atlas/journal")).Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions))!;
+        var chapter = Assert.Single(journal.Trips).ActiveChapter!;
+
+        Assert.Equal(chapterId, chapter.Id);
+        Assert.Equal(1, chapter.Revision);
+        Assert.Equal(2, chapter.SchemaVersion);
+        using var json = JsonDocument.Parse(chapter.DocumentJson);
+        Assert.Equal(2, json.RootElement.GetProperty("version").GetInt32());
+        Assert.Equal("autopilot", json.RootElement.GetProperty("fillMode").GetString());
+        var pages = json.RootElement.GetProperty("pages").EnumerateArray().ToList();
+        Assert.Equal(2, pages.Count);
+        Assert.All(pages, p => Assert.Equal("user", p.GetProperty("arrangedBy").GetString()));
+        Assert.Equal(["opener", "day"], pages.Select(p => p.GetProperty("kind").GetString()));
+    }
+
+    [Fact]
     public async Task SharedJournalCollaboration_OptInConflictOptOutAndViewerForbidden()
     {
         using var baseFactory = new WegmarkerlWebApplicationFactory();

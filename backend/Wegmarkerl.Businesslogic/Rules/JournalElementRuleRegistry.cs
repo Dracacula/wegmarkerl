@@ -10,11 +10,11 @@ public enum ElementUniquenessScope
 public sealed class JournalValidationContext(
     IReadOnlySet<Guid> tripImageAttachmentIds,
     IReadOnlySet<string> unlockedCountryCodes,
-    IReadOnlySet<string> existingStampElementIds)
+    IReadOnlyDictionary<string, string?> existingStamps)
 {
     public IReadOnlySet<Guid> TripImageAttachmentIds { get; } = tripImageAttachmentIds;
     public IReadOnlySet<string> UnlockedCountryCodes { get; } = unlockedCountryCodes;
-    public IReadOnlySet<string> ExistingStampElementIds { get; } = existingStampElementIds;
+    public IReadOnlyDictionary<string, string?> ExistingStamps { get; } = existingStamps;
     public HashSet<string> SeenSingletons { get; } = new(StringComparer.Ordinal);
     public HashSet<string> SeenStampCountries { get; } = new(StringComparer.OrdinalIgnoreCase);
 }
@@ -71,7 +71,6 @@ public static class JournalElementRuleRegistry
 
     private static string? ValidateStamp(JournalElementDoc element, JournalValidationContext context)
     {
-        var grandfathered = context.ExistingStampElementIds.Contains(element.Id);
         string countryKey = LegacyStampKey;
         if (element.CountryCode is not null)
         {
@@ -82,12 +81,12 @@ public static class JournalElementRuleRegistry
             }
             countryKey = code.ToUpperInvariant();
 
-            if (!grandfathered && !context.UnlockedCountryCodes.Contains(countryKey))
+            if (!IsGrandfatheredStamp(element.Id, countryKey, context) && !context.UnlockedCountryCodes.Contains(countryKey))
             {
                 return $"Stamp element '{element.Id}' for country '{countryKey}' is not unlocked yet.";
             }
         }
-        else if (!grandfathered)
+        else if (!IsGrandfatheredStamp(element.Id, null, context))
         {
             return $"Stamp element '{element.Id}' requires a countryCode.";
         }
@@ -109,6 +108,10 @@ public static class JournalElementRuleRegistry
 
         return null;
     }
+
+    private static bool IsGrandfatheredStamp(string id, string? upperCountryCode, JournalValidationContext context) =>
+        context.ExistingStamps.TryGetValue(id, out var stored) &&
+        string.Equals(stored, upperCountryCode, StringComparison.OrdinalIgnoreCase);
 
     private static string? ValidateStops(JournalElementDoc element, JournalValidationContext _)
     {

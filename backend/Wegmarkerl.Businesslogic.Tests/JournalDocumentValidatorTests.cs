@@ -60,12 +60,12 @@ public sealed class JournalDocumentValidatorTests
         string? json,
         IReadOnlySet<Guid> imageIds,
         IReadOnlySet<string>? unlocked = null,
-        IReadOnlySet<string>? existingStampIds = null) =>
+        IReadOnlyDictionary<string, string?>? existingStamps = null) =>
         JournalDocumentValidator.Validate(
             json,
             imageIds,
             unlocked ?? DefaultUnlocked,
-            existingStampIds ?? new HashSet<string>(StringComparer.Ordinal));
+            existingStamps ?? new Dictionary<string, string?>());
 
     private static string Json(JournalDocument doc) => JournalDocumentJson.Serialize(doc);
 
@@ -552,7 +552,7 @@ public sealed class JournalDocumentValidatorTests
             Json(doc),
             new HashSet<Guid>(),
             unlocked: new HashSet<string>(),
-            existingStampIds: new HashSet<string> { "s-1" });
+            existingStamps: new Dictionary<string, string?> { ["s-1"] = "FR" });
 
         Assert.True(result.IsValid, result.Error);
 
@@ -561,7 +561,7 @@ public sealed class JournalDocumentValidatorTests
             Json(dup),
             new HashSet<Guid>(),
             unlocked: new HashSet<string> { "FR" },
-            existingStampIds: new HashSet<string> { "s-1", "s-2" }).IsValid);
+            existingStamps: new Dictionary<string, string?> { ["s-1"] = "FR", ["s-2"] = "FR" }).IsValid);
     }
 
     [Fact]
@@ -573,6 +573,31 @@ public sealed class JournalDocumentValidatorTests
         Assert.True(Check(
             Json(doc),
             new HashSet<Guid>(),
-            existingStampIds: new HashSet<string> { "s-1" }).IsValid);
+            existingStamps: new Dictionary<string, string?> { ["s-1"] = null }).IsValid);
+    }
+
+    [Fact]
+    public void Validate_ExistingStampIdWithChangedCountry_IsTreatedAsNew()
+    {
+        var stored = new Dictionary<string, string?> { ["s-1"] = "AT" };
+        var locked = new HashSet<string> { "AT" };
+
+        var toLocked = Check(Json(DocWith(Stamp("s-1", "IT"))), new HashSet<Guid>(), locked, stored);
+        Assert.False(toLocked.IsValid);
+        Assert.Contains("IT", toLocked.Error!);
+
+        var toUnlocked = Check(Json(DocWith(Stamp("s-1", "IT"))), new HashSet<Guid>(), new HashSet<string> { "AT", "IT" }, stored);
+        Assert.True(toUnlocked.IsValid, toUnlocked.Error);
+    }
+
+    [Fact]
+    public void Validate_LegacyStampCannotGainLockedCountry()
+    {
+        var stored = new Dictionary<string, string?> { ["s-1"] = null };
+
+        var gained = Check(Json(DocWith(Stamp("s-1", "IT"))), new HashSet<Guid>(), new HashSet<string>(), stored);
+        Assert.False(gained.IsValid);
+
+        Assert.True(Check(Json(DocWith(Stamp("s-1", null))), new HashSet<Guid>(), new HashSet<string>(), stored).IsValid);
     }
 }

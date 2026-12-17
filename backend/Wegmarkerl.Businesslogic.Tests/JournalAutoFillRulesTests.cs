@@ -70,7 +70,7 @@ public sealed class JournalAutoFillRulesTests
 
         // Document validates cleanly.
         var json = JournalDocumentJson.Serialize(result.Document);
-        var validation = JournalDocumentValidator.Validate(json, new HashSet<Guid>(), new HashSet<string>(), JournalStampRules.StampElementIds(result.Document));
+        var validation = JournalDocumentValidator.Validate(json, new HashSet<Guid>(), new HashSet<string>(), JournalStampRules.ExistingStamps(result.Document));
         Assert.True(validation.IsValid, validation.Error);
     }
 
@@ -197,7 +197,7 @@ public sealed class JournalAutoFillRulesTests
 
         // Generated document passes validator cleanly.
         var json = JournalDocumentJson.Serialize(result.Document);
-        var validation = JournalDocumentValidator.Validate(json, new HashSet<Guid>(), new HashSet<string>(), JournalStampRules.StampElementIds(result.Document));
+        var validation = JournalDocumentValidator.Validate(json, new HashSet<Guid>(), new HashSet<string>(), JournalStampRules.ExistingStamps(result.Document));
         Assert.True(validation.IsValid, validation.Error);
     }
 
@@ -221,7 +221,7 @@ public sealed class JournalAutoFillRulesTests
         var result = JournalAutoFillRules.EnsureAutoFilled(null, ctx);
 
         Assert.Equal(JournalDocumentValidator.MaxPages, result.Document.Pages.Count);
-        var validation = JournalDocumentValidator.Validate(JournalDocumentJson.Serialize(result.Document), new HashSet<Guid>(), new HashSet<string>(), JournalStampRules.StampElementIds(result.Document));
+        var validation = JournalDocumentValidator.Validate(JournalDocumentJson.Serialize(result.Document), new HashSet<Guid>(), new HashSet<string>(), JournalStampRules.ExistingStamps(result.Document));
         Assert.True(validation.IsValid, validation.Error);
     }
 }

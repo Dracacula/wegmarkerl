@@ -1145,7 +1145,7 @@ public sealed class BackupService(
             remappedJson,
             importedImageIds,
             new HashSet<string>(StringComparer.Ordinal),
-            JournalStampRules.StampElementIds(doc));
+            JournalStampRules.ExistingStamps(doc));
         if (!validation.IsValid)
         {
             throw new ValidationException($"Invalid trip archive: {validation.Error}");

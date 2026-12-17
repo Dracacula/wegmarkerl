@@ -219,9 +219,9 @@ public static class JournalDocumentValidator
         string? documentJson,
         IReadOnlySet<Guid> tripImageAttachmentIds,
         IReadOnlySet<string> unlockedCountryCodes,
-        IReadOnlySet<string> existingStampElementIds)
+        IReadOnlyDictionary<string, string?> existingStamps)
     {
-        var result = Validate(documentJson, tripImageAttachmentIds, unlockedCountryCodes, existingStampElementIds);
+        var result = Validate(documentJson, tripImageAttachmentIds, unlockedCountryCodes, existingStamps);
         if (!result.IsValid || result.Document is null)
         {
             throw new ValidationException(result.Error ?? "Invalid journal document.");
@@ -232,13 +232,13 @@ public static class JournalDocumentValidator
 
     /// <summary>
     /// A new stamp needs a country the trip has unlocked; stamps already stored
-    /// (<paramref name="existingStampElementIds"/>) stay valid after a country locks again.
+    /// (<paramref name="existingStamps"/>, matched by id and country) stay valid after a country locks again.
     /// </summary>
     public static JournalDocumentValidationResult Validate(
         string? documentJson,
         IReadOnlySet<Guid> tripImageAttachmentIds,
         IReadOnlySet<string> unlockedCountryCodes,
-        IReadOnlySet<string> existingStampElementIds)
+        IReadOnlyDictionary<string, string?> existingStamps)
     {
         if (string.IsNullOrWhiteSpace(documentJson))
         {
@@ -327,7 +327,7 @@ public static class JournalDocumentValidator
 
         var pageIds = new HashSet<string>(StringComparer.Ordinal);
         var elementIds = new HashSet<string>(StringComparer.Ordinal);
-        var context = new JournalValidationContext(tripImageAttachmentIds, unlockedCountryCodes, existingStampElementIds);
+        var context = new JournalValidationContext(tripImageAttachmentIds, unlockedCountryCodes, existingStamps);
 
         for (var p = 0; p < doc.Pages.Count; p++)
         {

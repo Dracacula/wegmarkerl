@@ -177,12 +177,12 @@ public sealed class JournalService(
 
         var allowedImageSet = new HashSet<Guid>(tripImageIds);
         var unlockedCountryCodes = await GetUnlockedCountryCodesAsync(tripId, cancellationToken);
-        var existingStampIds = JournalStampRules.StampElementIds(JournalDocumentJson.TryDeserialize(chapter.DocumentJson));
+        var existingStamps = JournalStampRules.ExistingStamps(JournalDocumentJson.TryDeserialize(chapter.DocumentJson));
         var validated = JournalDocumentValidator.ValidateOrThrow(
             request.DocumentJson,
             allowedImageSet,
             unlockedCountryCodes,
-            existingStampIds);
+            existingStamps);
 
         if (chapter.Revision != request.ExpectedRevision)
         {
