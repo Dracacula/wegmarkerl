@@ -299,48 +299,25 @@ namespace Wegmarkerl.DataAccess.Persistence.Migrations
                     b.ToTable("group_packing_items", (string)null);
                 });
 
-            modelBuilder.Entity("Wegmarkerl.Entities.JournalBookCover", b =>
+            modelBuilder.Entity("Wegmarkerl.Entities.JournalBook", b =>
                 {
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");
 
-                    b.Property<string>("CoverColor")
+                    b.Property<string>("DocumentJson")
                         .IsRequired()
-                        .HasMaxLength(24)
-                        .HasColumnType("character varying(24)");
+                        .HasColumnType("text");
 
-                    b.Property<Guid?>("CoverPhotoAttachmentId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("Emblem")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)");
-
-                    b.Property<bool>("Embossed")
-                        .HasColumnType("boolean");
-
-                    b.Property<bool>("GoldFoil")
-                        .HasColumnType("boolean");
-
-                    b.Property<string>("Subtitle")
-                        .IsRequired()
-                        .HasMaxLength(80)
-                        .HasColumnType("character varying(80)");
-
-                    b.Property<string>("Title")
-                        .IsRequired()
-                        .HasMaxLength(80)
-                        .HasColumnType("character varying(80)");
+                    b.Property<int>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("UserId");
 
-                    b.HasIndex("CoverPhotoAttachmentId");
-
-                    b.ToTable("journal_book_covers", (string)null);
+                    b.ToTable("journal_books", (string)null);
                 });
 
             modelBuilder.Entity("Wegmarkerl.Entities.JournalChapter", b =>
@@ -1143,20 +1120,13 @@ namespace Wegmarkerl.DataAccess.Persistence.Migrations
                     b.Navigation("Trip");
                 });
 
-            modelBuilder.Entity("Wegmarkerl.Entities.JournalBookCover", b =>
+            modelBuilder.Entity("Wegmarkerl.Entities.JournalBook", b =>
                 {
-                    b.HasOne("Wegmarkerl.Entities.Attachment", "CoverPhotoAttachment")
-                        .WithMany()
-                        .HasForeignKey("CoverPhotoAttachmentId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
                     b.HasOne("Wegmarkerl.Entities.User", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
-
-                    b.Navigation("CoverPhotoAttachment");
 
                     b.Navigation("User");
                 });

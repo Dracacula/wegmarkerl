@@ -23,6 +23,12 @@ public static class JournalCatalog
     public static IReadOnlySet<string> Emblems => Data.Value.Emblems;
     public static IReadOnlySet<string> Fronts => Data.Value.Fronts;
 
+    /// <summary>The first listed option of each cover list is the default of a new book.</summary>
+    public static string DefaultLinen => Data.Value.DefaultCover.Linen;
+    public static string DefaultFoil => Data.Value.DefaultCover.Foil;
+    public static string DefaultEmblem => Data.Value.DefaultCover.Emblem;
+    public static string DefaultFront => Data.Value.DefaultCover.Front;
+
     public static JournalLayout? FindLayout(string? id) =>
         id is not null && Layouts.TryGetValue(id, out var layout) ? layout : null;
 
@@ -96,6 +102,11 @@ public static class JournalCatalog
             file.Cover.Foils.ToFrozenSet(StringComparer.Ordinal),
             file.Cover.Emblems.ToFrozenSet(StringComparer.Ordinal),
             file.Cover.Fronts.ToFrozenSet(StringComparer.Ordinal),
+            new CoverDefaults(
+                file.Cover.Linens[0],
+                file.Cover.Foils[0],
+                file.Cover.Emblems[0],
+                file.Cover.Fronts[0]),
             file.Autopilot);
     }
 
@@ -105,7 +116,10 @@ public static class JournalCatalog
         IReadOnlySet<string> Foils,
         IReadOnlySet<string> Emblems,
         IReadOnlySet<string> Fronts,
+        CoverDefaults DefaultCover,
         IReadOnlyList<AutopilotRule> Autopilot);
+
+    private sealed record CoverDefaults(string Linen, string Foil, string Emblem, string Front);
 
     private sealed record CatalogFile(List<LayoutFile> Layouts, CoverFile Cover, List<AutopilotRule> Autopilot);
 

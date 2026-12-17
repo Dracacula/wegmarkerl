@@ -10,7 +10,10 @@ namespace Wegmarkerl.API.Controllers;
 [ApiController]
 [Route("api/atlas")]
 [Authorize]
-public sealed class AtlasController(AtlasService atlasService, JournalService journalService) : ControllerBase
+public sealed class AtlasController(
+    AtlasService atlasService,
+    JournalService journalService,
+    JournalBookService journalBookService) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> Get(CancellationToken ct) =>
@@ -39,20 +42,27 @@ public sealed class AtlasController(AtlasService atlasService, JournalService jo
     public async Task<IActionResult> GetJournal(CancellationToken ct) =>
         Ok(await atlasService.GetJournalAsync(SessionAuthHelper.GetRequiredUserId(User), ct));
 
-    [HttpPut("journal/cover")]
-    [RequestSizeLimit(16384)]
-    public async Task<IActionResult> SaveJournalCover(SaveJournalCoverRequest? request, CancellationToken ct)
+    [HttpGet("journal/book")]
+    public async Task<IActionResult> GetJournalBook(CancellationToken ct) =>
+        Ok(await journalBookService.GetAsync(SessionAuthHelper.GetRequiredUserId(User), ct));
+
+    [HttpPut("journal/book")]
+    [RequestSizeLimit(81_920)]
+    public async Task<IActionResult> SaveJournalBook(SaveJournalBookRequest? request, CancellationToken ct)
     {
         if (request is null)
         {
             throw new ValidationException("Request body is required.");
         }
 
-        var cover = await journalService.SaveCoverAsync(
-            SessionAuthHelper.GetRequiredUserId(User),
-            request,
-            ct);
-        return Ok(cover);
+        try
+        {
+            return Ok(await journalBookService.SaveAsync(SessionAuthHelper.GetRequiredUserId(User), request, ct));
+        }
+        catch (JournalBookConflictException ex)
+        {
+            return Conflict(new JournalBookConflictResponseDto(ex.Message, ex.Latest));
+        }
     }
 
     [HttpPut("/api/trips/{tripId:guid}/journal-note")]

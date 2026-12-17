@@ -35,18 +35,12 @@ public sealed class JournalChapter
     public User? OwnerUser { get; set; }
 }
 
-public sealed class JournalBookCover
+public sealed class JournalBook
 {
     public Guid UserId { get; set; }
-    public string CoverColor { get; set; } = "forest";
-    public string Emblem { get; set; } = "compass";
-    public string Title { get; set; } = string.Empty;
-    public string Subtitle { get; set; } = string.Empty;
-    public Guid? CoverPhotoAttachmentId { get; set; }
-    public bool GoldFoil { get; set; } = true;
-    public bool Embossed { get; set; }
+    public string DocumentJson { get; set; } = "{}";
+    public int Revision { get; set; } = 1;
     public DateTimeOffset UpdatedAt { get; set; }
 
     public User? User { get; set; }
-    public Attachment? CoverPhotoAttachment { get; set; }
 }

@@ -1097,60 +1097,6 @@ public sealed class JournalScrapbookTests
         Assert.Equal(filled.DocumentJson, conflict.LatestChapter.DocumentJson);
     }
 
-    [Fact]
-    public async Task JournalBookCover_PersistsCustomization_AndValidatesOwnership()
-    {
-        using var baseFactory = new WegmarkerlWebApplicationFactory();
-        var (app, _) = CreateApp(baseFactory, new DateTimeOffset(2026, 9, 10, 12, 0, 0, TimeSpan.Zero));
-        using var _app = app;
-
-        var ownerClient = CreateCookieClient(app);
-        var otherClient = CreateCookieClient(app);
-
-        await RegisterAndAttachCsrfAsync(ownerClient, "owner@cover.test", "Owner", TestSetup.Token);
-        await RegisterAndAttachCsrfAsync(otherClient, "other@cover.test", "Other");
-
-        var ownerTrip = await CreateTripAsync(ownerClient, "Algarve Coast", new DateOnly(2026, 5, 10), new DateOnly(2026, 5, 14));
-        var otherTrip = await CreateTripAsync(otherClient, "Other Secret", new DateOnly(2026, 4, 1), new DateOnly(2026, 4, 2));
-
-        var ownerPhoto = await UploadFileAsync(ownerClient, ownerTrip.Id, AttachmentOwnerType.Trip, ownerTrip.Id, AttachmentKind.Image, "Benagil", "benagil.png", "image/png", MinimalPngBytes);
-        var otherPhoto = await UploadFileAsync(otherClient, otherTrip.Id, AttachmentOwnerType.Trip, otherTrip.Id, AttachmentKind.Image, "Secret", "secret.png", "image/png", MinimalPngBytes);
-
-        // Foreign photo attachment rejected.
-        var badPhotoResp = await ownerClient.PutAsJsonAsync(
-            "/api/atlas/journal/cover",
-            new SaveJournalCoverRequest("navy", "anchor", "Mein Buch", "2024 - 2026", otherPhoto.Id, true, true));
-        Assert.Equal(HttpStatusCode.BadRequest, badPhotoResp.StatusCode);
-
-        // Invalid color rejected.
-        var badColorResp = await ownerClient.PutAsJsonAsync(
-            "/api/atlas/journal/cover",
-            new SaveJournalCoverRequest("neon-pink", "anchor", "Mein Buch", "2024 - 2026", null, true, true));
-        Assert.Equal(HttpStatusCode.BadRequest, badColorResp.StatusCode);
-
-        // Valid cover customization persists.
-        var saveResp = await ownerClient.PutAsJsonAsync(
-            "/api/atlas/journal/cover",
-            new SaveJournalCoverRequest("burgundy", "sailboat", "Unser Reisetagebuch", "2024 – 2026", ownerPhoto.Id, false, true));
-        Assert.Equal(HttpStatusCode.OK, saveResp.StatusCode);
-        var saved = (await saveResp.Content.ReadFromJsonAsync<JournalBookCoverDto>(JsonOptions))!;
-        Assert.Equal("burgundy", saved.CoverColor);
-        Assert.Equal("sailboat", saved.Emblem);
-        Assert.Equal("Unser Reisetagebuch", saved.Title);
-        Assert.Equal("2024 – 2026", saved.Subtitle);
-        Assert.Equal(ownerPhoto.Id, saved.CoverPhotoAttachmentId);
-        Assert.False(saved.GoldFoil);
-        Assert.True(saved.Embossed);
-
-        // The saved row survives in storage (the journal read no longer carries the cover).
-        using var scope = app.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<WegmarkerlDbContext>();
-        var row = await db.JournalBookCovers.AsNoTracking().SingleAsync();
-        Assert.Equal("burgundy", row.CoverColor);
-        Assert.Equal(ownerPhoto.Id, row.CoverPhotoAttachmentId);
-        Assert.True(row.Embossed);
-    }
-
     private static string ReadZipEntryText(byte[] zipBytes, string entryName)
     {
         using var ms = new MemoryStream(zipBytes);

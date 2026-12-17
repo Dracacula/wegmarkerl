@@ -73,6 +73,12 @@ public sealed class BackupService(
         DateTimeOffset CreatedAt,
         DateTimeOffset UpdatedAt);
 
+    private sealed record ExportJournalBookData(
+        Guid UserId,
+        string DocumentJson,
+        int Revision,
+        DateTimeOffset UpdatedAt);
+
     private sealed record ExportTripData(
         Guid Id,
         string Title,
@@ -753,6 +759,12 @@ public sealed class BackupService(
                 c.UpdatedAt))
             .ToListAsync(cancellationToken);
 
+        var journalBooks = await db.JournalBooks
+            .AsNoTracking()
+            .OrderBy(b => b.UserId)
+            .Select(b => new ExportJournalBookData(b.UserId, b.DocumentJson, b.Revision, b.UpdatedAt))
+            .ToListAsync(cancellationToken);
+
         var stream = await BuildTempZipStreamAsync(async archive =>
         {
             var exportedTrips = new List<ExportTripData>(trips.Count);
@@ -794,6 +806,7 @@ public sealed class BackupService(
                 settings = DtoMapper.ToAdminDto(settings),
                 tripMembers,
                 journalChapters,
+                journalBooks,
                 trips = exportedTrips,
                 missingFiles
             };

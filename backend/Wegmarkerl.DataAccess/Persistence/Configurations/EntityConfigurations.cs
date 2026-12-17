@@ -468,23 +468,17 @@ public sealed class JournalChapterConfiguration : IEntityTypeConfiguration<Journ
     }
 }
 
-public sealed class JournalBookCoverConfiguration : IEntityTypeConfiguration<JournalBookCover>
+public sealed class JournalBookConfiguration : IEntityTypeConfiguration<JournalBook>
 {
-    public void Configure(EntityTypeBuilder<JournalBookCover> builder)
+    public void Configure(EntityTypeBuilder<JournalBook> builder)
     {
-        builder.ToTable("journal_book_covers");
+        builder.ToTable("journal_books");
         builder.HasKey(x => x.UserId);
-        builder.Property(x => x.CoverColor).HasMaxLength(24).IsRequired();
-        builder.Property(x => x.Emblem).HasMaxLength(32).IsRequired();
-        builder.Property(x => x.Title).HasMaxLength(80).IsRequired();
-        builder.Property(x => x.Subtitle).HasMaxLength(80).IsRequired();
+        builder.Property(x => x.DocumentJson).IsRequired();
+        builder.Property(x => x.Revision).IsConcurrencyToken();
         builder.HasOne(x => x.User)
             .WithMany()
             .HasForeignKey(x => x.UserId)
             .OnDelete(DeleteBehavior.Cascade);
-        builder.HasOne(x => x.CoverPhotoAttachment)
-            .WithMany()
-            .HasForeignKey(x => x.CoverPhotoAttachmentId)
-            .OnDelete(DeleteBehavior.SetNull);
     }
 }

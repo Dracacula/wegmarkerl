@@ -31,8 +31,6 @@ public static class JournalDocumentValidator
     public const double MaxRotation = 180.0;
     public const int MinZIndex = 0;
     public const int MaxZIndex = 10_000;
-    public const int MaxCoverTitleLength = 80;
-    public const int MaxCoverSubtitleLength = 80;
 
     private const double BoundsEpsilon = 1e-6;
 
@@ -103,23 +101,6 @@ public static class JournalDocumentValidator
         "navy",
         "brass",
         "charcoal"
-    };
-
-    public static readonly IReadOnlySet<string> AllowedCoverColors = new HashSet<string>(StringComparer.Ordinal)
-    {
-        "forest",
-        "burgundy",
-        "navy",
-        "linen"
-    };
-
-    public static readonly IReadOnlySet<string> AllowedCoverEmblems = new HashSet<string>(StringComparer.Ordinal)
-    {
-        "compass",
-        "globe",
-        "anchor",
-        "mountains",
-        "sailboat"
     };
 
     public static readonly IReadOnlySet<string> AllowedStickerColorVariants = new HashSet<string>(StringComparer.Ordinal)
@@ -401,7 +382,7 @@ public static class JournalDocumentValidator
         return new JournalDocumentValidationResult(true, null, doc);
     }
 
-    private static string? ValidateElement(
+    internal static string? ValidateElement(
         JournalElementDoc element,
         HashSet<string> seenElementIds,
         JournalValidationContext context)

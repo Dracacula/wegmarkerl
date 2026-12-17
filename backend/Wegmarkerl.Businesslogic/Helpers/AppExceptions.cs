@@ -25,4 +25,9 @@ public sealed class JournalConflictException(string message, JournalChapterDto l
 {
     public JournalChapterDto LatestChapter { get; } = latestChapter;
 }
+public sealed class JournalBookConflictException(string message, JournalBookDto latest)
+    : AppException(message, 409, "Conflict")
+{
+    public JournalBookDto Latest { get; } = latest;
+}
 public sealed class TooManyRequestsException(string message) : AppException(message, 429, "Too Many Requests");

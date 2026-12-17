@@ -32,6 +32,7 @@ public sealed class MigrationModelSyncTests
     private const string AddStopIsTimeFixedMigrationId = "20261216120000_AddStopIsTimeFixed";
     private const string JournalScrapbookChaptersMigrationId = "20261216180000_JournalScrapbookChapters";
     private const string JournalBookCoverMigrationId = "20261216220000_JournalBookCover";
+    private const string JournalBookMigrationId = "20261217120000_JournalBook";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -66,6 +67,7 @@ public sealed class MigrationModelSyncTests
         Assert.Contains(AddStopIsTimeFixedMigrationId, migrationsAssembly.Migrations.Keys);
         Assert.Contains(JournalScrapbookChaptersMigrationId, migrationsAssembly.Migrations.Keys);
         Assert.Contains(JournalBookCoverMigrationId, migrationsAssembly.Migrations.Keys);
+        Assert.Contains(JournalBookMigrationId, migrationsAssembly.Migrations.Keys);
         Assert.NotNull(migrationsAssembly.ModelSnapshot);
 
         var snapshotModel = runtimeInitializer.Initialize(migrationsAssembly.ModelSnapshot!.Model);
@@ -79,7 +81,7 @@ public sealed class MigrationModelSyncTests
             string.Join("\n", diffs.Select(op => $"- {op.GetType().Name}: {op}")));
 
         var latestMigrationId = migrationsAssembly.Migrations.Keys.OrderBy(k => k, StringComparer.Ordinal).Last();
-        Assert.Equal(JournalBookCoverMigrationId, latestMigrationId);
+        Assert.Equal(JournalBookMigrationId, latestMigrationId);
         var latestMigration = migrationsAssembly.CreateMigration(
             migrationsAssembly.Migrations[latestMigrationId],
             context.Database.ProviderName!);
@@ -204,10 +206,20 @@ public sealed class MigrationModelSyncTests
             journalChaptersDiffs.Select(op => op.GetType()).OrderBy(t => t.Name),
             journalChaptersMigration.UpOperations.Select(op => op.GetType()).OrderBy(t => t.Name));
 
-        var journalCoverDiffs = modelDiffer.GetDifferences(journalChaptersTargetModel, latestTargetModel);
-        Assert.Equal(journalCoverDiffs.Count, latestMigration.UpOperations.Count);
+        var journalCoverMigration = migrationsAssembly.CreateMigration(
+            migrationsAssembly.Migrations[JournalBookCoverMigrationId],
+            context.Database.ProviderName!);
+        var journalCoverTargetModel = runtimeInitializer.Initialize(journalCoverMigration.TargetModel).GetRelationalModel();
+        var journalCoverDiffs = modelDiffer.GetDifferences(journalChaptersTargetModel, journalCoverTargetModel);
+        Assert.Equal(journalCoverDiffs.Count, journalCoverMigration.UpOperations.Count);
         Assert.Equal(
             journalCoverDiffs.Select(op => op.GetType()).OrderBy(t => t.Name),
+            journalCoverMigration.UpOperations.Select(op => op.GetType()).OrderBy(t => t.Name));
+
+        var journalBookDiffs = modelDiffer.GetDifferences(journalCoverTargetModel, latestTargetModel);
+        Assert.Equal(journalBookDiffs.Count, latestMigration.UpOperations.Count);
+        Assert.Equal(
+            journalBookDiffs.Select(op => op.GetType()).OrderBy(t => t.Name),
             latestMigration.UpOperations.Select(op => op.GetType()).OrderBy(t => t.Name));
     }
 
@@ -370,14 +382,25 @@ public sealed class MigrationModelSyncTests
         Assert.Contains("ADD \"JournalChapterId\" uuid", journalChaptersUpSql);
         Assert.NotEmpty(sqlGenerator.Generate(journalChaptersMigration.DownOperations, designTimeModel));
 
-        var journalCoverType = migrationsAssembly.Migrations[JournalBookCoverMigrationId];
-        var journalCoverMigration = migrationsAssembly.CreateMigration(journalCoverType, context.Database.ProviderName!);
+        var journalCoverMigration = migrationsAssembly.CreateMigration(
+            migrationsAssembly.Migrations[JournalBookCoverMigrationId],
+            context.Database.ProviderName!);
         var journalCoverUpSql = string.Join(
             "\n",
             sqlGenerator.Generate(journalCoverMigration.UpOperations, designTimeModel).Select(c => c.CommandText));
         Assert.Contains("CREATE TABLE journal_book_covers", journalCoverUpSql);
         Assert.Contains("IX_journal_book_covers_CoverPhotoAttachmentId", journalCoverUpSql);
         Assert.NotEmpty(sqlGenerator.Generate(journalCoverMigration.DownOperations, designTimeModel));
+
+        var journalBookMigration = migrationsAssembly.CreateMigration(
+            migrationsAssembly.Migrations[JournalBookMigrationId],
+            context.Database.ProviderName!);
+        var journalBookUpSql = string.Join(
+            "\n",
+            sqlGenerator.Generate(journalBookMigration.UpOperations, designTimeModel).Select(c => c.CommandText));
+        Assert.Contains("CREATE TABLE journal_books", journalBookUpSql);
+        Assert.Contains("DROP TABLE journal_book_covers", journalBookUpSql);
+        Assert.NotEmpty(sqlGenerator.Generate(journalBookMigration.DownOperations, designTimeModel));
     }
 
     [Fact]

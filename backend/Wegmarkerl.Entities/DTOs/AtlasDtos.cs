@@ -101,25 +101,6 @@ public sealed record JournalTripDto(
     JournalChapterDto? ActiveChapter = null,
     bool IsUpcoming = false);
 
-public sealed record JournalBookCoverDto(
-    string CoverColor,
-    string Emblem,
-    string Title,
-    string Subtitle,
-    Guid? CoverPhotoAttachmentId,
-    bool GoldFoil,
-    bool Embossed,
-    DateTimeOffset? UpdatedAt = null);
-
-public sealed record SaveJournalCoverRequest(
-    string CoverColor,
-    string Emblem,
-    string? Title,
-    string? Subtitle,
-    Guid? CoverPhotoAttachmentId,
-    bool GoldFoil,
-    bool Embossed);
-
 public sealed record JournalResponseDto(
     IReadOnlyList<JournalTripDto> Trips,
     int ScratchedCount,
@@ -148,3 +129,16 @@ public sealed record JournalChapterStateDto(
 public sealed record JournalConflictResponseDto(
     string Message,
     JournalChapterDto LatestChapter);
+
+public sealed record JournalBookDto(
+    string DocumentJson,
+    int Revision,
+    DateTimeOffset? UpdatedAt);
+
+public sealed record SaveJournalBookRequest(
+    int ExpectedRevision,
+    string DocumentJson);
+
+public sealed record JournalBookConflictResponseDto(
+    string Message,
+    JournalBookDto Latest);
