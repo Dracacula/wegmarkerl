@@ -1,0 +1,67 @@
+{
+  "layouts": [
+    { "id": "blank.v1", "name": "blank", "internal": false, "slots": [] },
+    { "id": "photo-note.v1", "name": "photoNote", "internal": false, "slots": [
+      { "id": "p1", "x": 10, "y": 14, "w": 80, "h": 46, "accepts": ["photo", "gallery", "photo-strip"] },
+      { "id": "n1", "x": 10, "y": 64, "w": 80, "h": 24, "accepts": ["note", "quote"] }
+    ] },
+    { "id": "big-photo.v1", "name": "bigPhoto", "internal": false, "slots": [
+      { "id": "p1", "x": 6, "y": 5, "w": 88, "h": 90, "accepts": ["photo", "gallery", "photo-strip"] }
+    ] },
+    { "id": "two-photos.v1", "name": "twoPhotos", "internal": false, "slots": [
+      { "id": "p1", "x": 10, "y": 14, "w": 80, "h": 35, "accepts": ["photo", "gallery", "photo-strip"] },
+      { "id": "p2", "x": 10, "y": 53, "w": 80, "h": 35, "accepts": ["photo", "gallery", "photo-strip"] }
+    ] },
+    { "id": "photo-grid.v1", "name": "photoGrid", "internal": false, "slots": [
+      { "id": "p1", "x": 10, "y": 14, "w": 38, "h": 29, "accepts": ["photo", "gallery", "photo-strip"] },
+      { "id": "p2", "x": 52, "y": 14, "w": 38, "h": 29, "accepts": ["photo", "gallery", "photo-strip"] },
+      { "id": "p3", "x": 10, "y": 47, "w": 38, "h": 29, "accepts": ["photo", "gallery", "photo-strip"] },
+      { "id": "p4", "x": 52, "y": 47, "w": 38, "h": 29, "accepts": ["photo", "gallery", "photo-strip"] },
+      { "id": "n1", "x": 10, "y": 80, "w": 80, "h": 9, "accepts": ["note", "quote"] }
+    ] },
+    { "id": "map-stops.v1", "name": "mapStops", "internal": false, "slots": [
+      { "id": "m1", "x": 10, "y": 14, "w": 80, "h": 42, "accepts": ["map"] },
+      { "id": "s1", "x": 10, "y": 60, "w": 80, "h": 28, "accepts": ["stops"] }
+    ] },
+    { "id": "diary.v1", "name": "diary", "internal": false, "slots": [
+      { "id": "n1", "x": 10, "y": 14, "w": 80, "h": 56, "accepts": ["note", "quote"] },
+      { "id": "p1", "x": 10, "y": 74, "w": 38, "h": 15, "accepts": ["photo", "gallery", "photo-strip"] },
+      { "id": "s1", "x": 52, "y": 74, "w": 38, "h": 15, "accepts": ["stops"] }
+    ] },
+    { "id": "ticket-note.v1", "name": "ticketNote", "internal": false, "slots": [
+      { "id": "t1", "x": 10, "y": 14, "w": 80, "h": 20, "accepts": ["ticket"] },
+      { "id": "n1", "x": 10, "y": 38, "w": 80, "h": 50, "accepts": ["note", "quote"] }
+    ] },
+    { "id": "day-mix.v1", "name": "dayMix", "internal": false, "slots": [
+      { "id": "p1", "x": 10, "y": 15, "w": 80, "h": 35, "accepts": ["photo", "gallery", "photo-strip"] },
+      { "id": "p2", "x": 10, "y": 53, "w": 38, "h": 22, "accepts": ["photo", "gallery", "photo-strip"] },
+      { "id": "n1", "x": 52, "y": 53, "w": 38, "h": 22, "accepts": ["note", "quote"] },
+      { "id": "s1", "x": 10, "y": 78, "w": 80, "h": 13, "accepts": ["stops"] }
+    ] },
+    { "id": "opener.v1", "name": "opener", "internal": true, "slots": [
+      { "id": "title", "x": 8.13, "y": 6.63, "w": 58.94, "h": 17.47, "accepts": ["title"] },
+      { "id": "map", "x": 8.13, "y": 26.81, "w": 60.98, "h": 34.64, "accepts": ["map"] },
+      { "id": "stamp", "x": 67.89, "y": 22.59, "w": 25.61, "h": 18.98, "accepts": ["stamp"] },
+      { "id": "stats", "x": 8.13, "y": 65.66, "w": 83.74, "h": 11.45, "accepts": ["stats"] },
+      { "id": "note", "x": 8.13, "y": 80.72, "w": 83.74, "h": 10.84, "accepts": ["note", "quote"] }
+    ] },
+    { "id": "contents.v1", "name": "contents", "internal": true, "slots": [
+      { "id": "title", "x": 8.13, "y": 6.93, "w": 83.74, "h": 6.02, "accepts": ["title"] },
+      { "id": "list", "x": 8.13, "y": 21.69, "w": 83.74, "h": 69.28, "accepts": ["contents"] }
+    ] }
+  ],
+  "cover": {
+    "linens": ["forest", "navy", "oxblood", "sand", "charcoal"],
+    "foils": ["brass", "silver", "blind"],
+    "emblems": ["compass", "mountains", "wave", "plane", "none"],
+    "fronts": ["photo", "label", "plain"]
+  },
+  "autopilot": [
+    { "hasTicket": true, "maxPhotos": 1, "layout": "ticket-note.v1" },
+    { "minPhotos": 4, "layout": "photo-grid.v1" },
+    { "minPhotos": 2, "layout": "two-photos.v1" },
+    { "minPhotos": 1, "layout": "day-mix.v1" },
+    { "minPhotos": 0, "hasStops": true, "layout": "map-stops.v1" },
+    { "minPhotos": 0, "layout": "diary.v1" }
+  ]
+}

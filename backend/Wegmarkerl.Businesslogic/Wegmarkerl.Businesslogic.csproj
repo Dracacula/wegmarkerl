@@ -25,6 +25,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Data\countries.json" LogicalName="Wegmarkerl.Businesslogic.Data.countries.json" />
+    <EmbeddedResource Include="..\..\shared\journal\catalog.json" Link="Data\journal\catalog.json" LogicalName="Wegmarkerl.Businesslogic.Data.journal.catalog.json" />
   </ItemGroup>
 
 </Project>

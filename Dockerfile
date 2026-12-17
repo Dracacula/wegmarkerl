@@ -5,6 +5,7 @@ FROM --platform=$BUILDPLATFORM node:24-alpine AS frontend-build
 WORKDIR /src/frontend
 COPY frontend/package.json frontend/package-lock.json* ./
 RUN if [ -f package-lock.json ]; then npm ci; else npm install; fi
+COPY shared/ /src/shared/
 COPY frontend/ ./
 ARG VERSION=dev
 RUN APP_VERSION="$VERSION" npm run build
@@ -23,6 +24,7 @@ COPY backend/Wegmarkerl.Entities/ Wegmarkerl.Entities/
 COPY backend/Wegmarkerl.Businesslogic/ Wegmarkerl.Businesslogic/
 COPY backend/Wegmarkerl.DataAccess/ Wegmarkerl.DataAccess/
 COPY backend/Wegmarkerl.API/ Wegmarkerl.API/
+COPY shared/ /src/shared/
 RUN dotnet publish Wegmarkerl.API/Wegmarkerl.API.csproj -a "$TARGETARCH" -c Release -o /app/publish --no-restore
 
 # --- Stage 3: Unprivileged runtime ---

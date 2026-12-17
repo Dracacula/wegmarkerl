@@ -111,6 +111,10 @@ Adding, renaming, or changing a runtime setting touches **every link in this cha
   - `backend/Wegmarkerl.Businesslogic/Services/AtlasService.cs`, `JournalService.cs`, `CountryCodeBackfillService.cs`
   - `backend/Wegmarkerl.Businesslogic/Rules/AtlasRules.cs` (Advent-calendar per-country unlock by stop day date), `JournalAutoFillRules.cs` (idempotent daily chapter seeding & `Outbound`/`Return` folding), `JournalDocumentValidator.cs` & `JournalElementRuleRegistry.cs` (schema v1, 15 element types, per-country stamp uniqueness, limits, `AllowedStickerIds` synced with frontend `STICKER_IDS`), `JournalDocumentModels.cs`, `CountryLookup.cs`
   - `backend/Wegmarkerl.Entities/AtlasEntities.cs` (`CountryScratch`, `JournalNote`, `JournalChapter`, `JournalBookCover`), `DTOs/AtlasDtos.cs`
+- **Shared journal layout catalog (one file, both stacks):**
+  - `shared/journal/catalog.json` (layouts with percent slot rects and accepted element types, cover options, ordered `autopilot` layout rule) is embedded into `Wegmarkerl.Businesslogic` and read through `Rules/JournalCatalog.cs`. The frontend will import the same file through the `@shared` alias.
+  - `Dockerfile` copies `shared/` into both the frontend and the backend build stage; the csproj embed path (`..\..\shared`) and the `@shared` alias must keep resolving from `/src`.
+  - `shared/journal/layout-assignment.fixtures.json` and `autopilot.fixtures.json` are run by `JournalCatalogTests.cs` and, later, by the frontend suite. A change to slot assignment, an accepted type or the autopilot rule changes the fixtures and both suites together.
 - **Frontend shared geometry, caches & rendering (tightly coupled):**
   - `frontend/public/data/countries.json` & `frontend/src/components/atlas/countriesData.ts` (ISO codes must match `CountryLookup.cs`)
   - `frontend/src/components/atlas/atlasMath.ts` (great-circle interpolation, country hit-testing, projection helpers)
@@ -133,7 +137,7 @@ Adding, renaming, or changing a runtime setting touches **every link in this cha
   - `frontend/src/components/journal/journalPlateRenderer.ts` (mirrors solid in-country + dashed cross-border/over-ocean route arcs from `foilRenderer.ts`)
   - `frontend/src/components/journal/canvasTransform.ts`, `StickerPack.tsx`, `journalPagination.ts`, `useJournal.ts`
 - **Cache sync:** `frontend/src/lib/atlasCache.ts` (invalidated whenever trips/stops change).
-- **Tests:** `AtlasRulesTests.cs`, `JournalAutoFillRulesTests.cs`, `JournalDocumentValidatorTests.cs`, `CountryLookupTests.cs`, `AtlasIntegrationTests.cs`, `JournalIntegrationTests.cs`, `JournalScrapbookTests.cs`, `atlasMath.test.ts`, `atlasStrokes.test.ts`, `foilRenderer.test.ts`, `ScratchCoin.test.tsx`, `journalPlateRenderer.test.ts`, `journalDocument.test.ts`, `canvasTransform.test.ts`, `journalPagination.test.ts`, `journalLayout.test.ts`, `bookPhysics.test.ts`, `crossSpreadDrag.test.ts`, `historyStack.test.ts`, `elementRegistry.test.ts`, `JournalStudio.test.tsx`, `AtlasPage.test.tsx`, `atlasCache.test.ts`.
+- **Tests:** `AtlasRulesTests.cs`, `JournalAutoFillRulesTests.cs`, `JournalCatalogTests.cs`, `JournalDocumentValidatorTests.cs`, `CountryLookupTests.cs`, `AtlasIntegrationTests.cs`, `JournalIntegrationTests.cs`, `JournalScrapbookTests.cs`, `atlasMath.test.ts`, `atlasStrokes.test.ts`, `foilRenderer.test.ts`, `ScratchCoin.test.tsx`, `journalPlateRenderer.test.ts`, `journalDocument.test.ts`, `canvasTransform.test.ts`, `journalPagination.test.ts`, `journalLayout.test.ts`, `bookPhysics.test.ts`, `crossSpreadDrag.test.ts`, `historyStack.test.ts`, `elementRegistry.test.ts`, `JournalStudio.test.tsx`, `AtlasPage.test.tsx`, `atlasCache.test.ts`.
 
 ---
 

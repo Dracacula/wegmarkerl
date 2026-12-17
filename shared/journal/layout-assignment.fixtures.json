@@ -1,0 +1,96 @@
+[
+  {
+    "name": "empty page assigns nothing",
+    "layoutId": "photo-note.v1",
+    "elements": [],
+    "expected": {}
+  },
+  {
+    "name": "blank layout has no slots",
+    "layoutId": "blank.v1",
+    "elements": [{ "id": "a", "type": "photo", "x": 10, "y": 10, "zIndex": 1 }],
+    "expected": {}
+  },
+  {
+    "name": "more photos than slots leaves the last in reading order unassigned",
+    "layoutId": "two-photos.v1",
+    "elements": [
+      { "id": "low", "type": "photo", "x": 10, "y": 70, "zIndex": 3 },
+      { "id": "top", "type": "photo", "x": 10, "y": 10, "zIndex": 1 },
+      { "id": "mid", "type": "photo", "x": 10, "y": 40, "zIndex": 2 }
+    ],
+    "expected": { "top": "p1", "mid": "p2" }
+  },
+  {
+    "name": "note-only page fills the note slot of photo and note",
+    "layoutId": "photo-note.v1",
+    "elements": [{ "id": "n", "type": "note", "x": 20, "y": 30, "zIndex": 1 }],
+    "expected": { "n": "n1" }
+  },
+  {
+    "name": "same y is broken by x",
+    "layoutId": "two-photos.v1",
+    "elements": [
+      { "id": "right", "type": "photo", "x": 50, "y": 20, "zIndex": 1 },
+      { "id": "left", "type": "photo", "x": 5, "y": 20, "zIndex": 2 }
+    ],
+    "expected": { "left": "p1", "right": "p2" }
+  },
+  {
+    "name": "same y and x is broken by zIndex",
+    "layoutId": "two-photos.v1",
+    "elements": [
+      { "id": "above", "type": "photo", "x": 10, "y": 20, "zIndex": 5 },
+      { "id": "below", "type": "photo", "x": 10, "y": 20, "zIndex": 2 }
+    ],
+    "expected": { "below": "p1", "above": "p2" }
+  },
+  {
+    "name": "unaccepted types stay unassigned",
+    "layoutId": "photo-note.v1",
+    "elements": [
+      { "id": "stk", "type": "sticker", "x": 5, "y": 5, "zIndex": 1 },
+      { "id": "tkt", "type": "ticket", "x": 5, "y": 10, "zIndex": 2 },
+      { "id": "ph", "type": "photo", "x": 5, "y": 15, "zIndex": 3 }
+    ],
+    "expected": { "ph": "p1" }
+  },
+  {
+    "name": "gallery and photo strip go into photo slots",
+    "layoutId": "two-photos.v1",
+    "elements": [
+      { "id": "gal", "type": "gallery", "x": 10, "y": 10, "zIndex": 1 },
+      { "id": "strip", "type": "photo-strip", "x": 10, "y": 60, "zIndex": 2 }
+    ],
+    "expected": { "gal": "p1", "strip": "p2" }
+  },
+  {
+    "name": "slot order, not reading order, decides which kind fills first",
+    "layoutId": "diary.v1",
+    "elements": [
+      { "id": "stops", "type": "stops", "x": 5, "y": 5, "zIndex": 1 },
+      { "id": "photo", "type": "photo", "x": 5, "y": 20, "zIndex": 2 },
+      { "id": "note", "type": "note", "x": 5, "y": 50, "zIndex": 3 }
+    ],
+    "expected": { "note": "n1", "photo": "p1", "stops": "s1" }
+  },
+  {
+    "name": "quote fills a note slot after the note",
+    "layoutId": "photo-grid.v1",
+    "elements": [
+      { "id": "q", "type": "quote", "x": 5, "y": 90, "zIndex": 1 },
+      { "id": "p", "type": "photo", "x": 5, "y": 5, "zIndex": 2 }
+    ],
+    "expected": { "p": "p1", "q": "n1" }
+  },
+  {
+    "name": "ticket and map land in their own slots",
+    "layoutId": "ticket-note.v1",
+    "elements": [
+      { "id": "m", "type": "map", "x": 5, "y": 5, "zIndex": 1 },
+      { "id": "t", "type": "ticket", "x": 5, "y": 40, "zIndex": 2 },
+      { "id": "n", "type": "note", "x": 5, "y": 60, "zIndex": 3 }
+    ],
+    "expected": { "t": "t1", "n": "n1" }
+  }
+]
