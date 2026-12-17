@@ -124,7 +124,7 @@ export function BookShell(props: BookShellProps) {
       ref={ref}
       data-testid="book"
       data-book-mode={mode}
-      className="relative flex min-h-0 flex-1 flex-col overflow-hidden text-[var(--book-desk-ink)]"
+      className="relative flex min-h-0 flex-1 flex-col overflow-clip text-[var(--book-desk-ink)]"
       style={{ background: 'var(--book-weave), var(--book-desk)' }}
     >
       <div className="flex shrink-0 items-center gap-2 px-6 text-[var(--book-desk-muted)]" style={{ height: DESK_BAR_H }}>

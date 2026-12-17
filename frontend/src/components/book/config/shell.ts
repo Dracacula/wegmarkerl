@@ -29,7 +29,7 @@ export const TABS = {
   overlap: 9,
   gap: 5,
   minHeight: 74,
-  maxHeight: 172,
+  maxHeight: 92,
   maxVisible: 6,
 } as const;
 
