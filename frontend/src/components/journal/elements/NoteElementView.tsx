@@ -3,11 +3,11 @@ import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import type { NoteElement } from '../journalDocument';
 import { computeNoteAutoGrowHeight } from '../canvasTransform';
-import { resolveNoteDesign } from '../config/noteDesigns';
+import { resolveNoteDesign } from '@/components/book/config/noteDesigns';
 import {
   resolveNoteFontFamily,
   resolveNotePaperTint,
-} from '../config/palettes';
+} from '@/components/book/config/palettes';
 
 const BASE_NOTE_FONT_CQW = 2.6;
 const NOTE_LINE_HEIGHT = 1.65;

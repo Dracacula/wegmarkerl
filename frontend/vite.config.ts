@@ -1,9 +1,11 @@
 import { fileURLToPath } from 'node:url';
-import { loadEnv } from 'vite';
+import { loadEnv, searchForWorkspaceRoot } from 'vite';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
+
+const sharedDir = fileURLToPath(new URL('../shared', import.meta.url));
 
 export default defineConfig(({ mode }) => {
   // APP_VERSION is passed in by the Docker build (release tag, e.g. 2026.12.13.1).
@@ -18,7 +20,7 @@ export default defineConfig(({ mode }) => {
       alias: {
         '@': '/src',
         // Repo-root catalog and fixtures shared with the backend; sits outside the Vite root.
-        '@shared': fileURLToPath(new URL('../shared', import.meta.url)),
+        '@shared': sharedDir,
       },
     },
     plugins: [
@@ -113,7 +115,7 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       port: 5173,
-      fs: { allow: ['..'] },
+      fs: { allow: [searchForWorkspaceRoot(process.cwd()), sharedDir] },
       proxy: {
         '/api': {
           target: 'http://localhost:8080',

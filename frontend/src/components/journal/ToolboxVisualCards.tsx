@@ -26,15 +26,15 @@ import type {
   QuoteStyleId,
   StatsStyleId,
   StopsLayoutId,
-} from './config/elementStyles';
+} from '@/components/book/config/elementStyles';
 import type {
   ArchivalInkId,
   NoteFontFamilyId,
   NotePaperTintId,
-} from './config/palettes';
-import { resolveNotePaperTint } from './config/palettes';
-import { resolveNoteDesign } from './config/noteDesigns';
-import type { StampDesignId } from './config/stampDesigns';
+} from '@/components/book/config/palettes';
+import { resolveNotePaperTint } from '@/components/book/config/palettes';
+import { resolveNoteDesign } from '@/components/book/config/noteDesigns';
+import type { StampDesignId } from '@/components/book/config/stampDesigns';
 import { StampStyleSvg } from './StampPlateView';
 
 export const TOOLBOX_DRAG_MIME = 'application/x-wegmarkerl-journal-item';

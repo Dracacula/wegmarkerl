@@ -7,11 +7,11 @@ import type { StampElement } from './journalDocument';
 import {
   resolveArchivalInk,
   type ArchivalInkId,
-} from './config/palettes';
+} from '@/components/book/config/palettes';
 import {
   resolveStampDesign,
   type StampDesignId,
-} from './config/stampDesigns';
+} from '@/components/book/config/stampDesigns';
 
 function hashSeed(input: string): number {
   let h = 2166136261;

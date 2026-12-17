@@ -42,21 +42,6 @@ export interface ContentsRow {
 
 const FRONT_MATTER_LEAVES = 2;
 
-function compareText(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
-}
-
-/** Dated trips by start date, then undated ones; ties by title and id. */
-function compareTrips(a: JournalTripDto, b: JournalTripDto): number {
-  if (a.startDate && b.startDate) {
-    const byDate = compareText(a.startDate, b.startDate);
-    if (byDate) return byDate;
-  } else if (a.startDate || b.startDate) {
-    return a.startDate ? -1 : 1;
-  }
-  return compareText(a.title, b.title) || compareText(a.tripId, b.tripId);
-}
-
 type LeafDraft = Omit<BookLeaf, 'number'>;
 
 function chapterLeaves(trip: JournalTripDto, today: string): LeafDraft[] {
@@ -82,12 +67,14 @@ function chapterLeaves(trip: JournalTripDto, today: string): LeafDraft[] {
   });
 }
 
+/** `trips` must arrive in server order. */
 export function buildBookSequence(
   trips: readonly JournalTripDto[],
   _book: JournalBookDocument,
   today: string
 ): BookLeaf[] {
-  const ordered = [...trips].sort(compareTrips);
+  // The server (AtlasService.GetJournalAsync) is the only chronological sorter; the order given is the book order.
+  const ordered = trips;
   const contentsPages = Math.max(1, Math.ceil(ordered.length / CONTENTS_ROWS_PER_PAGE));
 
   const drafts: LeafDraft[] = [

@@ -110,25 +110,26 @@ describe('buildBookSequence', () => {
     expect(seq.findIndex((l) => l.kind === 'opener') % 2).toBe(0);
   });
 
-  it('places an undated trip last, then orders the rest by date', () => {
-    const undated = trip(1, { title: 'Aaa', startDate: null, dayDates: [null] });
-    const late = trip(2, { startDate: '2026-09-01' });
-    const early = trip(3, { startDate: '2026-03-01' });
-    const seq = buildBookSequence([undated, late, early], book, TODAY);
+  it('undated trip stays last when the server delivers it last, and trips are never re-sorted', () => {
+    const late = trip(1, { startDate: '2026-09-01' });
+    const early = trip(2, { startDate: '2026-03-01' });
+    const undatedLast = trip(3, { title: 'Aaa', startDate: null, dayDates: [null] });
+    const seq = buildBookSequence([late, early, undatedLast], book, TODAY);
 
-    const order = seq.filter((l) => l.kind === 'opener').map((l) => l.tripId);
-    expect(order).toEqual([early.tripId, late.tripId, undated.tripId]);
+    expect(seq.filter((l) => l.kind === 'opener').map((l) => l.tripId)).toEqual([
+      late.tripId,
+      early.tripId,
+      undatedLast.tripId,
+    ]);
   });
 
-  it('orders undated trips by title, then id', () => {
-    const b = trip(1, { title: 'Bravo', startDate: null });
-    const a2 = trip(3, { title: 'Alpha', startDate: null });
-    const a1 = trip(2, { title: 'Alpha', startDate: null });
-    const seq = buildBookSequence([b, a2, a1], book, TODAY);
+  it('keeps an undated trip where the server delivered it', () => {
+    const undated = trip(1, { title: 'Zzz', startDate: null, dayDates: [null] });
+    const dated = trip(2, { startDate: '2026-03-01' });
+    const seq = buildBookSequence([undated, dated], book, TODAY);
     expect(seq.filter((l) => l.kind === 'opener').map((l) => l.tripId)).toEqual([
-      a1.tripId,
-      a2.tripId,
-      b.tripId,
+      undated.tripId,
+      dated.tripId,
     ]);
   });
 

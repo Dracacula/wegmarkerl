@@ -5,17 +5,17 @@ import {
   type ArchivalInkId,
   type NoteFontFamilyId,
   type NotePaperTintId,
-} from './config/palettes';
+} from '@/components/book/config/palettes';
 import {
   STAMP_DESIGN_IDS,
   resolveStampDesign,
   type StampDesignId,
-} from './config/stampDesigns';
+} from '@/components/book/config/stampDesigns';
 import {
   NOTE_DESIGN_IDS,
   resolveNoteDesign,
   type NoteDesignId,
-} from './config/noteDesigns';
+} from '@/components/book/config/noteDesigns';
 import {
   DIVIDER_STYLE_OPTIONS,
   GALLERY_LAYOUT_OPTIONS,
@@ -39,7 +39,7 @@ import {
   type StopsLayoutId,
   type TicketModeId,
   type WeatherConditionId,
-} from './config/elementStyles';
+} from '@/components/book/config/elementStyles';
 
 export const JOURNAL_SCHEMA_VERSION = 1;
 export const PAGE_WIDTH = 480;

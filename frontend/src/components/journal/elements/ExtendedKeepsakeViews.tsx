@@ -14,7 +14,7 @@ import {
 import {
   resolveArchivalInk,
   resolveNotePaperTint,
-} from '../config/palettes';
+} from '@/components/book/config/palettes';
 
 export function formatCoordinatesLabel(
   lat: number | null | undefined,

@@ -12,9 +12,9 @@ import {
   serializeJournalDocument,
   type JournalDocumentV1,
 } from '../journalDocument';
-import { NOTE_DESIGNS } from '../config/noteDesigns';
-import { STAMP_DESIGNS } from '../config/stampDesigns';
-import { ARCHIVAL_INK_PALETTE } from '../config/palettes';
+import { NOTE_DESIGNS } from '@/components/book/config/noteDesigns';
+import { STAMP_DESIGNS } from '@/components/book/config/stampDesigns';
+import { ARCHIVAL_INK_PALETTE } from '@/components/book/config/palettes';
 
 describe('element plug-in registry and zero-hardcoding extensibility', () => {
   it('registers all 15 built-in journal elements including the 4 new keepsakes', () => {

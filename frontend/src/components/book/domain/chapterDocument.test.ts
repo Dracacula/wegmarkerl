@@ -196,6 +196,85 @@ describe('parseChapterDocument', () => {
   });
 });
 
+describe('server parity', () => {
+  const el = (extra: Record<string, unknown>) => ({
+    id: 'e1',
+    type: 'note',
+    x: 10,
+    y: 10,
+    w: 40,
+    h: 20,
+    rotation: 0,
+    zIndex: 1,
+    fontScale: 1,
+    text: 't',
+    ...extra,
+  });
+  const parseEl = (extra: Record<string, unknown>) =>
+    parseChapterDocument(
+      JSON.stringify({ version: 2, pages: [{ id: 'p', kind: 'custom', elements: [el(extra)] }] })
+    ).pages[0].elements[0];
+
+  it('keeps the highlight label of a stats element', () => {
+    const stats = parseEl({ type: 'stats', highlightLabel: 'Longest hike', text: undefined, fontScale: undefined });
+    expect(stats.type === 'stats' && stats.highlightLabel).toBe('Longest hike');
+    const again = parseChapterDocument(
+      serializeChapterDocument({
+        version: 2,
+        fillMode: 'autopilot',
+        generatedDayKeys: [],
+        removedDayKeys: [],
+        pages: [{ id: 'p', kind: 'custom', arrangedBy: 'user', elements: [stats] }],
+      })
+    ).pages[0].elements[0];
+    expect(again.type === 'stats' && again.highlightLabel).toBe('Longest hike');
+  });
+
+  it('cuts a stats highlight label at 80 characters like the server limit', () => {
+    const stats = parseEl({ type: 'stats', highlightLabel: 'h'.repeat(120) });
+    expect(stats.type === 'stats' && stats.highlightLabel).toHaveLength(80);
+  });
+
+  it('treats a missing version as v2, like the C# default', () => {
+    const doc = parseChapterDocument(
+      JSON.stringify({
+        fillMode: 'manual',
+        removedDayKeys: [DAY_B],
+        pages: [{ id: 'p', kind: 'opener', arrangedBy: 'auto', elements: [] }],
+      })
+    );
+    expect(doc.fillMode).toBe('manual');
+    expect(doc.removedDayKeys).toEqual([DAY_B]);
+    expect(doc.pages[0]).toMatchObject({ kind: 'opener', arrangedBy: 'auto' });
+  });
+
+  it('still upgrades an explicit v1 and rejects a non-numeric version', () => {
+    const v1 = parseChapterDocument(JSON.stringify({ version: 1, pages: [{ id: 'p', elements: [] }] }));
+    expect(v1.pages[0]).toMatchObject({ kind: 'custom', arrangedBy: 'user' });
+    expect(parseChapterDocument(JSON.stringify({ version: 'two', pages: [{ id: 'p', elements: [] }] })).pages).toEqual([]);
+  });
+
+  it('keeps an element that hangs far off the page while 12% stays visible', () => {
+    const wide = parseEl({ x: -50, w: 100, y: 10, h: 20 });
+    expect([wide.x, wide.w]).toEqual([-50, 100]);
+    const tall = parseEl({ y: -80, h: 100, x: 5, w: 30 });
+    expect([tall.y, tall.h]).toEqual([-80, 100]);
+    const edge = parseEl({ x: 90, w: 30 });
+    expect(edge.x).toBe(90);
+  });
+
+  it('moves an element the server would reject back to the least visible position it accepts', () => {
+    const left = parseEl({ x: -95, w: 100 });
+    expect(left.x).toBeCloseTo(-88, 6);
+    const right = parseEl({ x: 99, w: 30 });
+    expect(right.x).toBeCloseTo(100 - 30 * 0.12, 6);
+    const top = parseEl({ y: -500, h: 20 });
+    expect(top.y).toBeCloseTo(20 * 0.12 - 20, 6);
+    const below = parseEl({ y: 1000, h: 20 });
+    expect(below.y).toBeCloseTo(100 - 20 * 0.12, 6);
+  });
+});
+
 describe('isUpcoming', () => {
   afterEach(() => vi.useRealTimers());
 

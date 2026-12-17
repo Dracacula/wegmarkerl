@@ -68,9 +68,9 @@ import {
   type ArchivalInkId,
   type NoteFontFamilyId,
   type NotePaperTintId,
-} from './config/palettes';
-import { NOTE_DESIGNS, resolveNoteDesign } from './config/noteDesigns';
-import { STAMP_DESIGNS, type StampDesignId } from './config/stampDesigns';
+} from '@/components/book/config/palettes';
+import { NOTE_DESIGNS, resolveNoteDesign } from '@/components/book/config/noteDesigns';
+import { STAMP_DESIGNS, type StampDesignId } from '@/components/book/config/stampDesigns';
 import {
   DIVIDER_STYLE_OPTIONS,
   GALLERY_LAYOUT_OPTIONS,
@@ -91,7 +91,7 @@ import {
   type QuoteStyleId,
   type StatsStyleId,
   type StopsLayoutId,
-} from './config/elementStyles';
+} from '@/components/book/config/elementStyles';
 import { STICKER_CATALOG, STICKER_COLOR_VARIANTS, StickerGraphic } from './StickerPack';
 import {
   attachToolboxDragData,

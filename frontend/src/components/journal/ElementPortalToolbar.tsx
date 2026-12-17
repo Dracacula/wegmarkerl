@@ -35,9 +35,9 @@ import {
   ARCHIVAL_INK_PALETTE,
   NOTE_FONT_FAMILIES,
   NOTE_PAPER_TINTS,
-} from './config/palettes';
-import { NOTE_DESIGNS, resolveNoteDesign } from './config/noteDesigns';
-import { STAMP_DESIGNS } from './config/stampDesigns';
+} from '@/components/book/config/palettes';
+import { NOTE_DESIGNS, resolveNoteDesign } from '@/components/book/config/noteDesigns';
+import { STAMP_DESIGNS } from '@/components/book/config/stampDesigns';
 import {
   DIVIDER_STYLE_OPTIONS,
   GALLERY_LAYOUT_OPTIONS,
@@ -50,7 +50,7 @@ import {
   STOPS_LAYOUT_OPTIONS,
   TICKET_MODE_OPTIONS,
   WEATHER_CONDITION_OPTIONS,
-} from './config/elementStyles';
+} from '@/components/book/config/elementStyles';
 import { formatCoordinatesLabel } from './elements/ExtendedKeepsakeViews';
 import { STICKER_COLOR_VARIANTS } from './StickerPack';
 import { nudgeRotation } from './canvasTransform';
