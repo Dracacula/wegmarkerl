@@ -18,6 +18,12 @@ public sealed class DayWeatherCaptureService(
     ILogger<DayWeatherCaptureService> logger) : BackgroundService
 {
     public static readonly TimeSpan DayWeatherCaptureInterval = TimeSpan.FromHours(3);
+
+    /// <summary>
+    /// Must stay below <see cref="DayWeatherCaptureInterval"/>: a run stamps its captures after the tick that started it,
+    /// so against the full interval every second tick would find them "not stale yet".
+    /// </summary>
+    public static readonly TimeSpan DayWeatherStaleAfter = TimeSpan.FromMinutes(150);
     public const int MaxDayWeatherCapturesPerRun = 20;
 
     private static readonly TimeSpan StartupDelay = TimeSpan.FromMinutes(2);
@@ -70,7 +76,7 @@ public sealed class DayWeatherCaptureService(
 
         // SQLite cannot order or compare DateTimeOffset in SQL, so staleness is decided in memory.
         var due = candidates
-            .Where(c => DayWeatherCaptureRules.IsDueForCapture(c.Weather, today, now, DayWeatherCaptureInterval))
+            .Where(c => DayWeatherCaptureRules.IsDueForCapture(c.Weather, today, now, DayWeatherStaleAfter))
             .OrderBy(c => c.Weather?.CapturedAt ?? DateTimeOffset.MinValue)
             .ThenBy(c => c.Id)
             .Take(MaxDayWeatherCapturesPerRun)

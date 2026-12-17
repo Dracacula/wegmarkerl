@@ -394,6 +394,30 @@ public sealed class DayWeatherTests
     }
 
     [Fact]
+    public async Task CaptureService_CapturesAgainOnTheVeryNextTick()
+    {
+        using var baseFactory = new WegmarkerlWebApplicationFactory();
+        var (app, clock) = CreateApp(baseFactory, July1);
+        using var _app = app;
+        var me = await RegisterAsync(CreateCookieClient(app), "tick@weather.test");
+        await SeedBulkDaysAsync(app, me.Id, new DateOnly(2026, 7, 1), 3);
+        var service = app.Services.GetRequiredService<DayWeatherCaptureService>();
+        var fallback = new FakeWeatherProvider("open-meteo", false, new FakeWeatherState());
+        // The provider answers 30 s into the run, so the snapshots are stamped after the tick that started it.
+        baseFactory.FakeWeather.CustomFactory = request =>
+        {
+            clock.CurrentUtc = July1.AddSeconds(30);
+            return fallback.GetDayForecastAsync(request).GetAwaiter().GetResult();
+        };
+
+        Assert.Equal(3, await service.RunOnceAsync());
+
+        // The next tick comes exactly one period after the first one, i.e. just under one period after the stamps.
+        clock.CurrentUtc = July1.Add(DayWeatherCaptureService.DayWeatherCaptureInterval);
+        Assert.Equal(3, await service.RunOnceAsync());
+    }
+
+    [Fact]
     public async Task CaptureService_NoProvider_DoesNothing()
     {
         using var baseFactory = new WegmarkerlWebApplicationFactory();
