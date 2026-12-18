@@ -8,7 +8,7 @@ import type { UseBookResult } from '../state/useBook';
 import { formatPageDate } from './pageDates';
 import { SyncNotice } from './SyncNotice';
 
-export type QuickAddVariant = 'pad' | 'button';
+export type QuickAddVariant = 'pad' | 'button' | 'bar';
 
 type QuickAddBook = Pick<UseBookResult, 'quickAddTarget' | 'quickAdd' | 'uploadPhoto' | 'chapter' | 'today'>;
 
@@ -115,20 +115,26 @@ export function QuickAdd({ book, variant }: { book: QuickAddBook; variant: Quick
   const { t } = useTranslation();
   if (!book.quickAddTarget) return null;
 
-  if (variant === 'button') {
+  if (variant === 'button' || variant === 'bar') {
+    const bar = variant === 'bar';
     return (
       <Popover
         align="end"
+        side={bar ? 'top' : 'bottom'}
         trigger={
           <button
             type="button"
             data-testid="quick-add-open"
             aria-label={t('book.tray.quick.open')}
-            className={`inline-flex h-9 items-center gap-1.5 rounded-full border-0 px-3 text-sm font-semibold ${FOCUS}`}
-            style={{ background: 'var(--book-pop)', color: 'var(--book-ink)', boxShadow: '0 0 0 1.5px var(--book-brass), 0 4px 10px -3px rgb(40 30 10/.35)' }}
+            className={`inline-flex items-center gap-1.5 rounded-full border-0 text-sm font-semibold ${bar ? 'h-10 px-4' : 'h-9 px-3'} ${FOCUS}`}
+            style={{
+              background: bar ? 'var(--book-pin)' : 'var(--book-pop)',
+              color: bar ? 'var(--book-on-brass)' : 'var(--book-ink)',
+              boxShadow: bar ? '0 0 0 1px var(--book-brass-ink), 0 3px 8px -2px rgb(40 30 10/.4)' : '0 0 0 1.5px var(--book-brass), 0 4px 10px -3px rgb(40 30 10/.35)',
+            }}
           >
-            <Plus aria-hidden="true" width={16} height={16} className="text-[var(--book-brass-ink)]" />
-            <span className="max-sm:sr-only">{t('book.tray.quick.open')}</span>
+            <Plus aria-hidden="true" width={bar ? 18 : 16} height={bar ? 18 : 16} className={bar ? undefined : 'text-[var(--book-brass-ink)]'} />
+            <span className={bar ? 'min-w-0 truncate' : 'max-sm:sr-only'}>{t('book.tray.quick.open')}</span>
           </button>
         }
       >

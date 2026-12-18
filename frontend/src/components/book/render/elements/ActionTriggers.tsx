@@ -26,6 +26,7 @@ export function LightboxTrigger({
   return (
     <button
       type="button"
+      data-turn-through="true"
       className={cn(TRIGGER_CLASS, 'cursor-zoom-in')}
       aria-label={label ? t('book.lightbox.openNamed', { label }) : t('book.lightbox.open')}
       onClick={(event) => actions.openLightbox(images, index, event.currentTarget)}

@@ -19,6 +19,8 @@ export const BOOK_FRAME = {
 } as const;
 
 export const DESK_BAR_H = 56;
+/** Design mode lays a page flag above each page; the book leaves room for it under the desk bar. */
+export const PAGE_FLAG = { h: 34, overlap: 2, inset: 16, designTopSpace: 24 } as const;
 export const PAGER_GAP = 16;
 
 /** Page-stack edges, as many steps as the pages on that side justify. */
@@ -80,3 +82,15 @@ export const CORNER_CURL_STYLE = {
   fold: 'linear-gradient(135deg, var(--book-paper) 0, var(--book-corner-fold) 34%, var(--book-paper) 44%, var(--book-corner-fold) 50%)',
   shadow: 'drop-shadow(-2px -2px 3px rgb(20 16 8/.22))',
 } as const;
+
+/** Brass "+" on the spine and on the fore-edge (sheet b). */
+export const ADD_PAGE_BUTTON = {
+  size: 28,
+  spine: { left: 'calc(50% - 14px)', top: 'calc(100% - 13px)' },
+  foreEdge: { left: 'calc(100% + 30px)', top: 'calc(100% - 40px)' },
+  shadow:
+    'inset 0 1px 0 rgb(255 255 255/.45), 0 0 0 1px #7A5514, 0 2px 3px rgb(30 20 0/.4), 2px 5px 6px -2px rgb(30 20 0/.35)',
+} as const;
+
+/** Phone page strip (sheet f): a numbered box per page, the current one raised. */
+export const PAGE_STRIP = { boxW: 27, boxH: 36, gap: 7, raise: 3 } as const;

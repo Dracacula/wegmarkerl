@@ -6,6 +6,8 @@ import type { TurnDrive } from './turnDrive';
 /** Controls and in-place editors keep their own pointer handling. In design mode a placed element is picked up by a drag, so only empty paper turns the page there; when reading, elements are not movable and a swipe over them turns it. */
 const NOT_EMPTY_PAPER =
   'button, a, input, textarea, select, [contenteditable="true"], [data-no-book-swipe="true"], [data-mode="design"] [data-element-id]';
+/** A photo that opens full size on a tap still gives way to a swipe: only a drag turns the page, a tap never does. */
+const SWIPE_THROUGH = '[data-turn-through="true"]';
 const PAPER = '[data-testid="book-page"], [data-testid="book-cover"]';
 
 interface Gesture {
@@ -37,6 +39,13 @@ interface Options {
   drive: MutableRefObject<TurnDrive>;
 }
 
+/** The click that ends a swipe lands on whatever lay under the finger; it must not open a photo. */
+function swallowNextClick() {
+  const stop = (event: Event) => event.stopPropagation();
+  window.addEventListener('click', stop, { capture: true, once: true });
+  setTimeout(() => window.removeEventListener('click', stop, { capture: true }), 0);
+}
+
 /** Pointer handlers for a horizontal drag on empty paper. React hears only the start; every move after it is a ref write. */
 export function useTurnGesture({ enabled, canStep, onStart, drive }: Options) {
   const gesture = useRef<Gesture | null>(null);
@@ -63,7 +72,8 @@ export function useTurnGesture({ enabled, canStep, onStart, drive }: Options) {
   const onPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
     const target = event.target;
     if (!enabled || event.button > 0 || !(target instanceof Element)) return;
-    if (target.closest(NOT_EMPTY_PAPER)) return;
+    const blocker = target.closest(NOT_EMPTY_PAPER);
+    if (blocker && !blocker.matches(SWIPE_THROUGH)) return;
     begin({ pointerId: event.pointerId, clientX: event.clientX, clientY: event.clientY, timeStamp: event.timeStamp, target });
   };
 
@@ -103,7 +113,9 @@ export function useTurnGesture({ enabled, canStep, onStart, drive }: Options) {
     const g = gesture.current;
     if (!g || event.pointerId !== g.id) return;
     gesture.current = null;
-    if (g.started) drive.current.release = { vx: g.vx, cancelled };
+    if (!g.started) return;
+    drive.current.release = { vx: g.vx, cancelled };
+    swallowNextClick();
   };
 
   return {

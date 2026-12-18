@@ -117,3 +117,35 @@ export function visibleTabs(items: readonly TabItem[]): { shown: TabItem[]; hidd
   const start = Math.min(Math.max(0, activeAt - Math.floor(room / 2)), chapters.length - room);
   return { shown: [contents, ...chapters.slice(start, start + room)], hidden: chapters.length - room };
 }
+
+export interface StripItem {
+  key: string;
+  kind: 'opener' | 'day' | 'custom';
+  dayNumber: number | null;
+  upcoming: boolean;
+  /** Where the page sits in the book sequence. */
+  index: number;
+}
+
+/** The pages of one chapter, in book order, for the phone page strip. */
+export function chapterStrip(seq: readonly BookLeaf[], tripId: string, dayNumberOf: (leaf: BookLeaf) => number | null): StripItem[] {
+  return seq.flatMap((leaf, index) =>
+    leaf.tripId === tripId && (leaf.kind === 'opener' || leaf.kind === 'day' || leaf.kind === 'custom')
+      ? [{ key: leaf.key, kind: leaf.kind, dayNumber: leaf.kind === 'day' ? dayNumberOf(leaf) : null, upcoming: leaf.upcoming, index }]
+      : []
+  );
+}
+
+export interface DayPosition {
+  day: number;
+  total: number;
+  today: boolean;
+}
+
+/** "Day N of M" for a day page: M is the last numbered day of the trip. */
+export function dayPosition(trip: JournalTripDto, dayId: string | null | undefined, today: string): DayPosition | null {
+  const days = trip.days ?? [];
+  const current = dayId ? days.find((day) => day.dayId === dayId) : undefined;
+  if (!current || current.dayNumber == null) return null;
+  return { day: current.dayNumber, total: Math.max(...days.map((day) => day.dayNumber ?? 0)), today: today !== '' && current.date === today };
+}

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { Bookmark, List } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useOptionalAuth } from '@/app/AuthContext';
 import { api } from '@/lib/api';
@@ -25,21 +24,24 @@ import {
 import { contentsRows, spreadAt, type BookLeaf } from './domain/bookSequence';
 import { patchPageElement } from './domain/patchElement';
 import { DesignBarEnd, ModeSwitch } from './edit/DesignControls';
+import { usePageManagement } from './edit/usePageManagement';
 import { usePhotoPicker } from './edit/usePhotoPicker';
 import { useDesignSession } from './edit/useDesignSession';
 import type { BookMode } from './domain/stageScale';
 import { useBook } from './state/useBook';
 import { hasUnsavedWork, useUnsavedGuard } from './state/useUnsavedGuard';
 import { BookActionsContext, type BookActions } from './render/BookActionsContext';
-import { BookShell, type PagerLink } from './render/BookShell';
+import { BookShell } from './render/BookShell';
 import { ChapterTabs, TodayRibbon, type RibbonPlacement } from './render/ChapterTabs';
 import { CoverBoardTurn } from './render/CoverBoard';
 import { FadeLayer } from './render/FadeLayer';
 import { FrontMatterLeaf, type FrontMatter } from './render/FrontMatterLeaf';
+import { GoToToday } from './render/GoToToday';
 import { Lightbox, type LightboxState } from './render/Lightbox';
 import { PageStage } from './render/PageStage';
 import { QuickAdd } from './render/QuickAdd';
 import { SyncBar } from './render/SyncBar';
+import { phoneChrome } from './render/phoneChrome';
 import { TurnLayer, type SpreadView, type TurnDirection, type TurnDriver } from './render/TurnLayer';
 import { newTurnDrive, type TurnDrive } from './render/turnDrive';
 import { useTurnGesture } from './render/useTurnGesture';
@@ -151,6 +153,13 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
     trayVariant: mode === 'spread' ? 'desk' : 'sheet',
     pickPhoto: photos.open,
   });
+  const reveal = useCallback((key: string) => goTo(sequence.findIndex((leaf) => leaf.key === key)), [goTo, sequence]);
+  const pages = usePageManagement({
+    book: bookState,
+    design: design.design,
+    onPageRemoved: (deletedKey, nextKey) => setLeafKey((current) => (current === deletedKey ? (nextKey ?? null) : current)),
+    reveal,
+  });
   const quickPad = useMediaQuery(TRAY.padMediaQuery, false);
   const visibleChapters = [...new Set(visible.map((v) => v.tripId))].flatMap((tripId) => {
     const trip = trips.find((candidate) => candidate.tripId === tripId);
@@ -219,7 +228,14 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
         today={today}
         mode={design.design && canEdit ? 'design' : 'read'}
         selectedId={design.selectedId}
-        overlay={design.design && canEdit ? design.overlayFor(doc?.doc.pages[pageIndex] ?? null, trip.tripId) : undefined}
+        overlay={
+          design.design && canEdit ? (
+            <>
+              {design.overlayFor(doc?.doc.pages[pageIndex] ?? null, trip.tripId)}
+              {pages.limitNote(leaf)}
+            </>
+          ) : undefined
+        }
         onPatchElement={
           canEdit && doc
             ? (elementId, fn) => doc.update((current) => patchPageElement(current, pageIndex, elementId, fn))
@@ -268,18 +284,26 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
           ? t('book.nav.pageOf', { page: label.numbers[0], total })
           : t('book.nav.pagesOf', { from: label.numbers[0], to: label.numbers[1], total });
 
-  const links: PagerLink[] = [];
-  if (todayIndex >= 0) {
-    links.push({ key: 'today', label: t('book.nav.today'), icon: <Bookmark aria-hidden="true" width={15} height={15} />, onClick: () => goTo(todayIndex) });
-  }
-  if (mode === 'single') {
-    links.push({ key: 'contents', label: t('book.tabs.contents'), icon: <List aria-hidden="true" width={15} height={15} />, onClick: () => goTo(contentsIndex(sequence)) });
-  }
-
   const before = Math.max(0, shownIndex);
   const stack = stackSteps(before, Math.max(0, length - before - shown.length));
   const title = activeTrip ? chapterTitle(activeTrip, book.doc) : contentsActive ? t('book.tabs.contents') : t('book.crumb.root');
   const chapterNumber = activeTrip ? trips.indexOf(activeTrip) + 1 : 0;
+
+  const phone = phoneChrome({
+    t,
+    enabled: mode === 'single',
+    book: bookState,
+    leaf: view.right,
+    fallback: { title, subtitle: chapterNumber > 0 ? t('book.crumb.chapterOf', { current: chapterNumber, total: trips.length }) : undefined },
+    design,
+    tabs,
+    goTo,
+    selectTab,
+    onBack: () => onNavigateToAtlas(),
+    sync: <SyncBar book={bookState} chapters={visibleChapters} />,
+    pageMenu: pages.pageMenu(view.right),
+    addButton: pages.addButton(view.right, 'strip'),
+  });
 
   const turnSide = turning && !turning.board && mode === 'spread' && turning.dir === 'prev' ? 'left' : 'right';
   const turnNode = turning ? (
@@ -321,19 +345,24 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
           stack={stack}
           title={title}
           subtitle={chapterNumber > 0 ? t('book.crumb.chapterOf', { current: chapterNumber, total: trips.length }) : undefined}
+          header={phone.header}
+          strip={phone.strip}
+          bottomBar={phone.bottomBar}
+          leftFlag={mode === 'spread' ? pages.flag(view.left) : undefined}
+          rightFlag={mode === 'spread' ? pages.flag(view.right) : undefined}
           pageLabel={pageText}
           canPrev={canStep(index, -1, mode, length)}
           canNext={canStep(index, 1, mode, length)}
           onPrev={() => step(-1)}
           onNext={() => step(1)}
           closed={view.right?.kind === 'cover'}
-          links={links}
+          pagerEnd={mode === 'spread' && todayIndex >= 0 ? <GoToToday onGo={() => goTo(todayIndex)} /> : undefined}
           gesture={design.pointerHandlers(turnHandlers)}
           barCenter={<ModeSwitch design={design.design} onChange={design.setMode} />}
           barEnd={
             <>
               <SyncBar book={bookState} chapters={visibleChapters} />
-              {!design.design && !quickPad && <QuickAdd book={bookState} variant="button" />}
+              {mode === 'spread' && !design.design && !quickPad && <QuickAdd book={bookState} variant="button" />}
               <DesignBarEnd design={design.design} onDone={() => design.setMode(false)} history={history} />
             </>
           }
@@ -345,6 +374,12 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
           fixtures={
             <>
               {mode === 'spread' && <ChapterTabs items={tabItems} hidden={hidden} onSelect={selectTab} onMore={() => goTo(contentsIndex(sequence))} />}
+              {design.design && !turning && mode === 'spread' && (
+                <>
+                  {pages.addButton(view.left, 'spine')}
+                  {pages.addButton(view.right, 'foreEdge')}
+                </>
+              )}
               {todayIndex >= 0 && <TodayRibbon placement={ribbonPlacement} onOpen={() => goTo(todayIndex)} />}
             </>
           }
@@ -356,6 +391,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
         onClose={() => setLightbox(null)}
       />
       {design.moveDialog(tripById)}
+      {pages.dialogs}
       {photos.dialog}
       <UnsavedDialog blocker={blocker} />
     </BookActionsContext.Provider>

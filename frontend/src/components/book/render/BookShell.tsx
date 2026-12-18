@@ -9,6 +9,7 @@ import {
   CORNER_CURL_STYLE,
   DESK_BAR_H,
   EDGE_STRIP_W,
+  PAGE_FLAG,
   PAGER_GAP,
 } from '../config/shell';
 import { PAGE_H, PAGE_W } from '../config/stage';
@@ -16,13 +17,6 @@ import { TRAY } from '../config/tray';
 import { computeBookScale, type BookMode } from '../domain/stageScale';
 import { useBoxHeight } from './useBoxHeight';
 import { useDeskViewport } from './useDeskViewport';
-
-export interface PagerLink {
-  key: string;
-  label: string;
-  icon: ReactNode;
-  onClick(): void;
-}
 
 interface BookShellProps {
   mode: BookMode;
@@ -38,7 +32,8 @@ interface BookShellProps {
   onNext(): void;
   /** The cover board is not paper: no gutter shading over it. */
   closed: boolean;
-  links: readonly PagerLink[];
+  /** After the page label and arrows: the desktop "Go to today" link. */
+  pagerEnd?: ReactNode;
   /** Fore-edge tabs and the ribbon sit on the book frame. */
   fixtures: ReactNode;
   /** A running page turn or fade lies over the leaf whose side it belongs to. */
@@ -58,6 +53,15 @@ interface BookShellProps {
   tray?: ReactNode;
   /** Lies on the desk beside the book, on the left: the quick-add notepad. */
   deskLeft?: ReactNode;
+  /** Phone: replaces the desk bar. */
+  header?: ReactNode;
+  /** Phone: the page strip under the pager. */
+  strip?: ReactNode;
+  /** Phone: the bottom bar under the book. */
+  bottomBar?: ReactNode;
+  /** Design mode: the page flags that sit on the top edge of each leaf. */
+  leftFlag?: ReactNode;
+  rightFlag?: ReactNode;
 }
 
 const FOCUS = 'outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--book-focus)]';
@@ -69,6 +73,14 @@ function stackShadow(side: 'left' | 'right', steps: number): string {
     const colour = k % 2 === 1 ? 'var(--book-paper-edge)' : 'var(--book-deck)';
     return `${sign * k}px ${Math.floor(k / 2)}px 0 ${colour}`;
   }).join(', ');
+}
+
+function FlagSlot({ side, children }: { side: 'left' | 'right'; children: ReactNode }) {
+  return (
+    <div className="absolute z-[2]" style={{ bottom: `calc(100% - ${PAGE_FLAG.overlap}px)`, [side]: PAGE_FLAG.inset }}>
+      {children}
+    </div>
+  );
 }
 
 function Edge({ side, label, onClick }: { side: 'prev' | 'next'; label: string; onClick(): void }) {
@@ -112,12 +124,19 @@ function RoundButton({ label, disabled, onClick, children }: { label: string; di
 }
 
 export function BookShell(props: BookShellProps) {
-  const { mode, left, right, stack, title, subtitle, pageLabel, canPrev, canNext, onPrev, onNext, closed, links, fixtures, leftOverlay, rightOverlay, gesture, turning, leftVoid, barCenter, barEnd, tray, deskLeft } = props;
+  const { mode, left, right, stack, title, subtitle, pageLabel, canPrev, canNext, onPrev, onNext, closed, pagerEnd, fixtures, leftOverlay, rightOverlay, gesture, turning, leftVoid, barCenter, barEnd, tray, deskLeft, header, strip, bottomBar, leftFlag, rightFlag } = props;
   const { t } = useTranslation();
   const { ref, viewport } = useDeskViewport();
   const trayBox = useBoxHeight(tray != null);
+  const stripBox = useBoxHeight(strip != null);
+  const barBox = useBoxHeight(bottomBar != null);
   const chrome = BOOK_CHROME[mode];
-  const scale = computeBookScale(viewport, mode, { ...chrome, bottom: chrome.bottom + trayBox.height });
+  const flagSpace = leftFlag != null || rightFlag != null ? PAGE_FLAG.designTopSpace : 0;
+  const scale = computeBookScale(viewport, mode, {
+    ...chrome,
+    top: chrome.top + flagSpace,
+    bottom: chrome.bottom + trayBox.height + stripBox.height + barBox.height,
+  });
 
   const pad = BOOK_FRAME[mode];
   const leaves = (left || leftVoid ? 1 : 0) + (right ? 1 : 0);
@@ -136,18 +155,20 @@ export function BookShell(props: BookShellProps) {
       style={{ background: 'var(--book-weave), var(--book-desk)', touchAction: 'pan-y' }}
       {...gesture}
     >
-      <div className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 px-6 text-[var(--book-desk-muted)] sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]" style={{ height: DESK_BAR_H }}>
-        <div className="flex min-w-0 items-baseline gap-2">
-          <b className="min-w-0 truncate text-lg font-semibold text-[var(--book-desk-ink)]" style={{ fontFamily: 'var(--font-serif)' }}>
-            {title}
-          </b>
-          {subtitle && <span className="min-w-0 truncate text-sm">{subtitle}</span>}
+      {header ?? (
+        <div className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 px-6 text-[var(--book-desk-muted)] sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]" style={{ height: DESK_BAR_H }}>
+          <div className="flex min-w-0 items-baseline gap-2">
+            <b className="min-w-0 truncate text-lg font-semibold text-[var(--book-desk-ink)]" style={{ fontFamily: 'var(--font-serif)' }}>
+              {title}
+            </b>
+            {subtitle && <span className="min-w-0 truncate text-sm">{subtitle}</span>}
+          </div>
+          <div className="flex justify-center">{barCenter}</div>
+          <div className="flex min-w-0 items-center justify-end gap-1">{barEnd}</div>
         </div>
-        <div className="flex justify-center">{barCenter}</div>
-        <div className="flex min-w-0 items-center justify-end gap-1">{barEnd}</div>
-      </div>
+      )}
 
-      <div className="flex min-h-0 flex-1 flex-col items-center justify-center" style={{ paddingBottom: PAGER_GAP }}>
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center" style={{ paddingBottom: PAGER_GAP, paddingTop: flagSpace }}>
         <div className="relative shrink-0" style={{ width: frameW * scale, height: frameH * scale }}>
           <div
             className="absolute left-1/2 top-0"
@@ -181,6 +202,7 @@ export function BookShell(props: BookShellProps) {
               {leftVoid && <div data-testid="book-left-void" aria-hidden="true" style={{ width: PAGE_W, flex: 'none' }} />}
               {left && (
                 <div data-testid="book-leaf-left" className="relative" style={{ borderRadius: '3px 0 0 3px', boxShadow: stackShadow('left', stack.left) }}>
+                  {leftFlag && <FlagSlot side="left">{leftFlag}</FlagSlot>}
                   {left}
                   <span aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ borderRadius: 'inherit', background: BOOK_FRAME_STYLE.leftShade }} />
                   {canPrev && <Edge side="prev" label={prevLabel} onClick={onPrev} />}
@@ -189,6 +211,7 @@ export function BookShell(props: BookShellProps) {
               )}
               {right && (
                 <div data-testid="book-leaf-right" className="relative" style={{ borderRadius: '0 3px 3px 0', boxShadow: stackShadow('right', stack.right) }}>
+                  {rightFlag && <FlagSlot side="right">{rightFlag}</FlagSlot>}
                   {right}
                   {!closed && (
                     <span aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ borderRadius: 'inherit', background: BOOK_FRAME_STYLE.rightShade }} />
@@ -218,20 +241,13 @@ export function BookShell(props: BookShellProps) {
           <RoundButton label={nextLabel} disabled={!canNext} onClick={onNext}>
             <ChevronRight aria-hidden="true" width={18} height={18} />
           </RoundButton>
-          {links.map((link) => (
-            <span key={link.key} className="contents">
-              <span aria-hidden="true" className="h-[18px] w-px bg-[var(--book-desk-line)]" />
-              <button
-                type="button"
-                onClick={link.onClick}
-                className={`inline-flex items-center gap-1.5 border-0 bg-transparent p-0 text-sm font-semibold text-[var(--book-desk-ink)] ${FOCUS}`}
-              >
-                {link.icon}
-                {link.label}
-              </button>
-            </span>
-          ))}
+          {pagerEnd}
         </nav>
+        {strip && (
+          <div ref={stripBox.ref} className="w-full shrink-0" style={{ marginTop: PAGER_GAP / 2 }}>
+            {strip}
+          </div>
+        )}
       </div>
 
       {deskLeft && (
@@ -239,6 +255,11 @@ export function BookShell(props: BookShellProps) {
           <div className="pointer-events-auto absolute" style={{ left: TRAY.pad.left, bottom: TRAY.pad.bottom }}>
             {deskLeft}
           </div>
+        </div>
+      )}
+      {bottomBar && (
+        <div ref={barBox.ref} className="relative z-[5] shrink-0">
+          {bottomBar}
         </div>
       )}
       {tray && (

@@ -1406,7 +1406,12 @@
       "cover": "Vordereinband",
       "insideCover": "Innendeckel",
       "pageOf": "Seite {{page}} von {{total}}",
-      "pagesOf": "Seiten {{from}} und {{to}} von {{total}}"
+      "pagesOf": "Seiten {{from}} und {{to}} von {{total}}",
+      "back": "Zurück",
+      "chapters": "Kapitel",
+      "tools": "Buchwerkzeuge",
+      "dayOf": "Tag {{day}} von {{total}}",
+      "dayOfToday": "Tag {{day}} von {{total}}, heute"
     },
     "tabs": {
       "contents": "Inhalt",
@@ -1567,6 +1572,84 @@
       "diary": "Tagebucheintrag",
       "ticketNote": "Ticket und Notiz",
       "dayMix": "Tagesmix"
+    },
+    "strip": {
+      "label": "Seiten dieses Kapitels",
+      "opener": "Kapitelanfang",
+      "day": "Tag {{number}}",
+      "custom": "Eigene Seite",
+      "add": "Seite nach Seite {{page}} hinzufügen"
+    },
+    "pages": {
+      "flagPage": "Seite {{number}}",
+      "opener": "Anfang",
+      "custom": "Seite",
+      "arrangedByYou": "Von dir gestaltet",
+      "options": "Seitenoptionen",
+      "dayIn": "Tag {{number}} in {{title}}",
+      "dayHeading": "Tag {{number}}, {{title}}",
+      "subtitleUser": "Seite {{page}}, von dir gestaltet",
+      "subtitleMode": "Seite {{page}}, {{mode}}",
+      "limitReached": "Dieses Kapitel hat sein Seitenlimit erreicht.",
+      "add": {
+        "spine": "Seite zwischen diesen beiden hinzufügen",
+        "foreEdge": "Seite nach dieser hinzufügen",
+        "after": "Seite nach Seite {{page}} hinzufügen",
+        "layout": "Layout wählen",
+        "blank": "Leere Seite",
+        "back": "Zurück",
+        "restore": "Tagesseite wiederherstellen",
+        "restoreAfter": "kommt zurück nach {{title}}"
+      },
+      "delete": {
+        "action": "Seite löschen…",
+        "title": "Seite {{page}}, {{label}} löschen?",
+        "bodyDay": "Die Seite und ihre Gestaltung werden aus dem Buch entfernt. Freigabelinks zeigen diesen Tag dann nicht mehr.",
+        "bodyCustom": "Die Seite und ihre Gestaltung werden aus dem Buch entfernt.",
+        "items_one": "{{count}} Element auf der Seite wird mit ihr gelöscht",
+        "items_other": "{{count}} Elemente auf der Seite werden mit ihr gelöscht",
+        "restorable": "Die Tagesseite kannst du später über den Plus-Knopf wiederherstellen",
+        "keep": "Seite behalten",
+        "confirm": "Seite löschen",
+        "titleBare": "Seite {{page}} löschen?"
+      }
+    },
+    "fill": {
+      "eyebrow": "Kapiteleinstellungen, {{title}}",
+      "title": "Wie soll sich dieses Kapitel füllen?",
+      "label": "Füllmodus",
+      "change": "Füllmodus: {{mode}}",
+      "done": "Fertig",
+      "affects_one": "{{count}} Seite, die du noch nicht gestaltet hast, ändert sich mit dem Modus",
+      "affects_other": "{{count}} Seiten, die du noch nicht gestaltet hast, ändern sich mit dem Modus",
+      "kept_one": "{{count}} Seite, die du gestaltet hast, bleibt, wie sie ist",
+      "kept_other": "{{count}} Seiten, die du gestaltet hast, bleiben, wie sie sind",
+      "modes": {
+        "autopilot": {
+          "name": "Autopilot",
+          "line": "Das Buch füllt sich selbst.",
+          "body": "Fotos, Stationen, Karte und Wetter landen fertig angeordnet auf jeder Tagesseite. Du liest nur. Ändere alles, wann du willst.",
+          "who": "Für dich gefüllt und angeordnet"
+        },
+        "assist": {
+          "name": "Assistent",
+          "line": "Das Buch bringt den Inhalt, du ordnest ihn an.",
+          "body": "Jede Tagesseite sammelt ihre Fotos, Stationen und Notizen und schlägt zwei oder drei Layouts vor. Du wählst eines und schiebst die Dinge zurecht.",
+          "who": "Gefüllt, du wählst das Layout"
+        },
+        "manual": {
+          "name": "Manuell",
+          "line": "Du gestaltest jede Seite.",
+          "body": "Tagesseiten beginnen leer. Wähle ein Layout und füge hinzu, was du willst. Nichts erscheint von selbst.",
+          "who": "Leer, bis du etwas hinzufügst"
+        }
+      },
+      "rules": {
+        "arranged": "Eine Seite, die du selbst gestaltet hast, wird in keinem Modus mehr neu angeordnet.",
+        "deleted": "Was du löschst, bleibt gelöscht.",
+        "live": "Karte, Stationen und Galerie folgen immer der Reise."
+      },
+      "menu": "Füllmodus…"
     }
   }
 }

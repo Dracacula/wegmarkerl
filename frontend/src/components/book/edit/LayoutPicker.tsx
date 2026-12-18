@@ -14,12 +14,20 @@ const SLOT_FILL: Record<string, string> = {
   weather: 'var(--book-brass-soft)',
 };
 
-function Thumbnail({ layout }: { layout: JournalLayout }) {
+interface ThumbnailProps {
+  layout: JournalLayout;
+  width?: number;
+  height?: number;
+  /** Slots drawn as brass outlines instead of filled (the Assist card). */
+  outlined?: boolean;
+}
+
+export function LayoutThumbnail({ layout, width = TRAY.layout.pageW, height = TRAY.layout.pageH, outlined = false }: ThumbnailProps) {
   return (
     <span
       aria-hidden="true"
       className="relative block rounded-[1.5px]"
-      style={{ width: TRAY.layout.pageW, height: TRAY.layout.pageH, background: 'var(--book-paper)', boxShadow: '0 0 0 1px var(--book-rule-strong), 0 1px 2px rgb(40 30 10/.12)' }}
+      style={{ width, height, background: 'var(--book-paper)', boxShadow: '0 0 0 1px var(--book-rule-strong), 0 1px 2px rgb(40 30 10/.12)' }}
     >
       {layout.slots.map((slot) => (
         <i
@@ -30,8 +38,9 @@ function Thumbnail({ layout }: { layout: JournalLayout }) {
             top: `${slot.y}%`,
             width: `${slot.w}%`,
             height: `${slot.h}%`,
-            background: SLOT_FILL[slot.accepts[0]] ?? 'var(--book-rule-strong)',
-            opacity: slot.accepts[0] === 'note' || slot.accepts[0] === 'quote' ? 0.5 : 1,
+            background: outlined ? 'var(--book-brass-soft)' : (SLOT_FILL[slot.accepts[0]] ?? 'var(--book-rule-strong)'),
+            boxShadow: outlined ? 'inset 0 0 0 1px var(--book-brass)' : undefined,
+            opacity: !outlined && (slot.accepts[0] === 'note' || slot.accepts[0] === 'quote') ? 0.5 : 1,
           }}
         />
       ))}
@@ -76,7 +85,7 @@ export function LayoutPicker({ currentLayoutId, suggested, disabled, onApply }: 
               borderColor: selected ? 'var(--book-brass)' : 'transparent',
             }}
           >
-            <Thumbnail layout={layout} />
+            <LayoutThumbnail layout={layout} />
             <span className="line-clamp-2 max-w-full break-words text-center text-[11px] leading-[1.2] text-[var(--book-ink-2)] [overflow-wrap:anywhere]" style={{ fontWeight: selected ? 600 : 500 }}>
               {t(`book.layouts.${layout.name}`)}
             </span>

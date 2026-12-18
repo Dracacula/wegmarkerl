@@ -1406,7 +1406,12 @@
       "cover": "Front cover",
       "insideCover": "Inside cover",
       "pageOf": "Page {{page}} of {{total}}",
-      "pagesOf": "Pages {{from}} and {{to}} of {{total}}"
+      "pagesOf": "Pages {{from}} and {{to}} of {{total}}",
+      "back": "Back",
+      "chapters": "Chapters",
+      "tools": "Book tools",
+      "dayOf": "Day {{day}} of {{total}}",
+      "dayOfToday": "Day {{day}} of {{total}}, today"
     },
     "tabs": {
       "contents": "Contents",
@@ -1567,6 +1572,84 @@
       "diary": "Diary entry",
       "ticketNote": "Ticket and note",
       "dayMix": "Day mix"
+    },
+    "strip": {
+      "label": "Pages of this chapter",
+      "opener": "Chapter opener",
+      "day": "Day {{number}}",
+      "custom": "Custom page",
+      "add": "Add a page after page {{page}}"
+    },
+    "pages": {
+      "flagPage": "page {{number}}",
+      "opener": "Opener",
+      "custom": "Page",
+      "arrangedByYou": "Arranged by you",
+      "options": "Page options",
+      "dayIn": "Day {{number}} in {{title}}",
+      "dayHeading": "Day {{number}}, {{title}}",
+      "subtitleUser": "page {{page}}, arranged by you",
+      "subtitleMode": "page {{page}}, {{mode}}",
+      "limitReached": "This chapter has reached its page limit.",
+      "add": {
+        "spine": "Add a page between these two",
+        "foreEdge": "Add a page after this one",
+        "after": "Add a page after page {{page}}",
+        "layout": "Pick a layout",
+        "blank": "Blank page",
+        "back": "Back",
+        "restore": "Restore a day page",
+        "restoreAfter": "goes back after {{title}}"
+      },
+      "delete": {
+        "action": "Delete page…",
+        "title": "Delete page {{page}}, {{label}}?",
+        "bodyDay": "The page and how it is arranged are removed from the book. Share links will no longer show this day.",
+        "bodyCustom": "The page and how it is arranged are removed from the book.",
+        "items_one": "{{count}} item on the page is deleted with it",
+        "items_other": "{{count}} items on the page are deleted with it",
+        "restorable": "You can restore the day page later from the plus button",
+        "keep": "Keep page",
+        "confirm": "Delete page",
+        "titleBare": "Delete page {{page}}?"
+      }
+    },
+    "fill": {
+      "eyebrow": "Chapter settings, {{title}}",
+      "title": "How should this chapter fill its pages?",
+      "label": "Fill mode",
+      "change": "Fill mode: {{mode}}",
+      "done": "Done",
+      "affects_one": "{{count}} page you have not arranged yet changes with the mode",
+      "affects_other": "{{count}} pages you have not arranged yet change with the mode",
+      "kept_one": "{{count}} page you arranged stays as it is",
+      "kept_other": "{{count}} pages you arranged stay as they are",
+      "modes": {
+        "autopilot": {
+          "name": "Autopilot",
+          "line": "The book fills itself.",
+          "body": "Photos, stops, the map and the weather land on each day page, already arranged. You only read. Change anything whenever you like.",
+          "who": "Filled and arranged for you"
+        },
+        "assist": {
+          "name": "Assist",
+          "line": "The book brings the content, you arrange it.",
+          "body": "Each day page collects its photos, stops and notes and suggests two or three layouts. You pick one and move things around.",
+          "who": "Filled, you choose the layout"
+        },
+        "manual": {
+          "name": "Manual",
+          "line": "You make every page.",
+          "body": "Day pages start empty. Pick a layout, then add what you want. Nothing appears on its own.",
+          "who": "Empty until you add things"
+        }
+      },
+      "rules": {
+        "arranged": "A page you arranged yourself is never rearranged again, in any mode.",
+        "deleted": "Things you delete stay deleted.",
+        "live": "Map, stops and gallery always follow the trip."
+      },
+      "menu": "Fill mode…"
     }
   }
 }
