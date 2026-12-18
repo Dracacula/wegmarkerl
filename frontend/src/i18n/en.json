@@ -1577,8 +1577,9 @@
       "label": "Pages of this chapter",
       "opener": "Chapter opener",
       "day": "Day {{number}}",
-      "custom": "Custom page",
-      "add": "Add a page after page {{page}}"
+      "custom": "Custom page {{page}}",
+      "add": "Add a page after page {{page}}",
+      "page": "Page {{page}}"
     },
     "pages": {
       "flagPage": "page {{number}}",
@@ -1606,12 +1607,42 @@
         "title": "Delete page {{page}}, {{label}}?",
         "bodyDay": "The page and how it is arranged are removed from the book. Share links will no longer show this day.",
         "bodyCustom": "The page and how it is arranged are removed from the book.",
-        "items_one": "{{count}} item on the page is deleted with it",
-        "items_other": "{{count}} items on the page are deleted with it",
         "restorable": "You can restore the day page later from the plus button",
         "keep": "Keep page",
         "confirm": "Delete page",
-        "titleBare": "Delete page {{page}}?"
+        "titleBare": "Delete page {{page}}?",
+        "removes_one": "{{items}} is deleted with the page",
+        "removes_other": "{{items}} are deleted with the page",
+        "stays_one": "{{items}} stays in your trip",
+        "stays_other": "{{items}} stay in your trip",
+        "kinds": {
+          "note_one": "{{count}} note",
+          "note_other": "{{count}} notes",
+          "quote_one": "{{count}} quote",
+          "quote_other": "{{count}} quotes",
+          "sticker_one": "{{count}} sticker",
+          "sticker_other": "{{count}} stickers",
+          "checklist_one": "{{count}} checklist",
+          "checklist_other": "{{count}} checklists",
+          "divider_one": "{{count}} divider",
+          "divider_other": "{{count}} dividers",
+          "ticket_one": "{{count}} ticket",
+          "ticket_other": "{{count}} tickets",
+          "location-pin_one": "{{count}} location pin",
+          "location-pin_other": "{{count}} location pins",
+          "photos_one": "{{count}} photo",
+          "photos_other": "{{count}} photos",
+          "stops_one": "{{count}} stop",
+          "stops_other": "{{count}} stops"
+        }
+      },
+      "empty": "Empty, pick a layout",
+      "menu": {
+        "changeLayout": "Change layout",
+        "arrangeAgain": "Arrange again",
+        "duplicate": "Duplicate page",
+        "moveEarlier": "Move earlier",
+        "moveLater": "Move later"
       }
     },
     "fill": {
@@ -1620,10 +1651,10 @@
       "label": "Fill mode",
       "change": "Fill mode: {{mode}}",
       "done": "Done",
-      "affects_one": "{{count}} page you have not arranged yet changes with the mode",
-      "affects_other": "{{count}} pages you have not arranged yet change with the mode",
-      "kept_one": "{{count}} page you arranged stays as it is",
-      "kept_other": "{{count}} pages you arranged stay as they are",
+      "affects_one": "Changing the mode affects the {{count}} page you have not arranged yet.",
+      "affects_other": "Changing the mode affects the {{count}} pages you have not arranged yet.",
+      "kept_one": "The other {{count}} stays as it is.",
+      "kept_other": "The other {{count}} stay as they are.",
       "modes": {
         "autopilot": {
           "name": "Autopilot",
@@ -1650,6 +1681,12 @@
         "live": "Map, stops and gallery always follow the trip."
       },
       "menu": "Fill mode…"
+    },
+    "upcoming": {
+      "starts_one": "{{title}} starts in {{count}} day.",
+      "starts_other": "{{title}} starts in {{count}} days.",
+      "drafts": "These day pages are drafts you can decorate now.",
+      "share": "Share links skip upcoming days"
     }
   }
 }

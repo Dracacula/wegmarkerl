@@ -10,6 +10,7 @@ export const LIMITS = Object.freeze({
   settleMs: 400,
   waitMs: 15000,
   maxTurns: 60,
+  overlayMs: 450,
 });
 export const BOOK_FONT_FAMILIES = Object.freeze([
   'Fraunces Variable',
@@ -157,4 +158,18 @@ export async function settled(page, saves) {
   const deadline = Date.now() + SAVE_WAIT_MS;
   while (saves.inFlight > 0 && Date.now() < deadline) await page.waitForTimeout(100);
   assert.equal(saves.inFlight, 0, 'autosave did not finish');
+}
+
+/** A popover, menu or dialog is only fit to photograph once its open animation has run and nothing shows through it. */
+export async function assertOpaque(page, locator, label) {
+  await page.waitForTimeout(LIMITS.overlayMs);
+  const paint = await locator.evaluate((el) => {
+    let opacity = 1;
+    for (let node = el; node; node = node.parentElement) opacity *= Number(getComputedStyle(node).opacity);
+    return { opacity, background: getComputedStyle(el).backgroundColor };
+  });
+  const alpha = /\/\s*([\d.]+)\s*\)|rgba\([^)]*,\s*([\d.]+)\)/.exec(paint.background);
+  assert.equal(paint.opacity, 1, `${label} is still fading (${paint.opacity})`);
+  assert.ok(!alpha || Number(alpha[1] ?? alpha[2]) === 1, `${label} is see-through: ${paint.background}`);
+  assert.ok(paint.background !== 'rgba(0, 0, 0, 0)' && paint.background !== 'transparent', `${label} has no background`);
 }

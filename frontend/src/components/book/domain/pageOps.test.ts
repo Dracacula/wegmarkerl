@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CHAPTER_LIMITS } from '../config/stage';
-import { doc, note, page } from './fixtures.testutil';
-import { addPage, canAddPage, deletePage, removedDays, restoreDayPage, setFillMode } from './pageOps';
+import { doc, note, page, photo } from './fixtures.testutil';
+import { addPage, arrangePageAgain, canAddPage, canArrangeAgain, deletePage, duplicatePage, movePage, pageContents, removedDays, restoreDayPage, setFillMode } from './pageOps';
 
 const D1 = 'day-1';
 const D2 = 'day-2';
@@ -130,5 +130,117 @@ describe('setFillMode', () => {
   it('returns the same document for the current mode', () => {
     const before = doc(opener);
     expect(setFillMode(before, 'autopilot')).toBe(before);
+  });
+});
+
+describe('duplicatePage', () => {
+  const source = page('c1', [note('n1'), photo('ph1')], { layoutId: 'photo-note.v1', arrangedBy: 'user' });
+
+  it('puts a custom copy right behind the page with new element ids', () => {
+    const next = duplicatePage(doc(opener, source, day('p1', D1)), 'c1', 'copy');
+    expect(ids(next)).toEqual(['op', 'c1', 'copy', 'p1']);
+    const copy = next.pages[2];
+    expect(copy).toMatchObject({ kind: 'custom', layoutId: 'photo-note.v1', arrangedBy: 'user' });
+    expect(copy.elements.map((el) => el.type)).toEqual(['note', 'photo']);
+    expect(copy.elements.map((el) => el.id)).not.toContain('n1');
+    expect(copy.elements.map((el) => el.id)).not.toContain('ph1');
+    expect(new Set(copy.elements.map((el) => el.id)).size).toBe(2);
+    expect(next.pages[1].elements.map((el) => el.id)).toEqual(['n1', 'ph1']);
+  });
+
+  it('copies a day page as a custom page without the day link or the manual position', () => {
+    const before = doc(opener, day('p1', D1, { manuallyPositioned: true }));
+    const copy = duplicatePage(before, 'p1', 'copy').pages[2];
+    expect(copy.kind).toBe('custom');
+    expect(copy.dayId).toBeUndefined();
+    expect(copy.dayNumber).toBeUndefined();
+    expect(copy.manuallyPositioned).toBeUndefined();
+    expect(copy.arrangedBy).toBe('user');
+    expect(copy.elements[0]).toMatchObject({ type: 'note', text: '  keep\r\n  me  ' });
+  });
+
+  it('gives the copy its own slot assignment, nothing shared by reference', () => {
+    const before = doc(opener, source);
+    const next = duplicatePage(before, 'c1', 'copy');
+    expect(next.pages[2].elements[0]).not.toBe(before.pages[1].elements[0]);
+  });
+
+  it('is refused for the opener, an unknown page and at 120 pages', () => {
+    const before = doc(opener, source);
+    expect(duplicatePage(before, 'op')).toBe(before);
+    expect(duplicatePage(before, 'nope')).toBe(before);
+    const full = doc(...Array.from({ length: CHAPTER_LIMITS.pages }, (_, i) => page(`f${i}`, [])));
+    expect(duplicatePage(full, 'f0')).toBe(full);
+  });
+});
+
+describe('movePage', () => {
+  const book = () => doc(opener, day('p1', D1), day('p2', D2), page('c1', []), day('p3', D3));
+
+  it('swaps with the page before and marks it as placed by hand', () => {
+    const next = movePage(book(), 'p2', -1);
+    expect(ids(next)).toEqual(['op', 'p2', 'p1', 'c1', 'p3']);
+    expect(next.pages[1].manuallyPositioned).toBe(true);
+    expect(next.pages[2].manuallyPositioned).toBeUndefined();
+  });
+
+  it('swaps with the page after', () => {
+    expect(ids(movePage(book(), 'p2', 1))).toEqual(['op', 'p1', 'c1', 'p2', 'p3']);
+    expect(movePage(book(), 'p2', 1).pages[3].manuallyPositioned).toBe(true);
+  });
+
+  it('never moves the opener, and nothing moves in front of it', () => {
+    const before = book();
+    expect(movePage(before, 'op', 1)).toBe(before);
+    expect(movePage(before, 'p1', -1)).toBe(before);
+  });
+
+  it('stops at the end of the chapter and ignores an unknown page', () => {
+    const before = book();
+    expect(movePage(before, 'p3', 1)).toBe(before);
+    expect(movePage(before, 'nope', 1)).toBe(before);
+  });
+});
+
+describe('arrangePageAgain', () => {
+  const arranged = (extra = {}) => page('p1', [photo('ph1'), note('n1')], { kind: 'day', dayId: D1, dayNumber: 1, arrangedBy: 'user', layoutId: 'blank.v1', ...extra });
+
+  it('puts the elements into the layout and hands the page back to the autopilot', () => {
+    const next = arrangePageAgain(doc(opener, arranged()), 'p1', 'photo-note.v1');
+    expect(next.pages[1]).toMatchObject({ arrangedBy: 'auto', layoutId: 'photo-note.v1' });
+    expect(next.pages[1].elements.map((el) => el.id)).toEqual(['ph1', 'n1']);
+    expect(next.pages[1].elements.every((el) => el.slotId)).toBe(true);
+  });
+
+  it('keeps every element', () => {
+    const next = arrangePageAgain(doc(opener, arranged()), 'p1', 'photo-note.v1');
+    expect(next.pages[1].elements).toHaveLength(2);
+  });
+
+  it('only applies to a day page the user arranged', () => {
+    const auto = doc(opener, arranged({ arrangedBy: 'auto' }));
+    expect(arrangePageAgain(auto, 'p1', 'photo-note.v1')).toBe(auto);
+    const custom = doc(opener, arranged({ kind: 'custom' }));
+    expect(arrangePageAgain(custom, 'p1', 'photo-note.v1')).toBe(custom);
+  });
+
+  it('is refused while the chapter fills by hand, and for an unknown layout', () => {
+    const manual = { ...doc(opener, arranged()), fillMode: 'manual' as const };
+    expect(canArrangeAgain(manual, manual.pages[1])).toBe(false);
+    expect(arrangePageAgain(manual, 'p1', 'photo-note.v1')).toBe(manual);
+    const auto = doc(opener, arranged());
+    expect(canArrangeAgain(auto, auto.pages[1])).toBe(true);
+    expect(arrangePageAgain(auto, 'p1', 'no-such-layout')).toBe(auto);
+  });
+});
+
+describe('pageContents', () => {
+  it('counts what the user placed by type', () => {
+    const p = page('p', [note('a'), note('b'), photo('c')], { kind: 'day', dayId: D1 });
+    expect(pageContents(p)).toEqual({ note: 2, photo: 1 });
+  });
+
+  it('is empty for an empty page', () => {
+    expect(pageContents(page('p', []))).toEqual({});
   });
 });

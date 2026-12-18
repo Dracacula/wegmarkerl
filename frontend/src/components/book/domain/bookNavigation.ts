@@ -50,6 +50,29 @@ export function todayLeafIndex(
   });
 }
 
+/** Where "Go to today" lands: today's day page, else the last day page that is not upcoming; -1 when the book has neither. */
+export function goToTodayIndex(
+  seq: readonly BookLeaf[],
+  trips: readonly JournalTripDto[],
+  dayIdOf: (leaf: BookLeaf) => string | undefined,
+  today: string
+): number {
+  const exact = todayLeafIndex(seq, trips, dayIdOf, today);
+  if (exact >= 0 || !today) return exact;
+  for (let index = seq.length - 1; index >= 0; index -= 1) {
+    if (seq[index].kind === 'day' && !seq[index].upcoming) return index;
+  }
+  return -1;
+}
+
+const DAY_MS = 86_400_000;
+
+export function daysUntilStart(trip: JournalTripDto, today: string): number | null {
+  const first = (trip.days ?? []).flatMap((day) => (day.date ? [day.date] : [])).sort()[0];
+  if (!first || !today || first <= today) return null;
+  return Math.round((Date.parse(first) - Date.parse(today)) / DAY_MS);
+}
+
 export interface PageLabel {
   kind: 'cover' | 'insideCover' | 'page' | 'pages';
   numbers: number[];
@@ -122,16 +145,15 @@ export interface StripItem {
   key: string;
   kind: 'opener' | 'day' | 'custom';
   dayNumber: number | null;
+  page: number | null;
   upcoming: boolean;
-  /** Where the page sits in the book sequence. */
   index: number;
 }
 
-/** The pages of one chapter, in book order, for the phone page strip. */
 export function chapterStrip(seq: readonly BookLeaf[], tripId: string, dayNumberOf: (leaf: BookLeaf) => number | null): StripItem[] {
   return seq.flatMap((leaf, index) =>
     leaf.tripId === tripId && (leaf.kind === 'opener' || leaf.kind === 'day' || leaf.kind === 'custom')
-      ? [{ key: leaf.key, kind: leaf.kind, dayNumber: leaf.kind === 'day' ? dayNumberOf(leaf) : null, upcoming: leaf.upcoming, index }]
+      ? [{ key: leaf.key, kind: leaf.kind, dayNumber: leaf.kind === 'day' ? dayNumberOf(leaf) : null, page: leaf.number, upcoming: leaf.upcoming, index }]
       : []
   );
 }

@@ -1,6 +1,6 @@
 import { CHAPTER_LIMITS } from '../config/stage';
-import { applyLayout } from './catalog';
-import { createClientId, type FillMode, type JournalDocumentV2, type JournalPageDocV2 } from './chapterDocument';
+import { applyLayout, findLayout } from './catalog';
+import { createClientId, type FillMode, type JournalDocumentV2, type JournalElementType, type JournalPageDocV2 } from './chapterDocument';
 
 export interface PageOpsDay {
   dayId: string;
@@ -30,7 +30,6 @@ export function addPage(
   return { ...doc, pages: [...doc.pages.slice(0, at + 1), created, ...doc.pages.slice(at + 1)] };
 }
 
-/** The chapter opener stays; a deleted day page is remembered so the server does not draw it again. */
 export function deletePage(doc: JournalDocumentV2, pageId: string): JournalDocumentV2 {
   const page = doc.pages.find((candidate) => candidate.id === pageId);
   if (!page || page.kind === 'opener') return doc;
@@ -38,7 +37,6 @@ export function deletePage(doc: JournalDocumentV2, pageId: string): JournalDocum
   return { ...doc, removedDayKeys: removed, pages: doc.pages.filter((candidate) => candidate.id !== pageId) };
 }
 
-/** Removed days that the trip still has, in trip order. */
 export function removedDays<D extends PageOpsDay>(doc: JournalDocumentV2, days: readonly D[]): D[] {
   return days.filter((day) => doc.removedDayKeys.includes(day.dayId));
 }
@@ -66,4 +64,45 @@ export function restoreDayPage(doc: JournalDocumentV2, dayKey: string, days: rea
 /** Existing pages keep their arrangement; the mode only steers what the server does next. */
 export function setFillMode(doc: JournalDocumentV2, mode: FillMode): JournalDocumentV2 {
   return doc.fillMode === mode ? doc : { ...doc, fillMode: mode };
+}
+
+export function duplicatePage(doc: JournalDocumentV2, pageId: string, id: string = createClientId()): JournalDocumentV2 {
+  const at = doc.pages.findIndex((page) => page.id === pageId);
+  const source = doc.pages[at];
+  if (!source || source.kind === 'opener' || !canAddPage(doc)) return doc;
+  const copy: JournalPageDocV2 = {
+    id,
+    kind: 'custom',
+    layoutId: source.layoutId,
+    arrangedBy: 'user',
+    elements: source.elements.map((element) => ({ ...structuredClone(element), id: createClientId() })),
+  };
+  return { ...doc, pages: [...doc.pages.slice(0, at + 1), copy, ...doc.pages.slice(at + 1)] };
+}
+
+export function movePage(doc: JournalDocumentV2, pageId: string, direction: -1 | 1): JournalDocumentV2 {
+  const at = doc.pages.findIndex((page) => page.id === pageId);
+  const neighbour = doc.pages[at + direction];
+  if (at < 0 || !neighbour || doc.pages[at].kind === 'opener' || neighbour.kind === 'opener') return doc;
+  const pages = [...doc.pages];
+  pages[at + direction] = { ...doc.pages[at], manuallyPositioned: true };
+  pages[at] = neighbour;
+  return { ...doc, pages };
+}
+
+export function canArrangeAgain(doc: JournalDocumentV2, page: JournalPageDocV2): boolean {
+  return page.kind === 'day' && page.arrangedBy === 'user' && doc.fillMode !== 'manual';
+}
+
+export function arrangePageAgain(doc: JournalDocumentV2, pageId: string, layoutId: string): JournalDocumentV2 {
+  const page = doc.pages.find((candidate) => candidate.id === pageId);
+  if (!page || !canArrangeAgain(doc, page) || findLayout(layoutId) === undefined) return doc;
+  const arranged: JournalPageDocV2 = { ...applyLayout(page, layoutId), arrangedBy: 'auto' };
+  return { ...doc, pages: doc.pages.map((candidate) => (candidate.id === pageId ? arranged : candidate)) };
+}
+
+export function pageContents(page: JournalPageDocV2): Partial<Record<JournalElementType, number>> {
+  const counts: Partial<Record<JournalElementType, number>> = {};
+  for (const element of page.elements) counts[element.type] = (counts[element.type] ?? 0) + 1;
+  return counts;
 }

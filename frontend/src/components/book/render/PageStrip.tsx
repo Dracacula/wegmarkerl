@@ -1,20 +1,16 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Map as MapIcon, StickyNote } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { PAGE_STRIP } from '../config/shell';
+import { FOCUS, PAGE_STRIP } from '../config/shell';
 import type { StripItem } from '../domain/bookNavigation';
 
 interface Props {
   items: readonly StripItem[];
   currentKey: string | undefined;
   onJump(index: number): void;
-  /** Design mode: the brass "+" that sits behind the current page. */
   afterCurrent?: ReactNode;
 }
 
-const FOCUS = 'outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--book-focus)]';
-
-/** Phone page strip (sheet f): one numbered box per page of the chapter. */
 export function PageStrip({ items, currentKey, onJump, afterCurrent }: Props) {
   const { t } = useTranslation();
   const current = useRef<HTMLButtonElement>(null);
@@ -22,8 +18,11 @@ export function PageStrip({ items, currentKey, onJump, afterCurrent }: Props) {
     current.current?.scrollIntoView?.({ inline: 'center', block: 'nearest' });
   }, [currentKey]);
 
-  const labelOf = (item: StripItem) =>
-    item.kind === 'opener' ? t('book.strip.opener') : item.kind === 'day' ? t('book.strip.day', { number: item.dayNumber ?? '' }) : t('book.strip.custom');
+  const labelOf = (item: StripItem) => {
+    if (item.kind === 'opener') return t('book.strip.opener');
+    if (item.kind === 'custom') return t('book.strip.custom', { page: item.page ?? '' });
+    return item.dayNumber !== null ? t('book.strip.day', { number: item.dayNumber }) : t('book.strip.page', { page: item.page ?? '' });
+  };
 
   return (
     <div
@@ -63,7 +62,7 @@ export function PageStrip({ items, currentKey, onJump, afterCurrent }: Props) {
               {item.kind === 'opener' ? (
                 <MapIcon aria-hidden="true" width={13} height={13} />
               ) : item.kind === 'day' ? (
-                item.dayNumber
+                (item.dayNumber ?? item.page)
               ) : (
                 <StickyNote aria-hidden="true" width={13} height={13} />
               )}

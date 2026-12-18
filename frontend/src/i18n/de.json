@@ -1577,8 +1577,9 @@
       "label": "Seiten dieses Kapitels",
       "opener": "Kapitelanfang",
       "day": "Tag {{number}}",
-      "custom": "Eigene Seite",
-      "add": "Seite nach Seite {{page}} hinzufügen"
+      "custom": "Eigene Seite {{page}}",
+      "add": "Seite nach Seite {{page}} hinzufügen",
+      "page": "Seite {{page}}"
     },
     "pages": {
       "flagPage": "Seite {{number}}",
@@ -1606,12 +1607,42 @@
         "title": "Seite {{page}}, {{label}} löschen?",
         "bodyDay": "Die Seite und ihre Gestaltung werden aus dem Buch entfernt. Freigabelinks zeigen diesen Tag dann nicht mehr.",
         "bodyCustom": "Die Seite und ihre Gestaltung werden aus dem Buch entfernt.",
-        "items_one": "{{count}} Element auf der Seite wird mit ihr gelöscht",
-        "items_other": "{{count}} Elemente auf der Seite werden mit ihr gelöscht",
         "restorable": "Die Tagesseite kannst du später über den Plus-Knopf wiederherstellen",
         "keep": "Seite behalten",
         "confirm": "Seite löschen",
-        "titleBare": "Seite {{page}} löschen?"
+        "titleBare": "Seite {{page}} löschen?",
+        "removes_one": "{{items}} wird mit der Seite gelöscht",
+        "removes_other": "{{items}} werden mit der Seite gelöscht",
+        "stays_one": "{{items}} bleibt in deiner Reise",
+        "stays_other": "{{items}} bleiben in deiner Reise",
+        "kinds": {
+          "note_one": "{{count}} Notiz",
+          "note_other": "{{count}} Notizen",
+          "quote_one": "{{count}} Zitat",
+          "quote_other": "{{count}} Zitate",
+          "sticker_one": "{{count}} Sticker",
+          "sticker_other": "{{count}} Sticker",
+          "checklist_one": "{{count}} Checkliste",
+          "checklist_other": "{{count}} Checklisten",
+          "divider_one": "{{count}} Trenner",
+          "divider_other": "{{count}} Trenner",
+          "ticket_one": "{{count}} Ticket",
+          "ticket_other": "{{count}} Tickets",
+          "location-pin_one": "{{count}} Ortsmarke",
+          "location-pin_other": "{{count}} Ortsmarken",
+          "photos_one": "{{count}} Foto",
+          "photos_other": "{{count}} Fotos",
+          "stops_one": "{{count}} Station",
+          "stops_other": "{{count}} Stationen"
+        }
+      },
+      "empty": "Leer, wähle ein Layout",
+      "menu": {
+        "changeLayout": "Layout ändern",
+        "arrangeAgain": "Neu anordnen",
+        "duplicate": "Seite duplizieren",
+        "moveEarlier": "Weiter nach vorn",
+        "moveLater": "Weiter nach hinten"
       }
     },
     "fill": {
@@ -1620,10 +1651,10 @@
       "label": "Füllmodus",
       "change": "Füllmodus: {{mode}}",
       "done": "Fertig",
-      "affects_one": "{{count}} Seite, die du noch nicht gestaltet hast, ändert sich mit dem Modus",
-      "affects_other": "{{count}} Seiten, die du noch nicht gestaltet hast, ändern sich mit dem Modus",
-      "kept_one": "{{count}} Seite, die du gestaltet hast, bleibt, wie sie ist",
-      "kept_other": "{{count}} Seiten, die du gestaltet hast, bleiben, wie sie sind",
+      "affects_one": "Der Modus ändert die {{count}} Seite, die du noch nicht gestaltet hast.",
+      "affects_other": "Der Modus ändert die {{count}} Seiten, die du noch nicht gestaltet hast.",
+      "kept_one": "Die übrige {{count}} bleibt, wie sie ist.",
+      "kept_other": "Die übrigen {{count}} bleiben, wie sie sind.",
       "modes": {
         "autopilot": {
           "name": "Autopilot",
@@ -1650,6 +1681,12 @@
         "live": "Karte, Stationen und Galerie folgen immer der Reise."
       },
       "menu": "Füllmodus…"
+    },
+    "upcoming": {
+      "starts_one": "{{title}} beginnt in {{count}} Tag.",
+      "starts_other": "{{title}} beginnt in {{count}} Tagen.",
+      "drafts": "Diese Tagesseiten sind Entwürfe, die du schon jetzt gestalten kannst.",
+      "share": "Freigabelinks lassen kommende Tage aus"
     }
   }
 }

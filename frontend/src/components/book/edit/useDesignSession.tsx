@@ -56,6 +56,7 @@ export function useDesignSession({ book, onHoldEdge, onTurn, visible, trayVarian
   const [selected, setSelected] = useState<ElementRef | null>(null);
   const [moveOpen, setMoveOpen] = useState(false);
   const [focus, setFocus] = useState<PageRef | null>(null);
+  const [layoutsRequest, setLayoutsRequest] = useState(0);
   const guides = useMemo(() => new GuideStore(), []);
   const nudgeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -145,7 +146,14 @@ export function useDesignSession({ book, onHoldEdge, onTurn, visible, trayVarian
     history.commit('move');
   };
 
-  const tray = useTraySession({ book, design, variant: trayVariant, selected, focus, visible, select: setSelected, pickPhoto });
+  const tray = useTraySession({ book, design, variant: trayVariant, selected, focus, visible, select: setSelected, pickPhoto, layoutsRequest });
+
+  /** The tray works on that page and shows its layouts. */
+  const showLayouts = (ref: PageRef) => {
+    setSelected(null);
+    setFocus(ref);
+    setLayoutsRequest((count) => count + 1);
+  };
 
   const drag = useDragController({
     enabled: design,
@@ -262,5 +270,5 @@ export function useDesignSession({ book, onHoldEdge, onTurn, visible, trayVarian
     },
   });
 
-  return { design, setMode, selectedId: selected?.elementId, element, handleKey, overlayFor, moveDialog, pointerHandlers, tray: tray.node };
+  return { design, setMode, showLayouts, selectedId: selected?.elementId, element, handleKey, overlayFor, moveDialog, pointerHandlers, tray: tray.node };
 }

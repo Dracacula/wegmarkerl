@@ -10,6 +10,9 @@ import {
   stackSteps,
   stepIndex,
   todayLeafIndex,
+  chapterStrip,
+  daysUntilStart,
+  goToTodayIndex,
   visibleTabs,
 } from './bookNavigation';
 import type { BookLeaf } from './bookSequence';
@@ -69,6 +72,43 @@ describe('book navigation', () => {
     expect(todayLeafIndex(SEQ, trips, dayIdOf, '2026-06-14')).toBe(5);
     expect(todayLeafIndex(SEQ, trips, dayIdOf, '2026-06-15')).toBe(-1);
     expect(todayLeafIndex(SEQ, trips, dayIdOf, '')).toBe(-1);
+  });
+
+  it('lists a chapter as its opener, then its pages, each with its page number', () => {
+    const seq = [
+      leaf('a:op', 'opener', 3, 'A'),
+      { ...leaf('a:d0', 'day', 4, 'A') },
+      leaf('a:c', 'custom', 5, 'A'),
+      { ...leaf('a:d1', 'day', 6, 'A'), upcoming: true },
+      leaf('b:op', 'opener', 7, 'B'),
+    ];
+    const numbers: Record<string, number | null> = { 'a:d0': 1, 'a:d1': null };
+    const items = chapterStrip(seq, 'A', (l) => numbers[l.key] ?? null);
+    expect(items.map((i) => [i.kind, i.dayNumber, i.page, i.upcoming])).toEqual([
+      ['opener', null, 3, false],
+      ['day', 1, 4, false],
+      ['custom', null, 5, false],
+      ['day', null, 6, true],
+    ]);
+  });
+
+  it('goes to the last day page that is not upcoming when no day is today', () => {
+    const trips = [trip('A', [['d0', '2026-06-14']]), trip('B')];
+    const dayIdOf = (l: BookLeaf) => (l.key === 'a:d0' ? 'd0' : undefined);
+    expect(goToTodayIndex(SEQ, trips, dayIdOf, '2026-06-14')).toBe(5);
+    expect(goToTodayIndex(SEQ, trips, dayIdOf, '2026-06-20')).toBe(5);
+    const upcoming = SEQ.map((l) => (l.key === 'a:d0' ? { ...l, upcoming: true } : l));
+    expect(goToTodayIndex(upcoming, trips, dayIdOf, '2026-06-10')).toBe(-1);
+    expect(goToTodayIndex(SEQ, trips, dayIdOf, '')).toBe(-1);
+  });
+
+  it('counts the days until a chapter starts and nothing once it has', () => {
+    const upcoming = trip('A', [['d1', '2026-07-01'], ['d0', '2026-06-27'], ['dx', null]]);
+    expect(daysUntilStart(upcoming, '2026-06-15')).toBe(12);
+    expect(daysUntilStart(upcoming, '2026-06-27')).toBeNull();
+    expect(daysUntilStart(upcoming, '2026-07-02')).toBeNull();
+    expect(daysUntilStart(trip('B'), '2026-06-15')).toBeNull();
+    expect(daysUntilStart(upcoming, '')).toBeNull();
   });
 
   it('labels the cover, the inside cover and numbered pages', () => {

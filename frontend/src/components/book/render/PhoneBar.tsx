@@ -3,19 +3,17 @@ import { BookOpen, List } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Dialog } from '@/components/ui';
 import type { TabItem } from '../domain/bookNavigation';
+import { FOCUS } from '../config/shell';
 
 interface Props {
   tabs: readonly TabItem[];
   onContents(): void;
   onSelectTab(item: TabItem): void;
-  /** The brass "Add to today" button (renders nothing when no chapter can take a quick add). */
   quickAdd: ReactNode;
 }
 
-const FOCUS = 'outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--book-focus)]';
 const TOOL = `flex w-[68px] flex-col items-center gap-[3px] border-0 bg-transparent p-0 text-[11px] font-semibold text-[var(--book-ink-2)] ${FOCUS}`;
 
-/** Phone bottom bar (sheet f): Contents, Chapters and the quick add. */
 export function PhoneBar({ tabs, onContents, onSelectTab, quickAdd }: Props) {
   const { t } = useTranslation();
   const [chapters, setChapters] = useState(false);

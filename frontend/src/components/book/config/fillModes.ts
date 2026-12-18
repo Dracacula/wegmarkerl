@@ -4,7 +4,6 @@ import type { FillMode } from '../domain/chapterTypes';
 export interface FillModeOption {
   id: FillMode;
   icon: LucideIcon;
-  /** The tiny page of sheet d: the catalog layout it draws, and whether the slots are only outlined (Assist leaves the arranging to the reader). */
   diagram: { layoutId: string; outlined: boolean };
 }
 
@@ -14,7 +13,6 @@ export const FILL_MODE_OPTIONS: readonly FillModeOption[] = [
   { id: 'manual', icon: PencilLine, diagram: { layoutId: 'blank.v1', outlined: false } },
 ];
 
-/** Rules that hold in every mode, in sheet d's order. */
 export const FILL_RULES: readonly { id: 'arranged' | 'deleted' | 'live'; icon: LucideIcon }[] = [
   { id: 'arranged', icon: Pencil },
   { id: 'deleted', icon: Trash2 },

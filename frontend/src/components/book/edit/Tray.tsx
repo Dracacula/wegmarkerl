@@ -19,6 +19,8 @@ export interface TrayProps {
   variant: TrayVariant;
   /** No page is on screen to add to (a cover or contents leaf): the tray keeps its place and its height, and every item is off. */
   idle?: boolean;
+  /** Counts up whenever the Layouts tab is asked for. */
+  layoutsRequest?: number;
   onAdd(type: JournalElementType, opts?: TrayAddOptions): void;
   onApplyLayout(layoutId: string): void;
 }
@@ -75,13 +77,18 @@ function TypeIcon({ type }: { type: JournalElementType }) {
   return <Icon aria-hidden="true" width={22} height={22} strokeWidth={1.6} />;
 }
 
-export function Tray({ page, chapter, trip, variant, idle = false, onAdd, onApplyLayout }: TrayProps) {
+export function Tray({ page, chapter, trip, variant, idle = false, layoutsRequest = 0, onAdd, onApplyLayout }: TrayProps) {
   const { t, i18n } = useTranslation();
   const [tab, setTab] = useState<TrayGroupId>('layouts');
   const [expanded, setExpanded] = useState(false);
   const tabRefs = useRef<Partial<Record<TrayGroupId, HTMLButtonElement | null>>>({});
   const dragStart = useRef<number | null>(null);
   const dragged = useRef(false);
+  useEffect(() => {
+    if (layoutsRequest === 0) return;
+    setTab('layouts');
+    setExpanded(true);
+  }, [layoutsRequest]);
   const layoutless = chapter.fillMode === 'manual' && page.kind === 'day' && !page.layoutId;
   const lastPage = useRef(page.id);
   useEffect(() => {

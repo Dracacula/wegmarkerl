@@ -2,7 +2,7 @@ import { useState, type CSSProperties } from 'react';
 import { ChevronLeft, LayoutGrid, Plus, StickyNote, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Popover } from '@/components/ui';
-import { ADD_PAGE_BUTTON } from '../config/shell';
+import { ADD_PAGE_BUTTON, BOOK_SCALE_VAR, FOCUS } from '../config/shell';
 import { LAYOUTS } from '../domain/catalog';
 import { LayoutThumbnail } from './LayoutPicker';
 
@@ -11,31 +11,34 @@ export type AddPlacement = 'spine' | 'foreEdge' | 'strip';
 export interface RestorableDay {
   dayId: string;
   label: string;
-  /** What the restored page will sit behind. */
   after: string | null;
 }
 
 interface Props {
   placement: AddPlacement;
-  /** The page the new page goes behind. */
   after: { id: string; number: number | null };
   restorable: readonly RestorableDay[];
   onAdd(afterPageId: string, layoutId?: string): void;
   onRestore(dayKey: string): void;
 }
 
-const FOCUS = 'outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--book-focus)]';
 const ROW = `flex w-full min-w-0 items-center gap-2.5 rounded-lg border-0 bg-transparent px-2.5 py-2 text-left text-sm font-medium text-[var(--book-ink)] hover:bg-[var(--book-brass-soft)] ${FOCUS}`;
 
+const onBook = (centre: { left: string; top: string }): CSSProperties => ({
+  position: 'absolute',
+  left: centre.left,
+  top: centre.top,
+  transform: `translate(-50%, -50%) scale(calc(1 / var(${BOOK_SCALE_VAR}, 1)))`,
+});
+
 const PLACEMENT_STYLE: Record<AddPlacement, CSSProperties | undefined> = {
-  spine: { position: 'absolute', left: ADD_PAGE_BUTTON.spine.left, top: ADD_PAGE_BUTTON.spine.top },
-  foreEdge: { position: 'absolute', left: ADD_PAGE_BUTTON.foreEdge.left, top: ADD_PAGE_BUTTON.foreEdge.top },
+  spine: onBook(ADD_PAGE_BUTTON.spine),
+  foreEdge: onBook(ADD_PAGE_BUTTON.foreEdge),
   strip: undefined,
 };
 
 const LABEL: Record<AddPlacement, string> = { spine: 'book.pages.add.spine', foreEdge: 'book.pages.add.foreEdge', strip: 'book.strip.add' };
 
-/** Brass "+" on the spine, the fore-edge or the phone strip. It opens the add menu for the page it sits behind. */
 export function PageAddButton({ placement, after, restorable, onAdd, onRestore }: Props) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -69,15 +72,16 @@ export function PageAddButton({ placement, after, restorable, onAdd, onRestore }
           data-no-book-swipe="true"
           aria-label={label}
           title={label}
-          className={`relative z-[5] grid shrink-0 place-items-center rounded-full border-0 p-0 before:absolute before:-inset-2 before:content-[''] ${FOCUS}`}
+          className={`relative z-[5] grid shrink-0 place-items-center rounded-full border-0 p-0 before:absolute before:left-1/2 before:top-1/2 before:size-[var(--add-hit)] before:-translate-x-1/2 before:-translate-y-1/2 before:content-[''] ${FOCUS}`}
           style={{
             ...PLACEMENT_STYLE[placement],
+            '--add-hit': `${ADD_PAGE_BUTTON.touchHit}px`,
             width: ADD_PAGE_BUTTON.size,
             height: ADD_PAGE_BUTTON.size,
             background: 'var(--book-pin)',
             color: 'var(--book-on-brass)',
             boxShadow: open ? `${ADD_PAGE_BUTTON.shadow}, 0 0 0 4px var(--book-brass-soft), 0 0 0 5px var(--book-brass)` : ADD_PAGE_BUTTON.shadow,
-          }}
+          } as CSSProperties}
         >
           <Plus aria-hidden="true" width={16} height={16} />
         </button>

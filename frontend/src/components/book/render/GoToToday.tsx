@@ -1,9 +1,7 @@
 import { Bookmark } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { FOCUS } from '../config/shell';
 
-const FOCUS = 'outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--book-focus)]';
-
-/** The desktop pager's "Go to today" link (sheet a). The caller leaves it out when no chapter has today's page. */
 export function GoToToday({ onGo }: { onGo(): void }) {
   const { t } = useTranslation();
   return (

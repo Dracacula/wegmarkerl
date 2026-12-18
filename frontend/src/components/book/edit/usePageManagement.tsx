@@ -1,23 +1,26 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { JournalTripDto } from '@/lib/types';
+import { LIMIT_NOTE_BOTTOM } from '../config/shell';
 import type { BookLeaf } from '../domain/bookSequence';
 import { createClientId, type JournalDocumentV2, type JournalPageDocV2 } from '../domain/chapterDocument';
-import { addPage, canAddPage, deletePage, removedDays, restoreDayPage, setFillMode } from '../domain/pageOps';
 import type { FillMode } from '../domain/chapterTypes';
-import type { UseBookResult } from '../state/useBook';
+import { addPage, arrangePageAgain, canAddPage, canArrangeAgain, deletePage, duplicatePage, movePage, removedDays, restoreDayPage, setFillMode } from '../domain/pageOps';
+import { suggestedLayoutIds } from '../domain/trayItems';
+import { JOURNAL_QUERY_KEY, type UseBookResult } from '../state/useBook';
 import { FillModeCard } from './FillModeCard';
 import { PageAddButton, type AddPlacement, type RestorableDay } from './PageAddButtons';
-import { DeletePageDialog, PageFlagMenu, PageMenu, type PageFlagData } from './PageFlagMenu';
+import { DeletePageDialog, PageFlagMenu, PageMenu, type PageActions, type PageFlagData } from './PageFlagMenu';
 import { pageFlagTitle, pageHeading } from './pageLabels';
+import type { PageRef } from './useTraySession';
 
 interface Options {
   book: Pick<UseBookResult, 'chapter' | 'history' | 'sequence' | 'trips'>;
   design: boolean;
-  /** The page on screen was deleted: show `nextKey` instead. */
   onPageRemoved(deletedKey: string, nextKey: string | undefined): void;
-  /** Turn to a page that has just come into the book. */
   reveal(leafKey: string): void;
+  showLayouts(page: PageRef): void;
 }
 
 interface PageTarget extends PageFlagData {
@@ -27,13 +30,14 @@ interface PageTarget extends PageFlagData {
 
 const EDITABLE_KINDS: ReadonlySet<string> = new Set(['opener', 'day', 'custom']);
 
-/** Page management in design mode: flags, the brass "+" buttons, delete and the fill mode card, all undoable. */
-export function usePageManagement({ book, design, onPageRemoved, reveal }: Options) {
+export function usePageManagement({ book, design, onPageRemoved, reveal, showLayouts }: Options) {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const { chapter, history, sequence, trips } = book;
   const [pendingDelete, setPendingDelete] = useState<{ tripId: string; pageId: string } | null>(null);
   const [fillTripId, setFillTripId] = useState<string | null>(null);
   const [arrived, setArrived] = useState<string | null>(null);
+  const [restoredIn, setRestoredIn] = useState<string[]>([]);
   const revealRef = useRef(reveal);
   revealRef.current = reveal;
 
@@ -43,6 +47,13 @@ export function usePageManagement({ book, design, onPageRemoved, reveal }: Optio
     setArrived(null);
   }, [arrived, sequence]);
 
+  useEffect(() => {
+    const saved = restoredIn.filter((tripId) => chapter(tripId)?.status === 'saved');
+    if (saved.length === 0) return;
+    setRestoredIn((pending) => pending.filter((tripId) => !saved.includes(tripId)));
+    void queryClient.invalidateQueries({ queryKey: JOURNAL_QUERY_KEY });
+  }, [restoredIn, chapter, queryClient]);
+
   const tripOf = (tripId: string): JournalTripDto | undefined => trips.find((trip) => trip.tripId === tripId);
   const edit = (tripId: string, label: string, fn: (doc: JournalDocumentV2) => JournalDocumentV2) => {
     history.commit('pending');
@@ -50,13 +61,20 @@ export function usePageManagement({ book, design, onPageRemoved, reveal }: Optio
     history.commit(label);
   };
 
+  const canOf = (doc: JournalDocumentV2, page: JournalPageDocV2) => ({
+    arrangeAgain: canArrangeAgain(doc, page),
+    duplicate: page.kind !== 'opener' && canAddPage(doc),
+    moveEarlier: movePage(doc, page.id, -1) !== doc,
+    moveLater: movePage(doc, page.id, 1) !== doc,
+  });
+
   const targetOf = (leaf: BookLeaf | undefined): PageTarget | null => {
     if (!design || !leaf?.tripId || leaf.pageIndex === undefined || !EDITABLE_KINDS.has(leaf.kind)) return null;
     const trip = tripOf(leaf.tripId);
     const live = chapter(leaf.tripId);
     const page = live?.doc.pages[leaf.pageIndex];
     if (!trip || !live || !page || trip.activeChapter?.canEdit !== true) return null;
-    return { page, number: leaf.number, trip, fillMode: live.doc.fillMode, leaf, doc: live.doc };
+    return { page, number: leaf.number, trip, fillMode: live.doc.fillMode, can: canOf(live.doc, page), leaf, doc: live.doc };
   };
 
   const add = (tripId: string, afterPageId: string, layoutId?: string) => {
@@ -76,7 +94,9 @@ export function usePageManagement({ book, design, onPageRemoved, reveal }: Optio
       restoredId = next.pages.find((page) => page.kind === 'day' && page.dayId === dayKey && !current.pages.includes(page))?.id;
       return next;
     });
-    if (restoredId) setArrived(`${tripId}:${restoredId}`);
+    if (!restoredId) return;
+    setArrived(`${tripId}:${restoredId}`);
+    setRestoredIn((pending) => [...pending, tripId]);
   };
 
   const remove = (tripId: string, pageId: string) => {
@@ -87,6 +107,35 @@ export function usePageManagement({ book, design, onPageRemoved, reveal }: Optio
     edit(tripId, 'deletePage', (current) => deletePage(current, pageId));
     onPageRemoved(key, next?.key);
   };
+
+  const duplicate = (tripId: string, pageId: string) => {
+    const doc = chapter(tripId)?.doc;
+    if (!doc || duplicatePage(doc, pageId) === doc) return;
+    const id = createClientId();
+    edit(tripId, 'duplicatePage', (current) => duplicatePage(current, pageId, id));
+    setArrived(`${tripId}:${id}`);
+  };
+
+  const move = (tripId: string, pageId: string, direction: -1 | 1) => {
+    edit(tripId, 'movePage', (current) => movePage(current, pageId, direction));
+    setArrived(`${tripId}:${pageId}`);
+  };
+
+  const arrangeAgain = (tripId: string, pageId: string) => {
+    const trip = tripOf(tripId);
+    const page = chapter(tripId)?.doc.pages.find((candidate) => candidate.id === pageId);
+    const layoutId = trip && page ? suggestedLayoutIds({ page, trip })[0] : undefined;
+    if (layoutId) edit(tripId, 'arrangeAgain', (current) => arrangePageAgain(current, pageId, layoutId));
+  };
+
+  const actionsFor = (tripId: string): PageActions => ({
+    changeLayout: (pageId) => showLayouts({ tripId, pageId }),
+    arrangeAgain: (pageId) => arrangeAgain(tripId, pageId),
+    duplicate: (pageId) => duplicate(tripId, pageId),
+    move: (pageId, direction) => move(tripId, pageId, direction),
+    remove: (pageId) => setPendingDelete({ tripId, pageId }),
+    fillMode: () => setFillTripId(tripId),
+  });
 
   const setMode = (tripId: string, mode: FillMode) => edit(tripId, 'fillMode', (current) => setFillMode(current, mode));
 
@@ -107,16 +156,9 @@ export function usePageManagement({ book, design, onPageRemoved, reveal }: Optio
   const flag = (leaf: BookLeaf | undefined): ReactNode => {
     const target = targetOf(leaf);
     if (!target) return null;
-    return (
-      <PageFlagMenu
-        flag={target}
-        onDelete={(pageId) => setPendingDelete({ tripId: target.trip.tripId, pageId })}
-        onFillMode={() => setFillTripId(target.trip.tripId)}
-      />
-    );
+    return <PageFlagMenu flag={target} actions={actionsFor(target.trip.tripId)} />;
   };
 
-  /** The brass "+" that adds a page behind `leaf`; none at the page limit. */
   const addButton = (leaf: BookLeaf | undefined, placement: AddPlacement): ReactNode => {
     const target = targetOf(leaf);
     if (!target || !canAddPage(target.doc)) return null;
@@ -134,25 +176,17 @@ export function usePageManagement({ book, design, onPageRemoved, reveal }: Optio
   const pageMenu = (leaf: BookLeaf | undefined): ReactNode => {
     const target = targetOf(leaf);
     if (!target) return null;
-    return (
-      <PageMenu
-        size="header"
-        page={target.page}
-        onDelete={(pageId) => setPendingDelete({ tripId: target.trip.tripId, pageId })}
-        onFillMode={() => setFillTripId(target.trip.tripId)}
-      />
-    );
+    return <PageMenu size="header" flag={target} actions={actionsFor(target.trip.tripId)} />;
   };
 
-  /** The one quiet note the book carries: this was the last page the chapter can hold. */
-  const limitNote = (leaf: BookLeaf | undefined): ReactNode => {
+    const limitNote = (leaf: BookLeaf | undefined): ReactNode => {
     const target = targetOf(leaf);
     if (!target || canAddPage(target.doc) || target.doc.pages[target.doc.pages.length - 1]?.id !== target.page.id) return null;
     return (
       <p
         data-testid="page-limit-note"
         className="pointer-events-none absolute inset-x-6 m-0 text-center text-xs italic text-[var(--book-ink-3)]"
-        style={{ bottom: 44 }}
+        style={{ bottom: LIMIT_NOTE_BOTTOM }}
       >
         {t('book.pages.limitReached')}
       </p>
@@ -160,19 +194,18 @@ export function usePageManagement({ book, design, onPageRemoved, reveal }: Optio
   };
 
   const doomed = pendingDelete ? targetFor(pendingDelete.tripId, pendingDelete.pageId) : null;
-  function targetFor(tripId: string, pageId: string): PageFlagData | null {
+  function targetFor(tripId: string, pageId: string): Pick<PageFlagData, 'page' | 'number' | 'trip'> | null {
     const trip = tripOf(tripId);
-    const live = chapter(tripId);
-    const page = live?.doc.pages.find((candidate) => candidate.id === pageId);
+    const page = chapter(tripId)?.doc.pages.find((candidate) => candidate.id === pageId);
     const leaf = sequence.find((candidate) => candidate.key === `${tripId}:${pageId}`);
-    return trip && live && page ? { page, number: leaf?.number ?? null, trip, fillMode: live.doc.fillMode } : null;
+    return trip && page ? { page, number: leaf?.number ?? null, trip } : null;
   }
 
   const fillTrip = fillTripId ? tripOf(fillTripId) : undefined;
   const fillDoc = fillTripId ? chapter(fillTripId)?.doc : undefined;
   const dialogs = (
     <>
-      <DeletePageDialog flag={doomed} onConfirm={(pageId) => pendingDelete && remove(pendingDelete.tripId, pageId)} onClose={() => setPendingDelete(null)} />
+      <DeletePageDialog target={doomed} onConfirm={(pageId) => pendingDelete && remove(pendingDelete.tripId, pageId)} onClose={() => setPendingDelete(null)} />
       <FillModeCard
         open={design && fillTrip !== undefined && fillDoc !== undefined}
         chapterTitle={fillTrip?.title ?? ''}
@@ -187,5 +220,5 @@ export function usePageManagement({ book, design, onPageRemoved, reveal }: Optio
     </>
   );
 
-  return { flag, addButton, pageMenu, limitNote, dialogs, closeFill: () => setFillTripId(null) };
+  return { flag, addButton, pageMenu, limitNote, dialogs };
 }

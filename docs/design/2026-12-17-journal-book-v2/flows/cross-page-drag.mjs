@@ -43,6 +43,13 @@ async function dragTo(page, from, to) {
   for (let i = 1; i <= DRAG_STEPS; i += 1) await page.mouse.move(from.x + ((to.x - from.x) * i) / DRAG_STEPS, from.y + ((to.y - from.y) * i) / DRAG_STEPS);
 }
 
+/** The first item whose centre is not covered by another item, so a press there picks that item up. */
+const uncovered = (page, ids) =>
+  page.evaluate((candidates) => candidates.find((id) => {
+    const box = document.querySelector(`[data-element-id="${id}"]`).getBoundingClientRect();
+    return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)?.closest('[data-element-id]')?.dataset.elementId === id;
+  }) ?? null, ids);
+
 /** A spread whose two pages are editable and whose left page has an item, followed by another editable spread. */
 async function findRoomySpread(page) {
   for (let step = 0; step <= LIMITS.maxTurns; step += 1) {
@@ -65,7 +72,8 @@ async function desktop(page, shot) {
   const spread = await findRoomySpread(page);
   assert.ok(spread, 'no spread with an item on its left page and an editable spread after it');
   const [leftKey, rightKey] = spread.map((p) => p.key);
-  const id = spread[0].ids[0];
+  const id = await uncovered(page, spread[0].ids);
+  assert.ok(id, 'every item on the left page is covered by another one');
 
   await page.getByTestId('design-toggle').click();
   assert.equal(await page.getByTestId('design-toggle').getAttribute('aria-checked'), 'true');

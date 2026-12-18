@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { ArrowLeft, Check, PencilRuler, Redo2, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { DESK_BAR_H } from '../config/shell';
+import { FOCUS, DESK_BAR_H } from '../config/shell';
 import type { BookHistoryApi } from '../state/useBook';
 
 interface Props {
@@ -12,14 +12,11 @@ interface Props {
   onDesign(on: boolean): void;
   history: BookHistoryApi;
   sync?: ReactNode;
-  /** Design mode: the "…" of the page on screen. */
   pageMenu?: ReactNode;
 }
 
-const FOCUS = 'outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--book-focus)]';
 const ICON = `grid size-9 shrink-0 place-items-center rounded-full border-0 bg-transparent p-0 text-[var(--book-desk-ink)] disabled:opacity-40 ${FOCUS}`;
 
-/** Phone header (sheet f): title and subtitle each on their own line, the title cut with an ellipsis. */
 export function PhoneHeader({ title, subtitle, design, onBack, onDesign, history, sync, pageMenu }: Props) {
   const { t } = useTranslation();
   return (

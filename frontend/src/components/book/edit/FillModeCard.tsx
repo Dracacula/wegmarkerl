@@ -5,20 +5,17 @@ import { FILL_CARD, FILL_MODE_OPTIONS, FILL_RULES } from '../config/fillModes';
 import { findLayout } from '../domain/catalog';
 import type { FillMode } from '../domain/chapterTypes';
 import { LayoutThumbnail } from './LayoutPicker';
+import { FOCUS } from '../config/shell';
 
 interface Props {
   open: boolean;
   chapterTitle: string;
   mode: FillMode;
-  /** Pages the mode still steers (`auto`) and pages the reader arranged (`user`). */
   counts: { auto: number; user: number };
   onSelect(mode: FillMode): void;
   onClose(): void;
 }
 
-const FOCUS = 'outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--book-focus)]';
-
-/** The chapter's fill mode (sheet d): three cards with a tiny page each, and the rules that hold in every mode. */
 export function FillModeCard({ open, chapterTitle, mode, counts, onSelect, onClose }: Props) {
   const { t } = useTranslation();
   const group = useRef<HTMLDivElement>(null);
@@ -34,7 +31,8 @@ export function FillModeCard({ open, chapterTitle, mode, counts, onSelect, onClo
 
   return (
     <DialogRoot open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent data-testid="fill-mode-card" widthClass={FILL_CARD.widthClass} aria-describedby={undefined} className="p-5 sm:p-7" style={{ background: 'var(--book-grain), var(--book-paper)', color: 'var(--book-ink)' }}>
+      <DialogContent data-testid="fill-mode-card" widthClass={FILL_CARD.widthClass} aria-describedby={undefined} className="p-5 pt-7 sm:p-7 sm:pt-8" style={{ background: 'var(--book-grain), var(--book-paper)', color: 'var(--book-ink)' }}>
+        <span aria-hidden="true" data-testid="fill-mode-band" className="absolute inset-x-0 top-0 h-2" style={{ background: 'var(--book-weave), var(--book-linen)' }} />
         <span className="font-numeric text-[13px] font-semibold tracking-[0.05em] text-[var(--book-brass-ink)]">{t('book.fill.eyebrow', { title: chapterTitle })}</span>
         <DialogTitle className="mb-4 mt-0.5 whitespace-normal text-[26px] font-medium leading-[1.15] tracking-[-0.02em] text-[var(--book-ink)]" style={{ fontFamily: 'var(--font-serif)' }}>
           {t('book.fill.title')}
@@ -57,14 +55,14 @@ export function FillModeCard({ open, chapterTitle, mode, counts, onSelect, onClo
                 onKeyDown={(event) => move(event, index)}
                 className={`relative flex flex-col items-stretch justify-start rounded-xl border-0 p-3.5 pb-4 text-left ${FOCUS}`}
                 style={{
-                  background: on ? 'var(--book-brass-soft)' : 'var(--book-pop)',
-                  boxShadow: on ? 'inset 0 0 0 2px var(--book-brass)' : 'inset 0 0 0 1px var(--book-rule-strong)',
+                  background: on ? 'var(--book-green-soft)' : 'var(--book-pop)',
+                  boxShadow: on ? 'inset 0 0 0 2px var(--book-green)' : 'inset 0 0 0 1px var(--book-rule-strong)',
                 }}
               >
                 <span
                   aria-hidden="true"
                   className="absolute right-3.5 top-3.5 size-[18px] rounded-full"
-                  style={{ boxShadow: on ? 'inset 0 0 0 5px var(--book-brass), 0 0 0 1.5px var(--book-brass)' : 'inset 0 0 0 1.5px var(--book-ink-3)' }}
+                  style={{ boxShadow: on ? 'inset 0 0 0 5.5px var(--book-green)' : 'inset 0 0 0 1.5px var(--book-ink-3)' }}
                 />
                 <span className="mb-3 flex items-end gap-2" style={{ height: FILL_CARD.diagram.h + 6 }}>
                   {layout && <LayoutThumbnail layout={layout} width={FILL_CARD.diagram.w} height={FILL_CARD.diagram.h} outlined={option.diagram.outlined} />}
@@ -92,8 +90,9 @@ export function FillModeCard({ open, chapterTitle, mode, counts, onSelect, onClo
 
         <div className="mt-4 flex flex-wrap items-center gap-3 text-[13px] text-[var(--book-ink-3)]">
           <span className="min-w-0 flex-1">
-            {counts.auto > 0 && <span className="block">{t('book.fill.affects', { count: counts.auto })}</span>}
-            {counts.user > 0 && <span className="block">{t('book.fill.kept', { count: counts.user })}</span>}
+            <span data-testid="fill-mode-footer">
+              {t('book.fill.affects', { count: counts.auto })} {t('book.fill.kept', { count: counts.user })}
+            </span>
           </span>
           <Button variant="primary" data-testid="fill-mode-done" onClick={onClose}>
             {t('book.fill.done')}

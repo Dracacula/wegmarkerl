@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { bookState, LIMITS, openBook, settled, undoAll, waitForTurnEnd, watchSaves } from './book.mjs';
+import { assertOpaque, bookState, LIMITS, openBook, settled, undoAll, waitForTurnEnd, watchSaves } from './book.mjs';
 
 const DESKTOP_MIN_WIDTH = 1024;
 const MIN_TRAY_WIDTH_RATIO = 0.9;
@@ -167,7 +167,12 @@ async function phone(page, shot) {
   const day = await findDayPage(page);
   assert.ok(day, 'no day page of an editable chapter to design on');
   await page.getByTestId('quick-add-open').click();
-  await page.getByTestId('quick-add').waitFor({ timeout: LIMITS.waitMs });
+  const popover = page.locator('[data-radix-popper-content-wrapper] .atlas-popover');
+  await popover.waitFor({ timeout: LIMITS.waitMs });
+  await assertOpaque(page, popover, 'the quick add popover');
+  const button = await box(page, 'quick-add-open');
+  const popoverBox = await popover.boundingBox();
+  assert.ok(popoverBox.y + popoverBox.height <= button.y + 1, 'the quick add popover is not above its button');
   await shot('read-quick-add-popover');
   await page.keyboard.press('Escape');
 

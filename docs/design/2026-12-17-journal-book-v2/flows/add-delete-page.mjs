@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
-import { bookState, LIMITS, openBook, settled, undoAll, waitForTurnEnd, watchSaves } from './book.mjs';
+import { assertOpaque, bookState, LIMITS, openBook, settled, undoAll, waitForTurnEnd, watchSaves } from './book.mjs';
 
 const DESKTOP_MIN_WIDTH = 1024;
 const SETTLE_MS = 300;
-const OVERLAY_MS = 450;
 const SWIPE_STEPS = 12;
 const SWIPE_PX = 120;
-const MIN_PHONE_BAR_TOP_GAP_PX = 0;
+const MIN_FLAG_HEIGHT_PX = 28;
+const MIN_PLUS_SIZE_PX = 28;
+const MIN_PLUS_HIT_PX = 44;
+const MENU_ITEMS = [/Change layout|Layout ändern/, /Arrange again|Neu anordnen/, /Duplicate page|Seite duplizieren/, /Move earlier|Weiter nach vorn/, /Move later|Weiter nach hinten/, /Delete page|Seite löschen/];
+const EMPTY_PAGE = /Empty, pick a layout|Leer, wähle ein Layout/;
 
 const LAYERS = '[data-testid="book-turn"], [data-testid="book-board"], [data-testid="book-fade"]';
 
@@ -67,6 +70,44 @@ async function openAddMenu(page, buttonId) {
   await page.getByTestId('add-page-blank').waitFor({ timeout: LIMITS.waitMs });
 }
 
+/** A chapter whose first dated day lies after the server's today: its title and the days to go. */
+const upcomingTrip = (page) =>
+  page.evaluate(async () => {
+    const { trips, today } = await (await fetch('/api/atlas/journal', { credentials: 'include' })).json();
+    const first = (trip) => (trip.days ?? []).map((d) => d.date).filter(Boolean).sort()[0];
+    const ahead = trips.find((trip) => trip.activeChapter && first(trip) && first(trip) > today);
+    if (!ahead) return null;
+    return { title: ahead.title, days: Math.round((Date.parse(first(ahead)) - Date.parse(today)) / 86400000) };
+  });
+
+async function upcomingChapter(page, shot) {
+  const ahead = await upcomingTrip(page);
+  assert.ok(ahead, 'the demo book has no chapter that starts after today');
+  await page.getByTestId('design-done').click();
+  await page.getByTestId('design-toggle').waitFor({ timeout: LIMITS.waitMs });
+  await page.getByTestId('contents-tab').first().click();
+  await waitForTurnEnd(page);
+  await page.getByTestId('contents-row').filter({ hasText: ahead.title }).getByRole('button').first().click();
+  await waitForTurnEnd(page);
+  await page.getByTestId('upcoming-starts').waitFor({ timeout: LIMITS.waitMs });
+  await page.waitForTimeout(LIMITS.settleMs);
+  const starts = await page.getByTestId('upcoming-starts').textContent();
+  assert.ok(starts.includes(ahead.title) && starts.includes(String(ahead.days)), `the pill says "${starts}", not ${ahead.days} days of ${ahead.title}`);
+  assert.ok(await page.getByTestId('upcoming-share').isVisible(), 'the share pill is missing');
+  const frame = await page.getByTestId('book-frame').boundingBox();
+  const pills = await page.getByTestId('upcoming-starts').boundingBox();
+  assert.ok(pills.y + pills.height <= frame.y, 'the pills lie on the book');
+  await shot('upcoming-pills');
+
+  await page.getByTestId('design-toggle').click();
+  await page.getByTestId('page-flag').first().waitFor({ timeout: LIMITS.waitMs });
+  await page.waitForTimeout(LIMITS.settleMs);
+  const flagTop = Math.min(...(await page.getByTestId('page-flag').evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().top))));
+  const pillsDesign = await page.getByTestId('upcoming-starts').boundingBox();
+  assert.ok(pillsDesign.y + pillsDesign.height <= flagTop, 'the pills lie on the page flags in design mode');
+  await shot('upcoming-pills-design');
+}
+
 async function desktop(page, shot) {
   const spread = await turnUntilView(page, isOpenerSpread);
   assert.ok(spread, 'no chapter opener with an editable day page beside it');
@@ -79,27 +120,64 @@ async function desktop(page, shot) {
   await page.waitForTimeout(SETTLE_MS);
 
   const flags = await page.locator('[data-testid="page-flag"]').evaluateAll((nodes) =>
-    nodes.map((n) => ({ pageId: n.dataset.pageId, arrangedBy: n.dataset.arrangedBy, shows: /Arranged by you|Von dir gestaltet/.test(n.textContent ?? ''), box: n.getBoundingClientRect().toJSON() })));
+    nodes.map((n) => ({ pageId: n.dataset.pageId, arrangedBy: n.dataset.arrangedBy, shows: /Arranged by you|Von dir gestaltet/.test(n.textContent ?? ''), empty: /Empty, pick a layout|Leer, wähle ein Layout/.test(n.textContent ?? ''), box: n.getBoundingClientRect().toJSON() })));
   assert.equal(flags.length, 2, 'a page flag is missing on the spread');
-  for (const f of flags) assert.equal(f.shows, f.arrangedBy === 'user', `the "arranged by you" flag does not follow arrangedBy on ${f.pageId}`);
+  for (const f of flags) assert.equal(f.shows, f.arrangedBy === 'user' && !f.empty, `the "arranged by you" flag does not follow arrangedBy on ${f.pageId}`);
   const pageBoxes = await pagesInView(page);
   for (const f of flags) {
     const owner = pageBoxes.find((p) => p.pageId === f.pageId);
     assert.ok(Math.abs(f.box.bottom - owner.top) < 8, `the flag of ${f.pageId} does not sit on its page's top edge`);
     assert.ok(f.box.top > 0, 'the flag is cut off at the top of the window');
   }
-  for (const id of ['add-page-spine', 'add-page-fore-edge']) assert.ok(await page.getByTestId(id).isVisible(), `${id} is not shown in design mode`);
+  for (const f of flags) assert.ok(f.box.height >= MIN_FLAG_HEIGHT_PX, `the flag of ${f.pageId} is ${f.box.height}px high: too small to read`);
+  for (const id of ['add-page-spine', 'add-page-fore-edge']) {
+    assert.ok(await page.getByTestId(id).isVisible(), `${id} is not shown in design mode`);
+    const plus = await page.getByTestId(id).boundingBox();
+    assert.ok(plus.width >= MIN_PLUS_SIZE_PX && plus.height >= MIN_PLUS_SIZE_PX, `${id} is ${plus.width}px wide: too small`);
+    const hit = await page.getByTestId(id).evaluate((el) => parseFloat(getComputedStyle(el, '::before').width) * Number(new DOMMatrix(getComputedStyle(el).transform).a));
+    assert.ok(hit >= MIN_PLUS_HIT_PX - 1, `${id} has a ${hit}px touch target`);
+  }
   const frame = await page.getByTestId('book-frame').boundingBox();
   const spine = await page.getByTestId('add-page-spine').boundingBox();
   assert.ok(Math.abs(spine.x + spine.width / 2 - (frame.x + frame.width / 2)) < 4, 'the spine plus is not on the spine');
   await shot('design-flags-plus');
 
+  const dayFlag = await flagOf(page, day.pageId);
+  await dayFlag.getByTestId('page-menu').click();
+  const menu = page.getByRole('menu');
+  await menu.waitFor({ timeout: LIMITS.waitMs });
+  await assertOpaque(page, menu, 'the page menu');
+  const names = (await menu.getByRole('menuitem').allTextContents()).map((text) => text.trim());
+  const order = MENU_ITEMS.map((item) => names.findIndex((name) => item.test(name))).filter((at) => at >= 0);
+  assert.deepEqual(order, [...order].sort((x, y) => x - y), `the page menu items are out of order: ${names.join(' | ')}`);
+  assert.ok(order.length >= MENU_ITEMS.length - 1, `the page menu lacks items: ${names.join(' | ')}`);
+  assert.ok(MENU_ITEMS.at(-1).test(names.at(-1)), 'Delete page is not last in the page menu');
+  await shot('flag-menu');
+  await page.keyboard.press('Escape');
+  await menu.waitFor({ state: 'detached', timeout: LIMITS.waitMs });
+
+  await page.getByTestId('tray-tab-decor').click();
+  await dayFlag.getByTestId('page-menu').click();
+  await page.getByTestId('page-change-layout').click();
+  await page.waitForFunction(() => document.querySelector('[data-testid="tray-tab-layouts"]')?.getAttribute('aria-selected') === 'true', null, { timeout: LIMITS.waitMs });
+
+  await dayFlag.getByTestId('page-menu').click();
+  await page.getByTestId('page-delete').click();
+  const dayDialog = page.getByRole('alertdialog');
+  await dayDialog.waitFor({ timeout: LIMITS.waitMs });
+  await assertOpaque(page, dayDialog, 'the delete dialog');
+  for (const id of ['page-delete-restorable', 'page-delete-cancel', 'page-delete-confirm']) assert.ok(await dayDialog.getByTestId(id).isVisible(), `the day delete dialog lacks ${id}`);
+  assert.match(await dayDialog.textContent(), /Share links|Freigabelinks/, 'the day delete dialog does not warn about share links');
+  await shot('delete-confirm-day');
+  await page.getByTestId('page-delete-cancel').click();
+  await dayDialog.waitFor({ state: 'detached', timeout: LIMITS.waitMs });
+
   await openAddMenu(page, 'add-page-spine');
-  await page.waitForTimeout(OVERLAY_MS);
+  await page.waitForTimeout(LIMITS.overlayMs);
   await shot('add-menu');
   await page.getByTestId('add-page-layout').click();
   await page.getByTestId('add-page-back').waitFor({ timeout: LIMITS.waitMs });
-  await page.waitForTimeout(OVERLAY_MS);
+  await page.waitForTimeout(LIMITS.overlayMs);
   await shot('add-menu-layouts');
   await page.getByTestId('add-page-back').click();
   await page.getByTestId('add-page-blank').click();
@@ -110,14 +188,14 @@ async function desktop(page, shot) {
   const created = added.pageIds.find((id) => !start.pageIds.includes(id));
   const createdFlag = await flagOf(page, created);
   assert.equal(await createdFlag.getAttribute('data-arranged-by'), 'user', 'a page made by hand is not arranged by the user');
-  assert.ok((await createdFlag.textContent()).match(/Arranged by you|Von dir gestaltet/), 'the new page has no "arranged by you" flag');
+  assert.match(await createdFlag.textContent(), EMPTY_PAGE, 'a blank page made by hand does not say it is empty');
 
   await createdFlag.getByTestId('page-menu').click();
   await page.getByTestId('page-delete').click();
   const dialog = page.getByRole('alertdialog');
   await dialog.waitFor({ timeout: LIMITS.waitMs });
-  await page.waitForTimeout(OVERLAY_MS);
-  await shot('delete-confirm');
+  await page.waitForTimeout(LIMITS.overlayMs);
+  await shot('delete-confirm-custom');
   await page.getByTestId('page-delete-cancel').click();
   await dialog.waitFor({ state: 'detached', timeout: LIMITS.waitMs });
   assert.equal((await pagesInView(page)).filter((p) => p.pageId === created).length, 1, 'cancel removed the page');
@@ -130,21 +208,19 @@ async function desktop(page, shot) {
   assert.deepEqual((await factsOf(page, tripId)).pageIds, start.pageIds, 'deleting the new page did not bring the chapter back to its pages');
 
   const viewNow = await pagesInView(page);
-  const stillThere = viewNow.find((p) => p.pageId === day.pageId);
-  if (stillThere) {
-    await (await flagOf(page, day.pageId)).getByTestId('page-menu').click();
-    await page.getByTestId('page-delete').click();
-    await dialog.waitFor({ timeout: LIMITS.waitMs });
-    await page.getByTestId('page-delete-confirm').click();
-    await dialog.waitFor({ state: 'detached', timeout: LIMITS.waitMs });
-    await openAddMenu(page, 'add-page-spine');
-    assert.ok((await page.locator('[data-testid^="restore-day-"]').count()) >= 1, 'a deleted day page is not offered for restoring');
-    await page.waitForTimeout(OVERLAY_MS);
+  assert.ok(viewNow.some((p) => p.pageId === day.pageId), 'the day page is no longer on the spread after the custom page was deleted');
+  await (await flagOf(page, day.pageId)).getByTestId('page-menu').click();
+  await page.getByTestId('page-delete').click();
+  await dialog.waitFor({ timeout: LIMITS.waitMs });
+  await page.getByTestId('page-delete-confirm').click();
+  await dialog.waitFor({ state: 'detached', timeout: LIMITS.waitMs });
+  await openAddMenu(page, 'add-page-spine');
+  assert.ok((await page.locator('[data-testid^="restore-day-"]').count()) >= 1, 'a deleted day page is not offered for restoring');
+  await page.waitForTimeout(LIMITS.overlayMs);
   await shot('restore-menu');
-    await page.keyboard.press('Escape');
-    await page.getByTestId('design-undo').click();
-    await page.waitForFunction((id) => !!document.querySelector(`[data-testid="page-flag"][data-page-id="${id}"]`), day.pageId, { timeout: LIMITS.waitMs });
-  }
+  await page.keyboard.press('Escape');
+  await page.getByTestId('design-undo').click();
+  await page.waitForFunction((id) => !!document.querySelector(`[data-testid="page-flag"][data-page-id="${id}"]`), day.pageId, { timeout: LIMITS.waitMs });
 
   const chip = (await flagOf(page, opener.pageId)).getByTestId('fill-mode-chip');
   await chip.click();
@@ -153,7 +229,8 @@ async function desktop(page, shot) {
   assert.equal(await card.getByRole('radio').count(), 3, 'the fill mode card does not offer three modes');
   const original = await card.locator('[role="radio"][aria-checked="true"]').getAttribute('data-testid');
   assert.equal(original, `fill-mode-${start.fillMode}`, 'the card does not show the chapter fill mode');
-  await page.waitForTimeout(OVERLAY_MS);
+  await page.waitForTimeout(LIMITS.overlayMs);
+  assert.equal(((await card.getByTestId('fill-mode-footer').textContent()).match(/\d+/g) ?? []).length, 2, 'the fill card footer does not state both counts');
   await shot('fill-mode-card');
   await setTheme(page, true);
   await shot('fill-mode-card-dark');
@@ -165,6 +242,8 @@ async function desktop(page, shot) {
   await card.getByTestId(original).click();
   await card.getByTestId('fill-mode-done').click();
   await card.waitFor({ state: 'detached', timeout: LIMITS.waitMs });
+
+  await upcomingChapter(page, shot);
 }
 
 async function phone(page, shot) {
@@ -180,6 +259,9 @@ async function phone(page, shot) {
   }
   const count = await items.count();
   assert.ok(count >= 2, 'the page strip lists no pages');
+  assert.ok(await items.first().evaluate((n) => n.textContent.trim() === '' && !!n.querySelector('svg')), 'the strip does not start with the opener icon');
+  const boxes = await items.evaluateAll((nodes) => nodes.map((n) => ({ label: n.getAttribute('aria-label'), text: n.textContent.trim(), icon: !!n.querySelector('svg') })));
+  for (const box of boxes) assert.ok(box.label && (box.text || box.icon), `a strip box is empty or unnamed: ${JSON.stringify(box)}`);
   await items.nth(Math.min(2, count - 1)).click();
   await waitForTurnEnd(page);
   await page.waitForTimeout(LIMITS.settleMs);
@@ -191,7 +273,7 @@ async function phone(page, shot) {
   assert.ok(header && strip && bar && book, 'a phone chrome part is missing');
   assert.ok(book.y >= header.y + header.height - 1, 'the page lies under the header');
   assert.ok(strip.y >= book.y + book.height - 1, 'the strip lies over the page');
-  assert.ok(bar.y >= strip.y + strip.height - 1 - MIN_PHONE_BAR_TOP_GAP_PX, 'the bottom bar lies over the strip');
+  assert.ok(bar.y >= strip.y + strip.height - 1, 'the bottom bar lies over the strip');
   assert.ok(bar.y + bar.height <= viewport.height + 1, 'the bottom bar reaches below the screen');
   assert.equal(await page.locator('[data-testid="page-strip-item"][aria-current="page"]').count(), 1, 'the strip does not mark exactly one current page');
   const subtitle = await page.getByTestId('phone-header').locator('small').first().evaluate((el) => ({ text: el.textContent, clipped: el.scrollWidth > el.clientWidth }));
@@ -199,13 +281,33 @@ async function phone(page, shot) {
   assert.ok(await page.getByTestId('quick-add-open').isVisible(), 'the quick add is not in the bottom bar');
   assert.equal(await page.getByTestId('phone-header').getByTestId('quick-add-open').count(), 0, 'the quick add is still in the header');
   await shot('phone-read-strip-bar');
+  const quick = page.getByTestId('quick-add-open');
+  const paper = await page.evaluate(() => {
+    const probe = document.createElement('i');
+    probe.style.background = 'var(--book-pop)';
+    document.body.append(probe);
+    const colour = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return colour;
+  });
+  assert.equal(await quick.evaluate((el) => getComputedStyle(el).backgroundColor), paper, 'the phone quick add is not a paper button');
+  await quick.click();
+  const popover = page.locator('[data-radix-popper-content-wrapper] .atlas-popover');
+  await popover.waitFor({ timeout: LIMITS.waitMs });
+  await assertOpaque(page, popover, 'the quick add popover');
+  const popoverBox = await popover.boundingBox();
+  const quickBox = await quick.boundingBox();
+  assert.ok(popoverBox.y + popoverBox.height <= quickBox.y + 1, 'the quick add popover is not above its button');
+  await shot('phone-quick-add-popover');
+  await page.keyboard.press('Escape');
+  await popover.waitFor({ state: 'detached', timeout: LIMITS.waitMs });
   await setTheme(page, true);
   await shot('phone-read-strip-bar-dark');
   await setTheme(page, false);
 
   await page.getByTestId('phone-bar-chapters').click();
   await page.getByRole('dialog').waitFor({ timeout: LIMITS.waitMs });
-  await page.waitForTimeout(OVERLAY_MS);
+  await page.waitForTimeout(LIMITS.overlayMs);
   await shot('phone-chapters-sheet');
   await page.keyboard.press('Escape');
   await page.getByRole('dialog').waitFor({ state: 'detached', timeout: LIMITS.waitMs });
@@ -221,31 +323,40 @@ async function phone(page, shot) {
   await shot('phone-design');
   await page.getByTestId('add-page-strip').click();
   await page.getByTestId('add-page-blank').waitFor({ timeout: LIMITS.waitMs });
-  await page.waitForTimeout(OVERLAY_MS);
+  await page.waitForTimeout(LIMITS.overlayMs);
   await shot('phone-add-menu');
   await page.keyboard.press('Escape');
   await page.getByTestId('design-done').click();
   await page.getByTestId('design-toggle').waitFor({ timeout: LIMITS.waitMs });
 
-  const photo = page.getByRole('button', { name: /photo|foto/i }).filter({ has: page.locator('img') }).first();
-  if ((await photo.count()) > 0 && (await photo.isVisible().catch(() => false))) {
-    const before = (await pagesInView(page))[0].key;
-    const box = await photo.boundingBox();
-    const from = { x: box.x + box.width * 0.75, y: box.y + box.height / 2 };
-    await page.mouse.move(from.x, from.y);
-    await page.mouse.down();
-    for (let i = 1; i <= SWIPE_STEPS; i += 1) await page.mouse.move(from.x - (SWIPE_PX * i) / SWIPE_STEPS, from.y);
-    await page.mouse.up();
+  let photo = null;
+  for (let at = 0; at < count && !photo; at += 1) {
+    await items.nth(at).click();
     await waitForTurnEnd(page);
     await page.waitForTimeout(LIMITS.settleMs);
-    assert.notEqual((await pagesInView(page))[0].key, before, 'a swipe that starts on a photo did not turn the page');
-    assert.equal(await page.getByRole('dialog').count(), 0, 'a swipe on a photo opened it');
+    const candidate = page.getByRole('button', { name: /photo|foto/i }).filter({ has: page.locator('img') }).first();
+    if (await candidate.isVisible().catch(() => false)) photo = candidate;
   }
+  assert.ok(photo, 'no page of the chapter shows a photo to swipe on');
+  const before = (await pagesInView(page))[0].key;
+  const box = await photo.boundingBox();
+  const from = { x: box.x + box.width * 0.75, y: box.y + box.height / 2 };
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  for (let i = 1; i <= SWIPE_STEPS; i += 1) await page.mouse.move(from.x - (SWIPE_PX * i) / SWIPE_STEPS, from.y);
+  await page.mouse.up();
+  await waitForTurnEnd(page);
+  await page.waitForTimeout(LIMITS.settleMs);
+  assert.notEqual((await pagesInView(page))[0].key, before, 'a swipe that starts on a photo did not turn the page');
+  assert.equal(await page.getByRole('dialog').count(), 0, 'a swipe on a photo opened it');
 }
 
 export default async function ({ page, baseUrl, viewport, shot }) {
   await openBook(page, baseUrl);
   const saves = watchSaves(page);
+  page.on('response', async (response) => {
+    if (response.request().method() === 'PUT' && response.status() >= 400) console.error(`save rejected (${response.status()}): ${(await response.text().catch(() => '')).slice(0, 400)}`);
+  });
   const before = await bookState(page);
   const factsBefore = await chapterFacts(page);
   let failure = null;
@@ -254,6 +365,7 @@ export default async function ({ page, baseUrl, viewport, shot }) {
     else await phone(page, shot);
   } catch (error) {
     failure = error;
+    console.error(error.stack ?? error.message);
   } finally {
     // The demo book must end exactly as it was found, also after a failure.
     await page.keyboard.press('Escape').catch(() => {});

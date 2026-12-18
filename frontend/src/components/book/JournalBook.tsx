@@ -13,6 +13,8 @@ import {
   chapterOpenerIndex,
   chapterTitle,
   contentsIndex,
+  daysUntilStart,
+  goToTodayIndex,
   normalizeIndex,
   pageLabel,
   stackSteps,
@@ -37,6 +39,7 @@ import { CoverBoardTurn } from './render/CoverBoard';
 import { FadeLayer } from './render/FadeLayer';
 import { FrontMatterLeaf, type FrontMatter } from './render/FrontMatterLeaf';
 import { GoToToday } from './render/GoToToday';
+import { UpcomingBanner } from './render/UpcomingBanner';
 import { Lightbox, type LightboxState } from './render/Lightbox';
 import { PageStage } from './render/PageStage';
 import { QuickAdd } from './render/QuickAdd';
@@ -159,6 +162,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
     design: design.design,
     onPageRemoved: (deletedKey, nextKey) => setLeafKey((current) => (current === deletedKey ? (nextKey ?? null) : current)),
     reveal,
+    showLayouts: design.showLayouts,
   });
   const quickPad = useMediaQuery(TRAY.padMediaQuery, false);
   const visibleChapters = [...new Set(visible.map((v) => v.tripId))].flatMap((tripId) => {
@@ -259,6 +263,8 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
     (leaf) => (leaf.tripId && leaf.pageIndex !== undefined ? chapter(leaf.tripId)?.doc.pages[leaf.pageIndex]?.dayId ?? undefined : undefined),
     today
   );
+  const goToIndex = goToTodayIndex(sequence, trips, (leaf) => (leaf.tripId && leaf.pageIndex !== undefined ? chapter(leaf.tripId)?.doc.pages[leaf.pageIndex]?.dayId ?? undefined : undefined), today);
+  const daysToStart = activeTrip ? daysUntilStart(activeTrip, today) : null;
   if (activeTripId) lastChapterId.current = activeTripId;
   const openTripId = (todayIndex >= 0 ? sequence[todayIndex].tripId : undefined) ?? lastChapterId.current;
   const coverPhotoId = book.doc.cover.photoAttachmentId;
@@ -356,7 +362,8 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
           onPrev={() => step(-1)}
           onNext={() => step(1)}
           closed={view.right?.kind === 'cover'}
-          pagerEnd={mode === 'spread' && todayIndex >= 0 ? <GoToToday onGo={() => goTo(todayIndex)} /> : undefined}
+          pagerEnd={mode === 'spread' && goToIndex >= 0 ? <GoToToday onGo={() => goTo(goToIndex)} /> : undefined}
+          banner={activeTrip && daysToStart !== null ? <UpcomingBanner title={activeTrip.title} days={daysToStart} /> : undefined}
           gesture={design.pointerHandlers(turnHandlers)}
           barCenter={<ModeSwitch design={design.design} onChange={design.setMode} />}
           barEnd={

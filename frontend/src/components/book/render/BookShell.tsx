@@ -2,9 +2,12 @@ import type { CSSProperties, HTMLAttributes, ReactNode } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
+  FOCUS,
   BOOK_CHROME,
   BOOK_FRAME,
   BOOK_FRAME_STYLE,
+  BOOK_BANNER,
+  BOOK_SCALE_VAR,
   CORNER_CURL_PX,
   CORNER_CURL_STYLE,
   DESK_BAR_H,
@@ -53,18 +56,13 @@ interface BookShellProps {
   tray?: ReactNode;
   /** Lies on the desk beside the book, on the left: the quick-add notepad. */
   deskLeft?: ReactNode;
-  /** Phone: replaces the desk bar. */
   header?: ReactNode;
-  /** Phone: the page strip under the pager. */
   strip?: ReactNode;
-  /** Phone: the bottom bar under the book. */
   bottomBar?: ReactNode;
-  /** Design mode: the page flags that sit on the top edge of each leaf. */
   leftFlag?: ReactNode;
   rightFlag?: ReactNode;
+  banner?: ReactNode;
 }
-
-const FOCUS = 'outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--book-focus)]';
 
 function stackShadow(side: 'left' | 'right', steps: number): string {
   const sign = side === 'left' ? -1 : 1;
@@ -77,7 +75,16 @@ function stackShadow(side: 'left' | 'right', steps: number): string {
 
 function FlagSlot({ side, children }: { side: 'left' | 'right'; children: ReactNode }) {
   return (
-    <div className="absolute z-[2]" style={{ bottom: `calc(100% - ${PAGE_FLAG.overlap}px)`, [side]: PAGE_FLAG.inset }}>
+    <div
+      className="absolute z-[2]"
+      style={{
+        bottom: `calc(100% - ${PAGE_FLAG.overlap}px)`,
+        [side]: PAGE_FLAG.inset,
+        maxWidth: `calc(${PAGE_W - 2 * PAGE_FLAG.inset}px * var(${BOOK_SCALE_VAR}, 1))`,
+        transformOrigin: `${side} bottom`,
+        transform: `scale(calc(1 / var(${BOOK_SCALE_VAR}, 1)))`,
+      }}
+    >
       {children}
     </div>
   );
@@ -124,17 +131,18 @@ function RoundButton({ label, disabled, onClick, children }: { label: string; di
 }
 
 export function BookShell(props: BookShellProps) {
-  const { mode, left, right, stack, title, subtitle, pageLabel, canPrev, canNext, onPrev, onNext, closed, pagerEnd, fixtures, leftOverlay, rightOverlay, gesture, turning, leftVoid, barCenter, barEnd, tray, deskLeft, header, strip, bottomBar, leftFlag, rightFlag } = props;
+  const { mode, left, right, stack, title, subtitle, pageLabel, canPrev, canNext, onPrev, onNext, closed, pagerEnd, fixtures, leftOverlay, rightOverlay, gesture, turning, leftVoid, barCenter, barEnd, tray, deskLeft, header, strip, bottomBar, leftFlag, rightFlag, banner } = props;
   const { t } = useTranslation();
   const { ref, viewport } = useDeskViewport();
   const trayBox = useBoxHeight(tray != null);
   const stripBox = useBoxHeight(strip != null);
   const barBox = useBoxHeight(bottomBar != null);
+  const bannerBox = useBoxHeight(banner != null);
   const chrome = BOOK_CHROME[mode];
   const flagSpace = leftFlag != null || rightFlag != null ? PAGE_FLAG.designTopSpace : 0;
   const scale = computeBookScale(viewport, mode, {
     ...chrome,
-    top: chrome.top + flagSpace,
+    top: chrome.top + flagSpace + (bannerBox.height > 0 ? bannerBox.height + BOOK_BANNER.marginBottom : 0),
     bottom: chrome.bottom + trayBox.height + stripBox.height + barBox.height,
   });
 
@@ -168,11 +176,16 @@ export function BookShell(props: BookShellProps) {
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1 flex-col items-center justify-center" style={{ paddingBottom: PAGER_GAP, paddingTop: flagSpace }}>
-        <div className="relative shrink-0" style={{ width: frameW * scale, height: frameH * scale }}>
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center" style={{ paddingBottom: PAGER_GAP }}>
+        {banner && (
+          <div ref={bannerBox.ref} className="flex shrink-0 flex-wrap items-center justify-center" style={{ gap: BOOK_BANNER.gap, marginBottom: BOOK_BANNER.marginBottom }}>
+            {banner}
+          </div>
+        )}
+        <div className="relative shrink-0" style={{ width: frameW * scale, height: frameH * scale, marginTop: flagSpace }}>
           <div
             className="absolute left-1/2 top-0"
-            style={{ width: frameW, height: frameH, transform: `translateX(-50%) scale(${scale})`, transformOrigin: 'top center' }}
+            style={{ width: frameW, height: frameH, transform: `translateX(-50%) scale(${scale})`, transformOrigin: 'top center', [BOOK_SCALE_VAR]: scale } as CSSProperties}
           >
             <div
               data-testid="book-frame"

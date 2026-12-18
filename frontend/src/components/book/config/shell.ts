@@ -1,3 +1,5 @@
+export const FOCUS = 'outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--book-focus)]';
+
 /** Desk, book frame, tabs and ribbon of the reading shell (sheets a and f of the design). */
 export const SPREAD_MEDIA_QUERY = '(min-width: 1024px)';
 
@@ -19,8 +21,11 @@ export const BOOK_FRAME = {
 } as const;
 
 export const DESK_BAR_H = 56;
-/** Design mode lays a page flag above each page; the book leaves room for it under the desk bar. */
-export const PAGE_FLAG = { h: 34, overlap: 2, inset: 16, designTopSpace: 24 } as const;
+/** The flag on a page's top edge keeps this size on screen however far the book is scaled down. */
+export const PAGE_FLAG = { h: 32, overlap: 2, inset: 16, designTopSpace: 30 } as const;
+
+/** The status pills above the book while its chapter has not started. */
+export const BOOK_BANNER = { gap: 8, marginBottom: 14 } as const;
 export const PAGER_GAP = 16;
 
 /** Page-stack edges, as many steps as the pages on that side justify. */
@@ -83,14 +88,21 @@ export const CORNER_CURL_STYLE = {
   shadow: 'drop-shadow(-2px -2px 3px rgb(20 16 8/.22))',
 } as const;
 
-/** Brass "+" on the spine and on the fore-edge (sheet b). */
+/** Brass "+" on the spine and on the fore-edge (sheet b). It keeps `size` on screen; on touch the hit area reaches `touchHit`. Centres are in page units. */
 export const ADD_PAGE_BUTTON = {
-  size: 28,
-  spine: { left: 'calc(50% - 14px)', top: 'calc(100% - 13px)' },
-  foreEdge: { left: 'calc(100% + 30px)', top: 'calc(100% - 40px)' },
+  size: 30,
+  touchHit: 44,
+  spine: { left: '50%', top: 'calc(100% + 1px)' },
+  foreEdge: { left: 'calc(100% + 44px)', top: 'calc(100% - 26px)' },
   shadow:
     'inset 0 1px 0 rgb(255 255 255/.45), 0 0 0 1px #7A5514, 0 2px 3px rgb(30 20 0/.4), 2px 5px 6px -2px rgb(30 20 0/.35)',
 } as const;
+
+/** CSS variable that carries the book's scale down to the parts that must not shrink with it. */
+export const BOOK_SCALE_VAR = '--book-scale';
+
+/** The page-limit note sits this far above the page's bottom edge. */
+export const LIMIT_NOTE_BOTTOM = 44;
 
 /** Phone page strip (sheet f): a numbered box per page, the current one raised. */
 export const PAGE_STRIP = { boxW: 27, boxH: 36, gap: 7, raise: 3 } as const;

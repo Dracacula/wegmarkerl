@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { setAppLocale } from '@/i18n';
@@ -111,12 +111,65 @@ describe('reading chrome', () => {
       await settled([`${TRIP_A}:a-d1`, `padding-${TRIP_B}`]);
     });
 
-    it('is hidden when no chapter has that day', async () => {
+    it('lands on the last day page that has begun when no chapter has that day', async () => {
+      mocks.journal.mockResolvedValue(journal('2026-07-01'));
+      setViewport(true);
+      await mounted(TRIP_A);
+      expect(screen.queryByTestId('today-ribbon')).toBeNull();
+      fireEvent.click(screen.getByTestId('go-to-today'));
+      await settled([`${TRIP_A}:a-d1`, `padding-${TRIP_B}`]);
+    });
+
+    it('reaches the last chapter once every day is past', async () => {
       mocks.journal.mockResolvedValue(journal('2031-01-01'));
+      setViewport(true);
+      await mounted(TRIP_A);
+      fireEvent.click(screen.getByTestId('go-to-today'));
+      await settled([`${TRIP_B}:b-op`, `${TRIP_B}:b-d0`]);
+    });
+
+    it('is hidden while every day page is still ahead', async () => {
+      mocks.journal.mockResolvedValue(journal('2000-01-01'));
       setViewport(true);
       await mounted(TRIP_A);
       expect(screen.queryByTestId('go-to-today')).toBeNull();
       expect(screen.queryByTestId('today-ribbon')).toBeNull();
+    });
+  });
+
+  describe('upcoming chapter', () => {
+    it('says when the chapter starts and that share links skip its days', async () => {
+      setViewport(true);
+      await mounted(TRIP_B);
+      expect(screen.getByTestId('upcoming-starts')).toHaveTextContent('Trip B starts in 78 days. These day pages are drafts you can decorate now.');
+      expect(screen.getByTestId('upcoming-share')).toHaveTextContent('Share links skip upcoming days');
+    });
+
+    it('is singular for one day to go', async () => {
+      mocks.journal.mockResolvedValue(journal('2026-08-31'));
+      setViewport(true);
+      await mounted(TRIP_B);
+      expect(screen.getByTestId('upcoming-starts')).toHaveTextContent('Trip B starts in 1 day.');
+    });
+
+    it('is gone once the chapter has started, and on a chapter that has', async () => {
+      setViewport(true);
+      await mounted(TRIP_A);
+      expect(screen.queryByTestId('upcoming-starts')).toBeNull();
+      expect(screen.queryByTestId('upcoming-share')).toBeNull();
+    });
+
+    it('is German with the same numbers', async () => {
+      setAppLocale('de');
+      try {
+        setViewport(true);
+        await mounted(TRIP_B);
+        expect(screen.getByTestId('upcoming-starts')).toHaveTextContent('Trip B beginnt in 78 Tagen.');
+        expect(screen.getByTestId('upcoming-share')).toHaveTextContent('Freigabelinks lassen kommende Tage aus');
+      } finally {
+        cleanup();
+        setAppLocale('en');
+      }
     });
   });
 
@@ -136,6 +189,23 @@ describe('reading chrome', () => {
       await settled([`${TRIP_B}:b-d0`]);
       const after = within(screen.getByTestId('page-strip')).getAllByTestId('page-strip-item');
       expect(after[1]).toHaveAttribute('aria-current', 'page');
+    });
+
+    it('lists the opener, then the pages; a day without a number takes its page number and a custom page names itself', async () => {
+      const odd = trip(TRIP_A, 'Trip A', [[DAY_A0, '2026-06-14'], [DAY_A1, TODAY]], [
+        pageDoc('a-op', 'opener'),
+        pageDoc('a-d0', 'day', DAY_A0, 1),
+        pageDoc('a-c', 'custom'),
+        { ...pageDoc('a-d1', 'day', DAY_A1), dayNumber: null } as JournalPageDocV2,
+      ]);
+      odd.days![1].dayNumber = null as unknown as number;
+      mocks.journal.mockResolvedValue({ ...journal(), trips: [odd] });
+      setViewport(false);
+      await mounted(TRIP_A);
+      const items = within(screen.getByTestId('page-strip')).getAllByTestId('page-strip-item');
+      expect(items.map((item) => item.getAttribute('aria-label'))).toEqual(['Chapter opener', 'Day 1', 'Custom page 4', 'Page 5']);
+      expect(items[3]).toHaveTextContent('5');
+      expect(items.every((item) => (item.textContent ?? '') !== '' || item.querySelector('svg') !== null)).toBe(true);
     });
 
     it('lists only the pages of the chapter on screen', async () => {
@@ -176,6 +246,15 @@ describe('reading chrome', () => {
       const bar = screen.getByTestId('phone-bar');
       expect(within(bar).getByTestId('quick-add-open')).toBeInTheDocument();
       expect(screen.getAllByTestId('quick-add-open')).toHaveLength(1);
+    });
+
+    it('shows the quick add as a paper button with a brass outline, not a brass-filled one', async () => {
+      setViewport(false);
+      await mounted(TRIP_A);
+      const style = screen.getByTestId('quick-add-open').getAttribute('style') ?? '';
+      expect(style).toContain('var(--book-pop)');
+      expect(style).not.toContain('var(--book-pin)');
+      expect(style).toContain('var(--book-brass)');
     });
 
     it('is not drawn on desktop', async () => {
