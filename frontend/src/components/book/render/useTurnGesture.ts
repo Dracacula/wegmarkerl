@@ -9,6 +9,7 @@ const NOT_EMPTY_PAPER =
 /** A photo that opens full size on a tap still gives way to a swipe: only a drag turns the page, a tap never does. */
 const SWIPE_THROUGH = '[data-turn-through="true"]';
 const PAPER = '[data-testid="book-page"], [data-testid="book-cover"]';
+const LEAF = '[data-testid="book-leaf-left"], [data-testid="book-leaf-right"]';
 
 interface Gesture {
   id: number;
@@ -51,7 +52,7 @@ export function useTurnGesture({ enabled, canStep, onStart, drive }: Options) {
   const gesture = useRef<Gesture | null>(null);
 
   const begin = (press: TurnPress): boolean => {
-    const paper = press.target.closest(PAPER);
+    const paper = press.target.closest(PAPER) ?? (press.target.closest(SWIPE_THROUGH) ? press.target.closest(LEAF)?.querySelector(PAPER) : null);
     if (!enabled || !paper) return false;
     // A press whose up/cancel never arrived must not block every later press.
     const box = paper.getBoundingClientRect();

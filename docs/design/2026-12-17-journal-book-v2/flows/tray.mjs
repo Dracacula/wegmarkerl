@@ -158,7 +158,7 @@ async function desktop(page, shot) {
   await page.getByTestId('quick-add-text').fill(QUICK_NOTE);
   await shot('quick-add-writing');
   await page.getByTestId('quick-add-submit').click();
-  await page.getByRole('status').filter({ hasText: /\S/ }).first().waitFor({ timeout: LIMITS.waitMs });
+  await page.getByTestId('quick-add').getByRole('status').filter({ hasText: /\S/ }).waitFor({ timeout: LIMITS.waitMs });
   assert.equal(await page.getByTestId('design-toggle').getAttribute('aria-checked'), 'false', 'quick add entered design mode');
   assert.equal(await page.getByTestId('tray').count(), 0, 'quick add opened the tray');
   await shot('quick-add-added');

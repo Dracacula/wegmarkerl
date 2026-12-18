@@ -36,6 +36,7 @@ import { BookShell } from './render/BookShell';
 import { ChapterTabs, TodayRibbon, type RibbonPlacement } from './render/ChapterTabs';
 import { FrontMatterLeaf, type FrontMatter } from './render/FrontMatterLeaf';
 import { UpcomingSlip } from './render/UpcomingSlip';
+import { upcomingSlips, type SlipSpec } from './domain/upcomingSlips';
 import { Lightbox, type LightboxState } from './render/Lightbox';
 import { PageStage } from './render/PageStage';
 import { DeskActions } from './render/DeskActions';
@@ -48,7 +49,6 @@ import { pagerState } from './render/pagerState';
 import { useBookTurning } from './render/useBookTurning';
 import { UnsavedDialog } from './render/UnsavedDialog';
 
-/** What the book puts in its host's app header: the Read and Design switch in its centre, the book's actions at its right. */
 export interface BookHeaderChrome {
   center?: ReactNode;
   actions?: ReactNode;
@@ -57,7 +57,7 @@ export interface BookHeaderChrome {
 export interface JournalBookProps {
   initialTripId?: string;
   onNavigateToAtlas(code?: string): void;
-  /** Draws the app header above the desk, with the book's controls in it. The header must be `relative`: the switch is centred on it. */
+  /** The header it draws must be `relative`: the switch is centred on it. */
   renderHeader?(chrome: BookHeaderChrome): ReactNode;
 }
 
@@ -203,7 +203,8 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader }: 
   const dayIdOf = (leaf: BookLeaf) => (leaf.tripId && leaf.pageIndex !== undefined ? chapter(leaf.tripId)?.doc.pages[leaf.pageIndex]?.dayId ?? undefined : undefined);
   const todayIndex = todayLeafIndex(sequence, trips, dayIdOf, today);
   const goToIndex = goToTodayIndex(sequence, trips, dayIdOf, today);
-  const daysToStart = activeTrip ? daysUntilStart(activeTrip, today) : null;
+  const goToDayId = goToIndex >= 0 ? dayIdOf(sequence[goToIndex]) : undefined;
+  const goToDate = trips.flatMap((trip) => trip.days ?? []).find((day) => day.dayId === goToDayId)?.date ?? today;
   if (activeTripId) lastChapterId.current = activeTripId;
   const openTripId = (todayIndex >= 0 ? sequence[todayIndex].tripId : undefined) ?? lastChapterId.current;
   const coverPhotoId = book.doc.cover.photoAttachmentId;
@@ -244,8 +245,14 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader }: 
   });
 
   const slipInteractive = design.design || mode === 'single';
-  const slip = (kind: 'starts' | 'share') =>
-    activeTrip && daysToStart !== null ? <UpcomingSlip kind={kind} title={activeTrip.title} days={daysToStart} interactive={slipInteractive} /> : undefined;
+  const slipChapter = (leaf: BookLeaf | undefined) => {
+    const trip = leaf?.tripId && leaf.kind !== 'padding' ? tripById.get(leaf.tripId) : undefined;
+    const days = trip ? daysUntilStart(trip, today) : null;
+    return trip && days !== null ? { tripId: trip.tripId, title: trip.title, days } : undefined;
+  };
+  const slips = upcomingSlips({ left: slipChapter(view.left), right: slipChapter(view.right) });
+  const slipNodes = (specs: SlipSpec[] | undefined) =>
+    specs ? specs.map((spec) => <UpcomingSlip key={spec.kind} {...spec} interactive={slipInteractive} />) : undefined;
   const spreadHeader: BookHeaderChrome =
     mode === 'spread'
       ? {
@@ -290,17 +297,8 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader }: 
           onPrev={() => step(-1)}
           onNext={() => step(1)}
           closed={view.right?.kind === 'cover'}
-          leftSlip={mode === 'spread' ? slip('starts') : undefined}
-          rightSlip={
-            mode === 'spread' ? (
-              slip('share')
-            ) : activeTrip && daysToStart !== null ? (
-              <>
-                {slip('starts')}
-                {slip('share')}
-              </>
-            ) : undefined
-          }
+          leftSlip={slipNodes(slips.left)}
+          rightSlip={slipNodes(slips.right)}
           gesture={design.pointerHandlers(turnHandlers)}
           tray={onCover ? undefined : design.tray}
           samples={
@@ -323,7 +321,8 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader }: 
               {goToIndex >= 0 && (
                 <TodayRibbon
                   placement={ribbonPlacement}
-                  date={formatPageDate(today, i18n.language, { weekday: 'short', day: 'numeric', month: 'short' })}
+                  date={formatPageDate(goToDate, i18n.language, { weekday: 'short', day: 'numeric', month: 'short' })}
+                  latest={goToIndex !== todayIndex}
                   onOpen={() => goTo(goToIndex)}
                 />
               )}

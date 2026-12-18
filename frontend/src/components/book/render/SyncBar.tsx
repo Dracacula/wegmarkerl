@@ -13,7 +13,6 @@ interface Props {
   book: Pick<UseBookResult, 'chapter'>;
   /** The chapters whose pages are on screen. */
   chapters: readonly SyncBarEntry[];
-  /** The header folds the label away; the button keeps its name. */
   iconOnly?: boolean;
 }
 

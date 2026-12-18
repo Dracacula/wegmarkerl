@@ -834,7 +834,8 @@
     },
     "ribbon": {
       "today": "Heute",
-      "goToToday": "Zu heute, {{date}}"
+      "goToToday": "Zu heute, {{date}}",
+      "goToLatest": "Zum letzten Tag, {{date}}"
     },
     "lightbox": {
       "title": "Foto",

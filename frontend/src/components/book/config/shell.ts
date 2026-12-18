@@ -6,7 +6,7 @@ export const SPREAD_MEDIA_QUERY = '(min-width: 1024px)';
 /** Viewport used until the desk has been measured. */
 export const FALLBACK_VIEWPORT = { w: 1280, h: 744 } as const;
 
-/** Space the scaled book leaves around its pages, besides the header, strip and bars the shell measures: above it the slips' band, below it a margin, beside it the tabs. */
+/** Space the scaled book leaves around its pages, besides the header, strip and bars the shell measures. */
 export const BOOK_CHROME = {
   spread: { top: 30, bottom: 36, side: 64 },
   single: { top: 20, bottom: 20, side: 20 },
@@ -24,19 +24,16 @@ export const DESK_BAR_H = 56;
 /** The flag on a page's top edge keeps this size on screen however far the book is scaled down. */
 export const PAGE_FLAG = { h: 32, overlap: 2, inset: 16, designTopSpace: 14 } as const;
 
-/** Paper slips tucked under the top edge of a page while its chapter has not started. They keep their size on screen. */
 export const SLIPS = {
   h: 38,
   tuck: 3,
-  /** Distance from the page's left edge: reading, and designing where the page flags take the right side. */
-  inset: { read: { left: 28, right: 20 }, design: 12 },
-  /** Extra room above the single page, where the desk has no band of its own. */
+  inset: { read: { left: 28, right: 20 }, design: 16 },
   singleSpace: 26,
   tilt: { left: -0.5, right: 0.4 },
+  tooltip: { gap: 8, margin: 8, maxWidth: 320 },
 } as const;
 export const STRIP_GAP = 8;
 
-/** The focusable corner buttons that turn the page. They keep their size on screen. */
 export const TURN_BUTTON = { size: 40, prev: { left: 10, bottom: 10 }, next: { right: 8, bottom: 8 } } as const;
 
 /** Page-stack edges, as many steps as the pages on that side justify. */

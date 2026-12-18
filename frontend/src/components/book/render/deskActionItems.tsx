@@ -11,11 +11,9 @@ interface Inputs {
   design: boolean;
   history: BookHistoryApi;
   onDone(): void;
-  /** The buttons that sit between Quick add and Done, in the order they fold (Share, Chapter settings). */
   afterQuickAdd?: readonly DeskAction[];
 }
 
-/** The book's actions in the app header, in the order of Sheet 0: status, undo and redo while designing, Quick add, then Done. */
 export function deskActionItems({ book, chapters, design, history, onDone, afterQuickAdd = [] }: Inputs): DeskAction[] {
   return [
     { id: 'status', render: (folded) => <SaveStatus book={book} chapters={chapters} iconOnly={folded} /> },

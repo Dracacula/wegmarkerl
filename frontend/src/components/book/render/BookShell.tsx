@@ -26,7 +26,6 @@ interface BookShellProps {
   left: ReactNode;
   right: ReactNode;
   stack: { left: number; right: number };
-  /** Read to screen readers after every turn; nothing on the desk shows it. */
   pageLabel: string;
   canPrev: boolean;
   canNext: boolean;
@@ -52,7 +51,6 @@ interface BookShellProps {
   bottomBar?: ReactNode;
   leftFlag?: ReactNode;
   rightFlag?: ReactNode;
-  /** Paper slips tucked under the top edge of the left and the right page. */
   leftSlip?: ReactNode;
   rightSlip?: ReactNode;
   /** The cover's material samples: beside the closed book where the desk is wide, else in a footer that takes its room from the book. */
@@ -86,15 +84,18 @@ function FlagSlot({ side, children }: { side: 'left' | 'right'; children: ReactN
 }
 
 function SlipSlot({ side, design, spread, children }: { side: 'left' | 'right'; design: boolean; spread: boolean; children: ReactNode }) {
+  const align = design && spread && side === 'left' ? 'end' : 'start';
   const inset = design ? SLIPS.inset.design : spread ? SLIPS.inset.read[side] : SLIPS.inset.read.left;
   return (
     <div
+      data-testid={`book-slip-${side}`}
+      data-align={align}
       className="absolute z-[2] flex items-end gap-2"
       style={{
         bottom: `calc(100% - ${SLIPS.tuck}px)`,
-        left: inset,
+        [align === 'end' ? 'right' : 'left']: inset,
         maxWidth: `calc(${PAGE_W - inset - PAGE_FLAG.inset}px * var(${BOOK_SCALE_VAR}, 1))`,
-        transformOrigin: 'left bottom',
+        transformOrigin: `${align === 'end' ? 'right' : 'left'} bottom`,
         transform: `scale(calc(1 / var(${BOOK_SCALE_VAR}, 1))) rotate(${SLIPS.tilt[side]}deg)`,
       }}
     >
@@ -107,12 +108,13 @@ function TurnButton({ side, label, onClick }: { side: 'prev' | 'next'; label: st
   const place = TURN_BUTTON[side];
   return (
     <div
-      className="absolute z-[6]"
+      className="pointer-events-none absolute z-[6] focus-within:pointer-events-auto group-hover/leaf:pointer-events-auto coarse:pointer-events-none!"
       style={{ ...place, transformOrigin: `${side === 'prev' ? 'left' : 'right'} bottom`, transform: `scale(calc(1 / var(${BOOK_SCALE_VAR}, 1)))` }}
     >
       <button
         type="button"
         data-testid={`book-turn-${side}`}
+        data-turn-through="true"
         aria-label={label}
         title={label}
         onClick={onClick}

@@ -4,8 +4,7 @@ import { foldHeader, type FoldStep } from './headerFold';
 const CLEARANCE = 16;
 const GAP = 6;
 
-/** Room right of the centred switch at a window width: the header minus its padding, the switch's half and the icon nav and gear that stay at the right. */
-const availableAt = (width: number) => width / 2 - 226;
+const AVAILABLE = { 1280: 414, 1100: 324, 1024: 286 } as const;
 
 interface Item {
   id: string;
@@ -40,10 +39,10 @@ interface Row {
 
 const fold = (row: Row, index: number) => {
   const { natural, steps } = layout(row.items);
-  return foldHeader({ available: availableAt(WIDTHS[index]), natural, steps, clearance: CLEARANCE });
+  return foldHeader({ available: AVAILABLE[WIDTHS[index]], natural, steps, clearance: CLEARANCE });
 };
 
-describe('foldHeader, rows of the 0i table with the icon-only nav at the right', () => {
+describe('foldHeader by window width', () => {
   const rows: Row[] = [
     { name: 'English, reading', items: [EN.status, EN.quickRead], folded: [[], [], []] },
     { name: 'German, reading', items: [DE.status, DE.quickRead], folded: [[], [], ['status']] },

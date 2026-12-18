@@ -61,14 +61,14 @@ export function ChapterTabs({ items, hidden, onSelect, onMore }: ChapterTabsProp
 export type RibbonPlacement = 'spread' | 'cover' | 'single';
 
 /** The ribbon always marks today; its tail sticks out of the book and opens that page. */
-export function TodayRibbon({ placement, date, onOpen }: { placement: RibbonPlacement; date: string; onOpen(): void }) {
+export function TodayRibbon({ placement, date, latest, onOpen }: { placement: RibbonPlacement; date: string; latest: boolean; onOpen(): void }) {
   const { t } = useTranslation();
   const inside = placement === 'single';
   return (
     <button
       type="button"
       data-testid="today-ribbon"
-      aria-label={t('book.ribbon.goToToday', { date })}
+      aria-label={t(latest ? 'book.ribbon.goToLatest' : 'book.ribbon.goToToday', { date })}
       onClick={onOpen}
       className={`absolute z-[4] border-0 p-0 ${FOCUS}`}
       style={{

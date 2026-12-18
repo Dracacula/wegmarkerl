@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import type { ReactNode } from 'react';
@@ -24,9 +24,11 @@ beforeAll(() => {
   if (typeof globalThis.PointerEvent !== 'undefined') return;
   class TestPointerEvent extends MouseEvent {
     readonly pointerId: number;
+    readonly pointerType: string;
     constructor(type: string, params: PointerEventInit = {}) {
       super(type, params);
       this.pointerId = params.pointerId ?? 0;
+      this.pointerType = params.pointerType ?? 'mouse';
     }
   }
   Object.defineProperty(globalThis, 'PointerEvent', { configurable: true, writable: true, value: TestPointerEvent });
@@ -57,6 +59,8 @@ function trip(tripId: string, title: string, days: Array<[string, string]>, page
     activeChapter: chapter(tripId, pages),
   } as unknown as JournalTripDto;
 }
+
+const ODD_B = [pageDoc('b-op', 'opener'), pageDoc('b-d0', 'day', DAY_B0, 1), pageDoc('b-d1', 'day', DAY_B0, 2)];
 
 const journal: JournalResponseDto = {
   trips: [
@@ -153,6 +157,29 @@ describe('desk without chrome', () => {
       await settled([`${TRIP_A}:a-op`, `${TRIP_A}:a-d0`]);
     });
 
+    it('keeps the corner buttons out of the way until hover or focus, and off on touch', async () => {
+      setViewport(true);
+      await mounted(TRIP_A);
+      const slot = screen.getByTestId('book-turn-next').parentElement!;
+      expect(slot.className).toContain('pointer-events-none');
+      expect(slot.className).toContain('group-hover/leaf:pointer-events-auto');
+      expect(slot.className).toContain('focus-within:pointer-events-auto');
+      expect(slot.className).toContain('coarse:pointer-events-none!');
+    });
+
+    it('lets a drag that starts on a corner button turn the page, and a click on it turn too', async () => {
+      setViewport(true);
+      await mounted(TRIP_A);
+      await settled([`${TRIP_A}:a-op`, `${TRIP_A}:a-d0`]);
+      const next = screen.getByTestId('book-turn-next');
+      expect(next).toHaveAttribute('data-turn-through', 'true');
+      const book = screen.getByTestId('book');
+      fireEvent.pointerDown(next, { pointerId: 7, clientX: 300, clientY: 500, button: 0 });
+      fireEvent.pointerMove(book, { pointerId: 7, clientX: 200, clientY: 500 });
+      await settled([`${TRIP_A}:a-d1`, `padding-${TRIP_B}`]);
+      fireEvent.pointerUp(book, { pointerId: 7 });
+    });
+
     it('tells a screen reader the page position and total, and shows no pager text', async () => {
       setViewport(true);
       await mounted(TRIP_A);
@@ -173,7 +200,47 @@ describe('desk without chrome', () => {
     });
   });
 
+  describe('ribbon fallback', () => {
+    it('names the date of the page it lands on when today is on no page', async () => {
+      mocks.journal.mockResolvedValue({ ...journal, today: '2026-07-01' });
+      setViewport(true);
+      await mounted(TRIP_A);
+      expect(screen.getByTestId('today-ribbon')).toHaveAccessibleName('Go to the latest day, Mon, Jun 15');
+    });
+  });
+
   describe('upcoming slips', () => {
+    it('sit one per page: the start on the left page, the share note on the right page, in the page tops', async () => {
+      setViewport(true);
+      await mounted(TRIP_B);
+      expect(within(screen.getByTestId('book-leaf-left')).getByTestId('upcoming-starts')).toBeInTheDocument();
+      expect(within(screen.getByTestId('book-leaf-right')).getByTestId('upcoming-share')).toBeInTheDocument();
+      expect(within(screen.getByTestId('book-leaf-left')).queryByTestId('upcoming-share')).toBeNull();
+    });
+
+    it('keep both notes on a lone upcoming page', async () => {
+      mocks.journal.mockResolvedValue({
+        ...journal,
+        trips: [journal.trips[0], trip(TRIP_B, 'Trip B', [[DAY_B0, '2026-09-01']], ODD_B)],
+      });
+      setViewport(true);
+      await mounted(TRIP_B);
+      fireEvent.click(screen.getByTestId('book-turn-next'));
+      await settled([`${TRIP_B}:b-d1`]);
+      const leaf = within(screen.getAllByTestId('book-page').find((el) => !el.closest(LAYERS))!.closest<HTMLElement>('[data-testid^="book-leaf-"]')!);
+      await waitFor(() => expect(leaf.getByTestId('upcoming-starts')).toBeInTheDocument());
+      expect(leaf.getByTestId('upcoming-share')).toBeInTheDocument();
+    });
+
+    it('put the slip at the end of the page that its flag leaves free while designing', async () => {
+      setViewport(true);
+      await mounted(TRIP_B);
+      expect(screen.getByTestId('book-slip-left')).toHaveAttribute('data-align', 'start');
+      fireEvent.click(inHeader('header-center').getByTestId('design-toggle'));
+      await waitFor(() => expect(screen.getByTestId('book-slip-left')).toHaveAttribute('data-align', 'end'));
+      expect(screen.getByTestId('book-slip-right')).toHaveAttribute('data-align', 'start');
+    });
+
     it('are static notes while reading: not focusable, no close', async () => {
       setViewport(true);
       await mounted(TRIP_B);
@@ -196,8 +263,67 @@ describe('desk without chrome', () => {
       expect(screen.getByRole('tooltip')).toHaveTextContent('Trip B starts in 78 days. These day pages are drafts you can decorate now.');
       fireEvent.keyDown(slip, { key: 'Escape' });
       expect(screen.queryByRole('tooltip')).toBeNull();
-      fireEvent.focus(slip);
+      act(() => slip.focus());
       expect(screen.getByRole('tooltip')).toBeInTheDocument();
+    });
+
+    describe('tooltip', () => {
+      const designSlip = async () => {
+        setViewport(true);
+        await mounted(TRIP_B);
+        fireEvent.click(inHeader('header-center').getByTestId('design-toggle'));
+        return screen.findByRole('button', { name: 'In 78 days' });
+      };
+
+      it('lives in the page body, so the slip\'s scaled box cannot move or clip it', async () => {
+        const slip = await designSlip();
+        fireEvent.click(slip);
+        expect(screen.getByRole('tooltip').parentElement).toBe(document.body);
+      });
+
+      it('goes away when the slip loses focus', async () => {
+        const slip = await designSlip();
+        fireEvent.click(slip);
+        fireEvent.blur(slip);
+        expect(screen.queryByRole('tooltip')).toBeNull();
+      });
+
+      it('goes away on a press outside it', async () => {
+        const slip = await designSlip();
+        fireEvent.click(slip);
+        fireEvent.pointerDown(document.body);
+        expect(screen.queryByRole('tooltip')).toBeNull();
+      });
+
+      it('closes on Escape however it was opened', async () => {
+        const slip = await designSlip();
+        fireEvent.pointerEnter(slip.parentElement!, { pointerType: 'mouse' });
+        expect(screen.getByRole('tooltip')).toBeInTheDocument();
+        fireEvent.keyDown(document, { key: 'Escape' });
+        expect(screen.queryByRole('tooltip')).toBeNull();
+        fireEvent.click(slip);
+        fireEvent.keyDown(document, { key: 'Escape' });
+        expect(screen.queryByRole('tooltip')).toBeNull();
+      });
+
+      it('opens on a tap and closes on a second tap', async () => {
+        const slip = await designSlip();
+        fireEvent.pointerDown(slip, { pointerType: 'touch' });
+        fireEvent.click(slip);
+        expect(screen.getByRole('tooltip')).toBeInTheDocument();
+        fireEvent.pointerDown(slip, { pointerType: 'touch' });
+        fireEvent.click(slip);
+        expect(screen.queryByRole('tooltip')).toBeNull();
+      });
+
+      it('stays open for a mouse click on a slip that its hover already opened', async () => {
+        const slip = await designSlip();
+        fireEvent.pointerEnter(slip.parentElement!, { pointerType: 'mouse' });
+        fireEvent.pointerDown(slip, { pointerType: 'mouse' });
+        fireEvent.click(slip);
+        fireEvent.pointerLeave(slip.parentElement!, { pointerType: 'mouse' });
+        expect(screen.getByRole('tooltip')).toBeInTheDocument();
+      });
     });
 
     it('are singular for one day to go', async () => {
