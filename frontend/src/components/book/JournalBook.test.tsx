@@ -318,6 +318,60 @@ describe('JournalBook', () => {
       expect(frame().style.transform).toBe('');
     });
 
+    it('a later press still starts a turn after an orphaned press', async () => {
+      setViewport(true);
+      await mounted(TRIP_A);
+      const book = screen.getByTestId('book');
+      fireEvent.pointerDown(paper(), { pointerId: 1, clientX: 400, clientY: 300, button: 0 });
+      fireEvent.pointerDown(paper(), { pointerId: 2, clientX: 400, clientY: 300, button: 0 });
+      fireEvent.pointerMove(book, { pointerId: 2, clientX: 300, clientY: 300 });
+      expect(await screen.findByTestId('book-turn')).toBeInTheDocument();
+      fireEvent.pointerCancel(book, { pointerId: 2 });
+      await waitFor(() => expect(screen.queryByTestId('book-turn')).toBeNull());
+    });
+
+    it('keys, tabs and the ribbon are ignored while a turn runs', async () => {
+      setViewport(true);
+      await mounted(TRIP_A);
+      fireEvent.keyDown(window, { key: 'ArrowRight' });
+      expect(screen.getByTestId('book-turn')).toBeInTheDocument();
+      fireEvent.keyDown(window, { key: 'ArrowRight' });
+      fireEvent.keyDown(window, { key: 'ArrowLeft' });
+      const tab = screen.getAllByTestId('chapter-tab').find((el) => el.textContent?.includes('Trip B'))!;
+      fireEvent.click(tab);
+      fireEvent.click(screen.getByTestId('today-ribbon'));
+      await settled(pageKeys, [`${TRIP_A}:a-d0`, `${TRIP_A}:a-d1`]);
+      expect(screen.queryByTestId('book-turn')).toBeNull();
+    });
+
+    it('a cancelled pointer falls back to the same spread', async () => {
+      setViewport(true);
+      await mounted(TRIP_A);
+      const book = screen.getByTestId('book');
+      const xs = drag(paper(), 400, -100, 20);
+      for (const x of xs) fireEvent.pointerMove(book, { pointerId: 1, clientX: x, clientY: 300 });
+      await screen.findByTestId('book-turn');
+      await sleep(150);
+      fireEvent.pointerCancel(book, { pointerId: 1 });
+      await waitFor(() => expect(screen.queryByTestId('book-turn')).toBeNull());
+      expect(pageKeys()).toEqual([`padding-${TRIP_A}`, `${TRIP_A}:a-op`]);
+    });
+
+    it('unmounting mid-turn cancels the animation frame loop', async () => {
+      setViewport(true);
+      const view = await mounted(TRIP_A);
+      fireEvent.keyDown(window, { key: 'ArrowRight' });
+      const cancel = vi.spyOn(window, 'cancelAnimationFrame');
+      const request = vi.spyOn(window, 'requestAnimationFrame');
+      view.unmount();
+      expect(cancel).toHaveBeenCalled();
+      const calls = request.mock.calls.length;
+      await sleep(100);
+      expect(request.mock.calls.length).toBe(calls);
+      cancel.mockRestore();
+      request.mockRestore();
+    });
+
     it('a drag on empty paper turns without rendering React per pointer move', async () => {
       setViewport(true);
       const commits = vi.fn();

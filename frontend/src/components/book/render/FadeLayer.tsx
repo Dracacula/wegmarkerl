@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { REDUCED_FADE_MS } from '../config/motion';
 
-/** Reduced motion: the leaving page stays on top for a moment and fades out over the new one. */
 export function FadeLayer({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {

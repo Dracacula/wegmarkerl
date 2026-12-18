@@ -33,10 +33,11 @@ export function useTurnGesture({ enabled, canStep, onStart, drive }: Options) {
   const gesture = useRef<Gesture | null>(null);
 
   const onPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
-    if (!enabled || gesture.current || event.button > 0 || !(event.target instanceof Element)) return;
+    if (!enabled || event.button > 0 || !(event.target instanceof Element)) return;
     if (event.target.closest(NOT_EMPTY_PAPER)) return;
     const paper = event.target.closest(PAPER);
     if (!paper) return;
+    // A press whose up/cancel never arrived must not block every later press.
     const box = paper.getBoundingClientRect();
     gesture.current = {
       id: event.pointerId,
@@ -95,5 +96,6 @@ export function useTurnGesture({ enabled, canStep, onStart, drive }: Options) {
     onPointerMove,
     onPointerUp: (event: ReactPointerEvent<HTMLElement>) => finish(event, false),
     onPointerCancel: (event: ReactPointerEvent<HTMLElement>) => finish(event, true),
+    onLostPointerCapture: (event: ReactPointerEvent<HTMLElement>) => finish(event, true),
   };
 }

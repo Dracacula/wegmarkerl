@@ -37,11 +37,9 @@ interface TurnLayerProps {
   dir: TurnDirection;
   driver: TurnDriver;
   mode: BookMode;
-  /** The side of the page the pointer took hold of. */
   grab: 'top' | 'bottom';
   drive: MutableRefObject<TurnDrive>;
   renderLeaf: (leaf: BookLeaf | undefined) => ReactNode;
-  /** `completed` is false when the page fell back. */
   onDone: (completed: boolean) => void;
 }
 
@@ -49,7 +47,6 @@ const PAGE = { w: PAGE_W, h: PAGE_H };
 const FILL: CSSProperties = { position: 'absolute', left: 0, top: 0, width: PAGE_W, height: PAGE_H };
 const polygon = (pts: readonly Point[]) => `polygon(${pts.map((p) => `${p.x.toFixed(1)}px ${p.y.toFixed(1)}px`).join(',')})`;
 
-/** Which leaves play the front, the back and the page beneath; the left side of a spread is the right side mirrored. */
 function faces(from: SpreadView, to: SpreadView, dir: TurnDirection, mode: BookMode) {
   if (mode === 'single') {
     return dir === 'next'
@@ -61,7 +58,6 @@ function faces(from: SpreadView, to: SpreadView, dir: TurnDirection, mode: BookM
     : { front: from.left, back: to.right, under: to.left, mirrored: true, reverse: false };
 }
 
-/** The peel curl: opaque by construction (flat paper, no 3D). Pointer moves are applied by direct style writes in rAF. */
 export function TurnLayer({ from, to, dir, driver, mode, grab, drive, renderLeaf, onDone }: TurnLayerProps) {
   const { front, back, under, mirrored, reverse } = faces(from, to, dir, mode);
   const rootRef = useRef<HTMLDivElement>(null);

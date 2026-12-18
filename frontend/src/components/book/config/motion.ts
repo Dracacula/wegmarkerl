@@ -28,6 +28,11 @@ export const COVER_BOARD = {
   autoMs: 780,
   dragMsPerDeg: 3.2,
   minDragMs: 180,
+  shadeAlpha: 0.34,
+  castScale: 1.03,
+  castAlpha: 0.85,
+  castBlurPx: 9,
+  minGrabPx: 80,
 } as const;
 
 export const TURN_STYLE = {

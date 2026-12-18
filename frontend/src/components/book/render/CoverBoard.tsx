@@ -7,7 +7,6 @@ import type { BookMode } from '../domain/stageScale';
 import type { TurnDriver } from './TurnLayer';
 import type { TurnDrive } from './turnDrive';
 
-/** The closed book has only its linen board; the cover itself is drawn by its own task. */
 export function CoverBoard() {
   return (
     <div
@@ -30,9 +29,7 @@ interface CoverBoardTurnProps {
   mode: BookMode;
   driver: TurnDriver;
   drive: MutableRefObject<TurnDrive>;
-  /** The outside of the board: the cover. */
   front: ReactNode;
-  /** The inside of the board, seen once it has swung past the spine (a spread only). */
   back: ReactNode;
   onDone: (completed: boolean) => void;
 }
@@ -49,7 +46,6 @@ const FACE: CSSProperties = {
 const SHADE: CSSProperties = { position: 'absolute', inset: 0, borderRadius: 'inherit', background: '#000', opacity: 'var(--sh, 0)', pointerEvents: 'none' };
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
-/** The cover is a stiff board on a hinge: a `rotateY` about the spine with a thin edge face, so it reads as board and not as paper. */
 export function CoverBoardTurn({ dir, mode, driver, drive, front, back, onDone }: CoverBoardTurnProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const boardRef = useRef<HTMLDivElement>(null);
@@ -79,15 +75,15 @@ export function CoverBoardTurn({ dir, mode, driver, drive, front, back, onDone }
       const r = (deg * Math.PI) / 180;
       const s = Math.sin(-r);
       board.style.transform = `rotateY(${deg.toFixed(2)}deg)`;
-      board.style.setProperty('--sh', (0.34 * s).toFixed(3));
-      cast.style.transform = `scaleX(${(Math.cos(r) * 1.03).toFixed(4)})`;
-      cast.style.opacity = (0.85 * s).toFixed(3);
+      board.style.setProperty('--sh', (COVER_BOARD.shadeAlpha * s).toFixed(3));
+      cast.style.transform = `scaleX(${(Math.cos(r) * COVER_BOARD.castScale).toFixed(4)})`;
+      cast.style.opacity = (COVER_BOARD.castAlpha * s).toFixed(3);
     };
     const fromPointer = (clientX: number) => {
       const lx = sheetX(clientX);
       let c: number;
-      if (dir === 'open') c = lx >= 0 ? lx / Math.max(80, startX) : lx / PAGE_W;
-      else if (mode === 'spread') c = lx <= 0 ? -(lx / Math.min(-80, startX)) : lx / PAGE_W;
+      if (dir === 'open') c = lx >= 0 ? lx / Math.max(COVER_BOARD.minGrabPx, startX) : lx / PAGE_W;
+      else if (mode === 'spread') c = lx <= 0 ? -(lx / Math.min(-COVER_BOARD.minGrabPx, startX)) : lx / PAGE_W;
       else c = limit + ((clientX - (drive.current.origin?.x ?? clientX)) / scale / PAGE_W) * 1.25;
       set((-Math.acos(clamp(c, limit, 1)) * 180) / Math.PI);
     };
@@ -146,7 +142,7 @@ export function CoverBoardTurn({ dir, mode, driver, drive, front, back, onDone }
     >
       <div
         ref={castRef}
-        style={{ position: 'absolute', left: 0, top: -COVER_BOARD.overhangY / 2, width: BOARD_W, height: BOARD_H - COVER_BOARD.overhangY, ...origin, background: TURN_STYLE.boardShadow, filter: 'blur(9px)' }}
+        style={{ position: 'absolute', left: 0, top: -COVER_BOARD.overhangY / 2, width: BOARD_W, height: BOARD_H - COVER_BOARD.overhangY, ...origin, background: TURN_STYLE.boardShadow, filter: `blur(${COVER_BOARD.castBlurPx}px)` }}
       />
       <div ref={boardRef} style={{ position: 'absolute', left: 0, top: -COVER_BOARD.overhangY, width: BOARD_W, height: BOARD_H, ...origin, transformStyle: 'preserve-3d' }}>
         <div style={{ ...FACE, borderRadius: '0 9px 9px 0' }}>
