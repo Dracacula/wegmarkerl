@@ -50,7 +50,7 @@ function clamp(n: number, min: number, max: number): number {
 }
 
 /** The server rejects an element with less than MIN_VISIBLE_FRACTION of its size on the page; this is the nearest position it accepts. */
-function clampReachable(pos: number, size: number): number {
+export function clampReachable(pos: number, size: number): number {
   const required = Math.min(size, 100) * MIN_VISIBLE_FRACTION;
   return clamp(pos, required - size, 100 - required);
 }

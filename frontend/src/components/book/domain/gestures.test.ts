@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import { decide, keyAction, type Input } from './gestures';
+
+const input = (extra: Partial<Input>): Input => ({ pointer: 'mouse', target: 'item', dx: 0, dy: 0, pointers: 1, ...extra });
+
+describe('decide', () => {
+  it('mouse on item → drag once past 3 px, select below', () => {
+    expect(decide(input({ dx: 5 }))).toBe('drag');
+    expect(decide(input({ dx: 1, dy: 2 }))).toBe('select');
+  });
+  it('touch on unselected item → select', () => {
+    expect(decide(input({ pointer: 'touch', dx: 5 }))).toBe('select');
+    expect(decide(input({ pointer: 'touch' }))).toBe('select');
+  });
+  it('touch swipe on paper → turn; mostly vertical or short → none', () => {
+    expect(decide(input({ pointer: 'touch', target: 'paper', dx: 30, dy: 4 }))).toBe('turn');
+    expect(decide(input({ pointer: 'touch', target: 'paper', dx: 10, dy: 40 }))).toBe('none');
+    expect(decide(input({ pointer: 'touch', target: 'paper', dx: 6 }))).toBe('none');
+  });
+  it('touch swipe that starts on an unselected item turns', () => {
+    expect(decide(input({ pointer: 'touch', dx: 40, dy: 3 }))).toBe('turn');
+  });
+  it('touch on selected item → drag', () => {
+    expect(decide(input({ pointer: 'touch', target: 'selected-item', dx: 6 }))).toBe('drag');
+    expect(decide(input({ pointer: 'touch', target: 'selected-item' }))).toBe('select');
+  });
+  it('two pointers on selected → pinch, elsewhere none', () => {
+    expect(decide(input({ pointer: 'touch', target: 'selected-item', pointers: 2 }))).toBe('pinch');
+    expect(decide(input({ pointer: 'touch', target: 'paper', pointers: 2, dx: 40 }))).toBe('none');
+  });
+  it('handles resize by default and rotate when asked', () => {
+    expect(decide(input({ target: 'handle', dx: 6 }))).toBe('resize');
+    expect(decide(input({ target: 'handle', dx: 6, handle: 'rotate' }))).toBe('rotate');
+    expect(decide(input({ target: 'handle', dx: 1 }))).toBe('none');
+  });
+  it('mouse on paper turns past 8 px horizontal', () => {
+    expect(decide(input({ target: 'paper', dx: 9 }))).toBe('turn');
+    expect(decide(input({ target: 'paper', dx: 8 }))).toBe('none');
+  });
+});
+
+describe('keyAction', () => {
+  it('arrow keys nudge with selection, turn without', () => {
+    expect(keyAction('ArrowLeft', true)).toBe('nudge');
+    expect(keyAction('ArrowUp', true)).toBe('nudge');
+    expect(keyAction('ArrowRight', false)).toBe('turn');
+    expect(keyAction('PageDown', false)).toBe('turn');
+    expect(keyAction('ArrowUp', false)).toBe('none');
+    expect(keyAction('PageDown', true)).toBe('none');
+    expect(keyAction('a', false)).toBe('none');
+  });
+});
