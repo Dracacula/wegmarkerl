@@ -10,7 +10,9 @@ import {
 } from '../domain/bookDocument';
 import { BOOK_SCOPE_ID } from '../domain/bookScope';
 import { buildBookSequence, type BookLeaf } from '../domain/bookSequence';
+import { clearHeaderBands } from '../domain/headerBand';
 import {
+  isUpcoming,
   parseChapterDocument,
   serializeChapterDocument,
   type JournalDocumentV2,
@@ -176,6 +178,12 @@ export function useBook(): UseBookResult {
     [queryClient]
   );
 
+  /** The header band rule with each day page's current upcoming state (a day without a date or unknown is upcoming, as in the sequence). */
+  const normalizeBands = (tripId: string, doc: JournalDocumentV2): JournalDocumentV2 => {
+    const dates = new Map(tripsRef.current.find((t) => t.tripId === tripId)?.days?.map((d) => [d.dayId, d.date] as const));
+    return clearHeaderBands(doc, (page) => isUpcoming(dates.get(page.dayId ?? '') ?? null, todayRef.current));
+  };
+
   // The registry is an idempotent cache keyed by trip: creating an entry during render has no side effects beyond it.
   const ensureChapter = (trip: JournalTripDto): RevisionedDocumentController<JournalDocumentV2> | undefined => {
     const chapter = trip.activeChapter;
@@ -187,7 +195,8 @@ export function useBook(): UseBookResult {
         revision: chapter.revision,
         json: chapter.documentJson,
         readOnly: !chapter.canEdit,
-        parse: parseChapterDocument,
+        parse: (json) => normalizeBands(trip.tripId, parseChapterDocument(json)),
+        normalize: (doc) => normalizeBands(trip.tripId, doc),
         serialize: serializeChapterDocument,
         save: (json, expectedRevision) => saveChapter(trip.tripId, json, expectedRevision),
         onReplaced: (doc) => history.rebase(trip.tripId, doc, true),

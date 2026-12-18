@@ -81,7 +81,7 @@ function DayHeader({
         height: PAGE_CHROME.headerH,
       }}
     >
-      <div className="min-w-0 flex-1">
+      <div data-testid="book-page-title-column" className="min-w-0 flex-1">
         {number !== null && number > 0 && (
           <span className="block font-numeric font-semibold text-[var(--book-green-ink)]" style={{ fontSize: 13, lineHeight: '14px', letterSpacing: '0.06em' }}>
             {t('book.page.day', { number })}

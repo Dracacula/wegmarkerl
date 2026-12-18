@@ -321,8 +321,9 @@ describe('PageStage', () => {
     const header = upcomingDay.getByTestId('book-page-header');
     const mark = upcomingDay.getByTestId('book-upcoming-mark');
     expect(header).toContainElement(mark);
-    expect(header.querySelector('.min-w-0')).toContainElement(upcomingDay.getByTestId('book-page-title'));
-    expect(header.querySelector('.min-w-0')).not.toContainElement(mark);
+    const column = upcomingDay.getByTestId('book-page-title-column');
+    expect(column).toContainElement(upcomingDay.getByTestId('book-page-title'));
+    expect(column).not.toContainElement(mark);
     upcomingDay.unmount();
 
     const custom = render(

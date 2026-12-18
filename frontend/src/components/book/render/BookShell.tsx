@@ -166,7 +166,7 @@ export function BookShell(props: BookShellProps) {
       lang={i18n.language}
       data-book-mode={mode}
       data-turning={turning ? 'true' : undefined}
-      className="relative flex min-h-0 flex-1 flex-col overflow-clip hyphens-auto text-[var(--book-desk-ink)] data-[turning=true]:select-none data-[carrying=true]:select-none"
+      className="relative flex min-h-0 flex-1 flex-col overflow-clip hyphens-auto [&_input]:hyphens-manual [&_textarea]:hyphens-manual [&_[contenteditable]]:hyphens-manual text-[var(--book-desk-ink)] data-[turning=true]:select-none data-[carrying=true]:select-none"
       style={{ background: 'var(--book-weave), var(--book-desk)', touchAction: 'pan-y' }}
       {...gesture}
     >

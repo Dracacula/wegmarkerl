@@ -7,6 +7,9 @@ import type { JournalBookDto, JournalChapterDto, JournalResponseDto, JournalTrip
 import { defaultBookDocument } from '../domain/bookDocument';
 import type { JournalElement, JournalPageDocV2 } from '../domain/chapterDocument';
 import { SYNC_CONFIG } from '../config/sync';
+import { PAGE_CHROME } from '../config/pageChrome';
+import { PAGE_H } from '../config/stage';
+import { commitElement } from '../domain/reparent';
 import { JOURNAL_QUERY_KEY, useBook } from './useBook';
 
 const mocks = vi.hoisted(() => ({
@@ -337,5 +340,38 @@ describe('useBook uploadPhoto', () => {
       await expect(result.current.uploadPhoto(TRIP, new File(['x'], 'a.txt', { type: 'text/plain' }))).rejects.toThrow();
     });
     expect(mocks.upload).not.toHaveBeenCalled();
+  });
+});
+
+describe('useBook header band', () => {
+  const BAND_BOTTOM = ((PAGE_CHROME.headerY + PAGE_CHROME.headerH) / PAGE_H) * 100;
+  const besideTitle = (id: string) =>
+    ({ id, type: 'note', text: 'n', fontScale: 1, x: 72, y: 8, w: 20, h: 30, rotation: 0, zIndex: 1 }) as JournalElement;
+  const pages = (): JournalPageDocV2[] => [
+    { id: 'd0', kind: 'day', dayId: DAY0, dayNumber: 1, arrangedBy: 'user', elements: [besideTitle('a')] },
+    { id: 'd1', kind: 'day', dayId: DAY1, dayNumber: 2, arrangedBy: 'user', elements: [besideTitle('b')] },
+  ];
+  const withUpcomingSecondDay = () => {
+    const response = journalResponse(chapterJson(pages()));
+    response.trips[0].days![1] = { ...response.trips[0].days![1], date: '2026-06-20' };
+    mocks.journal.mockResolvedValue(response);
+  };
+  const first = (result: { current: ReturnType<typeof useBook> }, pageId: string) =>
+    result.current.chapter(TRIP)!.doc.pages.find((p) => p.id === pageId)!.elements[0];
+
+  it('uses the wide header of an upcoming day and the narrow one of an arrived day, when the chapter loads', async () => {
+    withUpcomingSecondDay();
+    const { result } = await mount();
+    expect(first(result, 'd0').y).toBe(8);
+    expect(first(result, 'd1').y).toBeCloseTo(BAND_BOTTOM, 2);
+  });
+
+  it('keeps an edit that lands beside the title of an upcoming day out of its band', async () => {
+    withUpcomingSecondDay();
+    const { result } = await mount();
+    act(() => result.current.chapter(TRIP)!.update((doc) => commitElement(doc, 'd1', { ...first(result, 'd1'), y: 5 })));
+    expect(first(result, 'd1').y).toBeCloseTo(BAND_BOTTOM, 2);
+    act(() => result.current.chapter(TRIP)!.update((doc) => commitElement(doc, 'd0', { ...first(result, 'd0'), y: 5 })));
+    expect(first(result, 'd0').y).toBe(5);
   });
 });

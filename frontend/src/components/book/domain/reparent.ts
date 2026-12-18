@@ -3,6 +3,7 @@ import { markUserArranged } from './chapterDocument';
 import type { JournalDocumentV2, JournalElement, JournalPageDocV2 } from './chapterTypes';
 import { findLayout } from './catalog';
 import { clampMove, type ElementRect, type Point2D } from './geometry';
+import { clearHeaderBand } from './headerBand';
 
 export type Side = 'left' | 'right';
 export interface DropTarget {
@@ -62,19 +63,21 @@ function mapPage(
   return { ...doc, pages: doc.pages.map((p) => (p.id === pageId ? edit(p) : p)) };
 }
 
-/** Every user edit (geometry, z-order, text) lands here so the page leaves auto-arrangement. */
+/** Every user edit (geometry, z-order, text) lands here so the page leaves auto-arrangement and, on a page without a layout, content stays out of the header band. */
 export function commitPageElements(
   doc: JournalDocumentV2,
   pageId: string,
   elements: readonly JournalElement[],
 ): JournalDocumentV2 {
   return mapPage(doc, pageId, (page) =>
-    markUserArranged({
-      ...page,
-      elements: elements.map((el) =>
-        releaseSlotIfMoved(page, el, page.elements.find((b) => b.id === el.id)),
-      ),
-    }),
+    clearHeaderBand(
+      markUserArranged({
+        ...page,
+        elements: elements.map((el) =>
+          releaseSlotIfMoved(page, el, page.elements.find((b) => b.id === el.id)),
+        ),
+      }),
+    ),
   );
 }
 
@@ -122,7 +125,7 @@ export function reparent(
       if (p.id === fromPageId) {
         return markUserArranged({ ...p, elements: p.elements.filter((e) => e.id !== elementId) });
       }
-      if (p.id === toPageId) return markUserArranged({ ...p, elements: [...p.elements, moved] });
+      if (p.id === toPageId) return clearHeaderBand(markUserArranged({ ...p, elements: [...p.elements, moved] }));
       return p;
     }),
   };

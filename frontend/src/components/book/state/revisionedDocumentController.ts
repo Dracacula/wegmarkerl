@@ -21,6 +21,8 @@ export interface RevisionedDocumentOptions<T> {
   readOnly?: boolean;
   parse(json: string): T;
   serialize(doc: T): string;
+  /** Applied to the result of every local update, so an invariant holds for every edit path. Must return the same object when nothing changes. */
+  normalize?(doc: T): T;
   save(json: string, expectedRevision: number): Promise<RevisionedSaveResult>;
   debounceMs?: number;
   /** Called when the doc is replaced from outside the local edits (server adoption or loadLatest). */
@@ -94,7 +96,8 @@ export class RevisionedDocumentController<T> {
 
   update = (fn: (d: T) => T, o: { immediate?: boolean } = {}): void => {
     if (this.opts.readOnly) return;
-    const next = fn(this.doc);
+    const edited = fn(this.doc);
+    const next = edited === this.doc ? edited : (this.opts.normalize?.(edited) ?? edited);
     if (next === this.doc) return;
     this.doc = next;
     this.version++;

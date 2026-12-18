@@ -231,6 +231,9 @@ describe('JournalBook', () => {
     await mounted(TRIP_A);
     expect(screen.getByTestId('book')).toHaveAttribute('lang', 'en');
     expect(screen.getByTestId('book').className).toContain('hyphens-auto');
+    for (const field of ['input', 'textarea', '[contenteditable]']) {
+      expect(screen.getByTestId('book').className).toContain(`[&_${field}]:hyphens-manual`);
+    }
     setAppLocale('de');
     try {
       await waitFor(() => expect(screen.getByTestId('book')).toHaveAttribute('lang', 'de'));
