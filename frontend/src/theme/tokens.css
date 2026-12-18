@@ -138,6 +138,7 @@
   --book-green-ink:#174F40;
   --book-green-soft:rgb(27 94 75/.10);
   --book-on-green:#FFFFFF;
+  --book-on-brass:#35260A;
   --book-stamp:#A8402B;
   --book-danger:#B83B2E;
   --book-danger-ink:#9E2A1E;
@@ -354,6 +355,7 @@
   --book-green-ink:#7FCBB0;
   --book-green-soft:rgb(95 180 150/.14);
   --book-on-green:#06201A;
+  --book-on-brass:#35260A;
   --book-stamp:#E27F66;
   --book-danger:#E0705F;
   --book-danger-ink:#F0998B;

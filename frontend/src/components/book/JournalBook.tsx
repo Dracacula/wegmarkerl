@@ -23,7 +23,7 @@ import {
 } from './domain/bookNavigation';
 import { contentsRows, spreadAt, type BookLeaf } from './domain/bookSequence';
 import { patchPageElement } from './domain/patchElement';
-import { DesignControls } from './edit/DesignControls';
+import { DesignBarEnd, ModeSwitch } from './edit/DesignControls';
 import { useDesignSession } from './edit/useDesignSession';
 import type { BookMode } from './domain/stageScale';
 import { useBook } from './state/useBook';
@@ -137,11 +137,14 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
     onTurn: adopt,
   });
 
+  const handleDesignKey = useRef(design.handleKey);
+  handleDesignKey.current = design.handleKey;
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (lightboxOpen || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
       if (event.target instanceof Element && event.target.closest(EDITABLE_TARGET)) return;
-      if (design.handleKey(event)) {
+      if (handleDesignKey.current(event)) {
         event.preventDefault();
         return;
       }
@@ -152,7 +155,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [lightboxOpen, step, design]);
+  }, [lightboxOpen, step]);
 
   const actions = useMemo<BookActions>(
     () => ({
@@ -195,6 +198,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
         trip={trip}
         today={today}
         mode={design.design && canEdit ? 'design' : 'read'}
+        selectedId={design.selectedId}
         overlay={design.design && canEdit ? design.overlayFor(doc?.doc.pages[pageIndex] ?? null, trip.tripId) : undefined}
         onPatchElement={
           canEdit && doc
@@ -305,7 +309,8 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
           closed={view.right?.kind === 'cover'}
           links={links}
           gesture={design.pointerHandlers(turnHandlers)}
-          controls={<DesignControls design={design.design} onToggle={design.toggle} history={history} />}
+          barCenter={<ModeSwitch design={design.design} onChange={design.setMode} />}
+          barEnd={<DesignBarEnd design={design.design} onDone={() => design.setMode(false)} history={history} />}
           turning={turning !== null}
           leftOverlay={turnSide === 'left' ? turnNode : fadeNode(fadeFrom?.left)}
           rightOverlay={turnSide === 'right' ? turnNode : fadeNode(fadeFrom?.right)}

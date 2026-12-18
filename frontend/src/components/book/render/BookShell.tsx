@@ -48,8 +48,10 @@ interface BookShellProps {
   gesture?: HTMLAttributes<HTMLElement>;
   /** A drag is turning the page: it must not select text. */
   turning?: boolean;
-  /** Right end of the desk bar: the design switch and its undo and redo. */
-  controls?: ReactNode;
+  /** Centre of the desk bar: the read and design switch. */
+  barCenter?: ReactNode;
+  /** Right end of the desk bar: undo, redo and done while designing. */
+  barEnd?: ReactNode;
 }
 
 const FOCUS = 'outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--book-focus)]';
@@ -104,7 +106,7 @@ function RoundButton({ label, disabled, onClick, children }: { label: string; di
 }
 
 export function BookShell(props: BookShellProps) {
-  const { mode, left, right, stack, title, subtitle, pageLabel, canPrev, canNext, onPrev, onNext, closed, links, fixtures, leftOverlay, rightOverlay, gesture, turning, leftVoid, controls } = props;
+  const { mode, left, right, stack, title, subtitle, pageLabel, canPrev, canNext, onPrev, onNext, closed, links, fixtures, leftOverlay, rightOverlay, gesture, turning, leftVoid, barCenter, barEnd } = props;
   const { t } = useTranslation();
   const { ref, viewport } = useDeskViewport();
   const scale = computeBookScale(viewport, mode, BOOK_CHROME[mode]);
@@ -126,12 +128,15 @@ export function BookShell(props: BookShellProps) {
       style={{ background: 'var(--book-weave), var(--book-desk)', touchAction: 'pan-y' }}
       {...gesture}
     >
-      <div className="flex shrink-0 items-center gap-2 px-6 text-[var(--book-desk-muted)]" style={{ height: DESK_BAR_H }}>
-        <b className="min-w-0 truncate text-lg font-semibold text-[var(--book-desk-ink)]" style={{ fontFamily: 'var(--font-serif)' }}>
-          {title}
-        </b>
-        {subtitle && <span className="shrink-0 text-sm">{subtitle}</span>}
-        {controls}
+      <div className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 px-6 text-[var(--book-desk-muted)] sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]" style={{ height: DESK_BAR_H }}>
+        <div className="flex min-w-0 items-baseline gap-2">
+          <b className="min-w-0 truncate text-lg font-semibold text-[var(--book-desk-ink)]" style={{ fontFamily: 'var(--font-serif)' }}>
+            {title}
+          </b>
+          {subtitle && <span className="min-w-0 truncate text-sm">{subtitle}</span>}
+        </div>
+        <div className="flex justify-center">{barCenter}</div>
+        <div className="flex min-w-0 items-center justify-end gap-1">{barEnd}</div>
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center" style={{ paddingBottom: PAGER_GAP }}>

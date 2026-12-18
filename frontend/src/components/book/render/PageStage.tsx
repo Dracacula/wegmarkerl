@@ -18,12 +18,14 @@ export interface PageStageProps {
   mode: StageMode;
   shareToken?: string;
   overlay?: ReactNode;
+  /** Design mode: only the selected item stops touch panning, and not while its text has focus. */
+  selectedId?: string;
   /** Design mode only: the element's own edits (text typed on it, a ticked checklist item). */
   onPatchElement?: (elementId: string, fn: (cur: JournalElement) => JournalElement) => void;
 }
 
 /** One renderer for read, design and share: mode toggles interactivity and placeholders, never geometry. */
-export function PageStage({ page, leaf, trip, today, mode, shareToken, overlay, onPatchElement }: PageStageProps) {
+export function PageStage({ page, leaf, trip, today, mode, shareToken, overlay, selectedId, onPatchElement }: PageStageProps) {
   const { i18n } = useTranslation();
   const layout = findLayout(page?.layoutId);
   const elements = useMemo(
@@ -74,7 +76,7 @@ export function PageStage({ page, leaf, trip, today, mode, shareToken, overlay, 
                 data-element-type={element.type}
                 data-slot-id={slotKnown ? element.slotId : undefined}
                 data-locked={element.locked ? 'true' : undefined}
-                className="absolute"
+                className="absolute focus-within:touch-auto"
                 style={{
                   left: `${element.x}%`,
                   top: `${element.y}%`,
@@ -82,7 +84,7 @@ export function PageStage({ page, leaf, trip, today, mode, shareToken, overlay, 
                   height: `${element.h}%`,
                   zIndex: element.zIndex,
                   transform: element.rotation ? `rotate(${element.rotation}deg)` : undefined,
-                  touchAction: mode === 'design' ? 'none' : undefined,
+                  touchAction: mode === 'design' && element.id === selectedId ? 'none' : undefined,
                 }}
               >
                 <View

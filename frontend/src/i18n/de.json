@@ -1493,7 +1493,22 @@
         "location-pin": "Ortsmarke",
         "divider": "Trenner",
         "photo-strip": "Fotostreifen"
-      }
+      },
+      "group": {
+        "style": "Stil",
+        "frame": "Rahmen",
+        "layout": "Layout",
+        "design": "Gestaltung",
+        "paper": "Papier",
+        "font": "Schrift",
+        "ink": "Tinte",
+        "mode": "Art"
+      },
+      "styleButton": "Stil",
+      "done": "Fertig",
+      "read": "Lesen",
+      "modeLabel": "Modus",
+      "styleTitle": "Stiloptionen"
     }
   }
 }

@@ -81,14 +81,14 @@ export function SelectionThread({ element }: { element: JournalElement }) {
       <span
         {...handle('rotate')}
         aria-label={t('book.design.handle.rotate')}
-        className="grid place-items-center rounded-full text-[#35260A]"
+        className="grid place-items-center rounded-full text-[var(--book-on-brass)]"
         style={{
           position: 'absolute',
           left: '50%',
-          top: '100%',
+          top: 0,
           width: DESIGN.knob.sizePx,
           height: DESIGN.knob.sizePx,
-          margin: `${DESIGN.knob.gapPx}px 0 0 ${-DESIGN.knob.sizePx / 2}px`,
+          margin: `${-(DESIGN.knob.gapPx + DESIGN.knob.sizePx)}px 0 0 ${-DESIGN.knob.sizePx / 2}px`,
           background: 'var(--book-pin)',
           boxShadow: 'inset 0 1px 0 rgb(255 255 255/.45), 0 0 0 1px var(--book-brass-ink), 1px 3px 3px rgb(30 20 0/.4)',
           pointerEvents: 'auto',
@@ -96,7 +96,7 @@ export function SelectionThread({ element }: { element: JournalElement }) {
           cursor: 'grab',
         }}
       >
-        <span aria-hidden="true" className="absolute" style={{ left: '50%', bottom: '100%', width: strokePx, height: DESIGN.knob.stemPx, marginLeft: -strokePx / 2, background: 'var(--book-thread)' }} />
+        <span aria-hidden="true" className="absolute" style={{ left: '50%', top: '100%', width: strokePx, height: DESIGN.knob.stemPx, marginLeft: -strokePx / 2, background: 'var(--book-thread)' }} />
         <RotateCw aria-hidden="true" width={13} height={13} />
       </span>
     </div>

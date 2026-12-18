@@ -9,6 +9,8 @@ const SETTLE_MS = 250;
 const SWIPE_STEPS = 12;
 const SWIPE_PX = 140;
 const SWIPE_GRID = 14;
+const SAVE_DEBOUNCE_MS = 1200;
+const SAVE_WAIT_MS = 15000;
 
 const pageNodes = (page) =>
   page.locator('[data-testid="book-page"]').evaluateAll((nodes, layers) =>
@@ -68,7 +70,8 @@ async function desktop(page, shot) {
   const id = spread[0].ids[0];
 
   await page.getByTestId('design-toggle').click();
-  assert.equal(await page.getByTestId('design-toggle').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.getByTestId('design-toggle').getAttribute('aria-checked'), 'true');
+  assert.equal(await page.getByTestId('read-toggle').getAttribute('aria-checked'), 'false');
   await shot('design-idle');
 
   const start = await centreOf(page, id);
@@ -76,6 +79,13 @@ async function desktop(page, shot) {
   await page.getByTestId('selection-thread').waitFor({ timeout: LIMITS.waitMs });
   await page.getByTestId('item-tag').waitFor({ timeout: LIMITS.waitMs });
   await shot('design-selected');
+  const style = page.getByTestId('item-style');
+  if (await style.count()) {
+    await style.click();
+    await page.getByTestId('item-style-popover').waitFor({ timeout: LIMITS.waitMs });
+    await shot('design-style-popover');
+    await style.click();
+  }
   await setTheme(page, true);
   await shot('design-selected-dark');
   await setTheme(page, false);
@@ -114,10 +124,41 @@ async function desktop(page, shot) {
 
 }
 
-/** Leaves the demo book as it was found: every move this flow made is undone. */
+const bookState = (page) =>
+  page.evaluate(async () => {
+    const res = await fetch('/api/atlas/journal', { credentials: 'include' });
+    const { trips } = await res.json();
+    return trips
+      .filter((trip) => trip.activeChapter)
+      .map((trip) => ({
+        tripId: trip.tripId,
+        pages: JSON.parse(trip.activeChapter.documentJson).pages.map((p) => ({
+          id: p.id,
+          arrangedBy: p.arrangedBy,
+          elements: p.elements.map((e) => [e.id, e.x, e.y, e.w, e.h, e.rotation, e.zIndex, e.slotId ?? null]),
+        })),
+      }));
+  });
+
+/** Counts autosave PUTs still in flight, so the flow can tell when the book has been written back. */
+function watchSaves(page) {
+  const state = { inFlight: 0 };
+  page.on('request', (r) => r.method() === 'PUT' && r.url().includes('/api/') && (state.inFlight += 1));
+  page.on('requestfinished', (r) => r.method() === 'PUT' && r.url().includes('/api/') && (state.inFlight -= 1));
+  page.on('requestfailed', (r) => r.method() === 'PUT' && r.url().includes('/api/') && (state.inFlight -= 1));
+  return state;
+}
+
 async function undoAll(page) {
   const undo = page.getByTestId('design-undo');
-  for (let i = 0; i < 6 && (await undo.count()) > 0 && !(await undo.isDisabled()); i += 1) await undo.click();
+  for (let i = 0; i < 12 && (await undo.count()) > 0 && !(await undo.isDisabled()); i += 1) await undo.click();
+}
+
+async function settled(page, saves) {
+  await page.waitForTimeout(SAVE_DEBOUNCE_MS);
+  const deadline = Date.now() + SAVE_WAIT_MS;
+  while (saves.inFlight > 0 && Date.now() < deadline) await page.waitForTimeout(100);
+  assert.equal(saves.inFlight, 0, 'autosave did not finish');
 }
 
 async function swipeLeft(page, shot) {
@@ -171,10 +212,21 @@ async function phone(page, shot) {
 export default async function ({ page, baseUrl, viewport, shot }) {
   await openBook(page, baseUrl);
   await pageBoxes(page);
+  const saves = watchSaves(page);
+  const before = await bookState(page);
+  let failure = null;
   try {
     if (viewport.width >= DESKTOP_MIN_WIDTH) await desktop(page, shot);
     else await phone(page, shot);
+  } catch (error) {
+    failure = error;
   } finally {
+    // The demo book must end exactly as it was found, also after a failure.
+    await page.mouse.up().catch(() => {});
+    await page.keyboard.press('Escape').catch(() => {});
     await undoAll(page);
+    await settled(page, saves);
   }
+  assert.deepEqual(await bookState(page), before, 'the flow did not leave the demo book as it found it');
+  if (failure) throw failure;
 }

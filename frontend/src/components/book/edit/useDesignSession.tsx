@@ -10,8 +10,9 @@ import {
   type JournalPageDocV2,
 } from '../domain/chapterDocument';
 import { applyDrag, bringForward, clampMove, sendBackward } from '../domain/geometry';
+import { withChoice } from '../config/itemOptions';
 import { keyAction } from '../domain/gestures';
-import { commitPageElements, reparent, resolveDrop } from '../domain/reparent';
+import { commitElement, commitPageElements, reparent, resolveDrop } from '../domain/reparent';
 import type { TurnPress } from '../render/useTurnGesture';
 import type { UseBookResult } from '../state/useBook';
 import { DesignLayer } from './DesignLayer';
@@ -84,6 +85,11 @@ export function useDesignSession({ book, onHoldEdge, onTurn }: Options) {
       setSelected({ ...selected, elementId: copy.id });
     },
     moveToPage: () => setMoveOpen(true),
+    setOption: (field, id) =>
+      edit('style', (doc, ref) => {
+        const current = pageOf(doc, ref)?.elements.find((e) => e.id === ref.elementId);
+        return current ? commitElement(doc, ref.pageId, withChoice(current, field, id)) : doc;
+      }),
     remove: () => {
       if (!selected) return;
       edit('delete', (doc, ref) => commitPageElements(doc, ref.pageId, (pageOf(doc, ref)?.elements ?? []).filter((e) => e.id !== ref.elementId)));
@@ -124,8 +130,9 @@ export function useDesignSession({ book, onHoldEdge, onTurn }: Options) {
     guides,
   });
 
-  const toggle = () => {
-    setDesign((on) => !on);
+  const setMode = (on: boolean) => {
+    drag.cancel();
+    setDesign(on);
     setSelected(null);
     setMoveOpen(false);
   };
@@ -139,7 +146,9 @@ export function useDesignSession({ book, onHoldEdge, onTurn }: Options) {
 
   /** Returns true when the key was used for design work, so the book does not turn the page on it. */
   const handleKey = (event: KeyboardEvent): boolean => {
-    if (!design || !selected) return false;
+    if (!design) return false;
+    if (event.key === 'Escape' && drag.cancel()) return true;
+    if (!selected) return false;
     if (event.key === 'Escape') {
       setSelected(null);
       return true;
@@ -220,5 +229,5 @@ export function useDesignSession({ book, onHoldEdge, onTurn }: Options) {
     },
   });
 
-  return { design, toggle, element, handleKey, overlayFor, moveDialog, pointerHandlers };
+  return { design, setMode, selectedId: selected?.elementId, element, handleKey, overlayFor, moveDialog, pointerHandlers };
 }

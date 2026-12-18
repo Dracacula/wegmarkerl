@@ -1493,7 +1493,22 @@
         "location-pin": "Location",
         "divider": "Divider",
         "photo-strip": "Photo strip"
-      }
+      },
+      "group": {
+        "style": "Style",
+        "frame": "Frame",
+        "layout": "Layout",
+        "design": "Design",
+        "paper": "Paper",
+        "font": "Font",
+        "ink": "Ink",
+        "mode": "Type"
+      },
+      "styleButton": "Style",
+      "done": "Done",
+      "read": "Read",
+      "modeLabel": "Mode",
+      "styleTitle": "Style options"
     }
   }
 }
