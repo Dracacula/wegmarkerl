@@ -299,4 +299,19 @@ describe('PageStage', () => {
       (w1.x / 100) * PAGE_W
     );
   });
+  it('sets the opener title in its box down to the map slot, also for a migrated opener without a layout', () => {
+    const slots = findLayout('opener.v1')!.slots;
+    const title = slots.find((s) => s.id === 'title')!;
+    const slot = { ...title, h: slots.find((s) => s.id === 'map')!.y - title.y };
+    const opener = { id: 'o', kind: 'opener', arrangedBy: 'user', elements: [] } as JournalPageDocV2;
+    const { getByTestId } = render(
+      <PageStage page={opener} leaf={{ ...leaf(false), kind: 'opener' }} trip={trip} today={TODAY} mode="read" />
+    );
+    expect(getByTestId('book-page-header').style).toMatchObject({
+      left: `${slot.x}%`,
+      top: `${slot.y}%`,
+      width: `${slot.w}%`,
+      height: `${slot.h}%`,
+    });
+  });
 });

@@ -1,6 +1,5 @@
 import catalogJson from '@shared/journal/catalog.json';
-import type { JournalElement, JournalPageDocV2 } from './chapterDocument';
-import { markUserArranged } from './chapterDocument';
+import { markUserArranged, type JournalElement, type JournalPageDocV2 } from './chapterTypes';
 
 export interface LayoutSlot {
   id: string;
@@ -46,8 +45,21 @@ export const COVER_OPTIONS: CoverOptions = catalog.cover;
 
 const LAYOUT_BY_ID = new Map(LAYOUTS.map((layout) => [layout.id, layout]));
 
+const OPENER_LAYOUT_ID = 'opener.v1';
+const OPENER_TITLE_SLOT = 'title';
+
 export function findLayout(id: string | null | undefined): JournalLayout | undefined {
   return id ? LAYOUT_BY_ID.get(id) : undefined;
+}
+
+/** The opener's title box: the title slot, run down to the slot beneath it so a two-line title keeps its dates and countries. Every opener uses it, also a migrated one without a layoutId. */
+export function openerHeaderBox(): Pick<LayoutSlot, 'x' | 'y' | 'w' | 'h'> {
+  const slots = findLayout(OPENER_LAYOUT_ID)?.slots ?? [];
+  const title = slots.find((s) => s.id === OPENER_TITLE_SLOT);
+  if (!title) throw new Error('The layout catalog has no opener title slot');
+  const beneath = slots.filter((s) => s.y > title.y && s.x < title.x + title.w && s.x + s.w > title.x).map((s) => s.y);
+  const bottom = beneath.length > 0 ? Math.min(...beneath) : title.y + title.h;
+  return { x: title.x, y: title.y, w: title.w, h: bottom - title.y };
 }
 
 /** First slot of the page's layout that accepts `kind` and that no element holds via `slotId`. */

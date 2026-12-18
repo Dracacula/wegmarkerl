@@ -12,6 +12,7 @@ import {
 } from './chapterTypes';
 import { createClientId } from './elementDefaults';
 import { normalizeElement, type SeenElements } from './elementSanitize';
+import { clearHeaderBand } from './headerBand';
 
 export * from './chapterTypes';
 export { createClientId, createDefaultElement, findOpenSlotOnPage, getMaxZIndex, STICKER_DEFAULT_ASPECTS, STICKER_DEFAULT_COLORS } from './elementDefaults';
@@ -34,10 +35,6 @@ export function createEmptyChapterDocument(): JournalDocumentV2 {
 /** Same rule as the server: a day without a resolved date is upcoming. `today` is always the server's date. */
 export function isUpcoming(dayDate: string | null, today: string): boolean {
   return dayDate === null || dayDate > today;
-}
-
-export function markUserArranged(page: JournalPageDocV2): JournalPageDocV2 {
-  return page.arrangedBy === 'user' ? page : { ...page, arrangedBy: 'user' };
 }
 
 function sanitizeKeys(raw: unknown, max: number): string[] {
@@ -132,7 +129,7 @@ export function parseChapterDocument(json: string | null | undefined): JournalDo
         }
       }
 
-      pages.push({
+      pages.push(clearHeaderBand({
         id: pageId,
         kind,
         ...(dayId !== null ? { dayId } : {}),
@@ -141,7 +138,7 @@ export function parseChapterDocument(json: string | null | undefined): JournalDo
         arrangedBy,
         ...(pObj.manuallyPositioned === true ? { manuallyPositioned: true } : {}),
         elements,
-      });
+      }));
     }
   }
 

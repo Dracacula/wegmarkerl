@@ -2,14 +2,13 @@ import { useTranslation } from 'react-i18next';
 import { Clock } from 'lucide-react';
 import { formatVisitDateRange, getCountryName } from '@/components/atlas/atlasMath';
 import type { JournalTripDto } from '@/lib/types';
-import { PAGE_CHROME } from '../config/pageChrome';
+import { OPENER_TITLE, PAGE_CHROME } from '../config/pageChrome';
 import { PAGE_HEADER_W, PAGE_W } from '../config/stage';
-import { findLayout } from '../domain/catalog';
+import { openerHeaderBox } from '../domain/catalog';
 import type { JournalPageDocV2 } from '../domain/chapterDocument';
 import { findDay } from '../domain/dayScope';
 import { formatPageDate, LONG_DAY_FORMAT } from './pageDates';
 
-const OPENER_TITLE_SLOT = 'title';
 const ELLIPSIS = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } as const;
 
 export function Folio({ number }: { number: number }) {
@@ -101,8 +100,8 @@ function DayHeader({
   );
 }
 
-function OpenerHeader({ page, trip, locale }: { page: JournalPageDocV2; trip: JournalTripDto; locale: string }) {
-  const slot = findLayout(page.layoutId)?.slots.find((s) => s.id === OPENER_TITLE_SLOT);
+function OpenerHeader({ trip, locale }: { trip: JournalTripDto; locale: string }) {
+  const slot = openerHeaderBox();
   const dates = formatVisitDateRange(trip.startDate, trip.endDate, locale);
   const countries = trip.countries
     .map((c) => getCountryName(c.code, locale))
@@ -113,22 +112,32 @@ function OpenerHeader({ page, trip, locale }: { page: JournalPageDocV2; trip: Jo
     <div
       data-testid="book-page-header"
       className="absolute overflow-hidden"
-      style={
-        slot
-          ? { left: `${slot.x}%`, top: `${slot.y}%`, width: `${slot.w}%`, height: `${slot.h}%` }
-          : { left: PAGE_CHROME.headerX, top: PAGE_CHROME.headerY, width: PAGE_HEADER_W.upcoming, height: PAGE_CHROME.headerH }
-      }
+      style={{ left: `${slot.x}%`, top: `${slot.y}%`, width: `${slot.w}%`, height: `${slot.h}%` }}
     >
-      <h2 className="line-clamp-2 font-medium" style={{ fontSize: 46, lineHeight: 1, letterSpacing: '-0.025em' }}>
+      <h2
+        data-testid="book-opener-title"
+        className="overflow-hidden font-medium [overflow-wrap:anywhere]"
+        style={{
+          fontSize: OPENER_TITLE.size,
+          lineHeight: 1,
+          letterSpacing: '-0.025em',
+          display: '-webkit-box',
+          WebkitBoxOrient: 'vertical',
+          WebkitLineClamp: OPENER_TITLE.lines,
+        }}
+      >
         {trip.title}
       </h2>
       {dates && (
-        <span className="mt-3 block font-numeric font-medium text-[var(--book-ink-2)]" style={{ fontSize: 14, letterSpacing: '0.04em' }}>
+        <span
+          className="block font-numeric font-medium text-[var(--book-ink-2)]"
+          style={{ marginTop: OPENER_TITLE.datesGap, fontSize: OPENER_TITLE.datesSize, lineHeight: `${OPENER_TITLE.datesLine}px`, letterSpacing: '0.04em' }}
+        >
           {dates}
         </span>
       )}
       {countries && (
-        <span className="block truncate italic text-[var(--book-ink-3)]" style={{ fontSize: 15 }}>
+        <span className="block truncate italic text-[var(--book-ink-3)]" style={{ fontSize: OPENER_TITLE.countriesSize, lineHeight: `${OPENER_TITLE.countriesLine}px` }}>
           {countries}
         </span>
       )}
@@ -148,6 +157,6 @@ export function PageHeader({
   upcoming: boolean;
 }) {
   if (page?.kind === 'day') return <DayHeader page={page} trip={trip} locale={locale} upcoming={upcoming} />;
-  if (page?.kind === 'opener') return <OpenerHeader page={page} trip={trip} locale={locale} />;
+  if (page?.kind === 'opener') return <OpenerHeader trip={trip} locale={locale} />;
   return null;
 }

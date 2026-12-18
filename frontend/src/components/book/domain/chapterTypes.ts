@@ -265,3 +265,6 @@ export interface JournalDocumentV2 {
   pages: JournalPageDocV2[];
 }
 
+export function markUserArranged(page: JournalPageDocV2): JournalPageDocV2 {
+  return page.arrangedBy === 'user' ? page : { ...page, arrangedBy: 'user' };
+}
