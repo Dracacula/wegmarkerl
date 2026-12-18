@@ -7,6 +7,8 @@ export interface BookChrome {
   bottom: number;
   /** Space reserved on each of the left and right sides. */
   side: number;
+  /** Height the case adds above and below the pages; it scales with them. */
+  frameH?: number;
 }
 
 export function bookWidth(mode: BookMode): number {
@@ -21,6 +23,6 @@ export function computeBookScale(
 ): number {
   const availW = viewport.w - 2 * chrome.side;
   const availH = viewport.h - chrome.top - chrome.bottom;
-  const fit = Math.min(availW / bookWidth(mode), availH / PAGE_H);
+  const fit = Math.min(availW / bookWidth(mode), availH / (PAGE_H + (chrome.frameH ?? 0)));
   return Math.min(BOOK_SCALE_MAX, Math.max(BOOK_SCALE_MIN, fit));
 }

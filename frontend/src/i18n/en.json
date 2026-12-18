@@ -1089,7 +1089,7 @@
     "upcoming": {
       "starts_one": "{{title}} starts in {{count}} day.",
       "starts_other": "{{title}} starts in {{count}} days.",
-      "drafts": "These day pages are drafts you can decorate now.",
+      "drafts": "Drafts you can decorate now.",
       "share": "Share links skip upcoming days",
       "startsShort_one": "In {{count}} day",
       "startsShort_other": "In {{count}} days",

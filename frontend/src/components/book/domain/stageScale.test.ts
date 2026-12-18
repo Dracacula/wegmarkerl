@@ -6,6 +6,16 @@ const DESKTOP = { top: 56, bottom: 96, side: 72 };
 const PHONE = { top: 56, bottom: 120, side: 8 };
 
 describe('computeBookScale', () => {
+  it('fits the case around the pages, not just the pages, into the height left by the chrome', () => {
+    const frame = 24;
+    const scale = computeBookScale({ w: 1280, h: 744 }, 'spread', { top: 30, bottom: 36, side: 64, frameH: frame });
+    expect((PAGE_H + frame) * scale).toBeCloseTo(744 - 30 - 36, 6);
+  });
+
+  it('ignores the case when none is given', () => {
+    expect(computeBookScale({ w: 1280, h: 800 }, 'spread', DESKTOP)).toBeCloseTo((800 - 56 - 96) / PAGE_H, 6);
+  });
+
   it('keeps the 0.741 ratio at 1280×800 and 390×844', () => {
     const desktop = computeBookScale({ w: 1280, h: 800 }, 'spread', DESKTOP);
     const phone = computeBookScale({ w: 390, h: 844 }, 'single', PHONE);

@@ -167,13 +167,14 @@ export function BookShell(props: BookShellProps) {
   const chrome = BOOK_CHROME[mode];
   const bandSpace = (leftFlag != null || rightFlag != null ? PAGE_FLAG.designTopSpace : 0) + (mode === 'single' && rightSlip != null ? SLIPS.singleSpace : 0);
   const design = leftFlag != null || rightFlag != null;
+  const pad = BOOK_FRAME[mode];
   const scale = computeBookScale(viewport, mode, {
     ...chrome,
+    frameH: pad.top + pad.bottom,
     top: chrome.top + bandSpace + headerBox.height,
     bottom: chrome.bottom + trayBox.height + stripBox.height + barBox.height + footerBox.height,
   });
 
-  const pad = BOOK_FRAME[mode];
   const leaves = (left || leftVoid ? 1 : 0) + (right ? 1 : 0);
   const frameW = leaves * PAGE_W + pad.left + pad.right;
   const frameH = PAGE_H + pad.top + pad.bottom;

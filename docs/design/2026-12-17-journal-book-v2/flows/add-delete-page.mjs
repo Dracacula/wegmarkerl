@@ -4,6 +4,7 @@ import { assertBookRestored, assertOpaque, bookState, LIMITS, openBook, settled,
 const DESKTOP_MIN_WIDTH = 1024;
 const SETTLE_MS = 300;
 const SLIP_TUCK_PX = 6;
+const SLIP_HEADER_GAP_PX = 4;
 const SWIPE_STEPS = 12;
 const SWIPE_PX = 120;
 const MIN_FLAG_HEIGHT_PX = 28;
@@ -121,22 +122,52 @@ async function upcomingChapter(page, shot) {
   const slips = await page.getByTestId('upcoming-starts').boundingBox();
   assert.ok(slips.y + slips.height <= leaf.y + SLIP_TUCK_PX, 'the slip lies on the page, not tucked under its top edge');
   assert.ok(slips.y < leaf.y, 'the slip does not rise above the page top');
+  const headerBox = await page.locator('header').first().boundingBox();
+  const headerBottom = headerBox.y + headerBox.height;
+  assert.ok(slips.y >= headerBottom + SLIP_HEADER_GAP_PX, `the slip (top ${slips.y}) is flush against the app header (bottom ${headerBottom})`);
   await shot('upcoming-slips');
 
   await page.getByTestId('design-toggle').click();
   await page.getByTestId('page-flag').first().waitFor({ timeout: LIMITS.waitMs });
   await page.waitForTimeout(LIMITS.settleMs);
-  const flagTop = Math.min(...(await page.getByTestId('page-flag').evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().top))));
   const slipDesign = page.getByTestId('upcoming-starts');
   assert.equal(await slipDesign.evaluate((node) => node.tagName), 'BUTTON', 'the slip is not a button while designing');
-  const slipBox = await slipDesign.boundingBox();
-  const flagLeft = Math.min(...(await page.getByTestId('page-flag').evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().left))));
-  assert.ok(slipBox.x + slipBox.width <= flagLeft + 1 || slipBox.y + slipBox.height <= flagTop, 'the slip lies on the page flag in design mode');
+  for (const { side, leaf, slips, flags } of await leafBands(page)) {
+    assert.ok(slips.length > 0 && flags.length > 0, `the ${side} page has ${slips.length} slips and ${flags.length} flags to compare`);
+    for (const box of [...slips, ...flags]) {
+      assert.ok(box.y < leaf.y, `a slip or flag on the ${side} page does not rise above the page top`);
+      assert.ok(box.y + box.h <= leaf.y + SLIP_TUCK_PX, `a slip or flag on the ${side} page lies on the page, not in the band above it`);
+    }
+    for (const slip of slips) {
+      for (const flag of flags) assert.ok(!intersects(slip, flag), `a slip lies on the ${side} page's flag (${JSON.stringify(slip)} / ${JSON.stringify(flag)})`);
+    }
+  }
   await slipDesign.click();
   await page.getByRole('tooltip').waitFor({ timeout: LIMITS.waitMs });
   await shot('upcoming-slips-design');
   await page.keyboard.press('Escape');
 }
+
+const intersects = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+/** Per page of the spread: the page box, and the boxes of the slips and the page flags that hang on it. */
+const leafBands = (page) =>
+  page.evaluate(() => {
+    const box = (node) => {
+      const r = node.getBoundingClientRect();
+      return { x: r.x, y: r.y, w: r.width, h: r.height };
+    };
+    return ['left', 'right'].flatMap((side) => {
+      const leaf = document.querySelector(`[data-testid="book-leaf-${side}"]`);
+      if (!leaf) return [];
+      return [{
+        side,
+        leaf: box(leaf),
+        slips: [...leaf.querySelectorAll('[data-testid^="upcoming-"]')].map(box),
+        flags: [...leaf.querySelectorAll('[data-testid="page-flag"]')].map(box),
+      }];
+    });
+  });
 
 /** A day page with a stamp and a photo goes away and comes back through undo: the server must take the restored page and all its elements. */
 async function deleteThenUndoStampPhotoPage(page, tripId) {

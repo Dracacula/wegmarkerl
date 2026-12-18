@@ -1089,7 +1089,7 @@
     "upcoming": {
       "starts_one": "{{title}} beginnt in {{count}} Tag.",
       "starts_other": "{{title}} beginnt in {{count}} Tagen.",
-      "drafts": "Diese Tagesseiten sind Entwürfe, die du schon jetzt gestalten kannst.",
+      "drafts": "Entwürfe, die du schon gestalten kannst.",
       "share": "Freigabelinks lassen kommende Tage aus",
       "startsShort_one": "In {{count}} Tag",
       "startsShort_other": "In {{count}} Tagen",

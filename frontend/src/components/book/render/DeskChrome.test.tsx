@@ -245,7 +245,7 @@ describe('desk without chrome', () => {
       setViewport(true);
       await mounted(TRIP_B);
       const starts = screen.getByTestId('upcoming-starts');
-      expect(starts).toHaveTextContent('Trip B starts in 78 days. These day pages are drafts you can decorate now.');
+      expect(starts).toHaveTextContent('Trip B starts in 78 days. Drafts you can decorate now.');
       expect(screen.getByTestId('upcoming-share')).toHaveTextContent('Share links skip upcoming days');
       expect(within(screen.getByTestId('book')).queryAllByRole('button', { name: /starts in|Share links|In 78/ })).toHaveLength(0);
       expect(starts.closest('button')).toBeNull();
@@ -260,7 +260,7 @@ describe('desk without chrome', () => {
       expect(screen.getByRole('button', { name: 'Not in links' })).toBeInTheDocument();
       expect(screen.queryByRole('tooltip')).toBeNull();
       fireEvent.click(slip);
-      expect(screen.getByRole('tooltip')).toHaveTextContent('Trip B starts in 78 days. These day pages are drafts you can decorate now.');
+      expect(screen.getByRole('tooltip')).toHaveTextContent('Trip B starts in 78 days. Drafts you can decorate now.');
       fireEvent.keyDown(slip, { key: 'Escape' });
       expect(screen.queryByRole('tooltip')).toBeNull();
       act(() => slip.focus());
@@ -345,6 +345,7 @@ describe('desk without chrome', () => {
       try {
         setViewport(true);
         await mounted(TRIP_B);
+        expect(screen.getByTestId('upcoming-starts')).toHaveTextContent('Entwürfe, die du schon gestalten kannst.');
         expect(screen.getByTestId('upcoming-starts')).toHaveTextContent('Trip B beginnt in 78 Tagen.');
         expect(screen.getByTestId('upcoming-share')).toHaveTextContent('Freigabelinks lassen kommende Tage aus');
       } finally {
