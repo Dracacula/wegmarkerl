@@ -187,6 +187,27 @@ describe('design mode', () => {
     expect(screen.getByTestId('book-element-note-1').style.touchAction).toBe('');
   });
 
+  it('the selected item gives touch back to its text editor while a field inside has focus', async () => {
+    await mounted();
+    await enterDesign();
+    const noteEl = screen.getByTestId('book-element-note-1');
+    tap(noteEl);
+    await screen.findByTestId('selection-thread');
+    expect(noteEl.style.touchAction).toBe('none');
+    const field = document.createElement('textarea');
+    noteEl.appendChild(field);
+    fireEvent.focusIn(field);
+    await waitFor(() => expect(noteEl.style.touchAction).not.toBe('none'));
+    fireEvent.focusOut(field);
+    await waitFor(() => expect(noteEl.style.touchAction).toBe('none'));
+  });
+
+  it('Done is the green primary button', async () => {
+    await mounted();
+    await enterDesign();
+    expect(screen.getByTestId('design-done').style.background).toContain('--book-green');
+  });
+
   it('Escape mid-carry returns the item with no change and keeps it selected', async () => {
     await mounted();
     await enterDesign();

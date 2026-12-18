@@ -36,6 +36,7 @@ function Harness({ opts }: { opts: DragControllerOptions }) {
         {['L', 'R'].map((id) => (
           <div key={id} data-testid="book-page" data-mode="design" data-trip-id={TRIP} data-page-id={id}>
             {id === 'L' && <div data-element-id="e1" data-testid="el" />}
+            {id === 'L' && <span data-handle="se" data-testid="handle" />}
           </div>
         ))}
       </div>
@@ -161,5 +162,22 @@ describe('useDragController', () => {
     expect(vi.getTimerCount()).toBe(0);
     expect(onCommit).toHaveBeenCalledOnce();
     expect(lastDrag().cancel()).toBe(false);
+  });
+
+  it('Escape during a handle edit restores the pre-gesture document and writes no history entry', () => {
+    let current = doc;
+    const update = vi.fn((_t: string, fn: (d: JournalDocumentV2) => JournalDocumentV2) => {
+      current = fn(current);
+    });
+    const commit = vi.fn();
+    setup({ update, commit });
+    fireEvent.pointerDown(screen.getByTestId('handle'), { pointerId: 1, pointerType: 'mouse', clientX: 100, clientY: 100, button: 0 });
+    move(160, 150);
+    vi.advanceTimersByTime(FRAME_MS);
+    expect(current).not.toBe(doc);
+    expect(lastDrag().cancel()).toBe(true);
+    expect(current).toBe(doc);
+    expect(commit).not.toHaveBeenCalledWith('cancel');
+    expect(commit.mock.calls.map((c) => c[0])).toEqual(['pending']);
   });
 });

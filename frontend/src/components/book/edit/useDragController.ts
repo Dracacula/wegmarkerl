@@ -62,6 +62,8 @@ interface Session {
   section: HTMLElement;
   downTarget: Element;
   startEl?: JournalElement;
+  /** The document as it was when a handle edit began, so Escape can put it back exactly. */
+  startDoc?: JournalDocumentV2;
   scale: number;
   center: Point2D;
   startAngle: number;
@@ -102,9 +104,9 @@ export function useDragController(opts: DragControllerOptions) {
   const cancel = useCallback((): boolean => {
     const s = session.current;
     if (!s || s.phase === 'pending') return false;
-    const edited = s.phase === 'resize' || s.phase === 'rotate' || s.phase === 'pinch';
+    const { startDoc, ref } = s;
     release();
-    if (edited) optsRef.current.commit('cancel');
+    if (startDoc && ref) optsRef.current.update(ref.tripId, () => startDoc);
     return true;
   }, [release]);
 
@@ -194,6 +196,7 @@ export function useDragController(opts: DragControllerOptions) {
     s.center = box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : s.start;
     s.startAngle = Math.atan2(s.start.y - s.center.y, s.start.x - s.center.x);
     optsRef.current.commit('pending');
+    s.startDoc = optsRef.current.getDoc(s.ref!.tripId);
     s.phase = phase;
     return true;
   };
@@ -207,6 +210,7 @@ export function useDragController(opts: DragControllerOptions) {
     s.pinch = { ids: [s.pointerId, second], starts: [a, b] };
     s.phase = 'pinch';
     optsRef.current.commit('pending');
+    s.startDoc = optsRef.current.getDoc(s.ref!.tripId);
   };
 
   const finishEdit = (s: Session, label: string) => {

@@ -1,4 +1,4 @@
-import { useMemo, type CSSProperties, type ReactNode } from 'react';
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { JournalTripDto } from '@/lib/types';
 import { PAGE_H, PAGE_W, STAGE_UNIT_PX } from '../config/stage';
@@ -18,11 +18,13 @@ export interface PageStageProps {
   mode: StageMode;
   shareToken?: string;
   overlay?: ReactNode;
-  /** Design mode: only the selected item stops touch panning, and not while its text has focus. */
+  /** Design mode: only the selected item stops touch panning, and not while a text field inside it has focus. */
   selectedId?: string;
   /** Design mode only: the element's own edits (text typed on it, a ticked checklist item). */
   onPatchElement?: (elementId: string, fn: (cur: JournalElement) => JournalElement) => void;
 }
+
+const isTextField = (target: EventTarget) => target instanceof HTMLElement && target.matches('input, textarea, [contenteditable="true"], [contenteditable=""]');
 
 /** One renderer for read, design and share: mode toggles interactivity and placeholders, never geometry. */
 export function PageStage({ page, leaf, trip, today, mode, shareToken, overlay, selectedId, onPatchElement }: PageStageProps) {
@@ -32,6 +34,7 @@ export function PageStage({ page, leaf, trip, today, mode, shareToken, overlay, 
     () => [...(page?.elements ?? [])].sort((a, b) => a.zIndex - b.zIndex),
     [page?.elements]
   );
+  const [editingId, setEditingId] = useState<string | null>(null);
   const context = useMemo(() => ({ upcoming: leaf.upcoming }), [leaf.upcoming]);
 
   const patcherFor = (elementId: string): ElementPatcher | undefined =>
@@ -76,7 +79,9 @@ export function PageStage({ page, leaf, trip, today, mode, shareToken, overlay, 
                 data-element-type={element.type}
                 data-slot-id={slotKnown ? element.slotId : undefined}
                 data-locked={element.locked ? 'true' : undefined}
-                className="absolute focus-within:touch-auto"
+                className="absolute"
+                onFocusCapture={(e) => isTextField(e.target) && setEditingId(element.id)}
+                onBlurCapture={(e) => isTextField(e.target) && setEditingId((id) => (id === element.id ? null : id))}
                 style={{
                   left: `${element.x}%`,
                   top: `${element.y}%`,
@@ -84,7 +89,7 @@ export function PageStage({ page, leaf, trip, today, mode, shareToken, overlay, 
                   height: `${element.h}%`,
                   zIndex: element.zIndex,
                   transform: element.rotation ? `rotate(${element.rotation}deg)` : undefined,
-                  touchAction: mode === 'design' && element.id === selectedId ? 'none' : undefined,
+                  touchAction: mode === 'design' && element.id === selectedId && editingId !== element.id ? 'none' : undefined,
                 }}
               >
                 <View

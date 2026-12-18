@@ -55,7 +55,7 @@ export function DesignBarEnd({ design, onDone, history }: EndProps) {
         data-testid="design-done"
         onClick={onDone}
         className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border-0 px-3.5 text-sm font-semibold ${FOCUS}`}
-        style={{ background: 'var(--book-brass)', color: 'var(--book-on-brass)', boxShadow: 'inset 0 1px 0 rgb(255 255 255/.4), 0 1px 2px rgb(40 30 10/.25)' }}
+        style={{ background: 'var(--book-green)', color: 'var(--book-on-green)' }}
       >
         <Check aria-hidden="true" width={15} height={15} />
         <span className="max-sm:sr-only">{t('book.design.done')}</span>

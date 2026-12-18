@@ -139,6 +139,8 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
 
   const handleDesignKey = useRef(design.handleKey);
   handleDesignKey.current = design.handleKey;
+  const stepRef = useRef(step);
+  stepRef.current = step;
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -148,14 +150,14 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
         event.preventDefault();
         return;
       }
-      if (NEXT_KEYS.includes(event.key)) step(1);
-      else if (PREV_KEYS.includes(event.key)) step(-1);
+      if (NEXT_KEYS.includes(event.key)) stepRef.current(1);
+      else if (PREV_KEYS.includes(event.key)) stepRef.current(-1);
       else return;
       event.preventDefault();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [lightboxOpen, step]);
+  }, [lightboxOpen]);
 
   const actions = useMemo<BookActions>(
     () => ({
