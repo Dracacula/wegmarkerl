@@ -11,8 +11,8 @@ Self-hosted travel planner for day-by-day itineraries on a map. Keep stops, rout
 - **Tickets, photos & weather:** Attach PDFs, boarding passes, photos (EXIF/GPS stripped on upload), and links to trips, days, or stops. Includes a basic image editor (crop, rotate, flip, annotate) and daily/hourly weather forecasts.
 - **Packing lists:** Personal lists per trip with categories, bags, templates, and import from past trips, plus shared categories where trip members claim who brings what.
 - **Collaboration & sharing:** Invite editors or viewers by email or invite link. Create read-only share links for a whole trip, selected days, or single stops (private stop notes, packing lists, journal notes, and emails are never shared; tickets are opt-in).
-- **Atlas & travel journal:** Interactive country scratch map and a photo-and-notes journal for past trips.
-- **Self-hosted & offline-ready:** Installable PWA with offline reading for pinned trips, ZIP export/import, EN/DE UI, light/dark themes (including dark maps), local accounts or OIDC SSO, and zero telemetry.
+- **Atlas & travel journal:** Interactive country scratch map and a travel journal that is one linen-bound book per user (cover, bookplate, contents and a chapter per trip) that fills itself from your trips and photos.
+- **Self-hosted & offline-ready:** Installable PWA with offline reading for pinned trips, ZIP export/import, EN/DE UI, light/dark themes (including dark maps), self-hosted fonts (no outside font requests), local accounts or OIDC SSO, and zero telemetry.
 
 ## Screenshots
 
