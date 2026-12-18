@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Wegmarkerl.Businesslogic.Helpers;
 using Wegmarkerl.Businesslogic.Interfaces;
+using Wegmarkerl.Businesslogic.Rules;
 using Wegmarkerl.DataAccess.Interfaces;
 using Wegmarkerl.Entities;
 using Wegmarkerl.Entities.DTOs;
@@ -207,7 +208,7 @@ public sealed class AttachmentService(
             .FirstOrDefaultAsync(a => a.Id == attachmentId && a.TripId == tripId, cancellationToken)
             ?? throw new NotFoundException("Attachment not found.");
 
-        await DeleteAttachmentsCoreAsync(tripId, [attachment], touchTripOnCoverClear: true, cancellationToken);
+        await DeleteAttachmentsCoreAsync(tripId, [attachment], touchTripOnCoverClear: true, trimJournal: true, cancellationToken);
     }
 
     public Task DeleteAttachmentsForStopAsync(
@@ -229,7 +230,7 @@ public sealed class AttachmentService(
                 (legIdSet != null && a.OwnerType == AttachmentOwnerType.Leg && legIdSet.Contains(a.OwnerId))))
             .ToListAsync(cancellationToken);
 
-        await DeleteAttachmentsCoreAsync(tripId, attachments, touchTripOnCoverClear: false, cancellationToken);
+        await DeleteAttachmentsCoreAsync(tripId, attachments, touchTripOnCoverClear: false, trimJournal: true, cancellationToken);
     }
 
     /// <summary>
@@ -296,7 +297,7 @@ public sealed class AttachmentService(
                 (resolvedLegIds.Count > 0 && a.OwnerType == AttachmentOwnerType.Leg && resolvedLegIds.Contains(a.OwnerId))))
             .ToListAsync(cancellationToken);
 
-        await DeleteAttachmentsCoreAsync(tripId, attachments, touchTripOnCoverClear: false, cancellationToken);
+        await DeleteAttachmentsCoreAsync(tripId, attachments, touchTripOnCoverClear: false, trimJournal: true, cancellationToken);
     }
 
     public async Task DeleteAttachmentsForTripAsync(
@@ -307,13 +308,14 @@ public sealed class AttachmentService(
             .Where(a => a.TripId == tripId)
             .ToListAsync(cancellationToken);
 
-        await DeleteAttachmentsCoreAsync(tripId, attachments, touchTripOnCoverClear: false, cancellationToken);
+        await DeleteAttachmentsCoreAsync(tripId, attachments, touchTripOnCoverClear: false, trimJournal: false, cancellationToken);
     }
 
     private async Task DeleteAttachmentsCoreAsync(
         Guid tripId,
         List<Attachment> attachments,
         bool touchTripOnCoverClear,
+        bool trimJournal,
         CancellationToken cancellationToken)
     {
         if (attachments.Count == 0)
@@ -332,6 +334,11 @@ public sealed class AttachmentService(
             }
         }
 
+        if (trimJournal)
+        {
+            await RemoveFromJournalChaptersAsync(tripId, attachments, cancellationToken);
+        }
+
         var storageKeys = attachments
             .Where(a => !string.IsNullOrEmpty(a.StorageKey))
             .Select(a => a.StorageKey!)
@@ -343,6 +350,39 @@ public sealed class AttachmentService(
         foreach (var storageKey in storageKeys)
         {
             await fileStorage.DeleteAsync(storageKey, cancellationToken);
+        }
+    }
+
+    /// <summary>A chapter that still placed a deleted image would fail validation on every later save, so the placements go in the same save.</summary>
+    private async Task RemoveFromJournalChaptersAsync(
+        Guid tripId,
+        List<Attachment> attachments,
+        CancellationToken cancellationToken)
+    {
+        var imageIds = attachments.Where(a => a.Kind == AttachmentKind.Image).Select(a => a.Id).ToHashSet();
+        if (imageIds.Count == 0)
+        {
+            return;
+        }
+
+        var chapters = await db.JournalChapters.Where(c => c.TripId == tripId).ToListAsync(cancellationToken);
+        var now = DateTimeOffset.UtcNow;
+        foreach (var chapter in chapters)
+        {
+            if (!imageIds.Any(id => chapter.DocumentJson.Contains(id.ToString(), StringComparison.OrdinalIgnoreCase)))
+            {
+                continue;
+            }
+
+            var document = JournalDocumentJson.TryDeserialize(chapter.DocumentJson);
+            if (document is null || !JournalAttachmentReferences.RemoveDeleted(document, imageIds))
+            {
+                continue;
+            }
+
+            chapter.DocumentJson = JournalDocumentJson.Serialize(document);
+            chapter.Revision++;
+            chapter.UpdatedAt = now;
         }
     }
 

@@ -252,6 +252,8 @@ public sealed class JournalService(
         var sharedChapter = chapters.FirstOrDefault(c => c.OwnerUserId is null);
         var ownerPersonal = chapters.FirstOrDefault(c => c.OwnerUserId == userId);
         var now = timeProvider.GetUtcNow();
+        // A shared chapter left behind by an earlier "off" is stale: the Owner's personal chapter holds the current work.
+        var wasEnabled = trip.SharedJournalEnabled;
 
         JournalChapter activeChapter;
 
@@ -293,6 +295,15 @@ public sealed class JournalService(
             }
             else
             {
+                if (!wasEnabled && ownerPersonal is not null)
+                {
+                    sharedChapter.DocumentJson = ownerPersonal.DocumentJson;
+                    sharedChapter.SchemaVersion = ownerPersonal.SchemaVersion;
+                    sharedChapter.Revision++;
+                    sharedChapter.UpdatedByUserId = userId;
+                    sharedChapter.UpdatedAt = now;
+                }
+
                 var autoFill = await BuildAutoFillContextAsync(tripId, userId, cancellationToken);
                 var existingDoc = JournalDocumentJson.TryDeserialize(sharedChapter.DocumentJson);
                 var result = JournalAutoFillRules.EnsureAutoFilled(existingDoc, autoFill);
@@ -310,7 +321,7 @@ public sealed class JournalService(
         {
             trip.SharedJournalEnabled = false;
 
-            if (sharedChapter is not null)
+            if (sharedChapter is not null && wasEnabled)
             {
                 if (ownerPersonal is not null)
                 {

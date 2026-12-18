@@ -21,7 +21,7 @@ internal sealed record ResolvedJournalShare(
 internal static class JournalShareResolver
 {
     /// <param name="trip">Loaded with days, their stops and legs, and attachments.</param>
-    /// <returns>Null when the link points at a chapter that no longer exists.</returns>
+    /// <returns>Null when the link's chapter no longer exists, or a link without a chapter whose creator is no longer an Owner.</returns>
     public static async Task<ResolvedJournalShare?> ResolveAsync(
         IWegmarkerlDbContext db,
         Trip trip,
@@ -29,9 +29,8 @@ internal static class JournalShareResolver
         DateOnly today,
         CancellationToken cancellationToken)
     {
-        var tripOwnerId = await FindTripOwnerIdAsync(db, trip, cancellationToken);
-
         JournalChapter? chapter;
+        Guid? bookOwnerId;
         if (share.JournalChapterId.HasValue)
         {
             chapter = await db.JournalChapters
@@ -41,14 +40,29 @@ internal static class JournalShareResolver
             {
                 return null;
             }
+
+            bookOwnerId = chapter.OwnerUserId;
         }
         else
         {
-            var ownerUserId = trip.SharedJournalEnabled ? (Guid?)null : tripOwnerId;
+            // A link without a chapter is an Owner's. Only an Owner can create one, but a non-Owner's pinned link also
+            // loses its chapter id when that chapter is deleted with its user, so it serves only while its creator is an Owner.
+            var creatorIsOwner = await db.TripMembers
+                .AsNoTracking()
+                .AnyAsync(m => m.TripId == trip.Id && m.UserId == share.CreatedByUserId && m.Role == TripRole.Owner, cancellationToken);
+            if (!creatorIsOwner)
+            {
+                return null;
+            }
+
+            var ownerUserId = trip.SharedJournalEnabled ? (Guid?)null : share.CreatedByUserId;
             chapter = await db.JournalChapters
                 .AsNoTracking()
                 .FirstOrDefaultAsync(c => c.TripId == trip.Id && c.OwnerUserId == ownerUserId, cancellationToken);
+            bookOwnerId = ownerUserId;
         }
+
+        var bookOwner = bookOwnerId ?? await FindTripOwnerIdAsync(db, trip, cancellationToken);
 
         var context = JournalDayFactBuilder.Build(JournalDayFactBuilder.FromTrip(trip, today)).Context;
         var existing = JournalDocumentJson.TryDeserialize(chapter?.DocumentJson);
@@ -66,10 +80,9 @@ internal static class JournalShareResolver
         var view = JournalShareDocument.Build(
             filled, context.Days, tripImages, today, share.IncludeTickets, shownCountryCodes);
 
-        var bookOwnerId = chapter?.OwnerUserId ?? tripOwnerId;
         var book = await db.JournalBooks
             .AsNoTracking()
-            .Where(b => b.UserId == bookOwnerId)
+            .Where(b => b.UserId == bookOwner)
             .Select(b => b.DocumentJson)
             .FirstOrDefaultAsync(cancellationToken);
         var cover = JournalShareDocument.BuildCover(

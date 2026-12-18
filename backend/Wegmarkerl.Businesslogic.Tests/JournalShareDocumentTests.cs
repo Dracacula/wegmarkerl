@@ -249,6 +249,33 @@ public sealed class JournalShareDocumentTests
     }
 
     [Fact]
+    public void Build_BeforeStart_DropsCustomPagesPlacedBeforeTheFirstDayPage()
+    {
+        var day1 = Guid.NewGuid();
+        var image = Guid.NewGuid();
+        var days = new[] { Day(day1, 1, new DateOnly(2026, 9, 1)) };
+        var doc = Doc(Opener(), Custom("front-custom", Photo(image)), DayPage(day1), Custom("back-custom"));
+
+        var view = JournalShareDocument.Build(doc, days, [(image, null)], Today);
+
+        Assert.Equal(["opener"], view.Document.Pages.Select(p => p.Id).ToArray());
+        Assert.Equal(new DateOnly(2026, 9, 1), view.BeginsOn);
+        Assert.Empty(view.AllowedImageIds);
+    }
+
+    [Fact]
+    public void Build_AfterStart_KeepsCustomPagesPlacedBeforeTheFirstDayPage()
+    {
+        var day1 = Guid.NewGuid();
+        var doc = Doc(Opener(), Custom("front-custom"), DayPage(day1));
+
+        var view = JournalShareDocument.Build(doc, [Day(day1, 1, new DateOnly(2026, 7, 1))], [], Today);
+
+        Assert.Equal(["opener", "front-custom", $"p-{day1}"], view.Document.Pages.Select(p => p.Id).ToArray());
+        Assert.Null(view.BeginsOn);
+    }
+
+    [Fact]
     public void Build_DoesNotMutateTheInputDocument()
     {
         var future = Guid.NewGuid();

@@ -32,7 +32,7 @@ public static class JournalShareDocument
         var shownDayIds = ShownDayIds(days, today);
         var doc = JournalDocumentJson.Clone(filled);
         doc.RetiredStamps = null;
-        doc.Pages = KeepShownPages(doc.Pages, shownDayIds);
+        doc.Pages = KeepShownPages(doc.Pages, shownDayIds, beforeStart: days.Count > 0 && shownDayIds.Count == 0);
         DropLegacyNotes(doc.Pages);
         doc.GeneratedDayKeys = doc.GeneratedDayKeys.Where(k => k == JournalAutoFillRules.IntroKey || IsShown(k, shownDayIds)).ToList();
         doc.RemovedDayKeys = doc.RemovedDayKeys.Where(k => IsShown(k, shownDayIds)).ToList();
@@ -123,11 +123,11 @@ public static class JournalShareDocument
     private static bool IsShown(string key, IReadOnlySet<Guid> shownDayIds) =>
         Guid.TryParse(key, out var id) && shownDayIds.Contains(id);
 
-    /// <summary>The opener always stays. A custom page follows the visibility of the day page before it.</summary>
-    private static List<JournalPageDoc> KeepShownPages(IEnumerable<JournalPageDoc> pages, IReadOnlySet<Guid> shownDayIds)
+    /// <summary>The opener always stays. A custom page follows the visibility of the day page before it; before the trip has a shown day, only the opener stays.</summary>
+    private static List<JournalPageDoc> KeepShownPages(IEnumerable<JournalPageDoc> pages, IReadOnlySet<Guid> shownDayIds, bool beforeStart)
     {
         var kept = new List<JournalPageDoc>();
-        var hidden = false;
+        var hidden = beforeStart;
         foreach (var page in pages)
         {
             if (page.Kind == JournalPageKinds.Opener)

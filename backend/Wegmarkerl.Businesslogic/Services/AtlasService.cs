@@ -627,6 +627,7 @@ public sealed class AtlasService(
                 countries.Where(c => c.State != AtlasCountryState.Planned).Select(c => c.Code).ToList()).Context;
 
             var weatherByDayId = autoFillContext.Days.ToDictionary(d => d.DayId, d => d.Weather);
+            var ticketDayIds = autoFillContext.Days.Where(d => d.HasTicket).Select(d => d.DayId).ToHashSet();
             var dayDtos = tripDayMetas
                 .Select(m =>
                 {
@@ -634,7 +635,7 @@ public sealed class AtlasService(
                     var weather = !isDayUpcoming && m.ResolvedDate is { } date && weatherByDayId.GetValueOrDefault(m.Day.Id) is { } fact
                         ? new JournalDayWeatherDto(fact.Condition, fact.TempMinC, fact.TempMaxC, fact.LocationLabel, date)
                         : null;
-                    return new JournalDayDto(m.Day.Id, m.DayNumber, m.Day.Kind, m.ResolvedDate, m.Day.Title, isDayUpcoming, weather);
+                    return new JournalDayDto(m.Day.Id, m.DayNumber, m.Day.Kind, m.ResolvedDate, m.Day.Title, isDayUpcoming, weather, ticketDayIds.Contains(m.Day.Id));
                 })
                 .ToList();
 

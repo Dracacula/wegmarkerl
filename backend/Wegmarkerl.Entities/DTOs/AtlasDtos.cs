@@ -47,6 +47,7 @@ public sealed record JournalDayWeatherDto(
     DateOnly Date);
 
 /// <param name="Weather">Member path only: null for upcoming days, for days without a stored snapshot and on every share payload.</param>
+/// <param name="HasTicket">Member path only: the day holds a ticket attachment. Always false on share payloads.</param>
 public sealed record JournalDayDto(
     Guid DayId,
     int? DayNumber,
@@ -54,7 +55,8 @@ public sealed record JournalDayDto(
     DateOnly? Date,
     string Title,
     bool IsUpcoming,
-    JournalDayWeatherDto? Weather = null);
+    JournalDayWeatherDto? Weather = null,
+    bool HasTicket = false);
 
 public sealed record JournalStopDto(
     Guid StopId,

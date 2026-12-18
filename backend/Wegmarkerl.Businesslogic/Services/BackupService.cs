@@ -1186,6 +1186,20 @@ public sealed class BackupService(
                     continue;
                 }
 
+                if (string.Equals(element.Type, "photo-strip", StringComparison.Ordinal))
+                {
+                    element.AttachmentIds = element.AttachmentIds?
+                        .Select(raw => Guid.TryParse(raw, out var oldId) &&
+                            attachmentMap.TryGetValue(oldId, out var newId) &&
+                            importedImageIds.Contains(newId)
+                                ? newId.ToString()
+                                : null)
+                        .OfType<string>()
+                        .ToList();
+                    remappedElements.Add(element);
+                    continue;
+                }
+
                 if (element.Type is "stops" or "gallery")
                 {
                     if (element.DayId is not null && Guid.TryParse(element.DayId, out var oldElemDayId))
