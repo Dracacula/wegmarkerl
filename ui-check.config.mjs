@@ -11,6 +11,7 @@ export default {
     'docs/design/2026-12-17-journal-book-v2/flows/add-delete-page.mjs',
     'docs/design/2026-12-17-journal-book-v2/flows/cover-contents-persist.mjs',
     'docs/design/2026-12-17-journal-book-v2/flows/shared-viewer.mjs',
+    'docs/design/2026-12-17-journal-book-v2/flows/long-text.mjs',
   ],
   ignoreRequests: [{ url: /\/api\/auth\/me$/, status: 401 }],
 };
