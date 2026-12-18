@@ -1,0 +1,215 @@
+import { useLayoutEffect, useRef, type CSSProperties, type MutableRefObject, type ReactNode } from 'react';
+import {
+  AUTO_LIFT_PX,
+  FOLLOW_EASE,
+  SETTLE_AUTO_MS,
+  SETTLE_DRAG_MS,
+  SETTLE_DRAG_PX_PER_MS,
+  TURN_STYLE,
+} from '../config/motion';
+import { PAGE_H, PAGE_W } from '../config/stage';
+import type { BookLeaf } from '../domain/bookSequence';
+import type { BookMode } from '../domain/stageScale';
+import {
+  backClip,
+  backMatrix,
+  clampCorner,
+  easeInOutQuad,
+  easeOutCubic,
+  foldLine,
+  frontClip,
+  shouldComplete,
+  type Point,
+} from '../domain/turnGeometry';
+import type { TurnDrive } from './turnDrive';
+
+export interface SpreadView {
+  left?: BookLeaf;
+  right?: BookLeaf;
+}
+
+export type TurnDirection = 'next' | 'prev';
+export type TurnDriver = 'pointer' | 'auto';
+
+interface TurnLayerProps {
+  from: SpreadView;
+  to: SpreadView;
+  dir: TurnDirection;
+  driver: TurnDriver;
+  mode: BookMode;
+  /** The side of the page the pointer took hold of. */
+  grab: 'top' | 'bottom';
+  drive: MutableRefObject<TurnDrive>;
+  renderLeaf: (leaf: BookLeaf | undefined) => ReactNode;
+  /** `completed` is false when the page fell back. */
+  onDone: (completed: boolean) => void;
+}
+
+const PAGE = { w: PAGE_W, h: PAGE_H };
+const FILL: CSSProperties = { position: 'absolute', left: 0, top: 0, width: PAGE_W, height: PAGE_H };
+const polygon = (pts: readonly Point[]) => `polygon(${pts.map((p) => `${p.x.toFixed(1)}px ${p.y.toFixed(1)}px`).join(',')})`;
+
+/** Which leaves play the front, the back and the page beneath; the left side of a spread is the right side mirrored. */
+function faces(from: SpreadView, to: SpreadView, dir: TurnDirection, mode: BookMode) {
+  if (mode === 'single') {
+    return dir === 'next'
+      ? { front: from.right, back: undefined, under: to.right, mirrored: false, reverse: false }
+      : { front: to.right, back: undefined, under: undefined, mirrored: false, reverse: true };
+  }
+  return dir === 'next'
+    ? { front: from.right, back: to.left, under: to.right, mirrored: false, reverse: false }
+    : { front: from.left, back: to.right, under: to.left, mirrored: true, reverse: false };
+}
+
+/** The peel curl: opaque by construction (flat paper, no 3D). Pointer moves are applied by direct style writes in rAF. */
+export function TurnLayer({ from, to, dir, driver, mode, grab, drive, renderLeaf, onDone }: TurnLayerProps) {
+  const { front, back, under, mirrored, reverse } = faces(from, to, dir, mode);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const frontRef = useRef<HTMLDivElement>(null);
+  const backWrapRef = useRef<HTMLDivElement>(null);
+  const backRef = useRef<HTMLDivElement>(null);
+  const shadeRef = useRef<HTMLDivElement>(null);
+  const castRef = useRef<HTMLDivElement>(null);
+  const doneRef = useRef(onDone);
+  doneRef.current = onDone;
+
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    const frontEl = frontRef.current;
+    const backWrap = backWrapRef.current;
+    const backEl = backRef.current;
+    const shade = shadeRef.current;
+    const cast = castRef.current;
+    if (!root || !frontEl || !backWrap || !backEl || !shade || !cast) return;
+
+    const rect = root.getBoundingClientRect();
+    const scale = rect.width / PAGE_W || 1;
+    const cy = grab === 'top' ? 0 : PAGE_H;
+    const rest: Point = { x: PAGE_W, y: cy };
+    const far: Point = { x: -PAGE_W, y: cy };
+    const start = reverse ? far : rest;
+    const end = reverse ? rest : far;
+    const hinge: Point = { x: 0, y: cy };
+    const toSheet = (p: Point): Point => {
+      const lx = (p.x - rect.left) / scale;
+      return { x: mirrored ? PAGE_W - lx : lx, y: (p.y - rect.top) / scale };
+    };
+
+    let held: Point = start;
+    const place = (wanted: Point) => {
+      held = clampCorner(wanted, hinge, PAGE);
+      const dx = rest.x - held.x;
+      const dy = rest.y - held.y;
+      const d = Math.hypot(dx, dy);
+      if (d < 0.5) {
+        frontEl.style.clipPath = 'none';
+        frontEl.style.visibility = '';
+        backWrap.style.display = 'none';
+        cast.style.display = 'none';
+        return;
+      }
+      const fold = foldLine(held, rest);
+      const flat = frontClip(fold, PAGE);
+      const lifted = backClip(fold, PAGE);
+      frontEl.style.visibility = flat.length < 3 ? 'hidden' : '';
+      if (flat.length >= 3) frontEl.style.clipPath = polygon(flat);
+      if (lifted.length < 3) {
+        backWrap.style.display = 'none';
+        cast.style.display = 'none';
+        return;
+      }
+      backWrap.style.display = '';
+      cast.style.display = '';
+      const nx = dx / d;
+      const ny = dy / d;
+      const mx = (rest.x + held.x) / 2;
+      const my = (rest.y + held.y) / 2;
+      const half = Math.max(d / 2, 2);
+      backEl.style.transform = `matrix(${backMatrix(fold).join(',')}) matrix(-1,0,0,1,${PAGE_W},0)`;
+      backEl.style.clipPath = polygon(lifted.map((p) => ({ x: PAGE_W - p.x, y: p.y })));
+      shade.style.width = `${half}px`;
+      shade.style.transform = `translate(${PAGE_W - mx}px,${my}px) rotate(${Math.atan2(ny, -nx)}rad)`;
+      cast.style.width = `${Math.min(TURN_STYLE.castLength, half)}px`;
+      cast.style.transform = `translate(${mx}px,${my}px) rotate(${Math.atan2(ny, nx)}rad)`;
+    };
+
+    const clientDirection = (end.x > start.x ? 1 : -1) * (mirrored ? -1 : 1);
+    const progress = () => Math.min(1, Math.max(0, (start.x - held.x) / (start.x - end.x)));
+
+    let raf = 0;
+    let settling: { from: Point; to: Point; ms: number; t0: number | null; complete: boolean } | null = null;
+    let finished = false;
+    const settle = (complete: boolean) => {
+      const target = complete ? end : start;
+      const distance = Math.hypot(target.x - held.x, target.y - held.y);
+      const [minMs, maxMs] = SETTLE_DRAG_MS;
+      const ms = driver === 'auto' ? SETTLE_AUTO_MS : Math.max(minMs, Math.min(maxMs, distance * SETTLE_DRAG_PX_PER_MS));
+      settling = { from: held, to: target, ms, t0: null, complete };
+    };
+
+    const frame = (now: number) => {
+      raf = requestAnimationFrame(frame);
+      if (!settling) {
+        const release = drive.current.release;
+        if (release) {
+          settle(!release.cancelled && shouldComplete(progress(), release.vx * clientDirection));
+        } else if (drive.current.pointer) {
+          const target = toSheet(drive.current.pointer);
+          place({ x: held.x + (target.x - held.x) * FOLLOW_EASE, y: held.y + (target.y - held.y) * FOLLOW_EASE });
+          return;
+        } else return;
+      }
+      const s = settling;
+      if (!s) return;
+      s.t0 ??= now;
+      const k = Math.min(1, (now - s.t0) / s.ms);
+      const eased = driver === 'auto' ? easeInOutQuad(k) : easeOutCubic(k);
+      const arch = driver === 'auto' ? (cy > PAGE_H / 2 ? -1 : 1) * AUTO_LIFT_PX * Math.sin(Math.PI * eased) : 0;
+      place({ x: s.from.x + (s.to.x - s.from.x) * eased, y: s.from.y + (s.to.y - s.from.y) * eased + arch });
+      if (k >= 1 && !finished) {
+        finished = true;
+        cancelAnimationFrame(raf);
+        doneRef.current(s.complete);
+      }
+    };
+
+    place(start);
+    if (driver === 'auto') settle(true);
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, [driver, grab, drive, mirrored, reverse]);
+
+  const page = (leaf: BookLeaf | undefined) => (
+    <div style={{ ...FILL, transform: mirrored ? 'scaleX(-1)' : undefined }}>{renderLeaf(leaf)}</div>
+  );
+  const strip: CSSProperties = { position: 'absolute', left: 0, top: -TURN_STYLE.strip / 2, height: TURN_STYLE.strip, transformOrigin: '0 50%' };
+
+  return (
+    <div ref={rootRef} data-testid="book-turn" data-turn-driver={driver} aria-hidden="true" className="pointer-events-none absolute left-0 top-0 z-10" style={{ width: PAGE_W, height: PAGE_H }}>
+      <div style={{ ...FILL, transform: mirrored ? 'scaleX(-1)' : undefined, transformOrigin: '50% 0' }}>
+        {!reverse && (
+          <div data-testid="turn-under" style={{ ...FILL, zIndex: 1, background: TURN_STYLE.paperFront }}>
+            {page(under)}
+          </div>
+        )}
+        <div style={{ ...FILL, zIndex: 2, overflow: 'hidden' }}>
+          <div ref={castRef} style={{ ...strip, background: TURN_STYLE.cast }} />
+        </div>
+        <div ref={frontRef} data-testid="turn-front" style={{ ...FILL, zIndex: 3, background: TURN_STYLE.paperFront }}>
+          {page(front)}
+        </div>
+        <div ref={backWrapRef} style={{ ...FILL, zIndex: 4, filter: TURN_STYLE.backFilter }}>
+          <div
+            ref={backRef}
+            data-testid="turn-back"
+            style={{ ...FILL, transformOrigin: '0 0', overflow: 'hidden', background: TURN_STYLE.paperBack }}
+          >
+            {back !== undefined && page(back)}
+            <span aria-hidden="true" className="absolute inset-0 z-[4]" style={{ background: TURN_STYLE.backTint }} />
+            <div ref={shadeRef} className="absolute z-[5]" style={{ ...strip, background: TURN_STYLE.shade }} />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

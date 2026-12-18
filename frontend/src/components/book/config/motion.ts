@@ -1,0 +1,45 @@
+/** Page-turn and drag timings of the book (px, ms). */
+export const TURN_START_PX = 8;
+export const DRAG_START_PX = 3;
+export const HOLD_EDGE_PX = 26;
+export const HOLD_TURN_MS = 620;
+export const SETTLE_DRAG_MS = [160, 420] as const;
+export const SETTLE_AUTO_MS = 620;
+export const FOLLOW_EASE = 0.34;
+export const REDUCED_FADE_MS = 180;
+export const COVER_BOARD_PX = 7;
+
+export const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
+/** A release faster than this (px/ms) decides the turn by its direction, not by how far it went. */
+export const FLICK_VELOCITY = 0.45;
+/** A horizontal move counts as a turn only when it is not mostly vertical. */
+export const TURN_HORIZONTAL_RATIO = 0.8;
+export const SETTLE_DRAG_PX_PER_MS = 0.5;
+/** An automatic turn arcs the corner this far toward the page edge. */
+export const AUTO_LIFT_PX = 80;
+/** A grab in the upper part of the page lifts the top corner. */
+export const TOP_GRAB_FRACTION = 0.38;
+export const COVER_BOARD = {
+  overhangX: 16,
+  overhangY: 12,
+  perspective: 2400,
+  singleOpenDeg: -102,
+  spreadOpenDeg: -180,
+  autoMs: 780,
+  dragMsPerDeg: 3.2,
+  minDragMs: 180,
+} as const;
+
+export const TURN_STYLE = {
+  paperBack: 'var(--book-grain), var(--book-paper-warm)',
+  paperFront: 'var(--book-grain), var(--book-paper)',
+  castLength: 70,
+  strip: 3000,
+  cast: 'linear-gradient(90deg, rgb(20 16 8/.4), rgb(20 16 8/.12) 35%, transparent)',
+  shade: 'linear-gradient(90deg, rgb(20 16 8/.3), rgb(20 16 8/.12) 9%, rgb(20 16 8/.03) 36%, rgb(20 16 8/.08))',
+  backTint: 'rgb(120 96 50/.07)',
+  backFilter: 'drop-shadow(0 0 1px rgb(20 16 8/.55)) drop-shadow(-3px 8px 12px rgb(20 16 8/.34))',
+  boardFace:
+    'var(--book-weave), linear-gradient(155deg, rgb(255 255 255/.09), transparent 42%, rgb(0 0 0/.22)), var(--book-linen)',
+  boardShadow: 'linear-gradient(90deg, rgb(20 16 8/.55), rgb(20 16 8/.2))',
+} as const;

@@ -26,10 +26,16 @@ export async function openBook(page, baseUrl, route = JOURNAL_ROUTE) {
   await testId(page, 'book').waitFor({ timeout: LIMITS.waitMs });
 }
 
+const TURN_LAYERS = '[data-testid="book-turn"], [data-testid="book-board"], [data-testid="book-fade"]';
+
+export async function waitForTurnEnd(page) {
+  await page.waitForFunction((layers) => !document.querySelector(layers), TURN_LAYERS, { timeout: LIMITS.waitMs });
+}
+
 /** Every visible page with its box and, per element, its box relative to the page. */
 export async function pageBoxes(page) {
-  return page.locator('[data-testid="book-page"]').evaluateAll((pages) =>
-    pages.map((node) => {
+  return page.locator('[data-testid="book-page"]').evaluateAll((pages, layers) =>
+    pages.filter((node) => !node.closest(layers)).map((node) => {
       const rect = node.getBoundingClientRect();
       const elements = [...node.querySelectorAll('[data-element-id]')].map((el) => {
         const box = el.getBoundingClientRect();
@@ -52,7 +58,7 @@ export async function pageBoxes(page) {
         elements,
       };
     }),
-  );
+  TURN_LAYERS);
 }
 
 const keysOf = (boxes) => boxes.map((box) => box.key).join('|');
@@ -60,6 +66,7 @@ const keysOf = (boxes) => boxes.map((box) => box.key).join('|');
 export async function turn(page, direction) {
   const before = keysOf(await pageBoxes(page));
   await page.keyboard.press(direction === 'next' ? 'ArrowRight' : 'ArrowLeft');
+  await waitForTurnEnd(page);
   const deadline = Date.now() + LIMITS.waitMs;
   while (Date.now() < deadline) {
     await page.waitForTimeout(LIMITS.settleMs / 4);

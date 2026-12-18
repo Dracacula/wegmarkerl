@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Profiler } from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
@@ -21,6 +22,19 @@ vi.mock('@/components/atlas/countriesData', () => ({
   loadCountriesData: () => new Promise(() => {}),
 }));
 vi.mock('./render/mapPlate', () => ({ drawJournalMapPlate: vi.fn() }));
+
+// jsdom has no PointerEvent; this one carries the coordinates and pointerId through.
+beforeAll(() => {
+  if (typeof globalThis.PointerEvent !== 'undefined') return;
+  class TestPointerEvent extends MouseEvent {
+    readonly pointerId: number;
+    constructor(type: string, params: PointerEventInit = {}) {
+      super(type, params);
+      this.pointerId = params.pointerId ?? 0;
+    }
+  }
+  Object.defineProperty(globalThis, 'PointerEvent', { configurable: true, writable: true, value: TestPointerEvent });
+});
 
 const TODAY = '2026-06-15';
 const TRIP_A = '00000000-0000-4000-8000-0000000000a1';
@@ -113,9 +127,9 @@ const bookDto: JournalBookDto = {
   updatedAt: null,
 };
 
-function setViewport(desktop: boolean) {
+function setViewport(desktop: boolean, reducedMotion = false) {
   window.matchMedia = vi.fn().mockImplementation((query: string) => ({
-    matches: query.includes('min-width: 1024px') ? desktop : false,
+    matches: query.includes('min-width: 1024px') ? desktop : query.includes('prefers-reduced-motion') && reducedMotion,
     media: query,
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
@@ -134,7 +148,13 @@ function mount(initialTripId?: string) {
   );
 }
 
-const pageKeys = () => screen.getAllByTestId('book-page').map((el) => el.getAttribute('data-page-key'));
+const LAYERS = '[data-testid="book-turn"], [data-testid="book-board"], [data-testid="book-fade"]';
+const pageKeys = () =>
+  screen
+    .getAllByTestId('book-page')
+    .filter((el) => !el.closest(LAYERS))
+    .map((el) => el.getAttribute('data-page-key'));
+const settled = (keys: () => unknown[], expected: unknown[]) => waitFor(() => expect(keys()).toEqual(expected));
 
 async function mounted(initialTripId?: string) {
   const view = mount(initialTripId);
@@ -164,20 +184,20 @@ describe('JournalBook', () => {
   it('ArrowRight advances one spread on desktop and one page on phone', async () => {
     setViewport(true);
     const desktop = await mounted(TRIP_A);
-    expect(pageKeys()).toEqual([`padding-${TRIP_A}`, `${TRIP_A}:a-op`]);
+    await settled(pageKeys, [`padding-${TRIP_A}`, `${TRIP_A}:a-op`]);
     fireEvent.keyDown(window, { key: 'ArrowRight' });
-    expect(pageKeys()).toEqual([`${TRIP_A}:a-d0`, `${TRIP_A}:a-d1`]);
+    await settled(pageKeys, [`${TRIP_A}:a-d0`, `${TRIP_A}:a-d1`]);
     fireEvent.keyDown(window, { key: 'ArrowLeft' });
-    expect(pageKeys()).toEqual([`padding-${TRIP_A}`, `${TRIP_A}:a-op`]);
+    await settled(pageKeys, [`padding-${TRIP_A}`, `${TRIP_A}:a-op`]);
     desktop.unmount();
 
     setViewport(false);
     await mounted(TRIP_A);
-    expect(pageKeys()).toEqual([`${TRIP_A}:a-op`]);
+    await settled(pageKeys, [`${TRIP_A}:a-op`]);
     fireEvent.keyDown(window, { key: 'PageDown' });
-    expect(pageKeys()).toEqual([`${TRIP_A}:a-d0`]);
+    await settled(pageKeys, [`${TRIP_A}:a-d0`]);
     fireEvent.keyDown(window, { key: 'PageUp' });
-    expect(pageKeys()).toEqual([`${TRIP_A}:a-op`]);
+    await settled(pageKeys, [`${TRIP_A}:a-op`]);
   });
 
   it('chapter tab jumps to that chapter opener', async () => {
@@ -186,7 +206,7 @@ describe('JournalBook', () => {
     const tab = screen.getAllByTestId('chapter-tab').find((el) => el.textContent?.includes('Trip B'));
     expect(tab).toBeDefined();
     fireEvent.click(tab!);
-    expect(pageKeys()).toContain(`${TRIP_B}:b-op`);
+    await waitFor(() => expect(pageKeys()).toContain(`${TRIP_B}:b-op`));
     expect(tab).toHaveAttribute('aria-current', 'true');
   });
 
@@ -194,6 +214,7 @@ describe('JournalBook', () => {
     setViewport(true);
     await mounted(TRIP_A);
     fireEvent.keyDown(window, { key: 'ArrowRight' });
+    await waitFor(() => expect(screen.queryByTestId('book-turn')).toBeNull());
     const trigger = within(screen.getByTestId('book')).getByRole('button', { name: 'Open photo' });
     trigger.focus();
     fireEvent.click(trigger);
@@ -232,6 +253,139 @@ describe('JournalBook', () => {
     setViewport(false);
     await mounted();
     fireEvent.click(screen.getByTestId('today-ribbon'));
-    expect(pageKeys()).toEqual([`${TRIP_A}:a-d1`]);
+    await settled(pageKeys, [`${TRIP_A}:a-d1`]);
+  });
+
+  describe('page turn', () => {
+    const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+    const paper = () => screen.getAllByTestId('book-page').find((el) => !el.closest(LAYERS))!;
+    const drag = (target: Element, from: number, to: number, steps: number) => {
+      fireEvent.pointerDown(target, { pointerId: 1, clientX: from, clientY: 300, button: 0 });
+      const xs: number[] = [];
+      for (let i = 1; i <= steps; i += 1) xs.push(from + ((to - from) * i) / steps);
+      return xs;
+    };
+
+    it('a key turn peels with the next page on the back face, then settles on the new spread', async () => {
+      setViewport(true);
+      await mounted(TRIP_A);
+      fireEvent.keyDown(window, { key: 'ArrowRight' });
+      const back = screen.getByTestId('turn-back');
+      expect(within(back).getByTestId('book-page')).toHaveAttribute('data-page-key', `${TRIP_A}:a-d0`);
+      expect(getComputedStyle(back).backgroundColor).not.toBe('');
+      await settled(pageKeys, [`${TRIP_A}:a-d0`, `${TRIP_A}:a-d1`]);
+      expect(screen.queryByTestId('book-turn')).toBeNull();
+    });
+
+    it('on a phone the back face is plain paper', async () => {
+      setViewport(false);
+      await mounted(TRIP_A);
+      fireEvent.keyDown(window, { key: 'PageDown' });
+      expect(within(screen.getByTestId('turn-back')).queryByTestId('book-page')).toBeNull();
+      await settled(pageKeys, [`${TRIP_A}:a-d0`]);
+    });
+
+    it('prefers-reduced-motion cross-fades instead of peeling', async () => {
+      setViewport(true, true);
+      await mounted(TRIP_A);
+      fireEvent.keyDown(window, { key: 'ArrowRight' });
+      expect(screen.queryByTestId('book-turn')).toBeNull();
+      expect(pageKeys()).toEqual([`${TRIP_A}:a-d0`, `${TRIP_A}:a-d1`]);
+      expect(screen.getByTestId('book-fade')).toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByTestId('book-fade')).toBeNull());
+    });
+
+    it('the closed cover opens as a board, not as a peel', async () => {
+      setViewport(true);
+      await mounted();
+      fireEvent.keyDown(window, { key: 'ArrowRight' });
+      expect(screen.getByTestId('book-board')).toBeInTheDocument();
+      expect(screen.queryByTestId('book-turn')).toBeNull();
+      await waitFor(() => expect(screen.queryByTestId('book-board')).toBeNull());
+    });
+
+    it('a drag on empty paper turns without rendering React per pointer move', async () => {
+      setViewport(true);
+      const commits = vi.fn();
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const router = createMemoryRouter([{ path: '*', element: <JournalBook initialTripId={TRIP_A} onNavigateToAtlas={vi.fn()} /> }]);
+      render(
+        <QueryClientProvider client={client}>
+          <Profiler id="book" onRender={commits}>
+            <RouterProvider router={router} />
+          </Profiler>
+        </QueryClientProvider>
+      );
+      await screen.findByTestId('book');
+      await settled(pageKeys, [`padding-${TRIP_A}`, `${TRIP_A}:a-op`]);
+      const book = screen.getByTestId('book');
+      const target = paper();
+
+      const xs = drag(target, 400, -100, 40);
+      fireEvent.pointerMove(book, { pointerId: 1, clientX: xs[0], clientY: 300 });
+      fireEvent.pointerMove(book, { pointerId: 1, clientX: xs[1], clientY: 300 });
+      const layer = await screen.findByTestId('book-turn');
+      expect(layer).toHaveAttribute('data-turn-driver', 'pointer');
+
+      const before = commits.mock.calls.length;
+      for (const x of xs.slice(2)) fireEvent.pointerMove(book, { pointerId: 1, clientX: x, clientY: 300 });
+      expect(commits.mock.calls.length).toBe(before);
+
+      await sleep(150);
+      fireEvent.pointerMove(book, { pointerId: 1, clientX: -102, clientY: 300 });
+      fireEvent.pointerUp(book, { pointerId: 1, clientX: -102, clientY: 300 });
+      await settled(pageKeys, [`${TRIP_A}:a-d0`, `${TRIP_A}:a-d1`]);
+    });
+
+    it('a short, slow drag falls back to the same spread', async () => {
+      setViewport(true);
+      await mounted(TRIP_A);
+      const xs = drag(paper(), 400, 380, 4);
+      const book = screen.getByTestId('book');
+      for (const x of xs) fireEvent.pointerMove(book, { pointerId: 1, clientX: x, clientY: 300 });
+      fireEvent.pointerMove(book, { pointerId: 1, clientX: 340, clientY: 300 });
+      await screen.findByTestId('book-turn');
+      await sleep(150);
+      fireEvent.pointerMove(book, { pointerId: 1, clientX: 338, clientY: 300 });
+      fireEvent.pointerUp(book, { pointerId: 1, clientX: 340, clientY: 300 });
+      await waitFor(() => expect(screen.queryByTestId('book-turn')).toBeNull());
+      expect(pageKeys()).toEqual([`padding-${TRIP_A}`, `${TRIP_A}:a-op`]);
+    });
+
+    it('when reading, a swipe that starts on a placed element still turns the page', async () => {
+      setViewport(true);
+      await mounted(TRIP_A);
+      fireEvent.keyDown(window, { key: 'ArrowRight' });
+      await waitFor(() => expect(screen.queryByTestId('book-turn')).toBeNull());
+      const element = document.querySelector('[data-element-id]')!;
+      const book = screen.getByTestId('book');
+      fireEvent.pointerDown(element, { pointerId: 2, clientX: 400, clientY: 300, button: 0 });
+      fireEvent.pointerMove(book, { pointerId: 2, clientX: 300, clientY: 300 });
+      expect(await screen.findByTestId('book-turn')).toBeInTheDocument();
+      fireEvent.pointerUp(book, { pointerId: 2 });
+      await waitFor(() => expect(screen.queryByTestId('book-turn')).toBeNull());
+    });
+
+    it('in design mode a drag on a placed element, and any drag on an opted-out editor, does not turn the page', async () => {
+      setViewport(true);
+      await mounted(TRIP_A);
+      fireEvent.keyDown(window, { key: 'ArrowRight' });
+      await waitFor(() => expect(screen.queryByTestId('book-turn')).toBeNull());
+      paper().setAttribute('data-mode', 'design');
+      const element = document.querySelector('[data-element-id]')!;
+      const book = screen.getByTestId('book');
+      fireEvent.pointerDown(element, { pointerId: 2, clientX: 400, clientY: 300, button: 0 });
+      fireEvent.pointerMove(book, { pointerId: 2, clientX: 300, clientY: 300 });
+      fireEvent.pointerMove(book, { pointerId: 2, clientX: 100, clientY: 300 });
+      expect(screen.queryByTestId('book-turn')).toBeNull();
+      fireEvent.pointerUp(book, { pointerId: 2 });
+
+      const fenced = document.createElement('div');
+      fenced.dataset.noBookSwipe = 'true';
+      paper().appendChild(fenced);
+      fireEvent.pointerDown(fenced, { pointerId: 3, clientX: 400, clientY: 300, button: 0 });
+      fireEvent.pointerMove(book, { pointerId: 3, clientX: 100, clientY: 300 });
+      expect(screen.queryByTestId('book-turn')).toBeNull();
+    });
   });
 });

@@ -4,6 +4,7 @@ export default {
   routes: ['/', '/trips', '/atlas', '/settings'],
   flows: [
     'docs/design/2026-12-17-journal-book-v2/flows/ratio-and-drift.mjs',
+    'docs/design/2026-12-17-journal-book-v2/flows/turn-opaque.mjs',
   ],
   ignoreRequests: [{ url: /\/api\/auth\/me$/, status: 401 }],
 };

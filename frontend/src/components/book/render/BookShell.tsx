@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties, HTMLAttributes, ReactNode } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -39,6 +39,13 @@ interface BookShellProps {
   links: readonly PagerLink[];
   /** Fore-edge tabs and the ribbon sit on the book frame. */
   fixtures: ReactNode;
+  /** A running page turn or fade lies over the leaf whose side it belongs to. */
+  leftOverlay?: ReactNode;
+  rightOverlay?: ReactNode;
+  /** Pointer handlers that turn the page by dragging empty paper. */
+  gesture?: HTMLAttributes<HTMLElement>;
+  /** A drag is turning the page: it must not select text. */
+  turning?: boolean;
 }
 
 const FOCUS = 'outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--book-focus)]';
@@ -50,22 +57,6 @@ function stackShadow(side: 'left' | 'right', steps: number): string {
     const colour = k % 2 === 1 ? 'var(--book-paper-edge)' : 'var(--book-deck)';
     return `${sign * k}px ${Math.floor(k / 2)}px 0 ${colour}`;
   }).join(', ');
-}
-
-/** The closed book has only its linen board; the cover itself is drawn by its own task. */
-export function CoverBoard() {
-  return (
-    <div
-      data-testid="book-cover"
-      style={{
-        width: PAGE_W,
-        height: PAGE_H,
-        borderRadius: '2px 5px 5px 2px',
-        background: BOOK_FRAME_STYLE.background,
-        boxShadow: 'inset 0 0 0 1px var(--book-linen-edge)',
-      }}
-    />
-  );
 }
 
 function Edge({ side, label, onClick }: { side: 'prev' | 'next'; label: string; onClick(): void }) {
@@ -109,7 +100,7 @@ function RoundButton({ label, disabled, onClick, children }: { label: string; di
 }
 
 export function BookShell(props: BookShellProps) {
-  const { mode, left, right, stack, title, subtitle, pageLabel, canPrev, canNext, onPrev, onNext, closed, links, fixtures } = props;
+  const { mode, left, right, stack, title, subtitle, pageLabel, canPrev, canNext, onPrev, onNext, closed, links, fixtures, leftOverlay, rightOverlay, gesture, turning } = props;
   const { t } = useTranslation();
   const { ref, viewport } = useDeskViewport();
   const scale = computeBookScale(viewport, mode, BOOK_CHROME[mode]);
@@ -126,8 +117,10 @@ export function BookShell(props: BookShellProps) {
       ref={ref}
       data-testid="book"
       data-book-mode={mode}
-      className="relative flex min-h-0 flex-1 flex-col overflow-clip text-[var(--book-desk-ink)]"
-      style={{ background: 'var(--book-weave), var(--book-desk)' }}
+      data-turning={turning ? 'true' : undefined}
+      className="relative flex min-h-0 flex-1 flex-col overflow-clip text-[var(--book-desk-ink)] data-[turning=true]:select-none"
+      style={{ background: 'var(--book-weave), var(--book-desk)', touchAction: 'pan-y' }}
+      {...gesture}
     >
       <div className="flex shrink-0 items-center gap-2 px-6 text-[var(--book-desk-muted)]" style={{ height: DESK_BAR_H }}>
         <b className="min-w-0 truncate text-lg font-semibold text-[var(--book-desk-ink)]" style={{ fontFamily: 'var(--font-serif)' }}>
@@ -158,6 +151,7 @@ export function BookShell(props: BookShellProps) {
                   {left}
                   <span aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ borderRadius: 'inherit', background: BOOK_FRAME_STYLE.leftShade }} />
                   {canPrev && <Edge side="prev" label={prevLabel} onClick={onPrev} />}
+                  {leftOverlay}
                 </div>
               )}
               {right && (
@@ -169,6 +163,7 @@ export function BookShell(props: BookShellProps) {
                   {canNext && <CornerCurl />}
                   {!left && canPrev && <Edge side="prev" label={prevLabel} onClick={onPrev} />}
                   {canNext && <Edge side="next" label={nextLabel} onClick={onNext} />}
+                  {rightOverlay}
                 </div>
               )}
               {fixtures}

@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Bookmark, List } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useMediaQuery } from '@/lib/useMediaQuery';
+import { REDUCED_FADE_MS, REDUCED_MOTION_QUERY } from './config/motion';
 import { SPREAD_MEDIA_QUERY } from './config/shell';
 import {
   buildTabItems,
@@ -24,10 +25,15 @@ import { useBook } from './state/useBook';
 import { hasUnsavedWork, useUnsavedGuard } from './state/useUnsavedGuard';
 import { BlankPage } from './render/BlankPage';
 import { BookActionsContext, type BookActions } from './render/BookActionsContext';
-import { BookShell, CoverBoard, type PagerLink } from './render/BookShell';
+import { BookShell, type PagerLink } from './render/BookShell';
 import { ChapterTabs, TodayRibbon, type RibbonPlacement } from './render/ChapterTabs';
+import { CoverBoard, CoverBoardTurn } from './render/CoverBoard';
+import { FadeLayer } from './render/FadeLayer';
 import { Lightbox, type LightboxState } from './render/Lightbox';
 import { PageStage } from './render/PageStage';
+import { TurnLayer, type SpreadView, type TurnDirection, type TurnDriver } from './render/TurnLayer';
+import { newTurnDrive, type TurnDrive } from './render/turnDrive';
+import { useTurnGesture } from './render/useTurnGesture';
 import { UnsavedDialog } from './render/UnsavedDialog';
 
 export interface JournalBookProps {
@@ -36,6 +42,15 @@ export interface JournalBookProps {
 }
 
 const EDITABLE_TARGET = 'input, textarea, select, [contenteditable=""], [contenteditable="true"], [role="dialog"]';
+interface ActiveTurn {
+  to: number;
+  dir: TurnDirection;
+  driver: TurnDriver;
+  grab: 'top' | 'bottom';
+  /** The cover swings as a stiff board; every other turn peels. */
+  board: boolean;
+}
+
 const NEXT_KEYS = ['ArrowRight', 'PageDown'];
 const PREV_KEYS = ['ArrowLeft', 'PageUp'];
 
@@ -57,15 +72,58 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
   const keyedIndex = leafKey ? sequence.findIndex((leaf) => leaf.key === leafKey) : -1;
   const index = normalizeIndex(keyedIndex >= 0 ? keyedIndex : startIndex, mode, length);
 
-  const goTo = useCallback(
-    (target: number) => {
-      if (target >= 0 && target < length) setLeafKey(sequence[target].key);
+  const reducedMotion = useMediaQuery(REDUCED_MOTION_QUERY, false);
+  const drive = useRef<TurnDrive>(newTurnDrive());
+  const [turning, setTurning] = useState<ActiveTurn | null>(null);
+  const [fadeFrom, setFadeFrom] = useState<SpreadView | null>(null);
+  useEffect(() => {
+    if (!fadeFrom) return;
+    const timer = setTimeout(() => setFadeFrom(null), REDUCED_FADE_MS);
+    return () => clearTimeout(timer);
+  }, [fadeFrom]);
+
+  const requestTurn = useCallback(
+    (target: number, driver: TurnDriver, grab: 'top' | 'bottom' = 'bottom') => {
+      const to = normalizeIndex(target, mode, length);
+      if (turning || to === index || to < 0 || to >= length) return;
+      const jump = () => setLeafKey(sequence[to].key);
+      const from = spreadAt(sequence, index, mode);
+      if (reducedMotion) {
+        setFadeFrom(from);
+        jump();
+        return;
+      }
+      const board = index === 0 || to === 0;
+      const dir: TurnDirection = to > index ? 'next' : 'prev';
+      const carrier = board ? spreadAt(sequence, normalizeIndex(1, mode, length), mode).right : dir === 'next' || mode === 'single' ? from.right : from.left;
+      if (!carrier) {
+        jump();
+        return;
+      }
+      if (driver === 'auto') drive.current = newTurnDrive();
+      setTurning({ to, dir, driver, grab, board });
     },
-    [sequence, length]
+    [turning, index, length, mode, reducedMotion, sequence]
   );
+  const finishTurn = useCallback(
+    (completed: boolean) => {
+      if (completed && turning) setLeafKey(sequence[turning.to]?.key ?? null);
+      setTurning(null);
+    },
+    [turning, sequence]
+  );
+
+  const goTo = useCallback((target: number) => requestTurn(target, 'auto'), [requestTurn]);
   const step = useCallback((direction: 1 | -1) => goTo(stepIndex(index, direction, mode, length)), [goTo, index, mode, length]);
 
   const lightboxOpen = lightbox !== null;
+  const gesture = useTurnGesture({
+    enabled: !turning && !fadeFrom && !lightboxOpen,
+    canStep: (dir) => canStep(index, dir === 'next' ? 1 : -1, mode, length),
+    onStart: (dir, grab) => requestTurn(stepIndex(index, dir === 'next' ? 1 : -1, mode, length), 'pointer', grab),
+    drive,
+  });
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (lightboxOpen || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
@@ -102,7 +160,8 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
     );
   }
 
-  const view = spreadAt(sequence, index, mode);
+  const shownIndex = turning?.board ? normalizeIndex(1, mode, length) : index;
+  const view = spreadAt(sequence, shownIndex, mode);
   const tripById = new Map(trips.map((trip) => [trip.tripId, trip]));
 
   const renderLeaf = (leaf: BookLeaf | undefined) => {
@@ -143,9 +202,9 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
     (leaf) => (leaf.tripId && leaf.pageIndex !== undefined ? chapter(leaf.tripId)?.doc.pages[leaf.pageIndex]?.dayId ?? undefined : undefined),
     today
   );
-  const ribbonPlacement: RibbonPlacement = mode === 'single' ? 'single' : shown.length === 1 && index === 0 ? 'cover' : 'spread';
+  const ribbonPlacement: RibbonPlacement = mode === 'single' ? 'single' : shown.length === 1 && shownIndex === 0 ? 'cover' : 'spread';
 
-  const label = pageLabel(sequence, index, mode);
+  const label = pageLabel(sequence, shownIndex, mode);
   const total = Math.max(0, ...sequence.map((leaf) => leaf.number ?? 0));
   const pageText =
     label.kind === 'cover'
@@ -164,10 +223,38 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
     links.push({ key: 'contents', label: t('book.tabs.contents'), icon: <List aria-hidden="true" width={15} height={15} />, onClick: () => goTo(contentsIndex(sequence)) });
   }
 
-  const before = Math.max(0, index);
+  const before = Math.max(0, shownIndex);
   const stack = stackSteps(before, Math.max(0, length - before - shown.length));
   const title = activeTrip ? chapterTitle(activeTrip, book.doc) : contentsActive ? t('book.tabs.contents') : t('book.crumb.root');
   const chapterNumber = activeTrip ? trips.indexOf(activeTrip) + 1 : 0;
+
+  const turnSide = turning && !turning.board && mode === 'spread' && turning.dir === 'prev' ? 'left' : 'right';
+  const turnNode = turning ? (
+    turning.board ? (
+      <CoverBoardTurn
+        dir={turning.to === 0 ? 'close' : 'open'}
+        mode={mode}
+        driver={turning.driver}
+        drive={drive}
+        front={<CoverBoard />}
+        back={mode === 'spread' ? renderLeaf(sequence[1]) : null}
+        onDone={finishTurn}
+      />
+    ) : (
+      <TurnLayer
+        from={spreadAt(sequence, index, mode)}
+        to={spreadAt(sequence, turning.to, mode)}
+        dir={turning.dir}
+        driver={turning.driver}
+        mode={mode}
+        grab={turning.grab}
+        drive={drive}
+        renderLeaf={renderLeaf}
+        onDone={finishTurn}
+      />
+    )
+  ) : null;
+  const fadeNode = (leaf: BookLeaf | undefined) => (fadeFrom && leaf ? <FadeLayer>{renderLeaf(leaf)}</FadeLayer> : null);
 
   return (
     <BookActionsContext.Provider value={actions}>
@@ -185,6 +272,10 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
         onNext={() => step(1)}
         closed={view.right?.kind === 'cover'}
         links={links}
+        gesture={gesture}
+        turning={turning !== null}
+        leftOverlay={turnSide === 'left' ? turnNode : fadeNode(fadeFrom?.left)}
+        rightOverlay={turnSide === 'right' ? turnNode : fadeNode(fadeFrom?.right)}
         fixtures={
           <>
             {mode === 'spread' && <ChapterTabs items={tabItems} hidden={hidden} onSelect={selectTab} onMore={() => goTo(contentsIndex(sequence))} />}
