@@ -145,6 +145,35 @@ export const bookState = async (page) => {
     });
 };
 
+/** Names the first chapter, page and element where two book states part, so a failed restore says what moved. */
+export function bookStateDiff(actual, expected) {
+  const key = (state) => new Map(state.map((chapter) => [chapter.tripId, chapter]));
+  const was = key(expected);
+  const now = key(actual);
+  for (const [tripId, chapter] of was) {
+    const after = now.get(tripId);
+    if (!after) return `chapter ${tripId} is gone`;
+    const pagesNow = new Map(after.pages.map((p) => [p.id, p]));
+    if (after.pages.map((p) => p.id).join() !== chapter.pages.map((p) => p.id).join()) return `chapter ${tripId}: pages ${chapter.pages.map((p) => p.id).join(',')} became ${after.pages.map((p) => p.id).join(',')}`;
+    for (const p of chapter.pages) {
+      const q = pagesNow.get(p.id);
+      if (q.arrangedBy !== p.arrangedBy) return `chapter ${tripId} page ${p.id}: arrangedBy ${p.arrangedBy} became ${q.arrangedBy}`;
+      const elNow = new Map(q.elements.map((e) => [e[0], e]));
+      for (const e of p.elements) {
+        const f = elNow.get(e[0]);
+        if (JSON.stringify(f) !== JSON.stringify(e)) return `chapter ${tripId} page ${p.id}: element ${JSON.stringify(e)} became ${JSON.stringify(f ?? null)}`;
+      }
+      if (q.elements.length !== p.elements.length) return `chapter ${tripId} page ${p.id}: ${p.elements.length} elements became ${q.elements.length}`;
+    }
+  }
+  return now.size !== was.size ? `${was.size} chapters became ${now.size}` : null;
+}
+
+export async function assertBookRestored(page, before) {
+  const diff = bookStateDiff(await bookState(page), before);
+  assert.equal(diff, null, `the flow did not leave the demo book as it found it: ${diff}`);
+}
+
 /** Counts autosave PUTs still in flight, so the flow can tell when the book has been written back. */
 export function watchSaves(page) {
   const state = { inFlight: 0 };

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { assertOpaque, bookState, LIMITS, openBook, settled, undoAll, waitForTurnEnd, watchSaves } from './book.mjs';
+import { assertBookRestored, assertOpaque, bookState, LIMITS, openBook, settled, undoAll, waitForTurnEnd, watchSaves } from './book.mjs';
 
 const DESKTOP_MIN_WIDTH = 1024;
 const SETTLE_MS = 300;
@@ -431,7 +431,7 @@ export default async function ({ page, baseUrl, viewport, shot }) {
     await undoAll(page);
     await settled(page, saves);
   }
-  assert.deepEqual(await bookState(page), before, 'the flow did not leave the demo book as it found it');
+  await assertBookRestored(page, before);
   assert.deepEqual(await chapterFacts(page), factsBefore, 'the flow changed a chapter fill mode, removed day or generated day key');
   if (failure) throw failure;
 }

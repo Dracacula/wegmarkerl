@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { assertOpaque, bookState, LIMITS, openBook, settled, undoAll, waitForTurnEnd, watchSaves } from './book.mjs';
+import { assertBookRestored, assertOpaque, bookState, LIMITS, openBook, settled, undoAll, waitForTurnEnd, watchSaves } from './book.mjs';
 
 const DESKTOP_MIN_WIDTH = 1024;
 const MIN_TRAY_WIDTH_RATIO = 0.9;
@@ -238,6 +238,6 @@ export default async function ({ page, baseUrl, viewport, shot }) {
     await undoAll(page);
     await settled(page, saves);
   }
-  assert.deepEqual(await bookState(page), before, 'the flow did not leave the demo book as it found it');
+  await assertBookRestored(page, before);
   if (failure) throw failure;
 }
