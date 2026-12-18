@@ -215,7 +215,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
     coverPhotoUrl: coverPhotoId ? api.attachments.url(coverPhotoId) : undefined,
     trips,
     today,
-    rows: contentsRows(sequence, book.doc, openTripId),
+    rows: contentsRows(sequence, book.doc, openTripId, { includeHidden: true }),
     onJump: (leafKey) => goTo(sequence.findIndex((leaf) => leaf.key === leafKey)),
   };
   const ribbonPlacement: RibbonPlacement = mode === 'single' ? 'single' : shown.length === 1 && shownIndex === 0 ? 'cover' : 'spread';

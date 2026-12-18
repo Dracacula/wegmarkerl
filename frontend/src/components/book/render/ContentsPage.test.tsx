@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { setAppLocale } from '@/i18n';
 import type { JournalTripDto } from '@/lib/types';
@@ -9,6 +9,10 @@ import { ContentsPage } from './ContentsPage';
 
 const TODAY = '2026-06-15';
 const guid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+
+function manyDays(count: number): string[] {
+  return Array.from({ length: count }, (_, i) => `2026-06-${String(10 + (i % 15)).padStart(2, '0')}`);
+}
 
 function trip(n: number, title: string, dayDates: string[], startDate: string | null = dayDates[0] ?? null): JournalTripDto {
   const tripId = guid(n);
@@ -70,12 +74,12 @@ function setup({ trips = [PAST, NOW, AHEAD], openTripId, mode = 'read', pageInde
   const book = defaultBookDocument();
   edit?.(book, trips);
   const sequence = buildBookSequence(trips, book, TODAY);
-  const rows = contentsRows(sequence, book, openTripId, { includeHidden: mode === 'design' });
+  const rows = contentsRows(sequence, book, openTripId, { includeHidden: true });
   render(<ContentsPage rows={rows} trips={trips} book={book} today={TODAY} pageIndex={pageIndex} mode={mode} onJump={onJump} />);
   return { sequence, onJump };
 }
 
-beforeAll(() => setAppLocale('en'));
+beforeEach(() => setAppLocale('en'));
 
 describe('ContentsPage', () => {
   it('lists chapters with display-title override and page numbers', () => {
@@ -166,5 +170,43 @@ describe('ContentsPage', () => {
     const row = screen.getByTestId('contents-row');
     expect(title.closest('[data-testid="contents-row"]')).toBe(row);
     expect(screen.getByTestId('contents-page-number')).toBeVisible();
+  });
+
+  describe('fold-out that does not fit', () => {
+    const BIG = trip(40, 'Grand tour', manyDays(30));
+
+    it('shows the rows that fit plus "+N more days" and no scroll container', () => {
+      setup({ trips: [PAST, BIG], openTripId: BIG.tripId });
+      const days = screen.getAllByTestId('contents-day');
+      const more = screen.getByTestId('contents-more-days');
+      expect(days.length).toBeGreaterThan(3);
+      expect(days.length).toBeLessThan(30);
+      expect(more).toHaveTextContent(`+${30 - days.length} more days`);
+      expect(screen.getByTestId('book-contents').querySelector('ol')!.className).not.toMatch(/overflow-y-auto|overflow-auto/);
+    });
+
+    it('"+N more days" jumps to the chapter opener', () => {
+      const { sequence, onJump } = setup({ trips: [PAST, BIG], openTripId: BIG.tripId });
+      fireEvent.click(within(screen.getByTestId('contents-more-days')).getByRole('button'));
+      expect(onJump).toHaveBeenLastCalledWith(sequence.find((l) => l.tripId === BIG.tripId && l.kind === 'opener')!.key);
+    });
+
+    it('never adds contents pages: the page count is the same whichever chapter is open', () => {
+      const trips = [PAST, BIG, AHEAD];
+      const book = defaultBookDocument();
+      const count = (open?: string) => {
+        const seq = buildBookSequence(trips, book, TODAY);
+        contentsRows(seq, book, open);
+        return seq.filter((l) => l.kind === 'contents').length;
+      };
+      expect(count(BIG.tripId)).toBe(count(PAST.tripId));
+      expect(count(undefined)).toBe(1);
+    });
+
+    it('shows every day when they all fit', () => {
+      setup({ trips: [PAST, NOW], openTripId: NOW.tripId });
+      expect(screen.getAllByTestId('contents-day')).toHaveLength(3);
+      expect(screen.queryByTestId('contents-more-days')).toBeNull();
+    });
   });
 });

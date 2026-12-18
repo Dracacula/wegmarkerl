@@ -1422,7 +1422,9 @@
       "belongsTo": "Dieses Buch gehört"
     },
     "contents": {
-      "hidden": "ausgeblendet"
+      "hidden": "ausgeblendet",
+      "moreDays_one": "+{{count}} weiterer Tag",
+      "moreDays_other": "+{{count}} weitere Tage"
     },
     "ribbon": {
       "today": "Heute"

@@ -1422,7 +1422,9 @@
       "belongsTo": "This book belongs to"
     },
     "contents": {
-      "hidden": "hidden"
+      "hidden": "hidden",
+      "moreDays_one": "+{{count}} more day",
+      "moreDays_other": "+{{count}} more days"
     },
     "ribbon": {
       "today": "Today"

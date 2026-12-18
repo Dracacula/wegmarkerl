@@ -49,7 +49,7 @@ export const COVER_STYLE = {
 
 export const ENDPAPER = {
   grid: 16,
-  plate: { left: 126, top: 232, width: 240, padTop: 20, padSide: 16, padBottom: 18, rotationDeg: -1, emblem: 38, nameSize: 24, nameMaxLines: 3 },
+  plate: { left: 126, top: 232, width: 240, padTop: 20, padSide: 16, padBottom: 18, rotationDeg: -1, emblem: 38, nameSize: 24, nameMaxLines: 3, captionSize: 12 },
 } as const;
 
 export const CONTENTS_STYLE = {
@@ -59,10 +59,22 @@ export const CONTENTS_STYLE = {
   headingSize: 40,
   dedicationSize: 17,
   dedicationLine: 24,
+  dedicationLines: 2,
+  dedicationGap: 12,
   listTop: 22,
   chapterRowH: 38,
   dayRowH: 30,
   dayIndent: 34,
+  rowBleed: 8,
+  chapterSize: 17,
+  chapterDateSize: 12,
+  daySize: 15.5,
+  dayLabelSize: 11.5,
+  numberSize: 14,
+  dayNumberSize: 13,
+  badgeSize: 12,
+  leaderTop: 9,
+  chevron: 14,
   /** Room the folio keeps clear at the bottom of the list. */
   listBottom: 56,
 } as const;

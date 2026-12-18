@@ -29,7 +29,7 @@ export function InsideCover({ book, displayName }: { book: JournalBookDocument; 
         <span className="mx-auto mb-2 block text-[var(--book-green-ink)]" style={{ width: PLATE.emblem }}>
           <CoverEmblem name="compass" size={PLATE.emblem} />
         </span>
-        <span className="font-numeric block font-semibold text-[var(--book-ink-3)]" style={{ fontSize: 12, letterSpacing: '0.08em' }}>
+        <span className="font-numeric block font-semibold text-[var(--book-ink-3)]" style={{ fontSize: PLATE.captionSize, letterSpacing: '0.08em' }}>
           {t('book.bookplate.belongsTo')}
         </span>
         {name && (
