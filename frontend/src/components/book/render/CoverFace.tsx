@@ -44,7 +44,9 @@ export function CoverFace({ book, displayName, photoUrl, edits }: CoverFaceProps
   const foil = COVER_FOILS[cover.foil as keyof typeof COVER_FOILS] ?? COVER_FOILS.brass;
   const title = cover.title?.trim() || t('book.cover.defaultTitle');
   const nameLine = effectiveNameLine(book, displayName).trim();
-  const front = cover.front === 'photo' && !photoUrl && !edits ? 'label' : cover.front;
+  const resolved = cover.front === 'photo' && !photoUrl && !edits ? 'label' : cover.front;
+  // Reading never shows an empty plate: without a name the label is just the plain board.
+  const front = resolved === 'label' && !edits && !nameLine ? 'plain' : resolved;
   const { inset } = COVER_FACE;
 
   return (

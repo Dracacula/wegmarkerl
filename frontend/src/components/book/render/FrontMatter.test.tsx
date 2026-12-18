@@ -51,6 +51,27 @@ describe('CoverFace', () => {
     expect(screen.getByTestId('book-cover-label')).toHaveTextContent('Mara');
   });
 
+  it('a label front without any name is the plain board, not an empty plate', () => {
+    const book = defaultBookDocument();
+    book.cover = { ...book.cover, front: 'label' };
+    render(<CoverFace book={book} displayName="" />);
+    expect(screen.queryByTestId('book-cover-label')).toBeNull();
+    expect(screen.getByTestId('book-cover-face')).toHaveAttribute('data-front', 'plain');
+  });
+
+  it('a photo front without a photo and without a name is the plain board too', () => {
+    render(<CoverFace book={defaultBookDocument()} displayName="" />);
+    expect(screen.queryByTestId('book-cover-label')).toBeNull();
+    expect(screen.queryByTestId('book-cover-window')).toBeNull();
+  });
+
+  it('the label plate shows the name line when one is set', () => {
+    const book = defaultBookDocument();
+    book.cover = { ...book.cover, front: 'label', nameLine: 'Lena' };
+    render(<CoverFace book={book} displayName="" />);
+    expect(screen.getByTestId('book-cover-label')).toHaveTextContent('Lena');
+  });
+
   it('plain front and no emblem draw neither window nor label nor emblem', () => {
     const book = defaultBookDocument();
     book.cover = { ...book.cover, front: 'plain', emblem: 'none' };

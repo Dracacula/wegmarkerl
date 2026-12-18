@@ -15,14 +15,12 @@ import {
   daysUntilStart,
   goToTodayIndex,
   normalizeIndex,
-  pageLabel,
-  stackSteps,
   todayLeafIndex,
   visibleTabs,
   type TabItem,
 } from './domain/bookNavigation';
 import { BOOK_SCOPE_ID, CONTENTS_PAGE_ID } from './domain/bookScope';
-import { contentsRows, leafIndexOf, spreadAt, type BookLeaf } from './domain/bookSequence';
+import { contentsRows, leafIndexOf, type BookLeaf } from './domain/bookSequence';
 import { patchPageElement } from './domain/patchElement';
 import { CoverEditor } from './edit/CoverEditor';
 import { DesignBarEnd, ModeSwitch } from './edit/DesignControls';
@@ -45,6 +43,7 @@ import { PageStage } from './render/PageStage';
 import { QuickAdd } from './render/QuickAdd';
 import { SyncBar } from './render/SyncBar';
 import { phoneChrome } from './render/phoneChrome';
+import { pagerState } from './render/pagerState';
 import { useBookTurning } from './render/useBookTurning';
 import { UnsavedDialog } from './render/UnsavedDialog';
 
@@ -84,7 +83,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
     paused: lightboxOpen,
     onKey: (event) => designKey.current(event),
   });
-  const view = spreadAt(sequence, shownIndex, mode);
+  const { view, shown, pageText, stack } = pagerState(t, sequence, shownIndex, mode);
   const photos = usePhotoPicker({ trips, uploadPhoto: bookState.uploadPhoto });
   const visible = [view.left, view.right].flatMap((leaf) =>
     leaf?.kind === 'contents' && (leaf.pageIndex ?? 0) === 0
@@ -175,7 +174,6 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
     );
   };
 
-  const shown = [view.left, view.right].filter((leaf): leaf is BookLeaf => leaf !== undefined);
   const activeTripId = view.right?.tripId ?? view.left?.tripId;
   const contentsActive = shown.some((leaf) => leaf.kind === 'contents');
   const activeTrip = activeTripId ? tripById.get(activeTripId) : undefined;
@@ -211,19 +209,6 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
   };
   const ribbonPlacement: RibbonPlacement = mode === 'single' ? 'single' : shown.length === 1 && shownIndex === 0 ? 'cover' : 'spread';
 
-  const label = pageLabel(sequence, shownIndex, mode);
-  const total = Math.max(0, ...sequence.map((leaf) => leaf.number ?? 0));
-  const pageText =
-    label.kind === 'cover'
-      ? t('book.nav.cover')
-      : label.kind === 'insideCover'
-        ? t('book.nav.insideCover')
-        : label.kind === 'page'
-          ? t('book.nav.pageOf', { page: label.numbers[0], total })
-          : t('book.nav.pagesOf', { from: label.numbers[0], to: label.numbers[1], total });
-
-  const before = Math.max(0, shownIndex);
-  const stack = stackSteps(before, Math.max(0, length - before - shown.length));
   const title = activeTrip ? chapterTitle(activeTrip, book.doc) : contentsActive ? t('book.tabs.contents') : t('book.crumb.root');
   const chapterNumber = activeTrip ? trips.indexOf(activeTrip) + 1 : 0;
 

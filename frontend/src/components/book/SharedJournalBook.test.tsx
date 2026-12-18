@@ -110,6 +110,18 @@ describe('SharedJournalBook', () => {
     expect(screen.getByTestId('book-begins-on')).toHaveTextContent(/This journal begins on .*September.*2026/);
   });
 
+  it('words the begins-on line and its date in German for a German viewer', async () => {
+    setAppLocale('de');
+    try {
+      open(journal({ beginsOn: '2026-09-01' }, [page('op', 'opener')]));
+      fireEvent.click(screen.getAllByRole('button', { name: /nächste seiten?/i })[0]);
+      await waitFor(() => expect(screen.queryByTestId('book-cover')).toBeNull());
+      expect(screen.getByTestId('book-begins-on')).toHaveTextContent('Dieses Reisetagebuch beginnt am 1. September 2026');
+    } finally {
+      setAppLocale('en');
+    }
+  });
+
   it('has no begins-on line when beginsOn is null', async () => {
     open(journal());
     await openBook();
@@ -134,6 +146,12 @@ describe('SharedJournalBook', () => {
     expect(screen.getByTestId('book-cover-title')).toHaveTextContent('Lisbon notes');
   });
 
+  it.each(['label', 'photo'])('a %s front without a name line draws no empty plate', (front) => {
+    open(journal({ cover: cover({ front, nameLine: null, photoAttachmentId: null }) }));
+    expect(screen.queryByTestId('book-cover-label')).toBeNull();
+    expect(screen.queryByTestId('book-cover-window')).toBeNull();
+  });
+
   it('cover photo comes through the share token', () => {
     open(journal({ cover: cover({ photoAttachmentId: 'att-1' }) }));
     const window = screen.getByTestId('book-cover-window');
@@ -143,7 +161,8 @@ describe('SharedJournalBook', () => {
   it('a missing cover falls back to the catalog defaults and the trip title', () => {
     open(journal({ cover: null }));
     expect(screen.getByTestId('book-cover-title')).toHaveTextContent('Lisbon');
-    expect(screen.getByTestId('book-cover-face')).toHaveAttribute('data-front', 'label');
+    expect(screen.getByTestId('book-cover-face')).toHaveAttribute('data-front', 'plain');
+    expect(screen.queryByTestId('book-cover-label')).toBeNull();
   });
 
   it('opens a chapter photo in the lightbox through the share token, with no Atlas link', async () => {

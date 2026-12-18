@@ -5,8 +5,8 @@ import { useMediaQuery } from '@/lib/useMediaQuery';
 import type { JournalTripDto, SharedJournalDto } from '@/lib/types';
 import { coverLinenColor } from './config/frontMatter';
 import { SPREAD_MEDIA_QUERY } from './config/shell';
-import { canStep, chapterStrip, normalizeIndex, pageLabel, stackSteps } from './domain/bookNavigation';
-import { buildShareSequence, leafIndexOf, spreadAt, type BookLeaf } from './domain/bookSequence';
+import { canStep, chapterStrip, normalizeIndex } from './domain/bookNavigation';
+import { buildShareSequence, leafIndexOf, type BookLeaf } from './domain/bookSequence';
 import { parseChapterDocument } from './domain/chapterDocument';
 import { findDay } from './domain/dayScope';
 import { shareBookDocument } from './domain/shareCover';
@@ -19,6 +19,7 @@ import { CoverFace } from './render/CoverFace';
 import { Lightbox, type LightboxState } from './render/Lightbox';
 import { PageStage } from './render/PageStage';
 import { PageStrip } from './render/PageStrip';
+import { pagerState } from './render/pagerState';
 import { useBookTurning } from './render/useBookTurning';
 
 export interface SharedJournalBookProps {
@@ -88,18 +89,7 @@ export function SharedJournalBook({ journal, shareToken }: SharedJournalBookProp
     );
   };
 
-  const view = spreadAt(sequence, shownIndex, mode);
-  const shown = [view.left, view.right].filter((leaf): leaf is BookLeaf => leaf !== undefined);
-  const label = pageLabel(sequence, shownIndex, mode);
-  const total = Math.max(0, ...sequence.map((leaf) => leaf.number ?? 0));
-  const pageText =
-    label.kind === 'cover'
-      ? t('book.nav.cover')
-      : label.kind === 'page'
-        ? t('book.nav.pageOf', { page: label.numbers[0], total })
-        : t('book.nav.pagesOf', { from: label.numbers[0], to: label.numbers[1], total });
-  const before = Math.max(0, shownIndex);
-  const stack = stackSteps(before, Math.max(0, length - before - shown.length));
+  const { view, pageText, stack } = pagerState(t, sequence, shownIndex, mode);
   const { leftVoid, leftOverlay, rightOverlay } = overlays(renderLeaf);
 
   const stripItems = chapterStrip(sequence, journal.tripId, (leaf) => {
