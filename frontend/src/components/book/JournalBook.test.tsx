@@ -184,11 +184,11 @@ describe('JournalBook', () => {
   it('ArrowRight advances one spread on desktop and one page on phone', async () => {
     setViewport(true);
     const desktop = await mounted(TRIP_A);
-    await settled(pageKeys, [`padding-${TRIP_A}`, `${TRIP_A}:a-op`]);
+    await settled(pageKeys, [`${TRIP_A}:a-op`, `${TRIP_A}:a-d0`]);
     fireEvent.keyDown(window, { key: 'ArrowRight' });
-    await settled(pageKeys, [`${TRIP_A}:a-d0`, `${TRIP_A}:a-d1`]);
+    await settled(pageKeys, [`${TRIP_A}:a-d1`, `padding-${TRIP_B}`]);
     fireEvent.keyDown(window, { key: 'ArrowLeft' });
-    await settled(pageKeys, [`padding-${TRIP_A}`, `${TRIP_A}:a-op`]);
+    await settled(pageKeys, [`${TRIP_A}:a-op`, `${TRIP_A}:a-d0`]);
     desktop.unmount();
 
     setViewport(false);
@@ -213,8 +213,6 @@ describe('JournalBook', () => {
   it('photo click opens lightbox, Escape closes it and returns focus', async () => {
     setViewport(true);
     await mounted(TRIP_A);
-    fireEvent.keyDown(window, { key: 'ArrowRight' });
-    await waitFor(() => expect(screen.queryByTestId('book-turn')).toBeNull());
     const trigger = within(screen.getByTestId('book')).getByRole('button', { name: 'Open photo' });
     trigger.focus();
     fireEvent.click(trigger);
@@ -256,6 +254,25 @@ describe('JournalBook', () => {
     await settled(pageKeys, [`${TRIP_A}:a-d1`]);
   });
 
+  it('a contents row turns to its chapter and the contents list the chapters of the book', async () => {
+    setViewport(true);
+    await mounted(TRIP_A);
+    fireEvent.click(screen.getAllByTestId('contents-tab')[0]);
+    await settled(pageKeys, ['inside-cover', 'contents-0']);
+    expect(screen.getAllByTestId('contents-row')).toHaveLength(2);
+    fireEvent.click(within(screen.getAllByTestId('contents-row')[1]).getByRole('button'));
+    await settled(pageKeys, [`${TRIP_B}:b-op`, `${TRIP_B}:b-d0`]);
+  });
+
+  it('the closed cover shows the default title and the inside cover shows the bookplate', async () => {
+    setViewport(true);
+    await mounted();
+    expect(screen.getByTestId('book-cover-title')).toHaveTextContent('My journal');
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    await waitFor(() => expect(screen.queryByTestId('book-board')).toBeNull());
+    expect(screen.getByTestId('book-bookplate')).toBeInTheDocument();
+  });
+
   describe('page turn', () => {
     const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
     const paper = () => screen.getAllByTestId('book-page').find((el) => !el.closest(LAYERS))!;
@@ -271,9 +288,9 @@ describe('JournalBook', () => {
       await mounted(TRIP_A);
       fireEvent.keyDown(window, { key: 'ArrowRight' });
       const back = screen.getByTestId('turn-back');
-      expect(within(back).getByTestId('book-page')).toHaveAttribute('data-page-key', `${TRIP_A}:a-d0`);
+      expect(within(back).getByTestId('book-page')).toHaveAttribute('data-page-key', `${TRIP_A}:a-d1`);
       expect(getComputedStyle(back).backgroundColor).not.toBe('');
-      await settled(pageKeys, [`${TRIP_A}:a-d0`, `${TRIP_A}:a-d1`]);
+      await settled(pageKeys, [`${TRIP_A}:a-d1`, `padding-${TRIP_B}`]);
       expect(screen.queryByTestId('book-turn')).toBeNull();
     });
 
@@ -290,7 +307,7 @@ describe('JournalBook', () => {
       await mounted(TRIP_A);
       fireEvent.keyDown(window, { key: 'ArrowRight' });
       expect(screen.queryByTestId('book-turn')).toBeNull();
-      expect(pageKeys()).toEqual([`${TRIP_A}:a-d0`, `${TRIP_A}:a-d1`]);
+      expect(pageKeys()).toEqual([`${TRIP_A}:a-d1`, `padding-${TRIP_B}`]);
       expect(screen.getByTestId('book-fade')).toBeInTheDocument();
       await waitFor(() => expect(screen.queryByTestId('book-fade')).toBeNull());
     });
@@ -318,6 +335,38 @@ describe('JournalBook', () => {
       expect(frame().style.transform).toBe('');
     });
 
+    it('the left half is empty desk while the cover board swings, in both directions', async () => {
+      setViewport(true);
+      await mounted();
+      expect(screen.queryByTestId('book-leaf-left')).toBeNull();
+
+      fireEvent.keyDown(window, { key: 'ArrowRight' });
+      expect(screen.getByTestId('book-board')).toBeInTheDocument();
+      expect(screen.queryByTestId('book-leaf-left')).toBeNull();
+      expect(screen.getByTestId('book-left-void')).toBeInTheDocument();
+      expect(screen.getByTestId('book-case')).toHaveAttribute('data-half', 'right');
+      const shown = screen.getAllByTestId('book-page').filter((el) => !el.closest('[data-testid="book-board"]'));
+      expect(shown.map((el) => el.getAttribute('data-page-kind'))).toEqual(['contents']);
+
+      await waitFor(() => expect(screen.queryByTestId('book-board')).toBeNull());
+      expect(within(screen.getByTestId('book-leaf-left')).getByTestId('book-bookplate')).toBeInTheDocument();
+      expect(screen.getByTestId('book-case')).not.toHaveAttribute('data-half');
+
+      fireEvent.keyDown(window, { key: 'ArrowLeft' });
+      expect(screen.getByTestId('book-board')).toHaveAttribute('data-board-dir', 'close');
+      expect(screen.queryByTestId('book-leaf-left')).toBeNull();
+      await waitFor(() => expect(screen.queryByTestId('book-board')).toBeNull());
+      expect(screen.queryByTestId('book-leaf-left')).toBeNull();
+    });
+
+    it('the inner face of the swinging board is the endpaper the reader sees once it has landed', async () => {
+      setViewport(true);
+      await mounted();
+      fireEvent.keyDown(window, { key: 'ArrowRight' });
+      expect(within(screen.getByTestId('book-board')).getByTestId('book-bookplate')).toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByTestId('book-board')).toBeNull());
+    });
+
     it('a later press still starts a turn after an orphaned press', async () => {
       setViewport(true);
       await mounted(TRIP_A);
@@ -340,7 +389,7 @@ describe('JournalBook', () => {
       const tab = screen.getAllByTestId('chapter-tab').find((el) => el.textContent?.includes('Trip B'))!;
       fireEvent.click(tab);
       fireEvent.click(screen.getByTestId('today-ribbon'));
-      await settled(pageKeys, [`${TRIP_A}:a-d0`, `${TRIP_A}:a-d1`]);
+      await settled(pageKeys, [`${TRIP_A}:a-d1`, `padding-${TRIP_B}`]);
       expect(screen.queryByTestId('book-turn')).toBeNull();
     });
 
@@ -354,7 +403,7 @@ describe('JournalBook', () => {
       await sleep(150);
       fireEvent.pointerCancel(book, { pointerId: 1 });
       await waitFor(() => expect(screen.queryByTestId('book-turn')).toBeNull());
-      expect(pageKeys()).toEqual([`padding-${TRIP_A}`, `${TRIP_A}:a-op`]);
+      expect(pageKeys()).toEqual([`${TRIP_A}:a-op`, `${TRIP_A}:a-d0`]);
     });
 
     it('unmounting mid-turn cancels the animation frame loop', async () => {
@@ -385,7 +434,7 @@ describe('JournalBook', () => {
         </QueryClientProvider>
       );
       await screen.findByTestId('book');
-      await settled(pageKeys, [`padding-${TRIP_A}`, `${TRIP_A}:a-op`]);
+      await settled(pageKeys, [`${TRIP_A}:a-op`, `${TRIP_A}:a-d0`]);
       const book = screen.getByTestId('book');
       const target = paper();
 
@@ -402,7 +451,7 @@ describe('JournalBook', () => {
       await sleep(150);
       fireEvent.pointerMove(book, { pointerId: 1, clientX: -102, clientY: 300 });
       fireEvent.pointerUp(book, { pointerId: 1, clientX: -102, clientY: 300 });
-      await settled(pageKeys, [`${TRIP_A}:a-d0`, `${TRIP_A}:a-d1`]);
+      await settled(pageKeys, [`${TRIP_A}:a-d1`, `padding-${TRIP_B}`]);
     });
 
     it('a short, slow drag falls back to the same spread', async () => {
@@ -417,14 +466,12 @@ describe('JournalBook', () => {
       fireEvent.pointerMove(book, { pointerId: 1, clientX: 338, clientY: 300 });
       fireEvent.pointerUp(book, { pointerId: 1, clientX: 340, clientY: 300 });
       await waitFor(() => expect(screen.queryByTestId('book-turn')).toBeNull());
-      expect(pageKeys()).toEqual([`padding-${TRIP_A}`, `${TRIP_A}:a-op`]);
+      expect(pageKeys()).toEqual([`${TRIP_A}:a-op`, `${TRIP_A}:a-d0`]);
     });
 
     it('when reading, a swipe that starts on a placed element still turns the page', async () => {
       setViewport(true);
       await mounted(TRIP_A);
-      fireEvent.keyDown(window, { key: 'ArrowRight' });
-      await waitFor(() => expect(screen.queryByTestId('book-turn')).toBeNull());
       const element = document.querySelector('[data-element-id]')!;
       const book = screen.getByTestId('book');
       fireEvent.pointerDown(element, { pointerId: 2, clientX: 400, clientY: 300, button: 0 });
@@ -437,10 +484,9 @@ describe('JournalBook', () => {
     it('in design mode a drag on a placed element, and any drag on an opted-out editor, does not turn the page', async () => {
       setViewport(true);
       await mounted(TRIP_A);
-      fireEvent.keyDown(window, { key: 'ArrowRight' });
-      await waitFor(() => expect(screen.queryByTestId('book-turn')).toBeNull());
-      paper().setAttribute('data-mode', 'design');
       const element = document.querySelector('[data-element-id]')!;
+      const elementPaper = element.closest('[data-testid="book-page"]')!;
+      elementPaper.setAttribute('data-mode', 'design');
       const book = screen.getByTestId('book');
       fireEvent.pointerDown(element, { pointerId: 2, clientX: 400, clientY: 300, button: 0 });
       fireEvent.pointerMove(book, { pointerId: 2, clientX: 300, clientY: 300 });
@@ -450,7 +496,7 @@ describe('JournalBook', () => {
 
       const fenced = document.createElement('div');
       fenced.dataset.noBookSwipe = 'true';
-      paper().appendChild(fenced);
+      elementPaper.appendChild(fenced);
       fireEvent.pointerDown(fenced, { pointerId: 3, clientX: 400, clientY: 300, button: 0 });
       fireEvent.pointerMove(book, { pointerId: 3, clientX: 100, clientY: 300 });
       expect(screen.queryByTestId('book-turn')).toBeNull();

@@ -87,8 +87,8 @@ export function buildBookSequence(
   ];
 
   for (const trip of ordered) {
-    // Even indexes are right-hand pages: the cover alone is index 0, inside cover is the first left page.
-    if (drafts.length % 2 === 1) {
+    // Odd indexes are left-hand pages (the cover alone is index 0): the opener sits left, facing its first day.
+    if (drafts.length % 2 === 0) {
       drafts.push({ key: `padding-${trip.tripId}`, kind: 'padding', upcoming: false });
     }
     drafts.push(...chapterLeaves(trip, today));

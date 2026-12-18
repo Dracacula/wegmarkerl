@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Bookmark, List } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useOptionalAuth } from '@/app/AuthContext';
+import { api } from '@/lib/api';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import { REDUCED_FADE_MS, REDUCED_MOTION_QUERY } from './config/motion';
+import { coverLinenColor } from './config/frontMatter';
 import { SPREAD_MEDIA_QUERY } from './config/shell';
 import {
   buildTabItems,
@@ -18,17 +21,17 @@ import {
   visibleTabs,
   type TabItem,
 } from './domain/bookNavigation';
-import { spreadAt, type BookLeaf } from './domain/bookSequence';
+import { contentsRows, spreadAt, type BookLeaf } from './domain/bookSequence';
 import { patchPageElement } from './domain/patchElement';
 import type { BookMode } from './domain/stageScale';
 import { useBook } from './state/useBook';
 import { hasUnsavedWork, useUnsavedGuard } from './state/useUnsavedGuard';
-import { BlankPage } from './render/BlankPage';
 import { BookActionsContext, type BookActions } from './render/BookActionsContext';
 import { BookShell, type PagerLink } from './render/BookShell';
 import { ChapterTabs, TodayRibbon, type RibbonPlacement } from './render/ChapterTabs';
-import { CoverBoard, CoverBoardTurn } from './render/CoverBoard';
+import { CoverBoardTurn } from './render/CoverBoard';
 import { FadeLayer } from './render/FadeLayer';
+import { FrontMatterLeaf, type FrontMatter } from './render/FrontMatterLeaf';
 import { Lightbox, type LightboxState } from './render/Lightbox';
 import { PageStage } from './render/PageStage';
 import { TurnLayer, type SpreadView, type TurnDirection, type TurnDriver } from './render/TurnLayer';
@@ -57,10 +60,12 @@ const PREV_KEYS = ['ArrowLeft', 'PageUp'];
 export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookProps) {
   const { t } = useTranslation();
   const { isLoading, isError, trips, today, sequence, book, chapter } = useBook();
+  const displayName = useOptionalAuth()?.user?.displayName ?? '';
   const mode: BookMode = useMediaQuery(SPREAD_MEDIA_QUERY, true) ? 'spread' : 'single';
 
   const [leafKey, setLeafKey] = useState<string | null>(null);
   const [lightbox, setLightbox] = useState<LightboxState | null>(null);
+  const lastChapterId = useRef<string | undefined>(undefined);
   useEffect(() => setLeafKey(null), [initialTripId]);
 
   const blocker = useUnsavedGuard(
@@ -166,9 +171,8 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
 
   const renderLeaf = (leaf: BookLeaf | undefined) => {
     if (!leaf) return null;
-    if (leaf.kind === 'cover') return <CoverBoard />;
     const trip = leaf.tripId ? tripById.get(leaf.tripId) : undefined;
-    if (!trip || leaf.kind === 'padding') return <BlankPage leaf={leaf} />;
+    if (!trip || leaf.kind === 'padding') return <FrontMatterLeaf leaf={leaf} front={front} />;
     const doc = chapter(trip.tripId);
     const pageIndex = leaf.pageIndex;
     const canEdit = trip.activeChapter?.canEdit === true && pageIndex !== undefined;
@@ -202,6 +206,18 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
     (leaf) => (leaf.tripId && leaf.pageIndex !== undefined ? chapter(leaf.tripId)?.doc.pages[leaf.pageIndex]?.dayId ?? undefined : undefined),
     today
   );
+  if (activeTripId) lastChapterId.current = activeTripId;
+  const openTripId = (todayIndex >= 0 ? sequence[todayIndex].tripId : undefined) ?? lastChapterId.current;
+  const coverPhotoId = book.doc.cover.photoAttachmentId;
+  const front: FrontMatter = {
+    book: book.doc,
+    displayName,
+    coverPhotoUrl: coverPhotoId ? api.attachments.url(coverPhotoId) : undefined,
+    trips,
+    today,
+    rows: contentsRows(sequence, book.doc, openTripId),
+    onJump: (leafKey) => goTo(sequence.findIndex((leaf) => leaf.key === leafKey)),
+  };
   const ribbonPlacement: RibbonPlacement = mode === 'single' ? 'single' : shown.length === 1 && shownIndex === 0 ? 'cover' : 'spread';
 
   const label = pageLabel(sequence, shownIndex, mode);
@@ -236,7 +252,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
         mode={mode}
         driver={turning.driver}
         drive={drive}
-        front={<CoverBoard />}
+        front={renderLeaf(sequence[0])}
         back={mode === 'spread' ? renderLeaf(sequence[1]) : null}
         onDone={finishTurn}
       />
@@ -256,33 +272,37 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
   ) : null;
   const fadeNode = (leaf: BookLeaf | undefined) => (fadeFrom && leaf ? <FadeLayer>{renderLeaf(leaf)}</FadeLayer> : null);
 
+  const leftVoid = turning?.board === true && mode === 'spread';
   return (
     <BookActionsContext.Provider value={actions}>
-      <BookShell
-        mode={mode}
-        left={renderLeaf(view.left)}
-        right={renderLeaf(view.right)}
-        stack={stack}
-        title={title}
-        subtitle={chapterNumber > 0 ? t('book.crumb.chapterOf', { current: chapterNumber, total: trips.length }) : undefined}
-        pageLabel={pageText}
-        canPrev={canStep(index, -1, mode, length)}
-        canNext={canStep(index, 1, mode, length)}
-        onPrev={() => step(-1)}
-        onNext={() => step(1)}
-        closed={view.right?.kind === 'cover'}
-        links={links}
-        gesture={gesture}
-        turning={turning !== null}
-        leftOverlay={turnSide === 'left' ? turnNode : fadeNode(fadeFrom?.left)}
-        rightOverlay={turnSide === 'right' ? turnNode : fadeNode(fadeFrom?.right)}
-        fixtures={
-          <>
-            {mode === 'spread' && <ChapterTabs items={tabItems} hidden={hidden} onSelect={selectTab} onMore={() => goTo(contentsIndex(sequence))} />}
-            {todayIndex >= 0 && <TodayRibbon placement={ribbonPlacement} onOpen={() => goTo(todayIndex)} />}
-          </>
-        }
-      />
+      <div className="contents" style={{ '--book-linen': coverLinenColor(book.doc.cover.linen) } as CSSProperties}>
+        <BookShell
+          mode={mode}
+          left={leftVoid ? null : renderLeaf(view.left)}
+          leftVoid={leftVoid}
+          right={renderLeaf(view.right)}
+          stack={stack}
+          title={title}
+          subtitle={chapterNumber > 0 ? t('book.crumb.chapterOf', { current: chapterNumber, total: trips.length }) : undefined}
+          pageLabel={pageText}
+          canPrev={canStep(index, -1, mode, length)}
+          canNext={canStep(index, 1, mode, length)}
+          onPrev={() => step(-1)}
+          onNext={() => step(1)}
+          closed={view.right?.kind === 'cover'}
+          links={links}
+          gesture={gesture}
+          turning={turning !== null}
+          leftOverlay={turnSide === 'left' ? turnNode : fadeNode(fadeFrom?.left)}
+          rightOverlay={turnSide === 'right' ? turnNode : fadeNode(fadeFrom?.right)}
+          fixtures={
+            <>
+              {mode === 'spread' && <ChapterTabs items={tabItems} hidden={hidden} onSelect={selectTab} onMore={() => goTo(contentsIndex(sequence))} />}
+              {todayIndex >= 0 && <TodayRibbon placement={ribbonPlacement} onOpen={() => goTo(todayIndex)} />}
+            </>
+          }
+        />
+      </div>
       <Lightbox
         state={lightbox}
         onIndexChange={(next) => setLightbox((cur) => (cur ? { ...cur, index: next } : cur))}

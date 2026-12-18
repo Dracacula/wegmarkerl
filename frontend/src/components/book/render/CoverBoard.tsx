@@ -7,10 +7,11 @@ import type { BookMode } from '../domain/stageScale';
 import type { TurnDriver } from './TurnLayer';
 import type { TurnDrive } from './turnDrive';
 
-export function CoverBoard() {
+export function CoverBoard({ children }: { children?: ReactNode }) {
   return (
     <div
       data-testid="book-cover"
+      className="relative"
       style={{
         width: PAGE_W,
         height: PAGE_H,
@@ -18,7 +19,9 @@ export function CoverBoard() {
         background: BOOK_FRAME_STYLE.background,
         boxShadow: 'inset 0 0 0 1px var(--book-linen-edge)',
       }}
-    />
+    >
+      {children}
+    </div>
   );
 }
 

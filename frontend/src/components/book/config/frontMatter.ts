@@ -1,0 +1,71 @@
+/** Cover face, inside cover and contents page (sheets g and h of the design), in stage px. */
+export const COVER_FACE = {
+  inset: { top: 18, right: 18, bottom: 18, left: 40 },
+  spineGrooveLeft: 20,
+  spineGrooveW: 5,
+  padTop: 43,
+  padSide: 30,
+  emblemSize: 86,
+  titleSize: 29,
+  titleMaxLines: 4,
+  titleGap: 35,
+  nameSize: 11.5,
+  nameMaxLines: 2,
+  nameGap: 9,
+  labelPad: 14,
+  labelSize: 22,
+  labelMaxLines: 3,
+  windowW: 224,
+  windowBottom: 48,
+  windowRatio: 4 / 3,
+} as const;
+
+export const COVER_FOILS = {
+  brass: {
+    fill: 'linear-gradient(176deg,#F6E6B4,#D2AC57 55%,#B08A36)',
+    flat: 'var(--book-foil-flat)',
+    lift: 'drop-shadow(0 1px 0 rgb(0 0 0/.42))',
+  },
+  silver: {
+    fill: 'linear-gradient(176deg,#FFFFFF,#C4CBD0 55%,#8D969C)',
+    flat: '#C9D0D4',
+    lift: 'drop-shadow(0 1px 0 rgb(0 0 0/.42))',
+  },
+  blind: {
+    fill: 'linear-gradient(rgb(0 0 0/.34),rgb(0 0 0/.34))',
+    flat: 'rgb(0 0 0/.38)',
+    lift: 'drop-shadow(0 1px 0 rgb(255 255 255/.22))',
+  },
+} as const;
+
+export const COVER_STYLE = {
+  groove: 'linear-gradient(90deg,rgb(0 0 0/.3),rgb(255 255 255/.1))',
+  rule: '1px solid rgb(0 0 0/.24)',
+  ruleShadow: '0 1px 0 rgb(255 255 255/.1), inset 0 1px 0 rgb(255 255 255/.07)',
+  windowShadow: '0 0 0 3px rgb(0 0 0/.14), 0 1px 0 3px rgb(255 255 255/.1)',
+  windowInset: 'inset 0 3px 7px rgb(0 0 0/.6), inset 0 0 0 1px rgb(0 0 0/.3)',
+  labelShadow: '0 0 0 1px var(--book-foil-flat), 0 2px 4px rgb(0 0 0/.35)',
+} as const;
+
+export const ENDPAPER = {
+  grid: 16,
+  plate: { left: 126, top: 232, width: 240, padTop: 20, padSide: 16, padBottom: 18, rotationDeg: -1, emblem: 38, nameSize: 24, nameMaxLines: 3 },
+} as const;
+
+export const CONTENTS_STYLE = {
+  left: 40,
+  right: 40,
+  top: 46,
+  headingSize: 40,
+  dedicationSize: 17,
+  dedicationLine: 24,
+  listTop: 22,
+  chapterRowH: 38,
+  dayRowH: 30,
+  dayIndent: 34,
+  /** Room the folio keeps clear at the bottom of the list. */
+  listBottom: 56,
+} as const;
+
+/** The linen swatch tokens live in `theme/tokens.css` as `--book-linen-<name>`. */
+export const coverLinenColor = (linen: string): string => `var(--book-linen-${linen})`;

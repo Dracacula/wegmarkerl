@@ -1,0 +1,76 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { setAppLocale } from '@/i18n';
+import { defaultBookDocument } from '../domain/bookDocument';
+import { CoverFace } from './CoverFace';
+import { InsideCover } from './InsideCover';
+
+beforeEach(() => setAppLocale('en'));
+
+describe('CoverFace', () => {
+  it('shows the default title and the name line in the chosen foil and linen', () => {
+    const book = { ...defaultBookDocument() };
+    book.cover = { ...book.cover, foil: 'silver', linen: 'navy', emblem: 'wave' };
+    render(<CoverFace book={book} displayName="Mara" photoUrl="/p" />);
+
+    expect(screen.getByTestId('book-cover-title')).toHaveTextContent('My journal');
+    expect(screen.getByTestId('book-cover-name')).toHaveTextContent('Mara');
+    expect(screen.getByTestId('book-cover-face')).toHaveAttribute('data-foil', 'silver');
+    expect(document.querySelector('[data-emblem="wave"]')).not.toBeNull();
+  });
+
+  it('draws a photo window when the front is photo and a photo exists', () => {
+    render(<CoverFace book={defaultBookDocument()} displayName="Mara" photoUrl="/api/attachments/p1" />);
+    expect(screen.getByTestId('book-cover-window').querySelector('img')).toHaveAttribute('src', '/api/attachments/p1');
+    expect(screen.queryByTestId('book-cover-label')).toBeNull();
+  });
+
+  it('falls back to the label plate when the photo front has no photo', () => {
+    render(<CoverFace book={defaultBookDocument()} displayName="Mara" />);
+    expect(screen.queryByTestId('book-cover-window')).toBeNull();
+    expect(screen.getByTestId('book-cover-label')).toHaveTextContent('Mara');
+  });
+
+  it('plain front and no emblem draw neither window nor label nor emblem', () => {
+    const book = defaultBookDocument();
+    book.cover = { ...book.cover, front: 'plain', emblem: 'none' };
+    render(<CoverFace book={book} displayName="Mara" />);
+    expect(screen.queryByTestId('book-cover-window')).toBeNull();
+    expect(screen.queryByTestId('book-cover-label')).toBeNull();
+    expect(document.querySelector('[data-emblem]')).toBeNull();
+  });
+
+  it('keeps an 80-character German title inside its box by wrapping and clamping', () => {
+    setAppLocale('de');
+    const long = 'Mein langes Reisetagebuch über Dolomiten Südtirol Trentino und die vielen Herbstwanderungen'.slice(0, 80);
+    const book = defaultBookDocument();
+    book.cover = { ...book.cover, title: long, nameLine: 'Mara und Jonas, seit 2021, mit sehr langem Namenszug' };
+    render(<CoverFace book={book} displayName="Mara" photoUrl="/p" />);
+    const title = screen.getByTestId('book-cover-title');
+    expect(title).toHaveTextContent(long);
+    expect(title).toHaveStyle({ overflow: 'hidden', overflowWrap: 'anywhere' });
+    expect(title.style.getPropertyValue('-webkit-line-clamp') || title.style.webkitLineClamp).toBeTruthy();
+    expect(screen.getByTestId('book-cover-name')).toHaveStyle({ overflow: 'hidden' });
+  });
+});
+
+describe('InsideCover', () => {
+  it('the bookplate follows the cover name line, then the display name', () => {
+    const book = defaultBookDocument();
+    const { rerender } = render(<InsideCover book={book} displayName="Mara" />);
+    expect(screen.getByTestId('book-bookplate-name')).toHaveTextContent('Mara');
+
+    book.cover = { ...book.cover, nameLine: 'Mara and Jonas, since 2021' };
+    rerender(<InsideCover book={book} displayName="Mara" />);
+    expect(screen.getByTestId('book-bookplate-name')).toHaveTextContent('Mara and Jonas, since 2021');
+  });
+
+  it('an own wording on the plate wins over the cover', () => {
+    const book = defaultBookDocument();
+    book.cover = { ...book.cover, nameLine: 'Cover wording' };
+    book.bookplate = { nameOverride: 'Plate wording' };
+    render(<InsideCover book={book} displayName="Mara" />);
+    expect(screen.getByTestId('book-bookplate-name')).toHaveTextContent('Plate wording');
+    expect(screen.getByText('This book belongs to')).toBeInTheDocument();
+  });
+});

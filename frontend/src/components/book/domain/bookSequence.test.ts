@@ -64,38 +64,38 @@ function trip(n: number, opts: TripOpts = {}): JournalTripDto {
 const book = defaultBookDocument();
 
 describe('buildBookSequence', () => {
-  it('starts every chapter on a right page with a virtual padding leaf', () => {
+  it('puts every chapter opener on a left page facing its first page', () => {
     const seq = buildBookSequence([trip(1), trip(2)], book, TODAY);
 
     expect(seq.slice(0, 3).map((l) => l.kind)).toEqual(['cover', 'inside-cover', 'contents']);
     const openers = seq.map((l, i) => ({ l, i })).filter(({ l }) => l.kind === 'opener');
     expect(openers).toHaveLength(2);
-    for (const { i } of openers) {
-      expect(i % 2).toBe(0);
-      expect(i).toBeGreaterThan(0);
+    for (const { l, i } of openers) {
+      expect(i % 2).toBe(1);
+      expect(seq[i + 1]).toMatchObject({ kind: 'day', tripId: l.tripId });
     }
-    // contents ends on a right page, so the first chapter needs padding; chapter 1 has 3 leaves, so the second does too
+    // contents ends on a right page, so the first chapter needs none; chapter 1 has 3 leaves, so the second does
     expect(seq.map((l) => l.kind)).toEqual([
-      'cover', 'inside-cover', 'contents', 'padding',
+      'cover', 'inside-cover', 'contents',
       'opener', 'day', 'day', 'padding',
       'opener', 'day', 'day',
     ]);
   });
 
-  it('adds no padding when a chapter already ends on a left page', () => {
+  it('adds no padding when a chapter already ends on a right page', () => {
     const seq = buildBookSequence([trip(1, { dayDates: ['2026-05-01'] }), trip(2)], book, TODAY);
     const kinds = seq.map((l) => l.kind);
-    expect(kinds.slice(4)).toEqual(['opener', 'day', 'opener', 'day', 'day']);
+    expect(kinds.slice(3)).toEqual(['opener', 'day', 'opener', 'day', 'day']);
   });
 
   it('counts padding pages in the page numbers and skips cover and inside cover', () => {
-    const seq = buildBookSequence([trip(1)], book, TODAY);
+    const seq = buildBookSequence([trip(1), trip(2)], book, TODAY);
 
     expect(seq[0].number).toBeNull();
     expect(seq[1].number).toBeNull();
-    expect(seq.slice(2).map((l) => l.number)).toEqual([1, 2, 3, 4, 5]);
-    expect(seq[3].kind).toBe('padding');
-    expect(seq[4]).toMatchObject({ kind: 'opener', number: 3 });
+    expect(seq.slice(2).map((l) => l.number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(seq[6].kind).toBe('padding');
+    expect(seq[7]).toMatchObject({ kind: 'opener', number: 6 });
   });
 
   it('gives every leaf a unique key', () => {
@@ -107,7 +107,7 @@ describe('buildBookSequence', () => {
     const trips = Array.from({ length: CONTENTS_ROWS_PER_PAGE + 1 }, (_, i) => trip(i + 1));
     const seq = buildBookSequence(trips, book, TODAY);
     expect(seq.filter((l) => l.kind === 'contents')).toHaveLength(2);
-    expect(seq.findIndex((l) => l.kind === 'opener') % 2).toBe(0);
+    expect(seq.findIndex((l) => l.kind === 'opener') % 2).toBe(1);
   });
 
   it('undated trip stays last when the server delivers it last, and trips are never re-sorted', () => {
@@ -167,7 +167,7 @@ describe('spreadAt', () => {
   });
 
   it('leaves the right side empty when the last leaf is a left page', () => {
-    const odd = buildBookSequence([trip(1, { dayDates: ['2026-05-01'] })], book, TODAY);
+    const odd = buildBookSequence([trip(1)], book, TODAY);
     const last = odd.length - 1;
     expect(last % 2).toBe(1);
     expect(spreadAt(odd, last, 'spread')).toEqual({ left: odd[last], right: undefined });
@@ -203,7 +203,7 @@ describe('contentsRows', () => {
     const seq = buildBookSequence([a, trip(2)], doc, TODAY);
     const rows = contentsRows(seq, doc);
 
-    expect(rows[0]).toMatchObject({ tripId: a.tripId, number: 3, titleOverride: 'The Alps' });
+    expect(rows[0]).toMatchObject({ tripId: a.tripId, number: 2, titleOverride: 'The Alps' });
     expect(rows[1].titleOverride).toBeNull();
     expect(rows[1].number).toBe(seq.find((l) => l.tripId === rows[1].tripId && l.kind === 'opener')!.number);
   });

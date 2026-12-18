@@ -1413,6 +1413,17 @@
       "chapter": "Kapitel: {{title}}",
       "more": "{{count}} weitere"
     },
+    "cover": {
+      "defaultTitle": "Mein Reisetagebuch",
+      "label": "Buchdeckel",
+      "photoAlt": "Titelfoto"
+    },
+    "bookplate": {
+      "belongsTo": "Dieses Buch gehört"
+    },
+    "contents": {
+      "hidden": "ausgeblendet"
+    },
     "ribbon": {
       "today": "Heute"
     },

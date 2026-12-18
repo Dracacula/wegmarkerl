@@ -14,6 +14,8 @@ export const BOOK_FRAME = {
   spread: { top: 12, right: 16, bottom: 12, left: 16 },
   single: { top: 9, right: 15, bottom: 9, left: 7 },
   radius: 8,
+  /** Right half of the case while the cover board swings. */
+  halfRadius: '3px 8px 8px 3px',
 } as const;
 
 export const DESK_BAR_H = 56;

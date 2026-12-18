@@ -42,6 +42,8 @@ interface BookShellProps {
   /** A running page turn or fade lies over the leaf whose side it belongs to. */
   leftOverlay?: ReactNode;
   rightOverlay?: ReactNode;
+  /** The cover board is swinging: the left half is empty desk, with no leaf, no case half and no stack. */
+  leftVoid?: boolean;
   /** Pointer handlers that turn the page by dragging empty paper. */
   gesture?: HTMLAttributes<HTMLElement>;
   /** A drag is turning the page: it must not select text. */
@@ -100,13 +102,13 @@ function RoundButton({ label, disabled, onClick, children }: { label: string; di
 }
 
 export function BookShell(props: BookShellProps) {
-  const { mode, left, right, stack, title, subtitle, pageLabel, canPrev, canNext, onPrev, onNext, closed, links, fixtures, leftOverlay, rightOverlay, gesture, turning } = props;
+  const { mode, left, right, stack, title, subtitle, pageLabel, canPrev, canNext, onPrev, onNext, closed, links, fixtures, leftOverlay, rightOverlay, gesture, turning, leftVoid } = props;
   const { t } = useTranslation();
   const { ref, viewport } = useDeskViewport();
   const scale = computeBookScale(viewport, mode, BOOK_CHROME[mode]);
 
   const pad = BOOK_FRAME[mode];
-  const leaves = (left ? 1 : 0) + (right ? 1 : 0);
+  const leaves = (left || leftVoid ? 1 : 0) + (right ? 1 : 0);
   const frameW = leaves * PAGE_W + pad.left + pad.right;
   const frameH = PAGE_H + pad.top + pad.bottom;
   const prevLabel = t(mode === 'spread' ? 'book.nav.prevPages' : 'book.nav.prevPage');
@@ -143,12 +145,26 @@ export function BookShell(props: BookShellProps) {
                 height: frameH,
                 padding: `${pad.top}px ${pad.right}px ${pad.bottom}px ${pad.left}px`,
                 borderRadius: BOOK_FRAME.radius,
-                background: BOOK_FRAME_STYLE.background,
-                boxShadow: BOOK_FRAME_STYLE.shadow,
               }}
             >
+              <span
+                aria-hidden="true"
+                data-testid="book-case"
+                data-half={leftVoid ? 'right' : undefined}
+                className="pointer-events-none absolute"
+                style={{
+                  top: 0,
+                  bottom: 0,
+                  right: 0,
+                  left: leftVoid ? PAGE_W : 0,
+                  borderRadius: leftVoid ? BOOK_FRAME.halfRadius : BOOK_FRAME.radius,
+                  background: BOOK_FRAME_STYLE.background,
+                  boxShadow: BOOK_FRAME_STYLE.shadow,
+                }}
+              />
+              {leftVoid && <div data-testid="book-left-void" aria-hidden="true" style={{ width: PAGE_W, flex: 'none' }} />}
               {left && (
-                <div className="relative" style={{ borderRadius: '3px 0 0 3px', boxShadow: stackShadow('left', stack.left) }}>
+                <div data-testid="book-leaf-left" className="relative" style={{ borderRadius: '3px 0 0 3px', boxShadow: stackShadow('left', stack.left) }}>
                   {left}
                   <span aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ borderRadius: 'inherit', background: BOOK_FRAME_STYLE.leftShade }} />
                   {canPrev && <Edge side="prev" label={prevLabel} onClick={onPrev} />}
@@ -156,13 +172,13 @@ export function BookShell(props: BookShellProps) {
                 </div>
               )}
               {right && (
-                <div className="relative" style={{ borderRadius: '0 3px 3px 0', boxShadow: stackShadow('right', stack.right) }}>
+                <div data-testid="book-leaf-right" className="relative" style={{ borderRadius: '0 3px 3px 0', boxShadow: stackShadow('right', stack.right) }}>
                   {right}
                   {!closed && (
                     <span aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ borderRadius: 'inherit', background: BOOK_FRAME_STYLE.rightShade }} />
                   )}
                   {canNext && <CornerCurl />}
-                  {!left && canPrev && <Edge side="prev" label={prevLabel} onClick={onPrev} />}
+                  {!left && !leftVoid && canPrev && <Edge side="prev" label={prevLabel} onClick={onPrev} />}
                   {canNext && <Edge side="next" label={nextLabel} onClick={onNext} />}
                   {rightOverlay}
                 </div>

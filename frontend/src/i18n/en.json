@@ -1413,6 +1413,17 @@
       "chapter": "Chapter: {{title}}",
       "more": "{{count}} more"
     },
+    "cover": {
+      "defaultTitle": "My journal",
+      "label": "Front cover",
+      "photoAlt": "Cover photo"
+    },
+    "bookplate": {
+      "belongsTo": "This book belongs to"
+    },
+    "contents": {
+      "hidden": "hidden"
+    },
     "ribbon": {
       "today": "Today"
     },
