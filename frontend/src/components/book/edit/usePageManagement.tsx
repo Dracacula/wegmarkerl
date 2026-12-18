@@ -36,6 +36,7 @@ export function usePageManagement({ book, design, onPageRemoved, reveal, showLay
   const { chapter, history, sequence, trips } = book;
   const [pendingDelete, setPendingDelete] = useState<{ tripId: string; pageId: string } | null>(null);
   const [fillTripId, setFillTripId] = useState<string | null>(null);
+  const fillReturnFocus = useRef<HTMLElement | null>(null);
   const [arrived, setArrived] = useState<string | null>(null);
   const [restoredIn, setRestoredIn] = useState<string[]>([]);
   const revealRef = useRef(reveal);
@@ -134,8 +135,13 @@ export function usePageManagement({ book, design, onPageRemoved, reveal, showLay
     duplicate: (pageId) => duplicate(tripId, pageId),
     move: (pageId, direction) => move(tripId, pageId, direction),
     remove: (pageId) => setPendingDelete({ tripId, pageId }),
-    fillMode: () => setFillTripId(tripId),
+    fillMode: () => openFillMode(tripId),
   });
+
+  const openFillMode = (tripId: string, returnFocusTo: HTMLElement | null = null) => {
+    fillReturnFocus.current = returnFocusTo;
+    setFillTripId(tripId);
+  };
 
   const setMode = (tripId: string, mode: FillMode) => edit(tripId, 'fillMode', (current) => setFillMode(current, mode));
 
@@ -173,10 +179,10 @@ export function usePageManagement({ book, design, onPageRemoved, reveal, showLay
     );
   };
 
-  const pageMenu = (leaf: BookLeaf | undefined): ReactNode => {
+  const pageMenu = (leaf: BookLeaf | undefined, extra?: ReactNode): ReactNode => {
     const target = targetOf(leaf);
     if (!target) return null;
-    return <PageMenu size="header" flag={target} actions={actionsFor(target.trip.tripId)} />;
+    return <PageMenu size="header" flag={target} actions={actionsFor(target.trip.tripId)} extra={extra} />;
   };
 
   const limitNote = (leaf: BookLeaf | undefined): ReactNode => {
@@ -207,7 +213,8 @@ export function usePageManagement({ book, design, onPageRemoved, reveal, showLay
     <>
       <DeletePageDialog target={doomed} onConfirm={(pageId) => pendingDelete && remove(pendingDelete.tripId, pageId)} onClose={() => setPendingDelete(null)} />
       <FillModeCard
-        open={design && fillTrip !== undefined && fillDoc !== undefined}
+        open={fillTrip !== undefined && fillDoc !== undefined}
+        returnFocusTo={fillReturnFocus}
         chapterTitle={fillTrip?.title ?? ''}
         mode={fillDoc?.fillMode ?? 'autopilot'}
         counts={{
@@ -220,5 +227,5 @@ export function usePageManagement({ book, design, onPageRemoved, reveal, showLay
     </>
   );
 
-  return { flag, addButton, pageMenu, limitNote, dialogs };
+  return { flag, addButton, pageMenu, limitNote, dialogs, openFillMode };
 }

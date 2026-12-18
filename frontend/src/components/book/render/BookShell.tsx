@@ -16,6 +16,7 @@ import {
   TURN_BUTTON,
 } from '../config/shell';
 import { SAMPLES } from '../config/frontMatter';
+import { OPT_IN } from '../config/sharing';
 import { PAGE_H, PAGE_W } from '../config/stage';
 import { computeBookScale, type BookMode } from '../domain/stageScale';
 import { useBoxHeight } from './useBoxHeight';
@@ -47,6 +48,8 @@ interface BookShellProps {
   /** Sits under the book and takes its room from it: the design tray. */
   tray?: ReactNode;
   header?: ReactNode;
+  /** A question for the reader on the desk under the header: the book gives its height up while it shows. */
+  banner?: ReactNode;
   strip?: ReactNode;
   bottomBar?: ReactNode;
   leftFlag?: ReactNode;
@@ -154,10 +157,11 @@ function CornerCurl() {
 }
 
 export function BookShell(props: BookShellProps) {
-  const { mode, left, right, stack, pageLabel, canPrev, canNext, onPrev, onNext, closed, fixtures, leftOverlay, rightOverlay, gesture, turning, leftVoid, tray, header, strip, bottomBar, leftFlag, rightFlag, leftSlip, rightSlip, samples } = props;
+  const { mode, left, right, stack, pageLabel, canPrev, canNext, onPrev, onNext, closed, fixtures, leftOverlay, rightOverlay, gesture, turning, leftVoid, tray, header, banner, strip, bottomBar, leftFlag, rightFlag, leftSlip, rightSlip, samples } = props;
   const { t, i18n } = useTranslation();
   const { ref, viewport } = useDeskViewport();
   const headerBox = useBoxHeight(header != null);
+  const bannerBox = useBoxHeight(banner != null);
   const trayBox = useBoxHeight(tray != null);
   const stripBox = useBoxHeight(strip != null);
   const barBox = useBoxHeight(bottomBar != null);
@@ -171,7 +175,7 @@ export function BookShell(props: BookShellProps) {
   const scale = computeBookScale(viewport, mode, {
     ...chrome,
     frameH: pad.top + pad.bottom,
-    top: chrome.top + bandSpace + headerBox.height,
+    top: chrome.top + bandSpace + headerBox.height + bannerBox.height,
     bottom: chrome.bottom + trayBox.height + stripBox.height + barBox.height + footerBox.height,
   });
 
@@ -188,7 +192,8 @@ export function BookShell(props: BookShellProps) {
       lang={i18n.language}
       data-book-mode={mode}
       data-turning={turning ? 'true' : undefined}
-      className="relative flex min-h-0 flex-1 flex-col overflow-clip hyphens-auto [&_input]:hyphens-manual [&_textarea]:hyphens-manual [&_[contenteditable]]:hyphens-manual text-[var(--book-desk-ink)] data-[turning=true]:select-none data-[carrying=true]:select-none"
+      tabIndex={-1}
+      className="relative outline-none flex min-h-0 flex-1 flex-col overflow-clip hyphens-auto [&_input]:hyphens-manual [&_textarea]:hyphens-manual [&_[contenteditable]]:hyphens-manual text-[var(--book-desk-ink)] data-[turning=true]:select-none data-[carrying=true]:select-none"
       style={{ background: 'var(--book-weave), var(--book-desk)', touchAction: 'pan-y' }}
       {...gesture}
     >
@@ -198,6 +203,12 @@ export function BookShell(props: BookShellProps) {
       {header != null && (
         <div ref={headerBox.ref} className="shrink-0">
           {header}
+        </div>
+      )}
+
+      {banner != null && (
+        <div ref={bannerBox.ref} className="flex shrink-0 justify-center px-3" style={{ paddingTop: OPT_IN.gapBelowHeader }}>
+          {banner}
         </div>
       )}
 

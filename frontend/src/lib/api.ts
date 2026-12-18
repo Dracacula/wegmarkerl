@@ -26,6 +26,7 @@ import type {
   InvitePreviewDto,
   JournalBookDto,
   JournalChapterDto,
+  JournalChapterStateDto,
   JournalResponseDto,
   Locale,
   MemberDto,
@@ -61,6 +62,8 @@ import type {
   TripSummaryDto,
   UndoImportPackingRequest,
   UpdateAdminSettingsRequest,
+  UpdateJournalMembershipRequest,
+  UpdateJournalSettingsRequest,
   UpdateLegRequest,
   UpdateStopRequest,
   UserRole,
@@ -598,6 +601,27 @@ export const api = {
         method: 'DELETE',
         skipJson: true,
       }),
+    listJournal: (tripId: string) =>
+      request<ShareLinkDto[]>(`/api/trips/${encodeURIComponent(tripId)}/journal/shares`),
+    createJournal: (
+      tripId: string,
+      body: {
+        label: string;
+        expiresAt?: string | null;
+      }
+    ) =>
+      request<ShareLinkDto>(`/api/trips/${encodeURIComponent(tripId)}/journal/shares`, {
+        method: 'POST',
+        body: JSON.stringify({ label: body.label, expiresAt: body.expiresAt ?? null }),
+      }),
+    revokeJournal: (tripId: string, shareId: string) =>
+      request<void>(
+        `/api/trips/${encodeURIComponent(tripId)}/journal/shares/${encodeURIComponent(shareId)}`,
+        {
+          method: 'DELETE',
+          skipJson: true,
+        }
+      ),
     getPublic: (token: string) =>
       request<SharedTripDto>(`/api/shares/${encodeURIComponent(token)}`),
   },
@@ -768,6 +792,22 @@ export const api = {
       body: SaveJournalChapterRequest
     ): Promise<JournalChapterDto> =>
       request<JournalChapterDto>(`/api/trips/${encodeURIComponent(tripId)}/journal/chapter`, {
+        method: 'PUT',
+        body: JSON.stringify(body),
+      }),
+    updateJournalSettings: (
+      tripId: string,
+      body: UpdateJournalSettingsRequest
+    ): Promise<JournalChapterStateDto> =>
+      request<JournalChapterStateDto>(`/api/trips/${encodeURIComponent(tripId)}/journal/settings`, {
+        method: 'PATCH',
+        body: JSON.stringify(body),
+      }),
+    updateJournalMembership: (
+      tripId: string,
+      body: UpdateJournalMembershipRequest
+    ): Promise<JournalChapterStateDto> =>
+      request<JournalChapterStateDto>(`/api/trips/${encodeURIComponent(tripId)}/journal/membership`, {
         method: 'PUT',
         body: JSON.stringify(body),
       }),

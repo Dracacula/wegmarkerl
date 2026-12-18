@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent } from 'react';
+import { useRef, type KeyboardEvent, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, DialogContent, DialogRoot, DialogTitle } from '@/components/ui';
 import { FILL_CARD, FILL_MODE_OPTIONS, FILL_RULES } from '../config/fillModes';
@@ -12,11 +12,13 @@ interface Props {
   chapterTitle: string;
   mode: FillMode;
   counts: { auto: number; user: number };
+  /** Where focus goes when the card closes; the default is the control that opened it. */
+  returnFocusTo?: RefObject<HTMLElement | null>;
   onSelect(mode: FillMode): void;
   onClose(): void;
 }
 
-export function FillModeCard({ open, chapterTitle, mode, counts, onSelect, onClose }: Props) {
+export function FillModeCard({ open, chapterTitle, mode, counts, returnFocusTo, onSelect, onClose }: Props) {
   const { t } = useTranslation();
   const group = useRef<HTMLDivElement>(null);
 
@@ -31,7 +33,19 @@ export function FillModeCard({ open, chapterTitle, mode, counts, onSelect, onClo
 
   return (
     <DialogRoot open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent data-testid="fill-mode-card" widthClass={FILL_CARD.widthClass} aria-describedby={undefined} className="p-5 pt-7 sm:p-7 sm:pt-8" style={{ background: 'var(--book-grain), var(--book-paper)', color: 'var(--book-ink)' }}>
+      <DialogContent
+        data-testid="fill-mode-card"
+        widthClass={FILL_CARD.widthClass}
+        aria-describedby={undefined}
+        onCloseAutoFocus={(event) => {
+          const target = returnFocusTo?.current;
+          if (!target?.isConnected) return;
+          event.preventDefault();
+          target.focus();
+        }}
+        className="p-5 pt-7 sm:p-7 sm:pt-8"
+        style={{ background: 'var(--book-grain), var(--book-paper)', color: 'var(--book-ink)' }}
+      >
         <span aria-hidden="true" data-testid="fill-mode-band" className="absolute inset-x-0 top-0 h-2" style={{ background: 'var(--book-weave), var(--book-linen)' }} />
         <span className="font-numeric text-[13px] font-semibold tracking-[0.05em] text-[var(--book-brass-ink)]">{t('book.fill.eyebrow', { title: chapterTitle })}</span>
         <DialogTitle className="mb-4 mt-0.5 whitespace-normal text-[26px] font-medium leading-[1.15] tracking-[-0.02em] text-[var(--book-ink)]" style={{ fontFamily: 'var(--font-serif)' }}>

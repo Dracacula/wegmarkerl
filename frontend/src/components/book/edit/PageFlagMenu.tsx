@@ -39,6 +39,8 @@ interface MenuProps {
   flag: PageFlagData;
   actions: PageActions;
   size?: 'flag' | 'header';
+  /** Entries that come before the page's own, as the phone's chapter controls do while designing. */
+  extra?: React.ReactNode;
 }
 
 const ICON = 17;
@@ -54,7 +56,7 @@ function Item({ icon, children, ...rest }: { icon: React.ReactNode; children: Re
   );
 }
 
-export function PageMenu({ flag, actions, size = 'flag' }: MenuProps) {
+export function PageMenu({ flag, actions, size = 'flag', extra }: MenuProps) {
   const { t } = useTranslation();
   const { page, can, fillMode } = flag;
   const header = size === 'header';
@@ -74,6 +76,12 @@ export function PageMenu({ flag, actions, size = 'flag' }: MenuProps) {
         </button>
       }
     >
+      {extra && (
+        <>
+          {extra}
+          <MenuSeparator />
+        </>
+      )}
       {page.kind === 'opener' ? (
         <Item icon={<WandSparkles width={ICON} height={ICON} />} onSelect={actions.fillMode}>
           <span data-testid="page-fill-mode">{t('book.fill.menu')}</span>

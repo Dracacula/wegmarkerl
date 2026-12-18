@@ -113,6 +113,7 @@ export function useBook(): UseBookResult {
   todayRef.current = today;
 
   const chapters = useRef(new Map<string, RevisionedDocumentController<JournalDocumentV2>>()).current;
+  const chapterIds = useRef(new Map<string, string>()).current;
   const bookRef = useRef<RevisionedDocView<JournalBookDocument> | null>(null);
   const historyRef = useRef<BookHistory | null>(null);
 
@@ -189,6 +190,12 @@ export function useBook(): UseBookResult {
     const chapter = trip.activeChapter;
     if (!chapter) return undefined;
     let controller = chapters.get(trip.tripId);
+    // Sharing on or off, or joining, swaps the trip's chapter for another one whose revision is unrelated.
+    if (controller && chapterIds.get(trip.tripId) !== chapter.id) {
+      controller.detach();
+      chapters.delete(trip.tripId);
+      controller = undefined;
+    }
     if (!controller) {
       controller = new RevisionedDocumentController<JournalDocumentV2>({
         key: trip.tripId,
@@ -204,6 +211,7 @@ export function useBook(): UseBookResult {
       controller.subscribe(bump);
       history.rebase(trip.tripId, controller.getDoc());
       chapters.set(trip.tripId, controller);
+      chapterIds.set(trip.tripId, chapter.id);
     }
     return controller;
   };

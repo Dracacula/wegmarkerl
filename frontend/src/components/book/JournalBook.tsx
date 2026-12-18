@@ -48,6 +48,7 @@ import { phoneChrome } from './render/phoneChrome';
 import { pagerState } from './render/pagerState';
 import { useBookTurning } from './render/useBookTurning';
 import { UnsavedDialog } from './render/UnsavedDialog';
+import { useChapterSharingChrome } from './render/useChapterSharingChrome';
 
 export interface BookHeaderChrome {
   center?: ReactNode;
@@ -118,6 +119,13 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader }: 
     onPageRemoved: (deletedKey, nextKey) => setLeafKey((current) => (current === deletedKey ? (nextKey ?? null) : current)),
     reveal,
     showLayouts: design.showLayouts,
+  });
+  const sharingChrome = useChapterSharingChrome({
+    book: bookState,
+    leaves: [view.right, view.left],
+    mode,
+    design: design.design,
+    openFillMode: pages.openFillMode,
   });
   const visibleChapters = [...new Set(visible.map((v) => v.tripId))].flatMap((tripId) => {
     const trip = trips.find((candidate) => candidate.tripId === tripId);
@@ -240,7 +248,8 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader }: 
     selectTab,
     onBack: () => onNavigateToAtlas(),
     sync: <SyncBar book={bookState} chapters={visibleChapters} />,
-    pageMenu: pages.pageMenu(view.right),
+    pageMenu: pages.pageMenu(view.right, sharingChrome.menuItems),
+    chapterMenu: sharingChrome.phoneMenu,
     addButton: pages.addButton(view.right, 'strip'),
   });
 
@@ -265,7 +274,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader }: 
             <DeskActions
               anchor={switchAnchor}
               watch={`${i18n.language}|${saveState(bookState, visibleChapters.map((chapterEntry) => chapterEntry.tripId))}`}
-              items={deskActionItems({ book: bookState, chapters: visibleChapters, design: design.design, history, onDone: () => design.setMode(false) })}
+              items={deskActionItems({ book: bookState, chapters: visibleChapters, design: design.design, history, onDone: () => design.setMode(false), afterQuickAdd: sharingChrome.deskItems })}
             />
           ),
         }
@@ -287,6 +296,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader }: 
           right={renderLeaf(view.right)}
           stack={stack}
           header={phone.header}
+          banner={sharingChrome.banner}
           strip={phone.strip}
           bottomBar={phone.bottomBar}
           leftFlag={mode === 'spread' ? flagOf(view.left) : undefined}
@@ -337,6 +347,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader }: 
       />
       {design.moveDialog(tripById)}
       {pages.dialogs}
+      {sharingChrome.sheets}
       {photos.dialog}
       <UnsavedDialog blocker={blocker} />
     </BookActionsContext.Provider>

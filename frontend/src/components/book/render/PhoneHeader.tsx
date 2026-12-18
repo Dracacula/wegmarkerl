@@ -13,11 +13,13 @@ interface Props {
   history: BookHistoryApi;
   sync?: ReactNode;
   pageMenu?: ReactNode;
+  /** Share and chapter settings while reading; designing folds them into the page menu. */
+  chapterMenu?: ReactNode;
 }
 
 const ICON = `grid size-9 shrink-0 place-items-center rounded-full border-0 bg-transparent p-0 text-[var(--book-desk-ink)] disabled:opacity-40 ${FOCUS}`;
 
-export function PhoneHeader({ title, subtitle, design, onBack, onDesign, history, sync, pageMenu }: Props) {
+export function PhoneHeader({ title, subtitle, design, onBack, onDesign, history, sync, pageMenu, chapterMenu }: Props) {
   const { t } = useTranslation();
   return (
     <header data-testid="phone-header" className="flex shrink-0 items-center gap-0.5 pl-1.5 pr-2 text-[var(--book-desk-ink)]" style={{ height: DESK_BAR_H }}>
@@ -55,16 +57,19 @@ export function PhoneHeader({ title, subtitle, design, onBack, onDesign, history
           {pageMenu}
         </>
       ) : (
-        <button
-          type="button"
-          data-testid="design-toggle"
-          onClick={() => onDesign(true)}
-          className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border-0 px-3 text-sm font-semibold ${FOCUS}`}
-          style={{ background: 'var(--book-pop)', color: 'var(--book-desk-ink)', boxShadow: '0 0 0 1px var(--book-desk-line), 0 1px 2px rgb(40 30 10/.12)' }}
-        >
-          <PencilRuler aria-hidden="true" width={15} height={15} />
-          {t('book.design.toggle')}
-        </button>
+        <>
+          <button
+            type="button"
+            data-testid="design-toggle"
+            onClick={() => onDesign(true)}
+            className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border-0 px-3 text-sm font-semibold ${FOCUS}`}
+            style={{ background: 'var(--book-pop)', color: 'var(--book-desk-ink)', boxShadow: '0 0 0 1px var(--book-desk-line), 0 1px 2px rgb(40 30 10/.12)' }}
+          >
+            <PencilRuler aria-hidden="true" width={15} height={15} />
+            {t('book.design.toggle')}
+          </button>
+          {chapterMenu}
+        </>
       )}
     </header>
   );

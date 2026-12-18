@@ -823,3 +823,17 @@ export interface SaveJournalChapterRequest {
   documentJson: string;
 }
 
+export interface UpdateJournalSettingsRequest {
+  sharedJournalEnabled: boolean;
+}
+
+export interface UpdateJournalMembershipRequest {
+  useSharedJournal: boolean;
+}
+
+export interface JournalChapterStateDto {
+  tripId: string;
+  sharedJournalEnabled: boolean;
+  useSharedJournal: boolean | null;
+  activeChapter: JournalChapterDto;
+}

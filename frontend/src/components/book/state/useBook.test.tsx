@@ -269,6 +269,20 @@ describe('useBook chapter sync', () => {
     expect(result.current.chapter(TRIP)!.doc.fillMode).toBe('manual');
   });
 
+  it('takes a different chapter of the same trip over completely, even at a lower revision, and saves into it', async () => {
+    const { result, client } = await mount();
+    const swapped = journalResponse(chapterJson([{ id: 'op2', kind: 'opener', arrangedBy: 'auto', elements: [] }]), 1);
+    swapped.trips[0].activeChapter = { ...swapped.trips[0].activeChapter!, id: 'ch-shared', isShared: true };
+    mocks.journal.mockResolvedValue(swapped);
+    await act(() => client.invalidateQueries({ queryKey: JOURNAL_QUERY_KEY }));
+
+    await waitFor(() => expect(result.current.chapter(TRIP)!.doc.pages.map((p) => p.id)).toEqual(['op2']));
+    expect(result.current.history.canUndo).toBe(false);
+    act(() => result.current.chapter(TRIP)!.update((d) => ({ ...d, fillMode: 'manual' })));
+    await act(() => result.current.chapter(TRIP)!.flush());
+    expect(mocks.saveChapter).toHaveBeenLastCalledWith(TRIP, expect.objectContaining({ chapterId: 'ch-shared', expectedRevision: 1 }));
+  });
+
   it('saves the book with its revision', async () => {
     const { result } = await mount();
     act(() => result.current.book.update((d) => ({ ...d, cover: { ...d.cover, title: 'Alps' } })));

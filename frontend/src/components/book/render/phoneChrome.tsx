@@ -23,10 +23,11 @@ interface Inputs {
   onBack(): void;
   sync: ReactNode;
   pageMenu: ReactNode;
+  chapterMenu: ReactNode;
   addButton: ReactNode;
 }
 
-export function phoneChrome({ t, enabled, book, leaf, fallback, design, tabs, goTo, selectTab, onBack, sync, pageMenu, addButton }: Inputs) {
+export function phoneChrome({ t, enabled, book, leaf, fallback, design, tabs, goTo, selectTab, onBack, sync, pageMenu, chapterMenu, addButton }: Inputs) {
   if (!enabled) return { header: undefined, strip: undefined, bottomBar: undefined };
 
   const trip = leaf?.tripId ? book.trips.find((candidate) => candidate.tripId === leaf.tripId) : undefined;
@@ -42,7 +43,7 @@ export function phoneChrome({ t, enabled, book, leaf, fallback, design, tabs, go
 
   return {
     header: (
-      <PhoneHeader title={title} subtitle={subtitle} design={design.design} onBack={onBack} onDesign={design.setMode} history={book.history} sync={sync} pageMenu={pageMenu} />
+      <PhoneHeader title={title} subtitle={subtitle} design={design.design} onBack={onBack} onDesign={design.setMode} history={book.history} sync={sync} pageMenu={pageMenu} chapterMenu={chapterMenu} />
     ),
     strip: items.length > 0 ? <PageStrip items={items} currentKey={leaf?.key} onJump={goTo} afterCurrent={design.design ? addButton : undefined} /> : undefined,
     bottomBar: design.design ? undefined : (
