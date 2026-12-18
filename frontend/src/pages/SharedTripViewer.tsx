@@ -18,9 +18,7 @@ import {
   buttonClass,
 } from '@/components/ui';
 import { SettingsMenu } from '@/components/layout/SettingsMenu';
-import { useTheme } from '@/theme/ThemeProvider';
-import { ReadOnlyJournalBook } from '@/components/journal';
-import { loadCountriesData } from '@/components/atlas/countriesData';
+import { SharedJournalBook } from '@/components/book/SharedJournalBook';
 import {
   TripLayout,
   type ItineraryLayoutMode,
@@ -47,8 +45,6 @@ export function SharedTripViewer() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { t } = useTranslation();
   const breakpoint = useBreakpoint();
-  const { resolvedTheme } = useTheme();
-  const isDark = resolvedTheme === 'dark';
 
   const [activeDayId, setActiveDayId] = useState<string | null>(null);
   const [weatherExpanded, setWeatherExpanded] = useState(false);
@@ -96,13 +92,6 @@ export function SharedTripViewer() {
     : hasSharedJournal && searchParams.get('section') === 'journal'
       ? 'journal'
       : 'itinerary';
-
-  const countriesQuery = useQuery({
-    queryKey: ['atlas', 'countries'],
-    queryFn: loadCountriesData,
-    enabled: hasSharedJournal && activeSection === 'journal',
-    staleTime: Infinity,
-  });
 
   useEffect(() => {
     if (!trip || trip.days.length === 0) return;
@@ -297,20 +286,7 @@ export function SharedTripViewer() {
     return (
       <div className="h-[100dvh] flex flex-col min-w-0 bg-[var(--canvas)] overflow-hidden">
         <AppHeader leading={headerLeading} trailing={headerTrailing} />
-        {countriesQuery.data ? (
-          <ReadOnlyJournalBook
-            sharedJournal={trip.journal}
-            shareToken={token}
-            dataset={countriesQuery.data}
-            isDark={isDark}
-            locale={locale}
-          />
-        ) : (
-          <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6">
-            <Skeleton className="h-10 w-56" />
-            <Skeleton className="h-64 w-full max-w-2xl rounded-2xl" />
-          </div>
-        )}
+        <SharedJournalBook journal={trip.journal} shareToken={token} />
       </div>
     );
   }

@@ -50,11 +50,16 @@ export function StampView({ element, trip, mode }: ElementViewProps<StampElement
   const isDark = useIsDark();
   const dateLabel = formatStampDate(trip.startDate ?? trip.endDate);
 
+  const shared = mode === 'share';
   const countries = element.countryCode
     ? trip.countries.filter((c) => c.code.toUpperCase() === element.countryCode!.toUpperCase())
-    : trip.countries.slice(0, 2);
+    : shared
+      ? []
+      : trip.countries.slice(0, 2);
 
   if (countries.length === 0) {
+    // A link shows only what the journal itself lists; a stamp it cannot place stays an empty plate.
+    if (shared) return <div aria-hidden="true" data-testid="book-stamp-blank" data-stamp-state="blank" className="h-full w-full" />;
     if (!element.countryCode) return null;
     const code = element.countryCode.toUpperCase();
     return (

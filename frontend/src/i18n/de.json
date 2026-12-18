@@ -1392,6 +1392,9 @@
     },
     "loading": "Dein Buch wird geöffnet …",
     "error": "Das Buch konnte nicht geöffnet werden.",
+    "share": {
+      "beginsOn": "Dieses Reisetagebuch beginnt am {{date}}"
+    },
     "crumb": {
       "root": "Journal",
       "chapterOf": "Kapitel {{current}} von {{total}}"

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { JournalDayDto, JournalTripDto } from '@/lib/types';
+import type { JournalPageDocV2 } from './chapterDocument';
 import { CONTENTS_ROWS_PER_PAGE } from '../config/stage';
 import { defaultBookDocument } from './bookDocument';
 import { rowCapacity } from './contentsFit';
-import { buildBookSequence, contentsPageRows, contentsRows, leafIndexOf, spreadAt } from './bookSequence';
+import { buildBookSequence, buildShareSequence, contentsPageRows, contentsRows, leafIndexOf, spreadAt } from './bookSequence';
 
 const TODAY = '2026-06-15';
 const guid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -319,5 +320,32 @@ describe('the first contents page with a dedication and hidden chapters', () => 
     const contents = (dedication: string | undefined) => build(dedication, [10, 11]).seq.filter((l) => l.kind === 'contents').length;
     expect(contents(undefined)).toBe(1);
     expect(contents('For Jonas')).toBe(2);
+  });
+});
+
+describe('buildShareSequence', () => {
+  const pages = [
+    { id: 'op', kind: 'opener', arrangedBy: 'auto', elements: [] },
+    { id: 'd0', kind: 'day', dayId: 'day-0', dayNumber: 1, arrangedBy: 'auto', elements: [] },
+    { id: 'd1', kind: 'day', dayId: 'day-1', dayNumber: 2, arrangedBy: 'auto', elements: [] },
+  ] as unknown as JournalPageDocV2[];
+  const days = [
+    { dayId: 'day-0', dayNumber: 1, kind: 'Day', date: '2026-06-10', title: 'a', isUpcoming: false },
+    { dayId: 'day-1', dayNumber: 2, kind: 'Day', date: '2026-06-12', title: 'b', isUpcoming: false },
+  ] as JournalDayDto[];
+
+  it('is the cover and the chapter, with no inside cover, contents or padding, numbered from the opener', () => {
+    const seq = buildShareSequence('t', pages, days, '2026-06-11');
+    expect(seq.map((leaf) => leaf.kind)).toEqual(['cover', 'opener', 'day', 'day']);
+    expect(seq.map((leaf) => leaf.number)).toEqual([null, 1, 2, 3]);
+  });
+
+  it('decides upcoming by the given server date', () => {
+    expect(buildShareSequence('t', pages, days, '2026-06-11').map((leaf) => leaf.upcoming)).toEqual([false, false, false, true]);
+    expect(buildShareSequence('t', pages, days, '2026-06-20').some((leaf) => leaf.upcoming)).toBe(false);
+  });
+
+  it('keeps one opener when the chapter has no pages', () => {
+    expect(buildShareSequence('t', [], [], '2026-06-11').map((leaf) => leaf.kind)).toEqual(['cover', 'opener']);
   });
 });

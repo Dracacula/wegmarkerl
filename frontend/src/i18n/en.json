@@ -1392,6 +1392,9 @@
     },
     "loading": "Opening your book…",
     "error": "The book could not be opened.",
+    "share": {
+      "beginsOn": "This journal begins on {{date}}"
+    },
     "crumb": {
       "root": "Journal",
       "chapterOf": "Chapter {{current}} of {{total}}"

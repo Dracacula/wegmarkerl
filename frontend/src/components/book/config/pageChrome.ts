@@ -7,6 +7,9 @@ export const PAGE_CHROME = {
   folioBottom: 18,
   pencilMarkTop: 6,
   pencilMarkRotationDeg: 3,
+  /** The share opener's "begins on" line: distance from the page bottom and type size. */
+  beginsOnBottom: 40,
+  beginsOnSize: 16,
   /** Stops listed on one stops element before the overflow line. */
   maxStopsListed: 8,
   maxGalleryImages: 4,

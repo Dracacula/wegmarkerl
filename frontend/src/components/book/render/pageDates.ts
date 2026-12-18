@@ -22,3 +22,4 @@ export const LONG_DAY_FORMAT: Intl.DateTimeFormatOptions = {
   month: 'long',
 };
 export const SHORT_DAY_FORMAT: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' };
+export const FULL_DATE_FORMAT: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric' };

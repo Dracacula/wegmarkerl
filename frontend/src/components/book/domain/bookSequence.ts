@@ -1,6 +1,6 @@
-import type { JournalTripDto } from '@/lib/types';
+import type { JournalDayDto, JournalTripDto } from '@/lib/types';
 import type { JournalBookDocument } from './bookDocument';
-import { isUpcoming, parseChapterDocument } from './chapterDocument';
+import { isUpcoming, parseChapterDocument, type JournalPageDocV2 } from './chapterDocument';
 import { contentsPageCount, contentsPageOf } from './contentsFit';
 
 export type BookLeafKind =
@@ -47,13 +47,12 @@ export const hasDedication = (book: JournalBookDocument): boolean => Boolean(boo
 
 type LeafDraft = Omit<BookLeaf, 'number'>;
 
-function chapterLeaves(trip: JournalTripDto, today: string): LeafDraft[] {
-  const pages = parseChapterDocument(trip.activeChapter?.documentJson).pages;
+function chapterLeaves(tripId: string, pages: readonly JournalPageDocV2[], days: readonly JournalDayDto[], today: string): LeafDraft[] {
   if (pages.length === 0) {
-    return [{ key: `${trip.tripId}:opener`, kind: 'opener', tripId: trip.tripId, upcoming: false }];
+    return [{ key: `${tripId}:opener`, kind: 'opener', tripId, upcoming: false }];
   }
 
-  const dateByDayId = new Map((trip.days ?? []).map((d) => [d.dayId, d.date]));
+  const dateByDayId = new Map(days.map((d) => [d.dayId, d.date]));
   let upcoming = false;
   return pages.map((page, pageIndex) => {
     if (page.kind === 'day') {
@@ -61,9 +60,9 @@ function chapterLeaves(trip: JournalTripDto, today: string): LeafDraft[] {
     }
     const leafUpcoming = page.kind === 'opener' ? false : upcoming;
     return {
-      key: `${trip.tripId}:${page.id}`,
+      key: `${tripId}:${page.id}`,
       kind: page.kind,
-      tripId: trip.tripId,
+      tripId,
       pageIndex,
       upcoming: leafUpcoming,
     };
@@ -98,13 +97,24 @@ export function buildBookSequence(
     if (drafts.length % 2 === 0) {
       drafts.push({ key: `padding-${trip.tripId}`, kind: 'padding', upcoming: false });
     }
-    drafts.push(...chapterLeaves(trip, today));
+    drafts.push(...chapterLeaves(trip.tripId, parseChapterDocument(trip.activeChapter?.documentJson).pages, trip.days ?? [], today));
   }
 
   return drafts.map((leaf, index) => ({
     ...leaf,
     number: index < FRONT_MATTER_LEAVES ? null : index - FRONT_MATTER_LEAVES + 1,
   }));
+}
+
+/** A share link holds one chapter: the cover, then the chapter itself, its opener on the left facing the first day. */
+export function buildShareSequence(
+  tripId: string,
+  pages: readonly JournalPageDocV2[],
+  days: readonly JournalDayDto[],
+  today: string
+): BookLeaf[] {
+  const drafts: LeafDraft[] = [{ key: 'cover', kind: 'cover', upcoming: false }, ...chapterLeaves(tripId, pages, days, today)];
+  return drafts.map((leaf, index) => ({ ...leaf, number: index === 0 ? null : index }));
 }
 
 /** Cover alone, then (left, right) pairs; in single mode each leaf is its own view, shown as `right`. */

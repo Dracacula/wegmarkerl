@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { useOptionalAuth } from '@/app/AuthContext';
 import { api } from '@/lib/api';
 import { useMediaQuery } from '@/lib/useMediaQuery';
-import { REDUCED_FADE_MS, REDUCED_MOTION_QUERY } from './config/motion';
 import { coverLinenColor } from './config/frontMatter';
 import { SPREAD_MEDIA_QUERY } from './config/shell';
 import { TRAY } from './config/tray';
@@ -18,7 +17,6 @@ import {
   normalizeIndex,
   pageLabel,
   stackSteps,
-  stepIndex,
   todayLeafIndex,
   visibleTabs,
   type TabItem,
@@ -39,8 +37,6 @@ import { hasUnsavedWork, useUnsavedGuard } from './state/useUnsavedGuard';
 import { BookActionsContext, type BookActions } from './render/BookActionsContext';
 import { BookShell } from './render/BookShell';
 import { ChapterTabs, TodayRibbon, type RibbonPlacement } from './render/ChapterTabs';
-import { CoverBoardTurn } from './render/CoverBoard';
-import { FadeLayer } from './render/FadeLayer';
 import { FrontMatterLeaf, type FrontMatter } from './render/FrontMatterLeaf';
 import { GoToToday } from './render/GoToToday';
 import { UpcomingBanner } from './render/UpcomingBanner';
@@ -49,28 +45,13 @@ import { PageStage } from './render/PageStage';
 import { QuickAdd } from './render/QuickAdd';
 import { SyncBar } from './render/SyncBar';
 import { phoneChrome } from './render/phoneChrome';
-import { TurnLayer, type SpreadView, type TurnDirection, type TurnDriver } from './render/TurnLayer';
-import { newTurnDrive, type TurnDrive } from './render/turnDrive';
-import { useTurnGesture } from './render/useTurnGesture';
+import { useBookTurning } from './render/useBookTurning';
 import { UnsavedDialog } from './render/UnsavedDialog';
 
 export interface JournalBookProps {
   initialTripId?: string;
   onNavigateToAtlas(code?: string): void;
 }
-
-const EDITABLE_TARGET = 'input, textarea, select, [contenteditable=""], [contenteditable="true"], [role="dialog"]';
-interface ActiveTurn {
-  to: number;
-  dir: TurnDirection;
-  driver: TurnDriver;
-  grab: 'top' | 'bottom';
-  /** The cover swings as a stiff board; every other turn peels. */
-  board: boolean;
-}
-
-const NEXT_KEYS = ['ArrowRight', 'PageDown'];
-const PREV_KEYS = ['ArrowLeft', 'PageUp'];
 
 export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookProps) {
   const { t } = useTranslation();
@@ -93,58 +74,16 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
   const keyedIndex = leafIndexOf(sequence, leafKey);
   const index = normalizeIndex(keyedIndex >= 0 ? keyedIndex : startIndex, mode, length);
 
-  const reducedMotion = useMediaQuery(REDUCED_MOTION_QUERY, false);
-  const drive = useRef<TurnDrive>(newTurnDrive());
-  const [turning, setTurning] = useState<ActiveTurn | null>(null);
-  const [fadeFrom, setFadeFrom] = useState<SpreadView | null>(null);
-  useEffect(() => {
-    if (!fadeFrom) return;
-    const timer = setTimeout(() => setFadeFrom(null), REDUCED_FADE_MS);
-    return () => clearTimeout(timer);
-  }, [fadeFrom]);
-
-  const requestTurn = useCallback(
-    (target: number, driver: TurnDriver, grab: 'top' | 'bottom' = 'bottom') => {
-      const to = normalizeIndex(target, mode, length);
-      if (turning || to === index || to < 0 || to >= length) return;
-      const jump = () => setLeafKey(sequence[to].key);
-      const from = spreadAt(sequence, index, mode);
-      if (reducedMotion) {
-        setFadeFrom(from);
-        jump();
-        return;
-      }
-      const board = index === 0 || to === 0;
-      const dir: TurnDirection = to > index ? 'next' : 'prev';
-      const carrier = board ? spreadAt(sequence, normalizeIndex(1, mode, length), mode).right : dir === 'next' || mode === 'single' ? from.right : from.left;
-      if (!carrier) {
-        jump();
-        return;
-      }
-      if (driver === 'auto') drive.current = newTurnDrive();
-      setTurning({ to, dir, driver, grab, board });
-    },
-    [turning, index, length, mode, reducedMotion, sequence]
-  );
-  const finishTurn = useCallback(
-    (completed: boolean) => {
-      if (completed && turning) setLeafKey(sequence[turning.to]?.key ?? null);
-      setTurning(null);
-    },
-    [turning, sequence]
-  );
-
-  const goTo = useCallback((target: number) => requestTurn(target, 'auto'), [requestTurn]);
-  const step = useCallback((direction: 1 | -1) => goTo(stepIndex(index, direction, mode, length)), [goTo, index, mode, length]);
-
   const lightboxOpen = lightbox !== null;
-  const { adopt, ...turnHandlers } = useTurnGesture({
-    enabled: !turning && !fadeFrom && !lightboxOpen,
-    canStep: (dir) => canStep(index, dir === 'next' ? 1 : -1, mode, length),
-    onStart: (dir, grab) => requestTurn(stepIndex(index, dir === 'next' ? 1 : -1, mode, length), 'pointer', grab),
-    drive,
+  const designKey = useRef<(event: KeyboardEvent) => boolean>(() => false);
+  const { turning, shownIndex, goTo, step, adopt, gesture: turnHandlers, overlays } = useBookTurning({
+    sequence,
+    mode,
+    index,
+    setLeafKey,
+    paused: lightboxOpen,
+    onKey: (event) => designKey.current(event),
   });
-  const shownIndex = turning?.board ? normalizeIndex(1, mode, length) : index;
   const view = spreadAt(sequence, shownIndex, mode);
   const photos = usePhotoPicker({ trips, uploadPhoto: bookState.uploadPhoto });
   const visible = [view.left, view.right].flatMap((leaf) =>
@@ -177,27 +116,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
     return trip ? [{ tripId, title: trip.title }] : [];
   });
 
-  const handleDesignKey = useRef(design.handleKey);
-  handleDesignKey.current = design.handleKey;
-  const stepRef = useRef(step);
-  stepRef.current = step;
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (lightboxOpen || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
-      if (event.target instanceof Element && event.target.closest(EDITABLE_TARGET)) return;
-      if (handleDesignKey.current(event)) {
-        event.preventDefault();
-        return;
-      }
-      if (NEXT_KEYS.includes(event.key)) stepRef.current(1);
-      else if (PREV_KEYS.includes(event.key)) stepRef.current(-1);
-      else return;
-      event.preventDefault();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [lightboxOpen]);
+  designKey.current = design.handleKey;
 
   const actions = useMemo<BookActions>(
     () => ({
@@ -324,35 +243,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
     addButton: pages.addButton(view.right, 'strip'),
   });
 
-  const turnSide = turning && !turning.board && mode === 'spread' && turning.dir === 'prev' ? 'left' : 'right';
-  const turnNode = turning ? (
-    turning.board ? (
-      <CoverBoardTurn
-        dir={turning.to === 0 ? 'close' : 'open'}
-        mode={mode}
-        driver={turning.driver}
-        drive={drive}
-        front={renderLeaf(sequence[0])}
-        back={mode === 'spread' ? renderLeaf(sequence[1]) : null}
-        onDone={finishTurn}
-      />
-    ) : (
-      <TurnLayer
-        from={spreadAt(sequence, index, mode)}
-        to={spreadAt(sequence, turning.to, mode)}
-        dir={turning.dir}
-        driver={turning.driver}
-        mode={mode}
-        grab={turning.grab}
-        drive={drive}
-        renderLeaf={renderLeaf}
-        onDone={finishTurn}
-      />
-    )
-  ) : null;
-  const fadeNode = (leaf: BookLeaf | undefined) => (fadeFrom && leaf ? <FadeLayer>{renderLeaf(leaf)}</FadeLayer> : null);
-
-  const leftVoid = turning?.board === true && mode === 'spread';
+  const { leftVoid, leftOverlay, rightOverlay } = overlays(renderLeaf);
   const onCover = design.design && view.right?.kind === 'cover';
   const flagOf = (leaf: BookLeaf | undefined) => pages.flag(leaf) ?? (design.design && leaf?.kind === 'contents' ? <ContentsFlag number={leaf.number} /> : undefined);
   return (
@@ -395,9 +286,9 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
               : undefined
           }
           deskLeft={quickPad && !design.design ? <QuickAdd book={bookState} variant="pad" /> : undefined}
-          turning={turning !== null}
-          leftOverlay={turnSide === 'left' ? turnNode : fadeNode(fadeFrom?.left)}
-          rightOverlay={turnSide === 'right' ? turnNode : fadeNode(fadeFrom?.right)}
+          turning={turning}
+          leftOverlay={leftOverlay}
+          rightOverlay={rightOverlay}
           fixtures={
             <>
               {mode === 'spread' && <ChapterTabs items={tabItems} hidden={hidden} onSelect={selectTab} onMore={() => goTo(contentsIndex(sequence))} />}
