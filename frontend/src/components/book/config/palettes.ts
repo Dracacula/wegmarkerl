@@ -11,35 +11,35 @@ export interface ArchivalInkSpec {
 export const ARCHIVAL_INK_PALETTE: readonly ArchivalInkSpec[] = [
   {
     id: 'terracotta',
-    labelKey: 'journal.ink.terracotta',
+    labelKey: 'book.elements.ink.terracotta',
     lightColor: '#9E3D28',
     darkColor: '#E5947B',
     swatchHex: '#B64B32',
   },
   {
     id: 'forest',
-    labelKey: 'journal.ink.forest',
+    labelKey: 'book.elements.ink.forest',
     lightColor: '#1B5E4B',
     darkColor: '#7CC6AF',
     swatchHex: '#1B5E4B',
   },
   {
     id: 'navy',
-    labelKey: 'journal.ink.navy',
+    labelKey: 'book.elements.ink.navy',
     lightColor: '#1F3E66',
     darkColor: '#8FB2DF',
     swatchHex: '#1F3E66',
   },
   {
     id: 'brass',
-    labelKey: 'journal.ink.brass',
+    labelKey: 'book.elements.ink.brass',
     lightColor: '#8C6826',
     darkColor: '#E0BE74',
     swatchHex: '#B48834',
   },
   {
     id: 'charcoal',
-    labelKey: 'journal.ink.charcoal',
+    labelKey: 'book.elements.ink.charcoal',
     lightColor: '#2E2B25',
     darkColor: '#D6D0C4',
     swatchHex: '#3A362E',
@@ -74,7 +74,7 @@ export interface NotePaperTintSpec {
 export const NOTE_PAPER_TINTS: readonly NotePaperTintSpec[] = [
   {
     id: 'yellow',
-    labelKey: 'journal.tint.yellow',
+    labelKey: 'book.elements.tint.yellow',
     bgHex: '#FAF0B5',
     borderHex: 'rgba(138, 114, 34, 0.24)',
     textHex: '#2A2516',
@@ -82,7 +82,7 @@ export const NOTE_PAPER_TINTS: readonly NotePaperTintSpec[] = [
   },
   {
     id: 'sage',
-    labelKey: 'journal.tint.sage',
+    labelKey: 'book.elements.tint.sage',
     bgHex: '#DCECD9',
     borderHex: 'rgba(42, 92, 58, 0.22)',
     textHex: '#1E2D22',
@@ -90,7 +90,7 @@ export const NOTE_PAPER_TINTS: readonly NotePaperTintSpec[] = [
   },
   {
     id: 'rose',
-    labelKey: 'journal.tint.rose',
+    labelKey: 'book.elements.tint.rose',
     bgHex: '#F7DCD9',
     borderHex: 'rgba(146, 62, 58, 0.22)',
     textHex: '#321E1D',
@@ -98,7 +98,7 @@ export const NOTE_PAPER_TINTS: readonly NotePaperTintSpec[] = [
   },
   {
     id: 'sky',
-    labelKey: 'journal.tint.sky',
+    labelKey: 'book.elements.tint.sky',
     bgHex: '#D9EAF7',
     borderHex: 'rgba(45, 92, 134, 0.22)',
     textHex: '#1B2835',
@@ -106,7 +106,7 @@ export const NOTE_PAPER_TINTS: readonly NotePaperTintSpec[] = [
   },
   {
     id: 'cream',
-    labelKey: 'journal.tint.cream',
+    labelKey: 'book.elements.tint.cream',
     bgHex: '#F8F3E6',
     borderHex: 'rgba(122, 106, 78, 0.24)',
     textHex: '#29241B',
@@ -114,7 +114,7 @@ export const NOTE_PAPER_TINTS: readonly NotePaperTintSpec[] = [
   },
   {
     id: 'kraft',
-    labelKey: 'journal.tint.kraft',
+    labelKey: 'book.elements.tint.kraft',
     bgHex: '#D8BE96',
     borderHex: 'rgba(92, 68, 36, 0.28)',
     textHex: '#281E12',
@@ -140,19 +140,19 @@ export interface NoteFontFamilySpec {
 export const NOTE_FONT_FAMILIES: readonly NoteFontFamilySpec[] = [
   {
     id: 'serif',
-    labelKey: 'journal.font.serif',
+    labelKey: 'book.elements.font.serif',
     cssFontFamily: 'var(--font-serif, Georgia, serif)',
     italic: false,
   },
   {
     id: 'sans',
-    labelKey: 'journal.font.sans',
+    labelKey: 'book.elements.font.sans',
     cssFontFamily: 'var(--font-sans, system-ui, sans-serif)',
     italic: false,
   },
   {
     id: 'handwritten',
-    labelKey: 'journal.font.handwritten',
+    labelKey: 'book.elements.font.handwritten',
     cssFontFamily: '"Bradley Hand", "Segoe Print", "Comic Sans MS", Georgia, cursive',
     italic: true,
   },

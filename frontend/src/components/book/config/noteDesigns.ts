@@ -25,7 +25,7 @@ export interface NoteDesignSpec {
 export const NOTE_DESIGNS: readonly NoteDesignSpec[] = [
   {
     id: 'lined',
-    labelKey: 'journal.noteStyle.lined',
+    labelKey: 'book.elements.noteStyle.lined',
     defaultShowHeading: true,
     usesPaperTint: false,
     defaultTint: 'cream',
@@ -38,7 +38,7 @@ export const NOTE_DESIGNS: readonly NoteDesignSpec[] = [
   },
   {
     id: 'unlined',
-    labelKey: 'journal.noteStyle.unlined',
+    labelKey: 'book.elements.noteStyle.unlined',
     defaultShowHeading: false,
     usesPaperTint: false,
     defaultTint: 'cream',
@@ -51,7 +51,7 @@ export const NOTE_DESIGNS: readonly NoteDesignSpec[] = [
   },
   {
     id: 'sticky',
-    labelKey: 'journal.noteStyle.sticky',
+    labelKey: 'book.elements.noteStyle.sticky',
     defaultShowHeading: false,
     usesPaperTint: true,
     defaultTint: 'yellow',
@@ -64,7 +64,7 @@ export const NOTE_DESIGNS: readonly NoteDesignSpec[] = [
   },
   {
     id: 'grid',
-    labelKey: 'journal.noteStyle.grid',
+    labelKey: 'book.elements.noteStyle.grid',
     defaultShowHeading: false,
     usesPaperTint: true,
     defaultTint: 'cream',
@@ -77,7 +77,7 @@ export const NOTE_DESIGNS: readonly NoteDesignSpec[] = [
   },
   {
     id: 'index-card',
-    labelKey: 'journal.noteStyle.indexCard',
+    labelKey: 'book.elements.noteStyle.indexCard',
     defaultShowHeading: true,
     usesPaperTint: true,
     defaultTint: 'cream',
@@ -90,7 +90,7 @@ export const NOTE_DESIGNS: readonly NoteDesignSpec[] = [
   },
   {
     id: 'torn-paper',
-    labelKey: 'journal.noteStyle.tornPaper',
+    labelKey: 'book.elements.noteStyle.tornPaper',
     defaultShowHeading: false,
     usesPaperTint: true,
     defaultTint: 'kraft',

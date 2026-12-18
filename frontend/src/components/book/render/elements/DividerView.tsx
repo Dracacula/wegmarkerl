@@ -35,14 +35,14 @@ export function DividerView(props: ElementViewProps<DividerElement>) {
               value={label}
               onChange={(e) => patch({ label: e.target.value })}
               onPointerDown={(e) => e.stopPropagation()}
-              placeholder={t('journal.divider.labelPlaceholder')}
+              placeholder={t('book.elements.divider.labelPlaceholder')}
               maxLength={80}
               className="bg-transparent border-0 outline-none text-center text-white placeholder:text-white/65 min-w-[80px]"
               style={{ fontSize: 'inherit' }}
             />
           ) : (
             <span className="truncate">
-              {label.trim() || t('journal.divider.labelPlaceholder')}
+              {label.trim() || t('book.elements.divider.labelPlaceholder')}
             </span>
           )}
         </div>
@@ -75,7 +75,7 @@ export function DividerView(props: ElementViewProps<DividerElement>) {
             value={label}
             onChange={(e) => patch({ label: e.target.value })}
             onPointerDown={(e) => e.stopPropagation()}
-            placeholder={t('journal.divider.labelPlaceholder')}
+            placeholder={t('book.elements.divider.labelPlaceholder')}
             maxLength={80}
             className="bg-transparent border-0 outline-none text-center uppercase tracking-[0.18em] font-semibold min-w-[70px]"
             style={{ fontSize: 'calc(1.7 * var(--ju))', color: ink }}

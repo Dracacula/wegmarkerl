@@ -42,7 +42,7 @@ export function LocationPinView(props: ElementViewProps<LocationPinElement>) {
               value={element.label}
               onChange={(e) => patch({ label: e.target.value })}
               onPointerDown={(e) => e.stopPropagation()}
-              placeholder={t('journal.locationPin.labelPlaceholder')}
+              placeholder={t('book.elements.locationPin.labelPlaceholder')}
               maxLength={60}
               className="w-full bg-transparent border-0 outline-none font-serif font-semibold text-[var(--book-ink)] leading-tight"
               style={{ fontSize: 'calc(2.3 * var(--ju))' }}
@@ -65,7 +65,7 @@ export function LocationPinView(props: ElementViewProps<LocationPinElement>) {
                 className="font-serif font-semibold text-[var(--book-ink)] truncate leading-tight"
                 style={{ fontSize: 'calc(2.3 * var(--ju))' }}
               >
-                {element.label.trim() || t('journal.locationPin.labelPlaceholder')}
+                {element.label.trim() || t('book.elements.locationPin.labelPlaceholder')}
               </span>
               {element.elevationLabel?.trim() && (
                 <span

@@ -34,7 +34,7 @@ function FoilSeal({ countryCode, countryName }: { countryCode: string; countryNa
       role="img"
       data-testid={`book-stamp-foil-${countryCode}`}
       data-stamp-state="under-foil"
-      aria-label={t('journal.stamp.scratchToReveal', { country: countryName })}
+      aria-label={t('book.elements.stamp.scratchToReveal', { country: countryName })}
       className="journal-gold-foil-stamp relative flex h-full w-full min-w-0 flex-col items-center justify-center overflow-hidden rounded-full px-2 text-center"
     >
       <span className="shrink-0 font-bold leading-none text-[#4A320C]" style={{ fontSize: 'calc(2.5 * var(--ju))', letterSpacing: '0.2em' }}>

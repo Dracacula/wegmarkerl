@@ -23,73 +23,73 @@ export interface StyleOptionSpec<T extends string> {
 }
 
 export const MAP_STYLE_OPTIONS: readonly StyleOptionSpec<MapStyleId>[] = [
-  { id: 'taped', labelKey: 'journal.toolbox.mapStyleTaped' },
-  { id: 'clean', labelKey: 'journal.toolbox.mapStyleClean' },
-  { id: 'framed', labelKey: 'journal.toolbox.mapStyleFramed' },
+  { id: 'taped', labelKey: 'book.elements.toolbox.mapStyleTaped' },
+  { id: 'clean', labelKey: 'book.elements.toolbox.mapStyleClean' },
+  { id: 'framed', labelKey: 'book.elements.toolbox.mapStyleFramed' },
 ] as const;
 
 export const GALLERY_LAYOUT_OPTIONS: readonly StyleOptionSpec<GalleryLayoutId>[] = [
-  { id: 'grid', labelKey: 'journal.toolbox.galleryGrid' },
-  { id: 'collage', labelKey: 'journal.toolbox.galleryCollage' },
-  { id: 'filmstrip', labelKey: 'journal.toolbox.galleryFilmstrip' },
+  { id: 'grid', labelKey: 'book.elements.toolbox.galleryGrid' },
+  { id: 'collage', labelKey: 'book.elements.toolbox.galleryCollage' },
+  { id: 'filmstrip', labelKey: 'book.elements.toolbox.galleryFilmstrip' },
 ] as const;
 
 export const PHOTO_FRAME_OPTIONS: readonly StyleOptionSpec<PhotoFrameId>[] = [
-  { id: 'polaroid', labelKey: 'journal.frame.polaroid' },
-  { id: 'taped', labelKey: 'journal.frame.taped' },
-  { id: 'clean', labelKey: 'journal.frame.clean' },
-  { id: 'deckle', labelKey: 'journal.frame.deckle' },
+  { id: 'polaroid', labelKey: 'book.elements.frame.polaroid' },
+  { id: 'taped', labelKey: 'book.elements.frame.taped' },
+  { id: 'clean', labelKey: 'book.elements.frame.clean' },
+  { id: 'deckle', labelKey: 'book.elements.frame.deckle' },
 ] as const;
 
 export const STOPS_LAYOUT_OPTIONS: readonly StyleOptionSpec<StopsLayoutId>[] = [
-  { id: 'list', labelKey: 'journal.toolbox.stopsList' },
-  { id: 'timeline', labelKey: 'journal.toolbox.stopsTimeline' },
+  { id: 'list', labelKey: 'book.elements.toolbox.stopsList' },
+  { id: 'timeline', labelKey: 'book.elements.toolbox.stopsTimeline' },
 ] as const;
 
 export const STATS_STYLE_OPTIONS: readonly StyleOptionSpec<StatsStyleId>[] = [
-  { id: 'ledger', labelKey: 'journal.keepsake.styleLedger' },
-  { id: 'editorial', labelKey: 'journal.keepsake.styleEditorial' },
+  { id: 'ledger', labelKey: 'book.elements.keepsake.styleLedger' },
+  { id: 'editorial', labelKey: 'book.elements.keepsake.styleEditorial' },
 ] as const;
 
 export const QUOTE_STYLE_OPTIONS: readonly StyleOptionSpec<QuoteStyleId>[] = [
-  { id: 'serif', labelKey: 'journal.keepsake.styleSerif' },
-  { id: 'minimal', labelKey: 'journal.keepsake.styleMinimal' },
-  { id: 'ribbon', labelKey: 'journal.keepsake.styleRibbon' },
+  { id: 'serif', labelKey: 'book.elements.keepsake.styleSerif' },
+  { id: 'minimal', labelKey: 'book.elements.keepsake.styleMinimal' },
+  { id: 'ribbon', labelKey: 'book.elements.keepsake.styleRibbon' },
 ] as const;
 
 export const TICKET_MODE_OPTIONS: readonly StyleOptionSpec<TicketModeId>[] = [
-  { id: 'train', labelKey: 'journal.keepsake.ticketTrain' },
-  { id: 'flight', labelKey: 'journal.keepsake.ticketFlight' },
-  { id: 'ferry', labelKey: 'journal.keepsake.ticketFerry' },
-  { id: 'bus', labelKey: 'journal.keepsake.ticketBus' },
-  { id: 'drive', labelKey: 'journal.keepsake.ticketDrive' },
+  { id: 'train', labelKey: 'book.elements.keepsake.ticketTrain' },
+  { id: 'flight', labelKey: 'book.elements.keepsake.ticketFlight' },
+  { id: 'ferry', labelKey: 'book.elements.keepsake.ticketFerry' },
+  { id: 'bus', labelKey: 'book.elements.keepsake.ticketBus' },
+  { id: 'drive', labelKey: 'book.elements.keepsake.ticketDrive' },
 ] as const;
 
 export const WEATHER_CONDITION_OPTIONS: readonly StyleOptionSpec<WeatherConditionId>[] = [
-  { id: 'sunny', labelKey: 'journal.keepsake.weatherSunny' },
-  { id: 'partly-cloudy', labelKey: 'journal.keepsake.weatherPartlyCloudy' },
-  { id: 'cloudy', labelKey: 'journal.keepsake.weatherCloudy' },
-  { id: 'rain', labelKey: 'journal.keepsake.weatherRain' },
-  { id: 'storm', labelKey: 'journal.keepsake.weatherStorm' },
-  { id: 'snow', labelKey: 'journal.keepsake.weatherSnow' },
-  { id: 'windy', labelKey: 'journal.keepsake.weatherWindy' },
+  { id: 'sunny', labelKey: 'book.elements.keepsake.weatherSunny' },
+  { id: 'partly-cloudy', labelKey: 'book.elements.keepsake.weatherPartlyCloudy' },
+  { id: 'cloudy', labelKey: 'book.elements.keepsake.weatherCloudy' },
+  { id: 'rain', labelKey: 'book.elements.keepsake.weatherRain' },
+  { id: 'storm', labelKey: 'book.elements.keepsake.weatherStorm' },
+  { id: 'snow', labelKey: 'book.elements.keepsake.weatherSnow' },
+  { id: 'windy', labelKey: 'book.elements.keepsake.weatherWindy' },
 ] as const;
 
 export const LOCATION_PIN_STYLE_OPTIONS: readonly StyleOptionSpec<LocationPinStyleId>[] = [
-  { id: 'badge', labelKey: 'journal.locationPin.styleBadge' },
-  { id: 'ledger', labelKey: 'journal.locationPin.styleLedger' },
-  { id: 'stamp', labelKey: 'journal.locationPin.styleStamp' },
+  { id: 'badge', labelKey: 'book.elements.locationPin.styleBadge' },
+  { id: 'ledger', labelKey: 'book.elements.locationPin.styleLedger' },
+  { id: 'stamp', labelKey: 'book.elements.locationPin.styleStamp' },
 ] as const;
 
 export const DIVIDER_STYLE_OPTIONS: readonly StyleOptionSpec<DividerStyleId>[] = [
-  { id: 'ribbon', labelKey: 'journal.divider.styleRibbon' },
-  { id: 'compass', labelKey: 'journal.divider.styleCompass' },
-  { id: 'minimal', labelKey: 'journal.divider.styleMinimal' },
-  { id: 'botanical', labelKey: 'journal.divider.styleBotanical' },
+  { id: 'ribbon', labelKey: 'book.elements.divider.styleRibbon' },
+  { id: 'compass', labelKey: 'book.elements.divider.styleCompass' },
+  { id: 'minimal', labelKey: 'book.elements.divider.styleMinimal' },
+  { id: 'botanical', labelKey: 'book.elements.divider.styleBotanical' },
 ] as const;
 
 export const PHOTO_STRIP_STYLE_OPTIONS: readonly StyleOptionSpec<PhotoStripStyleId>[] = [
-  { id: 'classic', labelKey: 'journal.photoStrip.styleClassic' },
-  { id: 'warm', labelKey: 'journal.photoStrip.styleWarm' },
-  { id: 'dark', labelKey: 'journal.photoStrip.styleDark' },
+  { id: 'classic', labelKey: 'book.elements.photoStrip.styleClassic' },
+  { id: 'warm', labelKey: 'book.elements.photoStrip.styleWarm' },
+  { id: 'dark', labelKey: 'book.elements.photoStrip.styleDark' },
 ] as const;

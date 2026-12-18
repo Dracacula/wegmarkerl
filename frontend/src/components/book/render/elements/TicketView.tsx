@@ -57,7 +57,7 @@ export function TicketView(props: ElementViewProps<TicketElement>) {
                 value={element.carrier ?? ''}
                 onChange={(e) => patch({ carrier: e.target.value })}
                 onPointerDown={(e) => e.stopPropagation()}
-                placeholder={t('atlas.journal.widgets.ticketCarrier')}
+                placeholder={t('book.elements.widgets.ticketCarrier')}
                 maxLength={50}
                 className="bg-transparent border-0 outline-none uppercase font-semibold tracking-[0.12em] text-[var(--book-ink-2)] w-full min-w-0"
                 style={{ fontSize: 'calc(1.6 * var(--ju))' }}
@@ -67,7 +67,7 @@ export function TicketView(props: ElementViewProps<TicketElement>) {
                 className="uppercase font-semibold tracking-[0.12em] text-[var(--book-ink-2)] truncate"
                 style={{ fontSize: 'calc(1.6 * var(--ju))' }}
               >
-                {element.carrier?.trim() || t('atlas.journal.widgets.ticketStubTitle')}
+                {element.carrier?.trim() || t('book.elements.widgets.ticketStubTitle')}
               </span>
             )}
           </div>
@@ -112,7 +112,7 @@ export function TicketView(props: ElementViewProps<TicketElement>) {
                   value={element.originLabel ?? ''}
                   onChange={(e) => patch({ originLabel: e.target.value })}
                   onPointerDown={(e) => e.stopPropagation()}
-                  placeholder={t('atlas.journal.widgets.ticketFrom')}
+                  placeholder={t('book.elements.widgets.ticketFrom')}
                   maxLength={60}
                   className="bg-transparent border-0 outline-none text-[var(--book-ink-3)] w-full truncate mt-[calc(0.25*var(--ju))]"
                   style={{ fontSize: 'calc(1.6 * var(--ju))' }}
@@ -130,7 +130,7 @@ export function TicketView(props: ElementViewProps<TicketElement>) {
                   className="text-[var(--book-ink-3)] truncate mt-[calc(0.25*var(--ju))]"
                   style={{ fontSize: 'calc(1.6 * var(--ju))' }}
                 >
-                  {element.originLabel || t('atlas.journal.widgets.ticketFrom')}
+                  {element.originLabel || t('book.elements.widgets.ticketFrom')}
                 </div>
               </>
             )}
@@ -165,7 +165,7 @@ export function TicketView(props: ElementViewProps<TicketElement>) {
                     patch({ destinationLabel: e.target.value })
                   }
                   onPointerDown={(e) => e.stopPropagation()}
-                  placeholder={t('atlas.journal.widgets.ticketTo')}
+                  placeholder={t('book.elements.widgets.ticketTo')}
                   maxLength={60}
                   className="bg-transparent border-0 outline-none text-right text-[var(--book-ink-3)] w-full truncate mt-[calc(0.25*var(--ju))]"
                   style={{ fontSize: 'calc(1.6 * var(--ju))' }}
@@ -183,7 +183,7 @@ export function TicketView(props: ElementViewProps<TicketElement>) {
                   className="text-[var(--book-ink-3)] truncate mt-[calc(0.25*var(--ju))]"
                   style={{ fontSize: 'calc(1.6 * var(--ju))' }}
                 >
-                  {element.destinationLabel || t('atlas.journal.widgets.ticketTo')}
+                  {element.destinationLabel || t('book.elements.widgets.ticketTo')}
                 </div>
               </>
             )}
@@ -197,7 +197,7 @@ export function TicketView(props: ElementViewProps<TicketElement>) {
               value={element.dateLabel ?? ''}
               onChange={(e) => patch({ dateLabel: e.target.value })}
               onPointerDown={(e) => e.stopPropagation()}
-              placeholder={t('atlas.journal.widgets.ticketDate')}
+              placeholder={t('book.elements.widgets.ticketDate')}
               maxLength={40}
               className="bg-transparent border-0 outline-none text-[var(--book-ink-2)] w-[58%]"
               style={{ fontSize: 'calc(1.55 * var(--ju))' }}
@@ -242,7 +242,7 @@ export function TicketView(props: ElementViewProps<TicketElement>) {
           className="uppercase tracking-[0.16em] text-[var(--book-ink-3)] font-semibold"
           style={{ fontSize: 'calc(1.3 * var(--ju))' }}
         >
-          {t('atlas.journal.widgets.ticketRefLabel')}
+          {t('book.elements.widgets.ticketRefLabel')}
         </span>
 
         {editable ? (

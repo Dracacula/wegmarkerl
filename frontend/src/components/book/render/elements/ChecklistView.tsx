@@ -65,7 +65,7 @@ export function ChecklistView(props: ElementViewProps<ChecklistElement>) {
             value={element.title ?? ''}
             onChange={(e) => patch({ title: e.target.value })}
             onPointerDown={(e) => e.stopPropagation()}
-            placeholder={t('journal.checklist.titlePlaceholder')}
+            placeholder={t('book.elements.checklist.titlePlaceholder')}
             maxLength={ELEMENT_LIMITS.titleChars}
             className="w-full bg-transparent border-0 outline-none uppercase font-semibold tracking-[0.14em]"
             style={{
@@ -81,7 +81,7 @@ export function ChecklistView(props: ElementViewProps<ChecklistElement>) {
               color: tintSpec.mutedTextHex,
             }}
           >
-            {element.title?.trim() || t('journal.checklist.titlePlaceholder')}
+            {element.title?.trim() || t('book.elements.checklist.titlePlaceholder')}
           </span>
         )}
       </div>
@@ -95,7 +95,7 @@ export function ChecklistView(props: ElementViewProps<ChecklistElement>) {
               onPointerDown={(e) => e.stopPropagation()}
               onClick={() => toggleItem(item.id)}
               disabled={!interactive}
-              aria-label={item.checked ? t('journal.checklist.uncheck') : t('journal.checklist.check')}
+              aria-label={item.checked ? t('book.elements.checklist.uncheck') : t('book.elements.checklist.check')}
               className={cn(
                 'shrink-0 rounded-[2px] border flex items-center justify-center transition-colors',
                 interactive && 'cursor-pointer'
@@ -118,7 +118,7 @@ export function ChecklistView(props: ElementViewProps<ChecklistElement>) {
                   value={item.text}
                   onChange={(e) => updateItemText(item.id, e.target.value)}
                   onPointerDown={(e) => e.stopPropagation()}
-                  placeholder={t('journal.checklist.itemPlaceholder')}
+                  placeholder={t('book.elements.checklist.itemPlaceholder')}
                   maxLength={ELEMENT_LIMITS.checklistItemChars}
                   className={cn(
                     'flex-1 min-w-0 bg-transparent border-0 outline-none font-serif',
@@ -132,7 +132,7 @@ export function ChecklistView(props: ElementViewProps<ChecklistElement>) {
                     data-no-book-swipe="true"
                     onPointerDown={(e) => e.stopPropagation()}
                     onClick={() => removeItem(item.id)}
-                    aria-label={t('journal.toolbar.delete')}
+                    aria-label={t('book.elements.toolbar.delete')}
                     className="opacity-50 hover:opacity-100 cursor-pointer shrink-0"
                   >
                     <X className="w-3 h-3" />
@@ -148,7 +148,7 @@ export function ChecklistView(props: ElementViewProps<ChecklistElement>) {
                 )}
                 style={{ fontSize: 'calc(2.2 * var(--ju))' }}
               >
-                {item.text.trim() || t('journal.checklist.itemPlaceholder')}
+                {item.text.trim() || t('book.elements.checklist.itemPlaceholder')}
               </span>
             )}
           </div>
@@ -164,7 +164,7 @@ export function ChecklistView(props: ElementViewProps<ChecklistElement>) {
             style={{ fontSize: 'calc(1.65 * var(--ju))', color: tintSpec.mutedTextHex }}
           >
             <Plus className="w-3 h-3" />
-            <span>{t('journal.checklist.addItem')}</span>
+            <span>{t('book.elements.checklist.addItem')}</span>
           </button>
         )}
       </div>

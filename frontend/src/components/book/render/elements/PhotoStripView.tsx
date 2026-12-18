@@ -77,7 +77,7 @@ export function PhotoStripView(props: ElementViewProps<PhotoStripElement>) {
           value={element.caption ?? ''}
           onChange={(e) => patch({ caption: e.target.value })}
           onPointerDown={(e) => e.stopPropagation()}
-          placeholder={t('journal.captionPlaceholder')}
+          placeholder={t('book.elements.captionPlaceholder')}
           maxLength={ELEMENT_LIMITS.titleChars}
           className="w-full bg-transparent border-0 outline-none text-center font-serif italic shrink-0"
           style={{ fontSize: 'calc(1.65 * var(--ju))' }}

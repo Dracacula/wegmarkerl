@@ -23,22 +23,22 @@ export function StatsView(props: ElementViewProps<StatsElement>) {
     {
       value: distanceValue > 0 ? distanceValue.toLocaleString() : '—',
       unitLabel: distanceValue > 0 ? unit : '',
-      label: t('atlas.journal.widgets.statsDistance'),
+      label: t('book.elements.widgets.statsDistance'),
     },
     {
       value: String(stats.stopsCount),
       unitLabel: '',
-      label: t('atlas.journal.widgets.statsStops'),
+      label: t('book.elements.widgets.statsStops'),
     },
     {
       value: String(stats.daysCount),
       unitLabel: '',
-      label: t('atlas.journal.widgets.statsDays'),
+      label: t('book.elements.widgets.statsDays'),
     },
     {
       value: String(stats.countriesCount),
       unitLabel: '',
-      label: t('atlas.journal.widgets.statsCountries'),
+      label: t('book.elements.widgets.statsCountries'),
     },
   ];
 
@@ -67,7 +67,7 @@ export function StatsView(props: ElementViewProps<StatsElement>) {
             value={element.title ?? ''}
             onChange={(e) => patch({ title: e.target.value })}
             onPointerDown={(e) => e.stopPropagation()}
-            placeholder={t('atlas.journal.widgets.statsDefaultTitle')}
+            placeholder={t('book.elements.widgets.statsDefaultTitle')}
             maxLength={ELEMENT_LIMITS.titleChars}
             className={cn(
               'bg-transparent border-0 outline-none uppercase font-semibold tracking-[0.14em] w-full',
@@ -85,7 +85,7 @@ export function StatsView(props: ElementViewProps<StatsElement>) {
             )}
             style={{ fontSize: 'calc(1.7 * var(--ju))' }}
           >
-            {element.title?.trim() || t('atlas.journal.widgets.statsDefaultTitle')}
+            {element.title?.trim() || t('book.elements.widgets.statsDefaultTitle')}
           </span>
         )}
         <span

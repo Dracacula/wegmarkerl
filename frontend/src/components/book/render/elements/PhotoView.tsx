@@ -69,7 +69,7 @@ export function PhotoView(props: ElementViewProps<PhotoElement>) {
               value={element.caption ?? ''}
               onChange={(e) => patch({ caption: e.target.value })}
               onPointerDown={(e) => e.stopPropagation()}
-              placeholder={t('journal.captionPlaceholder')}
+              placeholder={t('book.elements.captionPlaceholder')}
               maxLength={120}
               className="w-full border-0 bg-transparent text-center text-[var(--book-print-ink)] outline-none placeholder:text-[var(--book-ink-3)]/50"
               style={captionFont}

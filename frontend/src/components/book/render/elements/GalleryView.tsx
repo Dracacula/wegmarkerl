@@ -84,7 +84,7 @@ export function GalleryView({ element, trip, today, mode, shareToken }: ElementV
         className="flex h-full w-full items-center justify-center rounded-[calc(1.0*var(--ju))] border border-dashed border-[var(--book-rule-strong)] p-2 text-center"
       >
         <span className="font-serif italic text-[var(--book-ink-3)]" style={{ fontSize: 'calc(1.9 * var(--ju))' }}>
-          {t('journal.emptyGallery')}
+          {t('book.elements.emptyGallery')}
         </span>
       </div>
     );

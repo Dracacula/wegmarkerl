@@ -128,7 +128,7 @@ export function NoteView(props: ElementViewProps<NoteElement>) {
               value={element.title ?? ''}
               onChange={(e) => patch({ title: e.target.value })}
               onPointerDown={(e) => e.stopPropagation()}
-              placeholder={t('journal.noteTitlePlaceholder')}
+              placeholder={t('book.elements.noteTitlePlaceholder')}
               maxLength={80}
               className="w-full border-0 bg-transparent font-semibold uppercase tracking-[0.14em] outline-none"
               style={{ fontSize: 'calc(1.7 * var(--ju))', color: mutedColor }}
@@ -138,7 +138,7 @@ export function NoteView(props: ElementViewProps<NoteElement>) {
               className="truncate font-semibold uppercase tracking-[0.14em]"
               style={{ fontSize: 'calc(1.7 * var(--ju))', color: mutedColor }}
             >
-              {element.title?.trim() || t('atlas.journal.notesLabel')}
+              {element.title?.trim() || t('book.elements.notesLabel')}
             </div>
           )}
         </div>
@@ -153,7 +153,7 @@ export function NoteView(props: ElementViewProps<NoteElement>) {
             maxLength={CHAPTER_LIMITS.noteChars}
             onChange={(e) => patch({ text: e.target.value })}
             onPointerDown={(e) => e.stopPropagation()}
-            placeholder={t('atlas.journal.notePlaceholder')}
+            placeholder={t('book.elements.notePlaceholder')}
             className="h-full w-full resize-none border-0 bg-transparent outline-none"
             style={{ fontSize: 'inherit', lineHeight: 'inherit', fontFamily: 'inherit', fontStyle: 'inherit', color: textColor }}
           />
@@ -162,7 +162,7 @@ export function NoteView(props: ElementViewProps<NoteElement>) {
             className={cn('h-full w-full overflow-hidden whitespace-pre-wrap break-words', !element.text.trim() && 'italic opacity-50')}
             style={{ color: textColor }}
           >
-            {element.text.trim() || t('atlas.journal.notePlaceholder')}
+            {element.text.trim() || t('book.elements.notePlaceholder')}
           </div>
         )}
       </div>

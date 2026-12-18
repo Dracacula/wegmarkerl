@@ -55,7 +55,7 @@ export function WeatherView(props: ElementViewProps<WeatherElement>) {
     );
   }
 
-  const conditionLabel = t(`atlas.journal.widgets.weatherConditions.${condition}`);
+  const conditionLabel = t(`book.elements.widgets.weatherConditions.${condition}`);
   // The autopilot and the tray store the day as an ISO date; the page shows it in the app's language.
   const dateLabel = element.dateLabel?.trim() ?? '';
   const shownDate = ISO_DATE.test(dateLabel) ? formatPageDate(dateLabel, i18n.language, SHORT_DAY_FORMAT) || dateLabel : dateLabel;

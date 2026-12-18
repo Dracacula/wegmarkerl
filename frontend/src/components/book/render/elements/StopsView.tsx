@@ -24,8 +24,8 @@ export function StopsView({ element, trip, today }: ElementViewProps<StopsElemen
   const heading = pencil
     ? t('book.page.planned')
     : element.scope === 'day' && element.dayNumber
-      ? t('journal.dayStopsHeading', { day: element.dayNumber })
-      : t('atlas.journal.stopsLabel');
+      ? t('book.elements.dayStopsHeading', { day: element.dayNumber })
+      : t('book.elements.stopsLabel');
 
   return (
     <div
@@ -48,7 +48,7 @@ export function StopsView({ element, trip, today }: ElementViewProps<StopsElemen
 
       {visible.length === 0 ? (
         <div className="font-serif italic text-[var(--book-ink-3)]" style={{ fontSize: 'calc(2.1 * var(--ju))' }}>
-          {t('journal.noStopsForScope')}
+          {t('book.elements.noStopsForScope')}
         </div>
       ) : (
         <ol
@@ -121,7 +121,7 @@ export function StopsView({ element, trip, today }: ElementViewProps<StopsElemen
               className="italic text-[var(--book-ink-3)]"
               style={{ fontSize: 'calc(1.75 * var(--ju))', paddingInlineStart: 'calc(3.5 * var(--ju))' }}
             >
-              +{overflow} {t('atlas.journal.moreStops', { count: overflow })}
+              +{overflow} {t('book.elements.moreStops', { count: overflow })}
             </li>
           )}
         </ol>

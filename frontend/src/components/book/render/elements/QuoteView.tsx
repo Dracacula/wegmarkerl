@@ -48,7 +48,7 @@ export function QuoteView(props: ElementViewProps<QuoteElement>) {
           )}
           style={{ fontSize: 'calc(1.45 * var(--ju))' }}
         >
-          {t('atlas.journal.widgets.quoteKicker')}
+          {t('book.elements.widgets.quoteKicker')}
         </span>
       </div>
 
@@ -58,7 +58,7 @@ export function QuoteView(props: ElementViewProps<QuoteElement>) {
             value={element.text}
             onChange={(e) => patch({ text: e.target.value })}
             onPointerDown={(e) => e.stopPropagation()}
-            placeholder={t('atlas.journal.widgets.quotePlaceholder')}
+            placeholder={t('book.elements.widgets.quotePlaceholder')}
             maxLength={ELEMENT_LIMITS.quoteChars}
             className="w-full h-full bg-transparent border-0 outline-none resize-none font-serif italic text-[var(--book-ink)] placeholder:text-[var(--book-ink-3)]/60 leading-snug"
             style={{ fontSize: 'calc(2.85 * var(--ju))' }}
@@ -73,7 +73,7 @@ export function QuoteView(props: ElementViewProps<QuoteElement>) {
             )}
             style={{ fontSize: 'calc(2.85 * var(--ju))' }}
           >
-            {element.text.trim() || t('atlas.journal.widgets.quotePlaceholder')}
+            {element.text.trim() || t('book.elements.widgets.quotePlaceholder')}
           </p>
         )}
       </div>
@@ -89,7 +89,7 @@ export function QuoteView(props: ElementViewProps<QuoteElement>) {
             value={element.attribution ?? ''}
             onChange={(e) => patch({ attribution: e.target.value })}
             onPointerDown={(e) => e.stopPropagation()}
-            placeholder={t('atlas.journal.widgets.quoteAttributionPlaceholder')}
+            placeholder={t('book.elements.widgets.quoteAttributionPlaceholder')}
             maxLength={ELEMENT_LIMITS.quoteAttributionChars}
             className="w-full bg-transparent border-0 outline-none text-[var(--book-ink-2)] placeholder:text-[var(--book-ink-3)]/55 font-medium tracking-wide"
             style={{ fontSize: 'calc(1.8 * var(--ju))' }}
@@ -100,7 +100,7 @@ export function QuoteView(props: ElementViewProps<QuoteElement>) {
             style={{ fontSize: 'calc(1.8 * var(--ju))' }}
           >
             {element.attribution?.trim() ||
-              t('atlas.journal.widgets.quoteAttributionPlaceholder')}
+              t('book.elements.widgets.quoteAttributionPlaceholder')}
           </span>
         )}
       </div>
