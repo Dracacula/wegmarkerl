@@ -29,10 +29,10 @@ export interface BookEdits {
   settle(): void;
   /** A field got focus: Escape can bring the book back to this point. */
   begin(): void;
-  /** Escape: everything typed since `begin` is undone and leaves no undo step. */
-  cancel(): void;
+  /** Escape: everything typed since `begin` is undone and leaves no undo step; false when it could not be (the history moved meanwhile). */
+  cancel(): boolean;
   /** Handlers every typed field shares. */
-  field: { onBegin(): void; onCancel(): void; onCommit(): void };
+  field: { onBegin(): void; onCancel(): boolean; onCommit(): void };
 }
 
 /** Every cover, bookplate and contents change goes through the book document, so it is saved with it and undone with it. */
@@ -65,12 +65,15 @@ export function useBookEdits({ book, history, pickPhoto }: Options): BookEdits {
       live.current.history.commit('pending');
       mark.current = { doc: live.current.book.getDoc(), depth: live.current.history.depth };
     };
+    /** False when the history moved under the field (a toolbar undo): nothing is rewound, the field shows the book as it is. */
     const cancel = () => {
       if (timer.current) clearTimeout(timer.current);
       timer.current = null;
       const start = mark.current;
       mark.current = null;
-      if (start && live.current.history.depth >= start.depth) live.current.history.rewind(start.depth, start.doc);
+      if (!start || live.current.history.depth < start.depth) return false;
+      live.current.history.rewind(start.depth, start.doc);
+      return true;
     };
     const apply = (label: string, fn: (doc: JournalBookDocument) => JournalBookDocument) => {
       settle();

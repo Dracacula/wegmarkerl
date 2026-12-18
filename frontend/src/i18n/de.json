@@ -1472,6 +1472,7 @@
       "rename": "Im Inhaltsverzeichnis umbenennen",
       "hide": "Aus dem Inhaltsverzeichnis ausblenden",
       "showAgain": "Wieder einblenden",
+      "moreHidden": "{{count}} weitere ausgeblendet",
       "listsItself": "Listet sich selbst"
     },
     "ribbon": {

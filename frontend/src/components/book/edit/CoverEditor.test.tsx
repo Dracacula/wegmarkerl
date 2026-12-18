@@ -346,6 +346,31 @@ describe('typed fields keep their promises', () => {
   });
 });
 
+describe('Escape after the history moved under a focused field', () => {
+  it('shows what the book holds now and does not rewind anything', async () => {
+    await mounted();
+    await enterDesign();
+    const title = screen.getByTestId('book-cover-title');
+
+    typeInto(title, 'First');
+    fireEvent.keyDown(title, { key: 'Enter' });
+    await waitFor(() => expect(screen.getByTestId('design-undo')).toBeEnabled());
+
+    typeInto(title, 'Second');
+    await waitFor(() => expect(screen.getByTestId('design-redo')).toBeDisabled());
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    fireEvent.click(screen.getByTestId('design-undo'));
+    fireEvent.click(screen.getByTestId('design-undo'));
+    expect(document.activeElement).toBe(title);
+    expect(title).toHaveTextContent('My journal');
+
+    fireEvent.keyDown(title, { key: 'Escape' });
+    expect(title).toHaveTextContent('My journal');
+    expect(screen.getByTestId('design-redo')).toBeEnabled();
+    expect(screen.getByTestId('design-undo')).toBeDisabled();
+  });
+});
+
 describe('the contents flag and the photo window in design mode', () => {
   it('the contents page carries a paper flag with its name and page number', async () => {
     await mounted();

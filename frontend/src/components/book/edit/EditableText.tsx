@@ -19,8 +19,8 @@ interface Props {
   onChange(text: string): void;
   /** Focus arrived: the point Escape returns to. */
   onBegin?(): void;
-  /** Escape: the text goes back to what it was at focus. */
-  onCancel?(): void;
+  /** Escape: the text goes back to what it was at focus; false when the book could not go back, so the field shows the book as it is. */
+  onCancel?(): boolean;
   /** Leaving the field: the edit is finished. */
   onCommit?(): void;
 }
@@ -53,6 +53,8 @@ export function EditableText({ value, fallback, max, label, as: Tag = 'span', te
   const ref = useRef<HTMLElement>(null);
   const [focused, setFocused] = useState(false);
   const composing = useRef(false);
+  const current = useRef({ value, fallback });
+  current.current = { value, fallback };
   const atFocus = useRef('');
   /** What this field last reported itself, so only changes from elsewhere (undo, redo, a reload) rewrite the text. */
   const reported = useRef<string | null>(null);
@@ -108,9 +110,9 @@ export function EditableText({ value, fallback, max, label, as: Tag = 'span', te
     } else if (event.key === 'Escape') {
       event.preventDefault();
       const node = event.currentTarget;
-      onCancel?.();
+      const rewound = onCancel?.() ?? true;
       reported.current = null;
-      node.textContent = atFocus.current;
+      node.textContent = rewound ? atFocus.current : current.current.value || current.current.fallback;
       node.blur();
     }
   };

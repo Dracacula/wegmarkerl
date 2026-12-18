@@ -15,11 +15,11 @@ interface HeaderProps {
   edits: BookEdits;
 }
 
-/** The heading and the dedication line, typed straight on the page. An empty dedication keeps a dotted line to write on. */
+/** The heading and the dedication line, typed straight on the page. An empty dedication is a slim dotted tap target under the heading that takes no room, so the list lies exactly as it does when reading. */
 export function ContentsHeader({ heading, dedication, fallbackHeading, edits }: HeaderProps) {
   const { t } = useTranslation();
   return (
-    <header className="shrink-0">
+    <header className="relative shrink-0">
       <EditableText
         as="h3"
         testId="contents-heading"
@@ -32,7 +32,15 @@ export function ContentsHeader({ heading, dedication, fallbackHeading, edits }: 
         onChange={edits.contents.setHeading}
         {...edits.field}
       />
-      <div style={{ marginTop: CONTENTS_STYLE.dedicationGap }}>
+      <div
+        data-dedication-slot
+        data-in-flow={dedication === '' ? 'false' : 'true'}
+        style={
+          dedication === ''
+            ? { position: 'absolute', left: 0, right: 0, top: CONTENTS_STYLE.headingSize, height: CONTENTS_STYLE.listTop }
+            : { marginTop: CONTENTS_STYLE.dedicationGap }
+        }
+      >
         <EditableText
           as="p"
           testId="contents-dedication"
@@ -49,7 +57,7 @@ export function ContentsHeader({ heading, dedication, fallbackHeading, edits }: 
             fontFamily: 'var(--font-hand)',
             fontSize: CONTENTS_STYLE.dedicationSize,
             lineHeight: `${CONTENTS_STYLE.dedicationLine}px`,
-            minHeight: CONTENTS_STYLE.dedicationLine,
+            minHeight: dedication === '' ? CONTENTS_STYLE.listTop : CONTENTS_STYLE.dedicationLine,
           }}
           onChange={edits.contents.setDedication}
           {...edits.field}

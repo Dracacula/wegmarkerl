@@ -1,13 +1,14 @@
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronRight, EyeOff, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Menu, MenuItem } from '@/components/ui/dropdown-menu';
 import type { JournalTripDto } from '@/lib/types';
 import { CONTENTS_STYLE, PAPER_SELECTION } from '../config/frontMatter';
 import { BOOK_LIMITS } from '../config/stage';
 import type { JournalBookDocument } from '../domain/bookDocument';
 import { contentsPageRows, type ContentsDayRow, type ContentsRow } from '../domain/bookSequence';
 import { parseChapterDocument } from '../domain/chapterDocument';
-import { foldOutFit } from '../domain/contentsFit';
+import { foldHiddenRows, foldOutFit, rowCapacity } from '../domain/contentsFit';
 import { findDay } from '../domain/dayScope';
 import { ContentsHeader, RowActions } from '../edit/ContentsEditor';
 import { EditableText } from '../edit/EditableText';
@@ -51,12 +52,13 @@ export function ContentsPage({ rows, trips, book, today, pageIndex, mode, edits,
   const { t, i18n } = useTranslation();
   const tripById = useMemo(() => new Map(trips.map((trip) => [trip.tripId, trip])), [trips]);
   const pageSlice = contentsPageRows(rows, pageIndex);
-  const pageRows = pageSlice.filter((row) => mode === 'design' || !row.hidden);
   const heading = book.contents.heading?.trim() || t('book.tabs.contents');
   const dedication = book.contents.dedication?.trim();
   const hasDedication = Boolean(dedication);
   const todayLabel = t('book.ribbon.today');
   const design = mode === 'design' && edits !== undefined;
+  const { rows: pageRows, folded } = mode === 'design' ? foldHiddenRows(pageSlice, rowCapacity({ pageIndex, hasDedication })) : { rows: pageSlice.filter((row) => !row.hidden), folded: [] };
+  const drawnRows = pageRows.length + (folded.length > 0 ? 1 : 0);
   const [picked, setPicked] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
 
@@ -131,7 +133,7 @@ export function ContentsPage({ rows, trips, book, today, pageIndex, mode, edits,
           const trip = tripById.get(row.tripId);
           if (!trip) return [];
           const open = row.days.length > 0;
-          const fit = foldOutFit({ pageIndex, chapterRows: pageRows.length, hasDedication, days: row.days.length });
+          const fit = foldOutFit({ pageIndex, chapterRows: drawnRows, hasDedication, days: row.days.length });
           const now = trip.days?.some((d) => d.date === today) ?? false;
           const planned = row.planned && !row.hidden;
           const title = row.titleOverride?.trim() || trip.title;
@@ -223,6 +225,31 @@ export function ContentsPage({ rows, trips, book, today, pageIndex, mode, edits,
               : []),
           ];
         })}
+        {design && edits && folded.length > 0 && (
+          <li data-testid="contents-hidden-more">
+            <Menu
+              align="end"
+              trigger={
+                <button
+                  type="button"
+                  className={`flex w-full items-center gap-[9px] rounded-md border-0 bg-transparent px-2 text-left text-[var(--book-pencil)] hover:bg-[var(--book-brass-soft)] ${FOCUS}`}
+                  style={{ height: CONTENTS_STYLE.chapterRowH, margin: `0 -${CONTENTS_STYLE.rowBleed}px`, width: `calc(100% + ${2 * CONTENTS_STYLE.rowBleed}px)`, fontSize: CONTENTS_STYLE.chapterDateSize + 3 }}
+                >
+                  <EyeOff aria-hidden="true" width={CONTENTS_STYLE.chevron} height={CONTENTS_STYLE.chevron} className="shrink-0" />
+                  <span style={TRUNCATE}>{t('book.contents.moreHidden', { count: folded.length })}</span>
+                </button>
+              }
+            >
+              {folded.map((row) => (
+                <MenuItem key={row.tripId} onSelect={() => edits.contents.setHidden(row.tripId, false)}>
+                  <Undo2 aria-hidden="true" width={15} height={15} className="shrink-0 text-[var(--ink-muted)]" />
+                  <span className="min-w-0 truncate">{row.titleOverride?.trim() || tripById.get(row.tripId)?.title}</span>
+                  <small className="ml-auto shrink-0 pl-3.5 text-[11.5px] text-[var(--ink-muted)]">{t('book.contents.showAgain')}</small>
+                </MenuItem>
+              ))}
+            </Menu>
+          </li>
+        )}
       </ol>
     </div>
   );

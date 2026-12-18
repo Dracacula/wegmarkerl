@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { setAppLocale } from '@/i18n';
 import { defaultBookDocument } from '../domain/bookDocument';
 import { CoverFace } from './CoverFace';
@@ -8,9 +8,22 @@ import type { JournalElement } from '../domain/chapterDocument';
 import { FrontMatterLeaf, type FrontMatter } from './FrontMatterLeaf';
 import { InsideCover } from './InsideCover';
 import { ContentsPage } from './ContentsPage';
+import { CONTENTS_ROWS_PER_PAGE } from '../config/stage';
 import type { BookEdits } from '../edit/useBookEdits';
 
 beforeEach(() => setAppLocale('en'));
+
+beforeAll(() => {
+  if (typeof globalThis.PointerEvent !== 'undefined') return;
+  class TestPointerEvent extends MouseEvent {
+    readonly pointerId: number;
+    constructor(type: string, params: PointerEventInit = {}) {
+      super(type, params);
+      this.pointerId = params.pointerId ?? 0;
+    }
+  }
+  Object.defineProperty(globalThis, 'PointerEvent', { configurable: true, writable: true, value: TestPointerEvent });
+});
 
 describe('CoverFace', () => {
   it('shows the default title and the name line in the chosen foil and linen', () => {
@@ -123,5 +136,65 @@ describe('contents fold-out', () => {
   it('designing leaves the same room for the days as reading, with or without a dedication line', () => {
     expect(shownDays('read')).toBeGreaterThan(0);
     expect(shownDays('design')).toBe(shownDays('read'));
+  });
+});
+
+describe('contents header in design mode', () => {
+  const none = () => {};
+  const edits = { contents: { setHeading: none, setDedication: none, renameChapter: none, setHidden: none }, field: { onBegin: none, onCancel: none, onCommit: none }, settle: none, begin: none, cancel: none } as unknown as BookEdits;
+  const page = (dedication?: string) => {
+    const book = defaultBookDocument();
+    book.contents.dedication = dedication;
+    return render(<ContentsPage rows={[]} trips={[]} book={book} today="2026-06-15" pageIndex={0} mode="design" edits={edits} onJump={none} />);
+  };
+  const slot = () => screen.getByTestId('contents-dedication').closest('[data-dedication-slot]') as HTMLElement;
+
+  it('an empty dedication takes no room in the page flow, so reading and designing lay the list out alike', () => {
+    page();
+    expect(slot()).toHaveAttribute('data-in-flow', 'false');
+    expect(slot().style.position).toBe('absolute');
+  });
+
+  it('a dedication with words is a line in the flow, where the list already reserves it', () => {
+    page('For Jonas');
+    expect(slot()).toHaveAttribute('data-in-flow', 'true');
+    expect(slot().style.position).not.toBe('absolute');
+  });
+});
+
+describe('hidden chapters on a full contents page in design mode', () => {
+  const trips = Array.from({ length: CONTENTS_ROWS_PER_PAGE + 4 }, (_, i) => ({ tripId: `t${i}`, title: `Trip ${i}`, startDate: '2026-05-01', days: [], activeChapter: null }) as never);
+  const rows = trips.map((trip: { tripId: string }, i: number) => ({
+    tripId: trip.tripId, leafKey: `${trip.tripId}:opener`, number: i + 2, titleOverride: null, hidden: i >= CONTENTS_ROWS_PER_PAGE, planned: false, days: [],
+  }));
+  const setHidden = vi.fn();
+  const none = () => {};
+  const edits = { contents: { setHeading: none, setDedication: none, renameChapter: none, setHidden }, field: { onBegin: none, onCancel: none, onCommit: none }, settle: none, begin: none, cancel: none } as unknown as BookEdits;
+  const design = () => render(<ContentsPage rows={rows} trips={trips} book={defaultBookDocument()} today="2026-06-15" pageIndex={0} mode="design" edits={edits} onJump={none} />);
+
+  it('hidden rows that do not fit collapse into one row whose menu shows each chapter again', async () => {
+    setHidden.mockClear();
+    design();
+    const collapsed = screen.getByTestId('contents-hidden-more');
+    expect(collapsed).toHaveTextContent('4 more hidden');
+    expect(screen.getAllByTestId('contents-row').length + 1).toBeLessThanOrEqual(13);
+
+    fireEvent.pointerDown(within(collapsed).getByRole('button'), { button: 0, ctrlKey: false });
+    const menu = await screen.findByRole('menu');
+    expect(within(menu).getAllByRole('menuitem')).toHaveLength(4);
+    fireEvent.click(within(menu).getByRole('menuitem', { name: /Trip 13/ }));
+    expect(setHidden).toHaveBeenCalledWith('t13', false);
+  });
+
+  it('reading shows none of them', () => {
+    render(<ContentsPage rows={rows} trips={trips} book={defaultBookDocument()} today="2026-06-15" pageIndex={0} mode="read" onJump={none} />);
+    expect(screen.queryByTestId('contents-hidden-more')).toBeNull();
+    expect(screen.getAllByTestId('contents-row')).toHaveLength(CONTENTS_ROWS_PER_PAGE);
+  });
+
+  it('every hidden row stays on the page when they all fit', () => {
+    render(<ContentsPage rows={rows.slice(0, CONTENTS_ROWS_PER_PAGE + 1)} trips={trips} book={defaultBookDocument()} today="2026-06-15" pageIndex={0} mode="design" edits={edits} onJump={none} />);
+    expect(screen.queryByTestId('contents-hidden-more')).toBeNull();
+    expect(screen.getAllByTestId('contents-row')).toHaveLength(CONTENTS_ROWS_PER_PAGE + 1);
   });
 });

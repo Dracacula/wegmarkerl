@@ -8,6 +8,11 @@ const SAVE_WAIT_MS = 8000;
 const POLL_MS = 150;
 const TITLE_MAX = 80;
 const NEW_HEADING = 'Unsere Tage, geordnet';
+const LONG_TRIP_DAYS = 14;
+const ROW_CAPACITY_FILLERS = 6;
+/** Contains today and starts before the demo's own current trip, so its fold-out is the open one. */
+const LONG_TRIP = { title: 'Zz long fold-out', startDate: '2026-12-10', endDate: '2026-12-23' };
+const FILLER = (n) => ({ title: `Zz filler ${n}`, startDate: `2030-01-0${n}`, endDate: `2030-01-0${n}` });
 const LONG_TITLE = 'Mein langes Reisetagebuch über Dolomiten Südtirol Trentino und die vielen Herbstwanderungen im Jahr';
 
 const readBook = (page) =>
@@ -26,6 +31,25 @@ async function until(page, what, check) {
   }
   assert.fail(`${what} was not saved within ${SAVE_WAIT_MS} ms: ${JSON.stringify(last)}`);
 }
+
+/** The flow's own trips go through the API and are deleted again; the demo must end with the trips it started with. */
+const api = (page, method, path, body) =>
+  page.evaluate(
+    async ({ method, path, body }) => {
+      const me = await (await fetch('/api/auth/me', { credentials: 'include' })).json();
+      const response = await fetch(path, {
+        method,
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': me.csrfToken },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      if (!response.ok) throw new Error(`${method} ${path} -> ${response.status}`);
+      return response.status === 204 ? null : response.json();
+    },
+    { method, path, body },
+  );
+
+const tripIds = async (page) => (await api(page, 'GET', '/api/trips')).map((trip) => trip.id).sort();
 
 async function enterDesign(page) {
   await page.getByTestId('design-toggle').click();
@@ -196,4 +220,68 @@ export default async function ({ page, baseUrl, viewport, shot }) {
   await reloadToCover(page);
   assert.equal(await page.getByTestId('book-cover-face').getAttribute('data-linen'), originalLinen, 'the restored linen did not survive a reload');
   assert.deepEqual(await readBook(page), before, 'the book is not as it was after the reload');
+
+  await fitsContentsPage(page, { baseUrl, desktop, shot, before });
 }
+
+/**
+ * The contents page keeps its promises with more in it than the demo holds: an open chapter with more days than fit shows its
+ * "+N more days" row with the dedication still empty, and hidden chapters that overflow a full page fold into one row that shows them again.
+ */
+async function fitsContentsPage(page, { desktop, shot, before }) {
+  const tripsBefore = await tripIds(page);
+  const made = [];
+  try {
+    made.push((await api(page, 'POST', '/api/trips', LONG_TRIP)).id);
+    await reloadToCover(page);
+    await openContents(page, desktop);
+
+    await enterDesign(page);
+    assert.equal(await page.getByTestId('contents-dedication').evaluate((node) => node.closest('[data-dedication-slot]').getAttribute('data-in-flow')), 'false', 'an empty dedication takes room in the flow');
+    const more = page.getByTestId('contents-more-days');
+    await more.waitFor({ timeout: LIMITS.waitMs });
+    const clipped = await more.evaluate((node) => {
+      const list = node.closest('ol').getBoundingClientRect();
+      const row = node.getBoundingClientRect();
+      return row.bottom - list.bottom;
+    });
+    assert.ok(clipped <= 1, `the "+N more days" row is cut off by ${clipped}px while designing`);
+    assert.ok((await page.getByTestId('contents-day').count()) > 0 && (await page.getByTestId('contents-day').count()) < LONG_TRIP_DAYS, 'the fold-out does not show a part of the days');
+    await shot('contents-fold-out-room');
+    await leaveDesign(page);
+
+    // Enough chapters that two hidden ones no longer fit under a full first page.
+    for (let n = 1; n <= ROW_CAPACITY_FILLERS; n += 1) made.push((await api(page, 'POST', '/api/trips', FILLER(n))).id);
+    await reloadToCover(page);
+    await openContents(page, desktop);
+    await enterDesign(page);
+    await page.keyboard.press('ArrowRight');
+    await waitForTurnEnd(page);
+    for (const n of [ROW_CAPACITY_FILLERS - 1, ROW_CAPACITY_FILLERS]) {
+      const row = page.getByTestId('contents-row').filter({ hasText: FILLER(n).title });
+      await row.click();
+      await row.getByTestId('contents-hide').click();
+    }
+    const folded = page.getByTestId('contents-hidden-more');
+    await folded.waitFor({ timeout: LIMITS.waitMs });
+    const cut = await folded.evaluate((node) => node.getBoundingClientRect().bottom - node.closest('ol').getBoundingClientRect().bottom);
+    assert.ok(cut <= 1, `the folded hidden row is cut off by ${cut}px`);
+    await shot('contents-hidden-collapsed');
+    await folded.getByRole('button').click();
+    await page.getByRole('menuitem').first().waitFor({ timeout: LIMITS.waitMs });
+    await shot('contents-hidden-menu');
+    await page.getByRole('menuitem').first().click();
+    await until(page, 'a hidden chapter shown again', (book) => Object.values(book.contents.chapters).filter((entry) => entry.hidden).length === 1);
+    const stillHidden = page.locator('[data-testid="contents-row"][data-hidden="true"]');
+    assert.equal(await stillHidden.count(), 1, 'the other hidden chapter is not a row on the page');
+    await stillHidden.getByTestId('contents-show-again').click();
+    await until(page, 'every chapter shown again', (book) => Object.values(book.contents.chapters).every((entry) => !entry.hidden));
+  } finally {
+    for (const id of made.reverse()) await api(page, 'DELETE', `/api/trips/${id}`).catch(() => {});
+  }
+
+  await reloadToCover(page);
+  assert.deepEqual(await tripIds(page), tripsBefore, 'the demo trips are not as they were');
+  assert.deepEqual(await readBook(page), before, 'the book is not as it was after the room check');
+}
+

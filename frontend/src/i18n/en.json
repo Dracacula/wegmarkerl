@@ -1472,6 +1472,7 @@
       "rename": "Rename in the contents",
       "hide": "Hide from the contents",
       "showAgain": "Show again",
+      "moreHidden": "{{count}} more hidden",
       "listsItself": "Lists itself"
     },
     "ribbon": {
