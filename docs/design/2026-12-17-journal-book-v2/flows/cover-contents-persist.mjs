@@ -9,7 +9,9 @@ const POLL_MS = 150;
 const TITLE_MAX = 80;
 const NEW_HEADING = 'Unsere Tage, geordnet';
 const LONG_TRIP_DAYS = 14;
-const ROW_CAPACITY_FILLERS = 6;
+const ROW_PROBE_FILLERS = 14;
+const OVERFLOW_ROWS = 2;
+const TURN_LAYERS = '[data-testid="book-turn"], [data-testid="book-board"], [data-testid="book-fade"]';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const LONG_TRIP_BEFORE_TODAY_DAYS = 8;
 const FILLER_YEARS_AHEAD = 4;
@@ -99,6 +101,29 @@ async function openContents(page, desktop) {
     await waitForTurnEnd(page);
   }
   await page.getByTestId('book-contents').waitFor({ timeout: LIMITS.waitMs });
+}
+
+const contentsRowsInView = (page) =>
+  page.locator('[data-testid="contents-row"]').evaluateAll((nodes, layers) => nodes.filter((n) => !n.closest(layers)).length, TURN_LAYERS);
+
+/** Rows on the first contents page and rows on the contents pages after it, as design mode lays them out. */
+async function contentsRowSplit(page, desktop) {
+  await reloadToCover(page);
+  await openContents(page, desktop);
+  await enterDesign(page);
+  await page.waitForTimeout(LIMITS.settleMs);
+  const first = await contentsRowsInView(page);
+  let after = 0;
+  for (let turn = 0; turn < LIMITS.maxTurns; turn += 1) {
+    await page.keyboard.press('ArrowRight');
+    await waitForTurnEnd(page);
+    await page.waitForTimeout(LIMITS.settleMs);
+    const here = await contentsRowsInView(page);
+    if (here === 0) break;
+    after += here;
+  }
+  await leaveDesign(page);
+  return { first, after };
 }
 
 async function reloadToCover(page) {
@@ -276,14 +301,26 @@ async function fitsContentsPage(page, { desktop, shot, before }) {
     await shot('contents-fold-out-room');
     await leaveDesign(page);
 
-    // Enough chapters that two hidden ones no longer fit under a full first page.
-    for (let n = 1; n <= ROW_CAPACITY_FILLERS; n += 1) made.push((await api(page, 'POST', '/api/trips', fillerAfter(today, n))).id);
+    // A full first contents page plus two rows after it, whatever the demo holds: the two hidden ones no longer fit under the full page.
+    const fillers = [];
+    for (let n = 1; n <= ROW_PROBE_FILLERS; n += 1) fillers.push((await api(page, 'POST', '/api/trips', fillerAfter(today, n))).id);
+    made.push(...fillers);
+    const split = await contentsRowSplit(page, desktop);
+    const surplus = split.after - OVERFLOW_ROWS;
+    assert.ok(surplus >= 0 && surplus <= ROW_PROBE_FILLERS - OVERFLOW_ROWS, `${ROW_PROBE_FILLERS} fillers leave ${split.after} rows after a first page of ${split.first}`);
+    const extra = fillers.splice(fillers.length - surplus, surplus);
+    await dropChapterEntries(page, extra);
+    for (const id of extra.reverse()) {
+      await api(page, 'DELETE', `/api/trips/${id}`);
+      made.splice(made.indexOf(id), 1);
+    }
+    const lastFiller = fillers.length;
     await reloadToCover(page);
     await openContents(page, desktop);
     await enterDesign(page);
     await page.keyboard.press('ArrowRight');
     await waitForTurnEnd(page);
-    for (const n of [ROW_CAPACITY_FILLERS - 1, ROW_CAPACITY_FILLERS]) {
+    for (const n of [lastFiller - 1, lastFiller]) {
       const row = page.getByTestId('contents-row').filter({ hasText: fillerAfter(today, n).title });
       await row.click();
       await row.getByTestId('contents-hide').click();

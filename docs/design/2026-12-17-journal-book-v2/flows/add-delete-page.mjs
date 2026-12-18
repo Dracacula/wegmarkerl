@@ -54,6 +54,17 @@ const stampPhotoDayPages = (page, tripId) =>
       .map((p) => ({ pageId: p.id, dayId: p.dayId, elementIds: p.elements.map((e) => e.id).sort() }));
   }, tripId);
 
+/** Seed-independent targets: the chapter whose opener faces a day page and that holds a stamp-and-photo day page, and a chapter with any photo. */
+const demoTargets = (page) =>
+  page.evaluate(async () => {
+    const { trips } = await (await fetch('/api/atlas/journal', { credentials: 'include' })).json();
+    const chapters = trips.filter((trip) => trip.activeChapter?.canEdit).map((trip) => ({ trip, pages: JSON.parse(trip.activeChapter.documentJson).pages }));
+    const has = (p, type) => p.elements.some((e) => e.type === type);
+    const stampPhoto = chapters.find(({ pages }) => pages[1]?.kind === 'day' && pages.some((p) => p.kind === 'day' && p.dayId && has(p, 'stamp') && has(p, 'photo')));
+    const photo = chapters.find(({ pages }) => pages.some((p) => has(p, 'photo')));
+    return { stampPhotoTripId: stampPhoto?.trip.tripId ?? null, photoTitle: photo?.trip.title ?? null };
+  });
+
 const factsOf = async (page, tripId) => (await chapterFacts(page)).find((f) => f.tripId === tripId);
 
 async function turnUntilView(page, predicate, key = 'ArrowRight') {
@@ -149,8 +160,10 @@ async function deleteThenUndoStampPhotoPage(page, tripId) {
 }
 
 async function desktop(page, shot) {
-  const spread = await turnUntilView(page, isOpenerSpread);
-  assert.ok(spread, 'no chapter opener with an editable day page beside it');
+  const { stampPhotoTripId } = await demoTargets(page);
+  assert.ok(stampPhotoTripId, 'demo precondition: no chapter whose opener faces a day page and that holds a day page with a stamp and a photo (seed.py stamps one)');
+  const spread = await turnUntilView(page, (here) => isOpenerSpread(here) && here[0].tripId === stampPhotoTripId);
+  assert.ok(spread, 'the opener of the stamp-and-photo chapter is not reachable');
   const [opener, day] = spread;
   const tripId = opener.tripId;
   const start = await factsOf(page, tripId);
@@ -295,7 +308,9 @@ async function phone(page, shot) {
   const items = page.getByTestId('page-strip-item');
   if ((await page.getByTestId('page-strip').count()) === 0) {
     await page.getByTestId('phone-bar-chapters').click();
-    await page.getByTestId('phone-chapter').nth(1).click();
+    const { photoTitle } = await demoTargets(page);
+    assert.ok(photoTitle, 'demo precondition: no chapter holds a photo');
+    await page.getByTestId('phone-chapter').filter({ hasText: photoTitle }).first().click();
     await waitForTurnEnd(page);
     await page.getByTestId('page-strip').waitFor({ timeout: LIMITS.waitMs });
   }
