@@ -693,6 +693,15 @@ export interface JournalCountryDto {
   isFirstVisit: boolean;
 }
 
+export interface JournalDayWeatherDto {
+  /** Weather element condition id (sunny, cloudy, rain, ...). */
+  condition: string;
+  tempMinC: number;
+  tempMaxC: number;
+  locationLabel: string | null;
+  date: string;
+}
+
 export interface JournalDayDto {
   dayId: string;
   dayNumber: number | null;
@@ -700,6 +709,8 @@ export interface JournalDayDto {
   date: string | null;
   title: string;
   isUpcoming: boolean;
+  /** Member path only: the stored snapshot of a past day; null for upcoming days, days without a snapshot and every share payload. */
+  weather?: JournalDayWeatherDto | null;
 }
 
 export interface JournalStopDto {

@@ -1508,7 +1508,62 @@
       "done": "Fertig",
       "read": "Lesen",
       "modeLabel": "Modus",
-      "styleTitle": "Stiloptionen"
+      "styleTitle": "Stiloptionen",
+      "replacePhoto": "Foto ersetzen"
+    },
+    "tray": {
+      "label": "Ablage",
+      "tabs": "Bereiche der Ablage",
+      "layouts": "Layouts",
+      "trip": "Von der Reise",
+      "memories": "Erinnerungen",
+      "decor": "Deko",
+      "layoutsForDay": "Layouts für Tag {{number}}",
+      "layoutsForPage": "Layouts für diese Seite",
+      "suggested": "Vorschlag",
+      "toggle": "Ablage ein- oder ausblenden",
+      "reason": {
+        "pageFull": "Diese Seite ist voll",
+        "mapUsed": "Dieses Kapitel hat schon eine Karte",
+        "stampUsed": "{{country}} hat schon einen Stempel",
+        "stampLocked": "{{country}} ist noch nicht freigeschaltet",
+        "noCountry": "Diese Reise hat noch kein Land"
+      },
+      "photo": {
+        "title": "Foto wählen",
+        "ofDay": "Fotos dieses Tages",
+        "upload": "Foto hochladen",
+        "cancel": "Abbrechen",
+        "none": "Auf dieser Reise gibt es noch keine Fotos",
+        "failed": "Das Foto konnte nicht hochgeladen werden"
+      },
+      "quick": {
+        "label": "Schnell hinzufügen",
+        "open": "Zu heute hinzufügen",
+        "today": "Heute, {{date}}",
+        "note": "Notiz schreiben",
+        "photos": "Fotos hinzufügen",
+        "noteLabel": "Notiztext",
+        "add": "Hinzufügen",
+        "cancel": "Abbrechen",
+        "added": "Zu {{title}} hinzugefügt",
+        "failed": "Das konnte nicht hinzugefügt werden",
+        "conflict": "Dieses Kapitel wurde woanders geändert.",
+        "loadLatest": "Neueste laden",
+        "overwrite": "Überschreiben",
+        "saveFailed": "Deine Änderungen konnten nicht gespeichert werden."
+      }
+    },
+    "layouts": {
+      "blank": "Leer",
+      "photoNote": "Foto und Notiz",
+      "bigPhoto": "Großes Foto",
+      "twoPhotos": "Zwei Fotos",
+      "photoGrid": "Fotoraster",
+      "mapStops": "Karte und Stationen",
+      "diary": "Tagebucheintrag",
+      "ticketNote": "Ticket und Notiz",
+      "dayMix": "Tagesmix"
     }
   }
 }

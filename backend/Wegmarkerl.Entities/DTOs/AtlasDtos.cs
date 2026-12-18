@@ -38,13 +38,23 @@ public sealed record JournalCountryDto(
     AtlasCountryState State,
     bool IsFirstVisit);
 
+/// <summary>A past day's stored weather as a journal weather element shows it: element condition id, °C.</summary>
+public sealed record JournalDayWeatherDto(
+    string Condition,
+    double TempMinC,
+    double TempMaxC,
+    string? LocationLabel,
+    DateOnly Date);
+
+/// <param name="Weather">Member path only: null for upcoming days, for days without a stored snapshot and on every share payload.</param>
 public sealed record JournalDayDto(
     Guid DayId,
     int? DayNumber,
     TripDayKind Kind,
     DateOnly? Date,
     string Title,
-    bool IsUpcoming);
+    bool IsUpcoming,
+    JournalDayWeatherDto? Weather = null);
 
 public sealed record JournalStopDto(
     Guid StopId,

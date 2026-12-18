@@ -507,6 +507,89 @@ public sealed class DayWeatherTests
         Assert.DoesNotContain("TripDayId", sharedJson, StringComparison.OrdinalIgnoreCase);
     }
 
+    private static async Task<JournalTripDto> GetJournalTripAsync(HttpClient client)
+    {
+        var journal = (await (await client.GetAsync("/api/atlas/journal")).Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions))!;
+        return journal.Trips.Single();
+    }
+
+    [Fact]
+    public async Task Tray_WeatherOnPastDay_UsesStoredSnapshot()
+    {
+        using var baseFactory = new WegmarkerlWebApplicationFactory();
+        var (client, _, trip, _, app) = await SeedTripAsync(baseFactory, July1.AddDays(1), "tray@weather.test");
+        using var _app = app;
+        await FetchWeatherAsync(client, trip.Id, trip.Days[0].Id);
+
+        var day = (await GetJournalTripAsync(client)).Days!.Single(d => d.DayId == trip.Days[0].Id);
+
+        Assert.False(day.IsUpcoming);
+        var weather = Assert.IsType<JournalDayWeatherDto>(day.Weather);
+        Assert.Equal("partly-cloudy", weather.Condition);
+        Assert.Equal(10.0, weather.TempMinC);
+        Assert.Equal(20.5, weather.TempMaxC);
+        Assert.Equal("Vienna", weather.LocationLabel);
+        Assert.Equal(new DateOnly(2026, 7, 1), weather.Date);
+    }
+
+    [Fact]
+    public async Task Tray_WeatherOnDayWithoutSnapshot_AndOnUpcomingDay_IsNull()
+    {
+        using var baseFactory = new WegmarkerlWebApplicationFactory();
+        var (client, _, trip, _, app) = await SeedTripAsync(baseFactory, July1.AddDays(1), "tray-none@weather.test");
+        using var _app = app;
+        // Day 3 is upcoming; a stored snapshot for it must still not leave the server.
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<WegmarkerlDbContext>();
+            db.TripDayWeather.Add(new TripDayWeather
+            {
+                TripDayId = trip.Days[2].Id,
+                Date = new DateOnly(2026, 7, 3),
+                Condition = WeatherCondition.Clear,
+                TempMinC = 12,
+                TempMaxC = 25,
+                LocationLabel = "Vienna",
+                CapturedAt = July1
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var days = (await GetJournalTripAsync(client)).Days!;
+
+        var past = days.Single(d => d.DayId == trip.Days[0].Id);
+        Assert.False(past.IsUpcoming);
+        Assert.Null(past.Weather);
+        var upcoming = days.Single(d => d.DayId == trip.Days[2].Id);
+        Assert.True(upcoming.IsUpcoming);
+        Assert.Null(upcoming.Weather);
+    }
+
+    [Fact]
+    public async Task Tray_DayWeather_NeverAppearsInAShareLink()
+    {
+        using var baseFactory = new WegmarkerlWebApplicationFactory();
+        var (client, _, trip, _, app) = await SeedTripAsync(baseFactory, July1.AddDays(1), "tray-share@weather.test");
+        using var _app = app;
+        await FetchWeatherAsync(client, trip.Id, trip.Days[0].Id);
+        Assert.NotNull((await GetJournalTripAsync(client)).Days!.Single(d => d.DayId == trip.Days[0].Id).Weather);
+
+        var shareResp = await client.PostAsJsonAsync(
+            $"/api/trips/{trip.Id}/shares",
+            new CreateShareLinkRequest("Journal", ShareScopeType.Journal, [], [], false, false, null));
+        shareResp.EnsureSuccessStatusCode();
+        var share = (await shareResp.Content.ReadFromJsonAsync<ShareLinkDto>(JsonOptions))!;
+        using var anon = CreateCookieClient(app);
+        var shared = (await anon.GetAsync($"/api/shares/{share.Token}")).Content;
+        using var json = JsonDocument.Parse(await shared.ReadAsStringAsync());
+
+        var days = json.RootElement.GetProperty("journal").GetProperty("days").EnumerateArray().ToList();
+        Assert.NotEmpty(days);
+        Assert.All(days, d => Assert.True(
+            !d.TryGetProperty("weather", out var w) || w.ValueKind == JsonValueKind.Null,
+            "share days must carry no weather"));
+    }
+
     [Fact]
     public async Task TripZipExportImport_KeepsDayWeather_OnTheRemappedDay()
     {

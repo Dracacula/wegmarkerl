@@ -15,7 +15,7 @@ import {
   type JournalDocumentV2,
 } from '../domain/chapterDocument';
 import { BOOK_HISTORY_KEY, BookHistory } from './bookHistory';
-import { applyQuickAdd, planQuickAdd, type QuickAddRequest } from './quickAdd';
+import { applyQuickAdd, findQuickAddTarget, planQuickAdd, type QuickAddRequest, type QuickAddTarget } from './quickAdd';
 import {
   RevisionedDocumentController,
   type RevisionedDocView,
@@ -58,6 +58,8 @@ export interface UseBookResult {
   chapter(tripId: string): RevisionedDoc<JournalDocumentV2> | undefined;
   history: BookHistoryApi;
   uploadPhoto(tripId: string, file: File): Promise<AttachmentDto>;
+  /** Where `quickAdd` would put something right now; null when no chapter can take it. */
+  quickAddTarget: QuickAddTarget | null;
   quickAdd<K extends keyof QuickAddPayloads>(
     kind: K,
     payload: QuickAddPayloads[K] & { tripId?: string }
@@ -239,6 +241,11 @@ export function useBook(): UseBookResult {
     [queryClient]
   );
 
+  const quickAddTarget = useMemo(
+    () => findQuickAddTarget({ trips, docs: new Map([...chapters].map(([id, c]) => [id, c.getDoc()])), today }),
+    [trips, today, chapters, storeVersion]
+  );
+
   const quickAdd = useCallback(
     <K extends keyof QuickAddPayloads>(
       kind: K,
@@ -283,6 +290,7 @@ export function useBook(): UseBookResult {
     chapter,
     history: historyApi,
     uploadPhoto,
+    quickAddTarget,
     quickAdd,
   };
 }

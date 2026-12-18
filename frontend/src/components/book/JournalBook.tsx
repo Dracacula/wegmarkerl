@@ -7,6 +7,7 @@ import { useMediaQuery } from '@/lib/useMediaQuery';
 import { REDUCED_FADE_MS, REDUCED_MOTION_QUERY } from './config/motion';
 import { coverLinenColor } from './config/frontMatter';
 import { SPREAD_MEDIA_QUERY } from './config/shell';
+import { TRAY } from './config/tray';
 import {
   buildTabItems,
   canStep,
@@ -24,6 +25,7 @@ import {
 import { contentsRows, spreadAt, type BookLeaf } from './domain/bookSequence';
 import { patchPageElement } from './domain/patchElement';
 import { DesignBarEnd, ModeSwitch } from './edit/DesignControls';
+import { usePhotoPicker } from './edit/usePhotoPicker';
 import { useDesignSession } from './edit/useDesignSession';
 import type { BookMode } from './domain/stageScale';
 import { useBook } from './state/useBook';
@@ -36,6 +38,7 @@ import { FadeLayer } from './render/FadeLayer';
 import { FrontMatterLeaf, type FrontMatter } from './render/FrontMatterLeaf';
 import { Lightbox, type LightboxState } from './render/Lightbox';
 import { PageStage } from './render/PageStage';
+import { QuickAdd } from './render/QuickAdd';
 import { TurnLayer, type SpreadView, type TurnDirection, type TurnDriver } from './render/TurnLayer';
 import { newTurnDrive, type TurnDrive } from './render/turnDrive';
 import { useTurnGesture } from './render/useTurnGesture';
@@ -131,11 +134,23 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
     onStart: (dir, grab) => requestTurn(stepIndex(index, dir === 'next' ? 1 : -1, mode, length), 'pointer', grab),
     drive,
   });
+  const shownIndex = turning?.board ? normalizeIndex(1, mode, length) : index;
+  const view = spreadAt(sequence, shownIndex, mode);
+  const photos = usePhotoPicker({ trips, uploadPhoto: bookState.uploadPhoto });
+  const visible = [view.left, view.right].flatMap((leaf) =>
+    leaf?.tripId && leaf.pageIndex !== undefined && chapter(leaf.tripId)?.doc.pages[leaf.pageIndex]
+      ? [{ tripId: leaf.tripId, pageId: chapter(leaf.tripId)!.doc.pages[leaf.pageIndex].id }]
+      : []
+  );
   const design = useDesignSession({
     book: bookState,
     onHoldEdge: (dir) => step(dir === 'next' ? 1 : -1),
     onTurn: adopt,
+    visible,
+    trayVariant: mode === 'spread' ? 'desk' : 'sheet',
+    pickPhoto: photos.open,
   });
+  const quickPad = useMediaQuery(TRAY.padMediaQuery, false);
 
   const handleDesignKey = useRef(design.handleKey);
   handleDesignKey.current = design.handleKey;
@@ -182,8 +197,6 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
     );
   }
 
-  const shownIndex = turning?.board ? normalizeIndex(1, mode, length) : index;
-  const view = spreadAt(sequence, shownIndex, mode);
   const tripById = new Map(trips.map((trip) => [trip.tripId, trip]));
 
   const renderLeaf = (leaf: BookLeaf | undefined) => {
@@ -312,7 +325,14 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
           links={links}
           gesture={design.pointerHandlers(turnHandlers)}
           barCenter={<ModeSwitch design={design.design} onChange={design.setMode} />}
-          barEnd={<DesignBarEnd design={design.design} onDone={() => design.setMode(false)} history={history} />}
+          barEnd={
+            <>
+              {!design.design && !quickPad && <QuickAdd book={bookState} variant="button" />}
+              <DesignBarEnd design={design.design} onDone={() => design.setMode(false)} history={history} />
+            </>
+          }
+          tray={design.tray}
+          deskLeft={quickPad ? <QuickAdd book={bookState} variant="pad" /> : undefined}
           turning={turning !== null}
           leftOverlay={turnSide === 'left' ? turnNode : fadeNode(fadeFrom?.left)}
           rightOverlay={turnSide === 'right' ? turnNode : fadeNode(fadeFrom?.right)}
@@ -330,6 +350,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
         onClose={() => setLightbox(null)}
       />
       {design.moveDialog(tripById)}
+      {photos.dialog}
       <UnsavedDialog blocker={blocker} />
     </BookActionsContext.Provider>
   );

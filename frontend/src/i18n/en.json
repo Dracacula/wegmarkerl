@@ -1508,7 +1508,62 @@
       "done": "Done",
       "read": "Read",
       "modeLabel": "Mode",
-      "styleTitle": "Style options"
+      "styleTitle": "Style options",
+      "replacePhoto": "Replace photo"
+    },
+    "tray": {
+      "label": "Tray",
+      "tabs": "Tray sections",
+      "layouts": "Layouts",
+      "trip": "From the trip",
+      "memories": "Memories",
+      "decor": "Decor",
+      "layoutsForDay": "Layouts for Day {{number}}",
+      "layoutsForPage": "Layouts for this page",
+      "suggested": "Suggested",
+      "toggle": "Show or hide the tray",
+      "reason": {
+        "pageFull": "This page is full",
+        "mapUsed": "This chapter already has a map",
+        "stampUsed": "{{country}} already has a stamp",
+        "stampLocked": "{{country}} is not unlocked yet",
+        "noCountry": "This trip has no country yet"
+      },
+      "photo": {
+        "title": "Choose a photo",
+        "ofDay": "Photos of this day",
+        "upload": "Upload a photo",
+        "cancel": "Cancel",
+        "none": "No photos on this trip yet",
+        "failed": "The photo could not be uploaded"
+      },
+      "quick": {
+        "label": "Quick add",
+        "open": "Add to today",
+        "today": "Today, {{date}}",
+        "note": "Write a note",
+        "photos": "Add photos",
+        "noteLabel": "Note text",
+        "add": "Add",
+        "cancel": "Cancel",
+        "added": "Added to {{title}}",
+        "failed": "That could not be added",
+        "conflict": "This chapter was changed somewhere else.",
+        "loadLatest": "Load latest",
+        "overwrite": "Overwrite",
+        "saveFailed": "Your changes could not be saved."
+      }
+    },
+    "layouts": {
+      "blank": "Blank",
+      "photoNote": "Photo and note",
+      "bigPhoto": "Big photo",
+      "twoPhotos": "Two photos",
+      "photoGrid": "Photo grid",
+      "mapStops": "Map and stops",
+      "diary": "Diary entry",
+      "ticketNote": "Ticket and note",
+      "dayMix": "Day mix"
     }
   }
 }

@@ -12,7 +12,9 @@ import {
   PAGER_GAP,
 } from '../config/shell';
 import { PAGE_H, PAGE_W } from '../config/stage';
+import { TRAY } from '../config/tray';
 import { computeBookScale, type BookMode } from '../domain/stageScale';
+import { useBoxHeight } from './useBoxHeight';
 import { useDeskViewport } from './useDeskViewport';
 
 export interface PagerLink {
@@ -52,6 +54,10 @@ interface BookShellProps {
   barCenter?: ReactNode;
   /** Right end of the desk bar: undo, redo and done while designing. */
   barEnd?: ReactNode;
+  /** Sits under the book and takes its room from it: the design tray. */
+  tray?: ReactNode;
+  /** Lies on the desk beside the book, on the left: the quick-add notepad. */
+  deskLeft?: ReactNode;
 }
 
 const FOCUS = 'outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--book-focus)]';
@@ -106,10 +112,12 @@ function RoundButton({ label, disabled, onClick, children }: { label: string; di
 }
 
 export function BookShell(props: BookShellProps) {
-  const { mode, left, right, stack, title, subtitle, pageLabel, canPrev, canNext, onPrev, onNext, closed, links, fixtures, leftOverlay, rightOverlay, gesture, turning, leftVoid, barCenter, barEnd } = props;
+  const { mode, left, right, stack, title, subtitle, pageLabel, canPrev, canNext, onPrev, onNext, closed, links, fixtures, leftOverlay, rightOverlay, gesture, turning, leftVoid, barCenter, barEnd, tray, deskLeft } = props;
   const { t } = useTranslation();
   const { ref, viewport } = useDeskViewport();
-  const scale = computeBookScale(viewport, mode, BOOK_CHROME[mode]);
+  const trayBox = useBoxHeight(tray != null);
+  const chrome = BOOK_CHROME[mode];
+  const scale = computeBookScale(viewport, mode, { ...chrome, bottom: chrome.bottom + trayBox.height });
 
   const pad = BOOK_FRAME[mode];
   const leaves = (left || leftVoid ? 1 : 0) + (right ? 1 : 0);
@@ -225,6 +233,19 @@ export function BookShell(props: BookShellProps) {
           ))}
         </nav>
       </div>
+
+      {deskLeft && (
+        <div className="pointer-events-none absolute left-0 right-0 z-[4]" style={{ top: DESK_BAR_H, bottom: trayBox.height }}>
+          <div className="pointer-events-auto absolute" style={{ left: TRAY.pad.left, bottom: TRAY.pad.bottom }}>
+            {deskLeft}
+          </div>
+        </div>
+      )}
+      {tray && (
+        <div ref={trayBox.ref} className="relative z-[5] shrink-0">
+          {tray}
+        </div>
+      )}
     </section>
   );
 }

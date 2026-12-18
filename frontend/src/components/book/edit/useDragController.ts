@@ -9,7 +9,7 @@ import { decide, type Input } from '../domain/gestures';
 import { pinchElement, resizeByHandle, rotateByPointer, settlePinch } from '../domain/handleEdit';
 import { commitElement } from '../domain/reparent';
 import type { TurnPress } from '../render/useTurnGesture';
-import { bookBounds, carriedClone, designPages, frameSpace, locate, PAGE } from './carry';
+import { bookBounds, carriedClone, designPages, frameSpace, locate, PAGE, trayGhost } from './carry';
 import type { GuideStore } from './guideStore';
 import { createHoldEdge } from './holdEdge';
 
@@ -29,6 +29,21 @@ export interface DropResult {
   originBox: ElementRect;
 }
 
+export interface TrayDrop {
+  tripId: string;
+  type: string;
+  value: string | undefined;
+  toPageId: string;
+  box: ElementRect;
+}
+
+/** A tray item is the drag source: the controller carries it and reports where it landed; a drop on no page of the chapter reports nothing. */
+export interface TrayDragSource {
+  /** The element the item would become, which sizes the carried card; null while the item cannot be added. */
+  probe(type: string, value: string | undefined, tripId: string): JournalElement | null;
+  onDrop(drop: TrayDrop): void;
+}
+
 export interface DragControllerOptions {
   enabled: boolean;
   selected: ElementRef | null;
@@ -41,11 +56,14 @@ export interface DragControllerOptions {
   /** A swipe that began on an unselected item turns the page: the turn driver takes the press over. */
   onTurn(press: TurnPress): void;
   guides: GuideStore;
+  tray?: TrayDragSource;
 }
 
 const IGNORED = 'input, textarea, select, button, a, [contenteditable="true"], [data-no-book-swipe="true"], [data-design-ui="true"]';
 const TURN_LAYERS = '[data-testid="book-turn"], [data-testid="book-board"], [data-testid="book-fade"]';
 const OPEN_ELEMENT = '[data-element-id]';
+const TRAY_ITEM = '[data-tray-item]';
+const TRAY_SCOPE = '[data-tray-trip]';
 
 type Phase = 'pending' | 'drag' | 'resize' | 'rotate' | 'pinch';
 
@@ -71,6 +89,7 @@ interface Session {
   clone?: HTMLElement;
   origin?: HTMLElement;
   pinch?: { ids: [number, number]; starts: [Point2D, Point2D] };
+  tray?: { tripId: string; type: string; value: string | undefined; label: string; probe: JournalElement };
 }
 
 function findElement(doc: JournalDocumentV2 | undefined, ref: ElementRef): JournalElement | undefined {
@@ -115,15 +134,17 @@ export function useDragController(opts: DragControllerOptions) {
     if (!opts.enabled) release();
   }, [opts.enabled, release]);
 
+  const tripOf = (s: Session) => s.tray?.tripId ?? s.ref!.tripId;
+
   const landing = (s: Session) =>
     locate({
       section: s.section,
-      tripId: s.ref!.tripId,
+      tripId: tripOf(s),
       element: s.startEl!,
       grab: s.grab,
       x: s.last.x,
       y: s.last.y,
-      pageDoc: (pageId) => optsRef.current.getDoc(s.ref!.tripId)?.pages.find((p) => p.id === pageId),
+      pageDoc: (pageId) => optsRef.current.getDoc(tripOf(s))?.pages.find((p) => p.id === pageId),
     });
 
   const paintCarry = (s: Session) => {
@@ -165,7 +186,22 @@ export function useDragController(opts: DragControllerOptions) {
     });
   };
 
+  const beginTrayDrag = (s: Session) => {
+    const space = frameSpace(s.section);
+    if (!s.tray || !space.frame) return false;
+    const el = s.tray.probe;
+    s.startEl = el;
+    s.grab = { x: ((el.w / 100) * PAGE_W) / 2, y: ((el.h / 100) * PAGE_H) / 2 };
+    s.clone = trayGhost(s.tray.label, el);
+    space.frame.appendChild(s.clone);
+    s.section.dataset.carrying = 'true';
+    window.getSelection()?.removeAllRanges();
+    s.phase = 'drag';
+    return true;
+  };
+
   const beginDrag = (s: Session) => {
+    if (s.tray) return beginTrayDrag(s);
     const { select, getDoc } = optsRef.current;
     const ref = s.ref!;
     const node = s.downTarget.closest<HTMLElement>(OPEN_ELEMENT);
@@ -219,6 +255,31 @@ export function useDragController(opts: DragControllerOptions) {
     optsRef.current.commit(label);
   };
 
+  const startTrayPress = (event: ReactPointerEvent<HTMLElement>, node: HTMLElement, at: Point2D) => {
+    const source = optsRef.current.tray;
+    const tripId = node.closest<HTMLElement>(TRAY_SCOPE)?.dataset.trayTrip ?? '';
+    const type = node.dataset.trayItem ?? '';
+    const value = node.dataset.trayValue;
+    const probe = source && tripId ? source.probe(type, value, tripId) : null;
+    if (!probe) return;
+    session.current = {
+      pointerId: event.pointerId,
+      pointer: event.pointerType === 'touch' || event.pointerType === 'pen' ? event.pointerType : 'mouse',
+      target: 'tray',
+      start: at,
+      last: at,
+      alt: false,
+      phase: 'pending',
+      section: event.currentTarget,
+      downTarget: node,
+      scale: 1,
+      center: at,
+      startAngle: 0,
+      grab: { x: 0, y: 0 },
+      tray: { tripId, type, value, label: node.dataset.trayLabel ?? '', probe },
+    };
+  };
+
   const onPointerDown = useCallback((event: ReactPointerEvent<HTMLElement>) => {
     const { enabled, selected } = optsRef.current;
     const at = { x: event.clientX, y: event.clientY };
@@ -231,6 +292,11 @@ export function useDragController(opts: DragControllerOptions) {
     }
     const target = event.target;
     if (!enabled || event.button > 0 || !(target instanceof Element)) return;
+    const trayNode = target.closest<HTMLElement>(TRAY_ITEM);
+    if (trayNode) {
+      startTrayPress(event, trayNode, at);
+      return;
+    }
     if (target.closest(IGNORED)) return;
     const page = target.closest<HTMLElement>(PAGE);
     if (!page || page.dataset.mode !== 'design' || page.closest(TURN_LAYERS)) return;
@@ -330,6 +396,11 @@ export function useDragController(opts: DragControllerOptions) {
       if (s.target === 'paper') {
         if (!moved) select(null);
       } else if (s.ref && s.target !== 'handle') select(s.ref);
+    } else if (s.phase === 'drag' && s.tray) {
+      const { tripId, type, value } = s.tray;
+      const drop = landing(s);
+      release();
+      if (drop.target) optsRef.current.tray?.onDrop({ tripId, type, value, toPageId: drop.target.pageId, box: drop.target.box });
     } else if (s.phase === 'drag') {
       const ref = s.ref!;
       const drop = landing(s);

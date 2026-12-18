@@ -1,0 +1,29 @@
+import type { JournalElementType } from '../domain/chapterTypes';
+
+export type TrayGroupId = 'layouts' | 'trip' | 'memories' | 'decor';
+
+export interface TrayGroup {
+  id: TrayGroupId;
+  /** Element types of the group, in tray order. Layouts and the decor stickers are not element types and come from the catalogs. */
+  items?: readonly JournalElementType[];
+}
+
+/** Sheets b and f: Gallery and Ticket sit with the memories, the decor group lists the sticker pack after the divider. */
+export const TRAY_GROUPS: readonly TrayGroup[] = [
+  { id: 'layouts' },
+  { id: 'trip', items: ['map', 'stamp', 'stops', 'stats', 'weather', 'location-pin'] },
+  { id: 'memories', items: ['photo', 'gallery', 'photo-strip', 'note', 'quote', 'checklist', 'ticket'] },
+  { id: 'decor', items: ['divider', 'sticker'] },
+];
+
+export const TRAY = {
+  desk: { tabsH: 40, tabPadX: 12, rowPad: '10px 20px 12px', rowGap: 10, lipPx: 5 },
+  sheet: { tabsH: 42, tabPadX: 10, rowPad: '10px 12px 6px', rowGap: 8, radius: 18, handle: { w: 38, h: 5 } },
+  tile: { w: 78, h: 72 },
+  layout: { w: 78, pageW: 40, pageH: 54 },
+  sticker: { previewPx: 30 },
+  /** The desk shows the notepad only where it fits beside the book; below this the quick add is one button. */
+  padMediaQuery: '(min-width: 1280px)',
+  pad: { w: 156, left: 18, bottom: 28 },
+  photoPicker: { thumbPx: 96 },
+} as const;

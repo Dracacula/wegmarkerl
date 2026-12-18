@@ -86,20 +86,40 @@ function build(page: JournalPageDocV2, request: QuickAddRequest): JournalElement
   });
 }
 
-function place(page: JournalPageDocV2, element: JournalElement, kind: string): JournalElement {
+/** The first free slot that accepts the element, else where it already fits, else the page centre. Shared with the tray. */
+export function place(page: JournalPageDocV2, element: JournalElement, kind: string): JournalElement {
   const slot = firstFreeSlot(page, kind);
   if (slot) return { ...element, x: slot.x, y: slot.y, w: slot.w, h: slot.h, rotation: 0, slotId: slot.id };
   if (!page.elements.some((other) => overlaps(element, other))) return element;
   return { ...element, x: (100 - element.w) / 2, y: (100 - element.h) / 2 };
 }
 
-export function planQuickAdd(input: {
+interface TargetInput {
   trips: readonly JournalTripDto[];
   docs: ReadonlyMap<string, JournalDocumentV2>;
   today: string;
   tripId?: string;
-  payload: QuickAddRequest;
-}): QuickAddPlan | null {
+}
+
+/** The day page a quick add would land on, with what the notepad shows about it. */
+export interface QuickAddTarget {
+  tripId: string;
+  pageId: string;
+  date: string;
+  dayNumber: number | null;
+  title: string;
+}
+
+export function findQuickAddTarget(input: TargetInput): QuickAddTarget | null {
+  const target = pickTarget(candidatesOf(input.trips, input.docs, input.today, input.tripId), input.today);
+  if (!target) return null;
+  const trip = input.trips.find((t) => t.tripId === target.tripId)!;
+  const page = input.docs.get(target.tripId)!.pages.find((p) => p.id === target.pageId)!;
+  const day = (trip.days ?? []).find((d) => d.dayId === page.dayId);
+  return { tripId: target.tripId, pageId: target.pageId, date: target.date, dayNumber: page.dayNumber ?? day?.dayNumber ?? null, title: day?.title.trim() ?? '' };
+}
+
+export function planQuickAdd(input: TargetInput & { payload: QuickAddRequest }): QuickAddPlan | null {
   const target = pickTarget(candidatesOf(input.trips, input.docs, input.today, input.tripId), input.today);
   if (!target) return null;
   const page = input.docs.get(target.tripId)!.pages.find((p) => p.id === target.pageId)!;

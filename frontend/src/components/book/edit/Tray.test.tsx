@@ -1,0 +1,353 @@
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import { setAppLocale } from '@/i18n';
+import type { JournalBookDto, JournalChapterDto, JournalResponseDto, JournalTripDto } from '@/lib/types';
+import { defaultBookDocument } from '../domain/bookDocument';
+import { findLayout } from '../domain/catalog';
+import type { FillMode, JournalDocumentV2, JournalElement, JournalPageDocV2 } from '../domain/chapterDocument';
+import { JournalBook } from '../JournalBook';
+import { Tray, type TrayProps } from './Tray';
+
+const mocks = vi.hoisted(() => ({ journal: vi.fn(), book: vi.fn(), save: vi.fn() }));
+
+vi.mock('@/lib/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/api')>();
+  return {
+    ...actual,
+    api: { ...actual.api, atlas: { ...actual.api.atlas, journal: mocks.journal, book: mocks.book, saveJournalChapter: mocks.save } },
+  };
+});
+vi.mock('@/components/atlas/countriesData', () => ({ loadCountriesData: () => new Promise(() => {}) }));
+vi.mock('../render/mapPlate', () => ({ drawJournalMapPlate: vi.fn() }));
+
+beforeAll(() => {
+  setAppLocale('en');
+});
+
+const TRIP = '00000000-0000-4000-8000-0000000000b1';
+const DAY0 = '00000000-0000-4000-8000-0000000000b2';
+const DAY1 = '00000000-0000-4000-8000-0000000000b3';
+const TODAY = '2026-06-15';
+
+const el = (extra: Record<string, unknown>) => ({ rotation: 0, zIndex: 1, ...extra }) as unknown as JournalElement;
+const photo = el({ id: 'photo-1', type: 'photo', attachmentId: 'att-1', frame: 'clean', x: 10, y: 30, w: 60, h: 40 });
+const note = el({ id: 'note-1', type: 'note', text: 'hello', fontScale: 1, variant: 'lined', x: 10, y: 75, w: 40, h: 15, zIndex: 2 });
+const sticker = el({ id: 'sticker-1', type: 'sticker', stickerId: 'brass-pin', x: 70, y: 75, w: 10, h: 8, zIndex: 3 });
+
+const page = (id: string, kind: JournalPageDocV2['kind'], extra: Partial<JournalPageDocV2> = {}, elements: JournalElement[] = []) =>
+  ({ id, kind, arrangedBy: 'auto', ...extra, elements }) as JournalPageDocV2;
+
+interface Setup {
+  fillMode?: FillMode;
+  pages?: JournalPageDocV2[];
+  trip?: Partial<JournalTripDto>;
+}
+
+function journalResponse({ fillMode = 'manual', pages, trip: tripOverrides = {} }: Setup): JournalResponseDto {
+  const doc: JournalDocumentV2 = {
+    version: 2,
+    fillMode,
+    generatedDayKeys: [],
+    removedDayKeys: [],
+    pages: pages ?? [page('op', 'opener'), page('d0', 'day', { dayId: DAY0, dayNumber: 1 }, [photo, note, sticker])],
+  };
+  const chapter: JournalChapterDto = {
+    id: 'ch', tripId: TRIP, isShared: false, ownerUserId: null, schemaVersion: 2, documentJson: JSON.stringify(doc),
+    revision: 1, canEdit: true, updatedByUserId: null, updatedByDisplayName: null, createdAt: '', updatedAt: '',
+  };
+  const trip = {
+    tripId: TRIP,
+    title: 'Trip A',
+    startDate: '2026-06-14',
+    endDate: null,
+    countries: [],
+    stops: [],
+    note: '',
+    imageAttachmentIds: [],
+    images: [],
+    canUploadPhotos: true,
+    days: [
+      { dayId: DAY0, dayNumber: 1, kind: 'Day', date: '2026-06-14', title: 'Old town', isUpcoming: false },
+      { dayId: DAY1, dayNumber: 2, kind: 'Day', date: TODAY, title: 'Harbour', isUpcoming: false },
+    ],
+    activeChapter: chapter,
+    ...tripOverrides,
+  } as unknown as JournalTripDto;
+  return { trips: [trip], scratchedCount: 0, underFoilCount: 0, today: TODAY };
+}
+
+const bookDto: JournalBookDto = { documentJson: JSON.stringify(defaultBookDocument()), revision: 1, updatedAt: null };
+
+function setDesktop() {
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+    matches: query.includes('min-width: 1024px'),
+    media: query,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  })) as unknown as typeof window.matchMedia;
+}
+
+async function mounted(setup: Setup = {}, waitFor_ = 'book-element-photo-1') {
+  mocks.journal.mockResolvedValue(journalResponse(setup));
+  mocks.book.mockResolvedValue(bookDto);
+  setDesktop();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const router = createMemoryRouter([{ path: '*', element: <JournalBook initialTripId={TRIP} onNavigateToAtlas={vi.fn()} /> }]);
+  render(
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
+  );
+  await screen.findByTestId('book');
+  await screen.findByTestId(waitFor_);
+}
+
+const enterDesign = async () => {
+  fireEvent.click(screen.getByTestId('design-toggle'));
+  await waitFor(() => expect(screen.getAllByTestId('book-page')[0]).toHaveAttribute('data-mode', 'design'));
+};
+const openTab = (id: string) => fireEvent.click(screen.getByTestId(`tray-tab-${id}`));
+const elementNodes = () => screen.getAllByTestId(/^book-element-/).map((n) => n.getAttribute('data-testid')!.replace('book-element-', ''));
+
+describe('tray in design mode', () => {
+  afterEach(() => vi.clearAllMocks());
+
+  it('Layouts tab is first and titled for the current day', async () => {
+    await mounted();
+    await enterDesign();
+    const tabs = await screen.findAllByRole('tab');
+    expect(tabs[0]).toHaveAccessibleName('Layouts for Day 1');
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
+    expect(tabs.map((t) => t.getAttribute('data-testid'))).toEqual(['tray-tab-layouts', 'tray-tab-trip', 'tray-tab-memories', 'tray-tab-decor']);
+  });
+
+  it('the tray only exists while designing', async () => {
+    await mounted();
+    expect(screen.queryByTestId('tray')).toBeNull();
+    await enterDesign();
+    expect(await screen.findByTestId('tray')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('design-done'));
+    await waitFor(() => expect(screen.queryByTestId('tray')).toBeNull());
+  });
+
+  it('tap on note adds it into the first free note slot', async () => {
+    const layoutPage = page('d0', 'day', { dayId: DAY0, dayNumber: 1, layoutId: 'photo-note.v1' }, [{ ...photo, slotId: 'p1' } as JournalElement]);
+    await mounted({ pages: [page('op', 'opener'), layoutPage] });
+    await enterDesign();
+    openTab('memories');
+    fireEvent.click(await screen.findByTestId('tray-item-note'));
+    const slot = findLayout('photo-note.v1')!.slots.find((s) => s.id === 'n1')!;
+    await waitFor(() => expect(elementNodes()).toHaveLength(2));
+    const added = screen.getAllByTestId(/^book-element-/).find((n) => n.getAttribute('data-testid') !== 'book-element-photo-1')!;
+    expect(added.style.left).toBe(`${slot.x}%`);
+    expect(added.style.top).toBe(`${slot.y}%`);
+    expect(added.style.width).toBe(`${slot.w}%`);
+  });
+
+  it('a tapped item is undone in one step', async () => {
+    await mounted();
+    await enterDesign();
+    openTab('memories');
+    fireEvent.click(await screen.findByTestId('tray-item-quote'));
+    await waitFor(() => expect(elementNodes()).toHaveLength(4));
+    fireEvent.click(screen.getByTestId('design-undo'));
+    await waitFor(() => expect(elementNodes()).toHaveLength(3));
+  });
+
+  it('map item is disabled when the chapter already has a map', async () => {
+    const withMap = page('d0', 'day', { dayId: DAY0, dayNumber: 1 }, [photo, el({ id: 'map-1', type: 'map', dayId: DAY0, x: 5, y: 5, w: 40, h: 25, style: 'taped' })]);
+    await mounted({ pages: [page('op', 'opener'), withMap] });
+    await enterDesign();
+    openTab('trip');
+    const map = await screen.findByTestId('tray-item-map');
+    expect(map).toHaveAttribute('aria-disabled', 'true');
+    expect(map).toHaveAttribute('title', 'This chapter already has a map');
+    const before = elementNodes().length;
+    fireEvent.click(map);
+    expect(elementNodes()).toHaveLength(before);
+  });
+
+  it('a stamp is offered per country and disabled once used or while the country is locked', async () => {
+    const stamped = page('d0', 'day', { dayId: DAY0, dayNumber: 1 }, [photo, el({ id: 'stamp-1', type: 'stamp', countryCode: 'PT', x: 60, y: 5, w: 25, h: 18 })]);
+    await mounted({
+      pages: [page('op', 'opener'), stamped],
+      trip: { countries: [{ code: 'PT', state: 'Scratched', isFirstVisit: true }, { code: 'ES', state: 'Planned', isFirstVisit: true }, { code: 'FR', state: 'UnderFoil', isFirstVisit: true }] },
+    });
+    await enterDesign();
+    openTab('trip');
+    expect(await screen.findByTestId('tray-item-stamp-PT')).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByTestId('tray-item-stamp-PT')).toHaveAttribute('title', 'PT already has a stamp');
+    expect(screen.getByTestId('tray-item-stamp-ES')).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByTestId('tray-item-stamp-ES')).toHaveAttribute('title', 'ES is not unlocked yet');
+    expect(screen.getByTestId('tray-item-stamp-FR')).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('applying a layout on a page with content keeps leftovers and undo restores the page', async () => {
+    await mounted();
+    await enterDesign();
+    const photoNode = () => screen.getByTestId('book-element-photo-1');
+    expect(photoNode().style.left).toBe('10%');
+    fireEvent.click(await screen.findByTestId('layout-photo-note.v1'));
+    const slots = findLayout('photo-note.v1')!.slots;
+    await waitFor(() => expect(photoNode().style.left).toBe(`${slots.find((s) => s.id === 'p1')!.x}%`));
+    expect(screen.getByTestId('book-element-note-1').style.top).toBe(`${slots.find((s) => s.id === 'n1')!.y}%`);
+    expect(screen.getByTestId('book-element-sticker-1').style.left).toBe('70%');
+    expect(elementNodes()).toEqual(expect.arrayContaining(['photo-1', 'note-1', 'sticker-1']));
+    expect(screen.getByTestId('layout-photo-note.v1')).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(screen.getByTestId('design-undo'));
+    await waitFor(() => expect(photoNode().style.left).toBe('10%'));
+    expect(screen.getByTestId('book-element-note-1').style.top).toBe('75%');
+    expect(screen.getByTestId('layout-photo-note.v1')).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('assist mode marks suggested layouts for the page', async () => {
+    await mounted({
+      fillMode: 'assist',
+      pages: [page('op', 'opener'), page('d0', 'day', { dayId: DAY0, dayNumber: 1 }, [photo])],
+      trip: { stops: [{ stopId: 's1', dayId: DAY0, dayNumber: 1, title: 'Tram 28', countryCode: 'PT', latitude: 38.7, longitude: -9.1 }] },
+    });
+    await enterDesign();
+    const marked = (await screen.findAllByTestId(/^layout-/)).filter((n) => n.getAttribute('data-suggested') === 'true').map((n) => n.getAttribute('data-testid'));
+    expect(marked).toEqual(['layout-map-stops.v1', 'layout-diary.v1']);
+  });
+
+  it('in autopilot mode no layout is marked as suggested', async () => {
+    await mounted({ fillMode: 'autopilot' });
+    await enterDesign();
+    const all = await screen.findAllByTestId(/^layout-/);
+    expect(all.some((n) => n.hasAttribute('data-suggested'))).toBe(false);
+  });
+});
+
+describe('photos from the tray', () => {
+  afterEach(() => vi.clearAllMocks());
+  const images = [
+    { id: 'att-1', label: 'one', dayId: DAY0 },
+    { id: 'att-2', label: 'two', dayId: DAY0 },
+    { id: 'att-3', label: 'elsewhere', dayId: DAY1 },
+  ];
+  const photoSrc = (id: string) => screen.getByTestId(`book-element-${id}`).querySelector('img')?.getAttribute('src') ?? '';
+
+  it('the Photo item opens this day’s photos and adds the one chosen', async () => {
+    await mounted({ trip: { images } });
+    await enterDesign();
+    openTab('memories');
+    fireEvent.click(await screen.findByTestId('tray-item-photo'));
+    expect(await screen.findByTestId('photo-choice-att-2')).toBeInTheDocument();
+    expect(screen.queryByTestId('photo-choice-att-3')).toBeNull();
+    fireEvent.click(screen.getByTestId('photo-choice-att-2'));
+    await waitFor(() => expect(elementNodes()).toHaveLength(4));
+    expect(screen.queryByTestId('photo-choice-att-2')).toBeNull();
+    const added = elementNodes().find((id) => !['photo-1', 'note-1', 'sticker-1'].includes(id))!;
+    expect(photoSrc(added)).toContain('att-2');
+  });
+
+  it('Replace on a photo swaps the attachment through history', async () => {
+    await mounted({ trip: { images } });
+    await enterDesign();
+    const node = screen.getByTestId('book-element-photo-1');
+    fireEvent.pointerDown(node, { pointerId: 1, pointerType: 'mouse', clientX: 200, clientY: 200, button: 0 });
+    fireEvent.pointerUp(node, { pointerId: 1, pointerType: 'mouse', clientX: 200, clientY: 200 });
+    fireEvent.click(await screen.findByTestId('item-replace-photo'));
+    fireEvent.click(await screen.findByTestId('photo-choice-att-2'));
+    await waitFor(() => expect(photoSrc('photo-1')).toContain('att-2'));
+    expect(elementNodes()).toHaveLength(3);
+    fireEvent.click(screen.getByTestId('design-undo'));
+    await waitFor(() => expect(photoSrc('photo-1')).toContain('att-1'));
+  });
+
+  it('only photos offer Replace', async () => {
+    await mounted({ trip: { images } });
+    await enterDesign();
+    const node = screen.getByTestId('book-element-sticker-1');
+    fireEvent.pointerDown(node, { pointerId: 1, pointerType: 'mouse', clientX: 200, clientY: 200, button: 0 });
+    fireEvent.pointerUp(node, { pointerId: 1, pointerType: 'mouse', clientX: 200, clientY: 200 });
+    await screen.findByTestId('item-tag');
+    expect(screen.queryByTestId('item-replace-photo')).toBeNull();
+  });
+});
+
+describe('quick add', () => {
+  afterEach(() => vi.clearAllMocks());
+
+  it("quick add note lands on today's page without entering design mode", async () => {
+    mocks.save.mockImplementation(async (_trip: string, body: { documentJson: string }) => ({
+      ...journalResponse({}).trips[0].activeChapter,
+      documentJson: body.documentJson,
+      revision: 2,
+    }));
+    await mounted({ pages: [page('op', 'opener'), page('d0', 'day', { dayId: DAY0, dayNumber: 1 }, [photo]), page('d1', 'day', { dayId: DAY1, dayNumber: 2 })] });
+
+    fireEvent.click(await screen.findByTestId('quick-add-open'));
+    expect(await screen.findByText('Today, Mon, Jun 15')).toBeInTheDocument();
+    expect(screen.getByText('Harbour')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('quick-add-note'));
+    fireEvent.change(screen.getByTestId('quick-add-text'), { target: { value: 'Pastel de nata at the harbour' } });
+    fireEvent.click(screen.getByTestId('quick-add-submit'));
+
+    expect(screen.getByTestId('design-toggle')).toHaveAttribute('aria-checked', 'false');
+    expect(screen.queryByTestId('tray')).toBeNull();
+    await waitFor(() => expect(mocks.save).toHaveBeenCalled(), { timeout: 4000 });
+    const saved = JSON.parse(mocks.save.mock.calls[0][1].documentJson) as JournalDocumentV2;
+    const today = saved.pages.find((p) => p.id === 'd1')!;
+    expect(today.elements).toHaveLength(1);
+    expect(today.elements[0]).toMatchObject({ type: 'note', text: 'Pastel de nata at the harbour' });
+    expect(today.arrangedBy).toBe('user');
+    expect(saved.pages.find((p) => p.id === 'd0')!.elements).toHaveLength(1);
+  });
+});
+
+describe('Tray component', () => {
+  const trip = { tripId: TRIP, title: 'T', countries: [], stops: [], images: [], days: [{ dayId: DAY0, dayNumber: 3, kind: 'Day', date: '2026-06-14', title: 'x', isUpcoming: false }] } as unknown as JournalTripDto;
+  const chapterOf = (fillMode: FillMode, pages: JournalPageDocV2[]): JournalDocumentV2 => ({ version: 2, fillMode, generatedDayKeys: [], removedDayKeys: [], pages });
+  const withLayout = page('a', 'day', { dayId: DAY0, dayNumber: 3, layoutId: 'big-photo.v1' });
+  const noLayout = page('b', 'day', { dayId: DAY1, dayNumber: 4, layoutId: null });
+  const props = (pageDoc: JournalPageDocV2, fillMode: FillMode): TrayProps => ({
+    page: pageDoc,
+    chapter: chapterOf(fillMode, [withLayout, noLayout]),
+    trip,
+    variant: 'desk',
+    onAdd: vi.fn(),
+    onApplyLayout: vi.fn(),
+  });
+
+  it('manual mode opens the Layouts tab for a page without a layout', () => {
+    const { rerender } = render(<Tray {...props(withLayout, 'manual')} />);
+    fireEvent.click(screen.getByTestId('tray-tab-memories'));
+    expect(screen.getByTestId('tray-tab-memories')).toHaveAttribute('aria-selected', 'true');
+
+    rerender(<Tray {...props(noLayout, 'manual')} />);
+    expect(screen.getByTestId('tray-tab-layouts')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('tray-tab-layouts')).toHaveAccessibleName('Layouts for Day 4');
+  });
+
+  it('autopilot keeps the tab the user chose when the page has no layout', () => {
+    const { rerender } = render(<Tray {...props(withLayout, 'autopilot')} />);
+    fireEvent.click(screen.getByTestId('tray-tab-memories'));
+    rerender(<Tray {...props(noLayout, 'autopilot')} />);
+    expect(screen.getByTestId('tray-tab-memories')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('the phone variant is a bottom sheet with a grab handle that folds the panel', () => {
+    render(<Tray {...props(withLayout, 'manual')} variant="sheet" />);
+    expect(screen.getByTestId('tray')).toHaveAttribute('data-variant', 'sheet');
+    expect(screen.getByTestId('tray').style.paddingBottom).toBe('var(--safe-bottom)');
+    expect(screen.getByTestId('tray-panel')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('tray-handle'));
+    expect(screen.queryByTestId('tray-panel')).toBeNull();
+    fireEvent.click(screen.getByTestId('tray-tab-decor'));
+    expect(within(screen.getByTestId('tray-panel')).getByTestId('tray-item-divider')).toBeInTheDocument();
+  });
+
+  it('a page that is full disables every item with the reason', () => {
+    const full = page('c', 'custom', {}, Array.from({ length: 40 }, (_, i) => el({ id: `e${i}`, type: 'divider', x: 1, y: 1, w: 5, h: 2 })));
+    render(<Tray {...props(full, 'manual')} />);
+    fireEvent.click(screen.getByTestId('tray-tab-memories'));
+    const note = screen.getByTestId('tray-item-note');
+    expect(note).toHaveAttribute('aria-disabled', 'true');
+    expect(note).toHaveAttribute('title', 'This page is full');
+  });
+});

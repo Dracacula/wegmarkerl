@@ -6,7 +6,7 @@ import {
 
 export type Input = {
   pointer: 'mouse' | 'touch' | 'pen';
-  target: 'item' | 'selected-item' | 'paper' | 'handle';
+  target: 'item' | 'selected-item' | 'paper' | 'handle' | 'tray';
   dx: number;
   dy: number;
   pointers: number;
@@ -32,6 +32,8 @@ export function decide(input: Input): Decision {
       return dragging ? (input.handle ?? 'resize') : 'none';
     case 'paper':
       return startsTurn(dx, dy) ? 'turn' : 'none';
+    case 'tray':
+      return dragging ? 'drag' : 'none';
     case 'selected-item':
       return dragging ? 'drag' : 'select';
     case 'item':

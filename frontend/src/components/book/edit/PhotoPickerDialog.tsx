@@ -1,0 +1,94 @@
+import { useRef, useState } from 'react';
+import { ImagePlus } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { Button, Dialog } from '@/components/ui';
+import { api } from '@/lib/api';
+import type { AttachmentDto, JournalImageDto, JournalTripDto } from '@/lib/types';
+import { TRAY } from '../config/tray';
+
+export interface PhotoPickRequest {
+  tripId: string;
+  /** Photos of the page's day when it has any, else every photo of the trip. */
+  dayId?: string | null;
+  dayNumber?: number | null;
+  onPick(attachmentId: string): void;
+}
+
+interface Props {
+  request: PhotoPickRequest | null;
+  trip: JournalTripDto | undefined;
+  photos: readonly JournalImageDto[];
+  /** True when `photos` are the day's own. */
+  ofDay: boolean;
+  uploadPhoto(tripId: string, file: File): Promise<AttachmentDto>;
+  onClose(): void;
+}
+
+/** The memories photo picking of the tray and of the tag's Replace: this day's photos, or a new upload. */
+export function PhotoPickerDialog({ request, trip, photos, ofDay, uploadPhoto, onClose }: Props) {
+  const { t } = useTranslation();
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  const upload = async (file: File | undefined) => {
+    if (!file || !request) return;
+    setBusy(true);
+    setFailed(false);
+    try {
+      const uploaded = await uploadPhoto(request.tripId, file);
+      request.onPick(uploaded.id);
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog
+      open={request !== null}
+      onOpenChange={(next) => !next && onClose()}
+      title={t('book.tray.photo.title')}
+      description={trip && ofDay ? t('book.tray.photo.ofDay') : undefined}
+      size="md"
+      footer={
+        <>
+          <input ref={input} type="file" accept="image/*" hidden data-testid="photo-upload" onChange={(e) => void upload(e.target.files?.[0])} />
+          <Button variant="secondary" disabled={busy} onClick={() => input.current?.click()}>
+            <ImagePlus aria-hidden="true" width={15} height={15} />
+            {t('book.tray.photo.upload')}
+          </Button>
+          <Button variant="secondary" onClick={onClose}>
+            {t('book.tray.photo.cancel')}
+          </Button>
+        </>
+      }
+    >
+      {failed && (
+        <p role="alert" className="m-0 mb-2 text-sm text-[var(--book-danger-ink)]">
+          {t('book.tray.photo.failed')}
+        </p>
+      )}
+      {photos.length === 0 ? (
+        <p className="m-0 text-sm text-[var(--book-ink-3)]">{t('book.tray.photo.none')}</p>
+      ) : (
+        <ul className="m-0 grid list-none gap-2 p-0" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${TRAY.photoPicker.thumbPx}px, 1fr))` }}>
+          {photos.map((photo) => (
+            <li key={photo.id}>
+              <button
+                type="button"
+                data-testid={`photo-choice-${photo.id}`}
+                disabled={busy}
+                onClick={() => request?.onPick(photo.id)}
+                className="block aspect-square w-full overflow-hidden rounded-md border-0 bg-[var(--book-paper-warm)] p-0 outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--book-focus)]"
+              >
+                <img src={api.attachments.url(photo.id)} alt={photo.label} loading="lazy" className="block h-full w-full object-cover" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Dialog>
+  );
+}

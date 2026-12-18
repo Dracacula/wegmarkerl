@@ -5,7 +5,7 @@ import { HOLD_EDGE_PX, HOLD_TURN_MS } from '../config/motion';
 import type { JournalDocumentV2, JournalElement, JournalPageDocV2 } from '../domain/chapterTypes';
 import { resolveDrop } from '../domain/reparent';
 import { GuideStore } from './guideStore';
-import { useDragController, type DragControllerOptions, type DropResult } from './useDragController';
+import { useDragController, type DragControllerOptions, type DropResult, type TrayDrop } from './useDragController';
 
 beforeAll(() => {
   if (typeof globalThis.PointerEvent !== 'undefined') return;
@@ -40,13 +40,20 @@ function Harness({ opts }: { opts: DragControllerOptions }) {
           </div>
         ))}
       </div>
+      <div data-tray-trip={TRIP}>
+        <button type="button" data-testid="tray-note" data-tray-item="note" data-tray-label="Note" />
+        <button type="button" data-testid="tray-disabled" aria-disabled="true" />
+      </div>
     </section>
   );
 }
 
 const lastDrag = () => (globalThis as unknown as { __drag: { cancel(): boolean } }).__drag;
 
+const probe = { id: 'probe', type: 'note', text: '', fontScale: 1, x: 0, y: 0, w: 30, h: 20, rotation: 0, zIndex: 1 } as JournalElement;
+
 function setup(overrides: Partial<DragControllerOptions> = {}) {
+  const onTrayDrop = vi.fn<(d: TrayDrop) => void>();
   const onCommit = vi.fn<(r: DropResult) => void>();
   const select = vi.fn();
   const onHoldEdge = vi.fn();
@@ -61,10 +68,11 @@ function setup(overrides: Partial<DragControllerOptions> = {}) {
     onHoldEdge,
     onTurn: vi.fn(),
     guides: new GuideStore(),
+    tray: { probe: () => probe, onDrop: onTrayDrop },
     ...overrides,
   };
   render(<Harness opts={opts} />);
-  return { onCommit, select, onHoldEdge, opts };
+  return { onCommit, select, onHoldEdge, onTrayDrop, opts };
 }
 
 const down = (x = 100, y = 100) => fireEvent.pointerDown(screen.getByTestId('el'), { pointerId: 1, pointerType: 'mouse', clientX: x, clientY: y, button: 0 });
@@ -179,5 +187,76 @@ describe('useDragController', () => {
     expect(current).toBe(doc);
     expect(commit).not.toHaveBeenCalledWith('cancel');
     expect(commit.mock.calls.map((c) => c[0])).toEqual(['pending']);
+  });
+
+  describe('a tray item as the drag source', () => {
+    const downTray = (id = 'tray-note', x = 100, y = 600) => fireEvent.pointerDown(screen.getByTestId(id), { pointerId: 1, pointerType: 'mouse', clientX: x, clientY: y, button: 0 });
+
+    it('a press under 3 px carries nothing and reports nothing', () => {
+      const { onTrayDrop } = setup();
+      downTray();
+      move(102, 600);
+      up(102, 600);
+      expect(screen.queryByTestId('carried-clone')).toBeNull();
+      expect(onTrayDrop).not.toHaveBeenCalled();
+    });
+
+    it('carries a card from 3 px and a drop on a page reports that page and a box of the item size', () => {
+      const { onTrayDrop, onCommit } = setup();
+      downTray();
+      move(103, 600);
+      expect(screen.getByTestId('carried-clone')).toHaveTextContent('Note');
+      move(PAGE_W + 200, 300);
+      up(PAGE_W + 200, 300);
+      expect(onTrayDrop).toHaveBeenCalledOnce();
+      const drop = onTrayDrop.mock.calls[0][0];
+      expect(drop).toMatchObject({ tripId: TRIP, type: 'note', toPageId: 'R' });
+      expect(drop.box.w).toBe(probe.w);
+      expect(drop.box.h).toBe(probe.h);
+      expect(onCommit).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('carried-clone')).toBeNull();
+    });
+
+    it('a drop outside every page changes nothing', () => {
+      const { onTrayDrop, onCommit } = setup();
+      downTray();
+      move(130, 560);
+      move(PAGE_W * 2 + 300, 200);
+      up(PAGE_W * 2 + 300, 200);
+      expect(onTrayDrop).not.toHaveBeenCalled();
+      expect(onCommit).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('carried-clone')).toBeNull();
+    });
+
+    it('holding at the outer edge turns the page while the card stays carried, and Escape drops it for nothing', () => {
+      const { onHoldEdge, onTrayDrop } = setup();
+      downTray();
+      move(130, 560);
+      move(PAGE_W * 2 - HOLD_EDGE_PX + 4, 300);
+      vi.advanceTimersByTime(FRAME_MS);
+      vi.advanceTimersByTime(HOLD_TURN_MS);
+      expect(onHoldEdge).toHaveBeenCalledWith('next');
+      expect(screen.getByTestId('carried-clone')).toBeInTheDocument();
+      expect(lastDrag().cancel()).toBe(true);
+      expect(screen.queryByTestId('carried-clone')).toBeNull();
+      up(PAGE_W * 2 - HOLD_EDGE_PX + 4, 300);
+      expect(onTrayDrop).not.toHaveBeenCalled();
+    });
+
+    it('an item that cannot be added is never picked up', () => {
+      const { onTrayDrop } = setup();
+      downTray('tray-disabled');
+      move(130, 560);
+      expect(screen.queryByTestId('carried-clone')).toBeNull();
+      up(130, 560);
+      expect(onTrayDrop).not.toHaveBeenCalled();
+    });
+
+    it('no source from the host means the item is not draggable', () => {
+      setup({ tray: undefined });
+      downTray();
+      move(130, 560);
+      expect(screen.queryByTestId('carried-clone')).toBeNull();
+    });
   });
 });

@@ -1,5 +1,5 @@
 import { useState, type CSSProperties, type ReactNode } from 'react';
-import { ArrowRightLeft, Palette, BringToFront, Copy, SendToBack, Trash2 } from 'lucide-react';
+import { ArrowRightLeft, ImageUp, Palette, BringToFront, Copy, SendToBack, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { DESIGN } from '../config/design';
 import { currentChoice, optionGroups } from '../config/itemOptions';
@@ -10,6 +10,8 @@ export interface ItemActions {
   backward(): void;
   duplicate(): void;
   moveToPage(): void;
+  /** Photos only: pick another photo for the same frame. */
+  replacePhoto?(): void;
   remove(): void;
   setOption(field: string, id: string): void;
 }
@@ -121,6 +123,11 @@ export function ItemTag({ element, actions }: { element: JournalElement; actions
       {hasStyle && (
         <TagButton label={t('book.design.styleButton')} testId="item-style" pressed={styleOpen} onClick={() => setStyleOpen((open) => !open)}>
           <Palette aria-hidden="true" width={16} height={16} />
+        </TagButton>
+      )}
+      {element.type === 'photo' && actions.replacePhoto && (
+        <TagButton label={t('book.design.replacePhoto')} testId="item-replace-photo" onClick={actions.replacePhoto}>
+          <ImageUp aria-hidden="true" width={16} height={16} />
         </TagButton>
       )}
       <TagButton label={t('book.design.forward')} onClick={actions.forward}>

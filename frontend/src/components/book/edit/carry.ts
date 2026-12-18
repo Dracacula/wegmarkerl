@@ -75,6 +75,40 @@ export function carriedClone(node: HTMLElement, el: JournalElement): HTMLElement
   return holder;
 }
 
+/** A tray item has no page node to copy: it is carried as a dashed paper card the size of the element it will become. */
+export function trayGhost(label: string, el: JournalElement): HTMLElement {
+  const holder = document.createElement('div');
+  holder.dataset.testid = CARRIED_CLONE_ID;
+  holder.setAttribute('aria-hidden', 'true');
+  Object.assign(holder.style, {
+    position: 'absolute',
+    left: '0',
+    top: '0',
+    width: `${(el.w / 100) * PAGE_W}px`,
+    height: `${(el.h / 100) * PAGE_H}px`,
+    pointerEvents: 'none',
+    zIndex: '2000',
+    filter: `drop-shadow(${DESIGN.carried.liftShadow})`,
+  });
+  const card = document.createElement('div');
+  Object.assign(card.style, {
+    width: '100%',
+    height: '100%',
+    display: 'grid',
+    placeItems: 'center',
+    boxSizing: 'border-box',
+    background: 'var(--book-pop)',
+    border: DESIGN.ghost.border,
+    color: 'var(--book-ink-2)',
+    fontFamily: 'var(--font-sans)',
+    fontWeight: '600',
+    fontSize: `${DESIGN.ghost.fontPx}px`,
+  });
+  card.textContent = label;
+  holder.appendChild(card);
+  return holder;
+}
+
 export interface LocateInput {
   section: HTMLElement;
   tripId: string;

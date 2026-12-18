@@ -1,0 +1,127 @@
+import type { JournalTripDto } from '@/lib/types';
+import { applyLayout } from '../domain/catalog';
+import type { JournalDocumentV2, JournalElement, JournalElementType, JournalPageDocV2 } from '../domain/chapterDocument';
+import { addElementToPage, buildTrayElement, placeElementAt, trayItemStatus, trayOptionsFrom, type TrayAddOptions } from '../domain/trayItems';
+import { place } from '../state/quickAdd';
+import type { UseBookResult } from '../state/useBook';
+import type { PhotoPickRequest } from './PhotoPickerDialog';
+import { Tray, type TrayVariant } from './Tray';
+import type { ElementRef, TrayDragSource } from './useDragController';
+
+export interface PageRef {
+  tripId: string;
+  pageId: string;
+}
+
+interface Options {
+  book: Pick<UseBookResult, 'trips' | 'chapter' | 'history'>;
+  design: boolean;
+  variant: TrayVariant;
+  selected: ElementRef | null;
+  /** The page last pressed in design mode. */
+  focus: PageRef | null;
+  /** Pages on screen, left to right. */
+  visible: readonly PageRef[];
+  select(ref: ElementRef | null): void;
+  pickPhoto(request: PhotoPickRequest): void;
+}
+
+const PROBE_PAGE: JournalPageDocV2 = { id: '', kind: 'custom', arrangedBy: 'auto', elements: [] };
+
+/** The page the tray works on: the selection's, else the one pressed last, else the day page on screen (the right one first). */
+export function resolveTrayTarget(
+  book: Pick<UseBookResult, 'trips' | 'chapter'>,
+  selected: ElementRef | null,
+  focus: PageRef | null,
+  visible: readonly PageRef[]
+): PageRef | null {
+  const usable = (ref: PageRef | null): ref is PageRef => {
+    if (!ref) return false;
+    const trip = book.trips.find((t) => t.tripId === ref.tripId);
+    return !!trip?.activeChapter?.canEdit && !!book.chapter(ref.tripId)?.doc.pages.some((p) => p.id === ref.pageId);
+  };
+  if (usable(selected)) return selected;
+  const onScreen = visible.filter(usable);
+  if (focus && onScreen.some((v) => v.pageId === focus.pageId)) return focus;
+  const isDay = (ref: PageRef) => book.chapter(ref.tripId)?.doc.pages.find((p) => p.id === ref.pageId)?.kind === 'day';
+  return [...onScreen].reverse().find(isDay) ?? onScreen[onScreen.length - 1] ?? null;
+}
+
+/** Adding to the book from the tray: by tap, by drag (through the drag controller) and by layout. Every add is one history step. */
+export function useTraySession({ book, design, variant, selected, focus, visible, select, pickPhoto }: Options) {
+  const { chapter, history, trips } = book;
+  const target = design ? resolveTrayTarget(book, selected, focus, visible) : null;
+
+  const contextOf = (tripId: string, pageId: string | null) => {
+    const doc = chapter(tripId)?.getDoc();
+    const trip: JournalTripDto | undefined = trips.find((t) => t.tripId === tripId);
+    const page = doc?.pages.find((p) => p.id === pageId);
+    return doc && trip && page ? { doc, trip, page } : null;
+  };
+
+  const commitAdd = (ref: PageRef, element: JournalElement) => {
+    history.commit('pending');
+    chapter(ref.tripId)?.update((doc: JournalDocumentV2) => addElementToPage(doc, ref.pageId, element));
+    history.commit('add');
+    select({ ...ref, elementId: element.id });
+  };
+
+  const photoRequest = (ref: PageRef, page: JournalPageDocV2, onPick: (attachmentId: string) => void): PhotoPickRequest => ({
+    tripId: ref.tripId,
+    dayId: page.dayId,
+    dayNumber: page.dayNumber,
+    onPick,
+  });
+
+  const addByTap = (type: JournalElementType, opts?: TrayAddOptions) => {
+    if (!target) return;
+    const ctx = contextOf(target.tripId, target.pageId);
+    if (!ctx || trayItemStatus(type, opts, ctx).disabled) return;
+    if (type === 'photo' && !opts?.attachmentId) {
+      pickPhoto(photoRequest(target, ctx.page, (attachmentId) => addByTap('photo', { attachmentId })));
+      return;
+    }
+    commitAdd(target, place(ctx.page, buildTrayElement(type, opts, ctx), type));
+  };
+
+  const applyLayoutToPage = (layoutId: string) => {
+    if (!target) return;
+    history.commit('pending');
+    chapter(target.tripId)?.update((doc: JournalDocumentV2) => ({
+      ...doc,
+      pages: doc.pages.map((p) => (p.id === target.pageId ? applyLayout(p, layoutId) : p)),
+    }));
+    history.commit('layout');
+  };
+
+  const dragSource: TrayDragSource = {
+    probe: (type, value, tripId) => {
+      const doc = chapter(tripId)?.getDoc();
+      const trip = trips.find((t) => t.tripId === tripId);
+      if (!doc || !trip) return null;
+      return buildTrayElement(type as JournalElementType, trayOptionsFrom(type, value), { doc, trip, page: PROBE_PAGE });
+    },
+    onDrop: ({ tripId, type, value, toPageId, box }) => {
+      const ctx = contextOf(tripId, toPageId);
+      const opts = trayOptionsFrom(type, value);
+      if (!ctx || trayItemStatus(type as JournalElementType, opts, ctx).disabled) return;
+      const ref = { tripId, pageId: toPageId };
+      if (type === 'photo') {
+        pickPhoto(
+          photoRequest(ref, ctx.page, (attachmentId) => {
+            const fresh = contextOf(tripId, toPageId);
+            if (fresh) commitAdd(ref, placeElementAt(buildTrayElement('photo', { attachmentId }, fresh), box));
+          })
+        );
+        return;
+      }
+      commitAdd(ref, placeElementAt(buildTrayElement(type as JournalElementType, opts, ctx), box));
+    },
+  };
+
+  const ctx = target ? contextOf(target.tripId, target.pageId) : null;
+  return {
+    dragSource,
+    node: ctx ? <Tray page={ctx.page} chapter={ctx.doc} trip={ctx.trip} variant={variant} onAdd={addByTap} onApplyLayout={applyLayoutToPage} /> : null,
+  };
+}

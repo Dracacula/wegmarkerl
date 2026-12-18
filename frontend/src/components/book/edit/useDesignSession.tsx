@@ -16,6 +16,9 @@ import { commitElement, commitPageElements, reparent, resolveDrop } from '../dom
 import type { TurnPress } from '../render/useTurnGesture';
 import type { UseBookResult } from '../state/useBook';
 import { DesignLayer } from './DesignLayer';
+import type { PhotoPickRequest } from './PhotoPickerDialog';
+import type { TrayVariant } from './Tray';
+import { useTraySession, type PageRef } from './useTraySession';
 import { GuideStore } from './guideStore';
 import type { ItemActions } from './ItemTag';
 import { MoveToPageDialog, type MoveTarget } from './MoveToPageDialog';
@@ -23,10 +26,16 @@ import { useDragController, type DropResult, type ElementRef } from './useDragCo
 import type { JournalTripDto } from '@/lib/types';
 
 interface Options {
-  book: Pick<UseBookResult, 'chapter' | 'history' | 'sequence'>;
+  book: Pick<UseBookResult, 'chapter' | 'history' | 'sequence' | 'trips'>;
   onHoldEdge(dir: 'next' | 'prev'): void;
   onTurn(press: TurnPress): void;
+  /** Pages on screen, left to right: the tray works on one of them. */
+  visible: readonly PageRef[];
+  trayVariant: TrayVariant;
+  pickPhoto(request: PhotoPickRequest): void;
 }
+
+const DESIGN_PAGE = '[data-testid="book-page"][data-mode="design"]';
 
 const ARROW_DELTA: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0],
@@ -41,11 +50,12 @@ type PointerHandlers = Pick<
 >;
 
 /** Design mode for the book: selection, the tag's actions, keyboard nudges and the drag controller, kept out of `JournalBook`. */
-export function useDesignSession({ book, onHoldEdge, onTurn }: Options) {
+export function useDesignSession({ book, onHoldEdge, onTurn, visible, trayVariant, pickPhoto }: Options) {
   const { chapter, history, sequence } = book;
   const [design, setDesign] = useState(false);
   const [selected, setSelected] = useState<ElementRef | null>(null);
   const [moveOpen, setMoveOpen] = useState(false);
+  const [focus, setFocus] = useState<PageRef | null>(null);
   const guides = useMemo(() => new GuideStore(), []);
   const nudgeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -85,6 +95,24 @@ export function useDesignSession({ book, onHoldEdge, onTurn }: Options) {
       setSelected({ ...selected, elementId: copy.id });
     },
     moveToPage: () => setMoveOpen(true),
+    replacePhoto: () => {
+      if (!selected || element?.type !== 'photo') return;
+      const ref = selected;
+      const page = getDoc(ref.tripId) && pageOf(getDoc(ref.tripId)!, ref);
+      pickPhoto({
+        tripId: ref.tripId,
+        dayId: page?.dayId,
+        dayNumber: page?.dayNumber,
+        onPick: (attachmentId) => {
+          history.commit('pending');
+          update(ref.tripId, (doc) => {
+            const current = pageOf(doc, ref)?.elements.find((e) => e.id === ref.elementId);
+            return current?.type === 'photo' ? commitElement(doc, ref.pageId, { ...current, attachmentId }) : doc;
+          });
+          history.commit('replace');
+        },
+      });
+    },
     setOption: (field, id) =>
       edit('style', (doc, ref) => {
         const current = pageOf(doc, ref)?.elements.find((e) => e.id === ref.elementId);
@@ -117,6 +145,8 @@ export function useDesignSession({ book, onHoldEdge, onTurn }: Options) {
     history.commit('move');
   };
 
+  const tray = useTraySession({ book, design, variant: trayVariant, selected, focus, visible, select: setSelected, pickPhoto });
+
   const drag = useDragController({
     enabled: design,
     selected,
@@ -128,6 +158,7 @@ export function useDesignSession({ book, onHoldEdge, onTurn }: Options) {
     onHoldEdge,
     onTurn,
     guides,
+    tray: tray.dragSource,
   });
 
   const setMode = (on: boolean) => {
@@ -208,6 +239,8 @@ export function useDesignSession({ book, onHoldEdge, onTurn }: Options) {
   /** Design handlers run first; the turn gesture then sees the same event. */
   const pointerHandlers = (turn: PointerHandlers): PointerHandlers => ({
     onPointerDown: (e) => {
+      const page = e.target instanceof Element ? e.target.closest<HTMLElement>(DESIGN_PAGE) : null;
+      if (page?.dataset.pageId) setFocus((cur) => (cur?.pageId === page.dataset.pageId ? cur : { tripId: page.dataset.tripId ?? '', pageId: page.dataset.pageId! }));
       drag.onPointerDown(e);
       turn.onPointerDown?.(e);
     },
@@ -229,5 +262,5 @@ export function useDesignSession({ book, onHoldEdge, onTurn }: Options) {
     },
   });
 
-  return { design, setMode, selectedId: selected?.elementId, element, handleKey, overlayFor, moveDialog, pointerHandlers };
+  return { design, setMode, selectedId: selected?.elementId, element, handleKey, overlayFor, moveDialog, pointerHandlers, tray: tray.node };
 }

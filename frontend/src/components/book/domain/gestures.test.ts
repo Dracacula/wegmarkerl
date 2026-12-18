@@ -24,6 +24,13 @@ describe('decide', () => {
     expect(decide(input({ pointer: 'touch', target: 'selected-item', dx: 6 }))).toBe('drag');
     expect(decide(input({ pointer: 'touch', target: 'selected-item' }))).toBe('select');
   });
+  it('a tray item drags from 3 px with mouse and touch alike, and never turns the page', () => {
+    for (const pointer of ['mouse', 'touch'] as const) {
+      expect(decide(input({ pointer, target: 'tray', dx: 5 }))).toBe('drag');
+      expect(decide(input({ pointer, target: 'tray', dx: 60, dy: 2 }))).toBe('drag');
+      expect(decide(input({ pointer, target: 'tray', dx: 1 }))).toBe('none');
+    }
+  });
   it('two pointers on selected → pinch, elsewhere none', () => {
     expect(decide(input({ pointer: 'touch', target: 'selected-item', pointers: 2 }))).toBe('pinch');
     expect(decide(input({ pointer: 'touch', target: 'paper', pointers: 2, dx: 40 }))).toBe('none');

@@ -11,6 +11,8 @@ export const DESIGN = {
   tag: { gapPx: 14, heightPx: 38, flipBelowPct: 14, edgeMarginPct: 22 },
   chalk: { strokePx: 1.5, capPx: 7, capInsetPx: 5 },
   carried: { originOpacity: 0.28, liftShadow: '0 10px 18px rgb(30 20 0/.35)' },
+  /** The stand-in a tray item becomes while it is carried over the book. */
+  ghost: { border: '1.5px dashed var(--book-brass)', fontPx: 13 },
 } as const;
 
 export const CARRIED_CLONE_ID = 'carried-clone';

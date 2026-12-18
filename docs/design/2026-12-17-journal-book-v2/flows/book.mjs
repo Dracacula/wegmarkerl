@@ -117,3 +117,44 @@ export function watchCspViolations(page) {
   });
   return violations;
 }
+
+const SAVE_DEBOUNCE_MS = 1200;
+const SAVE_WAIT_MS = 15000;
+
+/** The demo book must end exactly as a flow found it: these read it back from the API and wait for the autosave. */
+export const bookState = (page) =>
+  page.evaluate(async () => {
+    const res = await fetch('/api/atlas/journal', { credentials: 'include' });
+    const { trips } = await res.json();
+    return trips
+      .filter((trip) => trip.activeChapter)
+      .map((trip) => ({
+        tripId: trip.tripId,
+        pages: JSON.parse(trip.activeChapter.documentJson).pages.map((p) => ({
+          id: p.id,
+          arrangedBy: p.arrangedBy,
+          elements: p.elements.map((e) => [e.id, e.x, e.y, e.w, e.h, e.rotation, e.zIndex, e.slotId ?? null]),
+        })),
+      }));
+  });
+
+/** Counts autosave PUTs still in flight, so the flow can tell when the book has been written back. */
+export function watchSaves(page) {
+  const state = { inFlight: 0 };
+  page.on('request', (r) => r.method() === 'PUT' && r.url().includes('/api/') && (state.inFlight += 1));
+  page.on('requestfinished', (r) => r.method() === 'PUT' && r.url().includes('/api/') && (state.inFlight -= 1));
+  page.on('requestfailed', (r) => r.method() === 'PUT' && r.url().includes('/api/') && (state.inFlight -= 1));
+  return state;
+}
+
+export async function undoAll(page) {
+  const undo = page.getByTestId('design-undo');
+  for (let i = 0; i < 12 && (await undo.count()) > 0 && !(await undo.isDisabled()); i += 1) await undo.click();
+}
+
+export async function settled(page, saves) {
+  await page.waitForTimeout(SAVE_DEBOUNCE_MS);
+  const deadline = Date.now() + SAVE_WAIT_MS;
+  while (saves.inFlight > 0 && Date.now() < deadline) await page.waitForTimeout(100);
+  assert.equal(saves.inFlight, 0, 'autosave did not finish');
+}

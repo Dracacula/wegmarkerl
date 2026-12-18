@@ -519,16 +519,6 @@ public sealed class AtlasService(
                 .Select(m => m.Day.Id)
                 .ToHashSet();
 
-            var dayDtos = tripDayMetas
-                .Select(m => new JournalDayDto(
-                    m.Day.Id,
-                    m.DayNumber,
-                    m.Day.Kind,
-                    m.ResolvedDate,
-                    m.Day.Title,
-                    JournalAutoFillRules.IsUpcoming(m.ResolvedDate, today)))
-                .ToList();
-
             var tripStopRows = stopsByTrip.TryGetValue(trip.TripId, out var sList) ? sList : [];
             var stopDayByStopId = tripStopRows.ToDictionary(s => s.StopId, s => s.DayId);
             var legDayByLegId = legDayByTrip.TryGetValue(trip.TripId, out var lMap)
@@ -635,6 +625,18 @@ public sealed class AtlasService(
                     weatherByTrip.TryGetValue(trip.TripId, out var weatherList) ? weatherList : []),
                 legacyNoteText,
                 countries.Where(c => c.State != AtlasCountryState.Planned).Select(c => c.Code).ToList()).Context;
+
+            var weatherByDayId = autoFillContext.Days.ToDictionary(d => d.DayId, d => d.Weather);
+            var dayDtos = tripDayMetas
+                .Select(m =>
+                {
+                    var isDayUpcoming = JournalAutoFillRules.IsUpcoming(m.ResolvedDate, today);
+                    var weather = !isDayUpcoming && m.ResolvedDate is { } date && weatherByDayId.GetValueOrDefault(m.Day.Id) is { } fact
+                        ? new JournalDayWeatherDto(fact.Condition, fact.TempMinC, fact.TempMaxC, fact.LocationLabel, date)
+                        : null;
+                    return new JournalDayDto(m.Day.Id, m.DayNumber, m.Day.Kind, m.ResolvedDate, m.Day.Title, isDayUpcoming, weather);
+                })
+                .ToList();
 
             var (activeChapter, activeDoc) = await _journalService.EnsureAndGetActiveChapterAsync(
                 trip.TripId,

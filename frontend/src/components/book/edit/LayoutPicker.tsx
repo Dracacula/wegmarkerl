@@ -1,0 +1,90 @@
+import { useTranslation } from 'react-i18next';
+import { TRAY } from '../config/tray';
+import { LAYOUTS, type JournalLayout } from '../domain/catalog';
+
+const SLOT_FILL: Record<string, string> = {
+  photo: 'color-mix(in oklab, var(--book-brass) 42%, var(--book-paper))',
+  gallery: 'color-mix(in oklab, var(--book-brass) 42%, var(--book-paper))',
+  'photo-strip': 'color-mix(in oklab, var(--book-brass) 42%, var(--book-paper))',
+  map: 'color-mix(in oklab, var(--book-green) 38%, var(--book-paper))',
+  note: 'repeating-linear-gradient(var(--book-ink-3) 0 1px, transparent 1px 4px)',
+  quote: 'repeating-linear-gradient(var(--book-ink-3) 0 1px, transparent 1px 4px)',
+  stops: 'radial-gradient(circle at 3px 50%, var(--book-green) 0 2px, transparent 2.5px) 0 0/100% 5px repeat-y',
+  ticket: 'var(--book-kraft)',
+  weather: 'var(--book-brass-soft)',
+};
+
+function Thumbnail({ layout }: { layout: JournalLayout }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="relative block rounded-[1.5px]"
+      style={{ width: TRAY.layout.pageW, height: TRAY.layout.pageH, background: 'var(--book-paper)', boxShadow: '0 0 0 1px var(--book-rule-strong), 0 1px 2px rgb(40 30 10/.12)' }}
+    >
+      {layout.slots.map((slot) => (
+        <i
+          key={slot.id}
+          className="absolute rounded-[1px]"
+          style={{
+            left: `${slot.x}%`,
+            top: `${slot.y}%`,
+            width: `${slot.w}%`,
+            height: `${slot.h}%`,
+            background: SLOT_FILL[slot.accepts[0]] ?? 'var(--book-rule-strong)',
+            opacity: slot.accepts[0] === 'note' || slot.accepts[0] === 'quote' ? 0.5 : 1,
+          }}
+        />
+      ))}
+    </span>
+  );
+}
+
+interface Props {
+  currentLayoutId: string | null | undefined;
+  suggested: readonly string[];
+  onApply(layoutId: string): void;
+}
+
+/** Every layout a page can take, as a thumbnail of its slots. */
+export function LayoutPicker({ currentLayoutId, suggested, onApply }: Props) {
+  const { t } = useTranslation();
+  return (
+    <>
+      {LAYOUTS.filter((layout) => !layout.internal).map((layout) => {
+        const selected = layout.id === currentLayoutId;
+        const isSuggested = suggested.includes(layout.id);
+        return (
+          <button
+            key={layout.id}
+            type="button"
+            data-testid={`layout-${layout.id}`}
+            title={t(`book.layouts.${layout.name}`)}
+            data-suggested={isSuggested ? 'true' : undefined}
+            aria-pressed={selected}
+            onClick={() => onApply(layout.id)}
+            className="relative flex flex-none flex-col items-center gap-[5px] rounded-lg border px-1 pb-1 pt-1.5 outline-offset-1 focus-visible:outline-2 focus-visible:outline-[var(--book-focus)]"
+            style={{
+              width: TRAY.layout.w,
+              fontFamily: 'var(--font-sans)',
+              background: selected ? 'var(--book-brass-soft)' : 'transparent',
+              borderColor: selected ? 'var(--book-brass)' : 'transparent',
+            }}
+          >
+            <Thumbnail layout={layout} />
+            <span className="max-w-full truncate text-[11px] text-[var(--book-ink-2)]" style={{ fontWeight: selected ? 600 : 500 }}>
+              {t(`book.layouts.${layout.name}`)}
+            </span>
+            {isSuggested && (
+              <span
+                className="absolute right-0.5 top-0.5 rounded-full px-1.5 text-[9.5px] font-semibold leading-[15px]"
+                style={{ background: 'var(--book-brass)', color: 'var(--book-on-brass)' }}
+              >
+                {t('book.tray.suggested')}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </>
+  );
+}
