@@ -226,6 +226,19 @@ describe('JournalBook', () => {
     expect(trigger).toHaveFocus();
   });
 
+  it('declares the app language on the book so the browser hyphenates German compounds', async () => {
+    setViewport(true);
+    await mounted(TRIP_A);
+    expect(screen.getByTestId('book')).toHaveAttribute('lang', 'en');
+    expect(screen.getByTestId('book').className).toContain('hyphens-auto');
+    setAppLocale('de');
+    try {
+      await waitFor(() => expect(screen.getByTestId('book')).toHaveAttribute('lang', 'de'));
+    } finally {
+      setAppLocale('en');
+    }
+  });
+
   it('renders no instruction text', async () => {
     setViewport(true);
     await mounted(TRIP_A);

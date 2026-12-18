@@ -135,7 +135,7 @@ function RoundButton({ label, disabled, onClick, children }: { label: string; di
 
 export function BookShell(props: BookShellProps) {
   const { mode, left, right, stack, title, subtitle, pageLabel, canPrev, canNext, onPrev, onNext, closed, pagerEnd, fixtures, leftOverlay, rightOverlay, gesture, turning, leftVoid, barCenter, barEnd, tray, deskLeft, header, strip, bottomBar, leftFlag, rightFlag, banner, samples } = props;
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { ref, viewport } = useDeskViewport();
   const trayBox = useBoxHeight(tray != null);
   const stripBox = useBoxHeight(strip != null);
@@ -163,9 +163,10 @@ export function BookShell(props: BookShellProps) {
     <section
       ref={ref}
       data-testid="book"
+      lang={i18n.language}
       data-book-mode={mode}
       data-turning={turning ? 'true' : undefined}
-      className="relative flex min-h-0 flex-1 flex-col overflow-clip text-[var(--book-desk-ink)] data-[turning=true]:select-none data-[carrying=true]:select-none"
+      className="relative flex min-h-0 flex-1 flex-col overflow-clip hyphens-auto text-[var(--book-desk-ink)] data-[turning=true]:select-none data-[carrying=true]:select-none"
       style={{ background: 'var(--book-weave), var(--book-desk)', touchAction: 'pan-y' }}
       {...gesture}
     >
