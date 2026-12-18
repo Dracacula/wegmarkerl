@@ -37,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Tap-to-check PWA updates on the Settings version label with `Cache-Control: no-cache` on `/sw.js`, `/index.html`, and `/manifest.webmanifest`
 
 ### Fixed
+- Undoing the delete of a journal page keeps its stamps, also when the stamp's country is locked again or the stamp is an old one without a country.
 - A journal note you wrote before the journal book existed (the old single note per trip) no longer shows up on share links after it moves into your book. It stays private until you edit that note's text in the book; spill pages made only of it are left out too.
 
 ### Changed

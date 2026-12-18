@@ -31,6 +31,7 @@ public static class JournalShareDocument
     {
         var shownDayIds = ShownDayIds(days, today);
         var doc = JournalDocumentJson.Clone(filled);
+        doc.RetiredStamps = null;
         doc.Pages = KeepShownPages(doc.Pages, shownDayIds);
         DropLegacyNotes(doc.Pages);
         doc.GeneratedDayKeys = doc.GeneratedDayKeys.Where(k => k == JournalAutoFillRules.IntroKey || IsShown(k, shownDayIds)).ToList();

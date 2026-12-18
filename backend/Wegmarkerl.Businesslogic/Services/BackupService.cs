@@ -1135,6 +1135,7 @@ public sealed class BackupService(
 
         doc.GeneratedDayKeys = RemapDayKeys(doc.GeneratedDayKeys);
         doc.RemovedDayKeys = RemapDayKeys(doc.RemovedDayKeys);
+        doc.RetiredStamps = null;
 
         foreach (var page in doc.Pages)
         {

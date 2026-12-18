@@ -16,6 +16,7 @@ public static class JournalDocumentValidator
     public const int MaxPages = 120;
     public const int MaxElementsPerPage = 40;
     public const int MaxGeneratedDayKeys = 500;
+    public const int MaxRetiredStamps = 200;
     public const int MaxIdLength = 64;
     public const int MaxNoteTextLength = 4000;
     public const int MaxNoteTitleLength = 120;

@@ -38,6 +38,20 @@ public sealed class JournalShareDocumentTests
     private static JournalDocument Doc(params JournalPageDoc[] pages) => new() { Pages = [.. pages] };
 
     [Fact]
+    public void Build_NeverCarriesTheRetiredStamps()
+    {
+        var day = Guid.NewGuid();
+        var doc = Doc(Opener(), DayPage(day));
+        doc.RetiredStamps = [new JournalRetiredStamp { Id = "s-gone", CountryCode = "IT" }];
+
+        var view = JournalShareDocument.Build(doc, [Day(day, 1, new DateOnly(2026, 7, 1))], [], Today);
+
+        Assert.Null(view.Document.RetiredStamps);
+        Assert.DoesNotContain("retiredStamps", JournalDocumentJson.Serialize(view.Document));
+        Assert.NotNull(doc.RetiredStamps);
+    }
+
+    [Fact]
     public void Build_RemovesUpcomingDayPagesAndFollowingCustomPages()
     {
         var past = Guid.NewGuid();

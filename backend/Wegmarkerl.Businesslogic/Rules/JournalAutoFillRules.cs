@@ -95,6 +95,7 @@ public static class JournalAutoFillRules
         JournalItineraryReconcile.ReorderDayPages(doc, context.Days
             .GroupBy(d => d.DayId.ToString())
             .ToDictionary(g => g.Key, g => g.First().SortOrder));
+        JournalStampRules.CarryRetiredStamps(existingDocument, doc);
 
         return new JournalAutoFillResult(doc, before is null || before != JournalDocumentJson.Serialize(doc));
     }

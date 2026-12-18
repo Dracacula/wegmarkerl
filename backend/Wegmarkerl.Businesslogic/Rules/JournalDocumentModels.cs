@@ -85,6 +85,19 @@ public sealed class JournalDocument
     public List<string> GeneratedDayKeys { get; set; } = [];
     public List<string> RemovedDayKeys { get; set; } = [];
     public List<JournalPageDoc> Pages { get; set; } = [];
+
+    /// <summary>
+    /// Server-owned, oldest first: the stamps that left the document, so their undo is not read as a new stamp.
+    /// Never taken from a client save, never shown on a share link.
+    /// </summary>
+    public List<JournalRetiredStamp>? RetiredStamps { get; set; }
+}
+
+/// <summary>A stamp element that left the chapter: its id and the country (null for a legacy stamp) it carried.</summary>
+public sealed class JournalRetiredStamp
+{
+    public string Id { get; set; } = string.Empty;
+    public string? CountryCode { get; set; }
 }
 
 public sealed class JournalPageDoc
