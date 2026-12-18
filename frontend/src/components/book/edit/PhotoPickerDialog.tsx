@@ -20,12 +20,14 @@ interface Props {
   photos: readonly JournalImageDto[];
   /** True when `photos` are the day's own. */
   ofDay: boolean;
+  /** The photos are those of every trip: there is no trip to upload to. */
+  fromAllTrips?: boolean;
   uploadPhoto(tripId: string, file: File): Promise<AttachmentDto>;
   onClose(): void;
 }
 
 /** The memories photo picking of the tray and of the tag's Replace: this day's photos, or a new upload. */
-export function PhotoPickerDialog({ request, trip, photos, ofDay, uploadPhoto, onClose }: Props) {
+export function PhotoPickerDialog({ request, trip, photos, ofDay, fromAllTrips = false, uploadPhoto, onClose }: Props) {
   const { t } = useTranslation();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -51,15 +53,19 @@ export function PhotoPickerDialog({ request, trip, photos, ofDay, uploadPhoto, o
       open={request !== null}
       onOpenChange={(next) => !next && onClose()}
       title={t('book.tray.photo.title')}
-      description={trip && ofDay ? t('book.tray.photo.ofDay') : undefined}
+      description={fromAllTrips ? t('book.tray.photo.ofTrips') : trip && ofDay ? t('book.tray.photo.ofDay') : undefined}
       size="md"
       footer={
         <>
-          <input ref={input} type="file" accept="image/*" hidden data-testid="photo-upload" onChange={(e) => void upload(e.target.files?.[0])} />
-          <Button variant="secondary" disabled={busy} onClick={() => input.current?.click()}>
-            <ImagePlus aria-hidden="true" width={15} height={15} />
-            {t('book.tray.photo.upload')}
-          </Button>
+          {!fromAllTrips && (
+            <>
+              <input ref={input} type="file" accept="image/*" hidden data-testid="photo-upload" onChange={(e) => void upload(e.target.files?.[0])} />
+              <Button variant="secondary" disabled={busy} onClick={() => input.current?.click()}>
+                <ImagePlus aria-hidden="true" width={15} height={15} />
+                {t('book.tray.photo.upload')}
+              </Button>
+            </>
+          )}
           <Button variant="secondary" onClick={onClose}>
             {t('book.tray.photo.cancel')}
           </Button>

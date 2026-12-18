@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import type { JournalTripDto } from '@/lib/types';
+import { BOOK_LEVEL_TRIP, isBookScope } from '../domain/bookScope';
 import { applyLayout } from '../domain/catalog';
 import type { JournalDocumentV2, JournalElement, JournalElementType, JournalPageDocV2 } from '../domain/chapterDocument';
 import { addElementToPage, buildTrayElement, placeElementAt, trayItemStatus, trayOptionsFrom, type TrayAddOptions } from '../domain/trayItems';
@@ -40,8 +41,8 @@ export function resolveTrayTarget(
 ): PageRef | null {
   const usable = (ref: PageRef | null): ref is PageRef => {
     if (!ref) return false;
-    const trip = book.trips.find((t) => t.tripId === ref.tripId);
-    return !!trip?.activeChapter?.canEdit && !!book.chapter(ref.tripId)?.doc.pages.some((p) => p.id === ref.pageId);
+    const editable = isBookScope(ref.tripId) || !!book.trips.find((t) => t.tripId === ref.tripId)?.activeChapter?.canEdit;
+    return editable && !!book.chapter(ref.tripId)?.doc.pages.some((p) => p.id === ref.pageId);
   };
   if (usable(selected)) return selected;
   const onScreen = visible.filter(usable);
@@ -55,9 +56,11 @@ export function useTraySession({ book, design, variant, selected, focus, visible
   const { chapter, history, trips } = book;
   const target = design ? resolveTrayTarget(book, selected, focus, visible) : null;
 
+  const tripFor = (tripId: string): JournalTripDto | undefined => (isBookScope(tripId) ? BOOK_LEVEL_TRIP : trips.find((t) => t.tripId === tripId));
+
   const contextOf = (tripId: string, pageId: string | null) => {
     const doc = chapter(tripId)?.getDoc();
-    const trip: JournalTripDto | undefined = trips.find((t) => t.tripId === tripId);
+    const trip: JournalTripDto | undefined = tripFor(tripId);
     const page = doc?.pages.find((p) => p.id === pageId);
     return doc && trip && page ? { doc, trip, page } : null;
   };
@@ -100,7 +103,7 @@ export function useTraySession({ book, design, variant, selected, focus, visible
   const dragSource: TrayDragSource = {
     probe: (type, value, tripId) => {
       const doc = chapter(tripId)?.getDoc();
-      const trip = trips.find((t) => t.tripId === tripId);
+      const trip = tripFor(tripId);
       if (!doc || !trip) return null;
       return buildTrayElement(type as JournalElementType, trayOptionsFrom(type, value), { doc, trip, page: PROBE_PAGE });
     },

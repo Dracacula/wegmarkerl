@@ -111,25 +111,26 @@ export function trayGhost(label: string, el: JournalElement): HTMLElement {
 
 export interface LocateInput {
   section: HTMLElement;
-  tripId: string;
+  /** Whether a page of this document may take the item. */
+  accepts(pageTripId: string): boolean;
   element: JournalElement;
   /** Pointer offset inside the item, in frame units. */
   grab: Point2D;
   x: number;
   y: number;
-  pageDoc(pageId: string): JournalPageDocV2 | undefined;
+  pageDoc(tripId: string, pageId: string): JournalPageDocV2 | undefined;
 }
 
 export interface Landing {
-  target: DropTarget | null;
+  target: (DropTarget & { tripId: string }) | null;
   hits: Guide[];
   /** Where the clone's top-left is drawn, in frame units. */
   at: Point2D;
   pageId: string | null;
 }
 
-/** Where a carried item would land for this pointer: the page of its own chapter under it, snapped, or nowhere. */
-export function locate({ section, tripId, element, grab, x, y, pageDoc }: LocateInput): Landing {
+/** Where a carried item would land for this pointer: the page under it, if its document may take the item, snapped; or nowhere. */
+export function locate({ section, accepts, element, grab, x, y, pageDoc }: LocateInput): Landing {
   const space = frameSpace(section);
   const pointer = space.point(x, y);
   const pages = designPages(section);
@@ -138,14 +139,14 @@ export function locate({ section, tripId, element, grab, x, y, pageDoc }: Locate
   const index = side === 'left' ? 0 : side === 'right' ? 1 : -1;
   const page = pages[index];
   const topLeft = { x: pointer.x - grab.x, y: pointer.y - grab.y };
-  if (!page || !page.pageId || page.tripId !== tripId) return { target: null, hits: [], at: topLeft, pageId: null };
+  if (!page || !page.pageId || !accepts(page.tripId)) return { target: null, hits: [], at: topLeft, pageId: null };
 
   const rect = rects[index];
   const raw = clampMove({ x: ((topLeft.x - rect.x) / rect.w) * 100, y: ((topLeft.y - rect.y) / rect.h) * 100, w: element.w, h: element.h });
-  const doc = pageDoc(page.pageId);
+  const doc = pageDoc(page.tripId, page.pageId);
   const snapped = doc ? snapBox(raw, guidesFor(doc, element.id)) : { box: raw, hits: [] as Guide[] };
   return {
-    target: { pageId: page.pageId, box: { ...snapped.box, w: element.w, h: element.h } },
+    target: { tripId: page.tripId, pageId: page.pageId, box: { ...snapped.box, w: element.w, h: element.h } },
     hits: snapped.hits,
     at: { x: rect.x + (snapped.box.x / 100) * rect.w, y: rect.y + (snapped.box.y / 100) * rect.h },
     pageId: page.pageId,

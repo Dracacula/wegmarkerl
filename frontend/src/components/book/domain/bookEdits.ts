@@ -1,0 +1,55 @@
+import { BOOK_LIMITS } from '../config/stage';
+import type { JournalBookChapterEntry, JournalBookCover, JournalBookDocument } from './bookDocument';
+
+export type CoverTextField = 'title' | 'nameLine';
+export type ContentsTextField = 'heading' | 'dedication';
+
+/** One line of plain text: pasted line breaks and tabs become spaces, and the result stops at `max`. */
+export function plainText(raw: string, max: number): string {
+  return raw.replace(/[\r\n\t\u2028\u2029]+/g, ' ').slice(0, max);
+}
+
+const blank = (text: string): string | undefined => (text.trim() === '' ? undefined : text);
+
+/** An emptied field returns to what the book would show by itself, so it is stored as absent. */
+function withText<T extends object, K extends keyof T>(target: T, field: K, text: string): T {
+  const { [field]: _old, ...rest } = target;
+  const value = blank(text);
+  return (value === undefined ? rest : { ...rest, [field]: value }) as T;
+}
+
+export function withCover(doc: JournalBookDocument, patch: Partial<JournalBookCover>): JournalBookDocument {
+  return { ...doc, cover: { ...doc.cover, ...patch } };
+}
+
+export function withCoverText(doc: JournalBookDocument, field: CoverTextField, text: string): JournalBookDocument {
+  return { ...doc, cover: withText(doc.cover, field, plainText(text, BOOK_LIMITS.textChars)) };
+}
+
+/** A blank wording lets the plate follow the cover's name line again. */
+export function withBookplateName(doc: JournalBookDocument, text: string): JournalBookDocument {
+  return { ...doc, bookplate: withText(doc.bookplate, 'nameOverride', plainText(text, BOOK_LIMITS.textChars)) };
+}
+
+export function withContentsText(doc: JournalBookDocument, field: ContentsTextField, text: string): JournalBookDocument {
+  const max = field === 'dedication' ? BOOK_LIMITS.dedicationChars : BOOK_LIMITS.textChars;
+  return { ...doc, contents: withText(doc.contents, field, plainText(text, max)) };
+}
+
+/** A chapter's own row title and its hidden flag; an entry with neither is dropped. */
+export function withChapterEntry(
+  doc: JournalBookDocument,
+  tripId: string,
+  patch: { title?: string; hidden?: boolean }
+): JournalBookDocument {
+  const current: JournalBookChapterEntry = doc.contents.chapters[tripId] ?? {};
+  let next: JournalBookChapterEntry = { ...current };
+  if (patch.title !== undefined) next = withText(next, 'title', plainText(patch.title, BOOK_LIMITS.textChars));
+  if (patch.hidden !== undefined) {
+    const { hidden: _hidden, ...rest } = next;
+    next = patch.hidden ? { ...rest, hidden: true } : rest;
+  }
+  const { [tripId]: _gone, ...others } = doc.contents.chapters;
+  const chapters = next.title === undefined && !next.hidden ? others : { ...others, [tripId]: next };
+  return { ...doc, contents: { ...doc.contents, chapters } };
+}

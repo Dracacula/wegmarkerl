@@ -1421,15 +1421,56 @@
     "cover": {
       "defaultTitle": "My journal",
       "label": "Front cover",
-      "photoAlt": "Cover photo"
+      "photoAlt": "Cover photo",
+      "titleLabel": "Book title",
+      "nameLabel": "Name on the cover",
+      "samples": {
+        "linen": "Linen",
+        "foil": "Foil",
+        "emblem": "Emblem",
+        "front": "Front"
+      },
+      "linen": {
+        "forest": "Forest",
+        "navy": "Navy",
+        "oxblood": "Oxblood",
+        "sand": "Sand",
+        "charcoal": "Charcoal"
+      },
+      "foil": {
+        "brass": "Brass",
+        "silver": "Silver",
+        "blind": "Blind"
+      },
+      "emblem": {
+        "compass": "Compass",
+        "mountains": "Mountains",
+        "wave": "Wave",
+        "plane": "Plane",
+        "none": "No emblem"
+      },
+      "front": {
+        "photo": "Photo",
+        "label": "Label",
+        "plain": "Plain"
+      }
     },
     "bookplate": {
-      "belongsTo": "This book belongs to"
+      "belongsTo": "This book belongs to",
+      "nameLabel": "Name on the bookplate",
+      "follows": "Follows the cover",
+      "own": "Own wording",
+      "followAgain": "Follow the cover again"
     },
     "contents": {
       "hidden": "hidden",
       "moreDays_one": "+{{count}} more day",
-      "moreDays_other": "+{{count}} more days"
+      "moreDays_other": "+{{count}} more days",
+      "headingLabel": "Contents heading",
+      "dedicationLabel": "Dedication",
+      "rename": "Rename in the contents",
+      "hide": "Hide from the contents",
+      "showAgain": "Show again"
     },
     "ribbon": {
       "today": "Today"
@@ -1540,7 +1581,8 @@
         "upload": "Upload a photo",
         "cancel": "Cancel",
         "none": "No photos on this trip yet",
-        "failed": "The photo could not be uploaded"
+        "failed": "The photo could not be uploaded",
+        "ofTrips": "Photos from your trips"
       },
       "quick": {
         "label": "Quick add",

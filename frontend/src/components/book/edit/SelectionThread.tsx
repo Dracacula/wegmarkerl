@@ -3,6 +3,7 @@ import { RotateCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { CORNER_HANDLES, DESIGN, NOTE_EDGE_HANDLES, type HandleId } from '../config/design';
 import type { JournalElement } from '../domain/chapterTypes';
+import { PIN, THREAD_BG } from './threadStyle';
 
 const CORNER_POS: Record<(typeof CORNER_HANDLES)[number], CSSProperties> = {
   nw: { left: DESIGN.pin.inset, top: DESIGN.pin.inset },
@@ -17,26 +18,6 @@ const EDGE_POS: Record<(typeof NOTE_EDGE_HANDLES)[number], CSSProperties> = {
   s: { left: '50%', bottom: DESIGN.edgeHandle.inset, width: DESIGN.edgeHandle.lengthPx, height: DESIGN.edgeHandle.thicknessPx, marginLeft: -DESIGN.edgeHandle.lengthPx / 2 },
   w: { top: '50%', left: DESIGN.edgeHandle.inset, height: DESIGN.edgeHandle.lengthPx, width: DESIGN.edgeHandle.thicknessPx, marginTop: -DESIGN.edgeHandle.lengthPx / 2 },
   e: { top: '50%', right: DESIGN.edgeHandle.inset, height: DESIGN.edgeHandle.lengthPx, width: DESIGN.edgeHandle.thicknessPx, marginTop: -DESIGN.edgeHandle.lengthPx / 2 },
-};
-
-const { strokePx, dashPx, gapPx } = DESIGN.thread;
-const stitch = (dir: '90deg' | '0deg') => `repeating-linear-gradient(${dir}, var(--book-thread) 0 ${dashPx}px, transparent ${dashPx}px ${dashPx + gapPx}px)`;
-const THREAD_BG = [
-  `${stitch('90deg')} top/100% ${strokePx}px no-repeat`,
-  `${stitch('90deg')} bottom/100% ${strokePx}px no-repeat`,
-  `${stitch('0deg')} left/${strokePx}px 100% no-repeat`,
-  `${stitch('0deg')} right/${strokePx}px 100% no-repeat`,
-].join(', ');
-
-const PIN: CSSProperties = {
-  position: 'absolute',
-  width: DESIGN.pin.sizePx,
-  height: DESIGN.pin.sizePx,
-  borderRadius: '50%',
-  background: 'var(--book-pin)',
-  boxShadow: '0 0 0 .5px var(--book-brass-ink), 1px 2px 2px rgb(30 20 0/.45), 3px 5px 4px -2px rgb(30 20 0/.35)',
-  pointerEvents: 'auto',
-  touchAction: 'none',
 };
 
 function Hit() {
@@ -96,7 +77,7 @@ export function SelectionThread({ element }: { element: JournalElement }) {
           cursor: 'grab',
         }}
       >
-        <span aria-hidden="true" className="absolute" style={{ left: '50%', top: '100%', width: strokePx, height: DESIGN.knob.stemPx, marginLeft: -strokePx / 2, background: 'var(--book-thread)' }} />
+        <span aria-hidden="true" className="absolute" style={{ left: '50%', top: '100%', width: DESIGN.thread.strokePx, height: DESIGN.knob.stemPx, marginLeft: -DESIGN.thread.strokePx / 2, background: 'var(--book-thread)' }} />
         <RotateCw aria-hidden="true" width={13} height={13} />
       </span>
     </div>

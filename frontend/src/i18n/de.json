@@ -1421,15 +1421,56 @@
     "cover": {
       "defaultTitle": "Mein Reisetagebuch",
       "label": "Buchdeckel",
-      "photoAlt": "Titelfoto"
+      "photoAlt": "Titelfoto",
+      "titleLabel": "Buchtitel",
+      "nameLabel": "Name auf dem Einband",
+      "samples": {
+        "linen": "Leinen",
+        "foil": "Folie",
+        "emblem": "Emblem",
+        "front": "Front"
+      },
+      "linen": {
+        "forest": "Wald",
+        "navy": "Marine",
+        "oxblood": "Ochsenblut",
+        "sand": "Sand",
+        "charcoal": "Anthrazit"
+      },
+      "foil": {
+        "brass": "Messing",
+        "silver": "Silber",
+        "blind": "Blind"
+      },
+      "emblem": {
+        "compass": "Kompass",
+        "mountains": "Berge",
+        "wave": "Welle",
+        "plane": "Flugzeug",
+        "none": "Kein Emblem"
+      },
+      "front": {
+        "photo": "Foto",
+        "label": "Schild",
+        "plain": "Schlicht"
+      }
     },
     "bookplate": {
-      "belongsTo": "Dieses Buch gehört"
+      "belongsTo": "Dieses Buch gehört",
+      "nameLabel": "Name auf dem Exlibris",
+      "follows": "Wie auf dem Einband",
+      "own": "Eigener Wortlaut",
+      "followAgain": "Wieder wie der Einband"
     },
     "contents": {
       "hidden": "ausgeblendet",
       "moreDays_one": "+{{count}} weiterer Tag",
-      "moreDays_other": "+{{count}} weitere Tage"
+      "moreDays_other": "+{{count}} weitere Tage",
+      "headingLabel": "Überschrift des Inhaltsverzeichnisses",
+      "dedicationLabel": "Widmung",
+      "rename": "Im Inhaltsverzeichnis umbenennen",
+      "hide": "Aus dem Inhaltsverzeichnis ausblenden",
+      "showAgain": "Wieder einblenden"
     },
     "ribbon": {
       "today": "Heute"
@@ -1540,7 +1581,8 @@
         "upload": "Foto hochladen",
         "cancel": "Abbrechen",
         "none": "Auf dieser Reise gibt es noch keine Fotos",
-        "failed": "Das Foto konnte nicht hochgeladen werden"
+        "failed": "Das Foto konnte nicht hochgeladen werden",
+        "ofTrips": "Fotos deiner Reisen"
       },
       "quick": {
         "label": "Schnell hinzufügen",

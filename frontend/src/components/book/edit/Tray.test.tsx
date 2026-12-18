@@ -376,17 +376,17 @@ describe('save problems and the notepad while designing', () => {
 describe('the tray on leaves without a page', () => {
   afterEach(() => vi.clearAllMocks());
 
-  it('stays mounted and switched off when a cover or contents leaf is on screen', async () => {
+  it('stays mounted when the contents leaf comes on screen and then offers the book\'s own items only', async () => {
     await mounted();
     await enterDesign();
     const tray = await screen.findByTestId('tray');
     fireEvent.click(screen.getAllByLabelText('Previous pages')[0]);
     await waitFor(() => expect(screen.queryByTestId('book-element-photo-1')).toBeNull());
     expect(screen.getByTestId('tray')).toBe(tray);
+    expect(screen.queryByTestId('tray-tab-layouts')).toBeNull();
     openTab('memories');
-    expect(screen.getByTestId('tray-item-note')).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByTestId('tray-item-note')).not.toHaveAttribute('data-tray-item');
-    fireEvent.click(screen.getByTestId('tray-item-note'));
+    expect(screen.queryByTestId('tray-item-note')).toBeNull();
+    expect(screen.getByTestId('tray-item-photo')).toHaveAttribute('data-tray-item', 'photo');
     expect(screen.queryAllByTestId(/^book-element-/)).toHaveLength(0);
   });
 });

@@ -7,6 +7,7 @@ import { guidesFor } from '../domain/snapGuides';
 import type { CornerHandle, EdgeHandle, ElementRect, Point2D } from '../domain/geometry';
 import { decide, type Input } from '../domain/gestures';
 import { pinchElement, resizeByHandle, rotateByPointer, settlePinch } from '../domain/handleEdit';
+import { mayLandIn } from '../domain/crossDocument';
 import { commitElement } from '../domain/reparent';
 import type { TurnPress } from '../render/useTurnGesture';
 import { bookBounds, carriedClone, designPages, frameSpace, locate, PAGE, trayGhost } from './carry';
@@ -20,11 +21,14 @@ export interface ElementRef {
 }
 
 export interface DropResult {
+  /** The document the item comes from. */
   tripId: string;
   elementId: string;
   fromPageId: string;
-  /** Null when the drop found no page of this chapter: the item goes back to its origin. */
+  /** Null when the drop found no page that may take the item: it goes back to its origin. */
   toPageId: string | null;
+  /** The document of `toPageId`; another one than `tripId` only for an element that may cross. */
+  toTripId: string | null;
   box: ElementRect;
   originBox: ElementRect;
 }
@@ -139,12 +143,12 @@ export function useDragController(opts: DragControllerOptions) {
   const landing = (s: Session) =>
     locate({
       section: s.section,
-      tripId: tripOf(s),
+      accepts: (target) => (s.tray ? target === tripOf(s) : mayLandIn(s.startEl!.type, tripOf(s), target)),
       element: s.startEl!,
       grab: s.grab,
       x: s.last.x,
       y: s.last.y,
-      pageDoc: (pageId) => optsRef.current.getDoc(tripOf(s))?.pages.find((p) => p.id === pageId),
+      pageDoc: (tripId, pageId) => optsRef.current.getDoc(tripId)?.pages.find((p) => p.id === pageId),
     });
 
   const paintCarry = (s: Session) => {
@@ -412,10 +416,11 @@ export function useDragController(opts: DragControllerOptions) {
         elementId: ref.elementId,
         fromPageId: ref.pageId,
         toPageId: drop.target?.pageId ?? null,
+        toTripId: drop.target?.tripId ?? null,
         box: drop.target?.box ?? originBox,
         originBox,
       });
-      if (drop.target) select({ ...ref, pageId: drop.target.pageId });
+      if (drop.target) select({ tripId: drop.target.tripId, pageId: drop.target.pageId, elementId: ref.elementId });
     } else {
       finishEdit(s, s.phase);
     }

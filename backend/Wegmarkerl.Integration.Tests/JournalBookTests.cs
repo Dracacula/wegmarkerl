@@ -81,6 +81,11 @@ public sealed class JournalBookTests
         return doc;
     }
 
+    private static JournalElementDoc PhotoElement(Guid id) => new()
+    {
+        Id = "p1", Type = "photo", X = 10, Y = 10, W = 30, H = 30, ZIndex = 1, AttachmentId = id.ToString(), Frame = "polaroid"
+    };
+
     private static Task<HttpResponseMessage> PutBookAsync(HttpClient client, int expectedRevision, JournalBookDocument doc) =>
         client.PutAsJsonAsync(BookUrl, new SaveJournalBookRequest(expectedRevision, JournalBookDocumentJson.Serialize(doc)));
 
@@ -266,11 +271,6 @@ public sealed class JournalBookTests
         var foreignPdf = await UploadAsync(other, foreignTrip.Id, AttachmentKind.TicketPdf, "t.pdf", "application/pdf", MinimalPdfBytes);
         var ownPdf = await UploadAsync(owner, ownTrip.Id, AttachmentKind.TicketPdf, "t.pdf", "application/pdf", MinimalPdfBytes);
 
-        JournalElementDoc PhotoElement(Guid id) => new()
-        {
-            Id = "p1", Type = "photo", X = 10, Y = 10, W = 30, H = 30, ZIndex = 1, AttachmentId = id.ToString(), Frame = "polaroid"
-        };
-
         Assert.Equal(HttpStatusCode.BadRequest,
             (await PutBookAsync(owner, 0, DocWith(d => d.Cover.PhotoAttachmentId = foreignPhoto.Id))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest,
@@ -339,6 +339,41 @@ public sealed class JournalBookTests
         var row = await db.JournalBooks.AsNoTracking().SingleAsync();
         Assert.Equal(1, row.Revision);
         Assert.Contains(photo.Id.ToString(), row.DocumentJson);
+    }
+
+    [Fact]
+    public async Task PublicJournalShare_NeverCarriesContentsDecorHeadingBookplateOrRowTitles()
+    {
+        using var app = new WegmarkerlWebApplicationFactory();
+        var owner = CreateCookieClient(app);
+        var anon = CreateCookieClient(app);
+        await RegisterAsync(owner, "a@book.test", "Ada", first: true);
+        var shared = await CreateTripAsync(owner, "Shared trip");
+        var other = await CreateTripAsync(owner, "Other trip");
+        var decorPhoto = await UploadImageAsync(owner, other.Id);
+        var put = await PutBookAsync(owner, 0, DocWith(d =>
+        {
+            d.Cover.Title = "Cover title shown";
+            d.Bookplate.NameOverride = "SECRET_PLATE_WORDING";
+            d.Contents.Heading = "SECRET_HEADING";
+            d.Contents.Dedication = "SECRET_DEDICATION";
+            d.Contents.Chapters[shared.Id.ToString()] = new JournalBookChapterEntryDoc { Title = "SECRET_ROW_TITLE", Hidden = true };
+            d.Contents.Decor.Add(PhotoElement(decorPhoto.Id));
+        }));
+        Assert.Equal(HttpStatusCode.OK, put.StatusCode);
+
+        var shareResp = await owner.PostAsJsonAsync($"/api/trips/{shared.Id}/journal/shares", new CreateJournalShareRequest("Link"));
+        Assert.Equal(HttpStatusCode.Created, shareResp.StatusCode);
+        var share = (await shareResp.Content.ReadFromJsonAsync<ShareLinkDto>(JsonOptions))!;
+
+        var raw = await (await anon.GetAsync($"/api/shares/{share.Token}")).Content.ReadAsStringAsync();
+
+        Assert.Contains("Cover title shown", raw, StringComparison.Ordinal);
+        foreach (var secret in new[] { "SECRET_PLATE_WORDING", "SECRET_HEADING", "SECRET_DEDICATION", "SECRET_ROW_TITLE", decorPhoto.Id.ToString() })
+        {
+            Assert.DoesNotContain(secret, raw, StringComparison.OrdinalIgnoreCase);
+        }
+        Assert.False((await anon.GetAsync($"/api/shares/{share.Token}/attachments/{decorPhoto.Id}")).IsSuccessStatusCode);
     }
 
     [Fact]

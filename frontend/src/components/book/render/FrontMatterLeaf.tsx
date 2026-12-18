@@ -1,7 +1,12 @@
+import type { ReactNode } from 'react';
 import type { JournalTripDto } from '@/lib/types';
 import type { JournalBookDocument } from '../domain/bookDocument';
+import { BOOK_LEVEL_TRIP, BOOK_SCOPE_ID, CONTENTS_PAGE_ID } from '../domain/bookScope';
 import type { BookLeaf, ContentsRow } from '../domain/bookSequence';
+import type { JournalElement } from '../domain/chapterDocument';
+import type { BookEdits } from '../edit/useBookEdits';
 import { BlankPage } from './BlankPage';
+import { ElementLayer } from './ElementLayer';
 import { ContentsPage } from './ContentsPage';
 import { CoverBoard } from './CoverBoard';
 import { CoverFace } from './CoverFace';
@@ -15,6 +20,14 @@ export interface FrontMatter {
   today: string;
   rows: readonly ContentsRow[];
   onJump(leafKey: string): void;
+  /** Design mode of the book's own faces: set while designing, with the edits it makes. */
+  edits?: BookEdits;
+  /** The contents decor in design mode: what is selected, the tools over the page and an element's own edits. */
+  decor?: {
+    selectedId?: string;
+    overlay?: ReactNode;
+    onPatchElement(elementId: string, fn: (cur: JournalElement) => JournalElement): void;
+  };
 }
 
 /** Cover, inside cover, contents and padding: the faces that belong to the book, not to a chapter. */
@@ -22,22 +35,42 @@ export function FrontMatterLeaf({ leaf, front }: { leaf: BookLeaf; front: FrontM
   if (leaf.kind === 'cover') {
     return (
       <CoverBoard>
-        <CoverFace book={front.book} displayName={front.displayName} photoUrl={front.coverPhotoUrl} />
+        <CoverFace book={front.book} displayName={front.displayName} photoUrl={front.coverPhotoUrl} edits={front.edits} />
       </CoverBoard>
     );
   }
+  const contents = leaf.kind === 'contents';
+  const designing = front.edits !== undefined;
+  const decorPage = contents && (leaf.pageIndex ?? 0) === 0;
+  const decor = decorPage ? [...front.book.contents.decor].sort((a, b) => a.zIndex - b.zIndex) : [];
   return (
-    <BlankPage leaf={leaf}>
-      {leaf.kind === 'inside-cover' && <InsideCover book={front.book} displayName={front.displayName} />}
-      {leaf.kind === 'contents' && (
+    <BlankPage
+      leaf={leaf}
+      mode={contents && designing ? 'design' : 'read'}
+      scope={decorPage && designing ? { tripId: BOOK_SCOPE_ID, pageId: CONTENTS_PAGE_ID } : undefined}
+      overlay={decorPage && designing ? front.decor?.overlay : undefined}
+    >
+      {leaf.kind === 'inside-cover' && <InsideCover book={front.book} displayName={front.displayName} edits={front.edits} />}
+      {contents && (
         <ContentsPage
           rows={front.rows}
           trips={front.trips}
           book={front.book}
           today={front.today}
           pageIndex={leaf.pageIndex ?? 0}
-          mode="read"
+          mode={designing ? 'design' : 'read'}
+          edits={front.edits}
           onJump={front.onJump}
+        />
+      )}
+      {decorPage && (
+        <ElementLayer
+          elements={decor}
+          trip={BOOK_LEVEL_TRIP}
+          today={front.today}
+          mode={designing ? 'design' : 'read'}
+          selectedId={front.decor?.selectedId}
+          onPatchElement={designing ? front.decor?.onPatchElement : undefined}
         />
       )}
     </BlankPage>

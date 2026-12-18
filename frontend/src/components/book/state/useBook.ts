@@ -8,6 +8,7 @@ import {
   serializeBookDocument,
   type JournalBookDocument,
 } from '../domain/bookDocument';
+import { BOOK_SCOPE_ID } from '../domain/bookScope';
 import { buildBookSequence, type BookLeaf } from '../domain/bookSequence';
 import {
   parseChapterDocument,
@@ -15,6 +16,7 @@ import {
   type JournalDocumentV2,
 } from '../domain/chapterDocument';
 import { BOOK_HISTORY_KEY, BookHistory } from './bookHistory';
+import { contentsView } from './contentsView';
 import { applyQuickAdd, findQuickAddTarget, planQuickAdd, type QuickAddRequest, type QuickAddTarget } from './quickAdd';
 import {
   RevisionedDocumentController,
@@ -55,6 +57,7 @@ export interface UseBookResult {
   today: string;
   sequence: BookLeaf[];
   book: RevisionedDoc<JournalBookDocument>;
+  /** A trip's chapter, or the contents decor of the book for `BOOK_SCOPE_ID`. */
   chapter(tripId: string): RevisionedDoc<JournalDocumentV2> | undefined;
   history: BookHistoryApi;
   uploadPhoto(tripId: string, file: File): Promise<AttachmentDto>;
@@ -211,8 +214,9 @@ export function useBook(): UseBookResult {
   );
 
   const chapter = useCallback(
-    (tripId: string): RevisionedDoc<JournalDocumentV2> | undefined => chapters.get(tripId)?.getSnapshot(),
-    [chapters, storeVersion]
+    (tripId: string): RevisionedDoc<JournalDocumentV2> | undefined =>
+      tripId === BOOK_SCOPE_ID ? contentsView(book) : chapters.get(tripId)?.getSnapshot(),
+    [chapters, storeVersion, book]
   );
 
   const sequence = useMemo(() => {

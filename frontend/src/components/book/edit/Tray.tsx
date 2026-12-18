@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, typ
 import { useTranslation } from 'react-i18next';
 import { getCountryName } from '@/components/atlas/atlasMath';
 import type { JournalTripDto } from '@/lib/types';
-import { TRAY, TRAY_GROUPS, type TrayGroupId } from '../config/tray';
+import { BOOK_TRAY_GROUPS, TRAY, TRAY_GROUPS, type TrayGroupId } from '../config/tray';
+import { isBookScope } from '../domain/bookScope';
 import { STICKER_IDS, type JournalDocumentV2, type JournalElementType, type JournalPageDocV2, type StickerId } from '../domain/chapterTypes';
 import { findDay } from '../domain/dayScope';
 import { suggestedLayoutIds, trayItemStatus, trayOptionValue, type TrayAddOptions, type TrayItemStatus } from '../domain/trayItems';
@@ -79,7 +80,9 @@ function TypeIcon({ type }: { type: JournalElementType }) {
 
 export function Tray({ page, chapter, trip, variant, idle = false, layoutsRequest = 0, onAdd, onApplyLayout }: TrayProps) {
   const { t, i18n } = useTranslation();
-  const [tab, setTab] = useState<TrayGroupId>('layouts');
+  const groups = isBookScope(trip.tripId) ? BOOK_TRAY_GROUPS : TRAY_GROUPS;
+  const [pickedTab, setTab] = useState<TrayGroupId>('layouts');
+  const tab = groups.some((g) => g.id === pickedTab) ? pickedTab : groups[0].id;
   const [expanded, setExpanded] = useState(false);
   const tabRefs = useRef<Partial<Record<TrayGroupId, HTMLButtonElement | null>>>({});
   const dragStart = useRef<number | null>(null);
@@ -123,19 +126,19 @@ export function Tray({ page, chapter, trip, variant, idle = false, layoutsReques
   };
 
   const groupLabel = (id: TrayGroupId) => t(`book.tray.${id}`);
-  const group = TRAY_GROUPS.find((g) => g.id === tab)!;
+  const group = groups.find((g) => g.id === tab)!;
 
   const selectTab = (id: TrayGroupId, focus = false) => {
     setTab(id);
     if (focus) tabRefs.current[id]?.focus();
   };
   const onTabKey = (event: KeyboardEvent) => {
-    const at = TRAY_GROUPS.findIndex((g) => g.id === tab);
-    const last = TRAY_GROUPS.length - 1;
+    const at = groups.findIndex((g) => g.id === tab);
+    const last = groups.length - 1;
     const next = { ArrowRight: at === last ? 0 : at + 1, ArrowLeft: at === 0 ? last : at - 1, Home: 0, End: last }[event.key];
     if (next === undefined) return;
     event.preventDefault();
-    selectTab(TRAY_GROUPS[next].id, true);
+    selectTab(groups[next].id, true);
   };
 
   const onHandleDown = (event: PointerEvent) => {
@@ -202,7 +205,7 @@ export function Tray({ page, chapter, trip, variant, idle = false, layoutsReques
         className="flex items-center overflow-x-auto border-b border-[var(--book-rule)] [scrollbar-width:none]"
         style={{ height: metrics.tabsH, padding: sheet ? '0 10px' : '0 20px', gap: sheet ? 0 : 4 }}
       >
-        {TRAY_GROUPS.map(({ id }) => {
+        {groups.map(({ id }) => {
           const Icon = TRAY_GROUP_ICONS[id];
           const on = id === tab;
           const title = id === 'layouts' ? layoutsTitle : groupLabel(id);

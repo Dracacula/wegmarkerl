@@ -16,6 +16,12 @@ export const TRAY_GROUPS: readonly TrayGroup[] = [
   { id: 'decor', items: ['divider', 'sticker'] },
 ];
 
+/** The contents page takes photos from any trip and stickers, nothing that belongs to a chapter. */
+export const BOOK_TRAY_GROUPS: readonly TrayGroup[] = [
+  { id: 'memories', items: ['photo'] },
+  { id: 'decor', items: ['sticker'] },
+];
+
 export const TRAY = {
   desk: { tabsH: 40, tabPadX: 12, rowPad: '10px 20px 12px', rowGap: 10, lipPx: 5 },
   /** Sheet f: one row of tiles, or pulled up to the whole group (`fullMaxHeight` caps it and the group scrolls). A drag of `dragPx` on the handle switches. */

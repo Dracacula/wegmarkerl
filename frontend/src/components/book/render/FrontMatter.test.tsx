@@ -3,6 +3,9 @@ import { render, screen } from '@testing-library/react';
 import { setAppLocale } from '@/i18n';
 import { defaultBookDocument } from '../domain/bookDocument';
 import { CoverFace } from './CoverFace';
+import type { BookLeaf } from '../domain/bookSequence';
+import type { JournalElement } from '../domain/chapterDocument';
+import { FrontMatterLeaf, type FrontMatter } from './FrontMatterLeaf';
 import { InsideCover } from './InsideCover';
 
 beforeEach(() => setAppLocale('en'));
@@ -72,5 +75,28 @@ describe('InsideCover', () => {
     render(<InsideCover book={book} displayName="Mara" />);
     expect(screen.getByTestId('book-bookplate-name')).toHaveTextContent('Plate wording');
     expect(screen.getByText('This book belongs to')).toBeInTheDocument();
+  });
+});
+
+describe('contents decor', () => {
+  const sticker = { id: 'decor-1', type: 'sticker', stickerId: 'sunburst', x: 70, y: 4, w: 18, h: 14, rotation: 8, zIndex: 2 } as unknown as JournalElement;
+  const leaf = (pageIndex: number): BookLeaf => ({ key: `contents:${pageIndex}`, kind: 'contents', number: pageIndex + 1, pageIndex, upcoming: false }) as BookLeaf;
+  const front = (): FrontMatter => {
+    const book = defaultBookDocument();
+    book.contents.decor = [sticker];
+    return { book, displayName: 'Mara', trips: [], today: '2026-06-15', rows: [], onJump: () => {} };
+  };
+
+  it('is drawn on the first contents page through the page element views, in read mode', () => {
+    render(<FrontMatterLeaf leaf={leaf(0)} front={front()} />);
+    const node = screen.getByTestId('book-element-decor-1');
+    expect(node).toHaveAttribute('data-element-type', 'sticker');
+    expect(node).toHaveStyle({ left: '70%', top: '4%', width: '18%', transform: 'rotate(8deg)' });
+    expect(screen.getByTestId('book-page')).toHaveAttribute('data-mode', 'read');
+  });
+
+  it('does not repeat on the continuation page', () => {
+    render(<FrontMatterLeaf leaf={leaf(1)} front={front()} />);
+    expect(screen.queryByTestId('book-element-decor-1')).toBeNull();
   });
 });

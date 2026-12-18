@@ -1,12 +1,16 @@
-import { useMemo, type CSSProperties } from 'react';
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { JournalTripDto } from '@/lib/types';
-import { CONTENTS_STYLE } from '../config/frontMatter';
+import { CONTENTS_STYLE, PAPER_SELECTION } from '../config/frontMatter';
 import { CONTENTS_ROWS_PER_PAGE } from '../config/stage';
 import type { JournalBookDocument } from '../domain/bookDocument';
 import type { ContentsDayRow, ContentsRow } from '../domain/bookSequence';
 import { foldOutFit } from '../domain/contentsFit';
+import { BOOK_LIMITS } from '../config/stage';
+import { ContentsHeader, RowActions } from '../edit/ContentsEditor';
+import { EditableText } from '../edit/EditableText';
+import type { BookEdits } from '../edit/useBookEdits';
 import { parseChapterDocument } from '../domain/chapterDocument';
 import { findDay } from '../domain/dayScope';
 import { formatPageDate, LONG_DAY_FORMAT } from './pageDates';
@@ -21,6 +25,8 @@ interface ContentsPageProps {
   /** Which contents page this is; a long book continues the list on the next one. */
   pageIndex: number;
   mode: StageMode;
+  /** Present while designing: the heading, the dedication and the rows take edits. */
+  edits?: BookEdits;
   onJump(leafKey: string): void;
 }
 
@@ -42,7 +48,7 @@ function TodayBadge({ label }: { label: string }) {
 }
 
 /** Chapters only, in book order; the open chapter folds out its days. Planned ones are written in pencil. */
-export function ContentsPage({ rows, trips, book, today, pageIndex, mode, onJump }: ContentsPageProps) {
+export function ContentsPage({ rows, trips, book, today, pageIndex, mode, edits, onJump }: ContentsPageProps) {
   const { t, i18n } = useTranslation();
   const tripById = useMemo(() => new Map(trips.map((trip) => [trip.tripId, trip])), [trips]);
   // Pages are cut from every chapter, hidden or not, so a hidden chapter never moves its neighbours.
@@ -52,6 +58,9 @@ export function ContentsPage({ rows, trips, book, today, pageIndex, mode, onJump
   const dedication = book.contents.dedication?.trim();
   const hasDedication = Boolean(dedication);
   const todayLabel = t('book.ribbon.today');
+  const design = mode === 'design' && edits !== undefined;
+  const [picked, setPicked] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
 
   const dayLabels = (trip: JournalTripDto, day: ContentsDayRow) => {
     const dayId = parseChapterDocument(trip.activeChapter?.documentJson).pages[day.pageIndex]?.dayId;
@@ -63,30 +72,68 @@ export function ContentsPage({ rows, trips, book, today, pageIndex, mode, onJump
     };
   };
 
+  const chapterRow = (
+    heading: ReactNode,
+    r: { open: boolean; planned: boolean; hidden: boolean; now: boolean; date: string; number: number | null; onPress(): void; editing: boolean }
+  ) => {
+    const className = `flex w-full items-baseline gap-[9px] rounded-md border-0 bg-transparent px-2 text-left hover:bg-[var(--book-brass-soft)] ${FOCUS} ${r.planned ? 'italic text-[var(--book-pencil)]' : ''}`;
+    const style: CSSProperties = { height: CONTENTS_STYLE.chapterRowH, margin: `0 -${CONTENTS_STYLE.rowBleed}px`, width: `calc(100% + ${2 * CONTENTS_STYLE.rowBleed}px)`, fontSize: CONTENTS_STYLE.chapterSize };
+    const content = (
+      <>
+        <span aria-hidden="true" className="flex shrink-0 items-center self-center text-[var(--book-ink-3)]">
+          {r.open ? <ChevronDown width={CONTENTS_STYLE.chevron} height={CONTENTS_STYLE.chevron} /> : <ChevronRight width={CONTENTS_STYLE.chevron} height={CONTENTS_STYLE.chevron} />}
+        </span>
+        <b className={`min-w-0 ${r.editing ? 'flex-1' : ''} ${r.open ? 'font-semibold' : 'font-medium'} ${r.planned ? 'font-normal' : ''} ${r.hidden ? 'text-[var(--book-pencil)] line-through' : ''}`} style={r.editing ? undefined : TRUNCATE}>
+          {heading}
+        </b>
+        <small className="font-numeric shrink-0 text-[var(--book-ink-3)]" style={{ fontSize: CONTENTS_STYLE.chapterDateSize, letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>
+          {r.hidden ? t('book.contents.hidden') : r.date}
+        </small>
+        {r.now && <TodayBadge label={todayLabel} />}
+        <Leader />
+        <span data-testid="contents-page-number" className="font-numeric min-w-5 shrink-0 text-right font-semibold tabular-nums text-[var(--book-ink-2)]" style={{ fontSize: CONTENTS_STYLE.numberSize }}>
+          {r.number}
+        </span>
+      </>
+    );
+    return r.editing ? (
+      <div className={className} style={style}>
+        {content}
+      </div>
+    ) : (
+      <button type="button" onClick={r.onPress} className={className} style={style}>
+        {content}
+      </button>
+    );
+  };
+
   return (
     <div
       data-testid="book-contents"
       className="absolute flex flex-col text-[var(--book-ink)]"
       style={{ left: CONTENTS_STYLE.left, right: CONTENTS_STYLE.right, top: CONTENTS_STYLE.top, bottom: CONTENTS_STYLE.listBottom, fontFamily: 'var(--font-serif)' }}
     >
-      {pageIndex === 0 && (
-        <header className="shrink-0">
-          <h3 className="font-medium" style={{ ...TRUNCATE, fontSize: CONTENTS_STYLE.headingSize, lineHeight: 1, letterSpacing: '-0.025em' }}>
-            {heading}
-          </h3>
-          {dedication && (
-            <p className="text-[var(--book-ink-2)]" style={{ ...CLAMP2, marginTop: CONTENTS_STYLE.dedicationGap, fontFamily: 'var(--font-hand)', fontSize: CONTENTS_STYLE.dedicationSize, lineHeight: `${CONTENTS_STYLE.dedicationLine}px` }}>
-              {dedication}
-            </p>
-          )}
-        </header>
-      )}
+      {pageIndex === 0 &&
+        (design ? (
+          <ContentsHeader heading={book.contents.heading ?? ''} dedication={book.contents.dedication ?? ''} fallbackHeading={t('book.tabs.contents')} edits={edits} />
+        ) : (
+          <header className="shrink-0">
+            <h3 className="font-medium" style={{ ...TRUNCATE, fontSize: CONTENTS_STYLE.headingSize, lineHeight: 1, letterSpacing: '-0.025em' }}>
+              {heading}
+            </h3>
+            {dedication && (
+              <p className="text-[var(--book-ink-2)]" style={{ ...CLAMP2, marginTop: CONTENTS_STYLE.dedicationGap, fontFamily: 'var(--font-hand)', fontSize: CONTENTS_STYLE.dedicationSize, lineHeight: `${CONTENTS_STYLE.dedicationLine}px` }}>
+                {dedication}
+              </p>
+            )}
+          </header>
+        ))}
       <ol className="min-h-0 flex-1 overflow-hidden" style={{ marginTop: pageIndex === 0 ? CONTENTS_STYLE.listTop : 0 }}>
         {pageRows.flatMap((row) => {
           const trip = tripById.get(row.tripId);
           if (!trip) return [];
           const open = row.days.length > 0;
-          const fit = foldOutFit({ pageIndex, chapterRows: pageRows.length, hasDedication, days: row.days.length });
+          const fit = foldOutFit({ pageIndex, chapterRows: pageRows.length, hasDedication: hasDedication || design, days: row.days.length });
           const now = trip.days?.some((d) => d.date === today) ?? false;
           const planned = row.planned && !row.hidden;
           const title = row.titleOverride?.trim() || trip.title;
@@ -99,31 +146,39 @@ export function ContentsPage({ rows, trips, book, today, pageIndex, mode, onJump
               data-planned={planned ? 'true' : undefined}
               data-hidden={row.hidden ? 'true' : undefined}
               data-now={now ? 'true' : undefined}
+              data-picked={design && picked === row.tripId ? 'true' : undefined}
+              className="group relative"
             >
-              <button
-                type="button"
-                onClick={() => onJump(row.leafKey)}
-                className={`flex w-full items-baseline gap-[9px] rounded-md border-0 bg-transparent px-2 text-left hover:bg-[var(--book-brass-soft)] ${FOCUS} ${planned ? 'italic text-[var(--book-pencil)]' : ''}`}
-                style={{ height: CONTENTS_STYLE.chapterRowH, margin: `0 -${CONTENTS_STYLE.rowBleed}px`, width: `calc(100% + ${2 * CONTENTS_STYLE.rowBleed}px)`, fontSize: CONTENTS_STYLE.chapterSize }}
-              >
-                <span aria-hidden="true" className="flex shrink-0 items-center self-center text-[var(--book-ink-3)]">
-                  {open ? <ChevronDown width={CONTENTS_STYLE.chevron} height={CONTENTS_STYLE.chevron} /> : <ChevronRight width={CONTENTS_STYLE.chevron} height={CONTENTS_STYLE.chevron} />}
-                </span>
-                <b
-                  className={`min-w-0 ${open ? 'font-semibold' : 'font-medium'} ${planned ? 'font-normal' : ''} ${row.hidden ? 'text-[var(--book-pencil)] line-through' : ''}`}
-                  style={TRUNCATE}
-                >
-                  {title}
-                </b>
-                <small className="font-numeric shrink-0 text-[var(--book-ink-3)]" style={{ fontSize: CONTENTS_STYLE.chapterDateSize, letterSpacing: '0.04em', whiteSpace: 'nowrap' }}>
-                  {row.hidden ? t('book.contents.hidden') : date}
-                </small>
-                {now && <TodayBadge label={todayLabel} />}
-                <Leader />
-                <span data-testid="contents-page-number" className="font-numeric min-w-5 shrink-0 text-right font-semibold tabular-nums text-[var(--book-ink-2)]" style={{ fontSize: CONTENTS_STYLE.numberSize }}>
-                  {row.number}
-                </span>
-              </button>
+              {chapterRow(
+                renaming === row.tripId ? (
+                  <EditableText
+                    autoFocus
+                    testId="contents-row-title"
+                    label={t('book.contents.rename')}
+                    value={book.contents.chapters[row.tripId]?.title ?? ''}
+                    fallback={trip.title}
+                    max={BOOK_LIMITS.textChars}
+                    className={PAPER_SELECTION}
+                    onChange={(text) => edits?.contents.renameChapter(row.tripId, text)}
+                    onCommit={() => {
+                      edits?.settle();
+                      setRenaming(null);
+                    }}
+                  />
+                ) : (
+                  title
+                ),
+                { open, planned, hidden: row.hidden, now, date, number: row.number, onPress: () => (design ? setPicked(row.tripId) : onJump(row.leafKey)), editing: renaming === row.tripId }
+              )}
+              {design && edits && (
+                <RowActions
+                  hidden={row.hidden}
+                  shown={picked === row.tripId}
+                  onRename={() => setRenaming(row.tripId)}
+                  onHide={() => edits.contents.setHidden(row.tripId, true)}
+                  onShow={() => edits.contents.setHidden(row.tripId, false)}
+                />
+              )}
             </li>,
             ...row.days.slice(0, fit.shown).map((day) => {
               const label = dayLabels(trip, day);

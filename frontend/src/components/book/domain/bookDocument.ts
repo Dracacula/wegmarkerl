@@ -1,4 +1,5 @@
 import { BOOK_LIMITS } from '../config/stage';
+import { BOOK_DECOR_TYPES } from './bookScope';
 import { COVER_OPTIONS } from './catalog';
 import { sanitizeElementList, type JournalElement } from './chapterDocument';
 
@@ -37,7 +38,6 @@ export interface JournalBookDocument {
   contents: JournalBookContents;
 }
 
-const DECOR_TYPES: readonly string[] = ['photo', 'sticker'];
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function defaultBookDocument(): JournalBookDocument {
@@ -118,7 +118,7 @@ export function parseBookDocument(json: string | null | undefined): JournalBookD
       ...(dedication !== undefined ? { dedication } : {}),
       chapters,
       decor: sanitizeElementList(contents.decor, BOOK_LIMITS.decorElements).filter((el) =>
-        DECOR_TYPES.includes(el.type)
+        BOOK_DECOR_TYPES.includes(el.type)
       ),
     },
   };

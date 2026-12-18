@@ -1,6 +1,9 @@
 import { useTranslation } from 'react-i18next';
 import { COVER_FACE, COVER_FOILS, COVER_STYLE } from '../config/frontMatter';
 import { effectiveNameLine, type JournalBookDocument } from '../domain/bookDocument';
+import { BOOK_LIMITS } from '../config/stage';
+import type { BookEdits } from '../edit/useBookEdits';
+import { EditableText } from '../edit/EditableText';
 import { CoverEmblem } from './CoverEmblem';
 
 interface CoverFaceProps {
@@ -8,13 +11,33 @@ interface CoverFaceProps {
   displayName: string;
   /** Resolved URL of the cover photo; without it a photo front falls back to the label plate. */
   photoUrl?: string;
+  /** Present while designing: the title and the name line take typing. */
+  edits?: BookEdits;
 }
 
 const CLAMP = (lines: number) =>
   ({ display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: lines, overflow: 'hidden', overflowWrap: 'anywhere' }) as const;
 
+const TITLE_STYLE = {
+  ...CLAMP(COVER_FACE.titleMaxLines),
+  marginTop: COVER_FACE.titleGap,
+  fontFamily: 'var(--font-serif)',
+  fontSize: COVER_FACE.titleSize,
+  lineHeight: 1.06,
+  letterSpacing: '-0.012em',
+  textWrap: 'balance',
+  backgroundSize: '100% 1.06em',
+  WebkitBackgroundClip: 'text',
+  backgroundClip: 'text',
+  color: 'transparent',
+} as const;
+
+/** Selected foil lettering keeps its colour on a soft light patch instead of the system blue. */
+const FOIL_SELECTION = 'selection:bg-white/25 selection:[-webkit-text-fill-color:var(--book-foil-flat)]';
+const NAME_STYLE = { ...CLAMP(COVER_FACE.nameMaxLines), fontSize: COVER_FACE.nameSize, letterSpacing: '0.08em' } as const;
+
 /** The outside of the front board: groove, ruled frame, emblem, title, name line and the photo window or label. */
-export function CoverFace({ book, displayName, photoUrl }: CoverFaceProps) {
+export function CoverFace({ book, displayName, photoUrl, edits }: CoverFaceProps) {
   const { t } = useTranslation();
   const { cover } = book;
   const foil = COVER_FOILS[cover.foil as keyof typeof COVER_FOILS] ?? COVER_FOILS.brass;
@@ -44,35 +67,44 @@ export function CoverFace({ book, displayName, photoUrl }: CoverFaceProps) {
             <CoverEmblem name={cover.emblem} size={COVER_FACE.emblemSize} />
           </span>
         )}
-        <h2
-          data-testid="book-cover-title"
-          className="w-full font-medium"
-          style={{
-            ...CLAMP(COVER_FACE.titleMaxLines),
-            marginTop: COVER_FACE.titleGap,
-            fontFamily: 'var(--font-serif)',
-            fontSize: COVER_FACE.titleSize,
-            lineHeight: 1.06,
-            letterSpacing: '-0.012em',
-            textWrap: 'balance',
-            backgroundImage: foil.fill,
-            backgroundSize: '100% 1.06em',
-            WebkitBackgroundClip: 'text',
-            backgroundClip: 'text',
-            color: 'transparent',
-            filter: foil.lift,
-          }}
-        >
-          {title}
-        </h2>
-        {front !== 'label' && nameLine && (
-          <span
-            data-testid="book-cover-name"
-            className="font-numeric w-full font-semibold"
-            style={{ ...CLAMP(COVER_FACE.nameMaxLines), marginTop: COVER_FACE.nameGap, fontSize: COVER_FACE.nameSize, letterSpacing: '0.08em', color: foil.flat }}
-          >
-            {nameLine}
-          </span>
+        {edits ? (
+          <EditableText
+            as="h2"
+            testId="book-cover-title"
+            label={t('book.cover.titleLabel')}
+            value={cover.title ?? ''}
+            fallback={t('book.cover.defaultTitle')}
+            max={BOOK_LIMITS.textChars}
+            className={`w-full font-medium ${FOIL_SELECTION}`}
+            style={{ ...TITLE_STYLE, caretColor: foil.flat, backgroundImage: foil.fill, filter: foil.lift }}
+            onChange={edits.cover.setTitle}
+            onCommit={edits.settle}
+          />
+        ) : (
+          <h2 data-testid="book-cover-title" className="w-full font-medium" style={{ ...TITLE_STYLE, backgroundImage: foil.fill, filter: foil.lift }}>
+            {title}
+          </h2>
+        )}
+        {front !== 'label' && (edits || nameLine) && (
+          <div className="w-full" style={{ marginTop: COVER_FACE.nameGap }}>
+            {edits ? (
+              <EditableText
+                testId="book-cover-name"
+                label={t('book.cover.nameLabel')}
+                value={cover.nameLine ?? ''}
+                fallback={displayName}
+                max={BOOK_LIMITS.textChars}
+                className={`font-numeric font-semibold ${FOIL_SELECTION}`}
+                style={{ ...NAME_STYLE, color: foil.flat, caretColor: foil.flat }}
+                onChange={edits.cover.setNameLine}
+                onCommit={edits.settle}
+              />
+            ) : (
+              <span data-testid="book-cover-name" className="font-numeric block font-semibold" style={{ ...NAME_STYLE, color: foil.flat }}>
+                {nameLine}
+              </span>
+            )}
+          </div>
         )}
         {front === 'photo' && photoUrl && (
           <div
@@ -100,7 +132,20 @@ export function CoverFace({ book, displayName, photoUrl }: CoverFaceProps) {
               lineHeight: 1.2,
             }}
           >
-            <span style={CLAMP(COVER_FACE.labelMaxLines)}>{nameLine}</span>
+            {edits ? (
+              <EditableText
+                testId="book-cover-name"
+                label={t('book.cover.nameLabel')}
+                value={cover.nameLine ?? ''}
+                fallback={displayName}
+                max={BOOK_LIMITS.textChars}
+                style={CLAMP(COVER_FACE.labelMaxLines)}
+                onChange={edits.cover.setNameLine}
+                onCommit={edits.settle}
+              />
+            ) : (
+              <span style={CLAMP(COVER_FACE.labelMaxLines)}>{nameLine}</span>
+            )}
           </div>
         )}
       </div>

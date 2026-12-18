@@ -23,11 +23,14 @@ import {
   visibleTabs,
   type TabItem,
 } from './domain/bookNavigation';
+import { BOOK_SCOPE_ID, CONTENTS_PAGE_ID } from './domain/bookScope';
 import { contentsRows, spreadAt, type BookLeaf } from './domain/bookSequence';
 import { patchPageElement } from './domain/patchElement';
+import { CoverEditor } from './edit/CoverEditor';
 import { DesignBarEnd, ModeSwitch } from './edit/DesignControls';
 import { usePageManagement } from './edit/usePageManagement';
 import { usePhotoPicker } from './edit/usePhotoPicker';
+import { useBookEdits } from './edit/useBookEdits';
 import { useDesignSession } from './edit/useDesignSession';
 import type { BookMode } from './domain/stageScale';
 import { useBook } from './state/useBook';
@@ -144,10 +147,13 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
   const view = spreadAt(sequence, shownIndex, mode);
   const photos = usePhotoPicker({ trips, uploadPhoto: bookState.uploadPhoto });
   const visible = [view.left, view.right].flatMap((leaf) =>
-    leaf?.tripId && leaf.pageIndex !== undefined && chapter(leaf.tripId)?.doc.pages[leaf.pageIndex]
+    leaf?.kind === 'contents' && (leaf.pageIndex ?? 0) === 0
+      ? [{ tripId: BOOK_SCOPE_ID, pageId: CONTENTS_PAGE_ID }]
+      : leaf?.tripId && leaf.pageIndex !== undefined && chapter(leaf.tripId)?.doc.pages[leaf.pageIndex]
       ? [{ tripId: leaf.tripId, pageId: chapter(leaf.tripId)!.doc.pages[leaf.pageIndex].id }]
       : []
   );
+  const edits = useBookEdits(bookState);
   const design = useDesignSession({
     book: bookState,
     onHoldEdge: (dir) => step(dir === 'next' ? 1 : -1),
@@ -276,6 +282,12 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
     today,
     rows: contentsRows(sequence, book.doc, openTripId, { includeHidden: true }),
     onJump: (leafKey) => goTo(sequence.findIndex((leaf) => leaf.key === leafKey)),
+    edits: design.design ? edits : undefined,
+    decor: {
+      selectedId: design.selectedId,
+      overlay: design.overlayFor(chapter(BOOK_SCOPE_ID)?.doc.pages[0] ?? null, BOOK_SCOPE_ID),
+      onPatchElement: (elementId, fn) => chapter(BOOK_SCOPE_ID)?.update((current) => patchPageElement(current, 0, elementId, fn)),
+    },
   };
   const ribbonPlacement: RibbonPlacement = mode === 'single' ? 'single' : shown.length === 1 && shownIndex === 0 ? 'cover' : 'spread';
 
@@ -340,6 +352,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
   const fadeNode = (leaf: BookLeaf | undefined) => (fadeFrom && leaf ? <FadeLayer>{renderLeaf(leaf)}</FadeLayer> : null);
 
   const leftVoid = turning?.board === true && mode === 'spread';
+  const onCover = design.design && view.right?.kind === 'cover';
   return (
     <BookActionsContext.Provider value={actions}>
       <div className="contents" style={{ '--book-linen': coverLinenColor(book.doc.cover.linen) } as CSSProperties}>
@@ -373,7 +386,12 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
               <DesignBarEnd design={design.design} onDone={() => design.setMode(false)} history={history} />
             </>
           }
-          tray={design.tray}
+          tray={onCover ? undefined : design.tray}
+          samples={
+            onCover
+              ? (placement) => <CoverEditor cover={book.doc.cover} edits={edits} placement={placement} pickPhoto={photos.open} />
+              : undefined
+          }
           deskLeft={quickPad && !design.design ? <QuickAdd book={bookState} variant="pad" /> : undefined}
           turning={turning !== null}
           leftOverlay={turnSide === 'left' ? turnNode : fadeNode(fadeFrom?.left)}

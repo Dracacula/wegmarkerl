@@ -15,6 +15,7 @@ import {
   PAGE_FLAG,
   PAGER_GAP,
 } from '../config/shell';
+import { SAMPLES } from '../config/frontMatter';
 import { PAGE_H, PAGE_W } from '../config/stage';
 import { TRAY } from '../config/tray';
 import { computeBookScale, type BookMode } from '../domain/stageScale';
@@ -62,6 +63,8 @@ interface BookShellProps {
   leftFlag?: ReactNode;
   rightFlag?: ReactNode;
   banner?: ReactNode;
+  /** The cover's material samples: beside the closed book where the desk is wide, else in a footer that takes its room from the book. */
+  samples?: (placement: 'beside' | 'footer') => ReactNode;
 }
 
 function stackShadow(side: 'left' | 'right', steps: number): string {
@@ -131,19 +134,22 @@ function RoundButton({ label, disabled, onClick, children }: { label: string; di
 }
 
 export function BookShell(props: BookShellProps) {
-  const { mode, left, right, stack, title, subtitle, pageLabel, canPrev, canNext, onPrev, onNext, closed, pagerEnd, fixtures, leftOverlay, rightOverlay, gesture, turning, leftVoid, barCenter, barEnd, tray, deskLeft, header, strip, bottomBar, leftFlag, rightFlag, banner } = props;
+  const { mode, left, right, stack, title, subtitle, pageLabel, canPrev, canNext, onPrev, onNext, closed, pagerEnd, fixtures, leftOverlay, rightOverlay, gesture, turning, leftVoid, barCenter, barEnd, tray, deskLeft, header, strip, bottomBar, leftFlag, rightFlag, banner, samples } = props;
   const { t } = useTranslation();
   const { ref, viewport } = useDeskViewport();
   const trayBox = useBoxHeight(tray != null);
   const stripBox = useBoxHeight(strip != null);
   const barBox = useBoxHeight(bottomBar != null);
+  const beside = samples !== undefined && mode === 'spread' && viewport.w >= SAMPLES.besideMinWidth;
+  const footer = samples !== undefined && !beside ? samples('footer') : null;
+  const footerBox = useBoxHeight(footer != null);
   const bannerBox = useBoxHeight(banner != null);
   const chrome = BOOK_CHROME[mode];
   const flagSpace = leftFlag != null || rightFlag != null ? PAGE_FLAG.designTopSpace : 0;
   const scale = computeBookScale(viewport, mode, {
     ...chrome,
     top: chrome.top + flagSpace + (bannerBox.height > 0 ? bannerBox.height + BOOK_BANNER.marginBottom : 0),
-    bottom: chrome.bottom + trayBox.height + stripBox.height + barBox.height,
+    bottom: chrome.bottom + trayBox.height + stripBox.height + barBox.height + footerBox.height,
   });
 
   const pad = BOOK_FRAME[mode];
@@ -268,6 +274,18 @@ export function BookShell(props: BookShellProps) {
           <div className="pointer-events-auto absolute" style={{ left: TRAY.pad.left, bottom: TRAY.pad.bottom }}>
             {deskLeft}
           </div>
+        </div>
+      )}
+      {beside && (
+        <div className="pointer-events-none absolute left-0 right-0 z-[4]" style={{ top: DESK_BAR_H, bottom: trayBox.height + footerBox.height }}>
+          <div className="pointer-events-auto absolute top-1/2" style={{ left: `calc(50% + ${(frameW * scale) / 2 + SAMPLES.gapFromBook}px)`, transform: 'translateY(-50%)' }}>
+            {samples?.('beside')}
+          </div>
+        </div>
+      )}
+      {footer && (
+        <div ref={footerBox.ref} className="relative z-[5] shrink-0">
+          {footer}
         </div>
       )}
       {bottomBar && (

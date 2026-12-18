@@ -12,6 +12,8 @@ import {
 import { applyDrag, bringForward, clampMove, sendBackward } from '../domain/geometry';
 import { withChoice } from '../config/itemOptions';
 import { keyAction } from '../domain/gestures';
+import { isBookScope } from '../domain/bookScope';
+import { moveElementAcross } from '../domain/crossDocument';
 import { commitElement, commitPageElements, reparent, resolveDrop } from '../domain/reparent';
 import type { TurnPress } from '../render/useTurnGesture';
 import type { UseBookResult } from '../state/useBook';
@@ -95,7 +97,7 @@ export function useDesignSession({ book, onHoldEdge, onTurn, visible, trayVarian
       edit('duplicate', (doc, ref) => commitPageElements(doc, ref.pageId, [...(pageOf(doc, ref)?.elements ?? []), copy]));
       setSelected({ ...selected, elementId: copy.id });
     },
-    moveToPage: () => setMoveOpen(true),
+    moveToPage: isBookScope(selected?.tripId) ? undefined : () => setMoveOpen(true),
     replacePhoto: () => {
       if (!selected || element?.type !== 'photo') return;
       const ref = selected;
@@ -136,13 +138,19 @@ export function useDesignSession({ book, onHoldEdge, onTurn, visible, trayVarian
 
   const drop = (result: DropResult) => {
     history.commit('pending');
-    update(result.tripId, (doc) =>
-      resolveDrop(
-        doc,
-        { elementId: result.elementId, fromPageId: result.fromPageId, originBox: result.originBox },
-        result.toPageId ? { pageId: result.toPageId, box: result.box } : null
-      )
-    );
+    const carry = { elementId: result.elementId, fromPageId: result.fromPageId, originBox: result.originBox };
+    const target = result.toPageId ? { pageId: result.toPageId, box: result.box } : null;
+    const toTripId = result.toTripId ?? result.tripId;
+    const from = getDoc(result.tripId);
+    const to = getDoc(toTripId);
+    const crossed = target && toTripId !== result.tripId && from && to ? moveElementAcross(from, carry.fromPageId, carry.elementId, to, target.pageId, target.box) : null;
+    if (crossed) {
+      update(result.tripId, () => crossed.from);
+      update(toTripId, () => crossed.to);
+    } else {
+      // A target the element cannot reach, or a full page, sends it back to where it was.
+      update(result.tripId, (doc) => resolveDrop(doc, carry, toTripId === result.tripId ? target : null));
+    }
     history.commit('move');
   };
 

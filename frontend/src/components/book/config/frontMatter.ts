@@ -75,9 +75,33 @@ export const CONTENTS_STYLE = {
   badgeSize: 12,
   leaderTop: 9,
   chevron: 14,
+  /** Rename and hide tools sit this far from the row's right edge, clear of the page number. */
+  actionsRight: 36,
   /** Room the folio keeps clear at the bottom of the list. */
   listBottom: 56,
 } as const;
 
 /** The linen swatch tokens live in `theme/tokens.css` as `--book-linen-<name>`. */
 export const coverLinenColor = (linen: string): string => `var(--book-linen-${linen})`;
+
+/** Typed-on text in design mode: the stitched frame sits `frameInset` outside the text, the pins on three of its corners; an empty field keeps a dotted writing line `minWidth` wide. */
+/** Selected text on paper lies on a soft brass patch. */
+export const PAPER_SELECTION = 'selection:bg-[var(--book-brass-soft)]';
+
+export const TEXT_EDIT = { commitMs: 600, frameInset: 7, minWidth: 96, cueLine: '1.5px dotted currentColor', cueOpacity: 0.55 } as const;
+
+/** Material samples (sheet g): the card sizes and where the set lies beside the closed book on the desk. */
+export const SAMPLES = {
+  linen: { w: 36, h: 50 },
+  foil: 32,
+  die: 38,
+  front: { w: 38, h: 50 },
+  /** Distance from the book frame's edge to the samples. */
+  gapFromBook: 48,
+  /** The samples sit beside the book only where the desk is this much wider than the book; below it they move to the footer. */
+  besideMinWidth: 1180,
+  pinOffset: -5,
+} as const;
+
+/** The bookplate tags (sheet h): a kraft tag under the plate and the pill that hands the wording back to the cover. */
+export const PLATE_TAG = { top: 'calc(100% + 10px)', resetGap: 14 } as const;
