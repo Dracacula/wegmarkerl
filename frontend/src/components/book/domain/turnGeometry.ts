@@ -85,3 +85,9 @@ export function shouldComplete(progress: number, velocityX: number): boolean {
 
 export const easeOutCubic = (k: number) => 1 - Math.pow(1 - k, 3);
 export const easeInOutQuad = (k: number) => (k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2);
+
+/** The open layout is two leaves wide, the closed one a single leaf: this is how far the frame sits left of its open rest position at a given board angle. */
+export function coverSlideOffset(angleDeg: number, openDeg: number, pageW: number): number {
+  const openness = Math.min(1, Math.max(0, Math.abs(angleDeg / openDeg)));
+  return -(pageW / 2) * (1 - openness);
+}

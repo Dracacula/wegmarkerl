@@ -4,6 +4,7 @@ import { LIMITS, openBook, pageBoxes, waitForTurnEnd } from './book.mjs';
 const GRAB = Object.freeze({ x: 0.85, y: 0.85 });
 const DRAG_STEPS = 14;
 const FOLLOW_SETTLE_MS = 350;
+const COVER_MID_MS = 330;
 
 const alphaOf = (color) => {
   const channels = color.match(/[\d.]+/g)?.map(Number) ?? [];
@@ -67,6 +68,9 @@ async function holdMidTurn(page, shot, label) {
 export default async function ({ page, baseUrl, shot }) {
   await openBook(page, baseUrl);
   await page.keyboard.press('ArrowRight');
+  await page.getByTestId('book-board').waitFor({ timeout: LIMITS.waitMs });
+  await page.waitForTimeout(COVER_MID_MS);
+  await shot('mid-cover-turn');
   await waitForTurnEnd(page);
   await page.keyboard.press('ArrowRight');
   await waitForTurnEnd(page);

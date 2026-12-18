@@ -304,6 +304,20 @@ describe('JournalBook', () => {
       await waitFor(() => expect(screen.queryByTestId('book-board')).toBeNull());
     });
 
+    it('the frame slides with the cover board: closed offset at the start, rest at the end, and back when closing', async () => {
+      setViewport(true);
+      await mounted();
+      const frame = () => screen.getByTestId('book-frame');
+      fireEvent.keyDown(window, { key: 'ArrowRight' });
+      expect(frame().style.transform).toBe('translateX(-246.00px)');
+      await waitFor(() => expect(screen.queryByTestId('book-board')).toBeNull());
+      expect(frame().style.transform).toBe('');
+      fireEvent.keyDown(window, { key: 'ArrowLeft' });
+      expect(frame().style.transform).toBe('translateX(0.00px)');
+      await waitFor(() => expect(screen.queryByTestId('book-board')).toBeNull());
+      expect(frame().style.transform).toBe('');
+    });
+
     it('a drag on empty paper turns without rendering React per pointer move', async () => {
       setViewport(true);
       const commits = vi.fn();

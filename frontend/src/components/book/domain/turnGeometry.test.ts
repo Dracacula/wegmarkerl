@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backClip, backMatrix, clampCorner, foldLine, frontClip, shouldComplete, type Point } from './turnGeometry';
+import { backClip, coverSlideOffset, backMatrix, clampCorner, foldLine, frontClip, shouldComplete, type Point } from './turnGeometry';
 
 const PAGE = { w: 492, h: 664 };
 const area = (poly: readonly Point[]) =>
@@ -44,5 +44,11 @@ describe('turnGeometry', () => {
     }
     expect(apply(m, fold.a).x).toBeCloseTo(fold.a.x, 6);
     expect(apply(m, fold.a).y).toBeCloseTo(fold.a.y, 6);
+  });
+
+  it('coverSlideOffset: closed board sits half a page left of the open layout, open board at rest', () => {
+    expect(coverSlideOffset(0, -180, PAGE.w)).toBe(-PAGE.w / 2);
+    expect(Math.abs(coverSlideOffset(-180, -180, PAGE.w))).toBe(0);
+    expect(coverSlideOffset(-90, -180, PAGE.w)).toBe(-PAGE.w / 4);
   });
 });

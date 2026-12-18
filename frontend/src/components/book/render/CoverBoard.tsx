@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, type CSSProperties, type MutableRefObject, typ
 import { COVER_BOARD, COVER_BOARD_PX, TURN_STYLE } from '../config/motion';
 import { PAGE_H, PAGE_W } from '../config/stage';
 import { BOOK_FRAME_STYLE } from '../config/shell';
-import { easeInOutQuad, easeOutCubic, shouldComplete } from '../domain/turnGeometry';
+import { coverSlideOffset, easeInOutQuad, easeOutCubic, shouldComplete } from '../domain/turnGeometry';
 import type { BookMode } from '../domain/stageScale';
 import type { TurnDriver } from './TurnLayer';
 import type { TurnDrive } from './turnDrive';
@@ -71,9 +71,11 @@ export function CoverBoardTurn({ dir, mode, driver, drive, front, back, onDone }
     const sheetX = (clientX: number) => (clientX - rect.left) / scale;
     const startX = drive.current.origin ? sheetX(drive.current.origin.x) : 0;
 
+    const frameEl = mode === 'spread' ? root.closest<HTMLElement>('[data-testid="book-frame"]') : null;
     let angle = start;
     const set = (deg: number) => {
       angle = deg;
+      if (frameEl) frameEl.style.transform = `translateX(${coverSlideOffset(deg, open, PAGE_W).toFixed(2)}px)`;
       const r = (deg * Math.PI) / 180;
       const s = Math.sin(-r);
       board.style.transform = `rotateY(${deg.toFixed(2)}deg)`;
@@ -126,7 +128,10 @@ export function CoverBoardTurn({ dir, mode, driver, drive, front, back, onDone }
     set(start);
     if (driver === 'auto') settle(true);
     raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      if (frameEl) frameEl.style.transform = '';
+    };
   }, [dir, mode, driver, drive]);
 
   const origin: CSSProperties = { transformOrigin: '0 50%' };

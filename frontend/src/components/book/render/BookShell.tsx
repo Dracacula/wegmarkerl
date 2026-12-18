@@ -136,6 +136,7 @@ export function BookShell(props: BookShellProps) {
             style={{ width: frameW, height: frameH, transform: `translateX(-50%) scale(${scale})`, transformOrigin: 'top center' }}
           >
             <div
+              data-testid="book-frame"
               className="relative flex"
               style={{
                 width: frameW,
