@@ -48,6 +48,8 @@ interface BookShellProps {
   gesture?: HTMLAttributes<HTMLElement>;
   /** A drag is turning the page: it must not select text. */
   turning?: boolean;
+  /** Right end of the desk bar: the design switch and its undo and redo. */
+  controls?: ReactNode;
 }
 
 const FOCUS = 'outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--book-focus)]';
@@ -102,7 +104,7 @@ function RoundButton({ label, disabled, onClick, children }: { label: string; di
 }
 
 export function BookShell(props: BookShellProps) {
-  const { mode, left, right, stack, title, subtitle, pageLabel, canPrev, canNext, onPrev, onNext, closed, links, fixtures, leftOverlay, rightOverlay, gesture, turning, leftVoid } = props;
+  const { mode, left, right, stack, title, subtitle, pageLabel, canPrev, canNext, onPrev, onNext, closed, links, fixtures, leftOverlay, rightOverlay, gesture, turning, leftVoid, controls } = props;
   const { t } = useTranslation();
   const { ref, viewport } = useDeskViewport();
   const scale = computeBookScale(viewport, mode, BOOK_CHROME[mode]);
@@ -120,7 +122,7 @@ export function BookShell(props: BookShellProps) {
       data-testid="book"
       data-book-mode={mode}
       data-turning={turning ? 'true' : undefined}
-      className="relative flex min-h-0 flex-1 flex-col overflow-clip text-[var(--book-desk-ink)] data-[turning=true]:select-none"
+      className="relative flex min-h-0 flex-1 flex-col overflow-clip text-[var(--book-desk-ink)] data-[turning=true]:select-none data-[carrying=true]:select-none"
       style={{ background: 'var(--book-weave), var(--book-desk)', touchAction: 'pan-y' }}
       {...gesture}
     >
@@ -129,6 +131,7 @@ export function BookShell(props: BookShellProps) {
           {title}
         </b>
         {subtitle && <span className="shrink-0 text-sm">{subtitle}</span>}
+        {controls}
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center" style={{ paddingBottom: PAGER_GAP }}>

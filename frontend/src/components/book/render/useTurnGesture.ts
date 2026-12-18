@@ -20,6 +20,15 @@ interface Gesture {
   dead: boolean;
 }
 
+/** The press a turn starts from; design mode hands over a press it first took for an item. */
+export interface TurnPress {
+  pointerId: number;
+  clientX: number;
+  clientY: number;
+  timeStamp: number;
+  target: Element;
+}
+
 interface Options {
   /** False while a turn is already running. */
   enabled: boolean;
@@ -32,24 +41,30 @@ interface Options {
 export function useTurnGesture({ enabled, canStep, onStart, drive }: Options) {
   const gesture = useRef<Gesture | null>(null);
 
-  const onPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
-    if (!enabled || event.button > 0 || !(event.target instanceof Element)) return;
-    if (event.target.closest(NOT_EMPTY_PAPER)) return;
-    const paper = event.target.closest(PAPER);
-    if (!paper) return;
+  const begin = (press: TurnPress): boolean => {
+    const paper = press.target.closest(PAPER);
+    if (!enabled || !paper) return false;
     // A press whose up/cancel never arrived must not block every later press.
     const box = paper.getBoundingClientRect();
     gesture.current = {
-      id: event.pointerId,
-      x0: event.clientX,
-      y0: event.clientY,
-      grab: box.height > 0 && (event.clientY - box.top) / box.height < TOP_GRAB_FRACTION ? 'top' : 'bottom',
-      lastX: event.clientX,
-      lastT: event.timeStamp,
+      id: press.pointerId,
+      x0: press.clientX,
+      y0: press.clientY,
+      grab: box.height > 0 && (press.clientY - box.top) / box.height < TOP_GRAB_FRACTION ? 'top' : 'bottom',
+      lastX: press.clientX,
+      lastT: press.timeStamp,
       vx: 0,
       started: false,
       dead: false,
     };
+    return true;
+  };
+
+  const onPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
+    const target = event.target;
+    if (!enabled || event.button > 0 || !(target instanceof Element)) return;
+    if (target.closest(NOT_EMPTY_PAPER)) return;
+    begin({ pointerId: event.pointerId, clientX: event.clientX, clientY: event.clientY, timeStamp: event.timeStamp, target });
   };
 
   const onPointerMove = (event: ReactPointerEvent<HTMLElement>) => {
@@ -92,6 +107,8 @@ export function useTurnGesture({ enabled, canStep, onStart, drive }: Options) {
   };
 
   return {
+    /** Takes over a press another controller started, so a swipe that began on an unselected item turns the page. */
+    adopt: begin,
     onPointerDown,
     onPointerMove,
     onPointerUp: (event: ReactPointerEvent<HTMLElement>) => finish(event, false),

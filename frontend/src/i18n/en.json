@@ -1451,6 +1451,49 @@
       "photoLabel": "Photo",
       "notImage": "Not an image file",
       "chapterGone": "Chapter is no longer available"
+    },
+    "design": {
+      "toggle": "Design",
+      "undo": "Undo",
+      "redo": "Redo",
+      "tag": "Item options",
+      "forward": "Bring forward",
+      "backward": "Send backward",
+      "duplicate": "Duplicate",
+      "moveToPage": "Move to page…",
+      "delete": "Delete",
+      "handle": {
+        "resize": "Resize",
+        "rotate": "Rotate"
+      },
+      "guide": {
+        "margin": "Margin",
+        "center": "Page centre",
+        "line": "In line"
+      },
+      "move": {
+        "title": "Move to page",
+        "here": "Here",
+        "custom": "Custom page",
+        "cancel": "Cancel"
+      },
+      "type": {
+        "photo": "Photo",
+        "map": "Map",
+        "stamp": "Stamp",
+        "stops": "Stops",
+        "gallery": "Gallery",
+        "note": "Note",
+        "sticker": "Sticker",
+        "stats": "Stats",
+        "quote": "Quote",
+        "ticket": "Ticket",
+        "weather": "Weather",
+        "checklist": "Checklist",
+        "location-pin": "Location",
+        "divider": "Divider",
+        "photo-strip": "Photo strip"
+      }
     }
   }
 }

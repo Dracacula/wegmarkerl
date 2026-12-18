@@ -40,6 +40,8 @@ export function PageStage({ page, leaf, trip, today, mode, shareToken, overlay, 
       data-testid="book-page"
       data-page-number={leaf.number ?? undefined}
       data-page-key={leaf.key}
+      data-page-id={page?.id}
+      data-trip-id={trip.tripId}
       data-page-kind={leaf.kind}
       data-mode={mode}
       data-upcoming={leaf.upcoming ? 'true' : 'false'}
@@ -80,6 +82,7 @@ export function PageStage({ page, leaf, trip, today, mode, shareToken, overlay, 
                   height: `${element.h}%`,
                   zIndex: element.zIndex,
                   transform: element.rotation ? `rotate(${element.rotation}deg)` : undefined,
+                  touchAction: mode === 'design' ? 'none' : undefined,
                 }}
               >
                 <View

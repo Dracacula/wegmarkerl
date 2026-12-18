@@ -1,0 +1,224 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type HTMLAttributes, type ReactNode } from 'react';
+import { DESIGN } from '../config/design';
+import { CHAPTER_LIMITS } from '../config/stage';
+import type { BookLeaf } from '../domain/bookSequence';
+import {
+  createClientId,
+  getMaxZIndex,
+  type JournalDocumentV2,
+  type JournalElement,
+  type JournalPageDocV2,
+} from '../domain/chapterDocument';
+import { applyDrag, bringForward, clampMove, sendBackward } from '../domain/geometry';
+import { keyAction } from '../domain/gestures';
+import { commitPageElements, reparent, resolveDrop } from '../domain/reparent';
+import type { TurnPress } from '../render/useTurnGesture';
+import type { UseBookResult } from '../state/useBook';
+import { DesignLayer } from './DesignLayer';
+import { GuideStore } from './guideStore';
+import type { ItemActions } from './ItemTag';
+import { MoveToPageDialog, type MoveTarget } from './MoveToPageDialog';
+import { useDragController, type DropResult, type ElementRef } from './useDragController';
+import type { JournalTripDto } from '@/lib/types';
+
+interface Options {
+  book: Pick<UseBookResult, 'chapter' | 'history' | 'sequence'>;
+  onHoldEdge(dir: 'next' | 'prev'): void;
+  onTurn(press: TurnPress): void;
+}
+
+const ARROW_DELTA: Record<string, [number, number]> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+};
+
+type PointerHandlers = Pick<
+  HTMLAttributes<HTMLElement>,
+  'onPointerDown' | 'onPointerMove' | 'onPointerUp' | 'onPointerCancel' | 'onLostPointerCapture'
+>;
+
+/** Design mode for the book: selection, the tag's actions, keyboard nudges and the drag controller, kept out of `JournalBook`. */
+export function useDesignSession({ book, onHoldEdge, onTurn }: Options) {
+  const { chapter, history, sequence } = book;
+  const [design, setDesign] = useState(false);
+  const [selected, setSelected] = useState<ElementRef | null>(null);
+  const [moveOpen, setMoveOpen] = useState(false);
+  const guides = useMemo(() => new GuideStore(), []);
+  const nudgeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const getDoc = useCallback((tripId: string) => chapter(tripId)?.doc, [chapter]);
+  const update = useCallback(
+    (tripId: string, fn: (doc: JournalDocumentV2) => JournalDocumentV2) => chapter(tripId)?.update(fn),
+    [chapter]
+  );
+
+  const element: JournalElement | undefined = selected
+    ? getDoc(selected.tripId)?.pages.find((p) => p.id === selected.pageId)?.elements.find((e) => e.id === selected.elementId)
+    : undefined;
+
+  const edit = (label: string, fn: (doc: JournalDocumentV2, ref: ElementRef) => JournalDocumentV2) => {
+    if (!selected) return;
+    history.commit('pending');
+    update(selected.tripId, (doc) => fn(doc, selected));
+    history.commit(label);
+  };
+  const pageOf = (doc: JournalDocumentV2, ref: ElementRef) => doc.pages.find((p) => p.id === ref.pageId);
+
+  const actions: ItemActions = {
+    forward: () => edit('forward', (doc, ref) => commitPageElements(doc, ref.pageId, bringForward(pageOf(doc, ref)?.elements ?? [], ref.elementId))),
+    backward: () => edit('backward', (doc, ref) => commitPageElements(doc, ref.pageId, sendBackward(pageOf(doc, ref)?.elements ?? [], ref.elementId))),
+    duplicate: () => {
+      if (!selected || !element) return;
+      const page = getDoc(selected.tripId) && pageOf(getDoc(selected.tripId)!, selected);
+      if (!page || page.elements.length >= CHAPTER_LIMITS.elementsPerPage) return;
+      const { slotId: _slot, ...free } = element;
+      const copy = {
+        ...free,
+        id: createClientId(),
+        ...clampMove({ x: element.x + DESIGN.duplicateOffsetPct, y: element.y + DESIGN.duplicateOffsetPct, w: element.w, h: element.h }),
+        zIndex: getMaxZIndex(page) + 1,
+      } as JournalElement;
+      edit('duplicate', (doc, ref) => commitPageElements(doc, ref.pageId, [...(pageOf(doc, ref)?.elements ?? []), copy]));
+      setSelected({ ...selected, elementId: copy.id });
+    },
+    moveToPage: () => setMoveOpen(true),
+    remove: () => {
+      if (!selected) return;
+      edit('delete', (doc, ref) => commitPageElements(doc, ref.pageId, (pageOf(doc, ref)?.elements ?? []).filter((e) => e.id !== ref.elementId)));
+      setSelected(null);
+    },
+  };
+
+  const moveTo = (toPageId: string) => {
+    setMoveOpen(false);
+    if (!selected || !element) return;
+    const box = { x: element.x, y: element.y, w: element.w, h: element.h };
+    edit('move', (doc, ref) => reparent(doc, ref.elementId, ref.pageId, toPageId, box));
+    setSelected({ ...selected, pageId: toPageId });
+  };
+
+  const drop = (result: DropResult) => {
+    history.commit('pending');
+    update(result.tripId, (doc) =>
+      resolveDrop(
+        doc,
+        { elementId: result.elementId, fromPageId: result.fromPageId, originBox: result.originBox },
+        result.toPageId ? { pageId: result.toPageId, box: result.box } : null
+      )
+    );
+    history.commit('move');
+  };
+
+  const drag = useDragController({
+    enabled: design,
+    selected,
+    select: setSelected,
+    getDoc,
+    update,
+    commit: history.commit,
+    onCommit: drop,
+    onHoldEdge,
+    onTurn,
+    guides,
+  });
+
+  const toggle = () => {
+    setDesign((on) => !on);
+    setSelected(null);
+    setMoveOpen(false);
+  };
+
+  useEffect(
+    () => () => {
+      if (nudgeTimer.current) clearTimeout(nudgeTimer.current);
+    },
+    []
+  );
+
+  /** Returns true when the key was used for design work, so the book does not turn the page on it. */
+  const handleKey = (event: KeyboardEvent): boolean => {
+    if (!design || !selected) return false;
+    if (event.key === 'Escape') {
+      setSelected(null);
+      return true;
+    }
+    if (!element) return false;
+    if (event.key === 'Delete' || event.key === 'Backspace') {
+      actions.remove();
+      return true;
+    }
+    const delta = ARROW_DELTA[event.key];
+    if (keyAction(event.key, true) !== 'nudge' || !delta) return false;
+    if (!nudgeTimer.current) history.commit('pending');
+    else clearTimeout(nudgeTimer.current);
+    update(selected.tripId, (doc) =>
+      commitPageElements(
+        doc,
+        selected.pageId,
+        (pageOf(doc, selected)?.elements ?? []).map((e) => (e.id === selected.elementId ? applyDrag(e, delta[0] * DESIGN.nudgePct, delta[1] * DESIGN.nudgePct) : e))
+      )
+    );
+    nudgeTimer.current = setTimeout(() => {
+      nudgeTimer.current = null;
+      history.commit('nudge');
+    }, DESIGN.nudgeCommitMs);
+    return true;
+  };
+
+  const overlayFor = (page: JournalPageDocV2 | null, tripId: string): ReactNode =>
+    design && page ? (
+      <DesignLayer
+        pageId={page.id}
+        selected={selected && selected.tripId === tripId && selected.pageId === page.id ? element : undefined}
+        actions={actions}
+        guides={guides}
+      />
+    ) : null;
+
+  const moveDialog = (tripById: ReadonlyMap<string, JournalTripDto>): ReactNode => {
+    const trip = selected ? tripById.get(selected.tripId) : undefined;
+    const pages = selected ? (getDoc(selected.tripId)?.pages ?? []) : [];
+    const numbers = new Map<string, number | null>(
+      sequence.filter((l: BookLeaf) => l.tripId === selected?.tripId && l.pageIndex !== undefined).map((l) => [pages[l.pageIndex!]?.id ?? '', l.number])
+    );
+    const targets: MoveTarget[] = pages.map((page) => ({ page, number: numbers.get(page.id) ?? null }));
+    return (
+      <MoveToPageDialog
+        open={moveOpen && !!element}
+        trip={trip}
+        targets={targets}
+        currentPageId={selected?.pageId ?? null}
+        onChoose={moveTo}
+        onClose={() => setMoveOpen(false)}
+      />
+    );
+  };
+
+  /** Design handlers run first; the turn gesture then sees the same event. */
+  const pointerHandlers = (turn: PointerHandlers): PointerHandlers => ({
+    onPointerDown: (e) => {
+      drag.onPointerDown(e);
+      turn.onPointerDown?.(e);
+    },
+    onPointerMove: (e) => {
+      drag.onPointerMove(e);
+      turn.onPointerMove?.(e);
+    },
+    onPointerUp: (e) => {
+      drag.onPointerUp(e);
+      turn.onPointerUp?.(e);
+    },
+    onPointerCancel: (e) => {
+      drag.onPointerCancel(e);
+      turn.onPointerCancel?.(e);
+    },
+    onLostPointerCapture: (e) => {
+      drag.onLostPointerCapture(e);
+      turn.onLostPointerCapture?.(e);
+    },
+  });
+
+  return { design, toggle, element, handleKey, overlayFor, moveDialog, pointerHandlers };
+}

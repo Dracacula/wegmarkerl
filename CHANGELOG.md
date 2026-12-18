@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Design mode for the journal book: switch it on in the desk bar, tap or click an item to hang it on stitched thread with brass corner pins, a rotate knob and a paper tag (layer forward or back, duplicate, move to page, delete), drag it onto any page of the open spread, hold it at the book's outer edge to turn the spread while you carry it, nudge it with the arrow keys, snap it to chalk guide lines, and undo or redo every change
 - The journal opens as one linen-bound book on a desk: two pages side by side on a desktop and one page on a phone, with chapter tabs on the fore-edge, a ribbon that jumps to today's page, arrow-key and edge-tap page turning, and a full-size view for photos. Pages keep the same proportions at every window size, and leaving the journal while a change could not be saved asks first.
 - The journal remembers each day's weather: the server stores a snapshot for every trip day while it is happening (when a member opens the day, and in the background every 3 hours), places it on the day's journal page, and keeps it in trip exports and the admin backup
 - Journal share links now show your book cover and only the pages of days that have already arrived: upcoming and undated days (their pages, stops, countries and photos) stay out of the link, a link opened before the trip starts shows only the opening page with the start date, and ticket booking references never appear unless the link includes tickets

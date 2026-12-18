@@ -1451,6 +1451,49 @@
       "photoLabel": "Foto",
       "notImage": "Keine Bilddatei",
       "chapterGone": "Das Kapitel ist nicht mehr verfügbar"
+    },
+    "design": {
+      "toggle": "Gestalten",
+      "undo": "Rückgängig",
+      "redo": "Wiederholen",
+      "tag": "Optionen für das Element",
+      "forward": "Nach vorn",
+      "backward": "Nach hinten",
+      "duplicate": "Duplizieren",
+      "moveToPage": "Auf Seite verschieben…",
+      "delete": "Löschen",
+      "handle": {
+        "resize": "Größe ändern",
+        "rotate": "Drehen"
+      },
+      "guide": {
+        "margin": "Rand",
+        "center": "Seitenmitte",
+        "line": "In einer Linie"
+      },
+      "move": {
+        "title": "Auf Seite verschieben",
+        "here": "Hier",
+        "custom": "Eigene Seite",
+        "cancel": "Abbrechen"
+      },
+      "type": {
+        "photo": "Foto",
+        "map": "Karte",
+        "stamp": "Stempel",
+        "stops": "Stationen",
+        "gallery": "Galerie",
+        "note": "Notiz",
+        "sticker": "Sticker",
+        "stats": "Zahlen",
+        "quote": "Zitat",
+        "ticket": "Ticket",
+        "weather": "Wetter",
+        "checklist": "Checkliste",
+        "location-pin": "Ortsmarke",
+        "divider": "Trenner",
+        "photo-strip": "Fotostreifen"
+      }
     }
   }
 }

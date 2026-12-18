@@ -23,6 +23,8 @@ import {
 } from './domain/bookNavigation';
 import { contentsRows, spreadAt, type BookLeaf } from './domain/bookSequence';
 import { patchPageElement } from './domain/patchElement';
+import { DesignControls } from './edit/DesignControls';
+import { useDesignSession } from './edit/useDesignSession';
 import type { BookMode } from './domain/stageScale';
 import { useBook } from './state/useBook';
 import { hasUnsavedWork, useUnsavedGuard } from './state/useUnsavedGuard';
@@ -59,7 +61,8 @@ const PREV_KEYS = ['ArrowLeft', 'PageUp'];
 
 export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookProps) {
   const { t } = useTranslation();
-  const { isLoading, isError, trips, today, sequence, book, chapter } = useBook();
+  const bookState = useBook();
+  const { isLoading, isError, trips, today, sequence, book, chapter, history } = bookState;
   const displayName = useOptionalAuth()?.user?.displayName ?? '';
   const mode: BookMode = useMediaQuery(SPREAD_MEDIA_QUERY, true) ? 'spread' : 'single';
 
@@ -122,17 +125,26 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
   const step = useCallback((direction: 1 | -1) => goTo(stepIndex(index, direction, mode, length)), [goTo, index, mode, length]);
 
   const lightboxOpen = lightbox !== null;
-  const gesture = useTurnGesture({
+  const { adopt, ...turnHandlers } = useTurnGesture({
     enabled: !turning && !fadeFrom && !lightboxOpen,
     canStep: (dir) => canStep(index, dir === 'next' ? 1 : -1, mode, length),
     onStart: (dir, grab) => requestTurn(stepIndex(index, dir === 'next' ? 1 : -1, mode, length), 'pointer', grab),
     drive,
+  });
+  const design = useDesignSession({
+    book: bookState,
+    onHoldEdge: (dir) => step(dir === 'next' ? 1 : -1),
+    onTurn: adopt,
   });
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (lightboxOpen || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
       if (event.target instanceof Element && event.target.closest(EDITABLE_TARGET)) return;
+      if (design.handleKey(event)) {
+        event.preventDefault();
+        return;
+      }
       if (NEXT_KEYS.includes(event.key)) step(1);
       else if (PREV_KEYS.includes(event.key)) step(-1);
       else return;
@@ -140,7 +152,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [lightboxOpen, step]);
+  }, [lightboxOpen, step, design]);
 
   const actions = useMemo<BookActions>(
     () => ({
@@ -182,7 +194,8 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
         leaf={leaf}
         trip={trip}
         today={today}
-        mode="read"
+        mode={design.design && canEdit ? 'design' : 'read'}
+        overlay={design.design && canEdit ? design.overlayFor(doc?.doc.pages[pageIndex] ?? null, trip.tripId) : undefined}
         onPatchElement={
           canEdit && doc
             ? (elementId, fn) => doc.update((current) => patchPageElement(current, pageIndex, elementId, fn))
@@ -291,7 +304,8 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
           onNext={() => step(1)}
           closed={view.right?.kind === 'cover'}
           links={links}
-          gesture={gesture}
+          gesture={design.pointerHandlers(turnHandlers)}
+          controls={<DesignControls design={design.design} onToggle={design.toggle} history={history} />}
           turning={turning !== null}
           leftOverlay={turnSide === 'left' ? turnNode : fadeNode(fadeFrom?.left)}
           rightOverlay={turnSide === 'right' ? turnNode : fadeNode(fadeFrom?.right)}
@@ -308,6 +322,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
         onIndexChange={(next) => setLightbox((cur) => (cur ? { ...cur, index: next } : cur))}
         onClose={() => setLightbox(null)}
       />
+      {design.moveDialog(tripById)}
       <UnsavedDialog blocker={blocker} />
     </BookActionsContext.Provider>
   );
