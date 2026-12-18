@@ -314,4 +314,21 @@ describe('PageStage', () => {
       height: `${slot.h}%`,
     });
   });
+  it('puts the upcoming mark beside the day title in the header, and in the corner on a page without a header', () => {
+    const upcomingDay = render(
+      <PageStage page={pageOf('soon')} leaf={leaf(true)} trip={trip} today={TODAY} mode="read" />
+    );
+    const header = upcomingDay.getByTestId('book-page-header');
+    const mark = upcomingDay.getByTestId('book-upcoming-mark');
+    expect(header).toContainElement(mark);
+    expect(header.querySelector('.min-w-0')).toContainElement(upcomingDay.getByTestId('book-page-title'));
+    expect(header.querySelector('.min-w-0')).not.toContainElement(mark);
+    upcomingDay.unmount();
+
+    const custom = render(
+      <PageStage page={pageOf(null)} leaf={leaf(true)} trip={trip} today={TODAY} mode="read" />
+    );
+    expect(custom.queryByTestId('book-page-header')).toBeNull();
+    expect(custom.getByTestId('book-upcoming-mark').className).toContain('absolute');
+  });
 });

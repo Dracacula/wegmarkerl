@@ -60,7 +60,7 @@ export function PageStage({ page, leaf, trip, today, mode, shareToken, overlay, 
           style={{ background: 'var(--book-grain), var(--book-paper)' }}
         >
           <PageHeader page={page} trip={trip} locale={i18n.language} upcoming={leaf.upcoming} />
-          {leaf.upcoming && <UpcomingMark />}
+          {leaf.upcoming && page?.kind !== 'day' && <UpcomingMark />}
 
           <ElementLayer elements={elements} layout={layout} trip={trip} today={today} mode={mode} shareToken={shareToken} selectedId={selectedId} onPatchElement={onPatchElement} />
 

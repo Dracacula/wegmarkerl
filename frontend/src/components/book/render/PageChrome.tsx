@@ -29,15 +29,17 @@ export function Folio({ number }: { number: number }) {
   );
 }
 
-export function UpcomingMark() {
+/** Beside a day header it is a flex sibling of the title column, so a long title ends before it; on a page without a header it sits in the header's corner. */
+export function UpcomingMark({ inline = false }: { inline?: boolean }) {
   const { t } = useTranslation();
   return (
     <span
       data-testid="book-upcoming-mark"
-      className="absolute inline-flex items-center gap-[5px] rounded-[5px] border-[1.5px] border-dashed border-[var(--book-pencil)] text-[var(--book-ink-3)]"
+      className={`${inline ? 'shrink-0' : 'absolute'} inline-flex items-center gap-[5px] rounded-[5px] border-[1.5px] border-dashed border-[var(--book-pencil)] text-[var(--book-ink-3)]`}
       style={{
-        right: PAGE_W - PAGE_CHROME.headerX - PAGE_HEADER_W.upcoming,
-        top: PAGE_CHROME.headerY + PAGE_CHROME.pencilMarkTop,
+        ...(inline
+          ? { marginTop: PAGE_CHROME.pencilMarkTop }
+          : { right: PAGE_W - PAGE_CHROME.headerX - PAGE_HEADER_W.upcoming, top: PAGE_CHROME.headerY + PAGE_CHROME.pencilMarkTop }),
         padding: '5px 10px',
         fontFamily: 'var(--font-hand)',
         fontWeight: 700,
@@ -71,7 +73,7 @@ function DayHeader({
   return (
     <div
       data-testid="book-page-header"
-      className="absolute"
+      className="absolute flex items-start gap-3"
       style={{
         left: PAGE_CHROME.headerX,
         top: PAGE_CHROME.headerY,
@@ -79,23 +81,26 @@ function DayHeader({
         height: PAGE_CHROME.headerH,
       }}
     >
-      {number !== null && number > 0 && (
-        <span className="block font-numeric font-semibold text-[var(--book-green-ink)]" style={{ fontSize: 13, lineHeight: '14px', letterSpacing: '0.06em' }}>
-          {t('book.page.day', { number })}
-        </span>
-      )}
-      <h3
-        data-testid="book-page-title"
-        className="font-medium"
-        style={{ fontSize: 31, lineHeight: '34px', letterSpacing: '-0.02em', ...ELLIPSIS }}
-      >
-        {title || dateLabel}
-      </h3>
-      {title && dateLabel && (
-        <span className="block truncate italic text-[var(--book-ink-3)]" style={{ fontSize: 13.5, lineHeight: '16px' }}>
-          {dateLabel}
-        </span>
-      )}
+      <div className="min-w-0 flex-1">
+        {number !== null && number > 0 && (
+          <span className="block font-numeric font-semibold text-[var(--book-green-ink)]" style={{ fontSize: 13, lineHeight: '14px', letterSpacing: '0.06em' }}>
+            {t('book.page.day', { number })}
+          </span>
+        )}
+        <h3
+          data-testid="book-page-title"
+          className="font-medium"
+          style={{ fontSize: 31, lineHeight: '34px', letterSpacing: '-0.02em', ...ELLIPSIS }}
+        >
+          {title || dateLabel}
+        </h3>
+        {title && dateLabel && (
+          <span className="block truncate italic text-[var(--book-ink-3)]" style={{ fontSize: 13.5, lineHeight: '16px' }}>
+            {dateLabel}
+          </span>
+        )}
+      </div>
+      {upcoming && <UpcomingMark inline />}
     </div>
   );
 }
