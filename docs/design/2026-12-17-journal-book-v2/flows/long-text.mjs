@@ -131,6 +131,7 @@ export default async function ({ page, baseUrl, viewport, shot }) {
     await enterDesign(page);
     await typeInto(page, 'book-cover-title', LONG_TITLE);
     const title = page.getByTestId('book-cover-title');
+    assert.equal(await title.evaluate((node) => getComputedStyle(node).hyphens), 'manual', 'text being typed is hyphenated');
     assert.equal((await title.textContent()).length, TITLE_MAX, 'the cover title does not stop at 80 characters');
     const fit = await title.evaluate((node) => {
       const face = node.closest('[data-testid="book-cover-face"]').getBoundingClientRect();
