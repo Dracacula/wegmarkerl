@@ -9,7 +9,7 @@ import {
   type ElementSizeBounds,
 } from '../config/editing';
 import type { JournalElement, JournalElementType, NoteElement } from './chapterTypes';
-import { clampReachable } from './elementSanitize';
+import { clamp, clampReachable } from './elementSanitize';
 
 export type CornerHandle = 'nw' | 'ne' | 'sw' | 'se';
 export type EdgeHandle = 'n' | 'e' | 's' | 'w';
@@ -33,10 +33,6 @@ export interface PinchTwistDelta {
   centerDy: number;
 }
 
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
-}
-
 function round3(value: number): number {
   const rounded = Math.round(value * 1000) / 1000;
   return Object.is(rounded, -0) ? 0 : rounded;
@@ -50,7 +46,12 @@ function clampPositionOnly(x: number, y: number, w: number, h: number): Point2D 
   return { x: round3(clampReachable(x, w)), y: round3(clampReachable(y, h)) };
 }
 
-/** Per-type size bounds, then the server's reachability rule for the position. */
+/** Moves never resize: only the position is pulled back to where the server accepts it. */
+export function clampMove(rect: ElementRect): ElementRect {
+  return { ...rect, ...clampPositionOnly(rect.x, rect.y, rect.w, rect.h) };
+}
+
+/** Resize clamp: per-type size bounds, then the server's reachability rule for the position. */
 export function clampElementToPage(rect: ElementRect, type?: JournalElementType): ElementRect {
   const bounds = getBounds(type);
   const w = round3(clamp(rect.w, bounds.minW, bounds.maxW));
@@ -60,11 +61,7 @@ export function clampElementToPage(rect: ElementRect, type?: JournalElementType)
 }
 
 export function applyDrag<T extends JournalElement>(el: T, dxPct: number, dyPct: number): T {
-  const clamped = clampElementToPage(
-    { x: el.x + dxPct, y: el.y + dyPct, w: el.w, h: el.h },
-    el.type,
-  );
-  return { ...el, ...clamped };
+  return { ...el, ...clampMove({ x: el.x + dxPct, y: el.y + dyPct, w: el.w, h: el.h }) };
 }
 
 /** Corners scale around the opposite corner; proportional types keep their ratio, notes also scale their font. */

@@ -21,6 +21,45 @@ describe('slots', () => {
   });
 });
 
+describe('slot release', () => {
+  it('only the element whose box changed releases its slot, also when the layout is unknown', () => {
+    const d = doc(
+      page('p1', [photo('a', { slotId: 'p1' }), photo('b', { slotId: 'p2', y: 53 })], { layoutId: 'gone.v9' }),
+    );
+    const out = commitElement(d, 'p1', { ...els(d, 'p1')[0], x: 12 });
+    expect(els(out, 'p1').map((e) => e.slotId)).toEqual([undefined, 'p2']);
+  });
+  it('a note that auto-grows inside its slot releases it', () => {
+    const slotNote = note('n', { slotId: 'n1', x: 10, y: 64, w: 80, h: 24 });
+    const d = doc(page('p1', [slotNote], { layoutId: 'photo-note.v1' }));
+    const out = commitElement(d, 'p1', { ...slotNote, h: 30 });
+    expect(els(out, 'p1')[0].slotId).toBeUndefined();
+  });
+});
+
+describe('moves keep size and cancelled drops change nothing', () => {
+  const cases = [
+    ['big-photo.v1', photo('e', { slotId: 'p1', x: 6, y: 5, w: 88, h: 90 })],
+    ['opener.v1', { id: 'e', type: 'stats', slotId: 'stats', x: 8.13, y: 65.66, w: 83.74, h: 11.45, rotation: 0, zIndex: 1 } as JournalElement],
+    ['photo-grid.v1', note('e', { slotId: 'n1', x: 10, y: 80, w: 80, h: 9 })],
+    ['day-mix.v1', { id: 'e', type: 'weather', slotId: 'w1', x: 70, y: 3, w: 22, h: 10, rotation: 0, zIndex: 1 } as JournalElement],
+  ] as const;
+  for (const [layoutId, el] of cases) {
+    const base = () => doc(page('p1', [el], { layoutId }), page('p2', []));
+    const carry = { elementId: 'e', fromPageId: 'p1', originBox: { x: el.x, y: el.y, w: el.w, h: el.h } };
+    it(`${layoutId}: cancelled drop returns the same document`, () => {
+      const d = base();
+      expect(resolveDrop(d, carry, null)).toBe(d);
+    });
+    it(`${layoutId}: move and cross-page drop keep the size`, () => {
+      const moved = applyDrag(el, 3, 2);
+      expect(moved).toMatchObject({ w: el.w, h: el.h });
+      const out = resolveDrop(base(), carry, { pageId: 'p2', box: { x: 20, y: 20, w: 10, h: 10 } });
+      expect(els(out, 'p2')[0]).toMatchObject({ w: el.w, h: el.h, x: 20, y: 20 });
+    });
+  }
+});
+
 describe('commits mark the page user-arranged', () => {
   it('geometry, z-order and text edits', () => {
     const d = doc(page('p1', [note('a'), note('b', { zIndex: 2 })]));
@@ -58,13 +97,13 @@ describe('reparent', () => {
     const out = reparent(d, 'ph', 'p1', 'p2', { x: 20, y: 20, w: 40, h: 20 });
     expect(els(out, 'p1')).toHaveLength(0);
     const moved = els(out, 'p2').find((e) => e.id === 'ph')!;
-    expect(moved).toMatchObject({ x: 20, y: 20, w: 40, h: 20, zIndex: 5 });
+    expect(moved).toMatchObject({ x: 20, y: 20, w: 80, h: 46, zIndex: 5 });
     expect(moved.slotId).toBeUndefined();
     expect(out.pages.map((p) => p.arrangedBy)).toEqual(['user', 'user']);
   });
   it('same page acts as a move', () => {
     const d = doc(slotPage());
-    const out = reparent(d, 'ph', 'p1', 'p1', { x: 30, y: 30, w: 40, h: 20 });
+    const out = reparent(d, 'ph', 'p1', 'p1', { x: 30, y: 30, w: 80, h: 46 });
     expect(els(out, 'p1')).toHaveLength(1);
     expect(els(out, 'p1')[0].slotId).toBeUndefined();
     expect(out.pages[0].arrangedBy).toBe('user');
@@ -97,32 +136,44 @@ describe('resolveDrop', () => {
     const out = resolveDrop(base(), carry, { pageId: 'p2', box: { x: 5, y: 5, w: 40, h: 20 } });
     expect(els(out, 'p2').map((e) => e.id)).toEqual(['a']);
   });
-  it('element is never lost: count unchanged after any resolveDrop', () => {
+  it('element is never lost and moves never resize: count, origin and size hold over random drops', () => {
     let seed = 20261217;
     const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
+    const held = [
+      photo('a', { slotId: 'p1', x: 6, y: 5, w: 88, h: 90 }),
+      note('b', { zIndex: 2 }),
+      photo('c'),
+      { id: 'd', type: 'stats', slotId: 'stats', x: 8.13, y: 65.66, w: 83.74, h: 11.45, rotation: 0, zIndex: 3 } as JournalElement,
+    ];
     const d0 = doc(
-      page('p1', [note('a'), note('b', { zIndex: 2 })]),
-      page('p2', [photo('c')]),
+      page('p1', [held[0], held[1]], { layoutId: 'big-photo.v1' }),
+      page('p2', [held[2]]),
+      page('p4', [held[3]], { layoutId: 'opener.v1' }),
       page('p3', Array.from({ length: 40 }, (_, i) => note(`f${i}`))),
     );
-    const total = (d: typeof d0) => d.pages.reduce((n, p) => n + p.elements.length, 0);
-    const ids = ['a', 'b', 'c'];
-    const from: Record<string, string> = { a: 'p1', b: 'p1', c: 'p2' };
+    const total = (x: typeof d0) => x.pages.reduce((n, p) => n + p.elements.length, 0);
+    const from: Record<string, string> = { a: 'p1', b: 'p1', c: 'p2', d: 'p4' };
+    const reachable = (v: number, size: number) =>
+      v <= 100 - size * MIN_VISIBLE_FRACTION + 1e-3 && v >= size * MIN_VISIBLE_FRACTION - size - 1e-3;
+    const find = (x: typeof d0, id: string) => {
+      const p = x.pages.find((q) => q.elements.some((e) => e.id === id))!;
+      return { page: p, el: p.elements.find((e) => e.id === id)! };
+    };
     for (let i = 0; i < 500; i++) {
-      const id = ids[Math.floor(rnd() * 3)];
-      const rnd2 = () => (rnd() - 0.5) * 600;
-      const c = { elementId: id, fromPageId: from[id], originBox: { x: rnd2(), y: rnd2(), w: 5 + rnd() * 120, h: 5 + rnd() * 120 } };
+      const id = ['a', 'b', 'c', 'd'][Math.floor(rnd() * 4)];
+      const before = find(d0, id).el;
+      const r = () => (rnd() - 0.5) * 600;
+      const c = { elementId: id, fromPageId: from[id], originBox: { x: r(), y: r(), w: 5 + rnd() * 120, h: 5 + rnd() * 120 } };
       const pick = rnd();
-      const target =
-        pick < 0.4 ? null : { pageId: ['p1', 'p2', 'p3', 'nope'][Math.floor(rnd() * 4)], box: { x: rnd2(), y: rnd2(), w: 5 + rnd() * 120, h: 5 + rnd() * 120 } };
+      const pageId = ['p1', 'p2', 'p3', 'nope'][Math.floor(rnd() * 4)];
+      const target = pick < 0.4 ? null : { pageId, box: { x: r(), y: r(), w: 5 + rnd() * 120, h: 5 + rnd() * 120 } };
       const out = resolveDrop(d0, c, target);
       expect(total(out)).toBe(total(d0));
-      expect(out.pages.some((p) => p.elements.some((e) => e.id === id))).toBe(true);
-      if (target === null) {
-        const el = els(out, from[id]).find((e) => e.id === id)!;
-        expect(el.x).toBeLessThanOrEqual(100 - el.w * MIN_VISIBLE_FRACTION + 1e-3);
-        expect(el.x).toBeGreaterThanOrEqual(el.w * MIN_VISIBLE_FRACTION - el.w - 1e-3);
-      }
+      const { page: landedOn, el } = find(out, id);
+      expect([el.w, el.h]).toEqual([before.w, before.h]);
+      expect(reachable(el.x, el.w) && reachable(el.y, el.h)).toBe(true);
+      const succeeded = target !== null && ['p1', 'p2'].includes(target.pageId);
+      if (!succeeded) expect(landedOn.id).toBe(from[id]);
     }
   });
 });

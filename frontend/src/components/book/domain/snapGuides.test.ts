@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { guidesFor, snapBox } from './snapGuides';
-import { doc, note, page } from './fixtures.testutil';
+import { note, page } from './fixtures.testutil';
 
 const p = page('p', [note('a', { x: 20, y: 30, w: 20, h: 10 }), note('b', { x: 60, y: 60, w: 20, h: 20 })]);
 
@@ -15,7 +15,6 @@ describe('guidesFor', () => {
     expect(has('x', 40, 'item-edge')).toBe(true);
     expect(has('y', 35, 'item-center')).toBe(true);
     expect(g.some((x) => x.at === 60 || x.at === 80 || x.at === 70)).toBe(false);
-    expect(doc(p).pages).toHaveLength(1);
   });
 });
 

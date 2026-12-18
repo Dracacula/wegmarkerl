@@ -2,7 +2,7 @@ import { CHAPTER_LIMITS } from '../config/stage';
 import { markUserArranged } from './chapterDocument';
 import type { JournalDocumentV2, JournalElement, JournalPageDocV2 } from './chapterTypes';
 import { findLayout } from './catalog';
-import { clampElementToPage, type ElementRect, type Point2D } from './geometry';
+import { clampMove, type ElementRect, type Point2D } from './geometry';
 
 export type Side = 'left' | 'right';
 export interface DropTarget {
@@ -41,9 +41,13 @@ function sameBox(a: ElementRect, b: ElementRect): boolean {
   );
 }
 
-/** An element that left its slot rect is free (§5.4); one still on it keeps the slot. */
-function releaseSlotIfMoved(page: JournalPageDocV2, el: JournalElement): JournalElement {
-  if (!el.slotId) return el;
+/** An element whose box changed is free (§5.4) unless it still equals its slot rect. */
+function releaseSlotIfMoved(
+  page: JournalPageDocV2,
+  el: JournalElement,
+  before: JournalElement | undefined,
+): JournalElement {
+  if (!el.slotId || (before && sameBox(before, el))) return el;
   const slot = findLayout(page.layoutId)?.slots.find((s) => s.id === el.slotId);
   if (slot && sameBox(el, slot)) return el;
   const { slotId: _released, ...free } = el;
@@ -65,7 +69,12 @@ export function commitPageElements(
   elements: readonly JournalElement[],
 ): JournalDocumentV2 {
   return mapPage(doc, pageId, (page) =>
-    markUserArranged({ ...page, elements: elements.map((el) => releaseSlotIfMoved(page, el)) }),
+    markUserArranged({
+      ...page,
+      elements: elements.map((el) =>
+        releaseSlotIfMoved(page, el, page.elements.find((b) => b.id === el.id)),
+      ),
+    }),
   );
 }
 
@@ -95,7 +104,7 @@ export function reparent(
   const el = from?.elements.find((e) => e.id === elementId);
   if (!from || !to || !el) return doc;
 
-  const box = clampElementToPage(boxInTargetPct, el.type);
+  const box = clampMove({ x: boxInTargetPct.x, y: boxInTargetPct.y, w: el.w, h: el.h });
   const sameGeometry = sameBox(el, box);
 
   if (fromPageId === toPageId) {
