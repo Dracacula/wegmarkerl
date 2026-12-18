@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils';
 import { ELEMENT_LIMITS } from '../../config/stage';
 import type { PhotoStripElement } from '../../domain/chapterDocument';
 import { useIsUpcoming } from '../useIsUpcoming';
+import { BookImage } from './BookImage';
 import { LightboxTrigger } from './ActionTriggers';
 import { canEditInPlace, patcherFor, type ElementViewProps } from './viewTypes';
 
@@ -59,7 +60,7 @@ export function PhotoStripView(props: ElementViewProps<PhotoStripElement>) {
               className="block h-full w-full overflow-hidden rounded-[2px] bg-black/10"
             >
               <LightboxTrigger images={group} index={slotIdx} mode={mode}>
-                <img
+                <BookImage
                   src={api.attachments.url(attId, shareToken)}
                   alt={element.caption ?? ''}
                   className="h-full w-full object-cover"

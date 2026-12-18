@@ -10,6 +10,7 @@ import type { LightboxImage } from '../BookActionsContext';
 import type { StageMode } from '../PageRenderContext';
 import { useIsUpcoming } from '../useIsUpcoming';
 import { HatchedPlaceholder } from './HatchedPlaceholder';
+import { BookImage } from './BookImage';
 import { LightboxTrigger } from './ActionTriggers';
 import type { ElementViewProps } from './viewTypes';
 
@@ -27,7 +28,7 @@ interface GalleryImageProps {
 function GalleryImage({ image, group, index, mode, shareToken }: GalleryImageProps) {
   return (
     <LightboxTrigger images={group} index={index} mode={mode}>
-      <img
+      <BookImage
         src={api.attachments.url(image.id, shareToken)}
         alt={image.label}
         className="block h-full w-full object-cover"

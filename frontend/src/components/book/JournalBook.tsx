@@ -30,7 +30,7 @@ import { useBookEdits } from './edit/useBookEdits';
 import { useDesignSession } from './edit/useDesignSession';
 import type { BookMode } from './domain/stageScale';
 import { useBook } from './state/useBook';
-import { hasUnsavedWork, useUnsavedGuard } from './state/useUnsavedGuard';
+import { hasPendingWork, hasUnsavedWork, useUnsavedGuard } from './state/useUnsavedGuard';
 import { BookActionsContext, type BookActions } from './render/BookActionsContext';
 import { BookShell } from './render/BookShell';
 import { ChapterTabs, TodayRibbon, type RibbonPlacement } from './render/ChapterTabs';
@@ -41,7 +41,7 @@ import { Lightbox, type LightboxState } from './render/Lightbox';
 import { PageStage } from './render/PageStage';
 import { DeskActions } from './render/DeskActions';
 import { deskActionItems } from './render/deskActionItems';
-import { saveState } from './render/saveState';
+import { saveState, syncEntries } from './render/saveState';
 import { SyncBar } from './render/SyncBar';
 import { formatPageDate } from './render/pageDates';
 import { phoneChrome } from './render/phoneChrome';
@@ -75,9 +75,8 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader }: 
   const lastChapterId = useRef<string | undefined>(undefined);
   useEffect(() => setLeafKey(null), [initialTripId]);
 
-  const blocker = useUnsavedGuard(
-    hasUnsavedWork([book.status, ...trips.map((trip) => chapter(trip.tripId)?.status)])
-  );
+  const documents = [book, ...trips.map((trip) => chapter(trip.tripId))];
+  const blocker = useUnsavedGuard(hasUnsavedWork(documents.map((doc) => doc?.status)), hasPendingWork(documents));
 
   const length = sequence.length;
   const startIndex = initialTripId ? Math.max(0, chapterOpenerIndex(sequence, initialTripId)) : 0;
@@ -127,10 +126,11 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader }: 
     design: design.design,
     openFillMode: pages.openFillMode,
   });
-  const visibleChapters = [...new Set(visible.map((v) => v.tripId))].flatMap((tripId) => {
-    const trip = trips.find((candidate) => candidate.tripId === tripId);
-    return trip ? [{ tripId, title: trip.title }] : [];
-  });
+  const visibleChapters = syncEntries(
+    visible.map((v) => v.tripId),
+    trips,
+    t('book.crumb.root')
+  );
 
   designKey.current = design.handleKey;
 

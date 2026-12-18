@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import type { PhotoElement } from '../../domain/chapterDocument';
+import { BookImage } from './BookImage';
 import { LightboxTrigger } from './ActionTriggers';
 import { HatchedPlaceholder } from './HatchedPlaceholder';
 import { TapeStrip } from './TapeStrip';
@@ -52,7 +53,7 @@ export function PhotoView(props: ElementViewProps<PhotoElement>) {
       {taped && <TapeStrip className="-top-[5%] left-1/2 z-[2] h-[11%] w-[36%] -translate-x-1/2 -rotate-2" />}
       <div className="min-h-0 flex-1 overflow-hidden bg-[var(--book-paper-warm)]">
         <LightboxTrigger images={[{ url: photoUrl, label: element.caption ?? '' }]} index={0} mode={mode}>
-          <img
+          <BookImage
             src={photoUrl}
             alt={element.caption ?? ''}
             className="block h-full w-full object-cover"

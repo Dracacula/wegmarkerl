@@ -40,6 +40,24 @@ afterEach(() => {
 });
 
 describe('useRevisionedDocument', () => {
+  it('reports unsaved work from the edit until the save lands, including edits made during a save', async () => {
+    let finish: () => void = () => {};
+    const slow: Save = (json, expected) => new Promise((resolve) => (finish = () => resolve({ revision: expected + 1, json })));
+    const { result } = setup(slow);
+    expect(result.current.unsaved).toBe(false);
+
+    act(() => result.current.update((d) => ({ n: d.n + 1 })));
+    expect(result.current.unsaved).toBe(true);
+
+    await act(() => vi.advanceTimersByTimeAsync(800));
+    expect(result.current.status).toBe('saving');
+    expect(result.current.unsaved).toBe(true);
+
+    await act(async () => finish());
+    expect(result.current.status).toBe('saved');
+    expect(result.current.unsaved).toBe(false);
+  });
+
   it('debounces saves by 800 ms and sends the latest revision', async () => {
     const save = vi.fn(echo);
     const { result } = setup(save);

@@ -70,6 +70,10 @@ export function setFillMode(doc: JournalDocumentV2, mode: FillMode): JournalDocu
 /** The chapter keeps one map per day and one stamp per country; a copy would lose them on save. */
 const SINGLE_USE_TYPES: readonly JournalElementType[] = ['map', 'stamp'];
 
+export function isSingleUseElement(type: JournalElementType): boolean {
+  return SINGLE_USE_TYPES.includes(type);
+}
+
 export function duplicatePage(doc: JournalDocumentV2, pageId: string, id: string = createClientId()): JournalDocumentV2 {
   const at = doc.pages.findIndex((page) => page.id === pageId);
   const source = doc.pages[at];
@@ -80,7 +84,7 @@ export function duplicatePage(doc: JournalDocumentV2, pageId: string, id: string
     layoutId: source.layoutId,
     arrangedBy: 'user',
     elements: source.elements
-      .filter((element) => !SINGLE_USE_TYPES.includes(element.type))
+      .filter((element) => !isSingleUseElement(element.type))
       .map((element) => ({ ...structuredClone(element), id: createClientId() })),
   };
   return { ...doc, pages: [...doc.pages.slice(0, at + 1), copy, ...doc.pages.slice(at + 1)] };

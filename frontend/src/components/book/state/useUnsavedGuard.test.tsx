@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { setAppLocale } from '@/i18n';
 import { UnsavedDialog } from '../render/UnsavedDialog';
-import { hasUnsavedWork, useUnsavedGuard } from './useUnsavedGuard';
+import { hasPendingWork, hasUnsavedWork, useUnsavedGuard } from './useUnsavedGuard';
 
 let setStatusStuck: (stuck: boolean) => void = () => {};
 
@@ -13,6 +13,11 @@ function Guarded({ initiallyStuck }: { initiallyStuck: boolean }) {
   setStatusStuck = setStuck;
   const blocker = useUnsavedGuard(hasUnsavedWork([stuck ? 'conflict' : 'saved']));
   return <UnsavedDialog blocker={blocker} />;
+}
+
+function PendingGuarded() {
+  useUnsavedGuard(false, true);
+  return <p>pending</p>;
 }
 
 function mount(initiallyStuck: boolean) {
@@ -38,6 +43,26 @@ describe('unsaved guard', () => {
     expect(hasUnsavedWork(['idle', 'conflict'])).toBe(true);
     expect(hasUnsavedWork(['error'])).toBe(true);
     expect(hasUnsavedWork([])).toBe(false);
+  });
+
+  it('counts an edit still waiting for its save, or being saved, as work the tab must not lose', () => {
+    expect(hasPendingWork([])).toBe(false);
+    expect(hasPendingWork([undefined, { status: 'saved', unsaved: false }, { status: 'idle', unsaved: false }])).toBe(false);
+    expect(hasPendingWork([{ status: 'idle', unsaved: true }])).toBe(true);
+    expect(hasPendingWork([{ status: 'saving', unsaved: true }])).toBe(true);
+    expect(hasPendingWork([{ status: 'saved', unsaved: false }, { status: 'error', unsaved: true }])).toBe(true);
+    expect(hasPendingWork([{ status: 'conflict', unsaved: true }])).toBe(true);
+  });
+
+  it('asks before the tab closes while an edit is pending, yet lets in-app navigation flush it and go', async () => {
+    const router = createMemoryRouter([
+      { path: '/', element: <PendingGuarded /> },
+      { path: '/other', element: <p>elsewhere</p> },
+    ]);
+    render(<RouterProvider router={router} />);
+    expect(unloadPrevented()).toBe(true);
+    await act(() => router.navigate('/other'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/other'));
   });
 
   it('asks before the tab closes only while there is unsaved work', () => {

@@ -711,6 +711,8 @@ export interface JournalDayDto {
   isUpcoming: boolean;
   /** Member path only: the stored snapshot of a past day; null for upcoming days, days without a snapshot and every share payload. */
   weather?: JournalDayWeatherDto | null;
+  /** Member path only: the day holds a ticket attachment; always absent on share payloads. */
+  hasTicket?: boolean;
 }
 
 export interface JournalStopDto {
@@ -750,21 +752,6 @@ export interface JournalChapterDto {
   updatedAt: string;
 }
 
-export interface JournalTransitLegDto {
-  legId: string;
-  mode: TravelMode;
-  fromTitle: string;
-  toTitle: string;
-  distanceMeters: number | null;
-  durationMinutes: number | null;
-  carrier?: string | null;
-  lineOrFlightNumber?: string | null;
-  departureTime?: string | null;
-  arrivalTime?: string | null;
-  bookingRef?: string | null;
-  date?: string | null;
-}
-
 export interface JournalTripDto {
   tripId: string;
   title: string;
@@ -785,8 +772,6 @@ export interface JournalTripDto {
   ownerDisplayName?: string | null;
   activeChapter?: JournalChapterDto | null;
   isUpcoming?: boolean;
-  totalDistanceMeters?: number | null;
-  transitLegs?: JournalTransitLegDto[];
 }
 
 export interface JournalBookDto {

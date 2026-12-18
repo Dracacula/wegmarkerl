@@ -31,7 +31,7 @@ export function ModeSwitch({ design, onChange }: { design: boolean; onChange(des
   );
 }
 
-const HEADER_BUTTON = `grid size-8 place-items-center rounded-lg border-0 p-0 text-[var(--book-ink)] disabled:opacity-40 ${FOCUS}`;
+const HEADER_BUTTON = `grid size-8 place-items-center rounded-full border-0 p-0 text-[var(--book-ink)] disabled:opacity-40 ${FOCUS}`;
 const QUIET_RING = '0 0 0 1px var(--book-rule-strong)';
 
 /** Undo and redo while designing, as the header's 32 px icon buttons. */
@@ -57,7 +57,7 @@ export function DoneButton({ onDone, iconOnly = false }: { onDone(): void; iconO
       data-testid="design-done"
       onClick={onDone}
       title={iconOnly ? t('book.design.done') : undefined}
-      className={`inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border-0 text-sm font-semibold ${iconOnly ? 'w-8 p-0' : 'px-3.5'} ${FOCUS}`}
+      className={`inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-full border-0 text-sm font-semibold ${iconOnly ? 'w-8 p-0' : 'px-3.5'} ${FOCUS}`}
       style={{ background: 'var(--book-green)', color: 'var(--book-on-green)' }}
     >
       <Check aria-hidden="true" width={15} height={15} />

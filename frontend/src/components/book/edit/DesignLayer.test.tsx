@@ -56,6 +56,8 @@ const photo = {
 const note = { id: 'note-1', type: 'note', text: 'hello', fontScale: 1, variant: 'lined', x: 10, y: 75, w: 40, h: 15, rotation: 0, zIndex: 2 } as JournalElement;
 const sticker = { id: 'sticker-1', type: 'sticker', stickerId: 'brass-pin', x: 70, y: 75, w: 10, h: 8, rotation: 0, zIndex: 3 } as JournalElement;
 
+const stamp = { id: 'stamp-1', type: 'stamp', countryCode: 'PT', x: 60, y: 5, w: 25, h: 18, rotation: 0, zIndex: 4 } as JournalElement;
+
 const page = (id: string, kind: JournalPageDocV2['kind'], dayId?: string, elements: JournalElement[] = []) =>
   ({ id, kind, ...(dayId ? { dayId, dayNumber: 1 } : {}), arrangedBy: 'auto', elements }) as JournalPageDocV2;
 
@@ -71,7 +73,7 @@ function journalResponse(): JournalResponseDto {
       fillMode: 'manual',
       generatedDayKeys: [],
       removedDayKeys: [],
-      pages: [page('op', 'opener'), page('d0', 'day', DAY, [photo, note, sticker])],
+      pages: [page('op', 'opener'), page('d0', 'day', DAY, [photo, note, sticker, stamp])],
     }),
     revision: 1,
     canEdit: true,
@@ -244,6 +246,17 @@ describe('design mode', () => {
     tap(screen.getByTestId('book-element-sticker-1'));
     await screen.findByTestId('item-tag');
     expect(screen.queryByTestId('item-style')).toBeNull();
+  });
+
+  it('offers Duplicate for a note but not for a stamp, which the chapter keeps once per country', async () => {
+    await mounted();
+    await enterDesign();
+    tap(screen.getByTestId('book-element-note-1'));
+    await screen.findByTestId('item-tag');
+    expect(screen.getByRole('button', { name: 'Duplicate' })).toBeInTheDocument();
+    tap(screen.getByTestId('book-element-stamp-1'));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Duplicate' })).toBeNull());
+    expect(screen.getByTestId('item-tag')).toBeInTheDocument();
   });
 
   it('Move to page moves the item to the chosen page', async () => {

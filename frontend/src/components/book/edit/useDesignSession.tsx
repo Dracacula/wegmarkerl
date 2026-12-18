@@ -13,6 +13,7 @@ import { applyDrag, bringForward, clampMove, sendBackward } from '../domain/geom
 import { withChoice } from '../config/itemOptions';
 import { keyAction } from '../domain/gestures';
 import { isBookScope } from '../domain/bookScope';
+import { isSingleUseElement } from '../domain/pageOps';
 import { moveElementAcross } from '../domain/crossDocument';
 import { commitElement, commitPageElements, reparent, resolveDrop } from '../domain/reparent';
 import type { TurnPress } from '../render/useTurnGesture';
@@ -83,7 +84,7 @@ export function useDesignSession({ book, onHoldEdge, onTurn, visible, trayVarian
   const actions: ItemActions = {
     forward: () => edit('forward', (doc, ref) => commitPageElements(doc, ref.pageId, bringForward(pageOf(doc, ref)?.elements ?? [], ref.elementId))),
     backward: () => edit('backward', (doc, ref) => commitPageElements(doc, ref.pageId, sendBackward(pageOf(doc, ref)?.elements ?? [], ref.elementId))),
-    duplicate: () => {
+    duplicate: element && isSingleUseElement(element.type) ? undefined : () => {
       if (!selected || !element) return;
       const page = getDoc(selected.tripId) && pageOf(getDoc(selected.tripId)!, selected);
       if (!page || page.elements.length >= CHAPTER_LIMITS.elementsPerPage) return;

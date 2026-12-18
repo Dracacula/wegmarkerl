@@ -18,14 +18,11 @@ function haversineMeters(lat1: number, lon1: number, lat2: number, lon2: number)
   return 2 * EARTH_RADIUS_M * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-/** Distance prefers the server's routed total and falls back to the straight lines between located stops. */
+/** Distance is the straight lines between located stops, in itinerary order. */
 export function computeTripStats(trip: JournalTripDto): TripStats {
-  let distanceMeters =
-    typeof trip.totalDistanceMeters === 'number' && Number.isFinite(trip.totalDistanceMeters) && trip.totalDistanceMeters > 0
-      ? trip.totalDistanceMeters
-      : 0;
+  let distanceMeters = 0;
 
-  if (distanceMeters === 0 && trip.stops.length > 1) {
+  if (trip.stops.length > 1) {
     const located = trip.stops.filter((s) => typeof s.latitude === 'number' && typeof s.longitude === 'number');
     for (let i = 0; i < located.length - 1; i++) {
       distanceMeters += haversineMeters(

@@ -106,4 +106,18 @@ describe('the fold order', () => {
     expect(foldHeader({ available: 0, natural: 250, steps, clearance: 16 })).toEqual([...HEADER_FOLD.order]);
     expect(foldHeader({ available: 130 + 16, natural: 250, steps, clearance: 16 })).toEqual(HEADER_FOLD.order.slice(0, 3));
   });
+
+  it('drops the undo/redo hairline only when everything before it is folded and one more pixel is missing', () => {
+    const steps: FoldStep[] = [
+      { id: 'status', saves: 39 },
+      { id: 'quickAdd', saves: 76 },
+      { id: 'share', saves: 50 },
+      { id: 'done', saves: 49 },
+      { id: 'separator', saves: 1 },
+    ];
+    const natural = 500;
+    const allButHairline = natural - (39 + 76 + 50 + 49);
+    expect(foldHeader({ available: allButHairline + CLEARANCE, natural, steps, clearance: CLEARANCE })).toEqual(['status', 'quickAdd', 'share', 'done']);
+    expect(foldHeader({ available: allButHairline - 1 + CLEARANCE, natural, steps, clearance: CLEARANCE })).toEqual(['status', 'quickAdd', 'share', 'done', 'separator']);
+  });
 });

@@ -744,6 +744,7 @@
       "planned": "Planned",
       "photosLand": "Photos from this day land here",
       "photoHere": "A photo goes here",
+      "photoMissing": "This photo is no longer available",
       "forecast": "Forecast"
     },
     "loading": "Opening your book…",

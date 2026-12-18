@@ -33,6 +33,8 @@ export interface RevisionedDocView<T> {
   doc: T;
   update(fn: (d: T) => T, o?: { immediate?: boolean }): void;
   status: RevisionedStatus;
+  /** An edit is waiting for its debounce, or a save is in flight: closing the tab now would lose it. */
+  unsaved: boolean;
   conflict?: RevisionedConflict;
   loadLatest(): void;
   overwrite(): void;
@@ -81,6 +83,7 @@ export class RevisionedDocumentController<T> {
       this.view = {
         doc: this.doc,
         status: this.status,
+        unsaved: this.dirty || this.status === 'saving',
         conflict: this.conflict,
         update: this.update,
         loadLatest: this.loadLatest,

@@ -15,7 +15,6 @@ const trip = (extra: Partial<JournalTripDto> = {}): JournalTripDto =>
     countries: [],
     stops: [],
     images: [],
-    transitLegs: [],
     days: [
       { dayId: 'd1', dayNumber: 1, kind: 'Day', date: '2026-06-14', title: 'One', isUpcoming: false, weather: { condition: 'rain', tempMinC: 8, tempMaxC: 15.5, locationLabel: 'Porto', date: '2026-06-14' } },
       { dayId: 'd2', dayNumber: 2, kind: 'Day', date: '2026-06-15', title: 'Two', isUpcoming: false, weather: null },
@@ -110,7 +109,8 @@ describe('suggestedLayoutIds', () => {
     const stops = [{ stopId: 's', dayId: 'd1', title: 'A' } as never];
     expect(suggestedLayoutIds({ page: page('a'), trip: trip({ stops }) })).toEqual(['map-stops.v1', 'diary.v1']);
     expect(suggestedLayoutIds({ page: page('a'), trip: trip() })).toEqual(['diary.v1']);
-    const legs = [{ legId: 'l', date: '2026-06-14' } as never];
-    expect(suggestedLayoutIds({ page: page('a'), trip: trip({ transitLegs: legs }) })).toEqual(['ticket-note.v1', 'diary.v1']);
+    const withTicket = trip().days!.map((d) => (d.dayId === 'd1' ? { ...d, hasTicket: true } : d));
+    expect(suggestedLayoutIds({ page: page('a'), trip: trip({ days: withTicket }) })).toEqual(['ticket-note.v1', 'diary.v1']);
+    expect(suggestedLayoutIds({ page: page('b', { dayId: 'd2', dayNumber: 2 }), trip: trip({ days: withTicket }) })).toEqual(['diary.v1']);
   });
 });

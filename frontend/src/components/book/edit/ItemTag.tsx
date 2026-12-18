@@ -8,7 +8,8 @@ import type { JournalElement } from '../domain/chapterTypes';
 export interface ItemActions {
   forward(): void;
   backward(): void;
-  duplicate(): void;
+  /** Absent for a map or stamp: the chapter keeps one of each, so a copy would be dropped on save. */
+  duplicate?(): void;
   /** Absent where the document has only one page to be on. */
   moveToPage?(): void;
   /** Photos only: pick another photo for the same frame. */
@@ -137,9 +138,11 @@ export function ItemTag({ element, actions }: { element: JournalElement; actions
       <TagButton label={t('book.design.backward')} onClick={actions.backward}>
         <SendToBack aria-hidden="true" width={16} height={16} />
       </TagButton>
-      <TagButton label={t('book.design.duplicate')} onClick={actions.duplicate}>
-        <Copy aria-hidden="true" width={16} height={16} />
-      </TagButton>
+      {actions.duplicate && (
+        <TagButton label={t('book.design.duplicate')} onClick={actions.duplicate}>
+          <Copy aria-hidden="true" width={16} height={16} />
+        </TagButton>
+      )}
       {actions.moveToPage && (
         <TagButton label={t('book.design.moveToPage')} onClick={actions.moveToPage}>
           <ArrowRightLeft aria-hidden="true" width={16} height={16} />

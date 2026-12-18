@@ -7,12 +7,7 @@ function trip(over: Partial<JournalTripDto>): JournalTripDto {
 }
 
 describe('computeTripStats', () => {
-  it('prefers the routed distance from the server', () => {
-    const stats = computeTripStats(trip({ totalDistanceMeters: 12345.6 }));
-    expect(stats.distanceMeters).toBe(12346);
-  });
-
-  it('falls back to straight lines between located stops, skipping unlocated ones', () => {
+  it('measures straight lines between located stops, skipping unlocated ones', () => {
     const stats = computeTripStats(
       trip({
         stops: [

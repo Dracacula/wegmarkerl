@@ -125,6 +125,5 @@ export function suggestedLayoutIds({ page, trip }: Pick<TrayContext, 'page' | 't
   const day = findDay(trip, page.dayId, page.dayNumber);
   const photos = imagesForScope(trip, 'day', page.dayId, page.dayNumber).length;
   const stops = stopsForScope(trip, 'day', page.dayId, page.dayNumber).length > 0;
-  const ticket = !!day?.date && (trip.transitLegs ?? []).some((leg) => leg.date === day.date);
-  return suggestLayouts(photos, stops, ticket);
+  return suggestLayouts(photos, stops, day?.hasTicket === true);
 }
