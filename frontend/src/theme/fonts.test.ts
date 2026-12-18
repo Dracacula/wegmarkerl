@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { COVER_OPTIONS } from '../components/book/domain/catalog';
 
 const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8');
 
@@ -50,6 +51,13 @@ describe('self-hosted fonts', () => {
 });
 
 describe('fieldbook tokens', () => {
+  it.each(COVER_OPTIONS.linens)('defines the %s linen swatch for light and dark (built as var(--book-linen-<name>))', (linen) => {
+    const dark = tokensCss.slice(tokensCss.indexOf("[data-theme='dark']"));
+    const light = tokensCss.slice(0, tokensCss.indexOf("[data-theme='dark']"));
+    expect(light).toContain(`--book-linen-${linen}:`);
+    expect(dark).toContain(`--book-linen-${linen}:`);
+  });
+
   const css = tokensCss;
   const names = (block: string) => new Set([...block.matchAll(/(--book-[\w-]+):/g)].map((m) => m[1]));
   const light = names(css.slice(0, css.indexOf("[data-theme='dark']")));

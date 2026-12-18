@@ -59,6 +59,11 @@
   --book-desk-line:rgb(60 48 20/.16);
   --book-linen:#1B5E4B;
   --book-linen-edge:#124033;
+  --book-linen-forest:#1B5E4B;
+  --book-linen-navy:#22395C;
+  --book-linen-oxblood:#7A2E2E;
+  --book-linen-sand:#B9A57E;
+  --book-linen-charcoal:#2F3438;
   --book-paper:#FAF7F0;
   --book-paper-warm:#F3EDE0;
   --book-paper-edge:#E6DFCE;
@@ -192,6 +197,11 @@
   --book-desk-line:rgb(255 244 214/.13);
   --book-linen:#143C31;
   --book-linen-edge:#0A211A;
+  --book-linen-forest:#143C31;
+  --book-linen-navy:#182A44;
+  --book-linen-oxblood:#5A2222;
+  --book-linen-sand:#8C7B5C;
+  --book-linen-charcoal:#22272A;
   --book-paper:#1B2429;
   --book-paper-warm:#222D33;
   --book-paper-edge:#2C3941;
