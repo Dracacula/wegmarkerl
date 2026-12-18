@@ -49,18 +49,19 @@ export function UndoRedoButtons({ history }: { history: BookHistoryApi }) {
   );
 }
 
-export function DoneButton({ onDone }: { onDone(): void }) {
+export function DoneButton({ onDone, iconOnly = false }: { onDone(): void; iconOnly?: boolean }) {
   const { t } = useTranslation();
   return (
     <button
       type="button"
       data-testid="design-done"
       onClick={onDone}
-      className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border-0 px-3.5 text-sm font-semibold ${FOCUS}`}
+      title={iconOnly ? t('book.design.done') : undefined}
+      className={`inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border-0 text-sm font-semibold ${iconOnly ? 'w-8 p-0' : 'px-3.5'} ${FOCUS}`}
       style={{ background: 'var(--book-green)', color: 'var(--book-on-green)' }}
     >
       <Check aria-hidden="true" width={15} height={15} />
-      <span>{t('book.design.done')}</span>
+      {iconOnly ? <span className="sr-only">{t('book.design.done')}</span> : <span>{t('book.design.done')}</span>}
     </button>
   );
 }

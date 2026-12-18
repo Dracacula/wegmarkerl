@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { HEADER_FOLD } from '../config/headerFold';
 import { foldHeader, type FoldStep } from './headerFold';
 
 const CLEARANCE = 16;
@@ -14,7 +15,7 @@ interface Item {
 
 function layout(items: readonly Item[]) {
   const natural = items.reduce((sum, item) => sum + item.full, 0) + GAP * (items.length - 1);
-  const steps: FoldStep[] = ['status', 'quickAdd', 'share'].flatMap((id) => {
+  const steps: FoldStep[] = HEADER_FOLD.order.flatMap((id) => {
     const item = items.find((candidate) => candidate.id === id);
     return item ? [{ id, saves: item.full - item.icon }] : [];
   });
@@ -27,7 +28,7 @@ const DE = { status: { id: 'status', full: 100, icon: 22 }, quickRead: { id: 'qu
 const designTools = [fixed('undo', 32), fixed('redo', 32), fixed('sep', 1)];
 const quickIcon = fixed('quickAdd', 32);
 const settings = fixed('settings', 32);
-const done = fixed('done', 81);
+const done = { id: 'done', full: 81, icon: 32 };
 
 const WIDTHS = [1280, 1100, 1024] as const;
 
@@ -50,8 +51,8 @@ describe('foldHeader by window width', () => {
     { name: 'German, designing', items: [DE.status, ...designTools, quickIcon, done], folded: [[], [], ['status']] },
     { name: 'English, reading, with Share and Chapter settings', items: [EN.status, EN.quickRead, EN.share, settings], folded: [[], [], ['status']] },
     { name: 'German, reading, with Share and Chapter settings', items: [DE.status, DE.quickRead, DE.share, settings], folded: [[], ['status'], ['status', 'quickAdd']] },
-    { name: 'English, designing, with Share and Chapter settings', items: [EN.status, ...designTools, quickIcon, EN.share, settings, done], folded: [[], ['status', 'share'], ['status', 'share']] },
-    { name: 'German, designing, with Share and Chapter settings', items: [DE.status, ...designTools, quickIcon, DE.share, settings, done], folded: [['status'], ['status', 'share'], ['status', 'share']] },
+    { name: 'English, designing, with Share and Chapter settings', items: [EN.status, ...designTools, quickIcon, EN.share, settings, done], folded: [[], ['status', 'share'], ['status', 'share', 'done']] },
+    { name: 'German, designing, with Share and Chapter settings', items: [DE.status, ...designTools, quickIcon, DE.share, settings, done], folded: [['status'], ['status', 'share'], ['status', 'share', 'done']] },
   ];
 
   for (const row of rows) {
@@ -92,5 +93,17 @@ describe('foldHeader boundaries', () => {
 
   it('skips an item that is an icon already', () => {
     expect(foldHeader({ available: 0, natural: 200, steps: [{ id: 'status', saves: 40 }, { id: 'quickAdd', saves: 0 }], clearance: 16 })).toEqual(['status']);
+  });
+});
+
+describe('the fold order', () => {
+  it('folds Saved, Quick add and Share, then Done, and drops the hairline last', () => {
+    expect(HEADER_FOLD.order).toEqual(['status', 'quickAdd', 'share', 'done', 'separator']);
+  });
+
+  it('folds Done only after Saved, Quick add and Share are icons', () => {
+    const steps: FoldStep[] = HEADER_FOLD.order.map((id) => ({ id, saves: 40 }));
+    expect(foldHeader({ available: 0, natural: 250, steps, clearance: 16 })).toEqual([...HEADER_FOLD.order]);
+    expect(foldHeader({ available: 130 + 16, natural: 250, steps, clearance: 16 })).toEqual(HEADER_FOLD.order.slice(0, 3));
   });
 });

@@ -283,6 +283,25 @@ describe('useBook chapter sync', () => {
     expect(mocks.saveChapter).toHaveBeenLastCalledWith(TRIP, expect.objectContaining({ chapterId: 'ch-shared', expectedRevision: 1 }));
   });
 
+  it('an unsaved edit of the old chapter is saved into the old chapter when a remote swap replaces it, never into the new one', async () => {
+    const { result, client } = await mount();
+    const oldChapterId = mocks.journal.mock.results[0] ? (await mocks.journal.mock.results[0].value).trips[0].activeChapter.id : undefined;
+    act(() => result.current.chapter(TRIP)!.update((d) => ({ ...d, fillMode: 'manual' })));
+    const swapped = journalResponse(chapterJson([{ id: 'op2', kind: 'opener', arrangedBy: 'auto', elements: [] }]), 1);
+    swapped.trips[0].activeChapter = { ...swapped.trips[0].activeChapter!, id: 'ch-shared', isShared: true };
+    mocks.journal.mockResolvedValue(swapped);
+    await act(() => client.invalidateQueries({ queryKey: JOURNAL_QUERY_KEY }));
+    await waitFor(() => expect(result.current.chapter(TRIP)!.doc.pages.map((p) => p.id)).toEqual(['op2']));
+    await waitFor(() => expect(mocks.saveChapter).toHaveBeenCalled());
+
+    const targets = mocks.saveChapter.mock.calls.map((call) => call[1].chapterId);
+    expect(oldChapterId).toBeDefined();
+    expect(targets).not.toContain('ch-shared');
+    expect(targets).toEqual([oldChapterId]);
+    expect(result.current.chapter(TRIP)!.doc.pages.map((p) => p.id)).toEqual(['op2']);
+    expect(client.getQueryData<JournalResponseDto>(JOURNAL_QUERY_KEY)!.trips[0].activeChapter!.id).toBe('ch-shared');
+  });
+
   it('saves the book with its revision', async () => {
     const { result } = await mount();
     act(() => result.current.book.update((d) => ({ ...d, cover: { ...d.cover, title: 'Alps' } })));

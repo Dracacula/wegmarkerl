@@ -127,7 +127,7 @@ export function QuickAdd({ book, variant, iconOnly = false }: { book: QuickAddBo
           aria-label={label}
           title={label}
           className={`inline-flex items-center justify-center gap-1.5 border-0 text-sm font-semibold ${
-            bar ? 'h-10 rounded-full px-4' : `h-8 rounded-lg ${iconOnly ? 'w-8 p-0' : 'px-3.5'}`
+            bar ? 'h-10 rounded-full px-4' : `h-8 rounded-full ${iconOnly ? 'w-8 p-0' : 'px-3.5'}`
           } ${FOCUS}`}
           style={{
             background: 'var(--book-pop)',

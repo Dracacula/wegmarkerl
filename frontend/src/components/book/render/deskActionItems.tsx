@@ -20,11 +20,11 @@ export function deskActionItems({ book, chapters, design, history, onDone, after
     ...(design
       ? [
           { id: 'history', render: () => <UndoRedoButtons history={history} /> },
-          { id: 'separator', render: () => <span aria-hidden="true" className="mx-0.5 h-5 w-px bg-[var(--book-desk-line)]" /> },
+          { id: 'separator', render: (folded: boolean) => (folded ? null : <span aria-hidden="true" className="mx-0.5 h-5 w-px bg-[var(--book-desk-line)]" />) },
         ]
       : []),
     { id: 'quickAdd', render: (folded) => <QuickAdd book={book} variant="header" iconOnly={folded || design} /> },
     ...afterQuickAdd,
-    ...(design ? [{ id: 'done', render: () => <DoneButton onDone={onDone} /> }] : []),
+    ...(design ? [{ id: 'done', render: (folded: boolean) => <DoneButton onDone={onDone} iconOnly={folded} /> }] : []),
   ];
 }

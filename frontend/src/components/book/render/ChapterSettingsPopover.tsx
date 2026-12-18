@@ -49,7 +49,7 @@ export function ChapterSettingsPopover({ trip, sharing, fillMode, chapterName, d
           data-testid="chapter-settings-open"
           aria-label={label}
           title={label}
-          className={`inline-flex size-8 items-center justify-center rounded-lg border-0 p-0 ${FOCUS}`}
+          className={`inline-flex size-8 items-center justify-center rounded-full border-0 p-0 ${FOCUS}`}
           style={{ background: 'var(--book-pop)', color: 'var(--book-ink)', boxShadow: open ? '0 0 0 1.5px var(--book-brass)' : '0 0 0 1px var(--book-rule-strong)' }}
         >
           <SlidersHorizontal aria-hidden="true" width={16} height={16} className="text-[var(--book-brass-ink)]" />

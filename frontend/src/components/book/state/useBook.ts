@@ -114,6 +114,7 @@ export function useBook(): UseBookResult {
 
   const chapters = useRef(new Map<string, RevisionedDocumentController<JournalDocumentV2>>()).current;
   const chapterIds = useRef(new Map<string, string>()).current;
+  const swappedOut = useRef<RevisionedDocumentController<JournalDocumentV2>[]>([]).current;
   const bookRef = useRef<RevisionedDocView<JournalBookDocument> | null>(null);
   const historyRef = useRef<BookHistory | null>(null);
 
@@ -164,14 +165,13 @@ export function useBook(): UseBookResult {
   }
 
   const saveChapter = useCallback(
-    async (tripId: string, json: string, expectedRevision: number) => {
-      const chapterId = tripsRef.current.find((t) => t.tripId === tripId)?.activeChapter?.id;
-      if (!chapterId) throw new Error(i18n.t('book.sync.chapterGone'));
+    async (tripId: string, chapterId: string, json: string, expectedRevision: number) => {
       await queryClient.cancelQueries({ queryKey: JOURNAL_QUERY_KEY });
       const saved = await api.atlas.saveJournalChapter(tripId, { chapterId, expectedRevision, documentJson: json });
+      // A chapter that was swapped out meanwhile keeps its save but must not replace the trip's new chapter in the cache.
       queryClient.setQueryData<JournalResponseDto>(JOURNAL_QUERY_KEY, (current) =>
         current
-          ? { ...current, trips: current.trips.map((t) => (t.tripId === tripId ? { ...t, activeChapter: saved } : t)) }
+          ? { ...current, trips: current.trips.map((t) => (t.tripId === tripId && t.activeChapter?.id === chapterId ? { ...t, activeChapter: saved } : t)) }
           : current
       );
       return { revision: saved.revision, json: saved.documentJson };
@@ -192,7 +192,7 @@ export function useBook(): UseBookResult {
     let controller = chapters.get(trip.tripId);
     // Sharing on or off, or joining, swaps the trip's chapter for another one whose revision is unrelated.
     if (controller && chapterIds.get(trip.tripId) !== chapter.id) {
-      controller.detach();
+      swappedOut.push(controller);
       chapters.delete(trip.tripId);
       controller = undefined;
     }
@@ -205,7 +205,7 @@ export function useBook(): UseBookResult {
         parse: (json) => normalizeBands(trip.tripId, parseChapterDocument(json)),
         normalize: (doc) => normalizeBands(trip.tripId, doc),
         serialize: serializeChapterDocument,
-        save: (json, expectedRevision) => saveChapter(trip.tripId, json, expectedRevision),
+        save: (json, expectedRevision) => saveChapter(trip.tripId, chapter.id, json, expectedRevision),
         onReplaced: (doc) => history.rebase(trip.tripId, doc, true),
       });
       controller.subscribe(bump);
@@ -216,6 +216,11 @@ export function useBook(): UseBookResult {
     return controller;
   };
   for (const trip of trips) ensureChapter(trip);
+
+  // Detaching saves an unsaved edit, so it runs after the commit and not while rendering.
+  useEffect(() => {
+    for (const controller of swappedOut.splice(0)) controller.detach();
+  }, [trips, swappedOut]);
 
   useEffect(() => {
     for (const trip of trips) {

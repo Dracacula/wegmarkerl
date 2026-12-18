@@ -897,8 +897,7 @@
     },
     "sync": {
       "photoLabel": "Photo",
-      "notImage": "Not an image file",
-      "chapterGone": "Chapter is no longer available"
+      "notImage": "Not an image file"
     },
     "design": {
       "toggle": "Design",

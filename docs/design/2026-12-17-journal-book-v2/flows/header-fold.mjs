@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
-import { LIMITS, openBook } from './book.mjs';
+import { JOURNAL_ROUTE, LIMITS, openBook } from './book.mjs';
 
 const ME_ENDPOINT = '/api/auth/me';
+const JOURNAL_ENDPOINT = '/api/atlas/journal';
 const LOCALE_STORAGE_KEY = 'wegmarkerl.locale';
 const DESKTOP_MIN_WIDTH = 1024;
 const SIZES = [
@@ -28,10 +29,20 @@ const api = (page, method, path, body) =>
     { method, path, body },
   );
 
+/** A chapter page carries Share and Chapter settings too, so the group is measured at its fullest there. */
+async function openChapterBook(page, baseUrl) {
+  const { trips } = await api(page, 'GET', JOURNAL_ENDPOINT);
+  const trip = trips.find((candidate) => candidate.activeChapter && candidate.role !== 'Viewer');
+  assert.ok(trip, 'demo precondition: no trip with an editable chapter');
+  await openBook(page, baseUrl, `${JOURNAL_ROUTE}/${trip.tripId}`);
+  await page.getByTestId('share-open').waitFor({ timeout: LIMITS.waitMs });
+  await page.getByTestId('chapter-settings-open').waitFor({ timeout: LIMITS.waitMs });
+}
+
 async function setLocale(page, baseUrl, locale) {
   await api(page, 'PATCH', ME_ENDPOINT, { locale });
   await page.evaluate(({ key, value }) => window.localStorage.setItem(key, value), { key: LOCALE_STORAGE_KEY, value: locale });
-  await openBook(page, baseUrl);
+  await openChapterBook(page, baseUrl);
   assert.equal(await page.getByTestId('book').getAttribute('lang'), locale, `the book is not in ${locale}`);
 }
 
@@ -73,7 +84,7 @@ async function leaveDesign(page) {
 /** The app header's book actions fold by room: at 1100 and 1024 px, reading and designing, in English and German, they stay clear of the centred switch. */
 export default async function ({ page, baseUrl, viewport, shot }) {
   if (viewport.width < DESKTOP_MIN_WIDTH) return;
-  await openBook(page, baseUrl);
+  await openChapterBook(page, baseUrl);
   const { locale: original } = await api(page, 'GET', ME_ENDPOINT);
   try {
     for (const locale of LOCALES) {
