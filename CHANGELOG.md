@@ -35,6 +35,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Tap-to-check PWA updates on the Settings version label with `Cache-Control: no-cache` on `/sw.js`, `/index.html`, and `/manifest.webmanifest`
 
 ### Fixed
+- A journal share link made by an Owner serves that Owner's own personal chapter (or the shared chapter while shared mode is on), also on a trip with several Owners. A link stops working when its creator is deleted or is no longer an Owner, instead of showing another chapter.
+- Turning the shared journal off and on again no longer replaces your personal journal edits with an older shared copy.
+- Importing a trip archive whose journal has a photo strip no longer fails.
+- A journal link opened before the trip starts shows only the opening page, also when you placed extra pages in front of the day pages.
+- Deleting a photo that sits on a journal page removes it from the page, so the chapter keeps saving; a photo that cannot load shows a quiet placeholder instead of a broken image.
+- In the journal's design mode, Duplicate is no longer offered for a map or a stamp (the chapter keeps one of each), and closing the tab warns while an edit is still waiting to be saved. A failed save of the cover, bookplate or contents now shows in the header, and Done, undo and redo are round like their neighbours.
 - Undoing the delete of a journal page keeps its stamps, also when the stamp's country is locked again or the stamp is an old one without a country.
 - A journal note you wrote before the journal book existed (the old single note per trip) no longer shows up on share links after it moves into your book. It stays private until you edit that note's text in the book; spill pages made only of it are left out too.
 
