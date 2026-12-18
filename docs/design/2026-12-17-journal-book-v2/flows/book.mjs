@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { clearHeaderBand } from './headerBand.mjs';
 
 export const JOURNAL_ROUTE = '/journal';
 export const DESKTOP_SIZE = Object.freeze({ width: 1280, height: 800 });
@@ -122,22 +123,27 @@ export function watchCspViolations(page) {
 const SAVE_DEBOUNCE_MS = 1200;
 const SAVE_WAIT_MS = 15000;
 
-/** The demo book must end exactly as a flow found it: these read it back from the API and wait for the autosave. */
-export const bookState = (page) =>
-  page.evaluate(async () => {
-    const res = await fetch('/api/atlas/journal', { credentials: 'include' });
-    const { trips } = await res.json();
-    return trips
-      .filter((trip) => trip.activeChapter)
-      .map((trip) => ({
+/** The demo book must end exactly as a flow found it: these read it back from the API and wait for the autosave. Pages are compared as the app normalizes them (see headerBand.mjs). */
+export const bookState = async (page) => {
+  const { trips, today } = await page.evaluate(async () => (await fetch('/api/atlas/journal', { credentials: 'include' })).json());
+  return trips
+    .filter((trip) => trip.activeChapter)
+    .map((trip) => {
+      const dates = new Map((trip.days ?? []).map((day) => [day.dayId, day.date]));
+      return {
         tripId: trip.tripId,
-        pages: JSON.parse(trip.activeChapter.documentJson).pages.map((p) => ({
-          id: p.id,
-          arrangedBy: p.arrangedBy,
-          elements: p.elements.map((e) => [e.id, e.x, e.y, e.w, e.h, e.rotation, e.zIndex, e.slotId ?? null]),
-        })),
-      }));
-  });
+        pages: JSON.parse(trip.activeChapter.documentJson).pages.map((raw) => {
+          const date = dates.get(raw.dayId ?? '') ?? null;
+          const p = clearHeaderBand(raw, raw.kind === 'day' && (date === null || date > today));
+          return {
+            id: p.id,
+            arrangedBy: p.arrangedBy,
+            elements: p.elements.map((e) => [e.id, e.x, e.y, e.w, e.h, e.rotation, e.zIndex, e.slotId ?? null]),
+          };
+        }),
+      };
+    });
+};
 
 /** Counts autosave PUTs still in flight, so the flow can tell when the book has been written back. */
 export function watchSaves(page) {

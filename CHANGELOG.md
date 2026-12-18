@@ -40,7 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - The old journal studio (its toolbox, spread overview and auto-arrange) is gone; the journal is the Fieldbook book above. Fraunces, Plus Jakarta Sans, Instrument Sans, Kalam and Barlow Semi Condensed are served by the app itself, so the journal loads no outside fonts and the Content-Security-Policy stays strict.
-- Journal chapters from the old scrapbook keep their header clear: content blocks that sat under a day's title or the opener title move down to just below it, and a long opener title wraps over two lines instead of being cut off. On an upcoming day a long title ends before the "Upcoming" mark, and German compound words in the book's labels are hyphenated.
+- Journal pages without a layout (old scrapbook pages) keep their header clear: content blocks never start under a day's title or the opener title. Old pages are fixed once, the first time a chapter is saved after the update, and a block you drag, move or resize into the header stops just below it. A long opener title wraps over two lines instead of being cut off. On an upcoming day a long title ends before the "Upcoming" mark, and German compound words in the book's labels are hyphenated.
 - Journal chapters use schema v2: existing chapters upgrade automatically, chapters hold up to 120 pages, and a new passport stamp is only accepted for a country the trip has already unlocked (one stamp per country; stored stamps stay)
 - Atlas country foil now unlocks on departure day (and per country on the first day visited, Advent-calendar style), while the Travel Journal opens immediately on `/journal` without foil gating and includes upcoming trips in its customizable Index
 

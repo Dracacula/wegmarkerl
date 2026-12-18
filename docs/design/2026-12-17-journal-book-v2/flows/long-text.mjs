@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { LIMITS, openBook, settled, waitForTurnEnd, watchSaves } from './book.mjs';
 
 const BOOK_ENDPOINT = '/api/atlas/journal/book';
+const ME_ENDPOINT = '/api/auth/me';
+const LOCALE_STORAGE_KEY = 'wegmarkerl.locale';
 const TITLE_MAX = 80;
 const SAVE_WAIT_MS = 8000;
 const POLL_MS = 150;
@@ -96,19 +98,36 @@ async function restoreBook(page, before) {
   assert.deepEqual(JSON.parse(after.documentJson), JSON.parse(before.documentJson), 'the book is not as it was');
 }
 
+/** The flow runs in German whatever the account speaks; the account language is put back afterwards. Returns the language to restore, or null when none was changed. */
+async function switchToGerman(page) {
+  const { locale } = await api(page, 'GET', ME_ENDPOINT);
+  if (locale === GERMAN) return null;
+  await api(page, 'PATCH', ME_ENDPOINT, { locale: GERMAN });
+  return locale;
+}
+
+async function restoreLocale(page, locale) {
+  await api(page, 'PATCH', ME_ENDPOINT, { locale });
+  await page.evaluate(({ key, value }) => window.localStorage.setItem(key, value), { key: LOCALE_STORAGE_KEY, value: locale });
+}
+
 /** Long German words must wrap, truncate or hyphenate inside their box; nothing may push the page sideways. */
 export default async function ({ page, baseUrl, viewport, shot }) {
   const desktop = viewport.width >= 1024;
   await openBook(page, baseUrl);
-  assert.equal(await page.getByTestId('book').getAttribute('lang'), GERMAN, 'the demo account is not German, so the German labels are not under test');
-  assert.equal(await page.getByTestId('book').evaluate((node) => getComputedStyle(node).hyphens), 'auto', 'the book does not hyphenate');
-
+  const previousLocale = await switchToGerman(page);
   const saves = watchSaves(page);
-  const before = await readBook(page);
-  const originalTitle = JSON.parse(before.documentJson).cover.title;
-  assert.notEqual(originalTitle, LONG_TITLE.slice(0, TITLE_MAX), 'demo precondition: the cover already has the long title');
+  let before;
+  let failure = null;
 
   try {
+    if (previousLocale) await openBook(page, baseUrl);
+    before = await readBook(page);
+    assert.equal(await page.getByTestId('book').getAttribute('lang'), GERMAN, 'the book is not in German, so the German labels are not under test');
+    assert.equal(await page.getByTestId('book').evaluate((node) => getComputedStyle(node).hyphens), 'auto', 'the book does not hyphenate');
+    const originalTitle = JSON.parse(before.documentJson).cover.title;
+    assert.notEqual(originalTitle, LONG_TITLE.slice(0, TITLE_MAX), 'demo precondition: the cover already has the long title');
+
     await enterDesign(page);
     await typeInto(page, 'book-cover-title', LONG_TITLE);
     const title = page.getByTestId('book-cover-title');
@@ -145,8 +164,19 @@ export default async function ({ page, baseUrl, viewport, shot }) {
     await assertNoPageOverflow(page, 'a day page in design mode');
     await shot('long-text-tray');
     await leaveDesign(page);
-  } finally {
-    await settled(page, saves);
-    await restoreBook(page, before);
+  } catch (error) {
+    failure = error;
   }
+
+  // Every cleanup step runs; a cleanup error never hides the error the flow failed with.
+  const cleanup = [() => settled(page, saves), () => (before ? restoreBook(page, before) : null), previousLocale ? () => restoreLocale(page, previousLocale) : null];
+  for (const step of cleanup) {
+    if (!step) continue;
+    try {
+      await step();
+    } catch (error) {
+      failure ??= error;
+    }
+  }
+  if (failure) throw failure;
 }
