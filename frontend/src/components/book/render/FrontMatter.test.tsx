@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { setAppLocale } from '@/i18n';
 import { defaultBookDocument } from '../domain/bookDocument';
 import { CoverFace } from './CoverFace';
@@ -9,6 +9,8 @@ import { FrontMatterLeaf, type FrontMatter } from './FrontMatterLeaf';
 import { InsideCover } from './InsideCover';
 import { ContentsPage } from './ContentsPage';
 import { CONTENTS_ROWS_PER_PAGE } from '../config/stage';
+import { rowCapacity } from '../domain/contentsFit';
+import { useState } from 'react';
 import type { BookEdits } from '../edit/useBookEdits';
 
 beforeEach(() => setAppLocale('en'));
@@ -196,5 +198,60 @@ describe('hidden chapters on a full contents page in design mode', () => {
     render(<ContentsPage rows={rows.slice(0, CONTENTS_ROWS_PER_PAGE + 1)} trips={trips} book={defaultBookDocument()} today="2026-06-15" pageIndex={0} mode="design" edits={edits} onJump={none} />);
     expect(screen.queryByTestId('contents-hidden-more')).toBeNull();
     expect(screen.getAllByTestId('contents-row')).toHaveLength(CONTENTS_ROWS_PER_PAGE + 1);
+  });
+});
+
+describe('contents rows with a dedication, and focus after showing a chapter again', () => {
+  const none = () => {};
+  const tripsOf = (n: number) => Array.from({ length: n }, (_, i) => ({ tripId: `t${i}`, title: `Trip ${i}`, startDate: '2026-05-01', days: [], activeChapter: null }) as never);
+  const rowsOf = (n: number, hidden: number[]) =>
+    Array.from({ length: n }, (_, i) => ({ tripId: `t${i}`, leafKey: `t${i}:opener`, number: i + 2, titleOverride: null, hidden: hidden.includes(i), planned: false, days: [] }));
+  const editsWith = (setHidden: (id: string, hidden: boolean) => void) =>
+    ({ contents: { setHeading: none, setDedication: none, renameChapter: none, setHidden }, field: { onBegin: none, onCancel: none, onCommit: none }, settle: none, begin: none, cancel: none }) as unknown as BookEdits;
+
+  it('a filled dedication leaves room for the fold row, so no listed row and no fold row is clipped', () => {
+    const book = defaultBookDocument();
+    book.contents.dedication = 'For Jonas';
+    const hidden = [10, 11];
+    render(<ContentsPage rows={rowsOf(14, hidden)} trips={tripsOf(14)} book={book} today="2026-06-15" pageIndex={0} mode="design" edits={editsWith(none)} onJump={none} />);
+    const list = screen.getByTestId('contents-list');
+    const drawn = screen.getAllByTestId('contents-row').length + (screen.queryByTestId('contents-hidden-more') ? 1 : 0);
+    expect(screen.getByTestId('contents-hidden-more')).toBeInTheDocument();
+    expect(drawn).toBeLessThanOrEqual(rowCapacity({ pageIndex: 0, hasDedication: true }));
+    expect(list).toBeInTheDocument();
+  });
+
+  function Harness({ hidden: start }: { hidden: number[] }) {
+    const [hidden, setHidden] = useState(start);
+    const rows = rowsOf(CONTENTS_ROWS_PER_PAGE + 3, hidden);
+    return (
+      <ContentsPage
+        rows={rows}
+        trips={tripsOf(CONTENTS_ROWS_PER_PAGE + 3)}
+        book={defaultBookDocument()}
+        today="2026-06-15"
+        pageIndex={0}
+        mode="design"
+        edits={editsWith((id, hide) => setHidden((current) => (hide ? [...current, Number(id.slice(1))] : current.filter((n) => n !== Number(id.slice(1))))))}
+        onJump={none}
+      />
+    );
+  }
+  const showAgain = async (title: RegExp) => {
+    fireEvent.pointerDown(within(screen.getByTestId('contents-hidden-more')).getByRole('button'), { button: 0, ctrlKey: false });
+    fireEvent.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: title }));
+  };
+
+  it('focus goes to the row of the chapter just shown when it is on this page', async () => {
+    render(<Harness hidden={[11, 12, 13]} />);
+    await showAgain(/Trip 13/);
+    await waitFor(() => expect(document.activeElement).toBe(within(document.querySelector('[data-trip-id="t13"]') as HTMLElement).getAllByRole('button')[0]));
+  });
+
+  it('focus goes to the list when the fold row is gone and the chapter is on the next page', async () => {
+    render(<Harness hidden={[12, 13]} />);
+    await showAgain(/Trip 12/);
+    await waitFor(() => expect(screen.queryByTestId('contents-hidden-more')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('contents-list')));
   });
 });

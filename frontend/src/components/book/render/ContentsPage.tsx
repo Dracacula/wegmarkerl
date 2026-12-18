@@ -1,12 +1,12 @@
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight, EyeOff, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Menu, MenuItem } from '@/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, MenuItem } from '@/components/ui/dropdown-menu';
 import type { JournalTripDto } from '@/lib/types';
 import { CONTENTS_STYLE, PAPER_SELECTION } from '../config/frontMatter';
 import { BOOK_LIMITS } from '../config/stage';
 import type { JournalBookDocument } from '../domain/bookDocument';
-import { contentsPageRows, type ContentsDayRow, type ContentsRow } from '../domain/bookSequence';
+import { contentsPageRows, hasDedication as bookHasDedication, type ContentsDayRow, type ContentsRow } from '../domain/bookSequence';
 import { parseChapterDocument } from '../domain/chapterDocument';
 import { foldHiddenRows, foldOutFit, rowCapacity } from '../domain/contentsFit';
 import { findDay } from '../domain/dayScope';
@@ -51,14 +51,16 @@ function TodayBadge({ label }: { label: string }) {
 export function ContentsPage({ rows, trips, book, today, pageIndex, mode, edits, onJump }: ContentsPageProps) {
   const { t, i18n } = useTranslation();
   const tripById = useMemo(() => new Map(trips.map((trip) => [trip.tripId, trip])), [trips]);
-  const pageSlice = contentsPageRows(rows, pageIndex);
+  const hasDedication = bookHasDedication(book);
+  const pageSlice = contentsPageRows(rows, pageIndex, hasDedication);
   const heading = book.contents.heading?.trim() || t('book.tabs.contents');
   const dedication = book.contents.dedication?.trim();
-  const hasDedication = Boolean(dedication);
   const todayLabel = t('book.ribbon.today');
   const design = mode === 'design' && edits !== undefined;
   const { rows: pageRows, folded } = mode === 'design' ? foldHiddenRows(pageSlice, rowCapacity({ pageIndex, hasDedication })) : { rows: pageSlice.filter((row) => !row.hidden), folded: [] };
   const drawnRows = pageRows.length + (folded.length > 0 ? 1 : 0);
+  const list = useRef<HTMLOListElement>(null);
+  const shownAgain = useRef<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
 
@@ -128,7 +130,7 @@ export function ContentsPage({ rows, trips, book, today, pageIndex, mode, edits,
             )}
           </header>
         ))}
-      <ol className="min-h-0 flex-1 overflow-hidden" style={{ marginTop: pageIndex === 0 ? CONTENTS_STYLE.listTop : 0 }}>
+      <ol ref={list} tabIndex={-1} data-testid="contents-list" className="min-h-0 flex-1 overflow-hidden outline-none" style={{ marginTop: pageIndex === 0 ? CONTENTS_STYLE.listTop : 0 }}>
         {pageRows.flatMap((row) => {
           const trip = tripById.get(row.tripId);
           if (!trip) return [];
@@ -147,6 +149,7 @@ export function ContentsPage({ rows, trips, book, today, pageIndex, mode, edits,
               data-hidden={row.hidden ? 'true' : undefined}
               data-now={now ? 'true' : undefined}
               data-picked={design && picked === row.tripId ? 'true' : undefined}
+              data-trip-id={row.tripId}
               className="group relative"
             >
               {chapterRow(
@@ -227,9 +230,8 @@ export function ContentsPage({ rows, trips, book, today, pageIndex, mode, edits,
         })}
         {design && edits && folded.length > 0 && (
           <li data-testid="contents-hidden-more">
-            <Menu
-              align="end"
-              trigger={
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
                 <button
                   type="button"
                   className={`flex w-full items-center gap-[9px] rounded-md border-0 bg-transparent px-2 text-left text-[var(--book-pencil)] hover:bg-[var(--book-brass-soft)] ${FOCUS}`}
@@ -238,16 +240,34 @@ export function ContentsPage({ rows, trips, book, today, pageIndex, mode, edits,
                   <EyeOff aria-hidden="true" width={CONTENTS_STYLE.chevron} height={CONTENTS_STYLE.chevron} className="shrink-0" />
                   <span style={TRUNCATE}>{t('book.contents.moreHidden', { count: folded.length })}</span>
                 </button>
-              }
-            >
-              {folded.map((row) => (
-                <MenuItem key={row.tripId} onSelect={() => edits.contents.setHidden(row.tripId, false)}>
-                  <Undo2 aria-hidden="true" width={15} height={15} className="shrink-0 text-[var(--ink-muted)]" />
-                  <span className="min-w-0 truncate">{row.titleOverride?.trim() || tripById.get(row.tripId)?.title}</span>
-                  <small className="ml-auto shrink-0 pl-3.5 text-[11.5px] text-[var(--ink-muted)]">{t('book.contents.showAgain')}</small>
-                </MenuItem>
-              ))}
-            </Menu>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="end"
+                onCloseAutoFocus={(event) => {
+                  // The fold row may be gone by now; the focus goes to what the person just brought back, never to the body.
+                  if (shownAgain.current === null) return;
+                  event.preventDefault();
+                  const id = shownAgain.current;
+                  shownAgain.current = null;
+                  const row = list.current?.querySelector<HTMLElement>(`[data-trip-id="${id}"] button`);
+                  (row ?? list.current)?.focus();
+                }}
+              >
+                {folded.map((row) => (
+                  <MenuItem
+                    key={row.tripId}
+                    onSelect={() => {
+                      shownAgain.current = row.tripId;
+                      edits.contents.setHidden(row.tripId, false);
+                    }}
+                  >
+                    <Undo2 aria-hidden="true" width={15} height={15} className="shrink-0 text-[var(--ink-muted)]" />
+                    <span className="min-w-0 truncate">{row.titleOverride?.trim() || tripById.get(row.tripId)?.title}</span>
+                    <small className="ml-auto shrink-0 pl-3.5 text-[11.5px] text-[var(--ink-muted)]">{t('book.contents.showAgain')}</small>
+                  </MenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </li>
         )}
       </ol>

@@ -1,7 +1,7 @@
 import type { JournalTripDto } from '@/lib/types';
-import { CONTENTS_ROWS_PER_PAGE } from '../config/stage';
 import type { JournalBookDocument } from './bookDocument';
 import { isUpcoming, parseChapterDocument } from './chapterDocument';
+import { contentsPageCount, contentsPageOf } from './contentsFit';
 
 export type BookLeafKind =
   | 'cover'
@@ -42,6 +42,9 @@ export interface ContentsRow {
 
 const FRONT_MATTER_LEAVES = 2;
 
+/** The dedication line counts only with words in it, in the book and on the page alike. */
+export const hasDedication = (book: JournalBookDocument): boolean => Boolean(book.contents.dedication?.trim());
+
 type LeafDraft = Omit<BookLeaf, 'number'>;
 
 function chapterLeaves(trip: JournalTripDto, today: string): LeafDraft[] {
@@ -76,7 +79,10 @@ export function buildBookSequence(
   // The server (AtlasService.GetJournalAsync) is the only chronological sorter; the order given is the book order.
   const ordered = trips;
   const listed = ordered.filter((trip) => book.contents.chapters[trip.tripId]?.hidden !== true).length;
-  const contentsPages = Math.max(1, Math.ceil(listed / CONTENTS_ROWS_PER_PAGE));
+  const contentsPages = contentsPageCount(listed, {
+    hasDedication: hasDedication(book),
+    anyHidden: ordered.some((trip) => book.contents.chapters[trip.tripId]?.hidden === true),
+  });
 
   const drafts: LeafDraft[] = [
     { key: 'cover', kind: 'cover', upcoming: false },
@@ -113,11 +119,12 @@ export function spreadAt(
   return { left: seq[leftIndex], right: seq[leftIndex + 1] };
 }
 
-/** The rows of one contents page: the listed chapters are cut into pages, a hidden one rides along on the page of the chapter before it. */
-export function contentsPageRows(rows: readonly ContentsRow[], pageIndex: number): ContentsRow[] {
+/** The rows of one contents page: the listed chapters are cut into pages (`listedPerPage`), a hidden one rides along on the page of the chapter before it. */
+export function contentsPageRows(rows: readonly ContentsRow[], pageIndex: number, dedication: boolean): ContentsRow[] {
+  const paging = { hasDedication: dedication, anyHidden: rows.some((row) => row.hidden) };
   let listed = 0;
   return rows.filter((row) => {
-    const page = row.hidden ? Math.floor(Math.max(0, listed - 1) / CONTENTS_ROWS_PER_PAGE) : Math.floor(listed++ / CONTENTS_ROWS_PER_PAGE);
+    const page = contentsPageOf(row.hidden ? Math.max(0, listed - 1) : listed++, paging);
     return page === pageIndex;
   });
 }

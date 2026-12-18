@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { JournalDayDto, JournalTripDto } from '@/lib/types';
 import { CONTENTS_ROWS_PER_PAGE } from '../config/stage';
 import { defaultBookDocument } from './bookDocument';
+import { rowCapacity } from './contentsFit';
 import { buildBookSequence, contentsPageRows, contentsRows, leafIndexOf, spreadAt } from './bookSequence';
 
 const TODAY = '2026-06-15';
@@ -246,14 +247,14 @@ describe('contents pages with hidden chapters', () => {
     const contents = firstPageHidden.seq.filter((l) => l.kind === 'contents');
     expect(contents).toHaveLength(2);
     for (const leaf of contents) {
-      expect(contentsPageRows(firstPageHidden.rows, leaf.pageIndex!).some((row) => !row.hidden)).toBe(true);
+      expect(contentsPageRows(firstPageHidden.rows, leaf.pageIndex!, false).some((row) => !row.hidden)).toBe(true);
     }
   });
 
   it('every shown chapter is on exactly one contents page and keeps the number of its opener', () => {
     const { seq, rows } = build([0, 1, 2, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25]);
     const contents = seq.filter((l) => l.kind === 'contents');
-    const placed = contents.flatMap((leaf) => contentsPageRows(rows, leaf.pageIndex!).filter((row) => !row.hidden));
+    const placed = contents.flatMap((leaf) => contentsPageRows(rows, leaf.pageIndex!, false).filter((row) => !row.hidden));
     expect(placed.map((row) => row.tripId)).toEqual(rows.filter((row) => !row.hidden).map((row) => row.tripId));
     for (const row of placed) {
       expect(row.number).toBe(seq.find((l) => l.tripId === row.tripId && l.kind === 'opener')!.number);
@@ -262,10 +263,10 @@ describe('contents pages with hidden chapters', () => {
 
   it('a hidden chapter follows the page of the chapter before it and takes no room of its own', () => {
     const { rows } = build([CONTENTS_ROWS_PER_PAGE]);
-    const first = contentsPageRows(rows, 0);
+    const first = contentsPageRows(rows, 0, false);
     expect(first.filter((row) => !row.hidden)).toHaveLength(CONTENTS_ROWS_PER_PAGE);
     expect(first.some((row) => row.hidden)).toBe(true);
-    expect(contentsPageRows(rows, 1).some((row) => row.hidden)).toBe(false);
+    expect(contentsPageRows(rows, 1, false).some((row) => row.hidden)).toBe(false);
   });
 });
 
@@ -285,5 +286,38 @@ describe('leafIndexOf', () => {
     const shorter = buildBookSequence(trips, doc, TODAY);
     expect(shorter.filter((l) => l.kind === 'contents')).toHaveLength(1);
     expect(leafIndexOf(shorter, 'contents-1')).toBe(2);
+  });
+});
+
+describe('the first contents page with a dedication and hidden chapters', () => {
+  const trips = Array.from({ length: CONTENTS_ROWS_PER_PAGE + 2 }, (_, i) => trip(i + 1));
+  const build = (dedication: string | undefined, hide: number[]) => {
+    const doc = defaultBookDocument();
+    doc.contents.dedication = dedication;
+    for (const n of hide) doc.contents.chapters[trips[n].tripId] = { hidden: true };
+    const seq = buildBookSequence(trips, doc, TODAY);
+    return { seq, rows: contentsRows(seq, doc, undefined, { includeHidden: true }) };
+  };
+  const listedOn = (rows: ReturnType<typeof contentsRows>, page: number, dedication: boolean) => contentsPageRows(rows, page, dedication).filter((row) => !row.hidden).length;
+
+  it('lists fewer chapters so the fold row of the hidden ones still fits, and the rest move to the next contents page', () => {
+    const { seq, rows } = build('For Jonas', [10, 11]);
+    const first = listedOn(rows, 0, true);
+    expect(first + 1).toBeLessThanOrEqual(rowCapacity({ pageIndex: 0, hasDedication: true }));
+    const contents = seq.filter((l) => l.kind === 'contents');
+    expect(contents.length).toBeGreaterThan(1);
+    const placed = contents.flatMap((leaf) => contentsPageRows(rows, leaf.pageIndex!, true).filter((row) => !row.hidden));
+    expect(placed.map((row) => row.tripId)).toEqual(rows.filter((row) => !row.hidden).map((row) => row.tripId));
+  });
+
+  it('without a dedication, or without hidden chapters, the first page keeps its full row count', () => {
+    expect(listedOn(build(undefined, [10, 11]).rows, 0, false)).toBe(CONTENTS_ROWS_PER_PAGE);
+    expect(listedOn(build('For Jonas', []).rows, 0, true)).toBe(Math.min(CONTENTS_ROWS_PER_PAGE, rowCapacity({ pageIndex: 0, hasDedication: true })));
+  });
+
+  it('the contents leaves follow the same rule, so reading and designing have the same page numbers', () => {
+    const contents = (dedication: string | undefined) => build(dedication, [10, 11]).seq.filter((l) => l.kind === 'contents').length;
+    expect(contents(undefined)).toBe(1);
+    expect(contents('For Jonas')).toBe(2);
   });
 });

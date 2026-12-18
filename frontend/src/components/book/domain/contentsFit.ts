@@ -1,5 +1,5 @@
 import { CONTENTS_STYLE } from '../config/frontMatter';
-import { PAGE_H } from '../config/stage';
+import { CONTENTS_ROWS_PER_PAGE, PAGE_H } from '../config/stage';
 
 export interface DayFoldOut {
   /** Day rows to draw. */
@@ -17,6 +17,31 @@ function listRoom(pageIndex: number, hasDedication: boolean): number {
 /** Chapter rows that fit one contents page. */
 export function rowCapacity(options: { pageIndex: number; hasDedication: boolean }): number {
   return Math.floor(listRoom(options.pageIndex, options.hasDedication) / CONTENTS_STYLE.chapterRowH);
+}
+
+export interface ContentsPaging {
+  /** The dedication line is on the first page, taking room from its list. */
+  hasDedication: boolean;
+  /** Some chapter is hidden: designing may need a fold row, so both modes keep one row of room for it. */
+  anyHidden: boolean;
+}
+
+/** Listed chapters on one contents page. Never more than the page holds, so a listed row is never clipped; one row of room is kept for the fold row while any chapter is hidden. */
+export function listedPerPage(pageIndex: number, { hasDedication, anyHidden }: ContentsPaging): number {
+  const room = rowCapacity({ pageIndex, hasDedication }) - (anyHidden ? 1 : 0);
+  return Math.max(1, Math.min(CONTENTS_ROWS_PER_PAGE, room));
+}
+
+/** Which contents page the `listedIndex`-th listed chapter (from 0) is on. */
+export function contentsPageOf(listedIndex: number, paging: ContentsPaging): number {
+  const first = listedPerPage(0, paging);
+  if (listedIndex < first) return 0;
+  return 1 + Math.floor((listedIndex - first) / listedPerPage(1, paging));
+}
+
+/** Contents pages needed for `listed` chapters; there is always at least one. */
+export function contentsPageCount(listed: number, paging: ContentsPaging): number {
+  return listed === 0 ? 1 : contentsPageOf(listed - 1, paging) + 1;
 }
 
 /**

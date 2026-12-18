@@ -10,9 +10,20 @@ const TITLE_MAX = 80;
 const NEW_HEADING = 'Unsere Tage, geordnet';
 const LONG_TRIP_DAYS = 14;
 const ROW_CAPACITY_FILLERS = 6;
-/** Contains today and starts before the demo's own current trip, so its fold-out is the open one. */
-const LONG_TRIP = { title: 'Zz long fold-out', startDate: '2026-12-10', endDate: '2026-12-23' };
-const FILLER = (n) => ({ title: `Zz filler ${n}`, startDate: `2030-01-0${n}`, endDate: `2030-01-0${n}` });
+const DAY_MS = 24 * 60 * 60 * 1000;
+const LONG_TRIP_BEFORE_TODAY_DAYS = 8;
+const FILLER_YEARS_AHEAD = 4;
+const SAVE_DEBOUNCE_MS = 1200;
+const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
+/** Contains the server's today and starts a week before it, so it sorts before the demo's current trip and its fold-out is the open one. */
+const longTripAround = (today) => {
+  const ms = Date.parse(`${today}T00:00:00Z`);
+  return { title: 'Zz long fold-out', startDate: isoDay(ms - LONG_TRIP_BEFORE_TODAY_DAYS * DAY_MS), endDate: isoDay(ms + (LONG_TRIP_DAYS - LONG_TRIP_BEFORE_TODAY_DAYS - 1) * DAY_MS) };
+};
+const fillerAfter = (today, n) => {
+  const day = isoDay(Date.parse(`${today}T00:00:00Z`) + FILLER_YEARS_AHEAD * 366 * DAY_MS + n * DAY_MS);
+  return { title: `Zz filler ${n}`, startDate: day, endDate: day };
+};
 const LONG_TITLE = 'Mein langes Reisetagebuch über Dolomiten Südtirol Trentino und die vielen Herbstwanderungen im Jahr';
 
 const readBook = (page) =>
@@ -50,6 +61,15 @@ const api = (page, method, path, body) =>
   );
 
 const tripIds = async (page) => (await api(page, 'GET', '/api/trips')).map((trip) => trip.id).sort();
+
+/** Whatever the flow hid or renamed on its own trips leaves the book first, so a failure half-way does not leave entries for trips that are gone. */
+async function dropChapterEntries(page, ids) {
+  const current = await api(page, 'GET', '/api/atlas/journal/book');
+  const doc = JSON.parse(current.documentJson);
+  if (!ids.some((id) => id in doc.contents.chapters)) return;
+  for (const id of ids) delete doc.contents.chapters[id];
+  await api(page, 'PUT', '/api/atlas/journal/book', { documentJson: JSON.stringify(doc), expectedRevision: current.revision });
+}
 
 async function enterDesign(page) {
   await page.getByTestId('design-toggle').click();
@@ -95,6 +115,9 @@ export default async function ({ page, baseUrl, viewport, shot }) {
   assert.equal(before.bookplate.nameOverride, undefined, 'demo precondition: the bookplate already has its own wording');
   assert.deepEqual(before.contents.decor, [], 'demo precondition: the contents page already has decor');
   assert.ok(before.cover.front === 'photo' && !before.cover.photoAttachmentId, 'demo precondition: the cover must be a photo front without a photo');
+  const existing = new Set(await tripIds(page));
+  const stale = Object.keys(before.contents.chapters).filter((id) => !existing.has(id));
+  assert.deepEqual(stale, [], 'demo precondition: the contents hold entries for trips that no longer exist');
   const originalLinen = before.cover.linen;
   const linen = originalLinen === 'navy' ? 'oxblood' : 'navy';
   const originalTitle = before.cover.title;
@@ -230,12 +253,15 @@ export default async function ({ page, baseUrl, viewport, shot }) {
  */
 async function fitsContentsPage(page, { desktop, shot, before }) {
   const tripsBefore = await tripIds(page);
+  const today = (await api(page, 'GET', '/api/atlas/journal')).today;
+  const longTrip = longTripAround(today);
   const made = [];
   try {
-    made.push((await api(page, 'POST', '/api/trips', LONG_TRIP)).id);
+    made.push((await api(page, 'POST', '/api/trips', longTrip)).id);
     await reloadToCover(page);
     await openContents(page, desktop);
 
+    assert.match((await page.locator('[data-testid="contents-row"][data-open="true"]').first().textContent()) ?? '', new RegExp(longTrip.title), 'the open chapter is not the long trip; the demo has another trip around today');
     await enterDesign(page);
     assert.equal(await page.getByTestId('contents-dedication').evaluate((node) => node.closest('[data-dedication-slot]').getAttribute('data-in-flow')), 'false', 'an empty dedication takes room in the flow');
     const more = page.getByTestId('contents-more-days');
@@ -251,14 +277,14 @@ async function fitsContentsPage(page, { desktop, shot, before }) {
     await leaveDesign(page);
 
     // Enough chapters that two hidden ones no longer fit under a full first page.
-    for (let n = 1; n <= ROW_CAPACITY_FILLERS; n += 1) made.push((await api(page, 'POST', '/api/trips', FILLER(n))).id);
+    for (let n = 1; n <= ROW_CAPACITY_FILLERS; n += 1) made.push((await api(page, 'POST', '/api/trips', fillerAfter(today, n))).id);
     await reloadToCover(page);
     await openContents(page, desktop);
     await enterDesign(page);
     await page.keyboard.press('ArrowRight');
     await waitForTurnEnd(page);
     for (const n of [ROW_CAPACITY_FILLERS - 1, ROW_CAPACITY_FILLERS]) {
-      const row = page.getByTestId('contents-row').filter({ hasText: FILLER(n).title });
+      const row = page.getByTestId('contents-row').filter({ hasText: fillerAfter(today, n).title });
       await row.click();
       await row.getByTestId('contents-hide').click();
     }
@@ -277,7 +303,9 @@ async function fitsContentsPage(page, { desktop, shot, before }) {
     await stillHidden.getByTestId('contents-show-again').click();
     await until(page, 'every chapter shown again', (book) => Object.values(book.contents.chapters).every((entry) => !entry.hidden));
   } finally {
-    for (const id of made.reverse()) await api(page, 'DELETE', `/api/trips/${id}`).catch(() => {});
+    await page.waitForTimeout(SAVE_DEBOUNCE_MS);
+    await dropChapterEntries(page, made);
+    for (const id of [...made].reverse()) await api(page, 'DELETE', `/api/trips/${id}`);
   }
 
   await reloadToCover(page);
