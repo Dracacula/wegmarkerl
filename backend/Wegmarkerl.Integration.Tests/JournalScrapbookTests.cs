@@ -374,6 +374,104 @@ public sealed class JournalScrapbookTests
     }
 
     [Fact]
+    public async Task ChapterSave_AcceptsTheUndoOfADeletedDayPageWithStampAndPhoto()
+    {
+        using var baseFactory = new WegmarkerlWebApplicationFactory();
+        var (app, _) = CreateApp(baseFactory, new DateTimeOffset(2026, 7, 2, 10, 0, 0, TimeSpan.Zero));
+        using var _app = app;
+        var client = CreateCookieClient(app);
+        await RegisterAndAttachCsrfAsync(client, "undo@scrapbook.test", "Undoer", TestSetup.Token);
+
+        var trip = await CreateTripAsync(client, "Danube Week", new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 3));
+        var stop = (await CreateStopAsync(client, trip.Id, trip.Days[0].Id, "Vienna", 48.2082, 16.3738)).Stop;
+        var photo = await UploadFileAsync(client, trip.Id, AttachmentOwnerType.Stop, stop.Id, AttachmentKind.Image, "Ring", "ring.png", "image/png", MinimalPngBytes);
+        var day1Key = trip.Days[0].Id.ToString();
+
+        async Task<JournalChapterDto> LoadChapterAsync()
+        {
+            var journal = (await (await client.GetAsync("/api/atlas/journal")).Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions))!;
+            return Assert.Single(journal.Trips).ActiveChapter!;
+        }
+
+        async Task<HttpResponseMessage> SaveAsync(JournalChapterDto chapter, JournalDocument doc) =>
+            await client.PutAsJsonAsync(
+                $"/api/trips/{trip.Id}/journal/chapter",
+                new SaveJournalChapterRequest(chapter.Id, chapter.Revision, JournalDocumentJson.Serialize(doc)));
+
+        var chapter = await LoadChapterAsync();
+        var withDay = JournalDocumentJson.TryDeserialize(chapter.DocumentJson)!;
+        var dayPage = withDay.Pages.Single(p => p.DayId == day1Key);
+        var stamp = withDay.Pages.SelectMany(p => p.Elements).Single(e => e.Type == "stamp");
+        withDay.Pages.ForEach(p => p.Elements.Remove(stamp));
+        dayPage.Elements.Add(stamp);
+        dayPage.Elements.Add(new JournalElementDoc { Id = "ring-photo", Type = "photo", X = 12, Y = 60, W = 30, H = 22, ZIndex = 40, AttachmentId = photo.Id.ToString(), Frame = "taped" });
+        var saved = await SaveAsync(chapter, withDay);
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        chapter = (await saved.Content.ReadFromJsonAsync<JournalChapterDto>(JsonOptions))!;
+        withDay = JournalDocumentJson.TryDeserialize(chapter.DocumentJson)!;
+
+        var deleted = JournalDocumentJson.TryDeserialize(chapter.DocumentJson)!;
+        deleted.Pages.RemoveAll(p => p.DayId == day1Key);
+        deleted.RemovedDayKeys.Add(day1Key);
+        var afterDelete = await SaveAsync(chapter, deleted);
+        Assert.Equal(HttpStatusCode.OK, afterDelete.StatusCode);
+        chapter = (await afterDelete.Content.ReadFromJsonAsync<JournalChapterDto>(JsonOptions))!;
+
+        var undone = await SaveAsync(chapter, withDay);
+        Assert.True(undone.IsSuccessStatusCode, $"undo of the delete was rejected: {(int)undone.StatusCode} {await undone.Content.ReadAsStringAsync()}");
+        var restored = JournalDocumentJson.TryDeserialize((await undone.Content.ReadFromJsonAsync<JournalChapterDto>(JsonOptions))!.DocumentJson)!;
+        Assert.Contains(restored.Pages.Single(p => p.DayId == day1Key).Elements, e => e.Id == "ring-photo");
+    }
+
+    [Fact(Skip = "Open: the server keeps no memory of a deleted page's stamps, so their undo is rejected once the country is locked or the stamp is legacy. Needs a decision on persisting that memory (task-17 fix round 2, I2).")]
+    public async Task ChapterSave_AcceptsTheUndoOfADeletedDayPageWhoseStampCountryLockedAgain()
+    {
+        using var baseFactory = new WegmarkerlWebApplicationFactory();
+        var (app, clock) = CreateApp(baseFactory, new DateTimeOffset(2026, 7, 2, 10, 0, 0, TimeSpan.Zero));
+        using var _app = app;
+        var client = CreateCookieClient(app);
+        await RegisterAndAttachCsrfAsync(client, "undo-locked@scrapbook.test", "Undoer", TestSetup.Token);
+
+        var trip = await CreateTripAsync(client, "Danube Week", new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 3));
+        await CreateStopAsync(client, trip.Id, trip.Days[0].Id, "Vienna", 48.2082, 16.3738);
+        var day1Key = trip.Days[0].Id.ToString();
+
+        async Task<JournalChapterDto> LoadChapterAsync()
+        {
+            var journal = (await (await client.GetAsync("/api/atlas/journal")).Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions))!;
+            return Assert.Single(journal.Trips).ActiveChapter!;
+        }
+
+        async Task<HttpResponseMessage> SaveAsync(JournalChapterDto chapter, JournalDocument doc) =>
+            await client.PutAsJsonAsync(
+                $"/api/trips/{trip.Id}/journal/chapter",
+                new SaveJournalChapterRequest(chapter.Id, chapter.Revision, JournalDocumentJson.Serialize(doc)));
+
+        var chapter = await LoadChapterAsync();
+        var withStamp = JournalDocumentJson.TryDeserialize(chapter.DocumentJson)!;
+        var stamp = withStamp.Pages.SelectMany(p => p.Elements).Single(e => e.Type == "stamp");
+        withStamp.Pages.ForEach(p => p.Elements.Remove(stamp));
+        withStamp.Pages.Single(p => p.DayId == day1Key).Elements.Add(stamp);
+        var saved = await SaveAsync(chapter, withStamp);
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        chapter = (await saved.Content.ReadFromJsonAsync<JournalChapterDto>(JsonOptions))!;
+        withStamp = JournalDocumentJson.TryDeserialize(chapter.DocumentJson)!;
+
+        // The country locks again (clock rolled back); the stored stamp stays valid while it is on the page.
+        clock.CurrentUtc = new DateTimeOffset(2026, 6, 30, 10, 0, 0, TimeSpan.Zero);
+        chapter = await LoadChapterAsync();
+        var deleted = JournalDocumentJson.TryDeserialize(chapter.DocumentJson)!;
+        deleted.Pages.RemoveAll(p => p.DayId == day1Key);
+        deleted.RemovedDayKeys.Add(day1Key);
+        var afterDelete = await SaveAsync(chapter, deleted);
+        Assert.Equal(HttpStatusCode.OK, afterDelete.StatusCode);
+        chapter = (await afterDelete.Content.ReadFromJsonAsync<JournalChapterDto>(JsonOptions))!;
+
+        var undone = await SaveAsync(chapter, withStamp);
+        Assert.True(undone.IsSuccessStatusCode, $"undo of the delete was rejected: {(int)undone.StatusCode} {await undone.Content.ReadAsStringAsync()}");
+    }
+
+    [Fact]
     public async Task JournalRead_ReturnsStoredV1ChapterAsSchemaV2()
     {
         using var baseFactory = new WegmarkerlWebApplicationFactory();

@@ -44,13 +44,23 @@ const chapterFacts = (page) =>
       });
   });
 
+/** The saved elements of every day page of a trip's chapter that holds both a stamp and a photo. */
+const stampPhotoDayPages = (page, tripId) =>
+  page.evaluate(async (id) => {
+    const { trips } = await (await fetch('/api/atlas/journal', { credentials: 'include' })).json();
+    const doc = JSON.parse(trips.find((trip) => trip.tripId === id).activeChapter.documentJson);
+    return doc.pages
+      .filter((p) => p.kind === 'day' && p.dayId && p.elements.some((e) => e.type === 'stamp') && p.elements.some((e) => e.type === 'photo'))
+      .map((p) => ({ pageId: p.id, dayId: p.dayId, elementIds: p.elements.map((e) => e.id).sort() }));
+  }, tripId);
+
 const factsOf = async (page, tripId) => (await chapterFacts(page)).find((f) => f.tripId === tripId);
 
-async function turnUntilView(page, predicate) {
+async function turnUntilView(page, predicate, key = 'ArrowRight') {
   for (let step = 0; step <= LIMITS.maxTurns; step += 1) {
     const here = await pagesInView(page);
     if (predicate(here)) return here;
-    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press(key);
     await waitForTurnEnd(page);
     await page.waitForTimeout(LIMITS.settleMs);
   }
@@ -106,6 +116,36 @@ async function upcomingChapter(page, shot) {
   const pillsDesign = await page.getByTestId('upcoming-starts').boundingBox();
   assert.ok(pillsDesign.y + pillsDesign.height <= flagTop, 'the pills lie on the page flags in design mode');
   await shot('upcoming-pills-design');
+}
+
+/** A day page with a stamp and a photo goes away and comes back through undo: the server must take the restored page and all its elements. */
+async function deleteThenUndoStampPhotoPage(page, tripId) {
+  const [target] = await stampPhotoDayPages(page, tripId);
+  assert.ok(target, 'no day page of the chapter holds a stamp and a photo');
+  const view = await turnUntilView(page, (here) => here.some((p) => p.pageId === target.pageId));
+  assert.ok(view, 'the day page with a stamp and a photo is not reachable');
+  const saves = watchSaves(page);
+
+  await (await flagOf(page, target.pageId)).getByTestId('page-menu').click();
+  await page.getByTestId('page-delete').click();
+  await page.getByRole('alertdialog').waitFor({ timeout: LIMITS.waitMs });
+  await page.getByTestId('page-delete-confirm').click();
+  await page.getByRole('alertdialog').waitFor({ state: 'detached', timeout: LIMITS.waitMs });
+  await settled(page, saves);
+  const deleted = await factsOf(page, tripId);
+  assert.ok(!deleted.pageIds.includes(target.pageId), 'the saved chapter still holds the deleted day page');
+  assert.ok(deleted.removed.includes(target.dayId), 'the deleted day is not in removedDayKeys');
+
+  await page.getByTestId('design-undo').click();
+  await settled(page, saves);
+  const restored = await factsOf(page, tripId);
+  assert.ok(restored.pageIds.includes(target.pageId), 'undo of the delete was not saved: the day page is still gone');
+  assert.ok(!restored.removed.includes(target.dayId), 'undo of the delete left the day in removedDayKeys');
+  const [again] = (await stampPhotoDayPages(page, tripId)).filter((p) => p.pageId === target.pageId);
+  assert.deepEqual(again?.elementIds, target.elementIds, 'the restored day page lost elements');
+
+  const back = await turnUntilView(page, isOpenerSpread, 'ArrowLeft');
+  assert.ok(back, 'the book did not turn back to the chapter opener');
 }
 
 async function desktop(page, shot) {
@@ -221,6 +261,8 @@ async function desktop(page, shot) {
   await page.keyboard.press('Escape');
   await page.getByTestId('design-undo').click();
   await page.waitForFunction((id) => !!document.querySelector(`[data-testid="page-flag"][data-page-id="${id}"]`), day.pageId, { timeout: LIMITS.waitMs });
+
+  await deleteThenUndoStampPhotoPage(page, tripId);
 
   const chip = (await flagOf(page, opener.pageId)).getByTestId('fill-mode-chip');
   await chip.click();

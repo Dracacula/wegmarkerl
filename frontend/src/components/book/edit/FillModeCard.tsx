@@ -2,10 +2,10 @@ import { useRef, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, DialogContent, DialogRoot, DialogTitle } from '@/components/ui';
 import { FILL_CARD, FILL_MODE_OPTIONS, FILL_RULES } from '../config/fillModes';
+import { FOCUS } from '../config/shell';
 import { findLayout } from '../domain/catalog';
 import type { FillMode } from '../domain/chapterTypes';
 import { LayoutThumbnail } from './LayoutPicker';
-import { FOCUS } from '../config/shell';
 
 interface Props {
   open: boolean;

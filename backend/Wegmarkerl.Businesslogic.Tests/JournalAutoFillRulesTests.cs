@@ -405,6 +405,23 @@ public sealed class JournalAutoFillRulesTests
     }
 
     [Fact]
+    public void ReorderPutsAnOpenerThatIsNotFirstBackAtIndexZero()
+    {
+        var a = Day(1, Today.AddDays(-5));
+        var b = Day(2, Today.AddDays(-4));
+        var ctx = Ctx([a, b]);
+        var doc = Fill(null, ctx);
+        var opener = doc.Pages.Single(p => p.Kind == JournalPageKinds.Opener);
+        var day1 = DayPage(doc, a);
+        var twin = new JournalPageDoc { Id = "day1-twin", Kind = JournalPageKinds.Day, DayId = day1.DayId, DayNumber = day1.DayNumber, ArrangedBy = JournalArrangedBy.User };
+        doc.Pages = [day1, twin, opener, DayPage(doc, b)];
+
+        var reordered = Fill(doc, ctx);
+
+        Assert.Equal([opener.Id, day1.Id, twin.Id, DayPage(doc, b).Id], reordered.Pages.Select(p => p.Id));
+    }
+
+    [Fact]
     public void OutboundAndReturnFoldIntoFirstAndLastDay()
     {
         var outbound = Day(0, Today.AddDays(-3), photos: 2, kind: TripDayKind.Outbound);

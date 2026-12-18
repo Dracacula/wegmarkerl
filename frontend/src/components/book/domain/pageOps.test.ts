@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CHAPTER_LIMITS } from '../config/stage';
+import type { JournalElement } from './chapterTypes';
 import { doc, note, page, photo } from './fixtures.testutil';
 import { addPage, arrangePageAgain, canAddPage, canArrangeAgain, deletePage, duplicatePage, movePage, pageContents, removedDays, restoreDayPage, setFillMode } from './pageOps';
 
@@ -58,6 +59,12 @@ describe('restoreDayPage', () => {
   it('goes behind the custom pages of the previous day, not between them', () => {
     const withCustom = { ...doc(opener, day('p1', D1), page('c1', []), day('p4', D4)), removedDayKeys: [D2], generatedDayKeys: [D2] };
     expect(ids(restoreDayPage(withCustom, D2, DAYS))).toEqual(['op', 'p1', 'c1', expect.any(String), 'p4']);
+  });
+
+  it('never lands in front of the opener, even when the opener is not first', () => {
+    const crooked = { ...doc(day('p2', D2), opener), removedDayKeys: [D1] };
+    const ordered = restoreDayPage(crooked, D1, DAYS).pages.map((p) => p.dayId ?? p.kind);
+    expect(ordered.indexOf(D1)).toBeGreaterThan(ordered.indexOf('opener'));
   });
 
   it('comes first behind the opener when no earlier day is in the book', () => {
@@ -163,6 +170,15 @@ describe('duplicatePage', () => {
     const before = doc(opener, source);
     const next = duplicatePage(before, 'c1', 'copy');
     expect(next.pages[2].elements[0]).not.toBe(before.pages[1].elements[0]);
+  });
+
+  it('leaves out the map and the stamp, which the chapter keeps once per day and country', () => {
+    const map = { id: 'm1', type: 'map', dayId: D1, style: 'taped', x: 5, y: 5, w: 40, h: 30, rotation: 0, zIndex: 1 } as JournalElement;
+    const stamp = { id: 's1', type: 'stamp', countryCode: 'PT', x: 50, y: 5, w: 20, h: 20, rotation: 0, zIndex: 2 } as JournalElement;
+    const before = doc(opener, page('c2', [map, note('n1'), stamp, photo('ph1')], { layoutId: 'photo-note.v1', arrangedBy: 'user' }));
+    const copy = duplicatePage(before, 'c2', 'copy').pages[2];
+    expect(copy.elements.map((el) => el.type)).toEqual(['note', 'photo']);
+    expect(before.pages[1].elements.map((el) => el.type)).toEqual(['map', 'note', 'stamp', 'photo']);
   });
 
   it('is refused for the opener, an unknown page and at 120 pages', () => {

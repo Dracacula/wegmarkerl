@@ -55,13 +55,14 @@ internal static class JournalItineraryReconcile
     /// <summary>
     /// Day pages follow the trip's day order. A custom page, or a manually positioned day page, stays right
     /// behind the page that precedes it and moves with it. Pages before the first movable day page stay in front.
+    /// The opener always comes first, so a document that lost that order is repaired on its next read.
     /// </summary>
     public static void ReorderDayPages(JournalDocument doc, IReadOnlyDictionary<string, int> sortOrderByDayKey)
     {
         var front = new List<JournalPageDoc>();
         var groups = new List<(int SortOrder, List<JournalPageDoc> Pages)>();
 
-        foreach (var page in doc.Pages)
+        foreach (var page in doc.Pages.Where(p => p.Kind != JournalPageKinds.Opener))
         {
             var movable = page.Kind == JournalPageKinds.Day
                 && page.ManuallyPositioned != true
@@ -82,7 +83,8 @@ internal static class JournalItineraryReconcile
             }
         }
 
-        doc.Pages = [.. front, .. groups.OrderBy(g => g.SortOrder).SelectMany(g => g.Pages)];
+        var openers = doc.Pages.Where(p => p.Kind == JournalPageKinds.Opener);
+        doc.Pages = [.. openers, .. front, .. groups.OrderBy(g => g.SortOrder).SelectMany(g => g.Pages)];
     }
 
     private static string OldDayTitle(JournalPageDoc page, DateOnly? tripStart)

@@ -57,7 +57,8 @@ export function restoreDayPage(doc: JournalDocumentV2, dayKey: string, days: rea
   const target = order.get(dayKey)!;
   const later = doc.pages.findIndex((page) => isMovableDayPage(page, order) && order.get(page.dayId!)! > target);
   const restored: JournalPageDocV2 = { id: createClientId(), kind: 'day', dayId: dayKey, dayNumber: day.dayNumber, arrangedBy: 'auto', elements: [] };
-  const at = later < 0 ? doc.pages.length : later;
+  const behindOpener = doc.pages.map((page) => page.kind).lastIndexOf('opener') + 1;
+  const at = Math.max(behindOpener, later < 0 ? doc.pages.length : later);
   return { ...doc, ...withoutKeys, pages: [...doc.pages.slice(0, at), restored, ...doc.pages.slice(at)] };
 }
 
@@ -65,6 +66,9 @@ export function restoreDayPage(doc: JournalDocumentV2, dayKey: string, days: rea
 export function setFillMode(doc: JournalDocumentV2, mode: FillMode): JournalDocumentV2 {
   return doc.fillMode === mode ? doc : { ...doc, fillMode: mode };
 }
+
+/** The chapter keeps one map per day and one stamp per country; a copy would lose them on save. */
+const SINGLE_USE_TYPES: readonly JournalElementType[] = ['map', 'stamp'];
 
 export function duplicatePage(doc: JournalDocumentV2, pageId: string, id: string = createClientId()): JournalDocumentV2 {
   const at = doc.pages.findIndex((page) => page.id === pageId);
@@ -75,7 +79,9 @@ export function duplicatePage(doc: JournalDocumentV2, pageId: string, id: string
     kind: 'custom',
     layoutId: source.layoutId,
     arrangedBy: 'user',
-    elements: source.elements.map((element) => ({ ...structuredClone(element), id: createClientId() })),
+    elements: source.elements
+      .filter((element) => !SINGLE_USE_TYPES.includes(element.type))
+      .map((element) => ({ ...structuredClone(element), id: createClientId() })),
   };
   return { ...doc, pages: [...doc.pages.slice(0, at + 1), copy, ...doc.pages.slice(at + 1)] };
 }
