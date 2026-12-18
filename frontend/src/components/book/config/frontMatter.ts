@@ -18,6 +18,7 @@ export const COVER_FACE = {
   windowW: 224,
   windowBottom: 48,
   windowRatio: 4 / 3,
+  windowIcon: 26,
 } as const;
 
 export const COVER_FOILS = {
@@ -44,6 +45,8 @@ export const COVER_STYLE = {
   ruleShadow: '0 1px 0 rgb(255 255 255/.1), inset 0 1px 0 rgb(255 255 255/.07)',
   windowShadow: '0 0 0 3px rgb(0 0 0/.14), 0 1px 0 3px rgb(255 255 255/.1)',
   windowInset: 'inset 0 3px 7px rgb(0 0 0/.6), inset 0 0 0 1px rgb(0 0 0/.3)',
+  /** A window with no photo yet: the cut board shows dark, and the foil mark says a picture belongs here. */
+  windowEmpty: 'rgb(0 0 0/.34)',
   labelShadow: '0 0 0 1px var(--book-foil-flat), 0 2px 4px rgb(0 0 0/.35)',
 } as const;
 
@@ -84,10 +87,10 @@ export const CONTENTS_STYLE = {
 /** The linen swatch tokens live in `theme/tokens.css` as `--book-linen-<name>`. */
 export const coverLinenColor = (linen: string): string => `var(--book-linen-${linen})`;
 
-/** Typed-on text in design mode: the stitched frame sits `frameInset` outside the text, the pins on three of its corners; an empty field keeps a dotted writing line `minWidth` wide. */
 /** Selected text on paper lies on a soft brass patch. */
 export const PAPER_SELECTION = 'selection:bg-[var(--book-brass-soft)]';
 
+/** Typed-on text in design mode: the stitched frame sits `frameInset` outside the text, the pins on three of its corners; an empty field keeps a dotted writing line `minWidth` wide. */
 export const TEXT_EDIT = { commitMs: 600, frameInset: 7, minWidth: 96, cueLine: '1.5px dotted currentColor', cueOpacity: 0.55 } as const;
 
 /** Material samples (sheet g): the card sizes and where the set lies beside the closed book on the desk. */

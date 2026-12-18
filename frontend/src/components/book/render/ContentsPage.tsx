@@ -3,16 +3,15 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { JournalTripDto } from '@/lib/types';
 import { CONTENTS_STYLE, PAPER_SELECTION } from '../config/frontMatter';
-import { CONTENTS_ROWS_PER_PAGE } from '../config/stage';
-import type { JournalBookDocument } from '../domain/bookDocument';
-import type { ContentsDayRow, ContentsRow } from '../domain/bookSequence';
-import { foldOutFit } from '../domain/contentsFit';
 import { BOOK_LIMITS } from '../config/stage';
+import type { JournalBookDocument } from '../domain/bookDocument';
+import { contentsPageRows, type ContentsDayRow, type ContentsRow } from '../domain/bookSequence';
+import { parseChapterDocument } from '../domain/chapterDocument';
+import { foldOutFit } from '../domain/contentsFit';
+import { findDay } from '../domain/dayScope';
 import { ContentsHeader, RowActions } from '../edit/ContentsEditor';
 import { EditableText } from '../edit/EditableText';
 import type { BookEdits } from '../edit/useBookEdits';
-import { parseChapterDocument } from '../domain/chapterDocument';
-import { findDay } from '../domain/dayScope';
 import { formatPageDate, LONG_DAY_FORMAT } from './pageDates';
 import type { StageMode } from './PageRenderContext';
 
@@ -51,8 +50,7 @@ function TodayBadge({ label }: { label: string }) {
 export function ContentsPage({ rows, trips, book, today, pageIndex, mode, edits, onJump }: ContentsPageProps) {
   const { t, i18n } = useTranslation();
   const tripById = useMemo(() => new Map(trips.map((trip) => [trip.tripId, trip])), [trips]);
-  // Pages are cut from every chapter, hidden or not, so a hidden chapter never moves its neighbours.
-  const pageSlice = rows.slice(pageIndex * CONTENTS_ROWS_PER_PAGE, (pageIndex + 1) * CONTENTS_ROWS_PER_PAGE);
+  const pageSlice = contentsPageRows(rows, pageIndex);
   const pageRows = pageSlice.filter((row) => mode === 'design' || !row.hidden);
   const heading = book.contents.heading?.trim() || t('book.tabs.contents');
   const dedication = book.contents.dedication?.trim();
@@ -133,7 +131,7 @@ export function ContentsPage({ rows, trips, book, today, pageIndex, mode, edits,
           const trip = tripById.get(row.tripId);
           if (!trip) return [];
           const open = row.days.length > 0;
-          const fit = foldOutFit({ pageIndex, chapterRows: pageRows.length, hasDedication: hasDedication || design, days: row.days.length });
+          const fit = foldOutFit({ pageIndex, chapterRows: pageRows.length, hasDedication, days: row.days.length });
           const now = trip.days?.some((d) => d.date === today) ?? false;
           const planned = row.planned && !row.hidden;
           const title = row.titleOverride?.trim() || trip.title;
@@ -160,6 +158,8 @@ export function ContentsPage({ rows, trips, book, today, pageIndex, mode, edits,
                     max={BOOK_LIMITS.textChars}
                     className={PAPER_SELECTION}
                     onChange={(text) => edits?.contents.renameChapter(row.tripId, text)}
+                    onBegin={edits?.begin}
+                    onCancel={edits?.cancel}
                     onCommit={() => {
                       edits?.settle();
                       setRenaming(null);

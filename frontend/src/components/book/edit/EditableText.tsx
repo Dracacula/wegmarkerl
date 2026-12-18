@@ -17,6 +17,10 @@ interface Props {
   autoFocus?: boolean;
   /** Every keystroke, already cut to `max`. */
   onChange(text: string): void;
+  /** Focus arrived: the point Escape returns to. */
+  onBegin?(): void;
+  /** Escape: the text goes back to what it was at focus. */
+  onCancel?(): void;
   /** Leaving the field: the edit is finished. */
   onCommit?(): void;
 }
@@ -45,13 +49,19 @@ function caretToEnd(node: HTMLElement) {
 }
 
 /** Inline plain-text editing: one line, a paste keeps only its text, and the length stops at `max`. */
-export function EditableText({ value, fallback, max, label, as: Tag = 'span', testId, className, style, autoFocus, onChange, onCommit }: Props) {
+export function EditableText({ value, fallback, max, label, as: Tag = 'span', testId, className, style, autoFocus, onChange, onBegin, onCancel, onCommit }: Props) {
   const ref = useRef<HTMLElement>(null);
   const [focused, setFocused] = useState(false);
+  const composing = useRef(false);
+  const atFocus = useRef('');
+  /** What this field last reported itself, so only changes from elsewhere (undo, redo, a reload) rewrite the text. */
+  const reported = useRef<string | null>(null);
 
   useLayoutEffect(() => {
     const node = ref.current;
-    if (!node || focused) return;
+    if (!node || composing.current) return;
+    if (focused && value === reported.current) return;
+    reported.current = value;
     const shown = value || fallback;
     if (node.textContent !== shown) node.textContent = shown;
   }, [value, fallback, focused]);
@@ -66,6 +76,7 @@ export function EditableText({ value, fallback, max, label, as: Tag = 'span', te
       node.textContent = text;
       caretToEnd(node);
     }
+    reported.current = text;
     onChange(text);
   };
 
@@ -90,9 +101,17 @@ export function EditableText({ value, fallback, max, label, as: Tag = 'span', te
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     event.stopPropagation();
-    if (event.key === 'Enter' || event.key === 'Escape') {
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+    if (event.key === 'Enter') {
       event.preventDefault();
       event.currentTarget.blur();
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      const node = event.currentTarget;
+      onCancel?.();
+      reported.current = null;
+      node.textContent = atFocus.current;
+      node.blur();
     }
   };
 
@@ -112,6 +131,9 @@ export function EditableText({ value, fallback, max, label, as: Tag = 'span', te
         style={{ minWidth: value === '' ? TEXT_EDIT.minWidth : undefined, minHeight: '1em', cursor: 'text', outline: 'none', ...style }}
         onFocus={(event: React.FocusEvent<HTMLElement>) => {
           setFocused(true);
+          atFocus.current = event.currentTarget.textContent ?? '';
+          reported.current = value;
+          onBegin?.();
           // What the book writes by itself is selected, so typing replaces it and leaving untouched keeps it.
           if (value === '' || autoFocus) selectAll(event.currentTarget);
         }}
@@ -119,7 +141,20 @@ export function EditableText({ value, fallback, max, label, as: Tag = 'span', te
           setFocused(false);
           onCommit?.();
         }}
-        onInput={(event: React.FormEvent<HTMLElement>) => apply(event.currentTarget, event.currentTarget.textContent ?? '')}
+        onCompositionStart={() => {
+          composing.current = true;
+        }}
+        onCompositionEnd={(event: React.CompositionEvent<HTMLElement>) => {
+          composing.current = false;
+          apply(event.currentTarget, event.currentTarget.textContent ?? '');
+        }}
+        onInput={(event: React.FormEvent<HTMLElement>) => {
+          const raw = event.currentTarget.textContent ?? '';
+          if (!composing.current) return apply(event.currentTarget, raw);
+          const text = plainText(raw, max);
+          reported.current = text;
+          onChange(text);
+        }}
         onPaste={onPaste}
         onKeyDown={onKeyDown}
       />

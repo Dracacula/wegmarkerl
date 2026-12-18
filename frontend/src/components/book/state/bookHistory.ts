@@ -43,6 +43,18 @@ export class BookHistory {
     return this.stack.future.length > 0;
   }
 
+  get depth(): number {
+    return this.stack.past.length;
+  }
+
+  /** Puts the book back as it was at `depth`, leaving no undo step for what happened since. */
+  rewind = (depth: number, doc: JournalBookDocument): void => {
+    if (this.stack.past.length > depth) this.stack = { ...this.stack, past: this.stack.past.slice(0, depth) };
+    this.host.restore({ label: 'rewind', chapters: {}, book: doc });
+    this.baselineBook = doc;
+    this.onChange();
+  };
+
   /** Marks `doc` as the state the next commit compares against. Entries that touch it are dropped when `drop`. */
   rebase(key: string, doc: JournalDocumentV2 | JournalBookDocument, drop = false): void {
     if (key === BOOK_HISTORY_KEY) this.baselineBook = doc as JournalBookDocument;

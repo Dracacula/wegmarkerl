@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { JournalDayDto, JournalTripDto } from '@/lib/types';
 import { CONTENTS_ROWS_PER_PAGE } from '../config/stage';
 import { defaultBookDocument } from './bookDocument';
-import { buildBookSequence, contentsRows, spreadAt } from './bookSequence';
+import { buildBookSequence, contentsPageRows, contentsRows, leafIndexOf, spreadAt } from './bookSequence';
 
 const TODAY = '2026-06-15';
 const guid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -224,5 +224,66 @@ describe('contentsRows', () => {
     const past = trip(2, { dayDates: ['2026-05-01', '2026-07-02'] });
     const seq = buildBookSequence([planned, past], defaultBookDocument(), TODAY);
     expect(contentsRows(seq, defaultBookDocument()).map((r) => r.planned)).toEqual([true, false]);
+  });
+});
+
+describe('contents pages with hidden chapters', () => {
+  const CHAPTERS = CONTENTS_ROWS_PER_PAGE * 2 + 3;
+  const trips = Array.from({ length: CHAPTERS }, (_, i) => trip(i + 1));
+
+  function build(hide: number[]) {
+    const doc = defaultBookDocument();
+    for (const n of hide) doc.contents.chapters[trips[n].tripId] = { hidden: true };
+    const seq = buildBookSequence(trips, doc, TODAY);
+    return { doc, seq, rows: contentsRows(seq, doc, undefined, { includeHidden: true }) };
+  }
+
+  it('a contents page is cut from the chapters that are shown, so hiding a whole page leaves no empty leaf', () => {
+    const everyShown = build([]);
+    expect(everyShown.seq.filter((l) => l.kind === 'contents')).toHaveLength(3);
+
+    const firstPageHidden = build(Array.from({ length: CONTENTS_ROWS_PER_PAGE }, (_, i) => i));
+    const contents = firstPageHidden.seq.filter((l) => l.kind === 'contents');
+    expect(contents).toHaveLength(2);
+    for (const leaf of contents) {
+      expect(contentsPageRows(firstPageHidden.rows, leaf.pageIndex!).some((row) => !row.hidden)).toBe(true);
+    }
+  });
+
+  it('every shown chapter is on exactly one contents page and keeps the number of its opener', () => {
+    const { seq, rows } = build([0, 1, 2, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25]);
+    const contents = seq.filter((l) => l.kind === 'contents');
+    const placed = contents.flatMap((leaf) => contentsPageRows(rows, leaf.pageIndex!).filter((row) => !row.hidden));
+    expect(placed.map((row) => row.tripId)).toEqual(rows.filter((row) => !row.hidden).map((row) => row.tripId));
+    for (const row of placed) {
+      expect(row.number).toBe(seq.find((l) => l.tripId === row.tripId && l.kind === 'opener')!.number);
+    }
+  });
+
+  it('a hidden chapter follows the page of the chapter before it and takes no room of its own', () => {
+    const { rows } = build([CONTENTS_ROWS_PER_PAGE]);
+    const first = contentsPageRows(rows, 0);
+    expect(first.filter((row) => !row.hidden)).toHaveLength(CONTENTS_ROWS_PER_PAGE);
+    expect(first.some((row) => row.hidden)).toBe(true);
+    expect(contentsPageRows(rows, 1).some((row) => row.hidden)).toBe(false);
+  });
+});
+
+describe('leafIndexOf', () => {
+  const trips = Array.from({ length: CONTENTS_ROWS_PER_PAGE + 1 }, (_, i) => trip(i + 1));
+  const seq = buildBookSequence(trips, defaultBookDocument(), TODAY);
+
+  it('finds a leaf by key and says -1 for none', () => {
+    expect(leafIndexOf(seq, 'contents-1')).toBe(3);
+    expect(leafIndexOf(seq, null)).toBe(-1);
+    expect(leafIndexOf(seq, 'nope')).toBe(-1);
+  });
+
+  it('a contents page that went away resolves to the last one left', () => {
+    const doc = defaultBookDocument();
+    doc.contents.chapters[trips[CONTENTS_ROWS_PER_PAGE].tripId] = { hidden: true };
+    const shorter = buildBookSequence(trips, doc, TODAY);
+    expect(shorter.filter((l) => l.kind === 'contents')).toHaveLength(1);
+    expect(leafIndexOf(shorter, 'contents-1')).toBe(2);
   });
 });

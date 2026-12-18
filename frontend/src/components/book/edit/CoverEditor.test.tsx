@@ -264,3 +264,118 @@ describe('cover photo', () => {
     expect(savedBook(mocks.saveBook.mock.calls.length - 1).cover).toMatchObject({ front: 'photo', photoAttachmentId: 'img-1' });
   });
 });
+
+describe('typed fields keep their promises', () => {
+  const survivingTitles = () => mocks.saveBook.mock.calls.map((call) => JSON.parse(call[0].documentJson).cover.title);
+
+  it('Escape restores the text from when the field got focus and leaves no undo step', async () => {
+    await mounted(bookWith((d) => { d.cover.title = 'Original'; }));
+    await enterDesign();
+    const title = screen.getByTestId('book-cover-title');
+
+    typeInto(title, 'Alps');
+    await waitFor(() => expect(screen.getByTestId('design-undo')).toBeEnabled(), { timeout: 2000 });
+    typeInto(title, 'Alps and more');
+    fireEvent.keyDown(title, { key: 'Escape' });
+
+    expect(title).toHaveTextContent('Original');
+    expect(screen.getByTestId('design-undo')).toBeDisabled();
+    expect(document.activeElement).not.toBe(title);
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    expect(title).toHaveTextContent('Original');
+    expect(screen.getByTestId('design-undo')).toBeDisabled();
+    expect(survivingTitles().at(-1) ?? 'Original').toBe('Original');
+  });
+
+  it('Escape on an untouched title keeps the default and does nothing else', async () => {
+    await mounted();
+    await enterDesign();
+    const title = screen.getByTestId('book-cover-title');
+    act(() => title.focus());
+    fireEvent.keyDown(title, { key: 'Escape' });
+    expect(title).toHaveTextContent('My journal');
+    expect(screen.getByTestId('design-undo')).toBeDisabled();
+  });
+
+  it('Enter commits the text and leaves the field', async () => {
+    await mounted();
+    await enterDesign();
+    const title = screen.getByTestId('book-cover-title');
+    typeInto(title, 'Alps');
+    fireEvent.keyDown(title, { key: 'Enter' });
+    expect(document.activeElement).not.toBe(title);
+    expect(title).toHaveTextContent('Alps');
+    expect(screen.getByTestId('design-undo')).toBeEnabled();
+  });
+
+  it('an Enter that confirms an IME candidate does not leave the field, and the cap waits for the composition to end', async () => {
+    await mounted();
+    await enterDesign();
+    const title = screen.getByTestId('book-cover-title');
+    act(() => title.focus());
+
+    fireEvent.compositionStart(title);
+    title.textContent = 'あ'.repeat(100);
+    fireEvent.input(title, { isComposing: true });
+    expect(title.textContent).toHaveLength(100);
+
+    fireEvent.keyDown(title, { key: 'Enter', isComposing: true, keyCode: 229 });
+    expect(document.activeElement).toBe(title);
+
+    fireEvent.compositionEnd(title);
+    expect(title.textContent).toHaveLength(BOOK_LIMITS.textChars);
+    fireEvent.keyDown(title, { key: 'Enter' });
+    expect(document.activeElement).not.toBe(title);
+  });
+
+  it('a field that keeps focus follows undo and redo', async () => {
+    await mounted();
+    await enterDesign();
+    const title = screen.getByTestId('book-cover-title');
+
+    typeInto(title, 'Alps');
+    await waitFor(() => expect(screen.getByTestId('design-undo')).toBeEnabled(), { timeout: 2000 });
+    fireEvent.click(screen.getByTestId('design-undo'));
+    expect(document.activeElement).toBe(title);
+    expect(title).toHaveTextContent('My journal');
+
+    fireEvent.click(screen.getByTestId('design-redo'));
+    expect(title).toHaveTextContent('Alps');
+    await waitFor(() => expect(mocks.saveBook).toHaveBeenCalled(), { timeout: 4000 });
+    expect(savedBook(mocks.saveBook.mock.calls.length - 1).cover.title).toBe('Alps');
+  });
+});
+
+describe('the contents flag and the photo window in design mode', () => {
+  it('the contents page carries a paper flag with its name and page number', async () => {
+    await mounted();
+    expect(screen.queryByTestId('contents-flag')).toBeNull();
+    await enterDesign();
+    await openInside();
+    const flag = screen.getByTestId('contents-flag');
+    expect(flag).toHaveTextContent('Contents');
+    expect(flag).toHaveTextContent('page 1');
+    expect(flag).toHaveTextContent('Lists itself');
+    expect(within(flag).queryByRole('button')).toBeNull();
+    fireEvent.click(screen.getByTestId('design-done'));
+    await waitFor(() => expect(screen.queryByTestId('contents-flag')).toBeNull());
+  });
+
+  it('a photo front without a photo shows an empty window that opens the picker, while reading keeps the label', async () => {
+    await mounted();
+    expect(screen.getByTestId('book-cover-face')).toHaveAttribute('data-front', 'label');
+    expect(screen.queryByTestId('book-cover-window')).toBeNull();
+
+    await enterDesign();
+    const window = await screen.findByTestId('book-cover-window');
+    expect(window).toHaveAttribute('data-empty', 'true');
+    expect(screen.queryByTestId('book-cover-label')).toBeNull();
+    fireEvent.click(within(window).getByRole('button', { name: 'Choose a cover photo' }));
+    fireEvent.click(await screen.findByTestId('photo-choice-img-1'));
+    await waitFor(() => expect(screen.getByTestId('book-cover-window').querySelector('img')).not.toBeNull());
+
+    fireEvent.click(screen.getByTestId('design-done'));
+    await waitFor(() => expect(screen.queryByTestId('design-done')).toBeNull());
+    expect(screen.getByTestId('book-cover-window').querySelector('img')).not.toBeNull();
+  });
+});

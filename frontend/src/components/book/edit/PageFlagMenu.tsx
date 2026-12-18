@@ -5,9 +5,10 @@ import { Button, DialogContent, DialogDescription, DialogFooter, DialogRoot, Dia
 import { Menu, MenuItem, MenuSeparator } from '@/components/ui/dropdown-menu';
 import type { JournalTripDto } from '@/lib/types';
 import { FILL_MODE_OPTIONS } from '../config/fillModes';
-import { FOCUS, PAGE_FLAG } from '../config/shell';
+import { FOCUS } from '../config/shell';
 import type { FillMode, JournalPageDocV2 } from '../domain/chapterTypes';
 import { deleteSummary, type DeleteSummary } from './deleteSummary';
+import { PageFlagFrame } from './PageFlagFrame';
 import { pageDialogLabel, pageFlagTitle } from './pageLabels';
 
 export interface PageCan {
@@ -126,20 +127,7 @@ export function PageFlagMenu({ flag, actions }: FlagProps) {
   const divider = 'border-0 border-l border-solid border-[var(--book-rule-strong)]';
 
   return (
-    <div
-      data-testid="page-flag"
-      data-page-id={page.id}
-      data-arranged-by={page.arrangedBy}
-      data-no-book-swipe="true"
-      onPointerDown={(event) => event.stopPropagation()}
-      className="flex items-center gap-2 overflow-hidden whitespace-nowrap pb-1.5 pl-2.5 pr-1 text-xs text-[var(--book-ink-3)]"
-      style={{
-        height: PAGE_FLAG.h,
-        borderRadius: '5px 5px 0 0',
-        background: 'var(--book-grain), var(--book-paper-warm)',
-        boxShadow: '0 0 0 1px var(--book-desk-line), 0 -2px 5px -1px rgb(20 16 8/.2)',
-      }}
-    >
+    <PageFlagFrame testId="page-flag" data={{ 'page-id': page.id, 'arranged-by': page.arrangedBy }}>
       <b className="shrink-0 font-numeric text-[13px] font-semibold tracking-[0.02em] text-[var(--book-ink)]">{pageFlagTitle(page, t)}</b>
       {number !== null && <span className="shrink-0">{t('book.pages.flagPage', { number })}</span>}
       {opener && byUser && (
@@ -181,7 +169,7 @@ export function PageFlagMenu({ flag, actions }: FlagProps) {
         </span>
       )}
       {!opener && <PageMenu flag={flag} actions={actions} />}
-    </div>
+    </PageFlagFrame>
   );
 }
 

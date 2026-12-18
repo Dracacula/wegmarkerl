@@ -24,12 +24,13 @@ import {
   type TabItem,
 } from './domain/bookNavigation';
 import { BOOK_SCOPE_ID, CONTENTS_PAGE_ID } from './domain/bookScope';
-import { contentsRows, spreadAt, type BookLeaf } from './domain/bookSequence';
+import { contentsRows, leafIndexOf, spreadAt, type BookLeaf } from './domain/bookSequence';
 import { patchPageElement } from './domain/patchElement';
 import { CoverEditor } from './edit/CoverEditor';
 import { DesignBarEnd, ModeSwitch } from './edit/DesignControls';
 import { usePageManagement } from './edit/usePageManagement';
 import { usePhotoPicker } from './edit/usePhotoPicker';
+import { ContentsFlag } from './edit/ContentsFlag';
 import { useBookEdits } from './edit/useBookEdits';
 import { useDesignSession } from './edit/useDesignSession';
 import type { BookMode } from './domain/stageScale';
@@ -89,7 +90,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
 
   const length = sequence.length;
   const startIndex = initialTripId ? Math.max(0, chapterOpenerIndex(sequence, initialTripId)) : 0;
-  const keyedIndex = leafKey ? sequence.findIndex((leaf) => leaf.key === leafKey) : -1;
+  const keyedIndex = leafIndexOf(sequence, leafKey);
   const index = normalizeIndex(keyedIndex >= 0 ? keyedIndex : startIndex, mode, length);
 
   const reducedMotion = useMediaQuery(REDUCED_MOTION_QUERY, false);
@@ -153,7 +154,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
       ? [{ tripId: leaf.tripId, pageId: chapter(leaf.tripId)!.doc.pages[leaf.pageIndex].id }]
       : []
   );
-  const edits = useBookEdits(bookState);
+  const edits = useBookEdits({ ...bookState, pickPhoto: photos.open });
   const design = useDesignSession({
     book: bookState,
     onHoldEdge: (dir) => step(dir === 'next' ? 1 : -1),
@@ -353,6 +354,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
 
   const leftVoid = turning?.board === true && mode === 'spread';
   const onCover = design.design && view.right?.kind === 'cover';
+  const flagOf = (leaf: BookLeaf | undefined) => pages.flag(leaf) ?? (design.design && leaf?.kind === 'contents' ? <ContentsFlag number={leaf.number} /> : undefined);
   return (
     <BookActionsContext.Provider value={actions}>
       <div className="contents" style={{ '--book-linen': coverLinenColor(book.doc.cover.linen) } as CSSProperties}>
@@ -367,8 +369,8 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
           header={phone.header}
           strip={phone.strip}
           bottomBar={phone.bottomBar}
-          leftFlag={mode === 'spread' ? pages.flag(view.left) : undefined}
-          rightFlag={mode === 'spread' ? pages.flag(view.right) : undefined}
+          leftFlag={mode === 'spread' ? flagOf(view.left) : undefined}
+          rightFlag={mode === 'spread' ? flagOf(view.right) : undefined}
           pageLabel={pageText}
           canPrev={canStep(index, -1, mode, length)}
           canNext={canStep(index, 1, mode, length)}
@@ -389,7 +391,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
           tray={onCover ? undefined : design.tray}
           samples={
             onCover
-              ? (placement) => <CoverEditor cover={book.doc.cover} edits={edits} placement={placement} pickPhoto={photos.open} />
+              ? (placement) => <CoverEditor cover={book.doc.cover} edits={edits} placement={placement} />
               : undefined
           }
           deskLeft={quickPad && !design.design ? <QuickAdd book={bookState} variant="pad" /> : undefined}

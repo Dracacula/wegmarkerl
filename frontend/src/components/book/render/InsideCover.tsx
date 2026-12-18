@@ -58,7 +58,7 @@ export function InsideCover({ book, displayName, edits }: { book: JournalBookDoc
                 className={PAPER_SELECTION}
                 style={NAME_STYLE}
                 onChange={edits.bookplate.setName}
-                onCommit={edits.settle}
+                {...edits.field}
               />
             </div>
           ) : (

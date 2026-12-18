@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef } from 'react';
 import { TEXT_EDIT } from '../config/frontMatter';
 import type { JournalBookCover, JournalBookDocument } from '../domain/bookDocument';
 import { withBookplateName, withChapterEntry, withContentsText, withCover, withCoverText } from '../domain/bookEdits';
+import { BOOK_SCOPE_ID } from '../domain/bookScope';
 import type { UseBookResult } from '../state/useBook';
+import type { PhotoPickRequest } from './PhotoPickerDialog';
 
 export interface BookEdits {
   cover: {
@@ -10,6 +12,8 @@ export interface BookEdits {
     setNameLine(text: string): void;
     /** A pick from the material samples: one undo step. */
     set(patch: Partial<JournalBookCover>): void;
+    /** Asks which photo, from any of the user's trips, and puts it in the cover window. */
+    pickPhoto(): void;
   };
   bookplate: {
     setName(text: string): void;
@@ -23,13 +27,24 @@ export interface BookEdits {
   };
   /** The field being typed in lost focus: its keystrokes close as one undo step. */
   settle(): void;
+  /** A field got focus: Escape can bring the book back to this point. */
+  begin(): void;
+  /** Escape: everything typed since `begin` is undone and leaves no undo step. */
+  cancel(): void;
+  /** Handlers every typed field shares. */
+  field: { onBegin(): void; onCancel(): void; onCommit(): void };
 }
 
 /** Every cover, bookplate and contents change goes through the book document, so it is saved with it and undone with it. */
-export function useBookEdits({ book, history }: Pick<UseBookResult, 'book' | 'history'>): BookEdits {
+interface Options extends Pick<UseBookResult, 'book' | 'history'> {
+  pickPhoto(request: PhotoPickRequest): void;
+}
+
+export function useBookEdits({ book, history, pickPhoto }: Options): BookEdits {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const live = useRef({ book, history });
-  live.current = { book, history };
+  const live = useRef({ book, history, pickPhoto });
+  live.current = { book, history, pickPhoto };
+  const mark = useRef<{ doc: JournalBookDocument; depth: number } | null>(null);
 
   useEffect(
     () => () => {
@@ -44,6 +59,18 @@ export function useBookEdits({ book, history }: Pick<UseBookResult, 'book' | 'hi
       clearTimeout(timer.current);
       timer.current = null;
       live.current.history.commit('text');
+    };
+    const begin = () => {
+      settle();
+      live.current.history.commit('pending');
+      mark.current = { doc: live.current.book.getDoc(), depth: live.current.history.depth };
+    };
+    const cancel = () => {
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = null;
+      const start = mark.current;
+      mark.current = null;
+      if (start && live.current.history.depth >= start.depth) live.current.history.rewind(start.depth, start.doc);
     };
     const apply = (label: string, fn: (doc: JournalBookDocument) => JournalBookDocument) => {
       settle();
@@ -63,6 +90,11 @@ export function useBookEdits({ book, history }: Pick<UseBookResult, 'book' | 'hi
         setTitle: (text) => type((doc) => withCoverText(doc, 'title', text)),
         setNameLine: (text) => type((doc) => withCoverText(doc, 'nameLine', text)),
         set: (patch) => apply('cover', (doc) => withCover(doc, patch)),
+        pickPhoto: () =>
+          live.current.pickPhoto({
+            tripId: BOOK_SCOPE_ID,
+            onPick: (photoAttachmentId) => apply('cover', (doc) => withCover(doc, { front: 'photo', photoAttachmentId })),
+          }),
       },
       bookplate: {
         setName: (text) => type((doc) => withBookplateName(doc, text)),
@@ -75,6 +107,9 @@ export function useBookEdits({ book, history }: Pick<UseBookResult, 'book' | 'hi
         setHidden: (tripId, hidden) => apply('contents', (doc) => withChapterEntry(doc, tripId, { hidden })),
       },
       settle,
+      begin,
+      cancel,
+      field: { onBegin: begin, onCancel: cancel, onCommit: settle },
     };
   }, []);
 }

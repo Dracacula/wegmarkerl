@@ -10,6 +10,14 @@ describe('book edits', () => {
     expect(plainText('x'.repeat(200), 80)).toHaveLength(80);
   });
 
+  it('a cut never leaves half of an emoji behind', () => {
+    const text = `${'a'.repeat(79)}😀tail`;
+    const cut = plainText(text, 80);
+    expect(cut).toBe('a'.repeat(79));
+    expect(cut.charCodeAt(cut.length - 1)).toBeLessThan(0xd800);
+    expect(plainText(`${'a'.repeat(78)}😀`, 80)).toBe(`${'a'.repeat(78)}😀`);
+  });
+
   it('an emptied cover text is stored as absent, so the book writes its own again', () => {
     const doc = withCoverText(withCoverText(defaultBookDocument(), 'title', 'Alps'), 'title', '   ');
     expect(doc.cover.title).toBeUndefined();

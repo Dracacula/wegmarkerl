@@ -7,6 +7,8 @@ import type { BookLeaf } from '../domain/bookSequence';
 import type { JournalElement } from '../domain/chapterDocument';
 import { FrontMatterLeaf, type FrontMatter } from './FrontMatterLeaf';
 import { InsideCover } from './InsideCover';
+import { ContentsPage } from './ContentsPage';
+import type { BookEdits } from '../edit/useBookEdits';
 
 beforeEach(() => setAppLocale('en'));
 
@@ -98,5 +100,28 @@ describe('contents decor', () => {
   it('does not repeat on the continuation page', () => {
     render(<FrontMatterLeaf leaf={leaf(1)} front={front()} />);
     expect(screen.queryByTestId('book-element-decor-1')).toBeNull();
+  });
+});
+
+describe('contents fold-out', () => {
+  const trip = { tripId: 't1', title: 'Trip A', startDate: '2026-05-01', days: [], activeChapter: null } as never;
+  const row = {
+    tripId: 't1', leafKey: 't1:opener', number: 2, titleOverride: null, hidden: false, planned: false,
+    days: Array.from({ length: 40 }, (_, i) => ({ leafKey: `t1:d${i}`, pageIndex: i + 1, number: i + 3, upcoming: false })),
+  };
+  const none = () => {};
+  const silentEdits = { contents: { setHeading: none, setDedication: none, renameChapter: none, setHidden: none }, field: { onBegin: none, onCancel: none, onCommit: none }, settle: none, begin: none, cancel: none } as unknown as BookEdits;
+  const shownDays = (mode: 'read' | 'design') => {
+    const { unmount } = render(
+      <ContentsPage rows={[row]} trips={[trip]} book={defaultBookDocument()} today="2026-06-15" pageIndex={0} mode={mode} edits={mode === 'design' ? silentEdits : undefined} onJump={() => {}} />
+    );
+    const count = screen.queryAllByTestId('contents-day').length;
+    unmount();
+    return count;
+  };
+
+  it('designing leaves the same room for the days as reading, with or without a dedication line', () => {
+    expect(shownDays('read')).toBeGreaterThan(0);
+    expect(shownDays('design')).toBe(shownDays('read'));
   });
 });

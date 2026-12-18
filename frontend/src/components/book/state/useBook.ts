@@ -48,6 +48,10 @@ export interface BookHistoryApi {
   canUndo: boolean;
   canRedo: boolean;
   commit(label: string): void;
+  /** Number of undo steps right now. */
+  readonly depth: number;
+  /** Puts the book document back as it was at `depth` without leaving an undo step. */
+  rewind(depth: number, doc: JournalBookDocument): void;
 }
 
 export interface UseBookResult {
@@ -280,6 +284,10 @@ export function useBook(): UseBookResult {
       commit: history.commit,
       canUndo: history.canUndo,
       canRedo: history.canRedo,
+      get depth() {
+        return history.depth;
+      },
+      rewind: history.rewind,
     }),
     [history, storeVersion]
   );

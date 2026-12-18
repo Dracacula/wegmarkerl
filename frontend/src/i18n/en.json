@@ -1422,6 +1422,7 @@
       "defaultTitle": "My journal",
       "label": "Front cover",
       "photoAlt": "Cover photo",
+      "pickPhoto": "Choose a cover photo",
       "titleLabel": "Book title",
       "nameLabel": "Name on the cover",
       "samples": {
@@ -1470,7 +1471,8 @@
       "dedicationLabel": "Dedication",
       "rename": "Rename in the contents",
       "hide": "Hide from the contents",
-      "showAgain": "Show again"
+      "showAgain": "Show again",
+      "listsItself": "Lists itself"
     },
     "ribbon": {
       "today": "Today"

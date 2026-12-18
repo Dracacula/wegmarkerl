@@ -70,6 +70,7 @@ export default async function ({ page, baseUrl, viewport, shot }) {
   const before = await readBook(page);
   assert.equal(before.bookplate.nameOverride, undefined, 'demo precondition: the bookplate already has its own wording');
   assert.deepEqual(before.contents.decor, [], 'demo precondition: the contents page already has decor');
+  assert.ok(before.cover.front === 'photo' && !before.cover.photoAttachmentId, 'demo precondition: the cover must be a photo front without a photo');
   const originalLinen = before.cover.linen;
   const linen = originalLinen === 'navy' ? 'oxblood' : 'navy';
   const originalTitle = before.cover.title;
@@ -79,6 +80,17 @@ export default async function ({ page, baseUrl, viewport, shot }) {
   const samples = page.getByTestId('material-samples');
   await samples.waitFor({ timeout: LIMITS.waitMs });
   assert.equal(await samples.getAttribute('data-placement'), desktop && viewport.width >= BESIDE_MIN_WIDTH ? 'beside' : 'footer', 'material samples are in the wrong place for this width');
+  assert.equal(await page.getByTestId('book-cover-label').count(), 0, 'designing shows the label plate instead of the empty photo window');
+  const emptyWindow = page.getByTestId('book-cover-window');
+  await emptyWindow.waitFor({ timeout: LIMITS.waitMs });
+  assert.equal(await emptyWindow.getAttribute('data-empty'), 'true', 'the photo window is not marked empty');
+  await shot('cover-window-empty');
+  await emptyWindow.getByRole('button').click();
+  const picker = page.getByRole('dialog');
+  await picker.waitFor({ timeout: LIMITS.waitMs });
+  assert.equal(await page.getByTestId('photo-upload').count(), 0, 'the cover picker offers an upload');
+  await page.keyboard.press('Escape');
+  await picker.waitFor({ state: 'detached', timeout: LIMITS.waitMs });
   await page.getByTestId('book-cover-title').click();
   await shot('cover-design');
 
@@ -98,7 +110,18 @@ export default async function ({ page, baseUrl, viewport, shot }) {
   // The contents page: heading typed on the page, decor from the tray, both saved with the book.
   await leaveDesign(page);
   await openContents(page, desktop);
+  assert.equal(await page.getByTestId('contents-flag').count(), 0, 'the contents flag shows while reading');
   await enterDesign(page);
+  const flag = page.getByTestId('contents-flag');
+  if (desktop) {
+    await flag.waitFor({ timeout: LIMITS.waitMs });
+    const text = (await flag.textContent()) ?? '';
+    assert.match(text, /Inhalt|Contents/, 'the contents flag does not name the page');
+    assert.equal(await flag.getByRole('button').count(), 0, 'the contents flag carries a menu with nothing behind it');
+    await shot('contents-flag');
+  } else {
+    assert.equal(await flag.count(), 0, 'a phone shows no page flags');
+  }
   await typeInto(page, 'contents-heading', NEW_HEADING);
   await until(page, 'the heading', (book) => book.contents.heading === NEW_HEADING);
 

@@ -1,3 +1,4 @@
+import { ImagePlus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { COVER_FACE, COVER_FOILS, COVER_STYLE } from '../config/frontMatter';
 import { effectiveNameLine, type JournalBookDocument } from '../domain/bookDocument';
@@ -9,7 +10,7 @@ import { CoverEmblem } from './CoverEmblem';
 interface CoverFaceProps {
   book: JournalBookDocument;
   displayName: string;
-  /** Resolved URL of the cover photo; without it a photo front falls back to the label plate. */
+  /** Resolved URL of the cover photo; without it a photo front reads as the label plate, and designing shows the empty window. */
   photoUrl?: string;
   /** Present while designing: the title and the name line take typing. */
   edits?: BookEdits;
@@ -43,7 +44,7 @@ export function CoverFace({ book, displayName, photoUrl, edits }: CoverFaceProps
   const foil = COVER_FOILS[cover.foil as keyof typeof COVER_FOILS] ?? COVER_FOILS.brass;
   const title = cover.title?.trim() || t('book.cover.defaultTitle');
   const nameLine = effectiveNameLine(book, displayName).trim();
-  const front = cover.front === 'photo' && !photoUrl ? 'label' : cover.front;
+  const front = cover.front === 'photo' && !photoUrl && !edits ? 'label' : cover.front;
   const { inset } = COVER_FACE;
 
   return (
@@ -78,7 +79,7 @@ export function CoverFace({ book, displayName, photoUrl, edits }: CoverFaceProps
             className={`w-full font-medium ${FOIL_SELECTION}`}
             style={{ ...TITLE_STYLE, caretColor: foil.flat, backgroundImage: foil.fill, filter: foil.lift }}
             onChange={edits.cover.setTitle}
-            onCommit={edits.settle}
+            {...edits.field}
           />
         ) : (
           <h2 data-testid="book-cover-title" className="w-full font-medium" style={{ ...TITLE_STYLE, backgroundImage: foil.fill, filter: foil.lift }}>
@@ -97,7 +98,7 @@ export function CoverFace({ book, displayName, photoUrl, edits }: CoverFaceProps
                 className={`font-numeric font-semibold ${FOIL_SELECTION}`}
                 style={{ ...NAME_STYLE, color: foil.flat, caretColor: foil.flat }}
                 onChange={edits.cover.setNameLine}
-                onCommit={edits.settle}
+                {...edits.field}
               />
             ) : (
               <span data-testid="book-cover-name" className="font-numeric block font-semibold" style={{ ...NAME_STYLE, color: foil.flat }}>
@@ -106,14 +107,28 @@ export function CoverFace({ book, displayName, photoUrl, edits }: CoverFaceProps
             )}
           </div>
         )}
-        {front === 'photo' && photoUrl && (
+        {front === 'photo' && (photoUrl || edits) && (
           <div
             data-testid="book-cover-window"
+            data-empty={photoUrl ? undefined : 'true'}
             className="relative mt-auto shrink-0"
             style={{ width: COVER_FACE.windowW, aspectRatio: COVER_FACE.windowRatio, marginBottom: COVER_FACE.windowBottom, boxShadow: COVER_STYLE.windowShadow }}
           >
-            <img src={photoUrl} alt={t('book.cover.photoAlt')} className="block h-full w-full object-cover" draggable={false} />
-            <span aria-hidden="true" className="absolute inset-0" style={{ boxShadow: COVER_STYLE.windowInset }} />
+            {photoUrl ? (
+              <img src={photoUrl} alt={t('book.cover.photoAlt')} className="block h-full w-full object-cover" draggable={false} />
+            ) : (
+              <button
+                type="button"
+                aria-label={t('book.cover.pickPhoto')}
+                onClick={edits?.cover.pickPhoto}
+                data-no-book-swipe="true"
+                className="flex h-full w-full cursor-pointer items-center justify-center border-0 p-0"
+                style={{ background: COVER_STYLE.windowEmpty, color: foil.flat, filter: foil.lift }}
+              >
+                <ImagePlus aria-hidden="true" width={COVER_FACE.windowIcon} height={COVER_FACE.windowIcon} strokeWidth={1.5} />
+              </button>
+            )}
+            <span aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ boxShadow: COVER_STYLE.windowInset }} />
           </div>
         )}
         {front === 'label' && (
@@ -141,7 +156,7 @@ export function CoverFace({ book, displayName, photoUrl, edits }: CoverFaceProps
                 max={BOOK_LIMITS.textChars}
                 style={CLAMP(COVER_FACE.labelMaxLines)}
                 onChange={edits.cover.setNameLine}
-                onCommit={edits.settle}
+                {...edits.field}
               />
             ) : (
               <span style={CLAMP(COVER_FACE.labelMaxLines)}>{nameLine}</span>

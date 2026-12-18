@@ -6,7 +6,11 @@ export type ContentsTextField = 'heading' | 'dedication';
 
 /** One line of plain text: pasted line breaks and tabs become spaces, and the result stops at `max`. */
 export function plainText(raw: string, max: number): string {
-  return raw.replace(/[\r\n\t\u2028\u2029]+/g, ' ').slice(0, max);
+  const line = raw.replace(/[\r\n\t\u2028\u2029]+/g, ' ');
+  if (line.length <= max) return line;
+  const cut = line.slice(0, max);
+  const last = cut.charCodeAt(cut.length - 1);
+  return last >= 0xd800 && last <= 0xdbff ? cut.slice(0, -1) : cut;
 }
 
 const blank = (text: string): string | undefined => (text.trim() === '' ? undefined : text);

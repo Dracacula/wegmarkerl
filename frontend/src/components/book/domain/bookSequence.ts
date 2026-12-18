@@ -70,12 +70,13 @@ function chapterLeaves(trip: JournalTripDto, today: string): LeafDraft[] {
 /** `trips` must arrive in server order. */
 export function buildBookSequence(
   trips: readonly JournalTripDto[],
-  _book: JournalBookDocument,
+  book: JournalBookDocument,
   today: string
 ): BookLeaf[] {
   // The server (AtlasService.GetJournalAsync) is the only chronological sorter; the order given is the book order.
   const ordered = trips;
-  const contentsPages = Math.max(1, Math.ceil(ordered.length / CONTENTS_ROWS_PER_PAGE));
+  const listed = ordered.filter((trip) => book.contents.chapters[trip.tripId]?.hidden !== true).length;
+  const contentsPages = Math.max(1, Math.ceil(listed / CONTENTS_ROWS_PER_PAGE));
 
   const drafts: LeafDraft[] = [
     { key: 'cover', kind: 'cover', upcoming: false },
@@ -110,6 +111,23 @@ export function spreadAt(
   if (index <= 0) return { right: seq[0] };
   const leftIndex = index % 2 === 1 ? index : index - 1;
   return { left: seq[leftIndex], right: seq[leftIndex + 1] };
+}
+
+/** The rows of one contents page: the listed chapters are cut into pages, a hidden one rides along on the page of the chapter before it. */
+export function contentsPageRows(rows: readonly ContentsRow[], pageIndex: number): ContentsRow[] {
+  let listed = 0;
+  return rows.filter((row) => {
+    const page = row.hidden ? Math.floor(Math.max(0, listed - 1) / CONTENTS_ROWS_PER_PAGE) : Math.floor(listed++ / CONTENTS_ROWS_PER_PAGE);
+    return page === pageIndex;
+  });
+}
+
+/** Index of a leaf; a contents page that no longer exists (its last chapter was hidden) resolves to the last contents page. */
+export function leafIndexOf(seq: readonly BookLeaf[], key: string | null): number {
+  if (!key) return -1;
+  const found = seq.findIndex((leaf) => leaf.key === key);
+  if (found >= 0 || !key.startsWith('contents-')) return found;
+  return seq.reduce((last, leaf, index) => (leaf.kind === 'contents' ? index : last), -1);
 }
 
 export function contentsRows(

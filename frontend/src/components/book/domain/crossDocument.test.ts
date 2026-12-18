@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOOK_SCOPE_ID, CROSS_DOCUMENT_TYPES } from './bookScope';
-import { BOOK_DECOR_TYPES } from './bookScope';
+import { BOOK_DECOR_TYPES, BOOK_SCOPE_ID, CROSS_DOCUMENT_TYPES } from './bookScope';
 import type { JournalDocumentV2, JournalElement } from './chapterTypes';
 import { mayLandIn, moveElementAcross } from './crossDocument';
 
@@ -44,6 +43,12 @@ describe('moveElementAcross', () => {
     expect(moved.from.pages[0].elements.map((e) => e.id)).toEqual(['keep']);
     const arrived = moved.to.pages[0].elements.find((e) => e.id === 's1')!;
     expect(arrived).toMatchObject({ x: 40, y: 30, zIndex: 5 });
+  });
+
+  it('the element arrives free of the layout slot it filled before', () => {
+    const slotted = { ...el('s1', 'sticker'), slotId: 'w1' } as JournalElement;
+    const moved = moveElementAcross(doc('d1', [slotted]), 'd1', 's1', doc('contents', []), 'contents', { x: 5, y: 5, w: 10, h: 10 })!;
+    expect(moved.to.pages[0].elements[0]).not.toHaveProperty('slotId');
   });
 
   it('a full target page refuses, so nothing leaves the origin', () => {

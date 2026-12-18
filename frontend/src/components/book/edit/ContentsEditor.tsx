@@ -30,7 +30,7 @@ export function ContentsHeader({ heading, dedication, fallbackHeading, edits }: 
         className={`font-medium ${PAPER_SELECTION}`}
         style={{ fontSize: CONTENTS_STYLE.headingSize, lineHeight: 1, letterSpacing: '-0.025em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
         onChange={edits.contents.setHeading}
-        onCommit={edits.settle}
+        {...edits.field}
       />
       <div style={{ marginTop: CONTENTS_STYLE.dedicationGap }}>
         <EditableText
@@ -52,7 +52,7 @@ export function ContentsHeader({ heading, dedication, fallbackHeading, edits }: 
             minHeight: CONTENTS_STYLE.dedicationLine,
           }}
           onChange={edits.contents.setDedication}
-          onCommit={edits.settle}
+          {...edits.field}
         />
       </div>
     </header>
