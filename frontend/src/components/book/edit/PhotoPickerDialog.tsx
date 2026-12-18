@@ -29,17 +29,18 @@ export function PhotoPickerDialog({ request, trip, photos, ofDay, uploadPhoto, o
   const { t } = useTranslation();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failedFor, setFailedFor] = useState<PhotoPickRequest | null>(null);
+  const failed = request !== null && failedFor === request;
 
   const upload = async (file: File | undefined) => {
     if (!file || !request) return;
     setBusy(true);
-    setFailed(false);
+    setFailedFor(null);
     try {
       const uploaded = await uploadPhoto(request.tripId, file);
       request.onPick(uploaded.id);
     } catch {
-      setFailed(true);
+      setFailedFor(request);
     } finally {
       setBusy(false);
     }

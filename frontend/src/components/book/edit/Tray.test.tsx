@@ -1,8 +1,9 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { setAppLocale } from '@/i18n';
+import { ApiError } from '@/lib/api';
 import type { JournalBookDto, JournalChapterDto, JournalResponseDto, JournalTripDto } from '@/lib/types';
 import { defaultBookDocument } from '../domain/bookDocument';
 import { findLayout } from '../domain/catalog';
@@ -24,6 +25,17 @@ vi.mock('../render/mapPlate', () => ({ drawJournalMapPlate: vi.fn() }));
 
 beforeAll(() => {
   setAppLocale('en');
+  if (typeof globalThis.PointerEvent !== 'undefined') return;
+  class TestPointerEvent extends MouseEvent {
+    readonly pointerId: number;
+    readonly pointerType: string;
+    constructor(type: string, params: PointerEventInit = {}) {
+      super(type, params);
+      this.pointerId = params.pointerId ?? 0;
+      this.pointerType = params.pointerType ?? 'mouse';
+    }
+  }
+  Object.defineProperty(globalThis, 'PointerEvent', { configurable: true, writable: true, value: TestPointerEvent });
 });
 
 const TRIP = '00000000-0000-4000-8000-0000000000b1';
@@ -80,19 +92,19 @@ function journalResponse({ fillMode = 'manual', pages, trip: tripOverrides = {} 
 
 const bookDto: JournalBookDto = { documentJson: JSON.stringify(defaultBookDocument()), revision: 1, updatedAt: null };
 
-function setDesktop() {
+function setDesktop(wide = false) {
   window.matchMedia = vi.fn().mockImplementation((query: string) => ({
-    matches: query.includes('min-width: 1024px'),
+    matches: query.includes('min-width: 1024px') || (wide && query.includes('min-width: 1280px')),
     media: query,
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
   })) as unknown as typeof window.matchMedia;
 }
 
-async function mounted(setup: Setup = {}, waitFor_ = 'book-element-photo-1') {
+async function mounted(setup: Setup = {}, waitFor_ = 'book-element-photo-1', wide = false) {
   mocks.journal.mockResolvedValue(journalResponse(setup));
   mocks.book.mockResolvedValue(bookDto);
-  setDesktop();
+  setDesktop(wide);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createMemoryRouter([{ path: '*', element: <JournalBook initialTripId={TRIP} onNavigateToAtlas={vi.fn()} /> }]);
   render(
@@ -300,6 +312,85 @@ describe('quick add', () => {
   });
 });
 
+describe('save problems and the notepad while designing', () => {
+  afterEach(() => vi.clearAllMocks());
+  const twoDays = () => [page('op', 'opener'), page('d0', 'day', { dayId: DAY0, dayNumber: 1 }, [photo]), page('d1', 'day', { dayId: DAY1, dayNumber: 2 })];
+  const latest = (): JournalChapterDto => ({ ...journalResponse({}).trips[0].activeChapter!, documentJson: JSON.stringify({ version: 2, fillMode: 'manual', generatedDayKeys: [], removedDayKeys: [], pages: [page('op', 'opener')] }), revision: 9 });
+
+  it('a rejected save while designing offers the other version or this one, and keeps the local edit until one is picked', async () => {
+    mocks.save.mockRejectedValue(new ApiError(409, 'conflict', undefined, { latestChapter: latest() }));
+    await mounted({ pages: twoDays() });
+    await enterDesign();
+    expect(screen.queryByTestId('sync-bar')).toBeNull();
+    openTab('memories');
+    fireEvent.click(await screen.findByTestId('tray-item-quote'));
+    await waitFor(() => expect(elementNodes()).toHaveLength(2));
+
+    fireEvent.click(await screen.findByTestId('sync-bar', undefined, { timeout: 4000 }));
+    expect(await screen.findByTestId('sync-conflict')).toBeInTheDocument();
+    expect(screen.getByTestId('sync-load-latest')).toBeEnabled();
+    expect(screen.getByTestId('sync-overwrite')).toBeEnabled();
+    expect(elementNodes()).toHaveLength(2);
+
+    mocks.save.mockImplementation(async (_trip: string, body: { documentJson: string }) => ({ ...latest(), documentJson: body.documentJson, revision: 10 }));
+    fireEvent.click(screen.getByTestId('sync-overwrite'));
+    await waitFor(() => expect(screen.queryByTestId('sync-bar')).toBeNull());
+    expect(elementNodes()).toHaveLength(2);
+  });
+
+  it('loading the latest version replaces the local edit only when picked', async () => {
+    mocks.save.mockRejectedValue(new ApiError(409, 'conflict', undefined, { latestChapter: latest() }));
+    await mounted({ pages: twoDays() });
+    await enterDesign();
+    openTab('memories');
+    fireEvent.click(await screen.findByTestId('tray-item-quote'));
+    fireEvent.click(await screen.findByTestId('sync-bar', undefined, { timeout: 4000 }));
+    fireEvent.click(await screen.findByTestId('sync-load-latest'));
+    await waitFor(() => expect(screen.queryByTestId('sync-bar')).toBeNull());
+    expect(screen.queryByTestId('book-element-photo-1')).toBeNull();
+  });
+
+  it('a failed save that is not a conflict is shown in read mode too', async () => {
+    mocks.save.mockRejectedValue(new Error('offline'));
+    await mounted({ pages: twoDays() });
+    await enterDesign();
+    openTab('memories');
+    fireEvent.click(await screen.findByTestId('tray-item-quote'));
+    await screen.findByTestId('sync-bar', undefined, { timeout: 4000 });
+    fireEvent.click(screen.getByTestId('design-done'));
+    fireEvent.click(await screen.findByTestId('sync-bar'));
+    expect(await screen.findByTestId('sync-error')).toBeInTheDocument();
+  });
+
+  it('the notepad is on the desk when reading and gone while designing', async () => {
+    await mounted({ pages: twoDays() }, 'book-element-photo-1', true);
+    expect(await screen.findByTestId('quick-add-pad')).toBeInTheDocument();
+    await enterDesign();
+    expect(screen.queryByTestId('quick-add-pad')).toBeNull();
+    expect(screen.queryByTestId('quick-add-open')).toBeNull();
+    fireEvent.click(screen.getByTestId('design-done'));
+    expect(await screen.findByTestId('quick-add-pad')).toBeInTheDocument();
+  });
+});
+
+describe('the tray on leaves without a page', () => {
+  afterEach(() => vi.clearAllMocks());
+
+  it('stays mounted and switched off when a cover or contents leaf is on screen', async () => {
+    await mounted();
+    await enterDesign();
+    const tray = await screen.findByTestId('tray');
+    fireEvent.click(screen.getAllByLabelText('Previous pages')[0]);
+    await waitFor(() => expect(screen.queryByTestId('book-element-photo-1')).toBeNull());
+    expect(screen.getByTestId('tray')).toBe(tray);
+    openTab('memories');
+    expect(screen.getByTestId('tray-item-note')).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByTestId('tray-item-note')).not.toHaveAttribute('data-tray-item');
+    fireEvent.click(screen.getByTestId('tray-item-note'));
+    expect(screen.queryAllByTestId(/^book-element-/)).toHaveLength(0);
+  });
+});
+
 describe('Tray component', () => {
   const trip = { tripId: TRIP, title: 'T', countries: [], stops: [], images: [], days: [{ dayId: DAY0, dayNumber: 3, kind: 'Day', date: '2026-06-14', title: 'x', isUpcoming: false }] } as unknown as JournalTripDto;
   const chapterOf = (fillMode: FillMode, pages: JournalPageDocV2[]): JournalDocumentV2 => ({ version: 2, fillMode, generatedDayKeys: [], removedDayKeys: [], pages });
@@ -331,15 +422,94 @@ describe('Tray component', () => {
     expect(screen.getByTestId('tray-tab-memories')).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('the phone variant is a bottom sheet with a grab handle that folds the panel', () => {
+  it('the phone variant is a bottom sheet with one row of tiles, pulled up by its handle to the full group', () => {
     render(<Tray {...props(withLayout, 'manual')} variant="sheet" />);
-    expect(screen.getByTestId('tray')).toHaveAttribute('data-variant', 'sheet');
-    expect(screen.getByTestId('tray').style.paddingBottom).toBe('var(--safe-bottom)');
-    expect(screen.getByTestId('tray-panel')).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('tray-handle'));
-    expect(screen.queryByTestId('tray-panel')).toBeNull();
     fireEvent.click(screen.getByTestId('tray-tab-decor'));
-    expect(within(screen.getByTestId('tray-panel')).getByTestId('tray-item-divider')).toBeInTheDocument();
+    const tray = screen.getByTestId('tray');
+    expect(tray).toHaveAttribute('data-variant', 'sheet');
+    expect(tray.style.paddingBottom).toBe('var(--safe-bottom)');
+    const panel = screen.getByTestId('tray-panel');
+    const handle = screen.getByTestId('tray-handle');
+    expect(handle).toHaveAttribute('aria-expanded', 'false');
+    expect(panel.className).not.toContain('flex-wrap');
+
+    fireEvent.click(handle);
+    expect(handle).toHaveAttribute('aria-expanded', 'true');
+    expect(panel.className).toContain('flex-wrap');
+    expect(panel.style.maxHeight).not.toBe('');
+    expect(screen.getAllByRole('tab')).toHaveLength(4);
+
+    fireEvent.click(handle);
+    expect(panel.className).not.toContain('flex-wrap');
+  });
+
+  it('dragging the handle up pulls the sheet up and dragging it down puts it back', () => {
+    render(<Tray {...props(withLayout, 'manual')} variant="sheet" />);
+    const handle = screen.getByTestId('tray-handle');
+    const drag = (from: number, to: number) => {
+      fireEvent.pointerDown(handle, { pointerId: 1, clientY: from });
+      fireEvent.pointerUp(handle, { pointerId: 1, clientY: to });
+      fireEvent.click(handle);
+    };
+    drag(600, 540);
+    expect(handle).toHaveAttribute('aria-expanded', 'true');
+    drag(540, 600);
+    expect(handle).toHaveAttribute('aria-expanded', 'false');
+    drag(600, 596);
+    expect(handle).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('the group tabs rove with the arrow keys, Home and End', () => {
+    render(<Tray {...props(withLayout, 'manual')} />);
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs.map((t) => t.getAttribute('tabindex'))).toEqual(['0', '-1', '-1', '-1']);
+    tabs[0].focus();
+    fireEvent.keyDown(tabs[0], { key: 'ArrowRight' });
+    expect(tabs[1]).toHaveAttribute('aria-selected', 'true');
+    expect(tabs[1]).toHaveFocus();
+    expect(tabs.map((t) => t.getAttribute('tabindex'))).toEqual(['-1', '0', '-1', '-1']);
+    fireEvent.keyDown(tabs[1], { key: 'End' });
+    expect(tabs[3]).toHaveAttribute('aria-selected', 'true');
+    fireEvent.keyDown(tabs[3], { key: 'ArrowRight' });
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
+    fireEvent.keyDown(tabs[0], { key: 'ArrowLeft' });
+    expect(tabs[3]).toHaveFocus();
+    fireEvent.keyDown(tabs[3], { key: 'Home' });
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('tray-panel')).toHaveAttribute('aria-labelledby', 'tray-tab-layouts');
+  });
+
+  it('marks the page’s layout as selected and lists it first', () => {
+    render(<Tray {...props(withLayout, 'manual')} />);
+    const layouts = screen.getAllByTestId(/^layout-/);
+    expect(layouts[0]).toHaveAttribute('data-testid', 'layout-big-photo.v1');
+    expect(layouts[0]).toHaveAttribute('aria-pressed', 'true');
+    expect(layouts.filter((l) => l.getAttribute('aria-pressed') === 'true')).toHaveLength(1);
+    expect(layouts[1]).toHaveAttribute('data-testid', 'layout-blank.v1');
+  });
+
+  it('a page without a layout marks none and keeps the catalog order', () => {
+    render(<Tray {...props(noLayout, 'manual')} />);
+    const layouts = screen.getAllByTestId(/^layout-/);
+    expect(layouts[0]).toHaveAttribute('data-testid', 'layout-blank.v1');
+    expect(layouts.some((l) => l.getAttribute('aria-pressed') === 'true')).toBe(false);
+  });
+
+  it('labels wrap to two lines instead of cutting at one, and every tab keeps its icon on the phone', () => {
+    render(<Tray {...props(withLayout, 'manual')} variant="sheet" />);
+    for (const tab of screen.getAllByRole('tab')) expect(tab.querySelector('svg')?.getAttribute('class') ?? '').not.toContain('hidden');
+    expect(screen.getByTestId('layout-photo-note.v1').querySelector('span:last-of-type')?.className).toContain('line-clamp-2');
+    fireEvent.click(screen.getByTestId('tray-tab-memories'));
+    expect(screen.getByTestId('tray-item-photo-strip').querySelector('span:last-child')?.className).toContain('line-clamp-2');
+  });
+
+  it('idle switches every item and layout off without unmounting', () => {
+    const { rerender } = render(<Tray {...props(withLayout, 'manual')} />);
+    const onApply = vi.fn();
+    rerender(<Tray {...props(withLayout, 'manual')} idle onApplyLayout={onApply} />);
+    fireEvent.click(screen.getByTestId('layout-blank.v1'));
+    expect(onApply).not.toHaveBeenCalled();
+    expect(screen.getByTestId('layout-blank.v1')).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('a page that is full disables every item with the reason', () => {

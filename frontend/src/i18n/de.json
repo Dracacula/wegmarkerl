@@ -1552,6 +1552,9 @@
         "loadLatest": "Neueste laden",
         "overwrite": "Überschreiben",
         "saveFailed": "Deine Änderungen konnten nicht gespeichert werden."
+      },
+      "sync": {
+        "trigger": "Änderungen nicht gespeichert"
       }
     },
     "layouts": {

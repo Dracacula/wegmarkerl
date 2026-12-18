@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import type { JournalTripDto } from '@/lib/types';
 import { applyLayout } from '../domain/catalog';
 import type { JournalDocumentV2, JournalElement, JournalElementType, JournalPageDocV2 } from '../domain/chapterDocument';
@@ -120,8 +121,13 @@ export function useTraySession({ book, design, variant, selected, focus, visible
   };
 
   const ctx = target ? contextOf(target.tripId, target.pageId) : null;
+  // A leaf without a page (cover, contents, padding) keeps the tray in place, so a carried card and the book's size survive a turn onto it.
+  const lastCtx = useRef<typeof ctx>(null);
+  if (!design) lastCtx.current = null;
+  else if (ctx) lastCtx.current = ctx;
+  const shown = ctx ?? lastCtx.current;
   return {
     dragSource,
-    node: ctx ? <Tray page={ctx.page} chapter={ctx.doc} trip={ctx.trip} variant={variant} onAdd={addByTap} onApplyLayout={applyLayoutToPage} /> : null,
+    node: design && shown ? <Tray page={shown.page} chapter={shown.doc} trip={shown.trip} variant={variant} idle={!ctx} onAdd={addByTap} onApplyLayout={applyLayoutToPage} /> : null,
   };
 }

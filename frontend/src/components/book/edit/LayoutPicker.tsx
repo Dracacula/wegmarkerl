@@ -42,15 +42,19 @@ function Thumbnail({ layout }: { layout: JournalLayout }) {
 interface Props {
   currentLayoutId: string | null | undefined;
   suggested: readonly string[];
+  /** The tray has no page to apply to (a cover or contents leaf is on screen). */
+  disabled?: boolean;
   onApply(layoutId: string): void;
 }
 
 /** Every layout a page can take, as a thumbnail of its slots. */
-export function LayoutPicker({ currentLayoutId, suggested, onApply }: Props) {
+export function LayoutPicker({ currentLayoutId, suggested, disabled, onApply }: Props) {
   const { t } = useTranslation();
+  const shown = LAYOUTS.filter((layout) => !layout.internal);
+  const ordered = [...shown.filter((layout) => layout.id === currentLayoutId), ...shown.filter((layout) => layout.id !== currentLayoutId)];
   return (
     <>
-      {LAYOUTS.filter((layout) => !layout.internal).map((layout) => {
+      {ordered.map((layout) => {
         const selected = layout.id === currentLayoutId;
         const isSuggested = suggested.includes(layout.id);
         return (
@@ -61,17 +65,19 @@ export function LayoutPicker({ currentLayoutId, suggested, onApply }: Props) {
             title={t(`book.layouts.${layout.name}`)}
             data-suggested={isSuggested ? 'true' : undefined}
             aria-pressed={selected}
-            onClick={() => onApply(layout.id)}
+            aria-disabled={disabled || undefined}
+            onClick={() => !disabled && onApply(layout.id)}
             className="relative flex flex-none flex-col items-center gap-[5px] rounded-lg border px-1 pb-1 pt-1.5 outline-offset-1 focus-visible:outline-2 focus-visible:outline-[var(--book-focus)]"
             style={{
               width: TRAY.layout.w,
               fontFamily: 'var(--font-sans)',
+              opacity: disabled ? 0.5 : 1,
               background: selected ? 'var(--book-brass-soft)' : 'transparent',
               borderColor: selected ? 'var(--book-brass)' : 'transparent',
             }}
           >
             <Thumbnail layout={layout} />
-            <span className="max-w-full truncate text-[11px] text-[var(--book-ink-2)]" style={{ fontWeight: selected ? 600 : 500 }}>
+            <span className="line-clamp-2 max-w-full break-words text-center text-[11px] leading-[1.2] text-[var(--book-ink-2)] [overflow-wrap:anywhere]" style={{ fontWeight: selected ? 600 : 500 }}>
               {t(`book.layouts.${layout.name}`)}
             </span>
             {isSuggested && (

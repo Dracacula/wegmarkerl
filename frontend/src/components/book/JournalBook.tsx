@@ -39,6 +39,7 @@ import { FrontMatterLeaf, type FrontMatter } from './render/FrontMatterLeaf';
 import { Lightbox, type LightboxState } from './render/Lightbox';
 import { PageStage } from './render/PageStage';
 import { QuickAdd } from './render/QuickAdd';
+import { SyncBar } from './render/SyncBar';
 import { TurnLayer, type SpreadView, type TurnDirection, type TurnDriver } from './render/TurnLayer';
 import { newTurnDrive, type TurnDrive } from './render/turnDrive';
 import { useTurnGesture } from './render/useTurnGesture';
@@ -151,6 +152,10 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
     pickPhoto: photos.open,
   });
   const quickPad = useMediaQuery(TRAY.padMediaQuery, false);
+  const visibleChapters = [...new Set(visible.map((v) => v.tripId))].flatMap((tripId) => {
+    const trip = trips.find((candidate) => candidate.tripId === tripId);
+    return trip ? [{ tripId, title: trip.title }] : [];
+  });
 
   const handleDesignKey = useRef(design.handleKey);
   handleDesignKey.current = design.handleKey;
@@ -327,12 +332,13 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
           barCenter={<ModeSwitch design={design.design} onChange={design.setMode} />}
           barEnd={
             <>
+              <SyncBar book={bookState} chapters={visibleChapters} />
               {!design.design && !quickPad && <QuickAdd book={bookState} variant="button" />}
               <DesignBarEnd design={design.design} onDone={() => design.setMode(false)} history={history} />
             </>
           }
           tray={design.tray}
-          deskLeft={quickPad ? <QuickAdd book={bookState} variant="pad" /> : undefined}
+          deskLeft={quickPad && !design.design ? <QuickAdd book={bookState} variant="pad" /> : undefined}
           turning={turning !== null}
           leftOverlay={turnSide === 'left' ? turnNode : fadeNode(fadeFrom?.left)}
           rightOverlay={turnSide === 'right' ? turnNode : fadeNode(fadeFrom?.right)}

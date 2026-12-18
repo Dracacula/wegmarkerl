@@ -1552,6 +1552,9 @@
         "loadLatest": "Load latest",
         "overwrite": "Overwrite",
         "saveFailed": "Your changes could not be saved."
+      },
+      "sync": {
+        "trigger": "Changes not saved"
       }
     },
     "layouts": {

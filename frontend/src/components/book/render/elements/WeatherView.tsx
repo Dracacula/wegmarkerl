@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Clock, Cloud, CloudLightning, CloudRain, CloudSnow, CloudSun, Sun, Wind } from 'lucide-react';
 import { ELEMENT_LIMITS } from '../../config/stage';
 import type { WeatherCondition, WeatherElement } from '../../domain/chapterDocument';
+import { formatPageDate, SHORT_DAY_FORMAT } from '../pageDates';
 import { useIsUpcoming } from '../useIsUpcoming';
 import { canEditInPlace, patcherFor, type ElementViewProps } from './viewTypes';
 
@@ -15,13 +16,15 @@ const CONDITION_ICONS = {
   'partly-cloudy': CloudSun,
 } as const;
 
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
 function formatTemp(tempC: number, unit: 'C' | 'F'): number {
   return unit === 'F' ? Math.round((tempC * 9) / 5 + 32) : Math.round(tempC);
 }
 
 export function WeatherView(props: ElementViewProps<WeatherElement>) {
   const { element, trip, today, onPatch } = props;
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const upcoming = useIsUpcoming(trip, today);
   const editable = canEditInPlace(props);
   const patch = patcherFor<WeatherElement>('weather', onPatch);
@@ -53,7 +56,10 @@ export function WeatherView(props: ElementViewProps<WeatherElement>) {
   }
 
   const conditionLabel = t(`atlas.journal.widgets.weatherConditions.${condition}`);
-  const caption = [element.locationLabel?.trim() || conditionLabel, element.dateLabel?.trim()].filter(Boolean).join(' · ');
+  // The autopilot and the tray store the day as an ISO date; the page shows it in the app's language.
+  const dateLabel = element.dateLabel?.trim() ?? '';
+  const shownDate = ISO_DATE.test(dateLabel) ? formatPageDate(dateLabel, i18n.language, SHORT_DAY_FORMAT) || dateLabel : dateLabel;
+  const caption = [element.locationLabel?.trim() || conditionLabel, shownDate].filter(Boolean).join(' · ');
 
   return (
     <div

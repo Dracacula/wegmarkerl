@@ -91,6 +91,9 @@ async function desktop(page, shot) {
 
   await enterDesign(page);
   await page.waitForTimeout(SETTLE_MS);
+  assert.equal(await page.getByTestId('quick-add-pad').count(), 0, 'the notepad stays on the desk while designing');
+  assert.equal(await page.getByTestId('quick-add-open').count(), 0, 'the compact quick-add shows while designing');
+  await shot('design-no-notepad');
   const tray = await box(page, 'tray');
   const designFrame = await box(page, 'book-frame');
   assert.equal(await page.getByTestId('tray').getAttribute('data-variant'), 'desk');
@@ -107,6 +110,9 @@ async function desktop(page, shot) {
   await other.click();
   await page.waitForFunction((id) => document.querySelector(`[data-testid="${id}"]`)?.getAttribute('aria-pressed') === 'true', otherId, { timeout: LIMITS.waitMs });
   await shot('design-tray-layout-applied');
+  assert.equal(await page.locator('[data-testid^="layout-"]').first().getAttribute('data-testid'), otherId, 'the page’s layout is not listed first');
+  assert.equal(await page.locator('[data-testid^="layout-"]').first().getAttribute('aria-pressed'), 'true', 'the page’s layout is not marked as selected');
+  await shot('design-tray-layout-selected');
   await page.getByTestId('design-undo').click();
   await page.waitForFunction((id) => document.querySelector(`[data-testid="${id}"]`)?.getAttribute('aria-pressed') === 'false', otherId, { timeout: LIMITS.waitMs });
   assert.deepEqual(await page.locator('[data-testid^="layout-"][aria-pressed="true"]').evaluateAll((n) => n.map((x) => x.dataset.testid)), startPressed, 'undo did not restore the layout');
@@ -182,13 +188,31 @@ async function phone(page, shot) {
   await page.getByTestId('tray-item-quote').click();
   await page.waitForTimeout(SETTLE_MS);
   assert.equal(await elementTotal(page), total + 1, 'tapping Quote did not add one element');
-  await shot('design-tray-phone-memories');
+  assert.ok(await page.getByTestId('tray-tab-memories').locator('svg').isVisible(), 'the phone tabs have no icons');
+  assert.equal(await page.getByTestId('tray-handle').getAttribute('aria-expanded'), 'false', 'the sheet does not start as one row');
+  const oneRow = (await box(page, 'tray')).height;
+  await shot('design-tray-phone-one-row');
   await setTheme(page, true);
   await shot('design-tray-phone-memories-dark');
   await setTheme(page, false);
+
   await page.getByTestId('tray-handle').click();
-  assert.equal(await page.getByTestId('tray-panel').count(), 0, 'the grab handle did not fold the tray');
-  await shot('design-tray-phone-folded');
+  await page.waitForTimeout(SETTLE_MS);
+  const full = await box(page, 'tray');
+  assert.equal(await page.getByTestId('tray-handle').getAttribute('aria-expanded'), 'true');
+  assert.ok(full.height > oneRow, `the pulled-up sheet (${full.height}px) is not taller than one row (${oneRow}px)`);
+  assert.ok(full.y + full.height <= viewport.height + 1, 'the pulled-up sheet reaches below the screen');
+  assert.equal(await page.getByRole('tab').count(), 4, 'the tabs vanished when the sheet was pulled up');
+  const tiles = await page.locator('[data-tray-item]').evaluateAll((nodes) => new Set(nodes.map((n) => Math.round(n.getBoundingClientRect().top))).size);
+  assert.ok(tiles > 1, 'the full group does not wrap onto several rows');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'the page scrolls sideways at the phone width');
+  await shot('design-tray-phone-full-group');
+
+  await page.getByTestId('tray-handle').click();
+  await page.waitForTimeout(SETTLE_MS);
+  assert.ok(Math.abs((await box(page, 'tray')).height - oneRow) < 2, 'the sheet did not go back to one row');
+  await openTab(page, 'layouts');
+  await shot('design-tray-phone-layouts-selected');
 }
 
 export default async function ({ page, baseUrl, viewport, shot }) {

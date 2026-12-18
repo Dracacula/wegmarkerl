@@ -18,7 +18,8 @@ export const TRAY_GROUPS: readonly TrayGroup[] = [
 
 export const TRAY = {
   desk: { tabsH: 40, tabPadX: 12, rowPad: '10px 20px 12px', rowGap: 10, lipPx: 5 },
-  sheet: { tabsH: 42, tabPadX: 10, rowPad: '10px 12px 6px', rowGap: 8, radius: 18, handle: { w: 38, h: 5 } },
+  /** Sheet f: one row of tiles, or pulled up to the whole group (`fullMaxHeight` caps it and the group scrolls). A drag of `dragPx` on the handle switches. */
+  sheet: { tabsH: 42, tabPadX: 10, rowPad: '10px 12px 6px', rowGap: 8, radius: 18, handle: { w: 38, h: 5, dragPx: 24 }, fullMaxHeight: '46dvh' },
   tile: { w: 78, h: 72 },
   layout: { w: 78, pageW: 40, pageH: 54 },
   sticker: { previewPx: 30 },

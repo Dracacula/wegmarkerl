@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getCountryName } from '@/components/atlas/atlasMath';
 import type { JournalTripDto } from '@/lib/types';
@@ -17,6 +17,8 @@ export interface TrayProps {
   chapter: JournalDocumentV2;
   trip: JournalTripDto;
   variant: TrayVariant;
+  /** No page is on screen to add to (a cover or contents leaf): the tray keeps its place and its height, and every item is off. */
+  idle?: boolean;
   onAdd(type: JournalElementType, opts?: TrayAddOptions): void;
   onApplyLayout(layoutId: string): void;
 }
@@ -47,7 +49,7 @@ function Tile({ type, opts, label, status, icon, onAdd }: TileProps) {
       aria-description={reason}
       {...(status.disabled ? {} : { 'data-tray-item': type, 'data-tray-value': value, 'data-tray-label': label })}
       onClick={() => !status.disabled && onAdd(type, opts)}
-      className={`flex flex-none select-none flex-col items-center justify-center gap-1.5 rounded-[10px] border-0 px-1 text-[11.5px] font-semibold ${FOCUS}`}
+      className={`flex flex-none select-none flex-col items-center justify-center gap-1 rounded-[10px] border-0 px-0.5 text-[11.5px] font-semibold leading-[1.15] ${FOCUS}`}
       style={{
         width: TRAY.tile.w,
         height: TRAY.tile.h,
@@ -63,7 +65,7 @@ function Tile({ type, opts, label, status, icon, onAdd }: TileProps) {
       <span className="grid place-items-center text-[var(--book-brass-ink)]" style={{ height: TRAY.sticker.previewPx }}>
         {icon}
       </span>
-      <span className="max-w-full truncate">{label}</span>
+      <span className="line-clamp-2 max-w-full break-words text-center [overflow-wrap:anywhere]">{label}</span>
     </button>
   );
 }
@@ -73,10 +75,13 @@ function TypeIcon({ type }: { type: JournalElementType }) {
   return <Icon aria-hidden="true" width={22} height={22} strokeWidth={1.6} />;
 }
 
-export function Tray({ page, chapter, trip, variant, onAdd, onApplyLayout }: TrayProps) {
+export function Tray({ page, chapter, trip, variant, idle = false, onAdd, onApplyLayout }: TrayProps) {
   const { t, i18n } = useTranslation();
   const [tab, setTab] = useState<TrayGroupId>('layouts');
-  const [collapsed, setCollapsed] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const tabRefs = useRef<Partial<Record<TrayGroupId, HTMLButtonElement | null>>>({});
+  const dragStart = useRef<number | null>(null);
+  const dragged = useRef(false);
   const layoutless = chapter.fillMode === 'manual' && page.kind === 'day' && !page.layoutId;
   const lastPage = useRef(page.id);
   useEffect(() => {
@@ -94,7 +99,7 @@ export function Tray({ page, chapter, trip, variant, onAdd, onApplyLayout }: Tra
   const sheet = variant === 'sheet';
 
   const tile = (type: JournalElementType, opts?: TrayAddOptions, label = t(`book.design.type.${type}`), icon: ReactNode = <TypeIcon type={type} />) => (
-    <Tile key={`${type}:${trayOptionValue(type, opts) ?? ''}`} type={type} opts={opts} label={label} icon={icon} status={trayItemStatus(type, opts, ctx)} onAdd={onAdd} />
+    <Tile key={`${type}:${trayOptionValue(type, opts) ?? ''}`} type={type} opts={opts} label={label} icon={icon} status={idle ? { disabled: true } : trayItemStatus(type, opts, ctx)} onAdd={onAdd} />
   );
 
   const itemsOf = (type: JournalElementType): ReactNode => {
@@ -112,6 +117,34 @@ export function Tray({ page, chapter, trip, variant, onAdd, onApplyLayout }: Tra
 
   const groupLabel = (id: TrayGroupId) => t(`book.tray.${id}`);
   const group = TRAY_GROUPS.find((g) => g.id === tab)!;
+
+  const selectTab = (id: TrayGroupId, focus = false) => {
+    setTab(id);
+    if (focus) tabRefs.current[id]?.focus();
+  };
+  const onTabKey = (event: KeyboardEvent) => {
+    const at = TRAY_GROUPS.findIndex((g) => g.id === tab);
+    const last = TRAY_GROUPS.length - 1;
+    const next = { ArrowRight: at === last ? 0 : at + 1, ArrowLeft: at === 0 ? last : at - 1, Home: 0, End: last }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    selectTab(TRAY_GROUPS[next].id, true);
+  };
+
+  const onHandleDown = (event: PointerEvent) => {
+    dragStart.current = event.clientY;
+    dragged.current = false;
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+  const onHandleUp = (event: PointerEvent) => {
+    const start = dragStart.current;
+    dragStart.current = null;
+    if (start === null) return;
+    const dy = event.clientY - start;
+    if (Math.abs(dy) < TRAY.sheet.handle.dragPx) return;
+    dragged.current = true;
+    setExpanded(dy < 0);
+  };
 
   return (
     <div
@@ -141,9 +174,16 @@ export function Tray({ page, chapter, trip, variant, onAdd, onApplyLayout }: Tra
           type="button"
           data-testid="tray-handle"
           aria-label={t('book.tray.toggle')}
-          aria-expanded={!collapsed}
-          onClick={() => setCollapsed((c) => !c)}
+          aria-expanded={expanded}
+          onPointerDown={onHandleDown}
+          onPointerUp={onHandleUp}
+          onPointerCancel={() => (dragStart.current = null)}
+          onClick={() => {
+            if (dragged.current) dragged.current = false;
+            else setExpanded((e) => !e);
+          }}
           className={`mx-auto flex h-5 w-24 items-center justify-center border-0 bg-transparent p-0 ${FOCUS}`}
+          style={{ touchAction: 'none' }}
         >
           <i className="block rounded-[3px]" style={{ width: TRAY.sheet.handle.w, height: TRAY.sheet.handle.h, background: 'var(--book-pencil)' }} />
         </button>
@@ -151,6 +191,7 @@ export function Tray({ page, chapter, trip, variant, onAdd, onApplyLayout }: Tra
       <div
         role="tablist"
         aria-label={t('book.tray.tabs')}
+        onKeyDown={onTabKey}
         className="flex items-center overflow-x-auto border-b border-[var(--book-rule)] [scrollbar-width:none]"
         style={{ height: metrics.tabsH, padding: sheet ? '0 10px' : '0 20px', gap: sheet ? 0 : 4 }}
       >
@@ -165,14 +206,15 @@ export function Tray({ page, chapter, trip, variant, onAdd, onApplyLayout }: Tra
               role="tab"
               id={`tray-tab-${id}`}
               aria-selected={on}
+              tabIndex={on ? 0 : -1}
+              ref={(node) => {
+                tabRefs.current[id] = node;
+              }}
               aria-controls="tray-panel"
               aria-label={title}
               title={title}
               data-testid={`tray-tab-${id}`}
-              onClick={() => {
-                setTab(id);
-                setCollapsed(false);
-              }}
+              onClick={() => selectTab(id)}
               className={`inline-flex flex-none items-center gap-[7px] rounded-lg border-0 text-[13px] font-semibold whitespace-nowrap ${FOCUS}`}
               style={{
                 height: sheet ? 32 : 30,
@@ -183,28 +225,28 @@ export function Tray({ page, chapter, trip, variant, onAdd, onApplyLayout }: Tra
                 boxShadow: on ? 'inset 0 -2px 0 var(--book-brass)' : undefined,
               }}
             >
-              <Icon aria-hidden="true" width={15} height={15} className="max-[420px]:hidden" />
+              <Icon aria-hidden="true" width={15} height={15} />
               {groupLabel(id)}
             </button>
           );
         })}
       </div>
-      {!collapsed && (
-        <div
-          role="tabpanel"
-          id="tray-panel"
-          aria-labelledby={`tray-tab-${tab}`}
-          data-testid="tray-panel"
-          className="flex overflow-x-auto overflow-y-hidden [scrollbar-width:thin]"
-          style={{ padding: metrics.rowPad, gap: metrics.rowGap }}
-        >
-          {tab === 'layouts' ? (
-            <LayoutPicker currentLayoutId={page.layoutId} suggested={suggested} onApply={onApplyLayout} />
-          ) : (
-            group.items?.map((type) => itemsOf(type))
-          )}
-        </div>
-      )}
+      <div
+        key={tab}
+        role="tabpanel"
+        id="tray-panel"
+        aria-labelledby={`tray-tab-${tab}`}
+        data-testid="tray-panel"
+        data-expanded={sheet ? expanded : undefined}
+        className={`flex [scrollbar-width:thin] ${sheet && expanded ? 'flex-wrap content-start overflow-y-auto overflow-x-hidden' : 'overflow-x-auto overflow-y-hidden'}`}
+        style={{ padding: metrics.rowPad, gap: metrics.rowGap, maxHeight: sheet && expanded ? TRAY.sheet.fullMaxHeight : undefined }}
+      >
+        {tab === 'layouts' ? (
+          <LayoutPicker currentLayoutId={page.layoutId} suggested={suggested} disabled={idle} onApply={onApplyLayout} />
+        ) : (
+          group.items?.map((type) => itemsOf(type))
+        )}
+      </div>
     </div>
   );
 }
