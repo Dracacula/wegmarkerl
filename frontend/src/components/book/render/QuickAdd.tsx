@@ -3,13 +3,12 @@ import { ImagePlus, PencilLine, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Popover } from '@/components/ui';
 import { FOCUS } from '../config/shell';
-import { TRAY } from '../config/tray';
 import { CHAPTER_LIMITS } from '../config/stage';
 import type { UseBookResult } from '../state/useBook';
 import { formatPageDate } from './pageDates';
 import { SyncNotice } from './SyncNotice';
 
-export type QuickAddVariant = 'pad' | 'button' | 'bar';
+export type QuickAddVariant = 'header' | 'bar';
 
 type QuickAddBook = Pick<UseBookResult, 'quickAddTarget' | 'quickAdd' | 'uploadPhoto' | 'chapter' | 'today'>;
 
@@ -110,51 +109,38 @@ function QuickAddBody({ book }: { book: QuickAddBook }) {
   );
 }
 
-/** The notepad on the desk, or one button that opens the same notepad. It adds without entering design mode. */
-export function QuickAdd({ book, variant }: { book: QuickAddBook; variant: QuickAddVariant }) {
+/** One button that opens the notepad, in the app header or the phone bar. It adds without entering design mode. */
+export function QuickAdd({ book, variant, iconOnly = false }: { book: QuickAddBook; variant: QuickAddVariant; iconOnly?: boolean }) {
   const { t } = useTranslation();
   if (!book.quickAddTarget) return null;
 
-  if (variant === 'button' || variant === 'bar') {
-    const bar = variant === 'bar';
-    return (
-      <Popover
-        align="end"
-        side={bar ? 'top' : 'bottom'}
-        trigger={
-          <button
-            type="button"
-            data-testid="quick-add-open"
-            aria-label={t('book.tray.quick.open')}
-            className={`inline-flex items-center gap-1.5 rounded-full border-0 text-sm font-semibold ${bar ? 'h-10 px-4' : 'h-9 px-3'} ${FOCUS}`}
-            style={{ background: 'var(--book-pop)', color: 'var(--book-ink)', boxShadow: '0 0 0 1.5px var(--book-brass), 0 4px 10px -3px rgb(40 30 10/.35)' }}
-          >
-            <Plus aria-hidden="true" width={bar ? 18 : 16} height={bar ? 18 : 16} className="text-[var(--book-brass-ink)]" />
-            <span className={bar ? 'min-w-0 truncate' : 'max-sm:sr-only'}>{t('book.tray.quick.open')}</span>
-          </button>
-        }
-      >
-        <QuickAddBody book={book} />
-      </Popover>
-    );
-  }
-
+  const bar = variant === 'bar';
+  const label = t(bar ? 'book.tray.quick.open' : 'book.tray.quick.label');
   return (
-    <aside
-      aria-label={t('book.tray.quick.label')}
-      data-testid="quick-add-pad"
-      data-no-book-swipe="true"
-      className="relative rounded-[3px]"
-      style={{
-        width: TRAY.pad.w,
-        padding: '22px 12px 12px',
-        background: 'var(--book-paper)',
-        color: 'var(--book-ink)',
-        boxShadow: '0 0 0 1px var(--book-desk-line), 2px 2px 0 var(--book-paper-edge), 4px 4px 0 var(--book-deck), 6px 10px 18px -6px rgb(40 30 10/.35)',
-      }}
+    <Popover
+      align="end"
+      side={bar ? 'top' : 'bottom'}
+      trigger={
+        <button
+          type="button"
+          data-testid="quick-add-open"
+          aria-label={label}
+          title={label}
+          className={`inline-flex items-center justify-center gap-1.5 border-0 text-sm font-semibold ${
+            bar ? 'h-10 rounded-full px-4' : `h-8 rounded-lg ${iconOnly ? 'w-8 p-0' : 'px-3.5'}`
+          } ${FOCUS}`}
+          style={{
+            background: 'var(--book-pop)',
+            color: 'var(--book-ink)',
+            boxShadow: bar ? '0 0 0 1.5px var(--book-brass), 0 4px 10px -3px rgb(40 30 10/.35)' : '0 0 0 1px var(--book-rule-strong)',
+          }}
+        >
+          <Plus aria-hidden="true" width={bar ? 18 : 16} height={bar ? 18 : 16} className="shrink-0 text-[var(--book-brass-ink)]" />
+          {!iconOnly && <span className="min-w-0 truncate whitespace-nowrap">{label}</span>}
+        </button>
+      }
     >
-      <span aria-hidden="true" className="absolute inset-x-0 top-0 h-3 rounded-t-[3px]" style={{ background: 'var(--book-weave), var(--book-linen)' }} />
       <QuickAddBody book={book} />
-    </aside>
+    </Popover>
   );
 }

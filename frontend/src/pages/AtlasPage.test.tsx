@@ -414,6 +414,8 @@ describe('AtlasPage', () => {
       name: 'Atlas (2 countries waiting under foil)',
     });
     const journalBtn = screen.getByRole('button', { name: 'Journal' });
+    expect(atlasBtn).toHaveTextContent('');
+    expect(journalBtn).toHaveTextContent('');
     expect(atlasBtn).toHaveAttribute('aria-pressed', 'true');
     expect(atlasBtn).toHaveAttribute('aria-current', 'page');
     expect(atlasBtn).toHaveAttribute('title', 'Close Atlas');

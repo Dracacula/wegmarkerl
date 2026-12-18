@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { setAppLocale } from '@/i18n';
@@ -8,6 +8,7 @@ import { REDUCED_FADE_MS } from '../config/motion';
 import { defaultBookDocument } from '../domain/bookDocument';
 import type { JournalElement, JournalPageDocV2 } from '../domain/chapterDocument';
 import { JournalBook } from '../JournalBook';
+import { headerHost } from './headerHost.testutil';
 
 const mocks = vi.hoisted(() => ({ journal: vi.fn(), book: vi.fn() }));
 
@@ -82,7 +83,7 @@ function setViewport(desktop: boolean) {
 
 async function mounted(tripId?: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const router = createMemoryRouter([{ path: '*', element: <JournalBook initialTripId={tripId} onNavigateToAtlas={vi.fn()} /> }]);
+  const router = createMemoryRouter([{ path: '*', element: <JournalBook initialTripId={tripId} onNavigateToAtlas={vi.fn()} renderHeader={headerHost} /> }]);
   render(
     <QueryClientProvider client={client}>
       <RouterProvider router={router} />
@@ -104,10 +105,10 @@ describe('reading chrome', () => {
   afterEach(() => vi.clearAllMocks());
 
   describe('go to today', () => {
-    it('jumps to the page of the server date', async () => {
+    it('the ribbon jumps to the page of the server date', async () => {
       setViewport(true);
       await mounted(TRIP_A);
-      fireEvent.click(screen.getByTestId('go-to-today'));
+      fireEvent.click(screen.getByTestId('today-ribbon'));
       await settled([`${TRIP_A}:a-d1`, `padding-${TRIP_B}`]);
     });
 
@@ -115,8 +116,7 @@ describe('reading chrome', () => {
       mocks.journal.mockResolvedValue(journal('2026-07-01'));
       setViewport(true);
       await mounted(TRIP_A);
-      expect(screen.queryByTestId('today-ribbon')).toBeNull();
-      fireEvent.click(screen.getByTestId('go-to-today'));
+      fireEvent.click(screen.getByTestId('today-ribbon'));
       await settled([`${TRIP_A}:a-d1`, `padding-${TRIP_B}`]);
     });
 
@@ -124,52 +124,15 @@ describe('reading chrome', () => {
       mocks.journal.mockResolvedValue(journal('2031-01-01'));
       setViewport(true);
       await mounted(TRIP_A);
-      fireEvent.click(screen.getByTestId('go-to-today'));
+      fireEvent.click(screen.getByTestId('today-ribbon'));
       await settled([`${TRIP_B}:b-op`, `${TRIP_B}:b-d0`]);
     });
 
-    it('is hidden while every day page is still ahead', async () => {
+    it('is not drawn while every day page is still ahead', async () => {
       mocks.journal.mockResolvedValue(journal('2000-01-01'));
       setViewport(true);
       await mounted(TRIP_A);
-      expect(screen.queryByTestId('go-to-today')).toBeNull();
       expect(screen.queryByTestId('today-ribbon')).toBeNull();
-    });
-  });
-
-  describe('upcoming chapter', () => {
-    it('says when the chapter starts and that share links skip its days', async () => {
-      setViewport(true);
-      await mounted(TRIP_B);
-      expect(screen.getByTestId('upcoming-starts')).toHaveTextContent('Trip B starts in 78 days. These day pages are drafts you can decorate now.');
-      expect(screen.getByTestId('upcoming-share')).toHaveTextContent('Share links skip upcoming days');
-    });
-
-    it('is singular for one day to go', async () => {
-      mocks.journal.mockResolvedValue(journal('2026-08-31'));
-      setViewport(true);
-      await mounted(TRIP_B);
-      expect(screen.getByTestId('upcoming-starts')).toHaveTextContent('Trip B starts in 1 day.');
-    });
-
-    it('is gone once the chapter has started, and on a chapter that has', async () => {
-      setViewport(true);
-      await mounted(TRIP_A);
-      expect(screen.queryByTestId('upcoming-starts')).toBeNull();
-      expect(screen.queryByTestId('upcoming-share')).toBeNull();
-    });
-
-    it('is German with the same numbers', async () => {
-      setAppLocale('de');
-      try {
-        setViewport(true);
-        await mounted(TRIP_B);
-        expect(screen.getByTestId('upcoming-starts')).toHaveTextContent('Trip B beginnt in 78 Tagen.');
-        expect(screen.getByTestId('upcoming-share')).toHaveTextContent('Freigabelinks lassen kommende Tage aus');
-      } finally {
-        cleanup();
-        setAppLocale('en');
-      }
     });
   });
 

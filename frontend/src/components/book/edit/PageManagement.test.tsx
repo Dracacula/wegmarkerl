@@ -9,6 +9,7 @@ import type { FillMode, JournalDocumentV2, JournalElement, JournalPageDocV2 } fr
 import { REDUCED_FADE_MS } from '../config/motion';
 import { CHAPTER_LIMITS } from '../config/stage';
 import { JournalBook } from '../JournalBook';
+import { headerHost } from '../render/headerHost.testutil';
 
 const mocks = vi.hoisted(() => ({ journal: vi.fn(), book: vi.fn(), save: vi.fn() }));
 
@@ -99,7 +100,7 @@ async function mounted(setup: Setup = {}, desktop = true) {
   mocks.book.mockResolvedValue(bookDto);
   setViewport(desktop);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const router = createMemoryRouter([{ path: '*', element: <JournalBook initialTripId={TRIP} onNavigateToAtlas={vi.fn()} /> }]);
+  const router = createMemoryRouter([{ path: '*', element: <JournalBook initialTripId={TRIP} onNavigateToAtlas={vi.fn()} renderHeader={headerHost} /> }]);
   render(
     <QueryClientProvider client={client}>
       <RouterProvider router={router} />

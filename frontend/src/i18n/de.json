@@ -756,12 +756,10 @@
       "chapterOf": "Kapitel {{current}} von {{total}}"
     },
     "nav": {
-      "label": "Seiten",
       "prevPage": "Vorherige Seite",
       "nextPage": "Nächste Seite",
       "prevPages": "Vorherige Seiten",
       "nextPages": "Nächste Seiten",
-      "today": "Zu heute",
       "cover": "Vordereinband",
       "insideCover": "Innendeckel",
       "pageOf": "Seite {{page}} von {{total}}",
@@ -835,7 +833,8 @@
       "listsItself": "Listet sich selbst"
     },
     "ribbon": {
-      "today": "Heute"
+      "today": "Heute",
+      "goToToday": "Zu heute, {{date}}"
     },
     "lightbox": {
       "title": "Foto",
@@ -1090,7 +1089,10 @@
       "starts_one": "{{title}} beginnt in {{count}} Tag.",
       "starts_other": "{{title}} beginnt in {{count}} Tagen.",
       "drafts": "Diese Tagesseiten sind Entwürfe, die du schon jetzt gestalten kannst.",
-      "share": "Freigabelinks lassen kommende Tage aus"
+      "share": "Freigabelinks lassen kommende Tage aus",
+      "startsShort_one": "In {{count}} Tag",
+      "startsShort_other": "In {{count}} Tagen",
+      "shareShort": "Nicht in Links"
     },
     "elements": {
       "toolbox": {
@@ -1258,6 +1260,10 @@
       "stamp": {
         "scratchToReveal": "Im Atlas rubbeln"
       }
+    },
+    "saveStatus": {
+      "saved": "Gespeichert",
+      "saving": "Speichert…"
     }
   }
 }

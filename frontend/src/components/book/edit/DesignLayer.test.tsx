@@ -7,6 +7,7 @@ import type { JournalBookDto, JournalChapterDto, JournalResponseDto, JournalTrip
 import { defaultBookDocument } from '../domain/bookDocument';
 import type { JournalElement, JournalPageDocV2 } from '../domain/chapterDocument';
 import { JournalBook } from '../JournalBook';
+import { headerHost } from '../render/headerHost.testutil';
 
 const mocks = vi.hoisted(() => ({ journal: vi.fn(), book: vi.fn() }));
 
@@ -110,7 +111,7 @@ function setDesktop() {
 async function mounted() {
   setDesktop();
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const router = createMemoryRouter([{ path: '*', element: <JournalBook initialTripId={TRIP} onNavigateToAtlas={vi.fn()} /> }]);
+  const router = createMemoryRouter([{ path: '*', element: <JournalBook initialTripId={TRIP} onNavigateToAtlas={vi.fn()} renderHeader={headerHost} /> }]);
   render(
     <QueryClientProvider client={client}>
       <RouterProvider router={router} />

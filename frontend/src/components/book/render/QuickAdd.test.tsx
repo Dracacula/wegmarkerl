@@ -8,6 +8,12 @@ import { QuickAdd } from './QuickAdd';
 
 beforeAll(() => setAppLocale('en'));
 
+function opened(book: UseBookResult) {
+  const view = render(<QuickAdd book={book} variant="header" />);
+  fireEvent.click(screen.getByTestId('quick-add-open'));
+  return view;
+}
+
 const TARGET = { tripId: 't1', pageId: 'p1', date: '2026-06-15', dayNumber: 2, title: 'Harbour' };
 
 function fakeBook(status: RevisionedStatus, overrides: Partial<UseBookResult> = {}) {
@@ -24,21 +30,21 @@ function fakeBook(status: RevisionedStatus, overrides: Partial<UseBookResult> = 
   return { book, loadLatest, overwrite };
 }
 
-describe('QuickAdd pad', () => {
+describe('QuickAdd notepad', () => {
   it('names the page it adds to', () => {
-    render(<QuickAdd book={fakeBook('idle').book} variant="pad" />);
+    opened(fakeBook('idle').book);
     expect(screen.getByText('Harbour')).toBeInTheDocument();
     expect(screen.getByText('Today, Mon, Jun 15')).toBeInTheDocument();
   });
 
   it('is absent when no chapter can take an addition', () => {
-    const { container } = render(<QuickAdd book={fakeBook('idle', { quickAddTarget: null }).book} variant="pad" />);
+    const { container } = render(<QuickAdd book={fakeBook('idle', { quickAddTarget: null }).book} variant="header" />);
     expect(container).toBeEmptyDOMElement();
   });
 
   it('on a conflict says so and offers load latest and overwrite, each acting once', () => {
     const { book, loadLatest, overwrite } = fakeBook('conflict');
-    render(<QuickAdd book={book} variant="pad" />);
+    opened(book);
     expect(screen.getByTestId('sync-conflict')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('sync-load-latest'));
     expect(loadLatest).toHaveBeenCalledOnce();
@@ -48,23 +54,32 @@ describe('QuickAdd pad', () => {
   });
 
   it('on a failed save says so without offering to overwrite', () => {
-    render(<QuickAdd book={fakeBook('error').book} variant="pad" />);
+    opened(fakeBook('error').book);
     expect(screen.getByTestId('sync-error')).toBeInTheDocument();
     expect(screen.queryByTestId('sync-overwrite')).toBeNull();
   });
 
   it('shows nothing about syncing while the chapter is saved or saving', () => {
     for (const status of ['idle', 'saving', 'saved'] as const) {
-      const { unmount } = render(<QuickAdd book={fakeBook(status).book} variant="pad" />);
+      const { unmount } = opened(fakeBook(status).book);
       expect(screen.queryByTestId('sync-conflict')).toBeNull();
       expect(screen.queryByTestId('sync-error')).toBeNull();
       unmount();
     }
   });
 
+  it('is one button named Quick add, with its label or as an icon', () => {
+    const { book } = fakeBook('idle');
+    const { rerender } = render(<QuickAdd book={book} variant="header" />);
+    expect(screen.getByTestId('quick-add-open')).toHaveTextContent('Quick add');
+    rerender(<QuickAdd book={book} variant="header" iconOnly />);
+    expect(screen.getByTestId('quick-add-open')).toHaveTextContent('');
+    expect(screen.getByTestId('quick-add-open')).toHaveAccessibleName('Quick add');
+  });
+
   it('a note goes through quickAdd for the target chapter and a blank one does not', () => {
     const { book } = fakeBook('idle');
-    render(<QuickAdd book={book} variant="pad" />);
+    opened(book);
     fireEvent.click(screen.getByTestId('quick-add-note'));
     expect(screen.getByTestId('quick-add-submit')).toBeDisabled();
     fireEvent.change(screen.getByTestId('quick-add-text'), { target: { value: '  a line  ' } });
@@ -75,7 +90,7 @@ describe('QuickAdd pad', () => {
 
   it('photos are uploaded to the target trip, then added one by one', async () => {
     const { book } = fakeBook('idle');
-    render(<QuickAdd book={book} variant="pad" />);
+    opened(book);
     const file = new File(['x'], 'a.png', { type: 'image/png' });
     fireEvent.change(screen.getByTestId('quick-add-files'), { target: { files: [file] } });
     await waitFor(() => expect(book.quickAdd).toHaveBeenCalledWith('photo', { attachmentId: 'att-9', tripId: 't1' }));
@@ -84,7 +99,7 @@ describe('QuickAdd pad', () => {
 
   it('a failed upload is reported and adds nothing', async () => {
     const { book } = fakeBook('idle', { uploadPhoto: vi.fn(async () => Promise.reject(new Error('no'))) });
-    render(<QuickAdd book={book} variant="pad" />);
+    opened(book);
     fireEvent.change(screen.getByTestId('quick-add-files'), { target: { files: [new File(['x'], 'a.png', { type: 'image/png' })] } });
     expect(await screen.findByText('That could not be added')).toBeInTheDocument();
     expect(book.quickAdd).not.toHaveBeenCalled();

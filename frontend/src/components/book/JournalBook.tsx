@@ -1,11 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOptionalAuth } from '@/app/AuthContext';
 import { api } from '@/lib/api';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import { coverLinenColor } from './config/frontMatter';
 import { SPREAD_MEDIA_QUERY } from './config/shell';
-import { TRAY } from './config/tray';
 import {
   buildTabItems,
   canStep,
@@ -23,7 +22,7 @@ import { BOOK_SCOPE_ID, CONTENTS_PAGE_ID } from './domain/bookScope';
 import { contentsRows, leafIndexOf, type BookLeaf } from './domain/bookSequence';
 import { patchPageElement } from './domain/patchElement';
 import { CoverEditor } from './edit/CoverEditor';
-import { DesignBarEnd, ModeSwitch } from './edit/DesignControls';
+import { ModeSwitch } from './edit/DesignControls';
 import { usePageManagement } from './edit/usePageManagement';
 import { usePhotoPicker } from './edit/usePhotoPicker';
 import { ContentsFlag } from './edit/ContentsFlag';
@@ -36,24 +35,35 @@ import { BookActionsContext, type BookActions } from './render/BookActionsContex
 import { BookShell } from './render/BookShell';
 import { ChapterTabs, TodayRibbon, type RibbonPlacement } from './render/ChapterTabs';
 import { FrontMatterLeaf, type FrontMatter } from './render/FrontMatterLeaf';
-import { GoToToday } from './render/GoToToday';
-import { UpcomingBanner } from './render/UpcomingBanner';
+import { UpcomingSlip } from './render/UpcomingSlip';
 import { Lightbox, type LightboxState } from './render/Lightbox';
 import { PageStage } from './render/PageStage';
-import { QuickAdd } from './render/QuickAdd';
+import { DeskActions } from './render/DeskActions';
+import { deskActionItems } from './render/deskActionItems';
+import { saveState } from './render/saveState';
 import { SyncBar } from './render/SyncBar';
+import { formatPageDate } from './render/pageDates';
 import { phoneChrome } from './render/phoneChrome';
 import { pagerState } from './render/pagerState';
 import { useBookTurning } from './render/useBookTurning';
 import { UnsavedDialog } from './render/UnsavedDialog';
 
+/** What the book puts in its host's app header: the Read and Design switch in its centre, the book's actions at its right. */
+export interface BookHeaderChrome {
+  center?: ReactNode;
+  actions?: ReactNode;
+}
+
 export interface JournalBookProps {
   initialTripId?: string;
   onNavigateToAtlas(code?: string): void;
+  /** Draws the app header above the desk, with the book's controls in it. The header must be `relative`: the switch is centred on it. */
+  renderHeader?(chrome: BookHeaderChrome): ReactNode;
 }
 
-export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookProps) {
-  const { t } = useTranslation();
+export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader }: JournalBookProps) {
+  const { t, i18n } = useTranslation();
+  const switchAnchor = useRef<HTMLDivElement>(null);
   const bookState = useBook();
   const { isLoading, isError, trips, today, sequence, book, chapter, history } = bookState;
   const displayName = useOptionalAuth()?.user?.displayName ?? '';
@@ -109,7 +119,6 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
     reveal,
     showLayouts: design.showLayouts,
   });
-  const quickPad = useMediaQuery(TRAY.padMediaQuery, false);
   const visibleChapters = [...new Set(visible.map((v) => v.tripId))].flatMap((tripId) => {
     const trip = trips.find((candidate) => candidate.tripId === tripId);
     return trip ? [{ tripId, title: trip.title }] : [];
@@ -127,16 +136,26 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
 
   if (isLoading) {
     return (
-      <div data-testid="book-loading" role="status" className="flex flex-1 items-center justify-center text-[var(--book-desk-muted)]" style={{ background: 'var(--book-weave), var(--book-desk)' }}>
-        {t('book.loading')}
-      </div>
+      <>
+        {renderHeader?.({})}
+        <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <div data-testid="book-loading" role="status" className="flex flex-1 items-center justify-center text-[var(--book-desk-muted)]" style={{ background: 'var(--book-weave), var(--book-desk)' }}>
+            {t('book.loading')}
+          </div>
+        </main>
+      </>
     );
   }
   if (isError) {
     return (
-      <div role="alert" className="flex flex-1 items-center justify-center text-[var(--book-danger-ink)]" style={{ background: 'var(--book-desk)' }}>
-        {t('book.error')}
-      </div>
+      <>
+        {renderHeader?.({})}
+        <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <div role="alert" className="flex flex-1 items-center justify-center text-[var(--book-danger-ink)]" style={{ background: 'var(--book-desk)' }}>
+            {t('book.error')}
+          </div>
+        </main>
+      </>
     );
   }
 
@@ -181,13 +200,9 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
   const { shown: tabItems, hidden } = visibleTabs(tabs);
 
   const selectTab = (item: TabItem) => goTo(item.kind === 'contents' ? contentsIndex(sequence) : chapterOpenerIndex(sequence, item.tripId!));
-  const todayIndex = todayLeafIndex(
-    sequence,
-    trips,
-    (leaf) => (leaf.tripId && leaf.pageIndex !== undefined ? chapter(leaf.tripId)?.doc.pages[leaf.pageIndex]?.dayId ?? undefined : undefined),
-    today
-  );
-  const goToIndex = goToTodayIndex(sequence, trips, (leaf) => (leaf.tripId && leaf.pageIndex !== undefined ? chapter(leaf.tripId)?.doc.pages[leaf.pageIndex]?.dayId ?? undefined : undefined), today);
+  const dayIdOf = (leaf: BookLeaf) => (leaf.tripId && leaf.pageIndex !== undefined ? chapter(leaf.tripId)?.doc.pages[leaf.pageIndex]?.dayId ?? undefined : undefined);
+  const todayIndex = todayLeafIndex(sequence, trips, dayIdOf, today);
+  const goToIndex = goToTodayIndex(sequence, trips, dayIdOf, today);
   const daysToStart = activeTrip ? daysUntilStart(activeTrip, today) : null;
   if (activeTripId) lastChapterId.current = activeTripId;
   const openTripId = (todayIndex >= 0 ? sequence[todayIndex].tripId : undefined) ?? lastChapterId.current;
@@ -228,10 +243,34 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
     addButton: pages.addButton(view.right, 'strip'),
   });
 
+  const slipInteractive = design.design || mode === 'single';
+  const slip = (kind: 'starts' | 'share') =>
+    activeTrip && daysToStart !== null ? <UpcomingSlip kind={kind} title={activeTrip.title} days={daysToStart} interactive={slipInteractive} /> : undefined;
+  const spreadHeader: BookHeaderChrome =
+    mode === 'spread'
+      ? {
+          center: (
+            <div ref={switchAnchor} data-testid="desk-switch" className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+              <ModeSwitch design={design.design} onChange={design.setMode} />
+            </div>
+          ),
+          actions: (
+            <DeskActions
+              anchor={switchAnchor}
+              watch={`${i18n.language}|${saveState(bookState, visibleChapters.map((chapterEntry) => chapterEntry.tripId))}`}
+              items={deskActionItems({ book: bookState, chapters: visibleChapters, design: design.design, history, onDone: () => design.setMode(false) })}
+            />
+          ),
+        }
+      : {};
+
   const { leftVoid, leftOverlay, rightOverlay } = overlays(renderLeaf);
   const onCover = design.design && view.right?.kind === 'cover';
   const flagOf = (leaf: BookLeaf | undefined) => pages.flag(leaf) ?? (design.design && leaf?.kind === 'contents' ? <ContentsFlag number={leaf.number} /> : undefined);
   return (
+    <>
+      {renderHeader?.(spreadHeader)}
+      <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
     <BookActionsContext.Provider value={actions}>
       <div className="contents" style={{ '--book-linen': coverLinenColor(book.doc.cover.linen) } as CSSProperties}>
         <BookShell
@@ -240,8 +279,6 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
           leftVoid={leftVoid}
           right={renderLeaf(view.right)}
           stack={stack}
-          title={title}
-          subtitle={chapterNumber > 0 ? t('book.crumb.chapterOf', { current: chapterNumber, total: trips.length }) : undefined}
           header={phone.header}
           strip={phone.strip}
           bottomBar={phone.bottomBar}
@@ -253,24 +290,24 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
           onPrev={() => step(-1)}
           onNext={() => step(1)}
           closed={view.right?.kind === 'cover'}
-          pagerEnd={mode === 'spread' && goToIndex >= 0 ? <GoToToday onGo={() => goTo(goToIndex)} /> : undefined}
-          banner={activeTrip && daysToStart !== null ? <UpcomingBanner title={activeTrip.title} days={daysToStart} /> : undefined}
-          gesture={design.pointerHandlers(turnHandlers)}
-          barCenter={<ModeSwitch design={design.design} onChange={design.setMode} />}
-          barEnd={
-            <>
-              <SyncBar book={bookState} chapters={visibleChapters} />
-              {mode === 'spread' && !design.design && !quickPad && <QuickAdd book={bookState} variant="button" />}
-              <DesignBarEnd design={design.design} onDone={() => design.setMode(false)} history={history} />
-            </>
+          leftSlip={mode === 'spread' ? slip('starts') : undefined}
+          rightSlip={
+            mode === 'spread' ? (
+              slip('share')
+            ) : activeTrip && daysToStart !== null ? (
+              <>
+                {slip('starts')}
+                {slip('share')}
+              </>
+            ) : undefined
           }
+          gesture={design.pointerHandlers(turnHandlers)}
           tray={onCover ? undefined : design.tray}
           samples={
             onCover
               ? (placement) => <CoverEditor cover={book.doc.cover} edits={edits} placement={placement} />
               : undefined
           }
-          deskLeft={quickPad && !design.design ? <QuickAdd book={bookState} variant="pad" /> : undefined}
           turning={turning}
           leftOverlay={leftOverlay}
           rightOverlay={rightOverlay}
@@ -283,7 +320,13 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
                   {pages.addButton(view.right, 'foreEdge')}
                 </>
               )}
-              {todayIndex >= 0 && <TodayRibbon placement={ribbonPlacement} onOpen={() => goTo(todayIndex)} />}
+              {goToIndex >= 0 && (
+                <TodayRibbon
+                  placement={ribbonPlacement}
+                  date={formatPageDate(today, i18n.language, { weekday: 'short', day: 'numeric', month: 'short' })}
+                  onOpen={() => goTo(goToIndex)}
+                />
+              )}
             </>
           }
         />
@@ -298,5 +341,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas }: JournalBookPro
       {photos.dialog}
       <UnsavedDialog blocker={blocker} />
     </BookActionsContext.Provider>
+      </main>
+    </>
   );
 }

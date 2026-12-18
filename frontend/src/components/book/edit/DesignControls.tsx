@@ -4,10 +4,9 @@ import { useTranslation } from 'react-i18next';
 import type { BookHistoryApi } from '../state/useBook';
 
 const FOCUS = 'outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--book-focus)]';
-const ICON_BUTTON = `grid size-9 place-items-center rounded-full border-0 bg-transparent p-0 text-[var(--book-desk-ink)] disabled:opacity-40 ${FOCUS}`;
 const SEGMENT = `inline-flex h-8 items-center gap-1.5 rounded-full border-0 px-3 text-sm font-semibold text-[var(--book-desk-ink)] ${FOCUS}`;
 
-/** Read | Design, as a radio pair in the middle of the desk bar. */
+/** Read | Design, as a radio pair in the middle of the app header. */
 export function ModeSwitch({ design, onChange }: { design: boolean; onChange(design: boolean): void }) {
   const { t } = useTranslation();
   const segment = (on: boolean, testId: string, label: string, icon: ReactNode) => (
@@ -32,34 +31,36 @@ export function ModeSwitch({ design, onChange }: { design: boolean; onChange(des
   );
 }
 
-interface EndProps {
-  design: boolean;
-  onDone(): void;
-  history: BookHistoryApi;
-}
+const HEADER_BUTTON = `grid size-8 place-items-center rounded-lg border-0 p-0 text-[var(--book-ink)] disabled:opacity-40 ${FOCUS}`;
+const QUIET_RING = '0 0 0 1px var(--book-rule-strong)';
 
-/** Undo and redo stay while designing; Done leaves the mode. */
-export function DesignBarEnd({ design, onDone, history }: EndProps) {
+/** Undo and redo while designing, as the header's 32 px icon buttons. */
+export function UndoRedoButtons({ history }: { history: BookHistoryApi }) {
   const { t } = useTranslation();
-  if (!design) return null;
   return (
-    <>
-      <button type="button" aria-label={t('book.design.undo')} title={t('book.design.undo')} data-testid="design-undo" disabled={!history.canUndo} onClick={history.undo} className={ICON_BUTTON}>
+    <span className="inline-flex gap-1.5">
+      <button type="button" aria-label={t('book.design.undo')} title={t('book.design.undo')} data-testid="design-undo" disabled={!history.canUndo} onClick={history.undo} className={HEADER_BUTTON} style={{ boxShadow: QUIET_RING }}>
         <Undo2 aria-hidden="true" width={17} height={17} />
       </button>
-      <button type="button" aria-label={t('book.design.redo')} title={t('book.design.redo')} data-testid="design-redo" disabled={!history.canRedo} onClick={history.redo} className={ICON_BUTTON}>
+      <button type="button" aria-label={t('book.design.redo')} title={t('book.design.redo')} data-testid="design-redo" disabled={!history.canRedo} onClick={history.redo} className={HEADER_BUTTON} style={{ boxShadow: QUIET_RING }}>
         <Redo2 aria-hidden="true" width={17} height={17} />
       </button>
-      <button
-        type="button"
-        data-testid="design-done"
-        onClick={onDone}
-        className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border-0 px-3.5 text-sm font-semibold ${FOCUS}`}
-        style={{ background: 'var(--book-green)', color: 'var(--book-on-green)' }}
-      >
-        <Check aria-hidden="true" width={15} height={15} />
-        <span className="max-sm:sr-only">{t('book.design.done')}</span>
-      </button>
-    </>
+    </span>
+  );
+}
+
+export function DoneButton({ onDone }: { onDone(): void }) {
+  const { t } = useTranslation();
+  return (
+    <button
+      type="button"
+      data-testid="design-done"
+      onClick={onDone}
+      className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border-0 px-3.5 text-sm font-semibold ${FOCUS}`}
+      style={{ background: 'var(--book-green)', color: 'var(--book-on-green)' }}
+    >
+      <Check aria-hidden="true" width={15} height={15} />
+      <span>{t('book.design.done')}</span>
+    </button>
   );
 }

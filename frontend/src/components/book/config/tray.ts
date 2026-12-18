@@ -29,8 +29,5 @@ export const TRAY = {
   tile: { w: 78, h: 72 },
   layout: { w: 78, pageW: 40, pageH: 54 },
   sticker: { previewPx: 30 },
-  /** The desk shows the notepad only where it fits beside the book; below this the quick add is one button. */
-  padMediaQuery: '(min-width: 1280px)',
-  pad: { w: 156, left: 18, bottom: 28 },
   photoPicker: { thumbPx: 96 },
 } as const;

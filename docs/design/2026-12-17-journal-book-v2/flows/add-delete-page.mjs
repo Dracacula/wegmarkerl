@@ -3,6 +3,7 @@ import { assertBookRestored, assertOpaque, bookState, LIMITS, openBook, settled,
 
 const DESKTOP_MIN_WIDTH = 1024;
 const SETTLE_MS = 300;
+const SLIP_TUCK_PX = 6;
 const SWIPE_STEPS = 12;
 const SWIPE_PX = 120;
 const MIN_FLAG_HEIGHT_PX = 28;
@@ -114,19 +115,27 @@ async function upcomingChapter(page, shot) {
   await page.waitForTimeout(LIMITS.settleMs);
   const starts = await page.getByTestId('upcoming-starts').textContent();
   assert.ok(starts.includes(ahead.title) && starts.includes(String(ahead.days)), `the pill says "${starts}", not ${ahead.days} days of ${ahead.title}`);
-  assert.ok(await page.getByTestId('upcoming-share').isVisible(), 'the share pill is missing');
-  const frame = await page.getByTestId('book-frame').boundingBox();
-  const pills = await page.getByTestId('upcoming-starts').boundingBox();
-  assert.ok(pills.y + pills.height <= frame.y, 'the pills lie on the book');
-  await shot('upcoming-pills');
+  assert.ok(await page.getByTestId('upcoming-share').isVisible(), 'the share slip is missing');
+  assert.equal(await page.getByTestId('upcoming-starts').evaluate((node) => node.tagName), 'SPAN', 'the slip is a control while reading');
+  const leaf = await page.getByTestId('book-leaf-left').boundingBox();
+  const slips = await page.getByTestId('upcoming-starts').boundingBox();
+  assert.ok(slips.y + slips.height <= leaf.y + SLIP_TUCK_PX, 'the slip lies on the page, not tucked under its top edge');
+  assert.ok(slips.y < leaf.y, 'the slip does not rise above the page top');
+  await shot('upcoming-slips');
 
   await page.getByTestId('design-toggle').click();
   await page.getByTestId('page-flag').first().waitFor({ timeout: LIMITS.waitMs });
   await page.waitForTimeout(LIMITS.settleMs);
   const flagTop = Math.min(...(await page.getByTestId('page-flag').evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().top))));
-  const pillsDesign = await page.getByTestId('upcoming-starts').boundingBox();
-  assert.ok(pillsDesign.y + pillsDesign.height <= flagTop, 'the pills lie on the page flags in design mode');
-  await shot('upcoming-pills-design');
+  const slipDesign = page.getByTestId('upcoming-starts');
+  assert.equal(await slipDesign.evaluate((node) => node.tagName), 'BUTTON', 'the slip is not a button while designing');
+  const slipBox = await slipDesign.boundingBox();
+  const flagLeft = Math.min(...(await page.getByTestId('page-flag').evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().left))));
+  assert.ok(slipBox.x + slipBox.width <= flagLeft + 1 || slipBox.y + slipBox.height <= flagTop, 'the slip lies on the page flag in design mode');
+  await slipDesign.click();
+  await page.getByRole('tooltip').waitFor({ timeout: LIMITS.waitMs });
+  await shot('upcoming-slips-design');
+  await page.keyboard.press('Escape');
 }
 
 /** A day page with a stamp and a photo goes away and comes back through undo: the server must take the restored page and all its elements. */

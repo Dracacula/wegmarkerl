@@ -129,7 +129,7 @@ function AtlasHeaderNav({ waitingCount }: { waitingCount: number }) {
   };
 
   const baseBtnClass =
-    'relative inline-flex items-center gap-1.5 h-9 sm:h-8 coarse:h-10 px-2 sm:px-2.5 rounded-[var(--radius-control)] text-xs sm:text-[13px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer';
+    'relative inline-flex items-center justify-center h-9 sm:h-8 coarse:h-10 px-2 sm:px-2.5 rounded-[var(--radius-control)] transition-colors shrink-0 cursor-pointer';
   const activeBtnClass = 'bg-[var(--route-primary-soft)] text-[var(--route-ink)]';
   const inactiveBtnClass =
     'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] atlas-interactive';
@@ -155,7 +155,6 @@ function AtlasHeaderNav({ waitingCount }: { waitingCount: number }) {
             />
           )}
         </span>
-        <span className="hidden sm:inline">{t('nav.atlas')}</span>
       </button>
 
       <button
@@ -168,7 +167,6 @@ function AtlasHeaderNav({ waitingCount }: { waitingCount: number }) {
         className={`${baseBtnClass} ${isJournalActive ? activeBtnClass : inactiveBtnClass}`}
       >
         <BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
-        <span className="hidden sm:inline">{t('nav.journal')}</span>
       </button>
     </div>
   );

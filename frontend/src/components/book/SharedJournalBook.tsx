@@ -4,7 +4,7 @@ import { api } from '@/lib/api';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import type { JournalTripDto, SharedJournalDto } from '@/lib/types';
 import { coverLinenColor } from './config/frontMatter';
-import { SPREAD_MEDIA_QUERY } from './config/shell';
+import { DESK_BAR_H, SPREAD_MEDIA_QUERY } from './config/shell';
 import { canStep, chapterStrip, normalizeIndex } from './domain/bookNavigation';
 import { buildShareSequence, leafIndexOf, type BookLeaf } from './domain/bookSequence';
 import { parseChapterDocument } from './domain/chapterDocument';
@@ -106,7 +106,13 @@ export function SharedJournalBook({ journal, shareToken }: SharedJournalBookProp
           leftVoid={leftVoid}
           right={renderLeaf(view.right)}
           stack={stack}
-          title={journal.title}
+          header={
+            <div className="flex shrink-0 items-center px-6 text-[var(--book-desk-muted)]" style={{ height: DESK_BAR_H }}>
+              <b className="min-w-0 truncate text-lg font-semibold text-[var(--book-desk-ink)]" style={{ fontFamily: 'var(--font-serif)' }}>
+                {journal.title}
+              </b>
+            </div>
+          }
           strip={mode === 'single' && stripItems.length > 0 ? <PageStrip items={stripItems} currentKey={view.right?.key} onJump={goTo} /> : undefined}
           pageLabel={pageText}
           canPrev={canStep(index, -1, mode, length)}

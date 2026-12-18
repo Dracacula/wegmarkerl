@@ -13,10 +13,12 @@ interface Props {
   book: Pick<UseBookResult, 'chapter'>;
   /** The chapters whose pages are on screen. */
   chapters: readonly SyncBarEntry[];
+  /** The header folds the label away; the button keeps its name. */
+  iconOnly?: boolean;
 }
 
-/** The desk bar's save-problem surface: shown in both modes and at every width, so a rejected save is never silent. */
-export function SyncBar({ book, chapters }: Props) {
+/** The save-problem surface: shown in both modes and at every width, so a rejected save is never silent. */
+export function SyncBar({ book, chapters, iconOnly = false }: Props) {
   const { t } = useTranslation();
   const failing = chapters.flatMap((entry) => {
     const doc = book.chapter(entry.tripId);
@@ -34,11 +36,11 @@ export function SyncBar({ book, chapters }: Props) {
           data-testid="sync-bar"
           aria-label={t('book.tray.sync.trigger')}
           title={t('book.tray.sync.trigger')}
-          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border-0 px-3 text-sm font-semibold outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--book-focus)]"
+          className={`inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full border-0 text-sm font-semibold whitespace-nowrap outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--book-focus)] ${iconOnly ? 'w-9 p-0' : 'px-3'}`}
           style={{ background: 'var(--book-pop)', color: 'var(--book-danger-ink)', boxShadow: '0 0 0 1.5px var(--book-danger-ink), 0 4px 10px -3px rgb(40 30 10/.35)' }}
         >
           <TriangleAlert aria-hidden="true" width={16} height={16} />
-          <span className="max-sm:sr-only">{t('book.tray.sync.trigger')}</span>
+          {!iconOnly && <span className="max-sm:sr-only">{t('book.tray.sync.trigger')}</span>}
         </button>
       }
     >

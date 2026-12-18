@@ -10,6 +10,7 @@ import { findLayout } from '../domain/catalog';
 import type { FillMode, JournalDocumentV2, JournalElement, JournalPageDocV2 } from '../domain/chapterDocument';
 import { JournalBook } from '../JournalBook';
 import { Tray, type TrayProps } from './Tray';
+import { headerHost } from '../render/headerHost.testutil';
 
 const mocks = vi.hoisted(() => ({ journal: vi.fn(), book: vi.fn(), save: vi.fn() }));
 
@@ -106,7 +107,7 @@ async function mounted(setup: Setup = {}, waitFor_ = 'book-element-photo-1', wid
   mocks.book.mockResolvedValue(bookDto);
   setDesktop(wide);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const router = createMemoryRouter([{ path: '*', element: <JournalBook initialTripId={TRIP} onNavigateToAtlas={vi.fn()} /> }]);
+  const router = createMemoryRouter([{ path: '*', element: <JournalBook initialTripId={TRIP} onNavigateToAtlas={vi.fn()} renderHeader={headerHost} /> }]);
   render(
     <QueryClientProvider client={client}>
       <RouterProvider router={router} />
@@ -362,14 +363,14 @@ describe('save problems and the notepad while designing', () => {
     expect(await screen.findByTestId('sync-error')).toBeInTheDocument();
   });
 
-  it('the notepad is on the desk when reading and gone while designing', async () => {
+  it('the quick add is in the header while reading and designing, and the desk holds no notepad', async () => {
     await mounted({ pages: twoDays() }, 'book-element-photo-1', true);
-    expect(await screen.findByTestId('quick-add-pad')).toBeInTheDocument();
-    await enterDesign();
+    expect(await screen.findByTestId('quick-add-open')).toBeInTheDocument();
     expect(screen.queryByTestId('quick-add-pad')).toBeNull();
-    expect(screen.queryByTestId('quick-add-open')).toBeNull();
+    await enterDesign();
+    expect(screen.getByTestId('quick-add-open')).toHaveTextContent('');
     fireEvent.click(screen.getByTestId('design-done'));
-    expect(await screen.findByTestId('quick-add-pad')).toBeInTheDocument();
+    expect(await screen.findByTestId('quick-add-open')).toBeInTheDocument();
   });
 });
 

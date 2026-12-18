@@ -2,9 +2,9 @@ import { useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { AppHeader, BrandMark } from '@/components/layout/Shell';
 import { SettingsMenu } from '@/components/layout/SettingsMenu';
-import { JournalBook } from '@/components/book';
+import { JournalBook, type BookHeaderChrome } from '@/components/book';
 
-/** The reader's one book (`/journal` and `/journal/:tripId`), under the shared top navigation. */
+/** The reader's one book (`/journal` and `/journal/:tripId`). The book's own controls sit in the app header. */
 export function JournalPage() {
   const navigate = useNavigate();
   const { tripId } = useParams<{ tripId?: string }>();
@@ -16,16 +16,27 @@ export function JournalPage() {
     [navigate]
   );
 
+  const renderHeader = useCallback(
+    (chrome: BookHeaderChrome) => (
+      <AppHeader
+        className="relative"
+        leading={<BrandMark to="/" compactOnMobile />}
+        center={chrome.center}
+        alwaysShowCenter
+        trailing={
+          <>
+            {chrome.actions}
+            <SettingsMenu showLogout />
+          </>
+        }
+      />
+    ),
+    []
+  );
+
   return (
     <div className="h-[100dvh] flex flex-col min-w-0 bg-[var(--canvas)] overflow-hidden">
-      <AppHeader
-        leading={<BrandMark to="/" compactOnMobile />}
-        alwaysShowCenter
-        trailing={<SettingsMenu showLogout />}
-      />
-      <main className="flex-1 min-h-0 overflow-hidden flex flex-col">
-        <JournalBook initialTripId={tripId} onNavigateToAtlas={handleNavigateToAtlas} />
-      </main>
+      <JournalBook initialTripId={tripId} onNavigateToAtlas={handleNavigateToAtlas} renderHeader={renderHeader} />
     </div>
   );
 }

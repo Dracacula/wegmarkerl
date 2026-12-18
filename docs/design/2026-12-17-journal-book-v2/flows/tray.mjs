@@ -83,17 +83,17 @@ async function dragTile(page, tileId, to) {
 async function desktop(page, shot) {
   const day = await findDayPage(page);
   assert.ok(day, 'no day page of an editable chapter to design on');
-  await shot('read-quick-add-pad');
-  const pad = await box(page, 'quick-add-pad');
-  const frame = await box(page, 'book-frame');
-  assert.ok(pad.x + pad.width <= frame.x + TRAY_GAP_PX, 'the quick-add notepad lies over the book');
-  assert.ok(await page.getByTestId('quick-add-open').count() === 0, 'the compact quick-add button shows next to the notepad');
+  assert.equal(await page.getByTestId('quick-add-pad').count(), 0, 'the desk still holds a quick-add notepad');
+  const headerButton = await box(page, 'quick-add-open');
+  const deskBox = await box(page, 'book');
+  assert.ok(headerButton.y + headerButton.height <= deskBox.y + TRAY_GAP_PX, 'the quick add is not in the app header above the desk');
+  await shot('read-quick-add-header');
 
   await enterDesign(page);
   await page.waitForTimeout(SETTLE_MS);
-  assert.equal(await page.getByTestId('quick-add-pad').count(), 0, 'the notepad stays on the desk while designing');
-  assert.equal(await page.getByTestId('quick-add-open').count(), 0, 'the compact quick-add shows while designing');
-  await shot('design-no-notepad');
+  assert.equal(await page.getByTestId('quick-add-open').count(), 1, 'the quick add is not in the header while designing');
+  assert.equal((await page.getByTestId('quick-add-open').innerText()).trim(), '', 'the quick add shows a label while designing');
+  await shot('design-header-actions');
   const tray = await box(page, 'tray');
   const designFrame = await box(page, 'book-frame');
   assert.equal(await page.getByTestId('tray').getAttribute('data-variant'), 'desk');
@@ -153,14 +153,15 @@ async function desktop(page, shot) {
   await setTheme(page, false);
 
   await page.getByTestId('design-done').click();
+  await page.getByTestId('quick-add-open').click();
   await page.getByTestId('quick-add-note').click();
   await page.getByTestId('quick-add-text').fill(QUICK_NOTE);
-  await shot('quick-add-pad-writing');
+  await shot('quick-add-writing');
   await page.getByTestId('quick-add-submit').click();
   await page.getByRole('status').filter({ hasText: /\S/ }).first().waitFor({ timeout: LIMITS.waitMs });
   assert.equal(await page.getByTestId('design-toggle').getAttribute('aria-checked'), 'false', 'quick add entered design mode');
   assert.equal(await page.getByTestId('tray').count(), 0, 'quick add opened the tray');
-  await shot('quick-add-pad-added');
+  await shot('quick-add-added');
 }
 
 async function phone(page, shot) {

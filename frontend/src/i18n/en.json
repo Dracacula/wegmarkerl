@@ -756,12 +756,10 @@
       "chapterOf": "Chapter {{current}} of {{total}}"
     },
     "nav": {
-      "label": "Pages",
       "prevPage": "Previous page",
       "nextPage": "Next page",
       "prevPages": "Previous pages",
       "nextPages": "Next pages",
-      "today": "Go to today",
       "cover": "Front cover",
       "insideCover": "Inside cover",
       "pageOf": "Page {{page}} of {{total}}",
@@ -835,7 +833,8 @@
       "listsItself": "Lists itself"
     },
     "ribbon": {
-      "today": "Today"
+      "today": "Today",
+      "goToToday": "Go to today, {{date}}"
     },
     "lightbox": {
       "title": "Photo",
@@ -1090,7 +1089,10 @@
       "starts_one": "{{title}} starts in {{count}} day.",
       "starts_other": "{{title}} starts in {{count}} days.",
       "drafts": "These day pages are drafts you can decorate now.",
-      "share": "Share links skip upcoming days"
+      "share": "Share links skip upcoming days",
+      "startsShort_one": "In {{count}} day",
+      "startsShort_other": "In {{count}} days",
+      "shareShort": "Not in links"
     },
     "elements": {
       "toolbox": {
@@ -1258,6 +1260,10 @@
       "stamp": {
         "scratchToReveal": "Scratch in Atlas"
       }
+    },
+    "saveStatus": {
+      "saved": "Saved",
+      "saving": "Saving…"
     }
   }
 }
