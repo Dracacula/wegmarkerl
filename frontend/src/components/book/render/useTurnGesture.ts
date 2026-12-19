@@ -7,7 +7,7 @@ import type { TurnDrive } from './turnDrive';
 
 /** Controls and in-place editors keep their own pointer handling. */
 const CONTROL = 'button, a, input, textarea, select, [contenteditable="true"], [data-no-book-swipe="true"]';
-const TEXT_FIELD = 'input, textarea, select, [contenteditable=""], [contenteditable="true"]';
+export const TEXT_FIELD = 'input, textarea, select, [contenteditable=""], [contenteditable="true"]';
 const TURN_ARROW = '[data-testid="book-turn-prev"], [data-testid="book-turn-next"]';
 const ELEMENT = '[data-element-id]';
 /** A photo that opens full size on a tap still gives way to a swipe: only a drag turns the page, a tap never does. */

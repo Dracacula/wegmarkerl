@@ -316,6 +316,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader }: 
           leftSlip={slipNodes(slips.left)}
           rightSlip={slipNodes(slips.right)}
           gesture={design.pointerHandlers(turnHandlers)}
+          hasSelection={design.selectedId !== undefined}
           tray={onCover ? undefined : design.tray}
           samples={
             onCover

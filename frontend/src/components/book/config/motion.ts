@@ -48,3 +48,6 @@ export const TURN_STYLE = {
     'var(--book-weave), linear-gradient(155deg, rgb(255 255 255/.09), transparent 42%, rgb(0 0 0/.22)), var(--book-linen)',
   boardShadow: 'linear-gradient(90deg, rgb(20 16 8/.55), rgb(20 16 8/.2))',
 } as const;
+
+/** The turn arrow fades in and slides this far from the page edge. */
+export const TURN_ARROW_MOTION = { fadeMs: 140, slidePx: 4 } as const;

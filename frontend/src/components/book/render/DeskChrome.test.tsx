@@ -157,14 +157,34 @@ describe('desk without chrome', () => {
       await settled([`${TRIP_A}:a-op`, `${TRIP_A}:a-d0`]);
     });
 
-    it('keeps the corner buttons out of the way until hover or focus, and off on touch', async () => {
+    it('draws the turn arrow only near the outer edge or on focus, and never over a selection', async () => {
       setViewport(true);
       await mounted(TRIP_A);
-      const slot = screen.getByTestId('book-turn-next').parentElement!;
-      expect(slot.className).toContain('pointer-events-none');
-      expect(slot.className).toContain('group-hover/leaf:pointer-events-auto');
-      expect(slot.className).toContain('focus-within:pointer-events-auto');
-      expect(slot.className).toContain('coarse:pointer-events-none!');
+      const next = screen.getByTestId('book-turn-next');
+      expect(next).toHaveAttribute('data-shown', 'false');
+      expect(next.className).toContain('pointer-events-none');
+      const leaf = screen.getByTestId('book-leaf-right');
+      vi.spyOn(leaf, 'getBoundingClientRect').mockReturnValue({ left: 500, top: 100, width: 400, height: 600, right: 900, bottom: 700, x: 500, y: 100, toJSON: () => ({}) });
+      fireEvent.pointerMove(leaf, { pointerType: 'mouse', clientX: 600, clientY: 300 });
+      expect(screen.getByTestId('book-turn-next')).toHaveAttribute('data-shown', 'false');
+      fireEvent.pointerMove(leaf, { pointerType: 'mouse', clientX: 830, clientY: 300 });
+      expect(screen.getByTestId('book-turn-next')).toHaveAttribute('data-shown', 'true');
+      fireEvent.pointerLeave(leaf);
+      expect(screen.getByTestId('book-turn-next')).toHaveAttribute('data-shown', 'false');
+      act(() => screen.getByTestId('book-turn-next').focus());
+      expect(screen.getByTestId('book-turn-next')).toHaveAttribute('data-shown', 'true');
+    });
+
+    it('does not render the turn arrow on a coarse pointer', async () => {
+      setViewport(true);
+      const mq = window.matchMedia;
+      window.matchMedia = ((q: string) => ({ ...mq(q), matches: q === '(pointer: coarse)' })) as typeof window.matchMedia;
+      try {
+        await mounted(TRIP_A);
+        expect(screen.queryByTestId('book-turn-next')).toBeNull();
+      } finally {
+        window.matchMedia = mq;
+      }
     });
 
     it('lets a drag that starts on a corner button turn the page, and a click on it turn too', async () => {

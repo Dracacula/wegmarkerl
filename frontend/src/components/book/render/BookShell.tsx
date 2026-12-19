@@ -1,24 +1,20 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
-  FOCUS,
   BOOK_CHROME,
   BOARD_RADIUS,
   BOOK_FRAME,
   BOOK_FRAME_STYLE,
   BOOK_SCALE_VAR,
-  CORNER_CURL_PX,
-  CORNER_CURL_STYLE,
   PAGE_FLAG,
   SLIPS,
   STRIP_GAP,
-  TURN_BUTTON,
 } from '../config/shell';
 import { SAMPLES } from '../config/frontMatter';
 import { OPT_IN } from '../config/sharing';
 import { PAGE_H, PAGE_W } from '../config/stage';
 import { computeBookScale, type BookMode } from '../domain/stageScale';
+import { TurnArrow } from './TurnArrow';
 import { useBoxHeight } from './useBoxHeight';
 import { useDeskViewport } from './useDeskViewport';
 
@@ -41,6 +37,8 @@ interface BookShellProps {
   rightOverlay?: ReactNode;
   /** The cover board is swinging: the left half is empty desk, with no leaf, no case half and no stack. */
   leftVoid?: boolean;
+  /** An element is selected: the turn arrows stay hidden. */
+  hasSelection?: boolean;
   /** Pointer handlers that turn the page by dragging empty paper. */
   gesture?: HTMLAttributes<HTMLElement>;
   /** A drag is turning the page: it must not select text. */
@@ -107,43 +105,8 @@ function SlipSlot({ side, design, spread, children }: { side: 'left' | 'right'; 
   );
 }
 
-function TurnButton({ side, label, onClick }: { side: 'prev' | 'next'; label: string; onClick(): void }) {
-  const place = TURN_BUTTON[side];
-  return (
-    <div
-      className="pointer-events-none absolute z-[6] focus-within:pointer-events-auto group-hover/leaf:pointer-events-auto coarse:pointer-events-none!"
-      style={{ ...place, transformOrigin: `${side === 'prev' ? 'left' : 'right'} bottom`, transform: `scale(calc(1 / var(${BOOK_SCALE_VAR}, 1)))` }}
-    >
-      <button
-        type="button"
-        data-testid={`book-turn-${side}`}
-        data-turn-through="true"
-        aria-label={label}
-        title={label}
-        onClick={onClick}
-        className={`grid place-items-center rounded-full border-0 bg-[var(--book-pop)] p-0 text-[var(--book-ink)] opacity-0 shadow-[0_0_0_1px_var(--book-desk-line),0_2px_6px_rgb(40_30_10/.25)] transition-opacity focus-visible:opacity-100 group-hover/leaf:opacity-100 motion-reduce:transition-none ${FOCUS}`}
-        style={{ width: TURN_BUTTON.size, height: TURN_BUTTON.size }}
-      >
-        {side === 'prev' ? <ChevronLeft aria-hidden="true" width={20} height={20} /> : <ChevronRight aria-hidden="true" width={20} height={20} />}
-      </button>
-    </div>
-  );
-}
-
-function CornerCurl() {
-  const box: CSSProperties = { position: 'absolute', inset: 0 };
-  return (
-    <span aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 z-[3]" style={{ width: CORNER_CURL_PX, height: CORNER_CURL_PX }}>
-      <span style={{ ...box, clipPath: 'polygon(100% 0, 100% 100%, 0 100%)', background: CORNER_CURL_STYLE.under }} />
-      <span style={{ ...box, filter: CORNER_CURL_STYLE.shadow }}>
-        <span style={{ ...box, clipPath: 'polygon(0 0, 100% 0, 0 100%)', background: CORNER_CURL_STYLE.fold }} />
-      </span>
-    </span>
-  );
-}
-
 export function BookShell(props: BookShellProps) {
-  const { mode, left, right, stack, pageLabel, canPrev, canNext, onPrev, onNext, closed, fixtures, leftOverlay, rightOverlay, gesture, turning, leftVoid, tray, header, banner, strip, bottomBar, leftFlag, rightFlag, leftSlip, rightSlip, samples } = props;
+  const { mode, left, right, stack, pageLabel, canPrev, canNext, onPrev, onNext, closed, fixtures, leftOverlay, rightOverlay, gesture, hasSelection = false, turning, leftVoid, tray, header, banner, strip, bottomBar, leftFlag, rightFlag, leftSlip, rightSlip, samples } = props;
   const { t, i18n } = useTranslation();
   const { ref, viewport } = useDeskViewport();
   const headerBox = useBoxHeight(header != null);
@@ -231,26 +194,25 @@ export function BookShell(props: BookShellProps) {
               />
               {leftVoid && <div data-testid="book-left-void" aria-hidden="true" style={{ width: PAGE_W, flex: 'none' }} />}
               {left && (
-                <div data-testid="book-leaf-left" className="group/leaf relative" style={{ borderRadius: '3px 0 0 3px', boxShadow: stackShadow('left', stack.left) }}>
+                <div data-testid="book-leaf-left" className="relative" style={{ borderRadius: '3px 0 0 3px', boxShadow: stackShadow('left', stack.left) }}>
                   {leftFlag && <FlagSlot side="left">{leftFlag}</FlagSlot>}
                   {leftSlip && <SlipSlot side="left" design={design} spread={mode === 'spread'}>{leftSlip}</SlipSlot>}
                   {left}
                   <span aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ borderRadius: 'inherit', background: BOOK_FRAME_STYLE.leftShade }} />
-                  {canPrev && <TurnButton side="prev" label={prevLabel} onClick={onPrev} />}
+                  {canPrev && <TurnArrow side="prev" label={prevLabel} onClick={onPrev} hasSelection={hasSelection} />}
                   {leftOverlay}
                 </div>
               )}
               {right && (
-                <div data-testid="book-leaf-right" className="group/leaf relative" style={{ borderRadius: '0 3px 3px 0', boxShadow: stackShadow('right', stack.right) }}>
+                <div data-testid="book-leaf-right" className="relative" style={{ borderRadius: '0 3px 3px 0', boxShadow: stackShadow('right', stack.right) }}>
                   {rightFlag && <FlagSlot side="right">{rightFlag}</FlagSlot>}
                   {rightSlip && <SlipSlot side="right" design={design} spread={mode === 'spread'}>{rightSlip}</SlipSlot>}
                   {right}
                   {!closed && (
                     <span aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ borderRadius: 'inherit', background: BOOK_FRAME_STYLE.rightShade }} />
                   )}
-                  {canNext && <CornerCurl />}
-                  {!left && !leftVoid && canPrev && <TurnButton side="prev" label={prevLabel} onClick={onPrev} />}
-                  {canNext && <TurnButton side="next" label={nextLabel} onClick={onNext} />}
+                  {!left && !leftVoid && canPrev && <TurnArrow side="prev" label={prevLabel} onClick={onPrev} hasSelection={hasSelection} />}
+                  {canNext && <TurnArrow side="next" label={nextLabel} onClick={onNext} hasSelection={hasSelection} />}
                   {rightOverlay}
                 </div>
               )}

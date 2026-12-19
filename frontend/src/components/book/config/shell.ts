@@ -41,7 +41,8 @@ export const SLIPS = {
 } as const;
 export const STRIP_GAP = 8;
 
-export const TURN_BUTTON = { size: 40, prev: { left: 10, bottom: 10 }, next: { right: 8, bottom: 8 } } as const;
+/** The needle disc: `near` is how close the pointer must come to the outer page edge, `inset` how far inside that edge it floats (screen px). */
+export const TURN_BUTTON = { size: 40, near: 72, inset: 8, icon: 34 } as const;
 
 /** Page-stack edges, as many steps as the pages on that side justify. */
 export const PAGE_STACK = { maxSteps: 8 } as const;
@@ -65,8 +66,6 @@ export const RIBBON = {
   singleLeft: 11,
   singleOverhang: 26,
 } as const;
-
-export const CORNER_CURL_PX = 58;
 
 export const LIGHTBOX = { maxImageVh: 82 } as const;
 
@@ -96,12 +95,6 @@ export const BOOK_FRAME_STYLE = {
     'linear-gradient(90deg, var(--book-edge-shade), transparent 6%, transparent 80%, var(--book-page-hi) 90%, var(--book-gutter-mid) 96%, var(--book-gutter-deep))',
   rightShade:
     'linear-gradient(270deg, var(--book-edge-shade), transparent 6%, transparent 80%, var(--book-page-hi) 90%, var(--book-gutter-mid) 96%, var(--book-gutter-deep))',
-} as const;
-
-export const CORNER_CURL_STYLE = {
-  under: 'linear-gradient(135deg, rgb(20 16 8/.34) 50%, var(--book-corner-under) 60%)',
-  fold: 'linear-gradient(135deg, var(--book-paper) 0, var(--book-corner-fold) 34%, var(--book-paper) 44%, var(--book-corner-fold) 50%)',
-  shadow: 'drop-shadow(-2px -2px 3px rgb(20 16 8/.22))',
 } as const;
 
 /** Brass "+" on the spine and on the fore-edge (sheet b). It keeps `size` on screen; on touch the hit area reaches `touchHit`. Centres are in page units. */
