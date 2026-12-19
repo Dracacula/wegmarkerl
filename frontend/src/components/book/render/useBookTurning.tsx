@@ -10,7 +10,7 @@ import { TurnLayer, type SpreadView, type TurnDirection, type TurnDriver } from 
 import { newTurnDrive, type TurnDrive } from './turnDrive';
 import { useTurnGesture, type GestureContext } from './useTurnGesture';
 
-const EDITABLE_TARGET = 'input, textarea, select, [contenteditable=""], [contenteditable="true"], [role="dialog"]';
+export const EDITABLE_TARGET = 'input, textarea, select, [contenteditable=""], [contenteditable="true"], [role="dialog"]';
 const NEXT_KEYS = ['ArrowRight', 'PageDown'];
 const PREV_KEYS = ['ArrowLeft', 'PageUp'];
 

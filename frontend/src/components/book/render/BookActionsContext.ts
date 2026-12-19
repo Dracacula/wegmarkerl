@@ -10,6 +10,8 @@ export interface BookActions {
   openLightbox(images: readonly LightboxImage[], index: number, origin?: HTMLElement): void;
   /** Absent on a share link: a visitor never reaches the owner's Atlas. */
   openCountry?(code: string): void;
+  /** Typing in an element ended: what was typed becomes one undo step. Absent on a share link. */
+  commitEdit?(label: string): void;
 }
 
 export const BookActionsContext = createContext<BookActions | null>(null);

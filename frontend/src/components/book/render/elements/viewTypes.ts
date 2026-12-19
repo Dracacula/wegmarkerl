@@ -22,6 +22,11 @@ export function canInteract(props: Pick<ElementViewProps, 'element' | 'mode' | '
   return props.mode !== 'share' && props.onPatch !== undefined && !props.element.locked;
 }
 
+/** Text typed onto an element in reading mode too, by a reader who may edit the chapter. Never on a share link or a locked element. */
+export function canEditText(props: Pick<ElementViewProps, 'element' | 'mode' | 'onPatch'>): boolean {
+  return props.mode !== 'share' && props.onPatch !== undefined && !props.element.locked;
+}
+
 export function patcherFor<T extends JournalElement>(
   type: T['type'],
   onPatch: ElementPatcher | undefined

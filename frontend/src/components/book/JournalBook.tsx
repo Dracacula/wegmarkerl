@@ -28,6 +28,7 @@ import { usePhotoPicker } from './edit/usePhotoPicker';
 import { ContentsFlag } from './edit/ContentsFlag';
 import { useBookEdits } from './edit/useBookEdits';
 import { useDesignSession } from './edit/useDesignSession';
+import { useHistoryShortcuts } from './edit/useHistoryShortcuts';
 import type { BookMode } from './domain/stageScale';
 import { useBook } from './state/useBook';
 import { hasPendingWork, hasUnsavedWork, useUnsavedGuard } from './state/useUnsavedGuard';
@@ -105,6 +106,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader }: 
       : []
   );
   const edits = useBookEdits({ ...bookState, pickPhoto: photos.open });
+  useHistoryShortcuts({ history: bookState.history, paused: lightboxOpen });
   const design = useDesignSession({
     book: bookState,
     onHoldEdge: (dir) => step(dir === 'next' ? 1 : -1),
@@ -136,12 +138,14 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader }: 
   designKey.current = design.handleKey;
   gestureContext.current = { hasSelection: design.selectedId !== undefined };
 
+  const commitHistory = history.commit;
   const actions = useMemo<BookActions>(
     () => ({
       openLightbox: (images, imageIndex, origin) => setLightbox({ images, index: imageIndex, origin }),
       openCountry: (code) => onNavigateToAtlas(code),
+      commitEdit: commitHistory,
     }),
-    [onNavigateToAtlas]
+    [onNavigateToAtlas, commitHistory]
   );
 
   if (isLoading) {
