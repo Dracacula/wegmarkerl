@@ -2,6 +2,18 @@
 @import "maplibre-gl/dist/maplibre-gl.css";
 @import "./theme/tokens.css";
 
+@layer base {
+  button:not(:disabled),
+  [role='button'],
+  [role='tab'],
+  [role='menuitem'],
+  summary,
+  label[for],
+  a[href] {
+    cursor: pointer;
+  }
+}
+
 @custom-variant coarse (@media (pointer: coarse));
 @custom-variant fine (@media (pointer: fine));
 

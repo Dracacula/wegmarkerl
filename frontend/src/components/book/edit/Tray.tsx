@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, typ
 import { useTranslation } from 'react-i18next';
 import { getCountryName } from '@/components/atlas/atlasMath';
 import type { JournalTripDto } from '@/lib/types';
+import { useWheelScrollX } from '@/lib/useWheelScrollX';
 import { BOOK_TRAY_GROUPS, TRAY, TRAY_GROUPS, type TrayGroupId } from '../config/tray';
 import { isBookScope } from '../domain/bookScope';
 import { STICKER_IDS, type JournalDocumentV2, type JournalElementType, type JournalPageDocV2, type StickerId } from '../domain/chapterTypes';
@@ -79,6 +80,8 @@ function TypeIcon({ type }: { type: JournalElementType }) {
 }
 
 export function Tray({ page, chapter, trip, variant, idle = false, layoutsRequest = 0, onAdd, onApplyLayout }: TrayProps) {
+  const tabsWheelRef = useWheelScrollX();
+  const panelWheelRef = useWheelScrollX();
   const { t, i18n } = useTranslation();
   const groups = isBookScope(trip.tripId) ? BOOK_TRAY_GROUPS : TRAY_GROUPS;
   const [pickedTab, setTab] = useState<TrayGroupId>('layouts');
@@ -199,6 +202,7 @@ export function Tray({ page, chapter, trip, variant, idle = false, layoutsReques
         </button>
       )}
       <div
+        ref={tabsWheelRef}
         role="tablist"
         aria-label={t('book.tray.tabs')}
         onKeyDown={onTabKey}
@@ -243,6 +247,7 @@ export function Tray({ page, chapter, trip, variant, idle = false, layoutsReques
       </div>
       <div
         key={tab}
+        ref={panelWheelRef}
         role="tabpanel"
         id="tray-panel"
         aria-labelledby={`tray-tab-${tab}`}
