@@ -12,7 +12,7 @@ import { STICKER_CATALOG, StickerGraphic } from '../render/elements/StickerPack'
 import { LayoutPicker } from './LayoutPicker';
 import { TRAY_GROUP_ICONS, TRAY_TYPE_ICONS } from './trayIcons';
 
-export type TrayVariant = 'desk' | 'sheet';
+export type TrayVariant = 'desk' | 'sheet' | 'side';
 
 export interface TrayProps {
   page: JournalPageDocV2;
@@ -36,11 +36,13 @@ interface TileProps {
   label: string;
   status: TrayItemStatus;
   icon: ReactNode;
+  /** The side sheet scrolls down, so a tile must leave vertical pans to it. */
+  touchAction: 'pan-x' | 'pan-y';
   onAdd(type: JournalElementType, opts?: TrayAddOptions): void;
 }
 
 /** A tray item: tap adds it, a drag carries it. A disabled one stays in the tray with its reason as the tooltip and cannot be picked up. */
-function Tile({ type, opts, label, status, icon, onAdd }: TileProps) {
+function Tile({ type, opts, label, status, icon, touchAction, onAdd }: TileProps) {
   const { t } = useTranslation();
   const reason = status.reason ? t(status.reason.key, status.reason.values) : undefined;
   const value = trayOptionValue(type, opts);
@@ -63,7 +65,7 @@ function Tile({ type, opts, label, status, icon, onAdd }: TileProps) {
         boxShadow: '0 0 0 1px var(--book-rule-strong), 0 2px 3px -1px rgb(40 30 10/.2)',
         opacity: status.disabled ? 0.5 : 1,
         cursor: status.disabled ? 'not-allowed' : 'grab',
-        touchAction: 'pan-x',
+        touchAction,
       }}
     >
       <span className="grid place-items-center text-[var(--book-brass-ink)]" style={{ height: TRAY.sticker.previewPx }}>
@@ -110,9 +112,10 @@ export function Tray({ page, chapter, trip, variant, idle = false, layoutsReques
   const suggested = chapter.fillMode === 'assist' && page.kind === 'day' ? suggestedLayoutIds({ page, trip }) : [];
   const metrics = TRAY[variant];
   const sheet = variant === 'sheet';
+  const side = variant === 'side';
 
   const tile = (type: JournalElementType, opts?: TrayAddOptions, label = t(`book.design.type.${type}`), icon: ReactNode = <TypeIcon type={type} />) => (
-    <Tile key={`${type}:${trayOptionValue(type, opts) ?? ''}`} type={type} opts={opts} label={label} icon={icon} status={idle ? { disabled: true } : trayItemStatus(type, opts, ctx)} onAdd={onAdd} />
+    <Tile key={`${type}:${trayOptionValue(type, opts) ?? ''}`} type={type} opts={opts} label={label} icon={icon} status={idle ? { disabled: true } : trayItemStatus(type, opts, ctx)} touchAction={side ? 'pan-y' : 'pan-x'} onAdd={onAdd} />
   );
 
   const itemsOf = (type: JournalElementType): ReactNode => {
@@ -166,16 +169,17 @@ export function Tray({ page, chapter, trip, variant, idle = false, layoutsReques
       data-testid="tray"
       data-variant={variant}
       data-tray-trip={trip.tripId}
-      className="relative"
+      className={side ? 'relative flex h-full min-h-0 flex-col' : 'relative'}
       style={{
         background: 'var(--book-grain), var(--book-tray)',
         color: 'var(--book-ink)',
-        boxShadow: sheet ? '0 0 0 1px var(--book-desk-line), 0 -12px 28px -12px rgb(40 30 10/.4)' : '0 -1px 0 var(--book-desk-line), 0 -10px 24px -14px rgb(40 30 10/.3)',
+        borderLeft: side ? '3px solid var(--book-linen)' : undefined,
+        boxShadow: side ? '-10px 0 24px -14px rgb(40 30 10/.4)' : sheet ? '0 0 0 1px var(--book-desk-line), 0 -12px 28px -12px rgb(40 30 10/.4)' : '0 -1px 0 var(--book-desk-line), 0 -10px 24px -14px rgb(40 30 10/.3)',
         borderRadius: sheet ? `${TRAY.sheet.radius}px ${TRAY.sheet.radius}px 0 0` : undefined,
         paddingBottom: sheet ? 'var(--safe-bottom)' : undefined,
       }}
     >
-      {!sheet && (
+      {variant === 'desk' && (
         <span
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0"
@@ -206,8 +210,8 @@ export function Tray({ page, chapter, trip, variant, idle = false, layoutsReques
         role="tablist"
         aria-label={t('book.tray.tabs')}
         onKeyDown={onTabKey}
-        className="flex items-center overflow-x-auto border-b border-[var(--book-rule)] [scrollbar-width:none]"
-        style={{ height: metrics.tabsH, padding: sheet ? '0 10px' : '0 20px', gap: sheet ? 0 : 4 }}
+        className="flex flex-none items-center overflow-x-auto border-b border-[var(--book-rule)] [scrollbar-width:none]"
+        style={{ height: metrics.tabsH, padding: sheet || side ? '0 10px' : '0 20px', gap: sheet || side ? 0 : 4 }}
       >
         {groups.map(({ id }) => {
           const Icon = TRAY_GROUP_ICONS[id];
@@ -231,7 +235,7 @@ export function Tray({ page, chapter, trip, variant, idle = false, layoutsReques
               onClick={() => selectTab(id)}
               className={`inline-flex flex-none items-center gap-[7px] rounded-lg border-0 text-[13px] font-semibold whitespace-nowrap ${FOCUS}`}
               style={{
-                height: sheet ? 32 : 30,
+                height: sheet || side ? 32 : 30,
                 padding: `0 ${metrics.tabPadX}px`,
                 fontFamily: 'var(--font-sans)',
                 color: on ? 'var(--book-ink)' : 'var(--book-ink-3)',
@@ -253,7 +257,7 @@ export function Tray({ page, chapter, trip, variant, idle = false, layoutsReques
         aria-labelledby={`tray-tab-${tab}`}
         data-testid="tray-panel"
         data-expanded={sheet ? expanded : undefined}
-        className={`flex [scrollbar-width:thin] ${sheet && expanded ? 'flex-wrap content-start overflow-y-auto overflow-x-hidden' : 'overflow-x-auto overflow-y-hidden'}`}
+        className={`flex [scrollbar-width:thin] ${side ? 'min-h-0 flex-1 flex-wrap content-start overflow-y-auto overflow-x-hidden' : sheet && expanded ? 'flex-wrap content-start overflow-y-auto overflow-x-hidden' : 'overflow-x-auto overflow-y-hidden'}`}
         style={{ padding: metrics.rowPad, gap: metrics.rowGap, maxHeight: sheet && expanded ? TRAY.sheet.fullMaxHeight : undefined }}
       >
         {tab === 'layouts' ? (

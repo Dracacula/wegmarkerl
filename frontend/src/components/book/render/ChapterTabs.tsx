@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { RIBBON, RIBBON_STYLE, TAB_STYLE, TABS } from '../config/shell';
+import { PhoneRibbon } from './PhoneRibbon';
 import type { TabItem } from '../domain/bookNavigation';
 
 interface ChapterTabsProps {
@@ -60,10 +61,10 @@ export function ChapterTabs({ items, hidden, onSelect, onMore }: ChapterTabsProp
 
 export type RibbonPlacement = 'spread' | 'cover' | 'single';
 
-/** The ribbon always marks today; its tail sticks out of the book and opens that page. */
+/** The ribbon always marks today; on the desk its tail sticks out of the book and opens that page. */
 export function TodayRibbon({ placement, date, latest, onOpen }: { placement: RibbonPlacement; date: string; latest: boolean; onOpen(): void }) {
   const { t } = useTranslation();
-  const inside = placement === 'single';
+  if (placement === 'single') return <PhoneRibbon date={date} latest={latest} onOpen={onOpen} />;
   return (
     <button
       type="button"
@@ -73,9 +74,9 @@ export function TodayRibbon({ placement, date, latest, onOpen }: { placement: Ri
       className={`absolute z-[4] border-0 p-0 ${FOCUS}`}
       style={{
         width: RIBBON.w,
-        left: placement === 'single' ? RIBBON.singleLeft : placement === 'cover' ? RIBBON.coverLeft : RIBBON.spreadLeft,
-        top: inside ? 0 : `calc(100% - ${RIBBON.tailTopInset}px)`,
-        height: inside ? `calc(100% + ${RIBBON.singleOverhang}px)` : RIBBON.tailH,
+        left: placement === 'cover' ? RIBBON.coverLeft : RIBBON.spreadLeft,
+        top: `calc(100% - ${RIBBON.tailTopInset}px)`,
+        height: RIBBON.tailH,
         background: 'var(--book-ribbon)',
         boxShadow: RIBBON_STYLE.shadow,
         clipPath: RIBBON_STYLE.clip,

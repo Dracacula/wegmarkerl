@@ -444,6 +444,18 @@ describe('Tray component', () => {
     expect(panel.className).not.toContain('flex-wrap');
   });
 
+  it('the landscape variant is a full-height side sheet: tabs scroll along, the group wraps and scrolls down, no handle', () => {
+    render(<Tray {...props(withLayout, 'manual')} variant="side" />);
+    fireEvent.click(screen.getByTestId('tray-tab-decor'));
+    expect(screen.getByTestId('tray')).toHaveAttribute('data-variant', 'side');
+    expect(screen.queryByTestId('tray-handle')).toBeNull();
+    const panel = screen.getByTestId('tray-panel');
+    expect(panel.className).toContain('flex-wrap');
+    expect(panel.className).toContain('overflow-y-auto');
+    expect(screen.getByRole('tablist').className).toContain('overflow-x-auto');
+    expect(screen.getAllByRole('tab')).toHaveLength(4);
+  });
+
   it('dragging the handle up pulls the sheet up and dragging it down puts it back', () => {
     render(<Tray {...props(withLayout, 'manual')} variant="sheet" />);
     const handle = screen.getByTestId('tray-handle');

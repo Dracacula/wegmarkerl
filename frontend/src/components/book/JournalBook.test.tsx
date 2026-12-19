@@ -273,6 +273,22 @@ describe('JournalBook', () => {
     await settled(pageKeys, [`${TRIP_A}:a-d1`]);
   });
 
+  it('a swipe that starts on the phone ribbon turns the page and does not jump to today', async () => {
+    setViewport(false);
+    await mounted(TRIP_A);
+    const ribbon = screen.getByTestId('today-ribbon');
+    const book = screen.getByTestId('book');
+    await waitFor(() => expect(pageKeys().length).toBeGreaterThan(0));
+    const before = pageKeys();
+    fireEvent.pointerDown(ribbon, { pointerId: 3, clientX: 200, clientY: 700, button: 0 });
+    fireEvent.pointerMove(book, { pointerId: 3, clientX: 100, clientY: 700 });
+    expect(await screen.findByTestId('book-turn')).toBeInTheDocument();
+    fireEvent.pointerUp(book, { pointerId: 3 });
+    fireEvent.click(ribbon);
+    await waitFor(() => expect(screen.queryByTestId('book-turn')).toBeNull());
+    expect(pageKeys()).not.toEqual(before);
+  });
+
   it('a contents row turns to its chapter and the contents list the chapters of the book', async () => {
     setViewport(true);
     await mounted(TRIP_A);

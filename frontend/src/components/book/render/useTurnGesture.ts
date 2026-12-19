@@ -75,7 +75,7 @@ export function useTurnGesture({ enabled, canStep, onStart, onEdgeTap, context, 
       isEditingText: active instanceof Element && event.currentTarget.contains(active) && active.matches(TEXT_FIELD),
       pressTarget,
     });
-    const paper = target.closest(PAPER) ?? (target.closest(SWIPE_THROUGH) ? target.closest(LEAF)?.querySelector(PAPER) : null);
+    const paper = target.closest(PAPER) ?? (target.closest(SWIPE_THROUGH) ? (target.closest(LEAF) ?? event.currentTarget.querySelector(RIGHT_LEAF))?.querySelector(PAPER) : null);
     if (intent !== 'turn' || !paper) return;
     const box = paper.getBoundingClientRect();
     const leaf = paper.closest(LEAF);

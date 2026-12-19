@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- On a phone the journal's "today" ribbon is a short head tab over the page's top edge plus a foot tail with a 44 px tap target that jumps to today's page (a swipe from it still turns the page); held sideways the book is a spread fitted to the height with a 44 px top bar, and the design toolbox docks to the right edge as a side sheet.
 - The journal's design top bar is leaner: save status, undo, redo, Share and a green check for Done (undo and redo show their shortcuts), no Quick add (the toolbox is the place to add), and Atlas and the view switch only while reading. Chapter settings now live inside the Share menu (viewers, who cannot share, keep a settings button), and on a phone designing has one bar instead of two: the Read/Design switch, the saved check, undo, redo, Share (or chapter settings) and a green check for Done, all with 44 px targets, while the page menu (duplicate, move, delete, fill mode) moves to the page strip next to the add-page button.
 - The journal book's add-page buttons on the spine and the fore-edge are a flat pencil ring (dashed, solid on hover) instead of a glossy brass disc.
 - The journal book turns pages with a compass-needle disc that appears when the pointer nears the outer page edge (and on keyboard focus); the page-corner curl is gone. Touch keeps swipe and edge tap.

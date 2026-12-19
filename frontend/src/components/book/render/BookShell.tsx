@@ -6,6 +6,7 @@ import {
   BOOK_FRAME,
   BOOK_FRAME_STYLE,
   BOOK_SCALE_VAR,
+  LANDSCAPE_PHONE,
   PAGE_FLAG,
   SLIPS,
   STRIP_GAP,
@@ -43,8 +44,12 @@ interface BookShellProps {
   gesture?: HTMLAttributes<HTMLElement>;
   /** A drag is turning the page: it must not select text. */
   turning?: boolean;
-  /** Sits under the book and takes its room from it: the design tray. */
+  /** Sits under the book and takes its room from it: the design tray. On a landscape phone it docks to the right edge instead. */
   tray?: ReactNode;
+  /** A phone held sideways: the spread is fitted to the height with almost no air around it. */
+  landscapePhone?: boolean;
+  /** Room under the page that a fixture hangs into (the phone ribbon's tail), so it never covers the strip. */
+  footSpace?: number;
   header?: ReactNode;
   /** A question for the reader on the desk under the header: the book gives its height up while it shows. */
   banner?: ReactNode;
@@ -106,26 +111,27 @@ function SlipSlot({ side, design, spread, children }: { side: 'left' | 'right'; 
 }
 
 export function BookShell(props: BookShellProps) {
-  const { mode, left, right, stack, pageLabel, canPrev, canNext, onPrev, onNext, closed, fixtures, leftOverlay, rightOverlay, gesture, hasSelection = false, turning, leftVoid, tray, header, banner, strip, bottomBar, leftFlag, rightFlag, leftSlip, rightSlip, samples } = props;
+  const { mode, left, right, stack, pageLabel, canPrev, canNext, onPrev, onNext, closed, fixtures, leftOverlay, rightOverlay, gesture, hasSelection = false, turning, leftVoid, tray, landscapePhone = false, footSpace = 0, header, banner, strip, bottomBar, leftFlag, rightFlag, leftSlip, rightSlip, samples } = props;
   const { t, i18n } = useTranslation();
   const { ref, viewport } = useDeskViewport();
   const headerBox = useBoxHeight(header != null);
   const bannerBox = useBoxHeight(banner != null);
-  const trayBox = useBoxHeight(tray != null);
+  const sideTray = landscapePhone && tray != null;
+  const trayBox = useBoxHeight(tray != null && !sideTray);
   const stripBox = useBoxHeight(strip != null);
   const barBox = useBoxHeight(bottomBar != null);
   const beside = samples !== undefined && mode === 'spread' && viewport.w >= SAMPLES.besideMinWidth;
   const footer = samples !== undefined && !beside ? samples('footer') : null;
   const footerBox = useBoxHeight(footer != null);
-  const chrome = BOOK_CHROME[mode];
   const bandSpace = (leftFlag != null || rightFlag != null ? PAGE_FLAG.designTopSpace : 0) + (mode === 'single' && rightSlip != null ? SLIPS.singleSpace : 0);
   const design = leftFlag != null || rightFlag != null;
+  const chrome = landscapePhone ? LANDSCAPE_PHONE.chrome[design ? 'design' : 'read'] : BOOK_CHROME[mode];
   const pad = BOOK_FRAME.margin;
   const scale = computeBookScale(viewport, mode, {
     ...chrome,
     frameH: 2 * pad,
     top: chrome.top + bandSpace + headerBox.height + bannerBox.height,
-    bottom: chrome.bottom + trayBox.height + stripBox.height + barBox.height + footerBox.height,
+    bottom: chrome.bottom + footSpace + trayBox.height + stripBox.height + barBox.height + footerBox.height,
   });
 
   const leaves = (left || leftVoid ? 1 : 0) + (right ? 1 : 0);
@@ -134,7 +140,7 @@ export function BookShell(props: BookShellProps) {
   const prevLabel = t(mode === 'spread' ? 'book.nav.prevPages' : 'book.nav.prevPage');
   const nextLabel = t(mode === 'spread' ? 'book.nav.nextPages' : 'book.nav.nextPage');
 
-  return (
+  const shell = (
     <section
       ref={ref}
       data-testid="book"
@@ -142,7 +148,7 @@ export function BookShell(props: BookShellProps) {
       data-book-mode={mode}
       data-turning={turning ? 'true' : undefined}
       tabIndex={-1}
-      className="relative outline-none flex min-h-0 flex-1 flex-col overflow-clip hyphens-auto [&_input]:hyphens-manual [&_textarea]:hyphens-manual [&_[contenteditable]]:hyphens-manual text-[var(--book-desk-ink)] data-[turning=true]:select-none data-[carrying=true]:select-none"
+      className="relative outline-none flex min-h-0 min-w-0 flex-1 flex-col overflow-clip hyphens-auto [&_input]:hyphens-manual [&_textarea]:hyphens-manual [&_[contenteditable]]:hyphens-manual text-[var(--book-desk-ink)] data-[turning=true]:select-none data-[carrying=true]:select-none"
       style={{ background: 'var(--book-weave), var(--book-desk)', touchAction: tray != null ? 'none' : 'pan-y' }}
       {...gesture}
     >
@@ -162,7 +168,7 @@ export function BookShell(props: BookShellProps) {
       )}
 
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center">
-        <div className="relative shrink-0" style={{ width: frameW * scale, height: frameH * scale, marginTop: bandSpace }}>
+        <div className="relative shrink-0" style={{ width: frameW * scale, height: frameH * scale, marginTop: bandSpace, marginBottom: footSpace }}>
           <div
             className="absolute left-1/2 top-0"
             style={{ width: frameW, height: frameH, transform: `translateX(-50%) scale(${scale})`, transformOrigin: 'top center', [BOOK_SCALE_VAR]: scale } as CSSProperties}
@@ -245,11 +251,21 @@ export function BookShell(props: BookShellProps) {
           {bottomBar}
         </div>
       )}
-      {tray && (
+      {tray && !sideTray && (
         <div ref={trayBox.ref} className="relative z-[5] shrink-0">
           {tray}
         </div>
       )}
     </section>
+  );
+
+  if (!sideTray) return shell;
+  return (
+    <div className="flex min-h-0 min-w-0 flex-1">
+      {shell}
+      <div data-testid="tray-dock" className="relative z-[5] shrink-0" style={{ width: LANDSCAPE_PHONE.trayW }}>
+        {tray}
+      </div>
+    </div>
   );
 }

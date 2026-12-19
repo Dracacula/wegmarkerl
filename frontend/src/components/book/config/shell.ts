@@ -3,6 +3,15 @@ export const FOCUS = 'outline-offset-2 focus-visible:outline-2 focus-visible:out
 /** Desk, book frame, tabs and ribbon of the reading shell (sheets a and f of the design). */
 export const SPREAD_MEDIA_QUERY = '(min-width: 1024px)';
 
+/** A phone held sideways: the book reads as a spread fitted to the height, the top bar shrinks and the toolbox docks to the right edge. */
+export const LANDSCAPE_PHONE_MEDIA_QUERY = '(orientation: landscape) and (max-height: 500px)';
+export const LANDSCAPE_PHONE = {
+  headerH: 44,
+  trayW: 280,
+  /** Almost no air around the case: the height decides how large the spread can be. Designing leaves room for the page flags above the pages and the add-page buttons below them. */
+  chrome: { read: { top: 1, bottom: 1, side: 8 }, design: { top: 18, bottom: 16, side: 8 } },
+} as const;
+
 /** Viewport used until the desk has been measured. */
 export const FALLBACK_VIEWPORT = { w: 1280, h: 744 } as const;
 
@@ -65,14 +74,23 @@ export const TABS = {
   maxVisible: 6,
 } as const;
 
+const PHONE_RIBBON_HIT = 44;
+
 export const RIBBON = {
   w: 13,
   tailTopInset: 14,
   tailH: 40,
   spreadLeft: 'calc(50% + 52px)',
   coverLeft: '58%',
-  singleLeft: 11,
-  singleOverhang: 26,
+  /** Phone: a head tab over the page's top edge and a foot tail under it; the page content between them stays free. Sizes are screen px, `x` a fraction of the page width. */
+  phone: {
+    x: 0.55,
+    hit: PHONE_RIBBON_HIT,
+    headRise: 6,
+    headDepth: 14,
+    /** The target hangs below the page and ends one strip gap short of the strip's first box; it never reaches into the page. */
+    tailBelow: PHONE_RIBBON_HIT - STRIP_GAP,
+  },
 } as const;
 
 export const LIGHTBOX = { maxImageVh: 82 } as const;

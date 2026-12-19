@@ -2,9 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { useTranslation } from 'react-i18next';
 import { useOptionalAuth } from '@/app/AuthContext';
 import { api } from '@/lib/api';
-import { useMediaQuery } from '@/lib/useMediaQuery';
 import { coverLinenColor } from './config/frontMatter';
-import { SPREAD_MEDIA_QUERY } from './config/shell';
+import { LANDSCAPE_PHONE, RIBBON } from './config/shell';
 import {
   buildTabItems,
   canStep,
@@ -29,7 +28,6 @@ import { ContentsFlag } from './edit/ContentsFlag';
 import { useBookEdits } from './edit/useBookEdits';
 import { useDesignSession } from './edit/useDesignSession';
 import { useHistoryShortcuts } from './edit/useHistoryShortcuts';
-import type { BookMode } from './domain/stageScale';
 import { useBook } from './state/useBook';
 import { hasPendingWork, hasUnsavedWork, useUnsavedGuard } from './state/useUnsavedGuard';
 import { BookActionsContext, type BookActions } from './render/BookActionsContext';
@@ -48,9 +46,13 @@ import { SyncBar } from './render/SyncBar';
 import { formatPageDate } from './render/pageDates';
 import { phoneChrome } from './render/phoneChrome';
 import { pagerState } from './render/pagerState';
+import { useBookLayout } from './render/useBookLayout';
 import { useBookTurning } from './render/useBookTurning';
 import { UnsavedDialog } from './render/UnsavedDialog';
 import { useChapterSharingChrome } from './render/useChapterSharingChrome';
+
+/** The app header sizes itself from these tokens; a phone held sideways gives that height to the book. */
+const LANDSCAPE_HEADER_VARS = { '--header-height': `${LANDSCAPE_PHONE.headerH}px`, '--mobile-header-height': `${LANDSCAPE_PHONE.headerH}px` } as CSSProperties;
 
 export interface BookHeaderChrome {
   center?: ReactNode;
@@ -72,7 +74,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader }: 
   const bookState = useBook();
   const { isLoading, isError, trips, today, sequence, book, chapter, history } = bookState;
   const displayName = useOptionalAuth()?.user?.displayName ?? '';
-  const mode: BookMode = useMediaQuery(SPREAD_MEDIA_QUERY, true) ? 'spread' : 'single';
+  const { mode, trayDock, landscapePhone } = useBookLayout();
 
   const [leafKey, setLeafKey] = useState<string | null>(null);
   const [lightbox, setLightbox] = useState<LightboxState | null>(null);
@@ -114,7 +116,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader }: 
     book: bookState,
     onHoldEdge: (dir) => step(dir === 'next' ? 1 : -1),
     visible,
-    trayVariant: mode === 'spread' ? 'desk' : 'sheet',
+    trayVariant: trayDock === 'side' ? 'side' : mode === 'spread' ? 'desk' : 'sheet',
     pickPhoto: photos.open,
   });
   const reveal = useCallback((key: string) => goTo(sequence.findIndex((leaf) => leaf.key === key)), [goTo, sequence]);
@@ -298,7 +300,13 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader }: 
   const flagOf = (leaf: BookLeaf | undefined) => pages.flag(leaf) ?? (design.design && leaf?.kind === 'contents' ? <ContentsFlag number={leaf.number} /> : undefined);
   return (
     <>
-      {mode === 'single' && design.design ? null : renderHeader?.(spreadHeader)}
+      {mode === 'single' && design.design ? null : landscapePhone ? (
+        <div className="contents" style={LANDSCAPE_HEADER_VARS}>
+          {renderHeader?.(spreadHeader)}
+        </div>
+      ) : (
+        renderHeader?.(spreadHeader)
+      )}
       <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
     <BookActionsContext.Provider value={actions}>
       <div className="contents" style={{ '--book-linen': coverLinenColor(book.doc.cover.linen) } as CSSProperties}>
@@ -325,6 +333,8 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader }: 
           gesture={design.pointerHandlers(turnHandlers)}
           hasSelection={design.selectedId !== undefined}
           tray={onCover ? undefined : design.tray}
+          landscapePhone={landscapePhone}
+          footSpace={mode === 'single' && goToIndex >= 0 ? RIBBON.phone.tailBelow : undefined}
           samples={
             onCover
               ? (placement) => <CoverEditor cover={book.doc.cover} edits={edits} placement={placement} />
