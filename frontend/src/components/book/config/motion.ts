@@ -22,8 +22,6 @@ export const AUTO_LIFT_PX = 80;
 /** A grab in the upper part of the page lifts the top corner. */
 export const TOP_GRAB_FRACTION = 0.38;
 export const COVER_BOARD = {
-  overhangX: 16,
-  overhangY: 12,
   perspective: 2400,
   singleOpenDeg: -102,
   spreadOpenDeg: -180,

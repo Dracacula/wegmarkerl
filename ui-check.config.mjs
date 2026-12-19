@@ -19,6 +19,7 @@ export default {
     'docs/design/2026-12-19-journal-feedback/flows/history-and-notes.flow.mjs',
     'docs/design/2026-12-19-journal-feedback/flows/drop-and-place.flow.mjs',
     'docs/design/2026-12-19-journal-feedback/flows/cursor-and-wheel.flow.mjs',
+    'docs/design/2026-12-19-journal-feedback/flows/hardcover.flow.mjs',
   ],
   ignoreRequests: [{ url: /\/api\/auth\/me$/, status: 401 }],
 };

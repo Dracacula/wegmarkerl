@@ -1,11 +1,15 @@
 import { useLayoutEffect, useRef, type CSSProperties, type MutableRefObject, type ReactNode } from 'react';
 import { COVER_BOARD, COVER_BOARD_PX, TURN_STYLE } from '../config/motion';
 import { PAGE_H, PAGE_W } from '../config/stage';
-import { BOOK_FRAME_STYLE } from '../config/shell';
+import { BOARD_RADIUS, BOOK_FRAME, BOOK_FRAME_STYLE } from '../config/shell';
 import { coverSlideOffset, easeInOutQuad, easeOutCubic, shouldComplete } from '../domain/turnGeometry';
 import type { BookMode } from '../domain/stageScale';
 import type { TurnDriver } from './TurnLayer';
 import type { TurnDrive } from './turnDrive';
+
+/** The board covers its page block plus the margin on every side; its layout box stays the page size. */
+const BOARD_W = PAGE_W + 2 * BOOK_FRAME.margin;
+const BOARD_H = PAGE_H + 2 * BOOK_FRAME.margin;
 
 export function CoverBoard({ children }: { children?: ReactNode }) {
   return (
@@ -13,11 +17,12 @@ export function CoverBoard({ children }: { children?: ReactNode }) {
       data-testid="book-cover"
       className="relative"
       style={{
-        width: PAGE_W,
-        height: PAGE_H,
-        borderRadius: '2px 5px 5px 2px',
+        width: BOARD_W,
+        height: BOARD_H,
+        margin: -BOOK_FRAME.margin,
+        borderRadius: BOARD_RADIUS.single,
         background: BOOK_FRAME_STYLE.background,
-        boxShadow: 'inset 0 0 0 1px var(--book-linen-edge)',
+        boxShadow: BOOK_FRAME_STYLE.edge,
       }}
     >
       {children}
@@ -37,14 +42,12 @@ interface CoverBoardTurnProps {
   onDone: (completed: boolean) => void;
 }
 
-const BOARD_W = PAGE_W + COVER_BOARD.overhangX;
-const BOARD_H = PAGE_H + 2 * COVER_BOARD.overhangY;
 const FACE: CSSProperties = {
   position: 'absolute',
   inset: 0,
   backfaceVisibility: 'hidden',
   background: TURN_STYLE.boardFace,
-  boxShadow: 'inset 0 0 0 1px var(--book-linen-edge)',
+  boxShadow: BOOK_FRAME_STYLE.edge,
 };
 const SHADE: CSSProperties = { position: 'absolute', inset: 0, borderRadius: 'inherit', background: '#000', opacity: 'var(--sh, 0)', pointerEvents: 'none' };
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -145,15 +148,15 @@ export function CoverBoardTurn({ dir, mode, driver, drive, front, back, onDone }
     >
       <div
         ref={castRef}
-        style={{ position: 'absolute', left: 0, top: -COVER_BOARD.overhangY / 2, width: BOARD_W, height: BOARD_H - COVER_BOARD.overhangY, ...origin, background: TURN_STYLE.boardShadow, filter: `blur(${COVER_BOARD.castBlurPx}px)` }}
+        style={{ position: 'absolute', left: -BOOK_FRAME.margin, top: -BOOK_FRAME.margin / 2, width: BOARD_W, height: BOARD_H - BOOK_FRAME.margin, ...origin, background: TURN_STYLE.boardShadow, filter: `blur(${COVER_BOARD.castBlurPx}px)` }}
       />
-      <div ref={boardRef} style={{ position: 'absolute', left: 0, top: -COVER_BOARD.overhangY, width: BOARD_W, height: BOARD_H, ...origin, transformStyle: 'preserve-3d' }}>
-        <div style={{ ...FACE, borderRadius: '0 9px 9px 0' }}>
-          <div style={{ position: 'absolute', left: 0, top: COVER_BOARD.overhangY }}>{front}</div>
+      <div ref={boardRef} style={{ position: 'absolute', left: -BOOK_FRAME.margin, top: -BOOK_FRAME.margin, width: BOARD_W, height: BOARD_H, ...origin, transformStyle: 'preserve-3d' }}>
+        <div style={{ ...FACE, borderRadius: BOARD_RADIUS.single }}>
+          <div style={{ position: 'absolute', left: BOOK_FRAME.margin, top: BOOK_FRAME.margin }}>{front}</div>
           <span style={SHADE} />
         </div>
-        <div style={{ ...FACE, borderRadius: '9px 0 0 9px', transform: `rotateY(180deg) translateZ(${COVER_BOARD_PX}px)` }}>
-          <div style={{ position: 'absolute', left: COVER_BOARD.overhangX, top: COVER_BOARD.overhangY }}>{back}</div>
+        <div style={{ ...FACE, borderRadius: BOARD_RADIUS.singleBack, transform: `rotateY(180deg) translateZ(${COVER_BOARD_PX}px)` }}>
+          <div style={{ position: 'absolute', left: BOOK_FRAME.margin, top: BOOK_FRAME.margin }}>{back}</div>
           <span style={SHADE} />
         </div>
         <i

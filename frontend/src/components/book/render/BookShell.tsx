@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import {
   FOCUS,
   BOOK_CHROME,
+  BOARD_RADIUS,
   BOOK_FRAME,
   BOOK_FRAME_STYLE,
   BOOK_SCALE_VAR,
@@ -156,17 +157,17 @@ export function BookShell(props: BookShellProps) {
   const chrome = BOOK_CHROME[mode];
   const bandSpace = (leftFlag != null || rightFlag != null ? PAGE_FLAG.designTopSpace : 0) + (mode === 'single' && rightSlip != null ? SLIPS.singleSpace : 0);
   const design = leftFlag != null || rightFlag != null;
-  const pad = BOOK_FRAME[mode];
+  const pad = BOOK_FRAME.margin;
   const scale = computeBookScale(viewport, mode, {
     ...chrome,
-    frameH: pad.top + pad.bottom,
+    frameH: 2 * pad,
     top: chrome.top + bandSpace + headerBox.height + bannerBox.height,
     bottom: chrome.bottom + trayBox.height + stripBox.height + barBox.height + footerBox.height,
   });
 
   const leaves = (left || leftVoid ? 1 : 0) + (right ? 1 : 0);
-  const frameW = leaves * PAGE_W + pad.left + pad.right;
-  const frameH = PAGE_H + pad.top + pad.bottom;
+  const frameW = leaves * PAGE_W + 2 * pad;
+  const frameH = PAGE_H + 2 * pad;
   const prevLabel = t(mode === 'spread' ? 'book.nav.prevPages' : 'book.nav.prevPage');
   const nextLabel = t(mode === 'spread' ? 'book.nav.nextPages' : 'book.nav.nextPage');
 
@@ -209,8 +210,8 @@ export function BookShell(props: BookShellProps) {
               style={{
                 width: frameW,
                 height: frameH,
-                padding: `${pad.top}px ${pad.right}px ${pad.bottom}px ${pad.left}px`,
-                borderRadius: BOOK_FRAME.radius,
+                padding: pad,
+                borderRadius: BOARD_RADIUS.open,
               }}
             >
               <span
@@ -223,9 +224,9 @@ export function BookShell(props: BookShellProps) {
                   bottom: 0,
                   right: 0,
                   left: leftVoid ? PAGE_W : 0,
-                  borderRadius: leftVoid ? BOOK_FRAME.halfRadius : BOOK_FRAME.radius,
+                  borderRadius: leftVoid || closed ? BOARD_RADIUS.single : BOARD_RADIUS.open,
                   background: BOOK_FRAME_STYLE.background,
-                  boxShadow: BOOK_FRAME_STYLE.shadow,
+                  boxShadow: `${BOOK_FRAME_STYLE.edge}, ${BOOK_FRAME_STYLE.drop}`,
                 }}
               />
               {leftVoid && <div data-testid="book-left-void" aria-hidden="true" style={{ width: PAGE_W, flex: 'none' }} />}

@@ -12,12 +12,19 @@ export const BOOK_CHROME = {
   single: { top: 20, bottom: 20, side: 20 },
 } as const;
 
+/** The boards (case and front cover) share one outline: the page block sits `margin` inside them on every side. */
 export const BOOK_FRAME = {
-  spread: { top: 12, right: 16, bottom: 12, left: 16 },
-  single: { top: 9, right: 15, bottom: 9, left: 7 },
+  margin: 4,
+  /** Fore-edge corners of every board. */
   radius: 8,
-  /** Right half of the case while the cover board swings. */
-  halfRadius: '3px 8px 8px 3px',
+  /** Spine-side corners of a single board (closed cover, right half of the case while the cover swings). */
+  spineRadius: 3,
+} as const;
+
+export const BOARD_RADIUS = {
+  open: `${BOOK_FRAME.radius}px`,
+  single: `${BOOK_FRAME.spineRadius}px ${BOOK_FRAME.radius}px ${BOOK_FRAME.radius}px ${BOOK_FRAME.spineRadius}px`,
+  singleBack: `${BOOK_FRAME.radius}px ${BOOK_FRAME.spineRadius}px ${BOOK_FRAME.spineRadius}px ${BOOK_FRAME.radius}px`,
 } as const;
 
 export const DESK_BAR_H = 56;
@@ -81,8 +88,10 @@ export const RIBBON_STYLE = {
 export const BOOK_FRAME_STYLE = {
   background:
     'var(--book-weave), linear-gradient(155deg, rgb(255 255 255/.09), transparent 42%, rgb(0 0 0/.22)), var(--book-linen)',
-  shadow:
-    '0 0 0 1px var(--book-linen-edge), 0 1px 2px rgb(16 26 32/.18), 0 8px 18px -4px rgb(16 26 32/.22), 0 22px 44px -12px rgb(16 26 32/.3), 0 36px 68px -20px rgb(16 26 32/.2), inset 0 1px 0 rgb(255 255 255/.16)',
+  /** Top highlight and inner hairline: the part of the edge a board carries itself. */
+  edge: 'inset 0 1px 0 rgb(255 255 255/.12), inset 0 0 0 1px rgb(0 0 0/.28)',
+  /** Stepped lower edge (1 px + 3 px) under one drop shadow: drawn once, by the case. */
+  drop: '0 1px 0 var(--book-linen-edge), 0 3px 0 color-mix(in srgb, var(--book-linen-edge) 70%, #000), 0 14px 24px -8px rgb(16 12 4/.5)',
   leftShade:
     'linear-gradient(90deg, var(--book-edge-shade), transparent 6%, transparent 80%, var(--book-page-hi) 90%, var(--book-gutter-mid) 96%, var(--book-gutter-deep))',
   rightShade:
