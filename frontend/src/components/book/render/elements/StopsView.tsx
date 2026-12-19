@@ -53,7 +53,7 @@ export function StopsView({ element, trip, today }: ElementViewProps<StopsElemen
       ) : (
         <ol
           className="relative min-h-0 overflow-hidden"
-          style={{ display: 'flex', flexDirection: 'column', gap: layout === 'timeline' ? 'calc(1.1 * var(--ju))' : 'calc(0.95 * var(--ju))' }}
+          style={{ display: 'flex', flexDirection: 'column', padding: `${PAGE_CHROME.stopRingSpreadPx}px`, gap: layout === 'timeline' ? 'calc(1.1 * var(--ju))' : 'calc(0.95 * var(--ju))' }}
         >
           {showLines && visible.length > 1 && (
             <span
@@ -62,7 +62,7 @@ export function StopsView({ element, trip, today }: ElementViewProps<StopsElemen
               style={{
                 top: 'calc(1.4 * var(--ju))',
                 bottom: 'calc(1.4 * var(--ju))',
-                left: layout === 'timeline' ? 'calc(1.45 * var(--ju))' : 'calc(1.0 * var(--ju))',
+                left: `calc(${layout === 'timeline' ? '1.45' : '1.0'} * var(--ju) + ${PAGE_CHROME.stopRingSpreadPx}px)`,
                 borderLeft: `1.5px ${pencil ? 'dotted' : layout === 'timeline' ? 'solid' : 'dotted'} ${accent}`,
                 opacity: layout === 'timeline' && !pencil ? 0.55 : 1,
               }}
@@ -95,7 +95,7 @@ export function StopsView({ element, trip, today }: ElementViewProps<StopsElemen
                     width: 'calc(2.1 * var(--ju))',
                     height: 'calc(2.1 * var(--ju))',
                     background: 'var(--book-paper)',
-                    boxShadow: `0 0 0 ${pencil ? '1.5px' : '2px'} ${accent}`,
+                    boxShadow: `0 0 0 ${pencil ? '1.5px' : `${PAGE_CHROME.stopRingSpreadPx}px`} ${accent}`,
                   }}
                 >
                   <MapPin className="h-[60%] w-[60%]" style={{ color: accent }} />

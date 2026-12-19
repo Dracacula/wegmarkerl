@@ -103,13 +103,25 @@ describe('planQuickAdd element', () => {
     expect(el.zIndex).toBeGreaterThan(1);
   });
 
-  it('centres the element when no open spot exists', () => {
+  it('cascades the element when no open spot exists, never onto the exact same place or the page centre', () => {
     const wall: JournalElement = {
       id: 'wall', type: 'sticker', stickerId: 'sunburst', x: 0, y: 0, w: 100, h: 100, rotation: 0, zIndex: 1,
     } as JournalElement;
     const f = fixture([TODAY], { pageExtra: { elements: [wall] } });
     const el = planQuickAdd({ ...f, today: TODAY, payload: note })!.element;
-    expect(el.x).toBeCloseTo((100 - el.w) / 2, 1);
-    expect(el.y).toBeCloseTo((100 - el.h) / 2, 1);
+    expect(el.x).toBeGreaterThanOrEqual(0);
+    expect(el.x + el.w).toBeLessThanOrEqual(100);
+    expect(el.y).toBeLessThan(50);
+  });
+
+  it('skips a layout slot that a free-standing element already covers', () => {
+    const map = {
+      id: 'm', type: 'map', x: 8, y: 10, w: 84, h: 52, rotation: 0, zIndex: 1, style: 'taped',
+    } as JournalElement;
+    const f = fixture([TODAY], { pageExtra: { layoutId: 'photo-note.v1', elements: [map] } });
+    const el = planQuickAdd({ ...f, today: TODAY, payload: { kind: 'photo', attachmentId: 'a' } })!.element;
+    expect(el.slotId).toBeUndefined();
+    const overlap = el.x < map.x + map.w && el.x + el.w > map.x && el.y < map.y + map.h && el.y + el.h > map.y;
+    expect(overlap).toBe(false);
   });
 });

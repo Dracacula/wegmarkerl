@@ -46,6 +46,19 @@ function clampPositionOnly(x: number, y: number, w: number, h: number): Point2D 
   return { x: round3(clampReachable(x, w)), y: round3(clampReachable(y, h)) };
 }
 
+/** Index of the page whose area holds the box's centre, or -1. `pages` are the visible pages in frame units; a page that is not on screen can never own an element. */
+export function pageUnderCentre(topLeft: Point2D, size: { w: number; h: number }, pages: readonly ElementRect[]): number {
+  if (pages.length === 0) return -1;
+  const cx = topLeft.x + ((size.w / 100) * pages[0].w) / 2;
+  const cy = topLeft.y + ((size.h / 100) * pages[0].h) / 2;
+  return pages.findIndex((p) => cx >= p.x && cx < p.x + p.w && cy >= p.y && cy < p.y + p.h);
+}
+
+/** A frame point as a percentage of the page; negative or above 100 when it lies outside it. */
+export function toPageSpace(point: Point2D, page: ElementRect): Point2D {
+  return { x: round3(((point.x - page.x) / page.w) * 100), y: round3(((point.y - page.y) / page.h) * 100) };
+}
+
 /** Moves never resize: only the position is pulled back to where the server accepts it. */
 export function clampMove(rect: ElementRect): ElementRect {
   return { ...rect, ...clampPositionOnly(rect.x, rect.y, rect.w, rect.h) };

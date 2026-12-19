@@ -17,6 +17,7 @@ export default {
     'docs/design/2026-12-19-journal-feedback/flows/touch-gestures.flow.mjs',
     'docs/design/2026-12-19-journal-feedback/flows/turn-intent.flow.mjs',
     'docs/design/2026-12-19-journal-feedback/flows/history-and-notes.flow.mjs',
+    'docs/design/2026-12-19-journal-feedback/flows/drop-and-place.flow.mjs',
   ],
   ignoreRequests: [{ url: /\/api\/auth\/me$/, status: 401 }],
 };

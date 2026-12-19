@@ -1,7 +1,7 @@
 import { CARRIED_CLONE_ID, DESIGN } from '../config/design';
 import { PAGE_H, PAGE_W } from '../config/stage';
 import type { JournalElement, JournalPageDocV2 } from '../domain/chapterTypes';
-import { clampMove, type ElementRect, type Point2D } from '../domain/geometry';
+import { clampMove, pageUnderCentre, toPageSpace, type ElementRect, type Point2D } from '../domain/geometry';
 import { dropTarget, type DropTarget } from '../domain/reparent';
 import { guidesFor, snapBox, type Guide } from '../domain/snapGuides';
 import type { EdgeBounds } from './holdEdge';
@@ -135,14 +135,15 @@ export function locate({ section, accepts, element, grab, x, y, pageDoc }: Locat
   const pointer = space.point(x, y);
   const pages = designPages(section);
   const rects = pages.map((p) => space.rect(p.rect));
-  const side = dropTarget(pointer, { left: rects[0], right: rects[1] });
-  const index = side === 'left' ? 0 : side === 'right' ? 1 : -1;
-  const page = pages[index];
   const topLeft = { x: pointer.x - grab.x, y: pointer.y - grab.y };
+  const byCentre = pageUnderCentre(topLeft, element, rects);
+  const side = dropTarget(pointer, { left: rects[0], right: rects[1] });
+  const index = byCentre >= 0 ? byCentre : side === 'left' ? 0 : side === 'right' ? 1 : -1;
+  const page = pages[index];
   if (!page || !page.pageId || !accepts(page.tripId)) return { target: null, hits: [], at: topLeft, pageId: null };
 
   const rect = rects[index];
-  const raw = clampMove({ x: ((topLeft.x - rect.x) / rect.w) * 100, y: ((topLeft.y - rect.y) / rect.h) * 100, w: element.w, h: element.h });
+  const raw = clampMove({ ...toPageSpace(topLeft, rect), w: element.w, h: element.h });
   const doc = pageDoc(page.tripId, page.pageId);
   const snapped = doc ? snapBox(raw, guidesFor(doc, element.id)) : { box: raw, hits: [] as Guide[] };
   return {

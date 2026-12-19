@@ -3,6 +3,7 @@ import { CHAPTER_LIMITS } from '../config/stage';
 import { firstFreeSlot } from '../domain/catalog';
 import {
   createDefaultElement,
+  isFreePaper,
   isUpcoming,
   markUserArranged,
   type JournalDocumentV2,
@@ -25,13 +26,6 @@ interface Candidate {
   pageId: string;
   date: string;
   active: boolean;
-}
-
-interface Box {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
 }
 
 function dayDates(days: readonly JournalDayDto[] | null | undefined): Map<string, string | null> {
@@ -69,10 +63,6 @@ function pickTarget(candidates: readonly Candidate[], today: string): Candidate 
   return best;
 }
 
-function overlaps(a: Box, b: Box): boolean {
-  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
-}
-
 function build(page: JournalPageDocV2, request: QuickAddRequest): JournalElement {
   if (request.kind === 'note') {
     return createDefaultElement('note', page, {
@@ -86,12 +76,11 @@ function build(page: JournalPageDocV2, request: QuickAddRequest): JournalElement
   });
 }
 
-/** The first free slot that accepts the element, else where it already fits, else the page centre. Shared with the tray. */
+/** The first layout slot that accepts the element and lies on bare paper, else the free spot the element was built with. Shared with the tray. */
 export function place(page: JournalPageDocV2, element: JournalElement, kind: string): JournalElement {
   const slot = firstFreeSlot(page, kind);
-  if (slot) return { ...element, x: slot.x, y: slot.y, w: slot.w, h: slot.h, rotation: 0, slotId: slot.id };
-  if (!page.elements.some((other) => overlaps(element, other))) return element;
-  return { ...element, x: (100 - element.w) / 2, y: (100 - element.h) / 2 };
+  if (slot && isFreePaper(page, slot)) return { ...element, x: slot.x, y: slot.y, w: slot.w, h: slot.h, rotation: 0, slotId: slot.id };
+  return element;
 }
 
 interface TargetInput {

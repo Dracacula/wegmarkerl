@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render } from '@testing-library/react';
 import { setAppLocale } from '@/i18n';
 import type { JournalDayDto, JournalTripDto } from '@/lib/types';
+import { PAGE_CHROME } from '../config/pageChrome';
 import { PAGE_H, PAGE_W } from '../config/stage';
 import { findLayout } from '../domain/catalog';
 import type { BookLeaf } from '../domain/bookSequence';
@@ -203,6 +204,16 @@ describe('PageStage', () => {
     expect(getByTestId('book-stops-st').dataset.pencil).toBe('false');
     expect(container.querySelectorAll('img')).toHaveLength(1);
     expect(queryByTestId('book-upcoming-mark')).toBeNull();
+  });
+
+  it('insets the stop list by the marker ring so the clipping box never cuts it', () => {
+    const base = pageOf('past');
+    const stops = createDefaultElement('stops', base, { id: 'st', dayId: 'past', scope: 'day' });
+    const { getByTestId } = render(
+      <PageStage page={withElements(base, [stops])} leaf={leaf(false)} trip={trip} today={TODAY} mode="read" />
+    );
+    const list = getByTestId('book-stops-st').querySelector('ol')!;
+    expect(list.style.padding).toBe(`${PAGE_CHROME.stopRingSpreadPx}px`);
   });
 
   it('unknown slotId renders as a free element', () => {

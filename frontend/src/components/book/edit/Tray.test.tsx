@@ -146,7 +146,7 @@ describe('tray in design mode', () => {
   });
 
   it('tap on note adds it into the first free note slot', async () => {
-    const layoutPage = page('d0', 'day', { dayId: DAY0, dayNumber: 1, layoutId: 'photo-note.v1' }, [{ ...photo, slotId: 'p1' } as JournalElement]);
+    const layoutPage = page('d0', 'day', { dayId: DAY0, dayNumber: 1, layoutId: 'photo-note.v1' }, [{ ...photo, slotId: 'p1', x: 10, y: 14, w: 80, h: 46 } as JournalElement]);
     await mounted({ pages: [page('op', 'opener'), layoutPage] });
     await enterDesign();
     openTab('memories');

@@ -15,7 +15,7 @@ import { normalizeElement, type SeenElements } from './elementSanitize';
 import { clearHeaderBand } from './headerBand';
 
 export * from './chapterTypes';
-export { createClientId, createDefaultElement, findOpenSlotOnPage, getMaxZIndex, STICKER_DEFAULT_ASPECTS, STICKER_DEFAULT_COLORS } from './elementDefaults';
+export { createClientId, createDefaultElement, findOpenSlotOnPage, isFreePaper, getMaxZIndex, STICKER_DEFAULT_ASPECTS, STICKER_DEFAULT_COLORS } from './elementDefaults';
 export { sanitizeElementList } from './elementSanitize';
 
 const INTRO_KEY = 'intro';

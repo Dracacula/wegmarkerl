@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Tap-to-check PWA updates on the Settings version label with `Cache-Control: no-cache` on `/sw.js`, `/index.html`, and `/manifest.webmanifest`
 
 ### Fixed
+- In the journal book, an item dropped across the spine now belongs to the page under its centre instead of hanging out past its page, a note added from the tray lands on free paper instead of on top of the map, and the round stop markers are no longer cut off at their left edge.
 - In the journal book Ctrl/Cmd+Z undoes and Ctrl/Cmd+Shift+Z or Ctrl+Y redoes, in reading mode too; inside a text field the browser's own undo still applies. A double-click (or double-tap) on a note edits it while reading, when you may edit the chapter; it is saved and can be undone like any other change, and it stays closed on share links and on locked notes.
 - The journal book turns a page only from a press on empty paper or on the turn arrow: in design mode a press or drag on any element selects and moves it, a press on empty paper while something is selected only deselects, and no page turns while a note is being edited. The invisible strips along the page edges are gone; on a phone, tapping empty paper at the outer page edge turns the page
 - A journal share link made by an Owner serves that Owner's own personal chapter (or the shared chapter while shared mode is on), also on a trip with several Owners. A link stops working when its creator is deleted or is no longer an Owner, instead of showing another chapter.

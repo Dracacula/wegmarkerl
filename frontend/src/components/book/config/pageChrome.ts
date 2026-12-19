@@ -12,6 +12,8 @@ export const PAGE_CHROME = {
   beginsOnSize: 16,
   /** Stops listed on one stops element before the overflow line. */
   maxStopsListed: 8,
+  /** Spread of the ring around a stop marker, in px: the list is inset by it so the ring is never clipped. */
+  stopRingSpreadPx: 2,
   maxGalleryImages: 4,
   maxFilmstripImages: 3,
 } as const;

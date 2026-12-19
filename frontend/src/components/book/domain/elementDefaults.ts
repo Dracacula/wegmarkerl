@@ -85,6 +85,8 @@ interface RectBox {
   h: number;
 }
 
+const PLACEMENT = { cascadeStep: { x: 5, y: 6 }, cascadeLength: 7, cascadeTries: 64 } as const;
+
 function rectsOverlap(a: RectBox, b: RectBox, pad = 2): boolean {
   return (
     a.x < b.x + b.w + pad &&
@@ -128,10 +130,19 @@ export function findOpenSlotOnPage(
     }
   }
 
-  const cascade = existing.length % 7;
-  const x = clamp(marginX + cascade * 5, marginX, maxX);
-  const y = clamp(marginTop + cascade * 6, marginTop, maxY);
-  return { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 };
+  const at = (k: number) => ({
+    x: Math.round(clamp(marginX + k * PLACEMENT.cascadeStep.x, marginX, maxX) * 10) / 10,
+    y: Math.round(clamp(marginTop + k * PLACEMENT.cascadeStep.y, marginTop, maxY) * 10) / 10,
+  });
+  const stacked = (p: { x: number; y: number }) => existing.some((el) => el.x === p.x && el.y === p.y);
+  let k = existing.length % PLACEMENT.cascadeLength;
+  for (let tries = 0; tries < PLACEMENT.cascadeTries && stacked(at(k)); tries += 1) k += 1;
+  return at(k);
+}
+
+/** Whether a box lies on bare paper of the page; boxes that merely touch do not collide. */
+export function isFreePaper(page: JournalPageDocV2, box: RectBox): boolean {
+  return !page.elements.some((el) => rectsOverlap(box, el, 0));
 }
 
 export function createDefaultElement<T extends JournalElementType>(

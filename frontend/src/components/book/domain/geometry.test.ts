@@ -8,6 +8,8 @@ import {
   clampElementToPage,
   computeNoteAutoGrowHeight,
   computePinchTwistDelta,
+  pageUnderCentre,
+  toPageSpace,
   sendBackward,
   sendToBack,
   snapRotation,
@@ -95,5 +97,39 @@ describe('z-order', () => {
     expect(order(sendBackward(els, 'c'))).toEqual(['a', 'c', 'b']);
     expect(order(bringToFront(els, 'a'))).toEqual(['b', 'c', 'a']);
     expect(order(sendToBack(els, 'c'))).toEqual(['c', 'a', 'b']);
+  });
+});
+
+describe('owner by centre', () => {
+  const left = { x: 0, y: 0, w: 400, h: 600 };
+  const right = { x: 404, y: 0, w: 400, h: 600 };
+  const spread = [left, right];
+  const size = { w: 50, h: 20 };
+
+  it('keeps the page when the centre stays on it, even if the box overhangs the gutter', () => {
+    expect(pageUnderCentre({ x: 250, y: 100 }, size, spread)).toBe(0);
+  });
+  it('picks the other page once the centre crosses the gutter', () => {
+    expect(pageUnderCentre({ x: 320, y: 100 }, size, spread)).toBe(1);
+    expect(pageUnderCentre({ x: 520, y: 100 }, size, spread)).toBe(1);
+    expect(pageUnderCentre({ x: 120, y: 100 }, size, spread)).toBe(0);
+  });
+  it('treats the right page as owning the shared edge and the left page as ending before it', () => {
+    const touching = [left, { ...right, x: 400 }];
+    expect(pageUnderCentre({ x: 300, y: 100 }, size, touching)).toBe(1);
+    expect(pageUnderCentre({ x: 299.9, y: 100 }, size, touching)).toBe(0);
+  });
+  it('has no owner while the centre is over the gutter gap or outside the book', () => {
+    expect(pageUnderCentre({ x: 302, y: 100 }, size, spread)).toBe(-1);
+    expect(pageUnderCentre({ x: 100, y: 590 }, size, spread)).toBe(-1);
+  });
+  it('never reparents on a single visible page', () => {
+    expect(pageUnderCentre({ x: 250, y: 100 }, size, [left])).toBe(0);
+    expect(pageUnderCentre({ x: 520, y: 100 }, size, [left])).toBe(-1);
+  });
+  it('converts frame coordinates to page percent in both directions', () => {
+    expect(toPageSpace({ x: 504, y: 150 }, right)).toEqual({ x: 25, y: 25 });
+    expect(toPageSpace({ x: 100, y: 150 }, left)).toEqual({ x: 25, y: 25 });
+    expect(toPageSpace({ x: 380, y: 0 }, right).x).toBeLessThan(0);
   });
 });
