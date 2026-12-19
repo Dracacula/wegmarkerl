@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { assertBookRestored, bookState, LIMITS, MOBILE_SIZE, openBook, pageBoxes, settled, turn, undoAll, waitForTurnEnd, watchSaves } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
+import { assertBookRestored, bookState, LIMITS, MOBILE_SIZE, openBook, pageBoxes, settled, stableBox, turn, undoAll, waitForTurnEnd, watchSaves } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
 
 const PHONE_MAX_WIDTH = 600;
 const SWIPE_PX = 220;
@@ -140,13 +140,13 @@ async function run(page, input) {
   await expectNoTurn(page, keys, `${label}: tapping an element`);
 
   await page.getByTestId('design-toggle').click();
-  const start = await note.boundingBox();
+  const start = await stableBox(note);
 
   // Design mode: a drag on an unselected element moves it and never turns.
   const from = centre(start);
   await input.drag(from, { x: from.x + DRAG_DELTA.x, y: from.y + DRAG_DELTA.y });
   await page.waitForTimeout(SETTLE_MS);
-  const end = await note.boundingBox();
+  const end = await stableBox(note);
   const moved = { x: end.x - start.x, y: end.y - start.y };
   assert.ok(Math.abs(moved.x - DRAG_DELTA.x) <= DRAG_TOLERANCE_PX && Math.abs(moved.y - DRAG_DELTA.y) <= DRAG_TOLERANCE_PX, `${label}: dragging an unselected note moved it by ${JSON.stringify(moved)}, expected about ${JSON.stringify(DRAG_DELTA)}`);
   await expectNoTurn(page, keys, `${label}: dragging an unselected element`);

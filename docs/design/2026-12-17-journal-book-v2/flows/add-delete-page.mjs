@@ -415,8 +415,7 @@ async function phone(page, shot) {
   assert.equal(await page.getByTestId('phone-bar').count(), 0, 'the bottom bar stays while designing');
   assert.ok(await page.getByTestId('add-page-strip').isVisible(), 'the strip has no plus in design mode');
   assert.ok(await page.getByTestId('page-menu').isVisible(), 'the header has no page menu in design mode');
-  const designSubtitle = await page.getByTestId('phone-header').locator('small').first().evaluate((el) => ({ text: el.textContent, clipped: el.scrollWidth > el.clientWidth }));
-  assert.ok(designSubtitle.text && !designSubtitle.clipped, `the design header subtitle "${designSubtitle.text}" is cut off`);
+  assert.equal(await page.getByTestId('phone-header').locator('small').count(), 0, 'the design bar still carries a title or subtitle');
   await shot('phone-design');
   await page.getByTestId('add-page-strip').click();
   await page.getByTestId('add-page-blank').waitFor({ timeout: LIMITS.waitMs });

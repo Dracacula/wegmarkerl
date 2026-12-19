@@ -188,6 +188,35 @@ export async function undoAll(page) {
   for (let i = 0; i < 12 && (await undo.count()) > 0 && !(await undo.isDisabled()); i += 1) await undo.click();
 }
 
+const STABLE_FRAMES = 12;
+const STABLE_WAIT_MS = 5000;
+
+/** The box of an element once the layout around it has stopped moving, e.g. after the book rescales for the design chrome. */
+export async function stableBox(locator) {
+  const handle = await locator.elementHandle();
+  const box = await handle.evaluate(
+    (el, { frames, waitMs }) =>
+      new Promise((resolve, reject) => {
+        const deadline = performance.now() + waitMs;
+        let last = null;
+        let still = 0;
+        const tick = () => {
+          const r = el.getBoundingClientRect();
+          const now = [r.x, r.y, r.width, r.height];
+          still = last && now.every((v, i) => Math.abs(v - last[i]) < 0.01) ? still + 1 : 0;
+          last = now;
+          if (still >= frames) return resolve({ x: r.x, y: r.y, width: r.width, height: r.height });
+          if (performance.now() > deadline) return reject(new Error('the element never stopped moving'));
+          requestAnimationFrame(tick);
+        };
+        tick();
+      }),
+    { frames: STABLE_FRAMES, waitMs: STABLE_WAIT_MS },
+  );
+  await handle.dispose();
+  return box;
+}
+
 export async function settled(page, saves) {
   await page.waitForTimeout(SAVE_DEBOUNCE_MS);
   const deadline = Date.now() + SAVE_WAIT_MS;

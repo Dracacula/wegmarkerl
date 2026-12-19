@@ -91,8 +91,7 @@ async function desktop(page, shot) {
 
   await enterDesign(page);
   await page.waitForTimeout(SETTLE_MS);
-  assert.equal(await page.getByTestId('quick-add-open').count(), 1, 'the quick add is not in the header while designing');
-  assert.equal((await page.getByTestId('quick-add-open').innerText()).trim(), '', 'the quick add shows a label while designing');
+  assert.equal(await page.getByTestId('quick-add-open').count(), 0, 'the quick add is still in the header while designing');
   await shot('design-header-actions');
   const tray = await box(page, 'tray');
   const designFrame = await box(page, 'book-frame');

@@ -15,9 +15,20 @@ export const LANDSCAPE_PHONE = {
 /** Viewport used until the desk has been measured. */
 export const FALLBACK_VIEWPORT = { w: 1280, h: 744 } as const;
 
+export const SLIPS = {
+  h: 38,
+  tuck: 3,
+  /** The book is centred in the room left, so only half of any reserved top space lands above it: this keeps the tilted slips 4 px clear of the app header. */
+  headerGap: 12,
+  inset: { read: { left: 28, right: 20 }, design: 16 },
+  singleSpace: 26,
+  tilt: { left: -0.5, right: 0.4 },
+  tooltip: { gap: 8, margin: 8, maxWidth: 320 },
+} as const;
+
 /** Space the scaled book leaves around its pages, besides the header, strip and bars the shell measures. */
 export const BOOK_CHROME = {
-  spread: { top: 30, bottom: 36, side: 64 },
+  spread: { top: SLIPS.h - SLIPS.tuck + SLIPS.headerGap, bottom: 36, side: 64 },
   single: { top: 20, bottom: 20, side: 20 },
 } as const;
 
@@ -48,14 +59,6 @@ export const PHONE_SAVE_ICON = 13;
 /** The flag on a page's top edge keeps this size on screen however far the book is scaled down. */
 export const PAGE_FLAG = { h: 32, overlap: 2, inset: 16, designTopSpace: 14 } as const;
 
-export const SLIPS = {
-  h: 38,
-  tuck: 3,
-  inset: { read: { left: 28, right: 20 }, design: 16 },
-  singleSpace: 26,
-  tilt: { left: -0.5, right: 0.4 },
-  tooltip: { gap: 8, margin: 8, maxWidth: 320 },
-} as const;
 export const STRIP_GAP = 8;
 
 /** The needle disc: `near` is how close the pointer must come to the outer page edge, `inset` how far inside that edge it floats (screen px). */
