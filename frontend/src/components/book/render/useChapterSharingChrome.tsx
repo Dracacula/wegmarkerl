@@ -7,12 +7,13 @@ import type { BookMode } from '../domain/stageScale';
 import { useChapterLinks } from '../state/useChapterLinks';
 import { useChapterMembership } from '../state/useChapterMembership';
 import type { UseBookResult } from '../state/useBook';
-import { ChapterMenu, ChapterMenuItems, type ChapterSurfaceName } from './ChapterMenu';
+import { ChapterMenu, type ChapterSurfaceName } from './ChapterMenu';
 import { ChapterSettingsBody } from './ChapterSettingsBody';
 import { chapterSettingsSubtitle, ChapterSettingsPopover } from './ChapterSettingsPopover';
 import { ChapterSheet } from './ChapterSurface';
 import type { DeskAction } from './DeskActions';
 import { OptInBanner } from './OptInBanner';
+import { PhoneDesignAction } from './PhoneDesignAction';
 import { ShareChapterBody } from './ShareChapterBody';
 import { ShareChapterPopover, type ShareSettings } from './ShareChapterPopover';
 
@@ -27,7 +28,7 @@ interface Inputs {
 
 const focusBook = () => document.querySelector<HTMLElement>('[data-testid="book"]')?.focus({ preventScroll: true });
 
-/** Share, chapter settings and the editor's opt-in for the chapter in view: on the desk the Share menu (with the settings inside; a role without Share gets a settings button) and a banner, on the phone a menu and bottom sheets. */
+/** Share, chapter settings and the editor's opt-in for the chapter in view: on the desk the Share menu (with the settings inside; a role without Share gets a settings button) and a banner, on the phone a menu (an icon while designing) and bottom sheets. */
 export function useChapterSharingChrome({ book, leaves, mode, design, openFillMode }: Inputs) {
   const { t } = useTranslation();
   const [surface, setSurface] = useState<ChapterSurfaceName | null>(null);
@@ -45,7 +46,7 @@ export function useChapterSharingChrome({ book, leaves, mode, design, openFillMo
 
   const links = useChapterLinks({ tripId, enabled: open === 'share' && sharing.share === 'create', untitled: t('book.share.untitled') });
 
-  if (!trip) return { deskItems: [] as DeskAction[], banner: undefined, phoneMenu: undefined, menuItems: undefined, sheets: undefined };
+  if (!trip) return { deskItems: [] as DeskAction[], banner: undefined, phoneMenu: undefined, phoneDesignAction: undefined, sheets: undefined };
 
   const chapterName = chapterTitle(trip, book.book.doc);
   const fillMode = book.chapter(tripId)?.doc.fillMode ?? 'autopilot';
@@ -138,7 +139,7 @@ export function useChapterSharingChrome({ book, leaves, mode, design, openFillMo
     deskItems,
     banner,
     phoneMenu: hasMenu && !design ? <ChapterMenu sharing={sharing} onOpen={onOpen} /> : undefined,
-    menuItems: hasMenu && design ? <ChapterMenuItems sharing={sharing} onOpen={onOpen} /> : undefined,
+    phoneDesignAction: hasMenu && design ? <PhoneDesignAction surface={access !== 'none' ? 'share' : 'settings'} onOpen={onOpen} /> : undefined,
     sheets,
   };
 }

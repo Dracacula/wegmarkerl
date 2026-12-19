@@ -22,12 +22,14 @@ interface Inputs {
   selectTab(item: TabItem): void;
   onBack(): void;
   sync: ReactNode;
+  saveStatus: ReactNode;
   pageMenu: ReactNode;
   chapterMenu: ReactNode;
+  designAction: ReactNode;
   addButton: ReactNode;
 }
 
-export function phoneChrome({ t, enabled, book, leaf, fallback, design, tabs, goTo, selectTab, onBack, sync, pageMenu, chapterMenu, addButton }: Inputs) {
+export function phoneChrome({ t, enabled, book, leaf, fallback, design, tabs, goTo, selectTab, onBack, sync, saveStatus, pageMenu, chapterMenu, designAction, addButton }: Inputs) {
   if (!enabled) return { header: undefined, strip: undefined, bottomBar: undefined };
 
   const trip = leaf?.tripId ? book.trips.find((candidate) => candidate.tripId === leaf.tripId) : undefined;
@@ -43,9 +45,9 @@ export function phoneChrome({ t, enabled, book, leaf, fallback, design, tabs, go
 
   return {
     header: (
-      <PhoneHeader title={title} subtitle={subtitle} design={design.design} onBack={onBack} onDesign={design.setMode} history={book.history} sync={sync} pageMenu={pageMenu} chapterMenu={chapterMenu} />
+      <PhoneHeader title={title} subtitle={subtitle} design={design.design} onBack={onBack} onDesign={design.setMode} history={book.history} sync={sync} status={saveStatus} chapterMenu={chapterMenu} designAction={designAction} />
     ),
-    strip: items.length > 0 ? <PageStrip items={items} currentKey={leaf?.key} onJump={goTo} afterCurrent={design.design ? addButton : undefined} /> : undefined,
+    strip: items.length > 0 ? <PageStrip items={items} currentKey={leaf?.key} onJump={goTo} afterCurrent={design.design ? <>{addButton}{pageMenu}</> : undefined} /> : undefined,
     bottomBar: design.design ? undefined : (
       <PhoneBar tabs={tabs} onContents={() => goTo(contentsIndex(book.sequence))} onSelectTab={selectTab} quickAdd={<QuickAdd book={book} variant="bar" />} />
     ),

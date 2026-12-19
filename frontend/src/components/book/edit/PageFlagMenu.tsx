@@ -38,9 +38,7 @@ export interface PageActions {
 interface MenuProps {
   flag: PageFlagData;
   actions: PageActions;
-  size?: 'flag' | 'header';
-  /** Entries that come before the page's own, as the phone's chapter controls do while designing. */
-  extra?: React.ReactNode;
+  size?: 'flag' | 'strip';
 }
 
 const ICON = 17;
@@ -56,10 +54,10 @@ function Item({ icon, children, ...rest }: { icon: React.ReactNode; children: Re
   );
 }
 
-export function PageMenu({ flag, actions, size = 'flag', extra }: MenuProps) {
+export function PageMenu({ flag, actions, size = 'flag' }: MenuProps) {
   const { t } = useTranslation();
   const { page, can, fillMode } = flag;
-  const header = size === 'header';
+  const strip = size === 'strip';
   const modeName = t(`book.fill.modes.${fillMode}.name`);
   return (
     <Menu
@@ -70,18 +68,12 @@ export function PageMenu({ flag, actions, size = 'flag', extra }: MenuProps) {
           data-testid="page-menu"
           aria-label={t('book.pages.options')}
           title={t('book.pages.options')}
-          className={`grid shrink-0 place-items-center rounded-full border-0 bg-transparent p-0 ${header ? 'size-11 text-[var(--book-desk-ink)]' : 'size-7 text-[var(--book-ink-3)]'} ${FOCUS}`}
+          className={`grid shrink-0 place-items-center rounded-full border-0 bg-transparent p-0 ${strip ? 'size-11 text-[var(--book-desk-ink)]' : 'size-7 text-[var(--book-ink-3)]'} ${FOCUS}`}
         >
-          <Ellipsis aria-hidden="true" width={header ? 20 : 16} height={header ? 20 : 16} />
+          <Ellipsis aria-hidden="true" width={strip ? 20 : 16} height={strip ? 20 : 16} />
         </button>
       }
     >
-      {extra && (
-        <>
-          {extra}
-          <MenuSeparator />
-        </>
-      )}
       {page.kind === 'opener' ? (
         <Item icon={<WandSparkles width={ICON} height={ICON} />} onSelect={actions.fillMode}>
           <span data-testid="page-fill-mode">{t('book.fill.menu')}</span>

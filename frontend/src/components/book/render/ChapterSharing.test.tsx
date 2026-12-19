@@ -251,6 +251,24 @@ describe('on the phone', () => {
     expect(screen.queryByTestId('chapter-menu-share')).toBeNull();
   });
 
+  it('while designing, Share is an icon in the phone bar that opens the share sheet', async () => {
+    await mounted({ role: 'Owner' }, { desktop: false });
+    fireEvent.click(screen.getByTestId('design-toggle'));
+    const bar = within(await screen.findByTestId('phone-header'));
+    expect(screen.queryByTestId('chapter-menu')).toBeNull();
+    fireEvent.click(bar.getByRole('button', { name: 'Share' }));
+    expect(await screen.findByTestId('share-sheet')).toBeInTheDocument();
+  });
+
+  it('while designing, a role without Share gets a settings icon that opens the settings sheet', async () => {
+    await mounted({ role: 'Viewer' }, { desktop: false });
+    fireEvent.click(screen.getByTestId('design-toggle'));
+    const bar = within(await screen.findByTestId('phone-header'));
+    expect(bar.queryByRole('button', { name: 'Share' })).toBeNull();
+    fireEvent.click(bar.getByRole('button', { name: 'Chapter settings' }));
+    expect(await screen.findByTestId('chapter-settings-sheet')).toBeInTheDocument();
+  });
+
   it('shows the opt-in as a card', async () => {
     await mounted({ role: 'Editor', enabled: true, useShared: null }, { desktop: false });
     expect(await screen.findByTestId('opt-in-banner')).toHaveAttribute('data-layout', 'card');

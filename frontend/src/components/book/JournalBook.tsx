@@ -43,6 +43,7 @@ import { PageStage } from './render/PageStage';
 import { DeskActions } from './render/DeskActions';
 import { deskActionItems } from './render/deskActionItems';
 import { saveState, syncEntries } from './render/saveState';
+import { SaveStatus } from './render/SaveStatus';
 import { SyncBar } from './render/SyncBar';
 import { formatPageDate } from './render/pageDates';
 import { phoneChrome } from './render/phoneChrome';
@@ -61,7 +62,7 @@ export interface BookHeaderChrome {
 export interface JournalBookProps {
   initialTripId?: string;
   onNavigateToAtlas(code?: string): void;
-  /** The header it draws must be `relative`: the switch is centred on it. */
+  /** The header it draws must be `relative`: the switch is centred on it. Not called on the phone while designing, where the book's own bar is the only one. */
   renderHeader?(chrome: BookHeaderChrome): ReactNode;
 }
 
@@ -256,8 +257,10 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader }: 
     selectTab,
     onBack: () => onNavigateToAtlas(),
     sync: <SyncBar book={bookState} chapters={visibleChapters} />,
-    pageMenu: pages.pageMenu(view.right, sharingChrome.menuItems),
+    saveStatus: <SaveStatus book={bookState} chapters={visibleChapters} iconOnly compact />,
+    pageMenu: pages.pageMenu(view.right),
     chapterMenu: sharingChrome.phoneMenu,
+    designAction: sharingChrome.phoneDesignAction,
     addButton: pages.addButton(view.right, 'strip'),
   });
 
@@ -295,7 +298,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader }: 
   const flagOf = (leaf: BookLeaf | undefined) => pages.flag(leaf) ?? (design.design && leaf?.kind === 'contents' ? <ContentsFlag number={leaf.number} /> : undefined);
   return (
     <>
-      {renderHeader?.(spreadHeader)}
+      {mode === 'single' && design.design ? null : renderHeader?.(spreadHeader)}
       <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
     <BookActionsContext.Provider value={actions}>
       <div className="contents" style={{ '--book-linen': coverLinenColor(book.doc.cover.linen) } as CSSProperties}>

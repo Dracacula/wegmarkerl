@@ -179,10 +179,10 @@ export function usePageManagement({ book, design, onPageRemoved, reveal, showLay
     );
   };
 
-  const pageMenu = (leaf: BookLeaf | undefined, extra?: ReactNode): ReactNode => {
+  const pageMenu = (leaf: BookLeaf | undefined): ReactNode => {
     const target = targetOf(leaf);
     if (!target) return null;
-    return <PageMenu size="header" flag={target} actions={actionsFor(target.trip.tripId)} extra={extra} />;
+    return <PageMenu size="strip" flag={target} actions={actionsFor(target.trip.tripId)} />;
   };
 
   const limitNote = (leaf: BookLeaf | undefined): ReactNode => {

@@ -28,6 +28,14 @@ export const BOARD_RADIUS = {
 } as const;
 
 export const DESK_BAR_H = 56;
+/** A 32 px control reaches a 44 px touch target through this ::before extension (32 + 2 × 6). */
+export const TOUCH_HIT = "relative before:absolute before:-inset-1.5 before:content-['']";
+/** Neighbours with TOUCH_HIT need this gap, or their extended targets overlap. */
+export const TOUCH_GAP = 'gap-3';
+/** Segments already 44 px wide only extend up and down. */
+export const TOUCH_HIT_Y = "relative before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-['']";
+/** The saved check in the phone design bar: a quiet status, not a control. */
+export const PHONE_SAVE_ICON = 13;
 /** The flag on a page's top edge keeps this size on screen however far the book is scaled down. */
 export const PAGE_FLAG = { h: 32, overlap: 2, inset: 16, designTopSpace: 14 } as const;
 

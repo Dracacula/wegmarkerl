@@ -392,6 +392,21 @@ describe('page menu', () => {
     expect(itemNames(await openMenu('d0'))).toEqual(['Change layout', 'Arrange againAutopilot', 'Duplicate page', 'Move earlier', 'Move later', 'Delete page…']);
   });
 
+  it('on the phone it sits in the page strip after the plus, not in the header', async () => {
+    await mounted({}, false);
+    expect(screen.queryByTestId('page-menu')).toBeNull();
+    await enterDesign();
+    expect(within(screen.getByTestId('phone-header')).queryByTestId('page-menu')).toBeNull();
+    fireEvent.click(within(screen.getByTestId('page-strip')).getAllByTestId('page-strip-item')[1]);
+    await waitFor(() => expect(within(screen.getByTestId('page-strip')).getByTestId('page-menu')).toBeInTheDocument());
+    const strip = within(screen.getByTestId('page-strip'));
+    fireEvent.pointerDown(strip.getByTestId('page-menu'), { button: 0, ctrlKey: false });
+    const menu = await screen.findByRole('menu');
+    expect(itemNames(menu)).toContain('Duplicate page');
+    expect(itemNames(menu)).toContain('Delete page…');
+    expect(strip.getByTestId('page-menu').previousElementSibling).toBe(strip.getByTestId('add-page-strip'));
+  });
+
   it('offers Arrange again only on a day page the user arranged', async () => {
     await mounted({ pages: [page('op', 'opener'), page('d1', 'day', { dayId: DAY1, dayNumber: 2 })] });
     await enterDesign();

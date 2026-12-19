@@ -395,6 +395,20 @@ describe('desk without chrome', () => {
     });
   });
 
+  describe('app header on the phone', () => {
+    it('is drawn while reading and dropped while designing, so the phone bar is the only one', async () => {
+      setViewport(false);
+      await mounted(TRIP_A);
+      expect(screen.getByTestId('app-header')).toBeInTheDocument();
+      fireEvent.click(screen.getByTestId('design-toggle'));
+      await screen.findByTestId('design-done');
+      expect(screen.queryByTestId('app-header')).toBeNull();
+      fireEvent.click(screen.getByTestId('design-done'));
+      await screen.findByTestId('design-toggle');
+      expect(screen.getByTestId('app-header')).toBeInTheDocument();
+    });
+  });
+
   describe('header in every state', () => {
     it('is drawn while the book loads and when it fails, without the book actions', async () => {
       setViewport(true);

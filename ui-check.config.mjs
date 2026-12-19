@@ -23,6 +23,7 @@ export default {
     'docs/design/2026-12-19-journal-feedback/flows/turn-arrow.flow.mjs',
     'docs/design/2026-12-19-journal-feedback/flows/add-page.flow.mjs',
     'docs/design/2026-12-19-journal-feedback/flows/top-bar.flow.mjs',
+    'docs/design/2026-12-19-journal-feedback/flows/phone-design-bar.flow.mjs',
   ],
   ignoreRequests: [{ url: /\/api\/auth\/me$/, status: 401 }],
 };
