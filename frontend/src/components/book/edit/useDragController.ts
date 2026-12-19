@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { DESIGN, type HandleId } from '../config/design';
-import { DRAG_START_PX } from '../config/motion';
 import { PAGE_H, PAGE_W } from '../config/stage';
 import type { JournalDocumentV2, JournalElement } from '../domain/chapterDocument';
 import { guidesFor } from '../domain/snapGuides';
@@ -10,7 +9,6 @@ import { pinchElement, resizeByHandle, rotateByPointer, settlePinch } from '../d
 import { mayLandIn } from '../domain/crossDocument';
 import { commitElement } from '../domain/reparent';
 import { lostOwnCapture } from '../pointerCapture';
-import type { TurnPress } from '../render/useTurnGesture';
 import { bookBounds, carriedClone, designPages, frameSpace, locate, PAGE, trayGhost } from './carry';
 import type { GuideStore } from './guideStore';
 import { createHoldEdge } from './holdEdge';
@@ -58,8 +56,6 @@ export interface DragControllerOptions {
   commit(label: string): void;
   onCommit(result: DropResult): void;
   onHoldEdge(dir: 'next' | 'prev'): void;
-  /** A swipe that began on an unselected item turns the page: the turn driver takes the press over. */
-  onTurn(press: TurnPress): void;
   guides: GuideStore;
   tray?: TrayDragSource;
 }
@@ -360,14 +356,13 @@ export function useDragController(opts: DragControllerOptions) {
       });
       if (decision === 'turn') {
         session.current = null;
-        if (s.target === 'item') {
-          optsRef.current.onTurn({ pointerId: s.pointerId, clientX: s.start.x, clientY: s.start.y, timeStamp: event.timeStamp, target: s.downTarget });
-        }
+        if (s.target === 'paper' && optsRef.current.selected) optsRef.current.select(null);
         return;
       }
       const began = decision === 'drag' ? beginDrag(s) : decision === 'resize' || decision === 'rotate' ? beginHandle(s, decision) : true;
       if (!began) {
         session.current = null;
+        if (s.target === 'paper' && optsRef.current.selected) optsRef.current.select(null);
         return;
       }
       if (s.phase === 'pending') return;
@@ -396,11 +391,9 @@ export function useDragController(opts: DragControllerOptions) {
     s.last = { x: event.clientX, y: event.clientY };
     const { select, onCommit } = optsRef.current;
     if (s.phase === 'pending') {
-      const moved = Math.hypot(s.last.x - s.start.x, s.last.y - s.start.y) >= DRAG_START_PX;
       session.current = null;
-      if (s.target === 'paper') {
-        if (!moved) select(null);
-      } else if (s.ref && s.target !== 'handle') select(s.ref);
+      if (s.target === 'paper') select(null);
+      else if (s.ref && s.target !== 'handle') select(s.ref);
     } else if (s.phase === 'drag' && s.tray) {
       const { tripId, type, value } = s.tray;
       const drop = landing(s);

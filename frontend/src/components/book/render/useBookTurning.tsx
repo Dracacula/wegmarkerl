@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import { REDUCED_FADE_MS, REDUCED_MOTION_QUERY } from '../config/motion';
 import { canStep, normalizeIndex, stepIndex } from '../domain/bookNavigation';
@@ -8,7 +8,7 @@ import { CoverBoardTurn } from './CoverBoard';
 import { FadeLayer } from './FadeLayer';
 import { TurnLayer, type SpreadView, type TurnDirection, type TurnDriver } from './TurnLayer';
 import { newTurnDrive, type TurnDrive } from './turnDrive';
-import { useTurnGesture } from './useTurnGesture';
+import { useTurnGesture, type GestureContext } from './useTurnGesture';
 
 const EDITABLE_TARGET = 'input, textarea, select, [contenteditable=""], [contenteditable="true"], [role="dialog"]';
 const NEXT_KEYS = ['ArrowRight', 'PageDown'];
@@ -32,13 +32,16 @@ interface Options {
   paused: boolean;
   /** Runs before the arrow keys; true means the key was taken. */
   onKey?(event: KeyboardEvent): boolean;
+  /** Design state the swipe must respect; a read-only book has none. */
+  gestureContext?: MutableRefObject<GestureContext>;
 }
 
 /** Page turning shared by the owner's book and a share link: requests, the cover board, the peel, the reduced-motion fade, swipes and arrow keys. */
-export function useBookTurning({ sequence, mode, index, setLeafKey, paused, onKey }: Options) {
+export function useBookTurning({ sequence, mode, index, setLeafKey, paused, onKey, gestureContext }: Options) {
   const length = sequence.length;
   const reducedMotion = useMediaQuery(REDUCED_MOTION_QUERY, false);
   const drive = useRef<TurnDrive>(newTurnDrive());
+  const readOnlyContext = useRef<GestureContext>({ hasSelection: false });
   const [turning, setTurning] = useState<ActiveTurn | null>(null);
   const [fadeFrom, setFadeFrom] = useState<SpreadView | null>(null);
   useEffect(() => {
@@ -81,10 +84,12 @@ export function useBookTurning({ sequence, mode, index, setLeafKey, paused, onKe
   const goTo = useCallback((target: number) => requestTurn(target, 'auto'), [requestTurn]);
   const step = useCallback((direction: 1 | -1) => goTo(stepIndex(index, direction, mode, length)), [goTo, index, mode, length]);
 
-  const { adopt, ...gesture } = useTurnGesture({
+  const gesture = useTurnGesture({
     enabled: !turning && !fadeFrom && !paused,
     canStep: (dir) => canStep(index, dir === 'next' ? 1 : -1, mode, length),
     onStart: (dir, grab) => requestTurn(stepIndex(index, dir === 'next' ? 1 : -1, mode, length), 'pointer', grab),
+    onEdgeTap: (dir) => step(dir === 'next' ? 1 : -1),
+    context: gestureContext ?? readOnlyContext,
     drive,
   });
 
@@ -148,5 +153,5 @@ export function useBookTurning({ sequence, mode, index, setLeafKey, paused, onKe
     };
   };
 
-  return { turning: turning !== null, shownIndex, goTo, step, adopt, gesture, overlays };
+  return { turning: turning !== null, shownIndex, goTo, step, gesture, overlays };
 }

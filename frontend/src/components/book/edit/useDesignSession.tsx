@@ -16,7 +16,6 @@ import { isBookScope } from '../domain/bookScope';
 import { isSingleUseElement } from '../domain/pageOps';
 import { moveElementAcross } from '../domain/crossDocument';
 import { commitElement, commitPageElements, reparent, resolveDrop } from '../domain/reparent';
-import type { TurnPress } from '../render/useTurnGesture';
 import type { UseBookResult } from '../state/useBook';
 import { DesignLayer } from './DesignLayer';
 import type { PhotoPickRequest } from './PhotoPickerDialog';
@@ -31,7 +30,6 @@ import type { JournalTripDto } from '@/lib/types';
 interface Options {
   book: Pick<UseBookResult, 'chapter' | 'history' | 'sequence' | 'trips'>;
   onHoldEdge(dir: 'next' | 'prev'): void;
-  onTurn(press: TurnPress): void;
   /** Pages on screen, left to right: the tray works on one of them. */
   visible: readonly PageRef[];
   trayVariant: TrayVariant;
@@ -53,7 +51,7 @@ type PointerHandlers = Pick<
 >;
 
 /** Design mode for the book: selection, the tag's actions, keyboard nudges and the drag controller, kept out of `JournalBook`. */
-export function useDesignSession({ book, onHoldEdge, onTurn, visible, trayVariant, pickPhoto }: Options) {
+export function useDesignSession({ book, onHoldEdge, visible, trayVariant, pickPhoto }: Options) {
   const { chapter, history, sequence } = book;
   const [design, setDesign] = useState(false);
   const [selected, setSelected] = useState<ElementRef | null>(null);
@@ -173,7 +171,6 @@ export function useDesignSession({ book, onHoldEdge, onTurn, visible, trayVarian
     commit: history.commit,
     onCommit: drop,
     onHoldEdge,
-    onTurn,
     guides,
     tray: tray.dragSource,
   });

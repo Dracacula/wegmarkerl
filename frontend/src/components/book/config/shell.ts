@@ -39,7 +39,6 @@ export const TURN_BUTTON = { size: 40, prev: { left: 10, bottom: 10 }, next: { r
 /** Page-stack edges, as many steps as the pages on that side justify. */
 export const PAGE_STACK = { maxSteps: 8 } as const;
 
-export const EDGE_STRIP_W = 26;
 
 export const TABS = {
   top: 34,

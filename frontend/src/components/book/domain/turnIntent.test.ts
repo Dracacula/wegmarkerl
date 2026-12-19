@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import { edgeTapDirection, turnIntent, type EdgeTapInput, type PressTarget, type TurnIntentInput } from './turnIntent';
+
+const modes = ['read', 'design'] as const;
+const targets: PressTarget[] = ['empty-paper', 'element', 'turn-arrow', 'control'];
+
+const expected = ({ mode, hasSelection, isEditingText, pressTarget }: TurnIntentInput) => {
+  if (isEditingText) return 'none';
+  if (pressTarget === 'control') return 'none';
+  if (pressTarget === 'turn-arrow') return 'turn';
+  if (pressTarget === 'element') return mode === 'design' ? 'none' : 'turn';
+  return mode === 'design' && hasSelection ? 'deselect' : 'turn';
+};
+
+describe('turnIntent', () => {
+  for (const mode of modes)
+    for (const hasSelection of [false, true])
+      for (const isEditingText of [false, true])
+        for (const pressTarget of targets) {
+          const input = { mode, hasSelection, isEditingText, pressTarget };
+          it(`${mode} selection=${hasSelection} editing=${isEditingText} on ${pressTarget} → ${expected(input)}`, () => {
+            expect(turnIntent(input)).toBe(expected(input));
+          });
+        }
+
+  it('design mode: a press on an element never turns, selected or not', () => {
+    for (const hasSelection of [false, true]) expect(turnIntent({ mode: 'design', hasSelection, isEditingText: false, pressTarget: 'element' })).toBe('none');
+  });
+  it('a selection plus empty paper only deselects', () => {
+    expect(turnIntent({ mode: 'design', hasSelection: true, isEditingText: false, pressTarget: 'empty-paper' })).toBe('deselect');
+  });
+});
+
+const tap = (extra: Partial<EdgeTapInput>): EdgeTapInput => ({
+  intent: 'turn',
+  pointerType: 'touch',
+  x: 200,
+  box: { left: 0, right: 400 },
+  outerLeft: true,
+  outerRight: true,
+  px: 40,
+  ...extra,
+});
+
+describe('edgeTapDirection', () => {
+  it('turns within the strip of the outer edge on each side', () => {
+    expect(edgeTapDirection(tap({ x: 39 }))).toBe('prev');
+    expect(edgeTapDirection(tap({ x: 361 }))).toBe('next');
+  });
+  it('does nothing outside the strip', () => {
+    expect(edgeTapDirection(tap({ x: 40 }))).toBeNull();
+    expect(edgeTapDirection(tap({ x: 200 }))).toBeNull();
+    expect(edgeTapDirection(tap({ x: 360 }))).toBeNull();
+  });
+  it('is for touch only', () => {
+    expect(edgeTapDirection(tap({ x: 5, pointerType: 'mouse' }))).toBeNull();
+    expect(edgeTapDirection(tap({ x: 5, pointerType: 'pen' }))).toBeNull();
+  });
+  it('needs the press to be a turn intent', () => {
+    expect(edgeTapDirection(tap({ x: 5, intent: 'deselect' }))).toBeNull();
+    expect(edgeTapDirection(tap({ x: 5, intent: 'none' }))).toBeNull();
+  });
+  it('ignores the gutter side of a page', () => {
+    expect(edgeTapDirection(tap({ x: 5, outerLeft: false }))).toBeNull();
+    expect(edgeTapDirection(tap({ x: 395, outerRight: false }))).toBeNull();
+    expect(edgeTapDirection(tap({ x: 395, outerLeft: false }))).toBe('next');
+  });
+});

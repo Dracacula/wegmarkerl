@@ -85,13 +85,15 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader }: 
 
   const lightboxOpen = lightbox !== null;
   const designKey = useRef<(event: KeyboardEvent) => boolean>(() => false);
-  const { turning, shownIndex, goTo, step, adopt, gesture: turnHandlers, overlays } = useBookTurning({
+  const gestureContext = useRef({ hasSelection: false });
+  const { turning, shownIndex, goTo, step, gesture: turnHandlers, overlays } = useBookTurning({
     sequence,
     mode,
     index,
     setLeafKey,
     paused: lightboxOpen,
     onKey: (event) => designKey.current(event),
+    gestureContext,
   });
   const { view, shown, pageText, stack } = pagerState(t, sequence, shownIndex, mode);
   const photos = usePhotoPicker({ trips, uploadPhoto: bookState.uploadPhoto });
@@ -106,7 +108,6 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader }: 
   const design = useDesignSession({
     book: bookState,
     onHoldEdge: (dir) => step(dir === 'next' ? 1 : -1),
-    onTurn: adopt,
     visible,
     trayVariant: mode === 'spread' ? 'desk' : 'sheet',
     pickPhoto: photos.open,
@@ -133,6 +134,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader }: 
   );
 
   designKey.current = design.handleKey;
+  gestureContext.current = { hasSelection: design.selectedId !== undefined };
 
   const actions = useMemo<BookActions>(
     () => ({

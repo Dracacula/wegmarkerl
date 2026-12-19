@@ -253,7 +253,9 @@ describe('JournalBook', () => {
       texts.push(el.getAttribute('aria-label') ?? '', el.getAttribute('title') ?? '');
     }
     for (const text of texts) expect(text).not.toMatch(instruction);
-    expect(screen.getByTestId('book-edge-next')).toHaveAccessibleName('Next pages');
+    expect(screen.getByTestId('book-turn-next')).toHaveAccessibleName('Next pages');
+    expect(screen.queryByTestId('book-edge-next')).toBeNull();
+    expect(screen.queryByTestId('book-edge-prev')).toBeNull();
   });
 
   it('shows a loading state and no pages until both documents have loaded', async () => {

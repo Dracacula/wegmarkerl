@@ -1,16 +1,21 @@
 import { useRef, type MutableRefObject, type PointerEvent as ReactPointerEvent } from 'react';
-import { TOP_GRAB_FRACTION, TURN_HORIZONTAL_RATIO, TURN_START_PX } from '../config/motion';
+import { EDGE_TAP_PX, TOP_GRAB_FRACTION, TURN_HORIZONTAL_RATIO, TURN_START_PX } from '../config/motion';
+import { edgeTapDirection, turnIntent, type PressTarget } from '../domain/turnIntent';
 import { lostOwnCapture } from '../pointerCapture';
 import type { TurnDirection } from './TurnLayer';
 import type { TurnDrive } from './turnDrive';
 
-/** Controls and in-place editors keep their own pointer handling. In design mode a placed element is picked up by a drag, so only empty paper turns the page there; when reading, elements are not movable and a swipe over them turns it. */
-const NOT_EMPTY_PAPER =
-  'button, a, input, textarea, select, [contenteditable="true"], [data-no-book-swipe="true"], [data-mode="design"] [data-element-id]';
+/** Controls and in-place editors keep their own pointer handling. */
+const CONTROL = 'button, a, input, textarea, select, [contenteditable="true"], [data-no-book-swipe="true"]';
+const TEXT_FIELD = 'input, textarea, select, [contenteditable=""], [contenteditable="true"]';
+const TURN_ARROW = '[data-testid="book-turn-prev"], [data-testid="book-turn-next"]';
+const ELEMENT = '[data-element-id]';
 /** A photo that opens full size on a tap still gives way to a swipe: only a drag turns the page, a tap never does. */
 const SWIPE_THROUGH = '[data-turn-through="true"]';
 const PAPER = '[data-testid="book-page"], [data-testid="book-cover"]';
 const LEAF = '[data-testid="book-leaf-left"], [data-testid="book-leaf-right"]';
+const LEFT_LEAF = '[data-testid="book-leaf-left"]';
+const RIGHT_LEAF = '[data-testid="book-leaf-right"]';
 
 interface Gesture {
   id: number;
@@ -22,15 +27,12 @@ interface Gesture {
   vx: number;
   started: boolean;
   dead: boolean;
+  tap?: { pointerType: 'mouse' | 'pen' | 'touch'; box: { left: number; right: number }; outerLeft: boolean; outerRight: boolean };
 }
 
-/** The press a turn starts from; design mode hands over a press it first took for an item. */
-export interface TurnPress {
-  pointerId: number;
-  clientX: number;
-  clientY: number;
-  timeStamp: number;
-  target: Element;
+/** What the design session knows and the DOM does not; design mode itself is read from the page's `data-mode`. */
+export interface GestureContext {
+  hasSelection: boolean;
 }
 
 interface Options {
@@ -38,6 +40,9 @@ interface Options {
   enabled: boolean;
   canStep: (dir: TurnDirection) => boolean;
   onStart: (dir: TurnDirection, grab: 'top' | 'bottom') => void;
+  /** A touch tap on empty paper at the book's outer edge. */
+  onEdgeTap: (dir: TurnDirection) => void;
+  context: MutableRefObject<GestureContext>;
   drive: MutableRefObject<TurnDrive>;
 }
 
@@ -49,34 +54,49 @@ function swallowNextClick() {
 }
 
 /** Pointer handlers for a horizontal drag on empty paper. React hears only the start; every move after it is a ref write. */
-export function useTurnGesture({ enabled, canStep, onStart, drive }: Options) {
+export function useTurnGesture({ enabled, canStep, onStart, onEdgeTap, context, drive }: Options) {
   const gesture = useRef<Gesture | null>(null);
 
-  const begin = (press: TurnPress): boolean => {
-    const paper = press.target.closest(PAPER) ?? (press.target.closest(SWIPE_THROUGH) ? press.target.closest(LEAF)?.querySelector(PAPER) : null);
-    if (!enabled || !paper) return false;
-    // A press whose up/cancel never arrived must not block every later press.
-    const box = paper.getBoundingClientRect();
-    gesture.current = {
-      id: press.pointerId,
-      x0: press.clientX,
-      y0: press.clientY,
-      grab: box.height > 0 && (press.clientY - box.top) / box.height < TOP_GRAB_FRACTION ? 'top' : 'bottom',
-      lastX: press.clientX,
-      lastT: press.timeStamp,
-      vx: 0,
-      started: false,
-      dead: false,
-    };
-    return true;
+  const classify = (target: Element): PressTarget => {
+    if (target.closest(TURN_ARROW)) return 'turn-arrow';
+    const control = target.closest(CONTROL);
+    if (control && !control.matches(SWIPE_THROUGH)) return 'control';
+    return target.closest(ELEMENT) ? 'element' : 'empty-paper';
   };
 
   const onPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
     const target = event.target;
     if (!enabled || event.button > 0 || !(target instanceof Element)) return;
-    const blocker = target.closest(NOT_EMPTY_PAPER);
-    if (blocker && !blocker.matches(SWIPE_THROUGH)) return;
-    begin({ pointerId: event.pointerId, clientX: event.clientX, clientY: event.clientY, timeStamp: event.timeStamp, target });
+    const active = document.activeElement;
+    const pressTarget = classify(target);
+    const intent = turnIntent({
+      mode: target.closest('[data-mode]')?.getAttribute('data-mode') === 'design' ? 'design' : 'read',
+      hasSelection: context.current.hasSelection,
+      isEditingText: active instanceof Element && event.currentTarget.contains(active) && active.matches(TEXT_FIELD),
+      pressTarget,
+    });
+    const paper = target.closest(PAPER) ?? (target.closest(SWIPE_THROUGH) ? target.closest(LEAF)?.querySelector(PAPER) : null);
+    if (intent !== 'turn' || !paper) return;
+    const box = paper.getBoundingClientRect();
+    const leaf = paper.closest(LEAF);
+    const siblings = leaf?.parentElement;
+    gesture.current = {
+      id: event.pointerId,
+      x0: event.clientX,
+      y0: event.clientY,
+      grab: box.height > 0 && (event.clientY - box.top) / box.height < TOP_GRAB_FRACTION ? 'top' : 'bottom',
+      lastX: event.clientX,
+      lastT: event.timeStamp,
+      vx: 0,
+      started: false,
+      dead: false,
+      tap: pressTarget !== 'empty-paper' ? undefined : {
+        pointerType: event.pointerType === 'touch' || event.pointerType === 'pen' ? event.pointerType : 'mouse',
+        box,
+        outerLeft: !leaf || leaf.matches(LEFT_LEAF) || !siblings?.querySelector(LEFT_LEAF),
+        outerRight: !leaf || leaf.matches(RIGHT_LEAF) || !siblings?.querySelector(RIGHT_LEAF),
+      },
+    };
   };
 
   const onPointerMove = (event: ReactPointerEvent<HTMLElement>) => {
@@ -115,14 +135,21 @@ export function useTurnGesture({ enabled, canStep, onStart, drive }: Options) {
     const g = gesture.current;
     if (!g || event.pointerId !== g.id) return;
     gesture.current = null;
-    if (!g.started) return;
+    if (!g.started) {
+      const dir = !cancelled && g.tap && Math.hypot(event.clientX - g.x0, event.clientY - g.y0) <= TURN_START_PX
+        ? edgeTapDirection({ intent: 'turn', x: g.x0, px: EDGE_TAP_PX, ...g.tap })
+        : null;
+      if (dir) {
+        const step: TurnDirection = dir === 'next' ? 'next' : 'prev';
+        if (canStep(step)) onEdgeTap(step);
+      }
+      return;
+    }
     drive.current.release = { vx: g.vx, cancelled };
     swallowNextClick();
   };
 
   return {
-    /** Takes over a press another controller started, so a swipe that began on an unselected item turns the page. */
-    adopt: begin,
     onPointerDown,
     onPointerMove,
     onPointerUp: (event: ReactPointerEvent<HTMLElement>) => finish(event, false),

@@ -66,7 +66,6 @@ function setup(overrides: Partial<DragControllerOptions> = {}) {
     commit: vi.fn(),
     onCommit,
     onHoldEdge,
-    onTurn: vi.fn(),
     guides: new GuideStore(),
     tray: { probe: () => probe, onDrop: onTrayDrop },
     ...overrides,
@@ -114,6 +113,27 @@ describe('useDragController', () => {
     fireEvent.pointerUp(screen.getByTestId('book'), { ...t, clientX: 180, clientY: 140 });
     expect(onCommit).toHaveBeenCalledOnce();
     expect(onCommit.mock.calls[0][0].box.x).not.toBe(el.x);
+  });
+
+  it.each(['mouse', 'touch'] as const)('%s: a horizontal drag on an unselected element selects and carries it instead of turning', (pointerType) => {
+    const { onCommit, select } = setup({ selected: null });
+    const t = { pointerId: 1, pointerType };
+    fireEvent.pointerDown(screen.getByTestId('el'), { ...t, clientX: 100, clientY: 100, button: 0 });
+    fireEvent.pointerMove(screen.getByTestId('book'), { ...t, clientX: 160, clientY: 102 });
+    expect(screen.getByTestId('carried-clone')).toBeInTheDocument();
+    expect(select).toHaveBeenCalledWith({ tripId: TRIP, pageId: 'L', elementId: 'e1' });
+    fireEvent.pointerUp(screen.getByTestId('book'), { ...t, clientX: 160, clientY: 102 });
+    expect(onCommit).toHaveBeenCalledOnce();
+  });
+
+  it('a press on empty paper while an element is selected deselects it', () => {
+    const { select } = setup();
+    const t = { pointerId: 1, pointerType: 'mouse' };
+    const paper = screen.getAllByTestId('book-page')[1];
+    fireEvent.pointerDown(paper, { ...t, clientX: PAGE_W + 50, clientY: 50, button: 0 });
+    fireEvent.pointerMove(screen.getByTestId('book'), { ...t, clientX: PAGE_W + 120, clientY: 52 });
+    fireEvent.pointerUp(screen.getByTestId('book'), { ...t, clientX: PAGE_W + 120, clientY: 52 });
+    expect(select).toHaveBeenCalledWith(null);
   });
 
   it('starts carrying from 3 px', () => {

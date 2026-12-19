@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { newTurnDrive } from './turnDrive';
 import { useTurnGesture } from './useTurnGesture';
@@ -17,21 +17,26 @@ beforeAll(() => {
   Object.defineProperty(globalThis, 'PointerEvent', { configurable: true, writable: true, value: TestPointerEvent });
 });
 
-function setup() {
+function setup(context: { design: boolean; hasSelection: boolean } = { design: false, hasSelection: false }) {
   const onStart = vi.fn();
+  const onEdgeTap = vi.fn();
   const drive = { current: newTurnDrive() };
   function Harness() {
-    const gesture = useTurnGesture({ enabled: true, canStep: () => true, onStart, drive });
+    const gesture = useTurnGesture({ enabled: true, canStep: () => true, onStart, onEdgeTap, drive, context: { current: { hasSelection: context.hasSelection } } });
     return (
       <section data-testid="book" {...gesture}>
-        <div data-testid="book-page">
-          <div data-testid="paper-child" />
+        <div data-testid="book-leaf-right">
+          <div data-testid="book-page" data-mode={context.design ? 'design' : 'read'}>
+            <div data-testid="paper-child" />
+            <div data-testid="el" data-element-id="e1" />
+            <textarea data-testid="note-text" />
+          </div>
         </div>
       </section>
     );
   }
   render(<Harness />);
-  return { onStart, drive };
+  return { onStart, onEdgeTap, drive };
 }
 
 const touch = { pointerId: 7, pointerType: 'touch', button: 0 };
@@ -57,5 +62,79 @@ describe('useTurnGesture implicit touch capture', () => {
     fireEvent.pointerMove(book, { ...touch, clientX: 250, clientY: 402 });
     fireEvent.lostPointerCapture(book, touch);
     expect(drive.current.release?.cancelled).toBe(true);
+  });
+});
+
+describe('useTurnGesture turn intent', () => {
+  const mouse = { pointerId: 1, pointerType: 'mouse', button: 0 };
+  const swipe = (target: string, ptr = mouse) => {
+    fireEvent.pointerDown(screen.getByTestId(target), { ...ptr, clientX: 300, clientY: 400 });
+    fireEvent.pointerMove(screen.getByTestId('book'), { ...ptr, clientX: 250, clientY: 402 });
+  };
+
+  it('design mode: a swipe from an element never turns', () => {
+    const { onStart } = setup({ design: true, hasSelection: false });
+    swipe('el');
+    expect(onStart).not.toHaveBeenCalled();
+  });
+  it('design mode: a swipe on empty paper turns when nothing is selected', () => {
+    const { onStart } = setup({ design: true, hasSelection: false });
+    swipe('paper-child');
+    expect(onStart).toHaveBeenCalledWith('next', expect.any(String));
+  });
+  it('design mode: with a selection, a swipe on empty paper does not turn', () => {
+    const { onStart } = setup({ design: true, hasSelection: true });
+    swipe('paper-child');
+    expect(onStart).not.toHaveBeenCalled();
+  });
+  it('a swipe never turns while text is being edited', () => {
+    const { onStart } = setup();
+    screen.getByTestId('note-text').focus();
+    swipe('paper-child');
+    expect(onStart).not.toHaveBeenCalled();
+  });
+  it('a swipe from inside the text field does not turn', () => {
+    const { onStart } = setup();
+    swipe('note-text');
+    expect(onStart).not.toHaveBeenCalled();
+  });
+
+  describe('edge tap', () => {
+    const t = { pointerId: 3, pointerType: 'touch', button: 0 };
+    const box = { left: 0, top: 0, right: 400, bottom: 600, width: 400, height: 600, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+    const tapAt = (x: number, target = 'paper-child', ptr = t) => {
+      fireEvent.pointerDown(screen.getByTestId(target), { ...ptr, clientX: x, clientY: 300 });
+      fireEvent.pointerUp(screen.getByTestId('book'), { ...ptr, clientX: x, clientY: 300 });
+    };
+    beforeEach(() => {
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(box);
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    it('a touch tap on empty paper near the outer right edge turns next', () => {
+      const { onEdgeTap } = setup();
+      tapAt(390);
+      expect(onEdgeTap).toHaveBeenCalledWith('next');
+    });
+    it('a tap in the middle does not turn', () => {
+      const { onEdgeTap } = setup();
+      tapAt(200);
+      expect(onEdgeTap).not.toHaveBeenCalled();
+    });
+    it('a tap on an element near the edge does not turn', () => {
+      const { onEdgeTap } = setup();
+      tapAt(390, 'el');
+      expect(onEdgeTap).not.toHaveBeenCalled();
+    });
+    it('a mouse click near the edge does not turn', () => {
+      const { onEdgeTap } = setup();
+      tapAt(390, 'paper-child', { pointerId: 1, pointerType: 'mouse', button: 0 });
+      expect(onEdgeTap).not.toHaveBeenCalled();
+    });
+    it('in design mode, a tap near the edge with a selection only deselects', () => {
+      const { onEdgeTap } = setup({ design: true, hasSelection: true });
+      tapAt(390);
+      expect(onEdgeTap).not.toHaveBeenCalled();
+    });
   });
 });

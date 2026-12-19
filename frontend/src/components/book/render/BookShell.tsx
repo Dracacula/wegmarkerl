@@ -9,7 +9,6 @@ import {
   BOOK_SCALE_VAR,
   CORNER_CURL_PX,
   CORNER_CURL_STYLE,
-  EDGE_STRIP_W,
   PAGE_FLAG,
   SLIPS,
   STRIP_GAP,
@@ -130,20 +129,6 @@ function TurnButton({ side, label, onClick }: { side: 'prev' | 'next'; label: st
   );
 }
 
-function Edge({ side, label, onClick }: { side: 'prev' | 'next'; label: string; onClick(): void }) {
-  return (
-    <button
-      type="button"
-      tabIndex={-1}
-      data-testid={`book-edge-${side}`}
-      aria-label={label}
-      onClick={onClick}
-      className={`absolute top-0 z-[5] h-full cursor-pointer border-0 bg-transparent p-0 ${FOCUS}`}
-      style={{ width: EDGE_STRIP_W, ...(side === 'prev' ? { left: 0 } : { right: 0 }) }}
-    />
-  );
-}
-
 function CornerCurl() {
   const box: CSSProperties = { position: 'absolute', inset: 0 };
   return (
@@ -250,7 +235,6 @@ export function BookShell(props: BookShellProps) {
                   {leftSlip && <SlipSlot side="left" design={design} spread={mode === 'spread'}>{leftSlip}</SlipSlot>}
                   {left}
                   <span aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ borderRadius: 'inherit', background: BOOK_FRAME_STYLE.leftShade }} />
-                  {canPrev && <Edge side="prev" label={prevLabel} onClick={onPrev} />}
                   {canPrev && <TurnButton side="prev" label={prevLabel} onClick={onPrev} />}
                   {leftOverlay}
                 </div>
@@ -264,9 +248,7 @@ export function BookShell(props: BookShellProps) {
                     <span aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ borderRadius: 'inherit', background: BOOK_FRAME_STYLE.rightShade }} />
                   )}
                   {canNext && <CornerCurl />}
-                  {!left && !leftVoid && canPrev && <Edge side="prev" label={prevLabel} onClick={onPrev} />}
                   {!left && !leftVoid && canPrev && <TurnButton side="prev" label={prevLabel} onClick={onPrev} />}
-                  {canNext && <Edge side="next" label={nextLabel} onClick={onNext} />}
                   {canNext && <TurnButton side="next" label={nextLabel} onClick={onNext} />}
                   {rightOverlay}
                 </div>

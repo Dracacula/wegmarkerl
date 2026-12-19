@@ -2,6 +2,8 @@
 export const TURN_START_PX = 8;
 export const DRAG_START_PX = 3;
 export const HOLD_EDGE_PX = 26;
+/** A touch tap on empty paper this close to the book's outer edge turns the page. */
+export const EDGE_TAP_PX = 40;
 export const HOLD_TURN_MS = 620;
 export const SETTLE_DRAG_MS = [160, 420] as const;
 export const SETTLE_AUTO_MS = 620;

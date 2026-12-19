@@ -20,9 +20,9 @@ function startsTurn(dx: number, dy: number): boolean {
   return Math.abs(dx) > TURN_START_PX && Math.abs(dx) > Math.abs(dy) * TURN_HORIZONTAL_RATIO;
 }
 
-/** Mouse and pen drag any item at once; touch must select first, and a swipe that does not start on the selected item turns. */
+/** A press on any item selects it and a drag moves it, whatever the pointer; only empty paper turns. */
 export function decide(input: Input): Decision {
-  const { pointer, target, dx, dy, pointers } = input;
+  const { target, dx, dy, pointers } = input;
   if (pointers >= 2) return target === 'selected-item' ? 'pinch' : 'none';
 
   const dragging = Math.abs(dx) >= DRAG_START_PX || Math.abs(dy) >= DRAG_START_PX;
@@ -37,7 +37,6 @@ export function decide(input: Input): Decision {
     case 'selected-item':
       return dragging ? 'drag' : 'select';
     case 'item':
-      if (pointer === 'touch') return startsTurn(dx, dy) ? 'turn' : 'select';
       return dragging ? 'drag' : 'select';
   }
 }

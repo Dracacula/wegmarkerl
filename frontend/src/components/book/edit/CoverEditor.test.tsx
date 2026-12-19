@@ -101,7 +101,7 @@ const enterDesign = async () => {
 };
 
 const openInside = async () => {
-  fireEvent.click(screen.getByTestId('book-edge-next'));
+  fireEvent.click(screen.getByTestId('book-turn-next'));
   await screen.findByTestId('book-endpaper', undefined, { timeout: 3000 });
   await new Promise((resolve) => setTimeout(resolve, REDUCED_FADE_MS + 60));
 };

@@ -8,8 +8,8 @@ describe('decide', () => {
     expect(decide(input({ dx: 5 }))).toBe('drag');
     expect(decide(input({ dx: 1, dy: 2 }))).toBe('select');
   });
-  it('touch on unselected item → select', () => {
-    expect(decide(input({ pointer: 'touch', dx: 5 }))).toBe('select');
+  it('touch on unselected item → drag once past 3 px, select below', () => {
+    expect(decide(input({ pointer: 'touch', dx: 5 }))).toBe('drag');
     expect(decide(input({ pointer: 'touch' }))).toBe('select');
   });
   it('touch swipe on paper → turn; mostly vertical or short → none', () => {
@@ -17,8 +17,8 @@ describe('decide', () => {
     expect(decide(input({ pointer: 'touch', target: 'paper', dx: 10, dy: 40 }))).toBe('none');
     expect(decide(input({ pointer: 'touch', target: 'paper', dx: 6 }))).toBe('none');
   });
-  it('touch swipe that starts on an unselected item turns', () => {
-    expect(decide(input({ pointer: 'touch', dx: 40, dy: 3 }))).toBe('turn');
+  it('a horizontal touch swipe that starts on an unselected item drags it and never turns', () => {
+    expect(decide(input({ pointer: 'touch', dx: 40, dy: 3 }))).toBe('drag');
   });
   it('touch on selected item → drag', () => {
     expect(decide(input({ pointer: 'touch', target: 'selected-item', dx: 6 }))).toBe('drag');
