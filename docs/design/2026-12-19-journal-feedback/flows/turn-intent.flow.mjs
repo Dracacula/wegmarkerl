@@ -43,7 +43,12 @@ function mouseInput(page) {
 }
 
 function touchInput(page, cdp) {
-  const send = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
+  let clock = Date.now() / 1000;
+  /** Event timestamps follow a virtual 60 Hz clock, so release velocity does not depend on how fast the machine delivers CDP calls. */
+  const send = (type, x, y) => {
+    clock += STEP_MS / 1000;
+    return cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }], timestamp: clock });
+  };
   return {
     kind: 'touch',
     async tap(x, y) {
