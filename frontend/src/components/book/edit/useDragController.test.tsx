@@ -158,6 +158,20 @@ describe('useDragController', () => {
     expect(screen.queryByTestId('carried-clone')).toBeNull();
   });
 
+  it('a gutter drop is owned by the page under the box centre, not the pointer, and lands in bounds', () => {
+    const { onCommit } = setup();
+    down(5, 5);
+    move(100, 60);
+    move(PAGE_W - 10, 60);
+    up(PAGE_W - 10, 60);
+    const result = onCommit.mock.calls[0][0];
+    expect(result).toMatchObject({ elementId: 'e1', fromPageId: 'L', toPageId: 'R' });
+    expect(result.box.x).toBeGreaterThanOrEqual(0);
+    expect(result.box.x + result.box.w).toBeLessThanOrEqual(100);
+    const moved = resolveDrop(doc, { elementId: 'e1', fromPageId: 'L', originBox: result.originBox }, { pageId: 'R', box: result.box });
+    expect(moved.pages[1].elements.map((e) => e.id)).toEqual(['e1']);
+  });
+
   it('a drop outside every page returns the item to its origin and leaves the document unchanged', () => {
     const { onCommit } = setup();
     down(100, 100);
