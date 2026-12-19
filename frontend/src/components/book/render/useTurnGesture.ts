@@ -1,5 +1,6 @@
 import { useRef, type MutableRefObject, type PointerEvent as ReactPointerEvent } from 'react';
 import { TOP_GRAB_FRACTION, TURN_HORIZONTAL_RATIO, TURN_START_PX } from '../config/motion';
+import { lostOwnCapture } from '../pointerCapture';
 import type { TurnDirection } from './TurnLayer';
 import type { TurnDrive } from './turnDrive';
 
@@ -126,6 +127,8 @@ export function useTurnGesture({ enabled, canStep, onStart, drive }: Options) {
     onPointerMove,
     onPointerUp: (event: ReactPointerEvent<HTMLElement>) => finish(event, false),
     onPointerCancel: (event: ReactPointerEvent<HTMLElement>) => finish(event, true),
-    onLostPointerCapture: (event: ReactPointerEvent<HTMLElement>) => finish(event, true),
+    onLostPointerCapture: (event: ReactPointerEvent<HTMLElement>) => {
+      if (lostOwnCapture(event)) finish(event, true);
+    },
   };
 }

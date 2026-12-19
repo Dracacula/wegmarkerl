@@ -103,6 +103,19 @@ describe('useDragController', () => {
     expect(onCommit).not.toHaveBeenCalled();
   });
 
+  it('touch: a lostpointercapture from the child the finger landed on does not cancel the drag', () => {
+    const { onCommit } = setup();
+    const t = { pointerId: 1, pointerType: 'touch' };
+    fireEvent.pointerDown(screen.getByTestId('el'), { ...t, clientX: 100, clientY: 100, button: 0 });
+    fireEvent.pointerMove(screen.getByTestId('book'), { ...t, clientX: 130, clientY: 120 });
+    fireEvent.lostPointerCapture(screen.getByTestId('el'), t);
+    fireEvent.pointerMove(screen.getByTestId('book'), { ...t, clientX: 180, clientY: 140 });
+    expect(screen.getByTestId('carried-clone')).toBeInTheDocument();
+    fireEvent.pointerUp(screen.getByTestId('book'), { ...t, clientX: 180, clientY: 140 });
+    expect(onCommit).toHaveBeenCalledOnce();
+    expect(onCommit.mock.calls[0][0].box.x).not.toBe(el.x);
+  });
+
   it('starts carrying from 3 px', () => {
     setup();
     down();

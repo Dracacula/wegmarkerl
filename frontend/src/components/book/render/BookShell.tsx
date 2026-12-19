@@ -194,7 +194,7 @@ export function BookShell(props: BookShellProps) {
       data-turning={turning ? 'true' : undefined}
       tabIndex={-1}
       className="relative outline-none flex min-h-0 flex-1 flex-col overflow-clip hyphens-auto [&_input]:hyphens-manual [&_textarea]:hyphens-manual [&_[contenteditable]]:hyphens-manual text-[var(--book-desk-ink)] data-[turning=true]:select-none data-[carrying=true]:select-none"
-      style={{ background: 'var(--book-weave), var(--book-desk)', touchAction: 'pan-y' }}
+      style={{ background: 'var(--book-weave), var(--book-desk)', touchAction: tray != null ? 'none' : 'pan-y' }}
       {...gesture}
     >
       <p role="status" data-testid="book-position" className="sr-only">

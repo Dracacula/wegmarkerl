@@ -9,6 +9,7 @@ import { decide, type Input } from '../domain/gestures';
 import { pinchElement, resizeByHandle, rotateByPointer, settlePinch } from '../domain/handleEdit';
 import { mayLandIn } from '../domain/crossDocument';
 import { commitElement } from '../domain/reparent';
+import { lostOwnCapture } from '../pointerCapture';
 import type { TurnPress } from '../render/useTurnGesture';
 import { bookBounds, carriedClone, designPages, frameSpace, locate, PAGE, trayGhost } from './carry';
 import type { GuideStore } from './guideStore';
@@ -433,5 +434,9 @@ export function useDragController(opts: DragControllerOptions) {
     if (!cancel()) session.current = null;
   }, [cancel]);
 
-  return { onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onLostPointerCapture: onPointerCancel, cancel };
+  const onLostPointerCapture = (event: ReactPointerEvent<HTMLElement>) => {
+    if (lostOwnCapture(event)) onPointerCancel(event);
+  };
+
+  return { onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onLostPointerCapture, cancel };
 }

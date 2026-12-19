@@ -14,6 +14,7 @@ export default {
     'docs/design/2026-12-17-journal-book-v2/flows/long-text.mjs',
     'docs/design/2026-12-17-journal-book-v2/flows/header-fold.mjs',
     'docs/design/2026-12-18-journal-share-settings/flow.mjs',
+    'docs/design/2026-12-19-journal-feedback/flows/touch-gestures.flow.mjs',
   ],
   ignoreRequests: [{ url: /\/api\/auth\/me$/, status: 401 }],
 };
