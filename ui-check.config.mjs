@@ -21,6 +21,7 @@ export default {
     'docs/design/2026-12-19-journal-feedback/flows/cursor-and-wheel.flow.mjs',
     'docs/design/2026-12-19-journal-feedback/flows/hardcover.flow.mjs',
     'docs/design/2026-12-19-journal-feedback/flows/turn-arrow.flow.mjs',
+    'docs/design/2026-12-19-journal-feedback/flows/add-page.flow.mjs',
   ],
   ignoreRequests: [{ url: /\/api\/auth\/me$/, status: 401 }],
 };

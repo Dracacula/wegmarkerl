@@ -171,7 +171,7 @@ describe('page flags', () => {
     expect(flagOf('d0').parentElement!.style.transform).toBe('scale(calc(1 / var(--book-scale, 1)))');
     const spine = screen.getByTestId('add-page-spine');
     expect(spine.style.transform).toContain('scale(calc(1 / var(--book-scale, 1)))');
-    expect(spine.style.width).toBe('30px');
+    expect(spine.style.width).toBe('28px');
     expect(spine.style.getPropertyValue('--add-hit')).toBe('44px');
   });
 

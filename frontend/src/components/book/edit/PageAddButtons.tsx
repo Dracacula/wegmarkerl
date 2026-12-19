@@ -72,18 +72,15 @@ export function PageAddButton({ placement, after, restorable, onAdd, onRestore }
           data-no-book-swipe="true"
           aria-label={label}
           title={label}
-          className={`relative z-[5] grid shrink-0 place-items-center rounded-full border-0 p-0 before:absolute before:left-1/2 before:top-1/2 before:size-[var(--add-hit)] before:-translate-x-1/2 before:-translate-y-1/2 before:content-[''] ${FOCUS}`}
+          className={`relative z-[5] grid shrink-0 place-items-center rounded-full p-0 ${ADD_PAGE_BUTTON.rest} ${open ? ADD_PAGE_BUTTON.active : ADD_PAGE_BUTTON.hover} before:absolute before:left-1/2 before:top-1/2 before:size-[var(--add-hit)] before:-translate-x-1/2 before:-translate-y-1/2 before:content-[''] ${FOCUS}`}
           style={{
             ...PLACEMENT_STYLE[placement],
             '--add-hit': `${ADD_PAGE_BUTTON.touchHit}px`,
             width: ADD_PAGE_BUTTON.size,
             height: ADD_PAGE_BUTTON.size,
-            background: 'var(--book-pin)',
-            color: 'var(--book-on-brass)',
-            boxShadow: open ? `${ADD_PAGE_BUTTON.shadow}, 0 0 0 4px var(--book-brass-soft), 0 0 0 5px var(--book-brass)` : ADD_PAGE_BUTTON.shadow,
           } as CSSProperties}
         >
-          <Plus aria-hidden="true" width={16} height={16} />
+          <Plus aria-hidden="true" width={ADD_PAGE_BUTTON.iconSize} height={ADD_PAGE_BUTTON.iconSize} />
         </button>
       }
     >

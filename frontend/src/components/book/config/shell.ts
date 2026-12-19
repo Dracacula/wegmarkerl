@@ -97,14 +97,16 @@ export const BOOK_FRAME_STYLE = {
     'linear-gradient(270deg, var(--book-edge-shade), transparent 6%, transparent 80%, var(--book-page-hi) 90%, var(--book-gutter-mid) 96%, var(--book-gutter-deep))',
 } as const;
 
-/** Brass "+" on the spine and on the fore-edge (sheet b). It keeps `size` on screen; on touch the hit area reaches `touchHit`. Centres are in page units. */
+/** Pencil-ring "+" on the spine and on the fore-edge (panel C1). It keeps `size` on screen; on touch the hit area reaches `touchHit`. Centres are in page units. */
 export const ADD_PAGE_BUTTON = {
-  size: 30,
+  size: 28,
+  iconSize: 16,
   touchHit: 44,
   spine: { left: '50%', top: 'calc(100% + 1px)' },
   foreEdge: { left: 'calc(100% + 44px)', top: 'calc(100% - 26px)' },
-  shadow:
-    'inset 0 1px 0 rgb(255 255 255/.45), 0 0 0 1px #7A5514, 0 2px 3px rgb(30 20 0/.4), 2px 5px 6px -2px rgb(30 20 0/.35)',
+  rest: 'border-[1.5px] border-dashed border-[var(--book-pencil)] bg-[var(--book-paper)] text-[var(--book-ink-2)] transition-colors motion-reduce:transition-none',
+  active: 'border-solid border-[var(--book-ink-2)] text-[var(--book-ink)]',
+  hover: 'hover:border-solid hover:border-[var(--book-ink-2)] hover:text-[var(--book-ink)]',
 } as const;
 
 /** CSS variable that carries the book's scale down to the parts that must not shrink with it. */
