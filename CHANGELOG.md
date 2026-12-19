@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- The journal's design top bar is leaner: save status, undo, redo, Share and a green check for Done (undo and redo show their shortcuts), no Quick add (the toolbox is the place to add), and Atlas and the view switch only while reading. Chapter settings now live inside the Share menu (viewers, who cannot share, keep a settings button), and on a phone the logo steps aside while designing and the header controls keep 44 px targets.
 - The journal book's add-page buttons on the spine and the fore-edge are a flat pencil ring (dashed, solid on hover) instead of a glossy brass disc.
 - The journal book turns pages with a compass-needle disc that appears when the pointer nears the outer page edge (and on keyboard focus); the page-corner curl is gone. Touch keeps swipe and edge tap.
 - Journal share links open the new journal book: the closed linen cover (the owner's own title, linen, foil and emblem), then the chapter's pages with the same page turning on a desktop and a phone, with photos opening full size. A link opened before the trip starts shows the opener with the date the journal begins.

@@ -101,12 +101,32 @@ beforeEach(() => {
 afterEach(() => vi.clearAllMocks());
 
 describe('Share and chapter settings in the header', () => {
-  it('owner: Share and chapter settings, in that order after Quick add', async () => {
+  it('owner: one Share button after Quick add, with no separate settings button', async () => {
     await mounted({ role: 'Owner' });
     const ids = [...screen.getByTestId('desk-actions').querySelectorAll('[data-fold-item]')].map((node) => (node as HTMLElement).dataset.foldItem);
-    expect(ids).toEqual(['status', 'quickAdd', 'share', 'chapterSettings']);
+    expect(ids).toEqual(['status', 'quickAdd', 'share']);
     expect(header().getByTestId('share-open')).toHaveAccessibleName('Share');
-    expect(header().getByTestId('chapter-settings-open')).toHaveAccessibleName('Chapter settings');
+    expect(header().queryByTestId('chapter-settings-open')).toBeNull();
+  });
+
+  it('owner: the Share menu holds the chapter settings under the link form', async () => {
+    await mounted({ role: 'Owner' });
+    fireEvent.click(header().getByTestId('share-open'));
+    const popover = await screen.findByTestId('share-popover');
+    expect(within(popover).getByTestId('share-create')).toBeInTheDocument();
+    const settings = within(popover).getByTestId('share-chapter-settings');
+    expect(within(settings).getByRole('heading', { name: 'Chapter settings' })).toBeInTheDocument();
+    expect(within(settings).getByRole('switch', { name: 'Shared chapter' })).toBeInTheDocument();
+    expect(within(settings).getByTestId('chapter-fill-row')).toBeInTheDocument();
+  });
+
+  it('Escape closes the Share menu and focus returns to the Share button', async () => {
+    await mounted({ role: 'Owner' });
+    fireEvent.click(header().getByTestId('share-open'));
+    const popover = await screen.findByTestId('share-popover');
+    fireEvent.keyDown(popover, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByTestId('share-popover')).toBeNull());
+    await waitFor(() => expect(header().getByTestId('share-open')).toHaveFocus());
   });
 
   it('editor on a personal chapter gets both; a joined editor still gets Share, which only explains', async () => {
@@ -114,9 +134,10 @@ describe('Share and chapter settings in the header', () => {
     fireEvent.click(header().getByTestId('share-open'));
     expect(await screen.findByTestId('share-explain')).toHaveTextContent('Lena Hofer shares the shared chapter');
     expect(screen.queryByTestId('share-form')).toBeNull();
-    fireEvent.click(screen.getByTestId('share-open-settings'));
-    expect(await screen.findByTestId('chapter-settings-popover')).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: /Shared/ })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.queryByTestId('share-open-settings')).toBeNull();
+    expect(header().queryByTestId('chapter-settings-open')).toBeNull();
+    const settings = within(screen.getByTestId('share-popover')).getByTestId('share-chapter-settings');
+    expect(within(settings).getByRole('radio', { name: /Shared/ })).toHaveAttribute('aria-checked', 'true');
   });
 
   it('an editor who has not chosen is told to choose first instead of being given a form the server would refuse', async () => {
@@ -125,6 +146,8 @@ describe('Share and chapter settings in the header', () => {
     expect(await screen.findByTestId('share-choose')).toHaveTextContent('Choose your chapter first');
     expect(screen.queryByTestId('share-form')).toBeNull();
     expect(mocks.list).not.toHaveBeenCalled();
+    const settings = within(screen.getByTestId('share-popover')).getByTestId('share-chapter-settings');
+    expect(within(settings).getAllByRole('radio')).toHaveLength(2);
   });
 
   it('viewer: the chapter settings button only, and it holds the fill row alone', async () => {
@@ -142,22 +165,22 @@ describe('Share and chapter settings in the header', () => {
     expect(header().queryByTestId('chapter-settings-open')).toBeNull();
   });
 
-  it('the fill row opens the fill card in reading mode and Done returns focus to the settings button', async () => {
+  it('the fill row opens the fill card in reading mode and Done returns focus to the Share button', async () => {
     await mounted({ role: 'Owner' });
-    fireEvent.click(header().getByTestId('chapter-settings-open'));
+    fireEvent.click(header().getByTestId('share-open'));
     fireEvent.click(await screen.findByTestId('chapter-fill-row'));
     const card = await screen.findByTestId('fill-mode-card');
     expect(within(card).getByTestId('fill-mode-assist')).toHaveAttribute('aria-checked', 'true');
     fireEvent.click(within(card).getByTestId('fill-mode-done'));
     await waitFor(() => expect(screen.queryByTestId('fill-mode-card')).toBeNull());
-    await waitFor(() => expect(header().getByTestId('chapter-settings-open')).toHaveFocus());
+    await waitFor(() => expect(header().getByTestId('share-open')).toHaveFocus());
   });
 
   it('turning sharing on as the owner calls the settings endpoint and the card shows the switch on', async () => {
     mocks.settings.mockResolvedValue({ tripId: TRIP, sharedJournalEnabled: true, useSharedJournal: true, activeChapter: chapter(true, true) } as JournalChapterStateDto);
     await mounted({ role: 'Owner' });
     mocks.journal.mockResolvedValue(journalResponse({ role: 'Owner', enabled: true }));
-    fireEvent.click(header().getByTestId('chapter-settings-open'));
+    fireEvent.click(header().getByTestId('share-open'));
     fireEvent.click(await screen.findByRole('switch', { name: 'Shared chapter' }));
     await waitFor(() => expect(mocks.settings).toHaveBeenCalledWith(TRIP, { sharedJournalEnabled: true }));
     await waitFor(() => expect(screen.getByRole('switch', { name: 'Shared chapter' })).toBeChecked());

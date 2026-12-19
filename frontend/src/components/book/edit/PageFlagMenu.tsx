@@ -70,7 +70,7 @@ export function PageMenu({ flag, actions, size = 'flag', extra }: MenuProps) {
           data-testid="page-menu"
           aria-label={t('book.pages.options')}
           title={t('book.pages.options')}
-          className={`grid shrink-0 place-items-center rounded-full border-0 bg-transparent p-0 ${header ? 'size-9 text-[var(--book-desk-ink)]' : 'size-7 text-[var(--book-ink-3)]'} ${FOCUS}`}
+          className={`grid shrink-0 place-items-center rounded-full border-0 bg-transparent p-0 ${header ? 'size-11 text-[var(--book-desk-ink)]' : 'size-7 text-[var(--book-ink-3)]'} ${FOCUS}`}
         >
           <Ellipsis aria-hidden="true" width={header ? 20 : 16} height={header ? 20 : 16} />
         </button>

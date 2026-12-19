@@ -13,7 +13,8 @@ interface Props {
   links: ChapterLinks;
   today: string;
   sheet: boolean;
-  onOpenSettings(): void;
+  /** Only the phone sheet leads to a separate settings sheet; the desk menu holds the settings itself. */
+  onOpenSettings?(): void;
 }
 
 function Explanation({ trip, access, sheet, onOpenSettings }: Pick<Props, 'trip' | 'access' | 'sheet' | 'onOpenSettings'>) {
@@ -29,10 +30,12 @@ function Explanation({ trip, access, sheet, onOpenSettings }: Pick<Props, 'trip'
         </b>
         {choose ? t('book.share.chooseBody') : owner ? t('book.share.explainBody', { owner }) : t('book.share.explainBodyNoOwner')}
       </div>
-      <button type="button" data-testid="share-open-settings" onClick={onOpenSettings} className={WIDE_BUTTON(sheet)} style={{ ...PILL_OUTLINE, fontWeight: 600 }}>
-        <Settings2 aria-hidden="true" width={15} height={15} />
-        {t('book.share.openSettings')}
-      </button>
+      {onOpenSettings && (
+        <button type="button" data-testid="share-open-settings" onClick={onOpenSettings} className={WIDE_BUTTON(sheet)} style={{ ...PILL_OUTLINE, fontWeight: 600 }}>
+          <Settings2 aria-hidden="true" width={15} height={15} />
+          {t('book.share.openSettings')}
+        </button>
+      )}
     </div>
   );
 }

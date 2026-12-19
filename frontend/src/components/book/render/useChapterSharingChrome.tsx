@@ -14,7 +14,7 @@ import { ChapterSheet } from './ChapterSurface';
 import type { DeskAction } from './DeskActions';
 import { OptInBanner } from './OptInBanner';
 import { ShareChapterBody } from './ShareChapterBody';
-import { ShareChapterPopover } from './ShareChapterPopover';
+import { ShareChapterPopover, type ShareSettings } from './ShareChapterPopover';
 
 interface Inputs {
   book: UseBookResult;
@@ -27,7 +27,7 @@ interface Inputs {
 
 const focusBook = () => document.querySelector<HTMLElement>('[data-testid="book"]')?.focus({ preventScroll: true });
 
-/** Share, chapter settings and the editor's opt-in for the chapter in view: desk buttons and a banner on the desk, a menu and bottom sheets on the phone. */
+/** Share, chapter settings and the editor's opt-in for the chapter in view: on the desk the Share menu (with the settings inside; a role without Share gets a settings button) and a banner, on the phone a menu and bottom sheets. */
 export function useChapterSharingChrome({ book, leaves, mode, design, openFillMode }: Inputs) {
   const { t } = useTranslation();
   const [surface, setSurface] = useState<ChapterSurfaceName | null>(null);
@@ -52,6 +52,7 @@ export function useChapterSharingChrome({ book, leaves, mode, design, openFillMo
   const desk = mode === 'spread';
 
   const access = sharing.share;
+  const deskSettings: ShareSettings | undefined = sharing.hasSettings ? { ...membership, sharing, fillMode, onOpenFill: (returnFocusTo) => openFillMode(tripId, returnFocusTo) } : undefined;
   const shareAction: DeskAction[] =
     desk && access !== 'none'
       ? [
@@ -68,14 +69,14 @@ export function useChapterSharingChrome({ book, leaves, mode, design, openFillMo
                 iconOnly={folded}
                 open={open === 'share'}
                 onOpenChange={(next) => setSurface(next ? 'share' : null)}
-                onOpenSettings={() => setSurface('settings')}
+                settings={deskSettings}
               />
             ),
           },
         ]
       : [];
   const settingsAction: DeskAction[] =
-    desk && sharing.hasSettings
+    desk && access === 'none' && sharing.hasSettings
       ? [
           {
             id: 'chapterSettings',

@@ -39,10 +39,10 @@ export function UndoRedoButtons({ history }: { history: BookHistoryApi }) {
   const { t } = useTranslation();
   return (
     <span className="inline-flex gap-1.5">
-      <button type="button" aria-label={t('book.design.undo')} title={t('book.design.undo')} data-testid="design-undo" disabled={!history.canUndo} onClick={history.undo} className={HEADER_BUTTON} style={{ boxShadow: QUIET_RING }}>
+      <button type="button" aria-label={t('book.design.undo')} title={t('book.design.undoTitle')} data-testid="design-undo" disabled={!history.canUndo} onClick={history.undo} className={HEADER_BUTTON} style={{ boxShadow: QUIET_RING }}>
         <Undo2 aria-hidden="true" width={17} height={17} />
       </button>
-      <button type="button" aria-label={t('book.design.redo')} title={t('book.design.redo')} data-testid="design-redo" disabled={!history.canRedo} onClick={history.redo} className={HEADER_BUTTON} style={{ boxShadow: QUIET_RING }}>
+      <button type="button" aria-label={t('book.design.redo')} title={t('book.design.redoTitle')} data-testid="design-redo" disabled={!history.canRedo} onClick={history.redo} className={HEADER_BUTTON} style={{ boxShadow: QUIET_RING }}>
         <Redo2 aria-hidden="true" width={17} height={17} />
       </button>
     </span>

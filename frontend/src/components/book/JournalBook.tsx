@@ -54,6 +54,8 @@ import { useChapterSharingChrome } from './render/useChapterSharingChrome';
 export interface BookHeaderChrome {
   center?: ReactNode;
   actions?: ReactNode;
+  /** The book is being designed: the header drops what only reading needs (logo on the phone, Atlas and Journal nav). */
+  design?: boolean;
 }
 
 export interface JournalBookProps {
@@ -268,8 +270,9 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader }: 
   const slips = upcomingSlips({ left: slipChapter(view.left), right: slipChapter(view.right) });
   const slipNodes = (specs: SlipSpec[] | undefined) =>
     specs ? specs.map((spec) => <UpcomingSlip key={spec.kind} {...spec} interactive={slipInteractive} />) : undefined;
-  const spreadHeader: BookHeaderChrome =
-    mode === 'spread'
+  const spreadHeader: BookHeaderChrome = {
+    design: design.design,
+    ...(mode === 'spread'
       ? {
           center: (
             <div ref={switchAnchor} data-testid="desk-switch" className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
@@ -280,11 +283,12 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader }: 
             <DeskActions
               anchor={switchAnchor}
               watch={`${i18n.language}|${saveState(bookState, visibleChapters.map((chapterEntry) => chapterEntry.tripId))}`}
-              items={deskActionItems({ book: bookState, chapters: visibleChapters, design: design.design, history, onDone: () => design.setMode(false), afterQuickAdd: sharingChrome.deskItems })}
+              items={deskActionItems({ book: bookState, chapters: visibleChapters, design: design.design, history, onDone: () => design.setMode(false), chapterActions: sharingChrome.deskItems })}
             />
           ),
         }
-      : {};
+      : {}),
+  };
 
   const { leftVoid, leftOverlay, rightOverlay } = overlays(renderLeaf);
   const onCover = design.design && view.right?.kind === 'cover';

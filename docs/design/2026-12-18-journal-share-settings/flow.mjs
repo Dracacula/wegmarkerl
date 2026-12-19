@@ -158,12 +158,11 @@ async function germanPopovers(page, baseUrl, viewport, shot) {
     await assertNoOverflow(popover, 'the German share popover');
     await assertWithinViewport(popover, viewport, 'the German share popover');
     await shot('share-popover-german');
-    await page.keyboard.press('Escape');
-    await testId(page, 'chapter-settings-open').click();
-    const settings = page.getByTestId('chapter-settings-popover');
+    const settings = popover.getByTestId('share-chapter-settings');
     await settings.waitFor({ timeout: LIMITS.waitMs });
+    await settings.scrollIntoViewIfNeeded();
     await page.waitForTimeout(LIMITS.overlayMs);
-    await assertNoOverflow(settings, 'the German settings popover');
+    await assertNoOverflow(settings, 'the German chapter settings in the share popover');
     await shot('chapter-settings-german');
     await page.keyboard.press('Escape');
   } finally {
@@ -176,7 +175,7 @@ async function designPopover(page, shot) {
   await page.getByTestId('design-done').waitFor({ timeout: LIMITS.waitMs });
   await page.waitForTimeout(LIMITS.settleMs);
   try {
-    for (const [button, popoverId] of [['share-open', 'share-popover'], ['chapter-settings-open', 'chapter-settings-popover']]) {
+    for (const [button, popoverId] of [['share-open', 'share-popover']]) {
       await testId(page, button).click();
       const popover = page.getByTestId(popoverId);
       await popover.waitFor({ timeout: LIMITS.waitMs });
@@ -208,10 +207,13 @@ async function designPopover(page, shot) {
 }
 
 async function ownerSettings(page, shot) {
-  await testId(page, 'chapter-settings-open').click();
-  const popover = page.getByTestId('chapter-settings-popover');
+  assert.equal(await present(page, 'chapter-settings-open'), false, 'the owner still has a separate settings button');
+  await testId(page, 'share-open').click();
+  const menu = page.getByTestId('share-popover');
+  await menu.waitFor({ timeout: LIMITS.waitMs });
+  await assertOpaque(page, menu, 'the share popover');
+  const popover = menu.getByTestId('share-chapter-settings');
   await popover.waitFor({ timeout: LIMITS.waitMs });
-  await assertOpaque(page, popover, 'the settings popover');
   assert.equal(await popover.getByRole('switch').isChecked(), true, 'the shared switch is off for the seeded shared chapter');
   assert.equal(await popover.getByRole('radiogroup').count(), 0, 'the owner got the editor choice');
   await shot('chapter-settings-owner');
@@ -222,24 +224,24 @@ async function ownerSettings(page, shot) {
   await shot('fill-card-from-settings');
   await card.getByTestId('fill-mode-done').click();
   await card.waitFor({ state: 'detached', timeout: PROBE_TIMEOUT });
-  assert.equal(await testId(page, 'chapter-settings-open').evaluate((node) => node === document.activeElement), true, 'closing the fill card did not return focus to the settings button');
+  assert.equal(await testId(page, 'share-open').evaluate((node) => node === document.activeElement), true, 'closing the fill card did not return focus to the Share button');
 }
 
 /** Sharing off and on again resets every member's choice, which is also how the demo is put back as it was found. */
 async function toggleSharing(page, baseUrl, tripId, shot) {
-  await testId(page, 'chapter-settings-open').click();
-  const popover = page.getByTestId('chapter-settings-popover');
+  await testId(page, 'share-open').click();
+  const popover = page.getByTestId('share-popover').getByTestId('share-chapter-settings');
   await popover.waitFor({ timeout: LIMITS.waitMs });
   await popover.getByRole('switch').click();
   await page.waitForFunction(async (id) => {
     const journal = await (await fetch('/api/atlas/journal', { credentials: 'include' })).json();
     return journal.trips.find((trip) => trip.tripId === id)?.sharedJournalEnabled === false;
   }, tripId, { timeout: LIMITS.waitMs });
-  await page.waitForFunction(() => document.querySelector('[data-testid="chapter-settings-popover"] [role="switch"]')?.getAttribute('aria-checked') === 'false', null, { timeout: LIMITS.waitMs });
+  await page.waitForFunction(() => document.querySelector('[data-testid="share-chapter-settings"] [role="switch"]')?.getAttribute('aria-checked') === 'false', null, { timeout: LIMITS.waitMs });
   assert.equal(await testId(page, 'share-open').count(), 1, 'Share vanished while sharing was off for the owner');
   await shot('chapter-settings-sharing-off');
   await popover.getByRole('switch').click();
-  await page.waitForFunction(() => document.querySelector('[data-testid="chapter-settings-popover"] [role="switch"]')?.getAttribute('aria-checked') === 'true', null, { timeout: LIMITS.waitMs });
+  await page.waitForFunction(() => document.querySelector('[data-testid="share-chapter-settings"] [role="switch"]')?.getAttribute('aria-checked') === 'true', null, { timeout: LIMITS.waitMs });
   const { trip } = await chapterOf(page);
   assert.equal(trip.sharedJournalEnabled, true, 'sharing is not back on');
   assert.equal(trip.activeChapter.isShared, true, 'the owner is not back in the shared chapter');
@@ -273,9 +275,7 @@ async function undecidedEditor(page, baseUrl, shot) {
   await testId(page, 'share-open').click();
   await testId(page, 'share-choose').waitFor({ timeout: LIMITS.waitMs });
   assert.equal(await page.getByTestId('share-form').count(), 0, 'an editor who has not chosen was given the create form');
-  await page.keyboard.press('Escape');
-  await testId(page, 'chapter-settings-open').click();
-  const settings = page.getByTestId('chapter-settings-popover');
+  const settings = page.getByTestId('share-popover').getByTestId('share-chapter-settings');
   await settings.waitFor({ timeout: LIMITS.waitMs });
   assert.equal(await settings.getByRole('radio', { name: /Personal|Persönlich/ }).getAttribute('aria-checked'), 'true', 'an editor who has not chosen does not work in a personal chapter');
   await shot('chapter-settings-editor');
@@ -296,8 +296,8 @@ async function undecidedEditor(page, baseUrl, shot) {
   assert.equal(await page.getByTestId('share-form').count(), 0, 'a joined editor was given the create form');
   assert.equal(await page.getByTestId('share-links').count(), 0, 'a joined editor sees a list of links');
   await shot('share-popover-joined');
-  await explain.getByTestId('share-open-settings').click();
-  const choice = page.getByTestId('chapter-settings-popover').getByRole('radio', { name: /Shared|Gemeinsam/ });
+  assert.equal(await page.getByTestId('share-open-settings').count(), 0, 'the desk menu still sends the joined editor to a second settings card');
+  const choice = page.getByTestId('share-popover').getByTestId('share-chapter-settings').getByRole('radio', { name: /Shared|Gemeinsam/ });
   await choice.waitFor({ timeout: LIMITS.waitMs });
   assert.equal(await choice.getAttribute('aria-checked'), 'true', 'a joined editor does not have the Shared card selected');
   await page.keyboard.press('Escape');
@@ -360,7 +360,7 @@ async function desktop({ page, baseUrl, viewport, shot }) {
     await noControlsOnCover(page, baseUrl);
     const chapter = await openChapter(page, baseUrl);
     const order = await page.getByTestId('desk-actions').evaluate((group) => [...group.querySelectorAll('[data-fold-item]')].map((node) => node.dataset.foldItem));
-    assert.deepEqual(order.slice(-3), ['quickAdd', 'share', 'chapterSettings'], `the header order is ${order.join(', ')}`);
+    assert.deepEqual(order.slice(-2), ['quickAdd', 'share'], `the header order is ${order.join(', ')}`);
     await shareLifecycle(page, chapter, shot);
     await ownerSettings(page, shot);
     await designPopover(page, shot);

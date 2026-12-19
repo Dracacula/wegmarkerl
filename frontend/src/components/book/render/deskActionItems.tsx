@@ -11,10 +11,11 @@ interface Inputs {
   design: boolean;
   history: BookHistoryApi;
   onDone(): void;
-  afterQuickAdd?: readonly DeskAction[];
+  /** Share, or the chapter settings button of a role without Share. */
+  chapterActions?: readonly DeskAction[];
 }
 
-export function deskActionItems({ book, chapters, design, history, onDone, afterQuickAdd = [] }: Inputs): DeskAction[] {
+export function deskActionItems({ book, chapters, design, history, onDone, chapterActions = [] }: Inputs): DeskAction[] {
   return [
     { id: 'status', render: (folded) => <SaveStatus book={book} chapters={chapters} iconOnly={folded} /> },
     ...(design
@@ -23,8 +24,8 @@ export function deskActionItems({ book, chapters, design, history, onDone, after
           { id: 'separator', render: (folded: boolean) => (folded ? null : <span aria-hidden="true" className="mx-0.5 h-5 w-px bg-[var(--book-desk-line)]" />) },
         ]
       : []),
-    { id: 'quickAdd', render: (folded) => <QuickAdd book={book} variant="header" iconOnly={folded || design} /> },
-    ...afterQuickAdd,
-    ...(design ? [{ id: 'done', render: (folded: boolean) => <DoneButton onDone={onDone} iconOnly={folded} /> }] : []),
+    ...(design ? [] : [{ id: 'quickAdd', render: (folded: boolean) => <QuickAdd book={book} variant="header" iconOnly={folded} /> }]),
+    ...chapterActions,
+    ...(design ? [{ id: 'done', render: () => <DoneButton onDone={onDone} iconOnly /> }] : []),
   ];
 }

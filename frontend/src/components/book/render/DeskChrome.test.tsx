@@ -130,7 +130,7 @@ describe('desk without chrome', () => {
       expect(inHeader('header-actions').getByRole('status', { name: 'Saved' })).toBeInTheDocument();
     });
 
-    it('shows undo, redo and Done in the header while designing, and the quick add stays', async () => {
+    it('shows undo, redo and Done in the header while designing, without the quick add', async () => {
       setViewport(true);
       await mounted(TRIP_A);
       expect(inHeader('header-actions').queryByTestId('design-done')).toBeNull();
@@ -138,9 +138,16 @@ describe('desk without chrome', () => {
       const actions = inHeader('header-actions');
       expect(await actions.findByTestId('design-undo')).toBeInTheDocument();
       expect(actions.getByTestId('design-redo')).toBeInTheDocument();
-      expect(actions.getByTestId('quick-add-open')).toBeInTheDocument();
+      expect(actions.queryByTestId('quick-add-open')).toBeNull();
+      const ids = [...screen.getByTestId('desk-actions').querySelectorAll('[data-fold-item]')].map((node) => (node as HTMLElement).dataset.foldItem);
+      expect(ids).toEqual(['status', 'history', 'separator', 'done']);
+      expect(actions.getByTestId('design-undo')).toHaveAttribute('title', 'Undo (Ctrl+Z)');
+      expect(actions.getByTestId('design-redo')).toHaveAttribute('title', 'Redo (Ctrl+Shift+Z, also Ctrl+Y)');
+      expect(screen.getByTestId('app-header')).toHaveAttribute('data-design', 'true');
       fireEvent.click(actions.getByTestId('design-done'));
       await waitFor(() => expect(inHeader('header-actions').queryByTestId('design-done')).toBeNull());
+      expect(inHeader('header-actions').getByTestId('quick-add-open')).toBeInTheDocument();
+      expect(screen.getByTestId('app-header')).toHaveAttribute('data-design', 'false');
     });
 
     it('still turns with the arrow keys, and the corner buttons are in the tab order', async () => {

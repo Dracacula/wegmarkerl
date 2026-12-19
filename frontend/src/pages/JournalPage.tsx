@@ -20,7 +20,12 @@ export function JournalPage() {
     (chrome: BookHeaderChrome) => (
       <AppHeader
         className="relative"
-        leading={<BrandMark to="/" compactOnMobile />}
+        leading={
+          <span className={chrome.design ? 'contents max-lg:hidden' : 'contents'}>
+            <BrandMark to="/" compactOnMobile />
+          </span>
+        }
+        hideAtlasNav={chrome.design}
         center={chrome.center}
         alwaysShowCenter
         trailing={

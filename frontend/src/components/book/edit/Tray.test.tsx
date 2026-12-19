@@ -363,12 +363,12 @@ describe('save problems and the notepad while designing', () => {
     expect(await screen.findByTestId('sync-error')).toBeInTheDocument();
   });
 
-  it('the quick add is in the header while reading and designing, and the desk holds no notepad', async () => {
+  it('the quick add is in the header while reading only, and the desk holds no notepad', async () => {
     await mounted({ pages: twoDays() }, 'book-element-photo-1', true);
     expect(await screen.findByTestId('quick-add-open')).toBeInTheDocument();
     expect(screen.queryByTestId('quick-add-pad')).toBeNull();
     await enterDesign();
-    expect(screen.getByTestId('quick-add-open')).toHaveTextContent('');
+    expect(screen.queryByTestId('quick-add-open')).toBeNull();
     fireEvent.click(screen.getByTestId('design-done'));
     expect(await screen.findByTestId('quick-add-open')).toBeInTheDocument();
   });

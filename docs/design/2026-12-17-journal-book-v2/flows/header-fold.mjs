@@ -29,14 +29,13 @@ const api = (page, method, path, body) =>
     { method, path, body },
   );
 
-/** A chapter page carries Share and Chapter settings too, so the group is measured at its fullest there. */
+/** A chapter page carries Share too, so the group is measured at its fullest there. */
 async function openChapterBook(page, baseUrl) {
   const { trips } = await api(page, 'GET', JOURNAL_ENDPOINT);
   const trip = trips.find((candidate) => candidate.activeChapter && candidate.role !== 'Viewer');
   assert.ok(trip, 'demo precondition: no trip with an editable chapter');
   await openBook(page, baseUrl, `${JOURNAL_ROUTE}/${trip.tripId}`);
   await page.getByTestId('share-open').waitFor({ timeout: LIMITS.waitMs });
-  await page.getByTestId('chapter-settings-open').waitFor({ timeout: LIMITS.waitMs });
 }
 
 async function setLocale(page, baseUrl, locale) {

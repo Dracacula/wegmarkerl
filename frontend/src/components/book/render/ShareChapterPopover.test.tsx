@@ -18,10 +18,10 @@ const TRIP = { tripId: '00000000-0000-4000-8000-000000000001', title: 'Vienna', 
 const link = (id: string, label: string, extra: Partial<ShareLinkDto> = {}): ShareLinkDto =>
   ({ id, token: `t-${id}`, label, scopeType: 'Journal', scopedDayIds: [], scopedStopIds: [], includePrivateNotes: false, includeTickets: false, expiresAt: null, createdAt: '2026-12-18T10:00:00Z', shareUrl: `http://x/s/t-${id}`, ...extra }) as ShareLinkDto;
 
-function Host({ access = 'create', onOpenSettings = () => {} }: { access?: 'create' | 'explain'; onOpenSettings?: () => void }) {
+function Host({ access = 'create' }: { access?: 'create' | 'explain' }) {
   const [open, setOpen] = useState(true);
   const links = useChapterLinks({ tripId: TRIP.tripId, enabled: open && access === 'create', untitled: 'Untitled link' });
-  return <ShareChapterPopover trip={TRIP} access={access} links={links} today="2026-12-18" chapterName="Vienna" design={false} iconOnly={false} open={open} onOpenChange={setOpen} onOpenSettings={onOpenSettings} />;
+  return <ShareChapterPopover trip={TRIP} access={access} links={links} today="2026-12-18" chapterName="Vienna" design={false} iconOnly={false} open={open} onOpenChange={setOpen} />;
 }
 
 const wrap = (node: ReactNode) => {
@@ -177,15 +177,13 @@ describe('ShareChapterPopover', () => {
     expect(screen.getByTestId('share-links').className).toContain('overflow-y-auto');
   });
 
-  it('for a joined editor explains, without a form or a list, and leads to the settings', async () => {
-    const open = vi.fn();
-    wrap(<Host access="explain" onOpenSettings={open} />);
+  it('for a joined editor explains, without a form or a list', async () => {
+    wrap(<Host access="explain" />);
     expect(await screen.findByTestId('share-explain')).toHaveTextContent('Lena Hofer shares the shared chapter');
     expect(screen.getByTestId('share-explain')).toHaveTextContent('only its owner, Lena Hofer, can create links');
     expect(screen.queryByTestId('share-form')).toBeNull();
     expect(mocks.list).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Open chapter settings' }));
-    expect(open).toHaveBeenCalledOnce();
+    expect(screen.queryByTestId('share-open-settings')).toBeNull();
   });
 
   it('speaks German with the long labels wrapping instead of being cut', async () => {

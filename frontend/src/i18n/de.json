@@ -904,6 +904,8 @@
       "toggle": "Gestalten",
       "undo": "Rückgängig",
       "redo": "Wiederholen",
+      "undoTitle": "Rückgängig (Strg+Z)",
+      "redoTitle": "Wiederholen (Strg+Umschalt+Z, auch Strg+Y)",
       "tag": "Optionen für das Element",
       "forward": "Nach vorn",
       "backward": "Nach hinten",

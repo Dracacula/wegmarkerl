@@ -2,11 +2,24 @@ import { Share2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { JournalTripDto } from '@/lib/types';
 import { FOCUS } from '../config/shell';
-import type { ShareSurfaceAccess } from '../domain/chapterSharing';
+import type { ChapterSharing, ShareSurfaceAccess } from '../domain/chapterSharing';
+import type { FillMode } from '../domain/chapterTypes';
+import type { useChapterMembership } from '../state/useChapterMembership';
 import type { ChapterLinks } from '../state/useChapterLinks';
+import { ChapterSettingsBody } from './ChapterSettingsBody';
+import { chapterSettingsSubtitle } from './ChapterSettingsPopover';
 import { ChapterPopover } from './ChapterSurface';
 import { ShareChapterBody } from './ShareChapterBody';
 import { useSurfaceOffset } from './useSurfaceOffset';
+
+type Membership = ReturnType<typeof useChapterMembership>;
+
+/** What the chapter settings section needs; absent for a role without settings. */
+export interface ShareSettings extends Membership {
+  sharing: ChapterSharing;
+  fillMode: FillMode;
+  onOpenFill(returnFocusTo: HTMLElement | null): void;
+}
 
 interface Props {
   trip: JournalTripDto;
@@ -18,10 +31,10 @@ interface Props {
   iconOnly: boolean;
   open: boolean;
   onOpenChange(open: boolean): void;
-  onOpenSettings(): void;
+  settings?: ShareSettings;
 }
 
-export function ShareChapterPopover({ trip, access, links, today, chapterName, design, iconOnly, open, onOpenChange, onOpenSettings }: Props) {
+export function ShareChapterPopover({ trip, access, links, today, chapterName, design, iconOnly, open, onOpenChange, settings }: Props) {
   const { t } = useTranslation();
   const { trigger, offset, measure } = useSurfaceOffset(design);
   const label = t('book.share.button');
@@ -56,7 +69,26 @@ export function ShareChapterPopover({ trip, access, links, today, chapterName, d
         </button>
       }
     >
-      <ShareChapterBody trip={trip} access={access} links={links} today={today} sheet={false} onOpenSettings={onOpenSettings} />
+      <ShareChapterBody trip={trip} access={access} links={links} today={today} sheet={false} />
+      {settings && (
+        <section data-testid="share-chapter-settings" aria-labelledby="share-settings-heading" className="mt-4 border-t border-[var(--book-rule)] pt-3.5">
+          <h3 id="share-settings-heading" className="m-0 text-[15px] font-semibold text-[var(--book-ink)]" style={{ fontFamily: 'var(--font-serif)' }}>
+            {t('book.chapterSettings.title')}
+          </h3>
+          <p className="m-0 mb-3 mt-0.5 text-[13px] leading-snug text-[var(--book-ink-3)]">{chapterSettingsSubtitle(t, settings.sharing, chapterName)}</p>
+          <ChapterSettingsBody
+            trip={trip}
+            sharing={settings.sharing}
+            fillMode={settings.fillMode}
+            setSharedEnabled={settings.setSharedEnabled}
+            chooseMembership={settings.chooseMembership}
+            onOpenFill={() => {
+              onOpenChange(false);
+              settings.onOpenFill(trigger.current);
+            }}
+          />
+        </section>
+      )}
     </ChapterPopover>
   );
 }

@@ -19,6 +19,9 @@ interface Props {
 
 const ICON = `grid size-9 shrink-0 place-items-center rounded-full border-0 bg-transparent p-0 text-[var(--book-desk-ink)] disabled:opacity-40 ${FOCUS}`;
 
+/** A 44 px target while designing, where undo and redo sit next to the page menu. */
+const DESIGN_ICON = ICON.replace('size-9', 'size-11');
+
 export function PhoneHeader({ title, subtitle, design, onBack, onDesign, history, sync, pageMenu, chapterMenu }: Props) {
   const { t } = useTranslation();
   return (
@@ -28,7 +31,7 @@ export function PhoneHeader({ title, subtitle, design, onBack, onDesign, history
           type="button"
           data-testid="design-done"
           onClick={() => onDesign(false)}
-          className={`ml-1.5 inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-full border-0 px-3 text-sm font-semibold ${FOCUS}`}
+          className={`relative ml-1.5 inline-flex h-[34px] shrink-0 before:absolute before:-inset-[5px] before:content-[''] items-center gap-1.5 rounded-full border-0 px-3 text-sm font-semibold ${FOCUS}`}
           style={{ background: 'var(--book-green)', color: 'var(--book-on-green)' }}
         >
           <Check aria-hidden="true" width={15} height={15} />
@@ -48,10 +51,10 @@ export function PhoneHeader({ title, subtitle, design, onBack, onDesign, history
       {sync}
       {design ? (
         <>
-          <button type="button" data-testid="design-undo" aria-label={t('book.design.undo')} disabled={!history.canUndo} onClick={history.undo} className={ICON}>
+          <button type="button" data-testid="design-undo" aria-label={t('book.design.undo')} disabled={!history.canUndo} onClick={history.undo} className={DESIGN_ICON}>
             <Undo2 aria-hidden="true" width={19} height={19} />
           </button>
-          <button type="button" data-testid="design-redo" aria-label={t('book.design.redo')} disabled={!history.canRedo} onClick={history.redo} className={ICON}>
+          <button type="button" data-testid="design-redo" aria-label={t('book.design.redo')} disabled={!history.canRedo} onClick={history.redo} className={DESIGN_ICON}>
             <Redo2 aria-hidden="true" width={19} height={19} />
           </button>
           {pageMenu}

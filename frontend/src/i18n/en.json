@@ -904,6 +904,8 @@
       "toggle": "Design",
       "undo": "Undo",
       "redo": "Redo",
+      "undoTitle": "Undo (Ctrl+Z)",
+      "redoTitle": "Redo (Ctrl+Shift+Z, also Ctrl+Y)",
       "tag": "Item options",
       "forward": "Bring forward",
       "backward": "Send backward",
