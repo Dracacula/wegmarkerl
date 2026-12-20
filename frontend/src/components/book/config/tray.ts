@@ -28,8 +28,12 @@ export const TRAY = {
   sheet: { tabsH: 42, tabPadX: 10, rowPad: '10px 12px 6px', rowGap: 8, radius: 18, handle: { w: 38, h: 5, dragPx: 24 }, fullMaxHeight: '46dvh' },
   /** Landscape phone: a full-height column at the right edge, its width is `LANDSCAPE_PHONE.trayW`. */
   side: { tabsH: 42, tabPadX: 10, rowPad: '10px 12px 12px', rowGap: 8 },
+  /** Floor for the panel of the desk and the one-row sheet, so selecting an item (the element tab) never resizes the toolbox and moves the book. */
+  panelMinPx: { desk: 134, sheet: 98 },
   tile: { w: 78, h: 72 },
   layout: { w: 78, pageW: 40, pageH: 54 },
   sticker: { previewPx: 30 },
   photoPicker: { thumbPx: 96 },
+  /** Element tab controls: picture tiles, round swatches, and the smallest hit area on a phone. */
+  option: { tileW: 66, tileH: 60, previewW: 30, previewH: 24, swatchPx: 22, touchPx: 44 },
 } as const;

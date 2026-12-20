@@ -954,11 +954,9 @@
         "ink": "Tinte",
         "mode": "Art"
       },
-      "styleButton": "Stil",
       "done": "Fertig",
       "read": "Lesen",
       "modeLabel": "Modus",
-      "styleTitle": "Stiloptionen",
       "replacePhoto": "Foto ersetzen"
     },
     "tray": {
@@ -970,6 +968,23 @@
       "decor": "Deko",
       "layoutsForDay": "Layouts für Tag {{number}}",
       "layoutsForPage": "Layouts für diese Seite",
+      "elementTab": {
+        "photo": "Foto",
+        "map": "Karte",
+        "stamp": "Stempel",
+        "stops": "Stationen",
+        "gallery": "Galerie",
+        "note": "Notiz",
+        "sticker": "Sticker",
+        "stats": "Zahlen",
+        "quote": "Zitat",
+        "ticket": "Ticket",
+        "weather": "Wetter",
+        "checklist": "Checkliste",
+        "location-pin": "Ortsmarke",
+        "divider": "Trenner",
+        "photo-strip": "Fotostreifen"
+      },
       "suggested": "Vorschlag",
       "toggle": "Ablage ein- oder ausblenden",
       "reason": {

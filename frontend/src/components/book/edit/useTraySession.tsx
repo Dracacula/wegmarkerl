@@ -28,6 +28,10 @@ interface Options {
   pickPhoto(request: PhotoPickRequest): void;
   /** Counts up whenever the Layouts tab is asked for. */
   layoutsRequest: number;
+  /** The selected element and its style writer, for the tray's element tab. */
+  element?: JournalElement;
+  elementRequest: number;
+  setOption(field: string, id: string): void;
 }
 
 const PROBE_PAGE: JournalPageDocV2 = { id: '', kind: 'custom', arrangedBy: 'auto', elements: [] };
@@ -52,7 +56,7 @@ export function resolveTrayTarget(
 }
 
 /** Adding to the book from the tray: by tap, by drag (through the drag controller) and by layout. Every add is one history step. */
-export function useTraySession({ book, design, variant, selected, focus, visible, select, pickPhoto, layoutsRequest }: Options) {
+export function useTraySession({ book, design, variant, selected, focus, visible, select, pickPhoto, layoutsRequest, element, elementRequest, setOption }: Options) {
   const { chapter, history, trips } = book;
   const target = design ? resolveTrayTarget(book, selected, focus, visible) : null;
 
@@ -133,6 +137,6 @@ export function useTraySession({ book, design, variant, selected, focus, visible
   const shown = ctx ?? lastCtx.current;
   return {
     dragSource,
-    node: design && shown ? <Tray page={shown.page} chapter={shown.doc} trip={shown.trip} variant={variant} idle={!ctx} layoutsRequest={layoutsRequest} onAdd={addByTap} onApplyLayout={applyLayoutToPage} /> : null,
+    node: design && shown ? <Tray page={shown.page} chapter={shown.doc} trip={shown.trip} variant={variant} idle={!ctx} layoutsRequest={layoutsRequest} element={element} elementRequest={elementRequest} onOption={setOption} onAdd={addByTap} onApplyLayout={applyLayoutToPage} /> : null,
   };
 }

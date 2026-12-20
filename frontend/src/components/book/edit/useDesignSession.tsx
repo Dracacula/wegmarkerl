@@ -58,6 +58,7 @@ export function useDesignSession({ book, onHoldEdge, visible, trayVariant, pickP
   const [moveOpen, setMoveOpen] = useState(false);
   const [focus, setFocus] = useState<PageRef | null>(null);
   const [layoutsRequest, setLayoutsRequest] = useState(0);
+  const [elementRequest, setElementRequest] = useState(0);
   const guides = useMemo(() => new GuideStore(), []);
   const nudgeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -153,7 +154,13 @@ export function useDesignSession({ book, onHoldEdge, visible, trayVariant, pickP
     history.commit('move');
   };
 
-  const tray = useTraySession({ book, design, variant: trayVariant, selected, focus, visible, select: setSelected, pickPhoto, layoutsRequest });
+  const tray = useTraySession({ book, design, variant: trayVariant, selected, focus, visible, select: setSelected, pickPhoto, layoutsRequest, element, elementRequest, setOption: actions.setOption });
+
+  /** Pressing an element on the page also opens its tab in the tray. */
+  const selectOnPage = (ref: ElementRef | null) => {
+    setSelected(ref);
+    if (ref) setElementRequest((count) => count + 1);
+  };
 
   /** The tray works on that page and shows its layouts. */
   const showLayouts = (ref: PageRef) => {
@@ -165,7 +172,7 @@ export function useDesignSession({ book, onHoldEdge, visible, trayVariant, pickP
   const drag = useDragController({
     enabled: design,
     selected,
-    select: setSelected,
+    select: selectOnPage,
     getDoc,
     update,
     commit: history.commit,

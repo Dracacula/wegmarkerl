@@ -19,6 +19,8 @@ export interface OptionChoice {
   id: string;
   labelKey: string;
   swatch?: string;
+  /** A chip shows its label in this font. */
+  fontFamily?: string;
 }
 
 /** One style control of an element type: the element field it writes and the choices that already exist in config. */
@@ -41,6 +43,7 @@ const group = (field: string, titleKey: string, choices: readonly OptionChoice[]
 
 const style = (choices: readonly OptionChoice[]) => group('style', 'book.design.group.style', choices);
 const inks = ARCHIVAL_INK_PALETTE.map((ink) => ({ id: ink.id, labelKey: ink.labelKey, swatch: ink.swatchHex }));
+const fonts = NOTE_FONT_FAMILIES.map((font) => ({ id: font.id, labelKey: font.labelKey, fontFamily: font.cssFontFamily }));
 const tints = NOTE_PAPER_TINTS.map((tint) => ({ id: tint.id, labelKey: tint.labelKey, swatch: tint.bgHex }));
 
 export const ITEM_OPTIONS: Partial<Record<JournalElementType, readonly OptionGroup[]>> = {
@@ -61,10 +64,20 @@ export const ITEM_OPTIONS: Partial<Record<JournalElementType, readonly OptionGro
       fallback: (el) => resolveNoteDesign((el as { variant?: string }).variant).defaultTint,
       applies: (el) => resolveNoteDesign((el as { variant?: string }).variant).usesPaperTint,
     }),
-    group('fontFamily', 'book.design.group.font', NOTE_FONT_FAMILIES),
+    group('fontFamily', 'book.design.group.font', fonts),
   ],
   checklist: [group('tint', 'book.design.group.paper', tints)],
 };
+
+export type OptionPresentation = 'swatch' | 'tile' | 'chip';
+
+/** Groups that pick a look rather than a value get picture tiles. */
+const TILE_FIELDS: ReadonlySet<string> = new Set(['style', 'variant', 'frame', 'layout', 'mode', 'stampStyle', 'stripStyle']);
+
+export function presentationOf(g: OptionGroup): OptionPresentation {
+  if (g.choices.some((c) => c.swatch)) return 'swatch';
+  return TILE_FIELDS.has(g.field) ? 'tile' : 'chip';
+}
 
 export function optionGroups(el: JournalElement): readonly OptionGroup[] {
   return (ITEM_OPTIONS[el.type] ?? []).filter((g) => g.applies?.(el) ?? true);

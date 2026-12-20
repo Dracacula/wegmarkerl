@@ -85,12 +85,10 @@ async function desktop(page, shot) {
   await page.getByTestId('selection-thread').waitFor({ timeout: LIMITS.waitMs });
   await page.getByTestId('item-tag').waitFor({ timeout: LIMITS.waitMs });
   await shot('design-selected');
-  const style = page.getByTestId('item-style');
-  if (await style.count()) {
-    await style.click();
-    await page.getByTestId('item-style-popover').waitFor({ timeout: LIMITS.waitMs });
-    await shot('design-style-popover');
-    await style.click();
+  assert.equal(await page.getByTestId('item-style').count(), 0, 'the tag still carries the style button (the element tab holds the styles)');
+  if (await page.getByTestId('tray-tab-element').count()) {
+    assert.equal(await page.getByTestId('tray-tab-element').getAttribute('aria-selected'), 'true', 'pressing the item did not open its element tab');
+    await shot('design-element-tab');
   }
   await setTheme(page, true);
   await shot('design-selected-dark');

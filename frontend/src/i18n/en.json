@@ -954,11 +954,9 @@
         "ink": "Ink",
         "mode": "Type"
       },
-      "styleButton": "Style",
       "done": "Done",
       "read": "Read",
       "modeLabel": "Mode",
-      "styleTitle": "Style options",
       "replacePhoto": "Replace photo"
     },
     "tray": {
@@ -970,6 +968,23 @@
       "decor": "Decor",
       "layoutsForDay": "Layouts for Day {{number}}",
       "layoutsForPage": "Layouts for this page",
+      "elementTab": {
+        "photo": "Photo",
+        "map": "Map",
+        "stamp": "Stamp",
+        "stops": "Stops",
+        "gallery": "Gallery",
+        "note": "Note",
+        "sticker": "Sticker",
+        "stats": "Stats",
+        "quote": "Quote",
+        "ticket": "Ticket",
+        "weather": "Weather",
+        "checklist": "Checklist",
+        "location-pin": "Location",
+        "divider": "Divider",
+        "photo-strip": "Photo strip"
+      },
       "suggested": "Suggested",
       "toggle": "Show or hide the tray",
       "reason": {

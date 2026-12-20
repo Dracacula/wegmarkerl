@@ -534,3 +534,119 @@ describe('Tray component', () => {
     expect(note).toHaveAttribute('title', 'This page is full');
   });
 });
+
+describe('element tab', () => {
+  afterEach(() => vi.clearAllMocks());
+  const press = (id: string) => {
+    const node = screen.getByTestId(`book-element-${id}`);
+    fireEvent.pointerDown(node, { pointerId: 1, pointerType: 'mouse', clientX: 200, clientY: 200, button: 0 });
+    fireEvent.pointerUp(node, { pointerId: 1, pointerType: 'mouse', clientX: 200, clientY: 200 });
+  };
+  const tabIds = () => screen.getAllByRole('tab').map((t) => t.getAttribute('data-testid'));
+  const selectedTab = () => screen.getAllByRole('tab').find((t) => t.getAttribute('aria-selected') === 'true')?.getAttribute('data-testid');
+
+  it('pressing a note adds the element tab first and makes it active', async () => {
+    await mounted();
+    await enterDesign();
+    press('note-1');
+    const tab = await screen.findByTestId('tray-tab-element');
+    expect(tabIds()).toEqual(['tray-tab-element', 'tray-tab-layouts', 'tray-tab-trip', 'tray-tab-memories', 'tray-tab-decor']);
+    expect(tab).toHaveAccessibleName('Note');
+    expect(selectedTab()).toBe('tray-tab-element');
+    expect(screen.getByTestId('option-variant-lined')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('the toolbox top rule takes the element colour while the tab is active', async () => {
+    await mounted();
+    await enterDesign();
+    expect(screen.queryByTestId('tray-rule')).toBeNull();
+    press('note-1');
+    expect((await screen.findByTestId('tray-rule')).style.background).toContain('--book-brass');
+    openTab('trip');
+    expect(screen.queryByTestId('tray-rule')).toBeNull();
+  });
+
+  it('a style change is one undoable history step', async () => {
+    await mounted();
+    await enterDesign();
+    press('note-1');
+    fireEvent.click(await screen.findByTestId('option-variant-sticky'));
+    await waitFor(() => expect(screen.getByTestId('option-variant-sticky')).toHaveAttribute('aria-pressed', 'true'));
+    fireEvent.click(screen.getByTestId('design-undo'));
+    await waitFor(() => expect(screen.getByTestId('option-variant-lined')).toHaveAttribute('aria-pressed', 'true'));
+    expect(screen.getByTestId('design-undo')).toBeDisabled();
+  });
+
+  it('deselecting removes the tab and returns to the previous group tab', async () => {
+    await mounted();
+    await enterDesign();
+    openTab('memories');
+    press('note-1');
+    await screen.findByTestId('tray-tab-element');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByTestId('tray-tab-element')).toBeNull());
+    expect(selectedTab()).toBe('tray-tab-memories');
+  });
+
+  it('adding from the tray shows the element tab but keeps the group tab', async () => {
+    await mounted();
+    await enterDesign();
+    openTab('memories');
+    fireEvent.click(await screen.findByTestId('tray-item-quote'));
+    await screen.findByTestId('tray-tab-element');
+    expect(selectedTab()).toBe('tray-tab-memories');
+    expect(screen.getByTestId('tray-item-quote')).toBeInTheDocument();
+  });
+
+  it('a group tab keeps the element tab inactive; pressing an element activates it again', async () => {
+    await mounted();
+    await enterDesign();
+    press('note-1');
+    await screen.findByTestId('tray-tab-element');
+    openTab('decor');
+    expect(selectedTab()).toBe('tray-tab-decor');
+    expect(screen.getByTestId('tray-tab-element')).toBeInTheDocument();
+    press('photo-1');
+    await waitFor(() => expect(selectedTab()).toBe('tray-tab-element'));
+    expect(screen.getByTestId('option-frame-polaroid')).toBeInTheDocument();
+  });
+
+  it('the Layouts request still wins and arrow keys rove through the element tab', async () => {
+    await mounted();
+    await enterDesign();
+    press('note-1');
+    const first = await screen.findByTestId('tray-tab-element');
+    first.focus();
+    fireEvent.keyDown(first, { key: 'ArrowRight' });
+    expect(selectedTab()).toBe('tray-tab-layouts');
+    fireEvent.keyDown(screen.getByTestId('tray-tab-layouts'), { key: 'ArrowLeft' });
+    expect(selectedTab()).toBe('tray-tab-element');
+  });
+
+  it('an element without style options gets no tab', async () => {
+    await mounted();
+    await enterDesign();
+    press('sticker-1');
+    await screen.findByTestId('item-tag');
+    expect(screen.queryByTestId('tray-tab-element')).toBeNull();
+  });
+
+  it('the tag no longer carries a style button', async () => {
+    await mounted();
+    await enterDesign();
+    press('note-1');
+    await screen.findByTestId('item-tag');
+    expect(screen.queryByTestId('item-style')).toBeNull();
+    expect(screen.queryByTestId('item-style-popover')).toBeNull();
+  });
+
+  it('swatches, picture tiles and chips follow the group data', async () => {
+    await mounted();
+    await enterDesign();
+    press('note-1');
+    fireEvent.click(await screen.findByTestId('option-variant-sticky'));
+    expect(await screen.findByTestId('option-stickyColor-yellow')).toHaveAttribute('data-presentation', 'swatch');
+    expect(screen.getByTestId('option-variant-sticky')).toHaveAttribute('data-presentation', 'tile');
+    expect(screen.getByTestId('option-fontFamily-serif')).toHaveAttribute('data-presentation', 'chip');
+  });
+});

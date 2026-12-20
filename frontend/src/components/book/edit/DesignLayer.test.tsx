@@ -232,7 +232,6 @@ describe('design mode', () => {
     await mounted();
     await enterDesign();
     tap(screen.getByTestId('book-element-note-1'));
-    fireEvent.click(await screen.findByTestId('item-style'));
     expect(await screen.findByTestId('option-variant-lined')).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByTestId('option-variant-sticky'));
     await waitFor(() => expect(screen.getByTestId('option-variant-sticky')).toHaveAttribute('aria-pressed', 'true'));
@@ -240,12 +239,12 @@ describe('design mode', () => {
     await waitFor(() => expect(screen.getByTestId('option-variant-lined')).toHaveAttribute('aria-pressed', 'true'));
   });
 
-  it('a type without options shows no style control', async () => {
+  it('a type without options shows no element tab', async () => {
     await mounted();
     await enterDesign();
     tap(screen.getByTestId('book-element-sticker-1'));
     await screen.findByTestId('item-tag');
-    expect(screen.queryByTestId('item-style')).toBeNull();
+    expect(screen.queryByTestId('tray-tab-element')).toBeNull();
   });
 
   it('offers Duplicate for a note but not for a stamp, which the chapter keeps once per country', async () => {

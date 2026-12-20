@@ -81,6 +81,9 @@
   --book-green:#1B5E4B;
   --book-green-ink:#174F40;
   --book-green-soft:rgb(27 94 75/.10);
+  --book-navy:#22395C;
+  --book-navy-ink:#1A2D4A;
+  --book-navy-soft:rgb(34 57 92/.10);
   --book-on-green:#FFFFFF;
   --book-on-brass:#35260A;
   --book-danger-ink:#9E2A1E;
@@ -217,6 +220,9 @@
   --book-green:#3F9C80;
   --book-green-ink:#7FCBB0;
   --book-green-soft:rgb(95 180 150/.14);
+  --book-navy:#7E9CC8;
+  --book-navy-ink:#A9C0E2;
+  --book-navy-soft:rgb(126 156 200/.16);
   --book-on-green:#06201A;
   --book-on-brass:#35260A;
   --book-danger-ink:#F0998B;
