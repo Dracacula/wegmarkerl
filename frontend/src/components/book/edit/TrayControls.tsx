@@ -64,12 +64,19 @@ export function ChipControl({ fontFamily, children, ...control }: ControlProps &
   );
 }
 
-/** Controls under a small caption. */
-export function ControlGroup({ title, className, wrap = false, children }: { title: string; className: string; wrap?: boolean; children: ReactNode }) {
+/** Controls under a small caption, optionally naming the current choice. */
+export function ControlGroup({ title, value, className, wrap = false, grow = false, children }: { title: string; value?: string; className: string; wrap?: boolean; grow?: boolean; children: ReactNode }) {
   return (
-    <div role="group" aria-label={title} className={`flex flex-none flex-col gap-1 ${wrap ? 'max-w-full' : ''}`}>
-      <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--book-ink-3)]" style={{ fontFamily: TRAY_SANS }}>
+    <div
+      role="group"
+      aria-label={title}
+      data-grow={grow || undefined}
+      className={`flex min-w-0 flex-col gap-1 ${grow ? 'grow shrink' : 'flex-none'} ${wrap ? 'max-w-full' : ''}`}
+      style={grow ? { flexBasis: TRAY.option.groupBasisPx } : undefined}
+    >
+      <span className="text-[11px] font-medium text-[var(--book-ink-3)]" style={{ fontFamily: TRAY_SANS }}>
         {title}
+        {value && <b className="ml-1 font-semibold text-[var(--book-ink-2)]">{value}</b>}
       </span>
       <div className={className}>{children}</div>
     </div>

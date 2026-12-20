@@ -103,23 +103,35 @@ export function ElementOptions({ element, groups, tint, onOption, touch = false,
     const Control = CONTROL[presentationOf(g)];
     return g.choices.map((choice) => <Control key={choice.id} element={element} group={g} choice={choice} tint={tint} on={currentChoice(element, g) === choice.id} touch={touch} onOption={onOption} />);
   };
-  const restLayout = (g: OptionGroup) => {
-    if (presentationOf(g) === 'swatch') return touch ? `flex ${wrap ? 'flex-wrap' : ''}` : 'grid grid-cols-3';
-    return touch ? `flex gap-1.5 ${wrap ? 'flex-wrap' : ''}` : 'flex flex-col gap-1.5';
+  const chosenLabel = (g: OptionGroup) => {
+    const chosen = g.choices.find((choice) => choice.id === currentChoice(element, g));
+    return chosen ? t(chosen.labelKey) : undefined;
   };
-  return (
+  const restLayout = (g: OptionGroup) => {
+    const swatch = presentationOf(g) === 'swatch';
+    if (!touch) return swatch ? 'flex flex-wrap' : 'flex flex-wrap gap-1.5';
+    return `flex ${swatch ? '' : 'gap-1.5'} ${wrap ? 'flex-wrap' : ''}`;
+  };
+  const row = !touch && !wrap;
+  const body = (
     <>
       {tiles.map((g) => (
         <div key={g.field} role="group" aria-label={t(g.titleKey)} className={`flex gap-2 ${wrap ? 'flex-wrap' : 'flex-none'}`}>
           {controls(g)}
         </div>
       ))}
-      {tiles.length > 0 && rest.length > 0 && <span aria-hidden="true" data-testid="option-separator" className={`w-px flex-none self-stretch ${wrap ? 'hidden' : ''}`} style={{ background: 'var(--book-rule-strong)' }} />}
+      {tiles.length > 0 && rest.length > 0 && !row && <span aria-hidden="true" data-testid="option-separator" className={`w-px flex-none self-stretch ${wrap ? 'hidden' : ''}`} style={{ background: 'var(--book-rule-strong)' }} />}
       {rest.map((g) => (
-        <ControlGroup key={g.field} title={t(g.titleKey)} wrap={wrap} className={restLayout(g)}>
+        <ControlGroup key={g.field} title={t(g.titleKey)} value={chosenLabel(g)} wrap={wrap} grow={row} className={restLayout(g)}>
           {controls(g)}
         </ControlGroup>
       ))}
     </>
+  );
+  if (!row) return body;
+  return (
+    <div data-testid="option-row" className="flex min-w-0 flex-1 flex-wrap content-start items-start" style={{ columnGap: TRAY.option.groupGapPx, rowGap: TRAY.option.groupRowGapPx }}>
+      {body}
+    </div>
   );
 }

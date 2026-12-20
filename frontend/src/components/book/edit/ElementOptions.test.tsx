@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { setAppLocale } from '@/i18n';
 import en from '@/i18n/en.json';
 import de from '@/i18n/de.json';
+import { TRAY } from '../config/tray';
 import { ELEMENT_TINTS } from '../config/elementTint';
 import type { OptionGroup } from '../config/itemOptions';
 import type { JournalElement, JournalElementType } from '../domain/chapterTypes';
@@ -37,6 +38,36 @@ describe('ElementOptions', () => {
     render(<ElementOptions element={note} groups={[group({})]} tint={ELEMENT_TINTS.note} onOption={vi.fn()} />);
     expect(screen.getByTestId('option-variant-lined')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId('option-variant-mystery')).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  describe('option groups after the tiles', () => {
+    const swatches = group({ field: 'ink', titleKey: 'book.design.group.design', choices: [{ id: 'a', labelKey: 'book.elements.noteStyle.lined', swatch: '#123' }, { id: 'b', labelKey: 'book.elements.noteStyle.grid', swatch: '#456' }] });
+    const groups = [group({}), swatches];
+
+    it('on a fine pointer grow from the shared basis in one wrapping row, with no divider', () => {
+      render(<ElementOptions element={note} groups={groups} tint={ELEMENT_TINTS.note} onOption={vi.fn()} />);
+      expect(screen.queryByTestId('option-separator')).toBeNull();
+      const grown = screen.getByTestId('option-ink-a').parentElement!;
+      expect(grown.className).toContain('flex-wrap');
+      expect(grown.className).not.toContain('grid');
+      const outer = grown.parentElement!;
+      expect(outer).toHaveAttribute('data-grow', 'true');
+      expect(outer.style.flexBasis).toBe(`${TRAY.option.groupBasisPx}px`);
+      expect(screen.getByTestId('option-row').className).toContain('flex-wrap');
+    });
+
+    it('name the current choice beside their caption', () => {
+      render(<ElementOptions element={{ ...note, ink: 'b' } as unknown as JournalElement} groups={groups} tint={ELEMENT_TINTS.note} onOption={vi.fn()} />);
+      const caption = screen.getByTestId('option-ink-a').closest('[data-grow]')!;
+      expect(caption).toHaveTextContent(en.book.elements.noteStyle.grid);
+      expect(caption).not.toHaveTextContent(en.book.elements.noteStyle.lined);
+    });
+
+    it('keep their natural width on touch', () => {
+      render(<ElementOptions element={note} groups={groups} tint={ELEMENT_TINTS.note} onOption={vi.fn()} touch />);
+      expect(screen.getByTestId('option-separator')).toBeInTheDocument();
+      expect(screen.getByTestId('option-ink-a').parentElement!.parentElement).not.toHaveAttribute('data-grow');
+    });
   });
 
   it('every element type has a tab label in both languages and a tint', () => {

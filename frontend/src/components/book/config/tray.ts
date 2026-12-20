@@ -35,5 +35,5 @@ export const TRAY = {
   sticker: { previewPx: 30 },
   photoPicker: { thumbPx: 96 },
   /** Element tab controls: picture tiles, round swatches, and the smallest hit area on a phone. */
-  option: { tileW: 66, tileH: 60, previewW: 30, previewH: 24, swatchPx: 22, touchPx: 44 },
+  option: { tileW: 66, tileH: 60, previewW: 30, previewH: 24, swatchPx: 22, touchPx: 44, groupBasisPx: 180, groupGapPx: 28, groupRowGapPx: 10 },
 } as const;

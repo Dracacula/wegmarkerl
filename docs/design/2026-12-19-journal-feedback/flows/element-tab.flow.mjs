@@ -102,6 +102,40 @@ async function assertTouchSizes(page, label) {
   assert.ok(report.tagInside, `${label}: the item tag runs off the screen`);
 }
 
+const NARROW_DESK = Object.freeze({ width: 700, height: 800 });
+const ROW_SLACK_PX = 2;
+
+async function optionRows(page) {
+  return page.getByTestId('tray-panel').evaluate((panel) => {
+    const box = panel.getBoundingClientRect();
+    return [...panel.querySelectorAll('[role=group]')]
+      .map((g) => ({ name: g.getAttribute('aria-label'), g, items: [...g.querySelectorAll('button[data-presentation=swatch], button[data-presentation=chip]')] }))
+      .filter((o) => o.items.length > 1)
+      .map((o) => {
+        const rects = o.items.map((b) => b.getBoundingClientRect());
+        const overlap = rects.some((a, i) => rects.some((b, j) => j > i && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1));
+        const rows = new Set(rects.map((r) => Math.round(r.top / 2))).size;
+        return { name: o.name, sameRow: Math.max(...rects.map((r) => r.top)) - Math.min(...rects.map((r) => r.top)) <= 2, rows, overlap, clipped: rects.some((r) => r.left < box.left - 1 || r.right > box.right + 1), count: rects.length };
+      });
+  });
+}
+
+async function assertOptionRows(page, label) {
+  const wide = await optionRows(page);
+  for (const o of wide) assert.ok(o.sameRow, `${label}: the ${o.name} choices wrap although the toolbox is wide (${o.rows} rows)`);
+  const size = page.viewportSize();
+  await page.setViewportSize(NARROW_DESK);
+  await page.waitForTimeout(SETTLE_MS);
+  const narrow = await optionRows(page);
+  await page.setViewportSize(size);
+  await page.waitForTimeout(SETTLE_MS);
+  for (const o of narrow) {
+    assert.ok(!o.clipped, `${label}: the ${o.name} group is clipped at ${NARROW_DESK.width} px`);
+    assert.ok(!o.overlap, `${label}: the ${o.name} choices overlap at ${NARROW_DESK.width} px`);
+  }
+  return wide.length;
+}
+
 async function run(page, baseUrl, shot, touch) {
   await openBook(page, baseUrl);
   const before = await bookState(page);
@@ -127,6 +161,21 @@ async function run(page, baseUrl, shot, touch) {
     await assertTabLeads(page, target.type);
     if (touch) await assertTouchSizes(page, target.type);
     await shot(touch ? 'phone-sheet' : 'desk-light');
+    if (!touch) {
+      let checked = await assertOptionRows(page, target.type);
+      for (const type of ['stamp', 'note']) {
+        if (type === target.type) continue;
+        const pick = await findElement(page, [type], target.id);
+        if (!pick) continue;
+        await press(page, pick, false);
+        await page.waitForTimeout(SETTLE_MS);
+        checked += await assertOptionRows(page, type);
+        await shot(`desk-${type}-options`);
+      }
+      assert.ok(checked > 0, 'no swatch or chip group on any selected element to check');
+      await press(page, target, false);
+      await page.waitForTimeout(SETTLE_MS);
+    }
 
     const element = page.locator(`[data-element-id="${target.id}"]`).first();
     const designBefore = await element.evaluate((n) => n.outerHTML);
