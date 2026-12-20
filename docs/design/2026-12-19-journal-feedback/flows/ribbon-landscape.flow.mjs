@@ -1,5 +1,6 @@
 import { tmpdir } from 'node:os';
 import assert from 'node:assert/strict';
+import { closeSheet, openSheet } from '../../2026-12-20-journal-phone-topbar/flows/pageSheet.mjs';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { LIMITS, MOBILE_SIZE, openBook, testId, waitForTurnEnd } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
@@ -57,7 +58,12 @@ async function todayTrip(page) {
   assert.fail('demo precondition: no trip with a journal chapter covers today');
 }
 
-const currentStrip = (page) => page.locator('[data-testid="page-strip-item"][aria-current="page"]').getAttribute('aria-label');
+async function currentStrip(page) {
+  const sheet = await openSheet(page);
+  const label = await sheet.locator('[data-testid="page-rail-item"][aria-current="page"]').getAttribute('aria-label');
+  await closeSheet(page);
+  return label;
+}
 const pageKeys = (page) =>
   page.locator('[data-testid="book-page"]').evaluateAll((nodes, layers) => nodes.filter((n) => !n.closest(layers)).map((n) => n.dataset.pageKey).join('|'), TURN_LAYERS);
 const visiblePage = (page) => page.locator('[data-testid="book-page"]:not([data-testid="book-turn"] *)').first();
@@ -82,8 +88,9 @@ async function assertRibbonGeometry(page) {
     nodes.map((node) => { const r = node.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; }));
   assert.deepEqual(elements.filter((rect) => overlaps(rect, head)), [], 'the ribbon head overlaps page content');
   assert.ok(box.y >= pageBox.y + pageBox.height - TOLERANCE, 'the ribbon tail target reaches into the page and can steal taps from its content');
-  const strip = await page.getByTestId('page-strip').boundingBox();
-  assert.ok(box.y + box.height <= strip.y + TOLERANCE, 'the ribbon tail target lies over the page strip');
+  assert.equal(await page.getByTestId('page-strip').count(), 0, 'the page strip is still drawn');
+  const viewport = page.viewportSize();
+  assert.ok(box.y + box.height <= viewport.height + TOLERANCE, 'the ribbon tail target reaches below the screen');
   return box;
 }
 
@@ -97,7 +104,6 @@ async function portrait(page, baseUrl, shot, touch, { tripId, dayNumber }) {
   await shot('ribbon-portrait');
 
   await touch.tap(centre(box));
-  await page.locator(`[data-testid="page-strip-item"][aria-current="page"][aria-label="${todayLabel}"]`).waitFor({ timeout: LIMITS.waitMs });
   await waitForTurnEnd(page);
   await page.waitForTimeout(SETTLE_MS);
   assert.equal(await currentStrip(page), todayLabel, 'tapping the ribbon did not show today');
@@ -110,7 +116,6 @@ async function portrait(page, baseUrl, shot, touch, { tripId, dayNumber }) {
   assert.notEqual(await currentStrip(page), todayLabel, 'a swipe that starts on the ribbon jumped to today');
 
   await touch.tap(centre(await page.getByTestId('today-ribbon').boundingBox()));
-  await page.locator(`[data-testid="page-strip-item"][aria-current="page"][aria-label="${todayLabel}"]`).waitFor({ timeout: LIMITS.waitMs });
   await waitForTurnEnd(page);
 }
 

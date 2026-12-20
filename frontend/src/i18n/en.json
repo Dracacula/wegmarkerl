@@ -1042,6 +1042,15 @@
       "ticketNote": "Ticket and note",
       "dayMix": "Day mix"
     },
+    "sheet": {
+      "counter": "Page {{current}} of {{total}}, open pages",
+      "counterNone": "Pages",
+      "earlier": "Earlier",
+      "later": "Later",
+      "delete": "Delete",
+      "add": "Add",
+      "chapterCount": "{{current}}/{{total}}"
+    },
     "strip": {
       "label": "Pages of this chapter",
       "opener": "Chapter opener",

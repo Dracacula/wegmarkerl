@@ -264,10 +264,9 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader }: 
     onBack: () => onNavigateToAtlas(),
     sync: <SyncBar book={bookState} chapters={visibleChapters} />,
     saveStatus: <SaveStatus book={bookState} chapters={visibleChapters} iconOnly compact />,
-    pageMenu: pages.pageMenu(view.right),
+    pageTools: pages.pageTools(view.right),
     chapterMenu: sharingChrome.phoneMenu,
     designAction: sharingChrome.phoneDesignAction,
-    addButton: pages.addButton(view.right, 'strip'),
   });
 
   const slipInteractive = design.design || mode === 'single';
@@ -321,8 +320,6 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader }: 
           stack={stack}
           header={phone.header}
           banner={sharingChrome.banner}
-          strip={phone.strip}
-          bottomBar={phone.bottomBar}
           leftFlag={mode === 'spread' ? flagOf(view.left) : undefined}
           rightFlag={mode === 'spread' ? flagOf(view.right) : undefined}
           pageLabel={pageText}

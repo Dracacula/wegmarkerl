@@ -96,6 +96,11 @@ const LAYERS = '[data-testid="book-turn"], [data-testid="book-board"], [data-tes
 const pageKeys = () => screen.getAllByTestId('book-page').filter((el) => !el.closest(LAYERS)).map((el) => el.getAttribute('data-page-key'));
 const afterFade = () => new Promise((resolve) => setTimeout(resolve, REDUCED_FADE_MS + 60));
 const settled = (expected: unknown[]) => waitFor(() => expect(pageKeys()).toEqual(expected));
+const openSheet = () => {
+  fireEvent.click(screen.getByTestId('page-counter'));
+  return screen.getByTestId('page-sheet');
+};
+const jumpTo = (railIndex: number) => fireEvent.click(within(openSheet()).getAllByTestId('page-rail-item')[railIndex]);
 
 describe('reading chrome', () => {
   beforeEach(() => {
@@ -136,22 +141,22 @@ describe('reading chrome', () => {
     });
   });
 
-  describe('page strip', () => {
-    it('marks the current page and outlines upcoming pages; tapping jumps', async () => {
+  describe('page counter and sheet', () => {
+    it('counts the page in its chapter, marks it in the rail and outlines upcoming pages; tapping jumps and closes', async () => {
       setViewport(false);
       await mounted(TRIP_B);
-      const items = within(screen.getByTestId('page-strip')).getAllByTestId('page-strip-item');
+      expect(screen.getByTestId('page-counter')).toHaveTextContent('1/2');
+      const items = within(openSheet()).getAllByTestId('page-rail-item');
       expect(items).toHaveLength(2);
       expect(items[0]).toHaveAttribute('aria-current', 'page');
       expect(items[1]).not.toHaveAttribute('aria-current');
       expect(items[0]).toHaveAttribute('data-upcoming', 'false');
       expect(items[1]).toHaveAttribute('data-upcoming', 'true');
-      expect(items[1]).toHaveTextContent('1');
 
       fireEvent.click(items[1]);
       await settled([`${TRIP_B}:b-d0`]);
-      const after = within(screen.getByTestId('page-strip')).getAllByTestId('page-strip-item');
-      expect(after[1]).toHaveAttribute('aria-current', 'page');
+      expect(screen.queryByTestId('page-sheet')).toBeNull();
+      expect(screen.getByTestId('page-counter')).toHaveTextContent('2/2');
     });
 
     it('lists the opener, then the pages; a day without a number takes its page number and a custom page names itself', async () => {
@@ -165,65 +170,65 @@ describe('reading chrome', () => {
       mocks.journal.mockResolvedValue({ ...journal(), trips: [odd] });
       setViewport(false);
       await mounted(TRIP_A);
-      const items = within(screen.getByTestId('page-strip')).getAllByTestId('page-strip-item');
+      const items = within(openSheet()).getAllByTestId('page-rail-item');
       expect(items.map((item) => item.getAttribute('aria-label'))).toEqual(['Chapter opener', 'Day 1', 'Custom page 4', 'Page 5']);
       expect(items[3]).toHaveTextContent('5');
-      expect(items.every((item) => (item.textContent ?? '') !== '' || item.querySelector('svg') !== null)).toBe(true);
     });
 
     it('lists only the pages of the chapter on screen', async () => {
       setViewport(false);
       await mounted(TRIP_A);
-      expect(within(screen.getByTestId('page-strip')).getAllByTestId('page-strip-item')).toHaveLength(3);
+      expect(within(openSheet()).getAllByTestId('page-rail-item')).toHaveLength(3);
     });
 
     it('is not drawn on a desktop spread', async () => {
       setViewport(true);
       await mounted(TRIP_A);
+      expect(screen.queryByTestId('page-counter')).toBeNull();
+    });
+
+    it('the bar under the book is gone; the sheet carries Contents and Chapters', async () => {
+      setViewport(false);
+      await mounted(TRIP_A);
+      expect(screen.queryByTestId('phone-bar')).toBeNull();
       expect(screen.queryByTestId('page-strip')).toBeNull();
     });
-  });
 
-  describe('phone bar', () => {
     it('Contents jumps to the contents page', async () => {
       setViewport(false);
       await mounted(TRIP_A);
-      fireEvent.click(screen.getByTestId('phone-bar-contents'));
+      openSheet();
+      fireEvent.click(screen.getByTestId('page-sheet-contents'));
       await settled(['contents-0']);
+      expect(within(screen.getByTestId('phone-header')).getByTestId('page-counter')).toHaveAccessibleName('Pages');
     });
 
     it('Chapters lists the chapters and opens the one chosen', async () => {
       setViewport(false);
       await mounted(TRIP_A);
-      fireEvent.click(screen.getByTestId('phone-bar-chapters'));
-      const sheet = await screen.findByRole('dialog');
+      openSheet();
+      fireEvent.click(screen.getByTestId('page-sheet-chapters'));
+      const sheet = screen.getByRole('dialog');
       expect(within(sheet).getAllByRole('button').map((b) => b.textContent)).toEqual(expect.arrayContaining(['Contents', 'Trip A', 'Trip B']));
       fireEvent.click(within(sheet).getByRole('button', { name: 'Trip B' }));
       await settled([`${TRIP_B}:b-op`]);
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     });
 
-    it('holds the quick add for today, and the desk bar no longer does', async () => {
+    it('holds the quick add for today in the phone header, and the desk bar no longer does', async () => {
       setViewport(false);
       await mounted(TRIP_A);
-      const bar = screen.getByTestId('phone-bar');
-      expect(within(bar).getByTestId('quick-add-open')).toBeInTheDocument();
+      expect(within(screen.getByTestId('phone-header')).getByTestId('quick-add-open')).toBeInTheDocument();
       expect(screen.getAllByTestId('quick-add-open')).toHaveLength(1);
     });
 
-    it('shows the quick add as a paper button with a brass outline, not a brass-filled one', async () => {
+    it('shows the quick add as an icon-only paper button', async () => {
       setViewport(false);
       await mounted(TRIP_A);
-      const style = screen.getByTestId('quick-add-open').getAttribute('style') ?? '';
-      expect(style).toContain('var(--book-pop)');
-      expect(style).not.toContain('var(--book-pin)');
-      expect(style).toContain('var(--book-brass)');
-    });
-
-    it('is not drawn on desktop', async () => {
-      setViewport(true);
-      await mounted(TRIP_A);
-      expect(screen.queryByTestId('phone-bar')).toBeNull();
+      const add = screen.getByTestId('quick-add-open');
+      expect(add.getAttribute('style') ?? '').toContain('var(--book-pop)');
+      expect(add.textContent).toBe('');
+      expect(add).toHaveAccessibleName(/add/i);
     });
   });
 
@@ -231,12 +236,12 @@ describe('reading chrome', () => {
     it('names the day and says when it is today', async () => {
       setViewport(false);
       await mounted(TRIP_A);
-      fireEvent.click(within(screen.getByTestId('page-strip')).getAllByTestId('page-strip-item')[2]);
+      jumpTo(2);
       await settled([`${TRIP_A}:a-d1`]);
       const header = screen.getByTestId('phone-header');
       expect(within(header).getByText('Trip A')).toBeInTheDocument();
       expect(within(header).getByText('Day 2 of 2, today')).toBeInTheDocument();
-      fireEvent.click(within(screen.getByTestId('page-strip')).getAllByTestId('page-strip-item')[1]);
+      jumpTo(1);
       await settled([`${TRIP_A}:a-d0`]);
       expect(within(screen.getByTestId('phone-header')).getByText('Day 1 of 2')).toBeInTheDocument();
     });
@@ -246,7 +251,7 @@ describe('reading chrome', () => {
     it('a horizontal swipe that starts on a photo turns the page in read mode', async () => {
       setViewport(false);
       await mounted(TRIP_A);
-      fireEvent.click(within(screen.getByTestId('page-strip')).getAllByTestId('page-strip-item')[1]);
+      jumpTo(1);
       await settled([`${TRIP_A}:a-d0`]);
       await afterFade();
       const trigger = within(screen.getByTestId('book')).getByRole('button', { name: 'Open photo' });
@@ -261,7 +266,7 @@ describe('reading chrome', () => {
     it('a tap on a photo still opens it', async () => {
       setViewport(false);
       await mounted(TRIP_A);
-      fireEvent.click(within(screen.getByTestId('page-strip')).getAllByTestId('page-strip-item')[1]);
+      jumpTo(1);
       await settled([`${TRIP_A}:a-d0`]);
       await afterFade();
       const trigger = within(screen.getByTestId('book')).getByRole('button', { name: 'Open photo' });

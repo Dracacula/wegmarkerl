@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { closeSheet, jumpToRail, openSheet } from '../../2026-12-20-journal-phone-topbar/flows/pageSheet.mjs';
 import { LIMITS, openBook, testId } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
 
 const PHONE_MAX_WIDTH = 600;
@@ -55,8 +56,8 @@ async function phone(page, baseUrl, shot) {
 
   for (const id of BAR_CONTROLS) assert.equal(await page.getByTestId('phone-header').getByTestId(id).count(), 1, `${id} is not in the phone design bar`);
   assert.equal(await page.getByTestId('phone-header').getByRole('status').count(), 1, 'the saved status is not in the phone design bar');
-  assert.equal(await page.getByTestId('page-menu').count(), 1, 'the page menu is not in the page strip');
-  assert.equal(await page.getByTestId('phone-header').getByTestId('page-menu').count(), 0, 'the page menu is still in the bar');
+  assert.equal(await page.getByTestId('page-menu').count(), 0, 'a page menu is drawn outside the page sheet');
+  assert.equal(await page.getByTestId('phone-header').getByTestId('page-counter').count(), 1, 'the page counter is not in the phone design bar');
   const small = (await hitSizes(page)).filter((item) => item.width < MIN_HIT_PX - 0.5 || item.height < MIN_HIT_PX - 0.5);
   assert.deepEqual(small, [], `phone design bar controls under ${MIN_HIT_PX} px: ${JSON.stringify(small)}`);
   const rects = (await hitRects(page)).sort((a, b) => a.left - b.left);
@@ -71,16 +72,11 @@ async function phone(page, baseUrl, shot) {
   await page.mouse.move(2, 2);
   await shot('phone-design-bar');
 
-  const day = page.getByTestId('page-strip').getByRole('button', { name: /^Day \d/ }).first();
-  await day.click();
-  await day.and(page.locator('[aria-current="page"]')).waitFor({ timeout: LIMITS.waitMs });
-  await page.waitForTimeout(TURN_SETTLE_MS);
-  await page.getByTestId('page-strip').getByTestId('page-menu').click();
-  await page.getByRole('menu').waitFor({ timeout: LIMITS.waitMs });
-  const shown = await page.getByRole('menuitem').evaluateAll((nodes) => nodes.map((node) => node.querySelector('[data-testid]')?.dataset.testid));
-  assert.deepEqual(PAGE_MENU_ITEMS.filter((id) => !shown.includes(id)), [], `page menu items missing, shown: ${shown}`);
-  await shot('phone-page-menu');
-  await page.keyboard.press('Escape');
+  await jumpToRail(page, 2);
+  const sheet = await openSheet(page);
+  for (const id of ['page-move-earlier', 'page-move-later', 'page-delete', 'page-change-layout', 'page-duplicate']) assert.ok(await sheet.getByTestId(id).isVisible(), `the page sheet lacks ${id}`);
+  await shot('phone-page-sheet');
+  await closeSheet(page);
 
   await testId(page, 'read-toggle').click();
   await page.getByTestId('design-toggle').waitFor({ timeout: LIMITS.waitMs });

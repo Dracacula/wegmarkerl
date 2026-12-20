@@ -7,7 +7,7 @@ const TITLE = 'm-0 whitespace-normal text-[21px] font-medium leading-[1.15] trac
 
 interface HeadingProps {
   title: string;
-  subtitle: string;
+  subtitle?: string;
   /** The title is the dialog's own name inside a sheet. */
   inSheet: boolean;
 }
@@ -24,18 +24,19 @@ function Heading({ title, subtitle, inSheet }: HeadingProps) {
           {title}
         </h2>
       )}
-      {inSheet ? (
-        <DialogDescription className="mt-0.5 text-[13px] leading-snug text-[var(--book-ink-3)]">{subtitle}</DialogDescription>
-      ) : (
-        <p className="m-0 mt-0.5 text-[13px] leading-snug text-[var(--book-ink-3)]">{subtitle}</p>
-      )}
+      {subtitle &&
+        (inSheet ? (
+          <DialogDescription className="mt-0.5 text-[13px] leading-snug text-[var(--book-ink-3)]">{subtitle}</DialogDescription>
+        ) : (
+          <p className="m-0 mt-0.5 text-[13px] leading-snug text-[var(--book-ink-3)]">{subtitle}</p>
+        ))}
     </header>
   );
 }
 
 interface SurfaceProps {
   title: string;
-  subtitle: string;
+  subtitle?: string;
   testId: string;
   children: ReactNode;
   /** Lets the surface's content take an Escape press for itself (an open question) instead of closing everything. */
@@ -74,13 +75,24 @@ export function ChapterPopover({ open, onOpenChange, trigger, sideOffset, title,
 interface SheetProps extends SurfaceProps {
   open: boolean;
   onOpenChange(open: boolean): void;
+  className?: string;
+  /** Where focus goes when the sheet closes, when the opener is not a Radix trigger. */
+  onCloseAutoFocus?(event: Event): void;
 }
 
 /** The phone's form of the same card: a bottom sheet. */
-export function ChapterSheet({ open, onOpenChange, title, subtitle, testId, onEscapeKeyDown, children }: SheetProps) {
+export function ChapterSheet({ open, onOpenChange, title, subtitle, testId, onEscapeKeyDown, onCloseAutoFocus, className = '', children }: SheetProps) {
   return (
     <DialogRoot open={open} onOpenChange={onOpenChange}>
-      <DialogContent data-testid={testId} onEscapeKeyDown={onEscapeKeyDown} widthClass="sm:max-w-[420px]" className="gap-0 overflow-y-auto p-[18px] pb-[calc(18px+var(--safe-bottom))]" style={PAPER}>
+      <DialogContent
+        data-testid={testId}
+        onEscapeKeyDown={onEscapeKeyDown}
+        onCloseAutoFocus={onCloseAutoFocus}
+        {...(subtitle ? {} : { 'aria-describedby': undefined })}
+        widthClass="sm:max-w-[420px]"
+        className={`gap-0 overflow-y-auto overscroll-contain p-[18px] pb-[calc(18px+var(--safe-bottom))] ${className}`}
+        style={PAPER}
+      >
         <span aria-hidden="true" className="mx-auto mb-3 block h-1 w-10 shrink-0 rounded-full bg-[var(--book-rule-strong)]" />
         <Heading title={title} subtitle={subtitle} inSheet />
         {children}

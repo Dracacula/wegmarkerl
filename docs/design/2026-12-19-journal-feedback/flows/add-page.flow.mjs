@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { closeSheet, jumpToRail, openOwnChapter, openSheet } from '../../2026-12-20-journal-phone-topbar/flows/pageSheet.mjs';
 import { assertBookRestored, bookState, LIMITS, MOBILE_SIZE, openBook, pageBoxes, settled, testId, turn, undoAll, watchSaves } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
 
 const PHONE_MAX_WIDTH = 600;
@@ -6,7 +7,7 @@ const RING_PX = 28;
 const RING_TOLERANCE_PX = 1;
 const MIN_HIT_PX = 44;
 const SETTLE_MS = 300;
-const ADD_BUTTONS = '[data-testid^="add-page-"]:is([data-testid="add-page-spine"],[data-testid="add-page-fore-edge"],[data-testid="add-page-strip"])';
+const ADD_BUTTONS = '[data-testid^="add-page-"]:is([data-testid="add-page-spine"],[data-testid="add-page-fore-edge"])';
 
 async function setTheme(page, dark) {
   await page.evaluate((on) => {
@@ -103,7 +104,7 @@ async function desktop(page, baseUrl, shot) {
 async function phone(page, baseUrl, shot) {
   await openBook(page, baseUrl);
   await pageBoxes(page);
-  await toDesign(page);
+  await testId(page, 'design-toggle').click();
   await page.waitForTimeout(SETTLE_MS);
   await shot('mobile');
   const state = await page.context().storageState();
@@ -111,24 +112,28 @@ async function phone(page, baseUrl, shot) {
   const touch = await context.newPage();
   try {
     await openBook(touch, baseUrl);
+    await openOwnChapter(touch, baseUrl);
     await pageBoxes(touch);
     const saves = watchSaves(touch);
     const start = await bookState(touch);
     let failure = null;
     try {
-      await toDesign(touch);
+      await testId(touch, 'design-toggle').click();
       await touch.waitForTimeout(SETTLE_MS);
-      const button = touch.locator(ADD_BUTTONS).first();
-      const s = await ringState(button);
-      assert.ok(Math.abs(s.width - RING_PX) <= RING_TOLERANCE_PX, `phone ring is ${s.width}px`);
-      assert.equal(s.style, 'dashed', 'phone ring is not dashed');
-      assert.ok(s.hitW >= MIN_HIT_PX && s.hitH >= MIN_HIT_PX, `touch hit area is ${s.hitW}x${s.hitH}, below ${MIN_HIT_PX}`);
+      await jumpToRail(touch, 2);
+      const sheet = await openSheet(touch);
+      const button = sheet.getByTestId('add-page-sheet');
+      const box = await button.boundingBox();
+      assert.ok(box.width >= MIN_HIT_PX && box.height >= MIN_HIT_PX, `the sheet's add box is ${box.width}x${box.height}, below ${MIN_HIT_PX}`);
+      assert.equal((await ringState(button.locator('span').first())).style, 'dashed', 'the sheet add box is not dashed');
+      await shot('mobile-sheet');
       await settled(touch, saves);
       const before = await pageCount(touch);
       await button.tap();
       await testId(touch, 'add-page-blank').tap();
       await settled(touch, saves);
       assert.equal(await pageCount(touch), before + 1, 'tapping the add-page button did not add a page');
+      await closeSheet(touch);
     } catch (error) {
       failure = error;
     } finally {

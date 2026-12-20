@@ -9,7 +9,6 @@ import {
   LANDSCAPE_PHONE,
   PAGE_FLAG,
   SLIPS,
-  STRIP_GAP,
 } from '../config/shell';
 import { OPT_IN } from '../config/sharing';
 import { PAGE_H, PAGE_W } from '../config/stage';
@@ -47,13 +46,11 @@ interface BookShellProps {
   tray?: ReactNode;
   /** A phone held sideways: the spread is fitted to the height with almost no air around it. */
   landscapePhone?: boolean;
-  /** Room under the page that a fixture hangs into (the phone ribbon's tail), so it never covers the strip. */
+  /** Room under the page that a fixture hangs into (the phone ribbon's tail), so it stays on the desk. */
   footSpace?: number;
   header?: ReactNode;
   /** A question for the reader on the desk under the header: the book gives its height up while it shows. */
   banner?: ReactNode;
-  strip?: ReactNode;
-  bottomBar?: ReactNode;
   leftFlag?: ReactNode;
   rightFlag?: ReactNode;
   leftSlip?: ReactNode;
@@ -108,15 +105,13 @@ function SlipSlot({ side, design, spread, children }: { side: 'left' | 'right'; 
 }
 
 export function BookShell(props: BookShellProps) {
-  const { mode, left, right, stack, pageLabel, canPrev, canNext, onPrev, onNext, closed, fixtures, leftOverlay, rightOverlay, gesture, hasSelection = false, turning, leftVoid, tray, landscapePhone = false, footSpace = 0, header, banner, strip, bottomBar, leftFlag, rightFlag, leftSlip, rightSlip } = props;
+  const { mode, left, right, stack, pageLabel, canPrev, canNext, onPrev, onNext, closed, fixtures, leftOverlay, rightOverlay, gesture, hasSelection = false, turning, leftVoid, tray, landscapePhone = false, footSpace = 0, header, banner, leftFlag, rightFlag, leftSlip, rightSlip } = props;
   const { t, i18n } = useTranslation();
   const { ref, viewport } = useDeskViewport();
   const headerBox = useBoxHeight(header != null);
   const bannerBox = useBoxHeight(banner != null);
   const sideTray = landscapePhone && tray != null;
   const trayBox = useBoxHeight(tray != null && !sideTray);
-  const stripBox = useBoxHeight(strip != null);
-  const barBox = useBoxHeight(bottomBar != null);
   const bandSpace = (leftFlag != null || rightFlag != null ? PAGE_FLAG.designTopSpace : 0) + (mode === 'single' && rightSlip != null ? SLIPS.singleSpace : 0);
   const design = leftFlag != null || rightFlag != null;
   const chrome = landscapePhone ? LANDSCAPE_PHONE.chrome[design ? 'design' : 'read'] : BOOK_CHROME[mode];
@@ -125,7 +120,7 @@ export function BookShell(props: BookShellProps) {
     ...chrome,
     frameH: 2 * pad,
     top: chrome.top + bandSpace + headerBox.height + bannerBox.height,
-    bottom: chrome.bottom + footSpace + trayBox.height + stripBox.height + barBox.height,
+    bottom: chrome.bottom + footSpace + trayBox.height,
   });
 
   const leaves = (left || leftVoid ? 1 : 0) + (right ? 1 : 0);
@@ -220,19 +215,8 @@ export function BookShell(props: BookShellProps) {
             </div>
           </div>
         </div>
-
-        {strip && (
-          <div ref={stripBox.ref} className="w-full shrink-0" style={{ marginTop: STRIP_GAP }}>
-            {strip}
-          </div>
-        )}
       </div>
 
-      {bottomBar && (
-        <div ref={barBox.ref} className="relative z-[5] shrink-0">
-          {bottomBar}
-        </div>
-      )}
       {tray && !sideTray && (
         <div ref={trayBox.ref} className="relative z-[5] shrink-0">
           {tray}

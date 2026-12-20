@@ -132,11 +132,23 @@ describe('SharedJournalBook', () => {
     setViewport(desktop);
     open(journal());
     await openBook();
-    for (const id of ['design-toggle', 'design-done', 'tray', 'quick-add', 'phone-bar-contents']) {
+    for (const id of ['design-toggle', 'design-done', 'tray', 'quick-add', 'page-sheet-contents']) {
       expect(screen.queryByTestId(id)).toBeNull();
     }
     expect(screen.queryByRole('button', { name: /design/i })).toBeNull();
     expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('the phone viewer gets the page counter; its sheet lists the pages and offers no editing', async () => {
+    setViewport(false);
+    open(journal({}, [page('op', 'opener'), page('d0', 'day')]));
+    fireEvent.click(screen.getByTestId('book-cover'));
+    const counter = await screen.findByTestId('page-counter');
+    fireEvent.click(counter);
+    const sheet = within(screen.getByRole('dialog'));
+    expect(sheet.getAllByTestId('page-rail-item').length).toBeGreaterThan(0);
+    for (const id of ['add-page-sheet', 'page-move-later', 'page-delete', 'page-sheet-chapters']) expect(sheet.queryByTestId(id)).toBeNull();
+    expect(screen.queryByTestId('page-strip')).toBeNull();
   });
 
   it('cover label plate shown when cover has no photo', () => {

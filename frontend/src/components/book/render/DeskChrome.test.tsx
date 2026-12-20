@@ -390,7 +390,7 @@ describe('desk without chrome', () => {
       expect(chrome.center).toBeUndefined();
       expect(chrome.actions).toBeUndefined();
       expect(screen.getByTestId('phone-header')).toBeInTheDocument();
-      expect(screen.getByTestId('page-strip')).toBeInTheDocument();
+      expect(within(screen.getByTestId('phone-header')).getByTestId('page-counter')).toBeInTheDocument();
       expect(screen.queryByRole('navigation', { name: 'Pages' })).toBeNull();
     });
   });

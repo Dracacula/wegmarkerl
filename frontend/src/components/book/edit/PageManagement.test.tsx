@@ -125,6 +125,10 @@ const openMenu = async (pageId: string) => {
   return screen.findByRole('menu');
 };
 
+const openPhoneSheet = () => {
+  fireEvent.click(screen.getByTestId('page-counter'));
+  return within(screen.getByTestId('page-sheet'));
+};
 const savedDoc = (call: number): JournalDocumentV2 => JSON.parse(mocks.save.mock.calls[call][1].documentJson);
 const saved = (count: number) => waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(count), { timeout: 4000 });
 const afterFade = () => new Promise((resolve) => setTimeout(resolve, REDUCED_FADE_MS + 60));
@@ -304,9 +308,9 @@ describe('adding a page', () => {
     await mounted({ pages: full }, false);
     await enterDesign();
     expect(screen.queryByTestId('page-limit-note')).toBeNull();
-    const strip = within(screen.getByTestId('page-strip')).getAllByTestId('page-strip-item');
-    expect(screen.queryByTestId('add-page-strip')).toBeNull();
-    fireEvent.click(strip[strip.length - 1]);
+    const rail = openPhoneSheet().getAllByTestId('page-rail-item');
+    expect(screen.queryByTestId('add-page-sheet')).toBeNull();
+    fireEvent.click(rail[rail.length - 1]);
     expect(await screen.findByTestId('page-limit-note')).toHaveTextContent('This chapter has reached its page limit.');
   });
 });
@@ -392,19 +396,31 @@ describe('page menu', () => {
     expect(itemNames(await openMenu('d0'))).toEqual(['Change layout', 'Arrange againAutopilot', 'Duplicate page', 'Move earlier', 'Move later', 'Delete page…']);
   });
 
-  it('on the phone it sits in the page strip after the plus, not in the header', async () => {
+  it('on the phone the actions live in the page sheet, not in the header or under the book', async () => {
     await mounted({}, false);
-    expect(screen.queryByTestId('page-menu')).toBeNull();
     await enterDesign();
-    expect(within(screen.getByTestId('phone-header')).queryByTestId('page-menu')).toBeNull();
-    fireEvent.click(within(screen.getByTestId('page-strip')).getAllByTestId('page-strip-item')[1]);
-    await waitFor(() => expect(within(screen.getByTestId('page-strip')).getByTestId('page-menu')).toBeInTheDocument());
-    const strip = within(screen.getByTestId('page-strip'));
-    fireEvent.pointerDown(strip.getByTestId('page-menu'), { button: 0, ctrlKey: false });
-    const menu = await screen.findByRole('menu');
-    expect(itemNames(menu)).toContain('Duplicate page');
-    expect(itemNames(menu)).toContain('Delete page…');
-    expect(strip.getByTestId('page-menu').previousElementSibling).toBe(strip.getByTestId('add-page-strip'));
+    expect(screen.queryByTestId('page-menu')).toBeNull();
+    expect(screen.queryByTestId('page-strip')).toBeNull();
+    fireEvent.click(openPhoneSheet().getAllByTestId('page-rail-item')[1]);
+    await settled(['d0']);
+    const sheet = openPhoneSheet();
+    expect(sheet.getByTestId('add-page-sheet')).toBeInTheDocument();
+    expect(sheet.getByTestId('page-move-earlier')).toBeDisabled();
+    expect(sheet.getByTestId('page-move-later')).toBeEnabled();
+    expect(sheet.getByTestId('page-duplicate')).toBeInTheDocument();
+    expect(sheet.getByTestId('page-delete')).toBeInTheDocument();
+  });
+
+  it('on the phone, Later moves the page and Delete asks before it removes', async () => {
+    await mounted({}, false);
+    await enterDesign();
+    fireEvent.click(openPhoneSheet().getAllByTestId('page-rail-item')[1]);
+    await settled(['d0']);
+    fireEvent.click(openPhoneSheet().getByTestId('page-move-later'));
+    await saved(1);
+    expect(savedDoc(0).pages.map((p) => p.id)).toEqual(['op', 'd1', 'd0']);
+    fireEvent.click(within(screen.getByTestId('page-sheet')).getByTestId('page-delete'));
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
   });
 
   it('offers Arrange again only on a day page the user arranged', async () => {
@@ -508,8 +524,7 @@ describe('page menu', () => {
 
 describe('swiping in design mode', () => {
   const turnToDay = async () => {
-    const strip = within(screen.getByTestId('page-strip')).getAllByTestId('page-strip-item');
-    fireEvent.click(strip[1]);
+    fireEvent.click(openPhoneSheet().getAllByTestId('page-rail-item')[1]);
     await settled(['d0']);
     await afterFade();
   };

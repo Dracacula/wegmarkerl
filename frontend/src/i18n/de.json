@@ -1042,6 +1042,15 @@
       "ticketNote": "Ticket und Notiz",
       "dayMix": "Tagesmix"
     },
+    "sheet": {
+      "counter": "Seite {{current}} von {{total}}, Seiten öffnen",
+      "counterNone": "Seiten",
+      "earlier": "Früher",
+      "later": "Später",
+      "delete": "Löschen",
+      "add": "Neu",
+      "chapterCount": "{{current}}/{{total}}"
+    },
     "strip": {
       "label": "Seiten dieses Kapitels",
       "opener": "Kapitelanfang",

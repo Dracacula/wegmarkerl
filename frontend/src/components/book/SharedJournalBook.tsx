@@ -18,7 +18,7 @@ import { CoverBoard } from './render/CoverBoard';
 import { CoverFace } from './render/CoverFace';
 import { Lightbox, type LightboxState } from './render/Lightbox';
 import { PageStage } from './render/PageStage';
-import { PageStrip } from './render/PageStrip';
+import { PageNav } from './render/PageNav';
 import { pagerState } from './render/pagerState';
 import { useBookTurning } from './render/useBookTurning';
 
@@ -108,12 +108,12 @@ export function SharedJournalBook({ journal, shareToken }: SharedJournalBookProp
           stack={stack}
           header={
             <div className="flex shrink-0 items-center px-6 text-[var(--book-desk-muted)]" style={{ height: DESK_BAR_H }}>
-              <b className="min-w-0 truncate text-lg font-semibold text-[var(--book-desk-ink)]" style={{ fontFamily: 'var(--font-serif)' }}>
+              <b className="min-w-0 flex-1 truncate text-lg font-semibold text-[var(--book-desk-ink)]" style={{ fontFamily: 'var(--font-serif)' }}>
                 {journal.title}
               </b>
+              {mode === 'single' && stripItems.length > 0 && <PageNav items={stripItems} currentKey={view.right?.key} onJump={goTo} title={journal.title} />}
             </div>
           }
-          strip={mode === 'single' && stripItems.length > 0 ? <PageStrip items={stripItems} currentKey={view.right?.key} onJump={goTo} /> : undefined}
           pageLabel={pageText}
           canPrev={canStep(index, -1, mode, length)}
           canNext={canStep(index, 1, mode, length)}

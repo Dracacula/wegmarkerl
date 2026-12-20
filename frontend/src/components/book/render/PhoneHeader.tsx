@@ -19,11 +19,15 @@ interface Props {
   status?: ReactNode;
   /** Share and chapter settings while reading. */
   chapterMenu?: ReactNode;
+  /** The page counter that opens the page sheet. */
+  counter?: ReactNode;
+  /** Add to today, while reading. */
+  quickAdd?: ReactNode;
 }
 
 const ICON = `grid size-9 shrink-0 place-items-center rounded-full border-0 bg-transparent p-0 text-[var(--book-desk-ink)] disabled:opacity-40 ${FOCUS}`;
 
-export function PhoneHeader({ title, subtitle, design, onBack, onDesign, history, sync, designAction, status, chapterMenu }: Props) {
+export function PhoneHeader({ title, subtitle, design, onBack, onDesign, history, sync, designAction, status, chapterMenu, counter, quickAdd }: Props) {
   const { t } = useTranslation();
   if (design) {
     return (
@@ -32,6 +36,7 @@ export function PhoneHeader({ title, subtitle, design, onBack, onDesign, history
         <div className="min-w-0 flex-1" />
         {status}
         <UndoRedoButtons history={history} touch />
+        {counter}
         {designAction}
         <DoneButton onDone={() => onDesign(false)} iconOnly touch />
       </header>
@@ -49,6 +54,8 @@ export function PhoneHeader({ title, subtitle, design, onBack, onDesign, history
         {subtitle && <small className="block truncate text-xs text-[var(--book-desk-muted)]">{subtitle}</small>}
       </div>
       {sync}
+      {quickAdd}
+      {counter}
       <button
         type="button"
         data-testid="design-toggle"

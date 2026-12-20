@@ -172,7 +172,7 @@ async function phone(page, shot) {
   await assertOpaque(page, popover, 'the quick add popover');
   const button = await box(page, 'quick-add-open');
   const popoverBox = await popover.boundingBox();
-  assert.ok(popoverBox.y + popoverBox.height <= button.y + 1, 'the quick add popover is not above its button');
+  assert.ok(popoverBox.y >= button.y + button.height - 1, 'the quick add popover is not below its header button');
   await shot('read-quick-add-popover');
   await page.keyboard.press('Escape');
 

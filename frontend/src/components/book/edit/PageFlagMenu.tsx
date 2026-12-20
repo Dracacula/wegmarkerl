@@ -35,10 +35,16 @@ export interface PageActions {
   fillMode(): void;
 }
 
+/** What the phone's page sheet needs to edit the current page. */
+export interface PageTools {
+  flag: PageFlagData;
+  actions: PageActions;
+  add: React.ReactNode;
+}
+
 interface MenuProps {
   flag: PageFlagData;
   actions: PageActions;
-  size?: 'flag' | 'strip';
 }
 
 const ICON = 17;
@@ -54,10 +60,9 @@ function Item({ icon, children, ...rest }: { icon: React.ReactNode; children: Re
   );
 }
 
-export function PageMenu({ flag, actions, size = 'flag' }: MenuProps) {
+export function PageMenu({ flag, actions }: MenuProps) {
   const { t } = useTranslation();
   const { page, can, fillMode } = flag;
-  const strip = size === 'strip';
   const modeName = t(`book.fill.modes.${fillMode}.name`);
   return (
     <Menu
@@ -68,9 +73,9 @@ export function PageMenu({ flag, actions, size = 'flag' }: MenuProps) {
           data-testid="page-menu"
           aria-label={t('book.pages.options')}
           title={t('book.pages.options')}
-          className={`grid shrink-0 place-items-center rounded-full border-0 bg-transparent p-0 ${strip ? 'size-11 text-[var(--book-desk-ink)]' : 'size-7 text-[var(--book-ink-3)]'} ${FOCUS}`}
+          className={`grid shrink-0 place-items-center rounded-full border-0 bg-transparent p-0 size-7 text-[var(--book-ink-3)] ${FOCUS}`}
         >
-          <Ellipsis aria-hidden="true" width={strip ? 20 : 16} height={strip ? 20 : 16} />
+          <Ellipsis aria-hidden="true" width={16} height={16} />
         </button>
       }
     >

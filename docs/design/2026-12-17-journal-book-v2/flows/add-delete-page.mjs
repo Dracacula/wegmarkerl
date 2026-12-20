@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { closeSheet, jumpToRail, openSheet, railCount, railItems, sheetOf } from '../../2026-12-20-journal-phone-topbar/flows/pageSheet.mjs';
 import { assertBookRestored, assertOpaque, bookState, LIMITS, openBook, settled, undoAll, waitForTurnEnd, watchSaves } from './book.mjs';
 
 const DESKTOP_MIN_WIDTH = 1024;
@@ -345,39 +346,40 @@ async function phone(page, shot) {
   const viewport = page.viewportSize();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'the page scrolls sideways at the phone width');
 
-  const items = page.getByTestId('page-strip-item');
-  if ((await page.getByTestId('page-strip').count()) === 0) {
-    await page.getByTestId('phone-bar-chapters').click();
+  if ((await page.getByTestId('page-counter').locator('svg').count()) > 0) {
+    await openSheet(page);
+    await sheetOf(page).getByTestId('page-sheet-chapters').click();
     const { photoTitle } = await demoTargets(page);
     assert.ok(photoTitle, 'demo precondition: no chapter holds a photo');
-    await page.getByTestId('phone-chapter').filter({ hasText: photoTitle }).first().click();
+    await sheetOf(page).getByTestId('phone-chapter').filter({ hasText: photoTitle }).first().click();
+    await sheetOf(page).waitFor({ state: 'detached', timeout: LIMITS.waitMs });
     await waitForTurnEnd(page);
-    await page.getByTestId('page-strip').waitFor({ timeout: LIMITS.waitMs });
+    await page.waitForTimeout(SETTLE_MS);
   }
+  const sheet = await openSheet(page);
+  const items = railItems(page);
   const count = await items.count();
-  assert.ok(count >= 2, 'the page strip lists no pages');
-  assert.ok(await items.first().evaluate((n) => n.textContent.trim() === '' && !!n.querySelector('svg')), 'the strip does not start with the opener icon');
+  assert.ok(count >= 2, 'the page rail lists no pages');
+  assert.ok(await items.first().evaluate((n) => !!n.querySelector('svg')), 'the rail does not start with the opener icon');
   const boxes = await items.evaluateAll((nodes) => nodes.map((n) => ({ label: n.getAttribute('aria-label'), text: n.textContent.trim(), icon: !!n.querySelector('svg') })));
-  for (const box of boxes) assert.ok(box.label && (box.text || box.icon), `a strip box is empty or unnamed: ${JSON.stringify(box)}`);
-  await items.nth(Math.min(2, count - 1)).click();
-  await waitForTurnEnd(page);
-  await page.waitForTimeout(LIMITS.settleMs);
+  for (const box of boxes) assert.ok(box.label && (box.text || box.icon), `a rail box is empty or unnamed: ${JSON.stringify(box)}`);
+  assert.equal(await sheet.getByTestId('page-rail-item').and(page.locator('[aria-current="page"]')).count(), 1, 'the rail does not mark exactly one current page');
+  await shot('phone-sheet-read');
+  assert.equal(await sheet.getByTestId('add-page-sheet').count(), 0, 'the read sheet offers adding a page');
+  await closeSheet(page);
+  await jumpToRail(page, Math.min(2, count - 1));
 
   const header = await page.getByTestId('phone-header').boundingBox();
-  const strip = await page.getByTestId('page-strip').boundingBox();
-  const bar = await page.getByTestId('phone-bar').boundingBox();
   const book = await page.locator('[data-testid="book-page"]').first().boundingBox();
-  assert.ok(header && strip && bar && book, 'a phone chrome part is missing');
+  assert.ok(header && book, 'a phone chrome part is missing');
   assert.ok(book.y >= header.y + header.height - 1, 'the page lies under the header');
-  assert.ok(strip.y >= book.y + book.height - 1, 'the strip lies over the page');
-  assert.ok(bar.y >= strip.y + strip.height - 1, 'the bottom bar lies over the strip');
-  assert.ok(bar.y + bar.height <= viewport.height + 1, 'the bottom bar reaches below the screen');
-  assert.equal(await page.locator('[data-testid="page-strip-item"][aria-current="page"]').count(), 1, 'the strip does not mark exactly one current page');
-  const subtitle = await page.getByTestId('phone-header').locator('small').first().evaluate((el) => ({ text: el.textContent, clipped: el.scrollWidth > el.clientWidth }));
-  assert.ok(subtitle.text && !subtitle.clipped, `the header subtitle "${subtitle.text}" is cut off`);
-  assert.ok(await page.getByTestId('quick-add-open').isVisible(), 'the quick add is not in the bottom bar');
-  assert.equal(await page.getByTestId('phone-header').getByTestId('quick-add-open').count(), 0, 'the quick add is still in the header');
-  await shot('phone-read-strip-bar');
+  assert.equal(await page.getByTestId('page-strip').count(), 0, 'the page strip is still drawn');
+  assert.equal(await page.getByTestId('phone-bar').count(), 0, 'the bottom bar is still drawn');
+  assert.ok(book.y + book.height <= viewport.height, 'the book reaches below the screen');
+  const subtitle = await page.getByTestId('phone-header').locator('small').first().evaluate((el) => ({ text: el.textContent, clipped: el.scrollWidth > el.clientWidth })).catch(() => null);
+  if (subtitle) assert.ok(subtitle.text && !subtitle.clipped, `the header subtitle "${subtitle.text}" is cut off`);
+  assert.ok(await page.getByTestId('phone-header').getByTestId('quick-add-open').isVisible(), 'the quick add is not in the phone header');
+  await shot('phone-read');
   const quick = page.getByTestId('quick-add-open');
   const paper = await page.evaluate(() => {
     const probe = document.createElement('i');
@@ -394,42 +396,42 @@ async function phone(page, shot) {
   await assertOpaque(page, popover, 'the quick add popover');
   const popoverBox = await popover.boundingBox();
   const quickBox = await quick.boundingBox();
-  assert.ok(popoverBox.y + popoverBox.height <= quickBox.y + 1, 'the quick add popover is not above its button');
+  assert.ok(popoverBox.y >= quickBox.y + quickBox.height - 1, 'the quick add popover is not below its button');
   await shot('phone-quick-add-popover');
   await page.keyboard.press('Escape');
   await popover.waitFor({ state: 'detached', timeout: LIMITS.waitMs });
   await setTheme(page, true);
-  await shot('phone-read-strip-bar-dark');
+  await shot('phone-read-dark');
   await setTheme(page, false);
 
-  await page.getByTestId('phone-bar-chapters').click();
-  await page.getByRole('dialog').waitFor({ timeout: LIMITS.waitMs });
+  await openSheet(page);
+  await sheetOf(page).getByTestId('page-sheet-chapters').click();
   await page.waitForTimeout(LIMITS.overlayMs);
   await shot('phone-chapters-sheet');
-  await page.keyboard.press('Escape');
-  await page.getByRole('dialog').waitFor({ state: 'detached', timeout: LIMITS.waitMs });
+  await closeSheet(page);
 
   await page.getByTestId('design-toggle').click();
   await page.getByTestId('design-done').waitFor({ timeout: LIMITS.waitMs });
   await page.waitForTimeout(SETTLE_MS);
-  assert.equal(await page.getByTestId('phone-bar').count(), 0, 'the bottom bar stays while designing');
-  assert.ok(await page.getByTestId('add-page-strip').isVisible(), 'the strip has no plus in design mode');
-  assert.ok(await page.getByTestId('page-menu').isVisible(), 'the header has no page menu in design mode');
+  assert.equal(await page.getByTestId('page-menu').count(), 0, 'a page menu is drawn outside the sheet');
   assert.equal(await page.getByTestId('phone-header').locator('small').count(), 0, 'the design bar still carries a title or subtitle');
   await shot('phone-design');
-  await page.getByTestId('add-page-strip').click();
+  const design = await openSheet(page);
+  assert.ok(await design.getByTestId('add-page-sheet').isVisible(), 'the design sheet has no add button');
+  for (const id of ['page-move-earlier', 'page-move-later', 'page-delete', 'page-duplicate']) assert.ok(await design.getByTestId(id).isVisible(), `the design sheet lacks ${id}`);
+  await shot('phone-design-sheet');
+  await design.getByTestId('add-page-sheet').click();
   await page.getByTestId('add-page-blank').waitFor({ timeout: LIMITS.waitMs });
   await page.waitForTimeout(LIMITS.overlayMs);
   await shot('phone-add-menu');
   await page.keyboard.press('Escape');
+  await closeSheet(page);
   await page.getByTestId('design-done').click();
   await page.getByTestId('design-toggle').waitFor({ timeout: LIMITS.waitMs });
 
   let photo = null;
   for (let at = 0; at < count && !photo; at += 1) {
-    await items.nth(at).click();
-    await waitForTurnEnd(page);
-    await page.waitForTimeout(LIMITS.settleMs);
+    await jumpToRail(page, at);
     const candidate = page.getByRole('button', { name: /photo|foto/i }).filter({ has: page.locator('img') }).first();
     if (await candidate.isVisible().catch(() => false)) photo = candidate;
   }

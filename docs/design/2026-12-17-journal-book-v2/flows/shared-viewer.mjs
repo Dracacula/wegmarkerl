@@ -3,7 +3,7 @@ import { LIMITS, MOBILE_SIZE, DESKTOP_SIZE, assertPageRatio, pageBoxes, testId, 
 
 const DESKTOP_MIN_WIDTH = 1024;
 const JOURNAL_ENDPOINT = '/api/atlas/journal';
-const OWNER_ONLY = ['design-toggle', 'design-done', 'tray', 'quick-add', 'phone-bar', 'chapter-tab', 'book-contents', 'book-endpaper'];
+const OWNER_ONLY = ['design-toggle', 'design-done', 'tray', 'quick-add', 'add-page-sheet', 'page-move-later', 'page-delete', 'page-duplicate', 'chapter-tab', 'book-contents', 'book-endpaper'];
 
 const api = (page, method, path, body) =>
   page.evaluate(

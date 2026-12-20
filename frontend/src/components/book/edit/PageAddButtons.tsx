@@ -2,11 +2,11 @@ import { useState, type CSSProperties } from 'react';
 import { ChevronLeft, LayoutGrid, Plus, StickyNote, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Popover } from '@/components/ui';
-import { ADD_PAGE_BUTTON, BOOK_SCALE_VAR, FOCUS } from '../config/shell';
+import { ADD_PAGE_BUTTON, BOOK_SCALE_VAR, FOCUS, PAGE_RAIL } from '../config/shell';
 import { LAYOUTS } from '../domain/catalog';
 import { LayoutThumbnail } from './LayoutPicker';
 
-export type AddPlacement = 'spine' | 'foreEdge' | 'strip';
+export type AddPlacement = 'spine' | 'foreEdge' | 'sheet';
 
 export interface RestorableDay {
   dayId: string;
@@ -34,10 +34,10 @@ const onBook = (centre: { left: string; top: string }): CSSProperties => ({
 const PLACEMENT_STYLE: Record<AddPlacement, CSSProperties | undefined> = {
   spine: onBook(ADD_PAGE_BUTTON.spine),
   foreEdge: onBook(ADD_PAGE_BUTTON.foreEdge),
-  strip: undefined,
+  sheet: undefined,
 };
 
-const LABEL: Record<AddPlacement, string> = { spine: 'book.pages.add.spine', foreEdge: 'book.pages.add.foreEdge', strip: 'book.strip.add' };
+const LABEL: Record<AddPlacement, string> = { spine: 'book.pages.add.spine', foreEdge: 'book.pages.add.foreEdge', sheet: 'book.strip.add' };
 
 export function PageAddButton({ placement, after, restorable, onAdd, onRestore }: Props) {
   const { t } = useTranslation();
@@ -62,26 +62,44 @@ export function PageAddButton({ placement, after, restorable, onAdd, onRestore }
         if (!next) setLayouts(false);
       }}
       align="center"
-      side={placement === 'strip' ? 'top' : 'bottom'}
+      side={placement === 'sheet' ? 'top' : 'bottom'}
       padding="menu"
       className="w-[264px]"
       trigger={
-        <button
-          type="button"
-          data-testid={placement === 'spine' ? 'add-page-spine' : placement === 'foreEdge' ? 'add-page-fore-edge' : 'add-page-strip'}
-          data-no-book-swipe="true"
-          aria-label={label}
-          title={label}
-          className={`relative z-[5] grid shrink-0 place-items-center rounded-full p-0 ${ADD_PAGE_BUTTON.rest} ${open ? ADD_PAGE_BUTTON.active : ADD_PAGE_BUTTON.hover} before:absolute before:left-1/2 before:top-1/2 before:size-[var(--add-hit)] before:-translate-x-1/2 before:-translate-y-1/2 before:content-[''] ${FOCUS}`}
-          style={{
-            ...PLACEMENT_STYLE[placement],
-            '--add-hit': `${ADD_PAGE_BUTTON.touchHit}px`,
-            width: ADD_PAGE_BUTTON.size,
-            height: ADD_PAGE_BUTTON.size,
-          } as CSSProperties}
-        >
-          <Plus aria-hidden="true" width={ADD_PAGE_BUTTON.iconSize} height={ADD_PAGE_BUTTON.iconSize} />
-        </button>
+        placement === 'sheet' ? (
+          <button
+            type="button"
+            data-testid="add-page-sheet"
+            aria-label={label}
+            title={label}
+            className={`flex shrink-0 flex-col items-center gap-1 border-0 bg-transparent p-0 text-[11px] font-medium text-[var(--book-ink-3)] ${FOCUS}`}
+          >
+            <span
+              className="grid place-items-center rounded-[3px] text-[var(--book-brass-ink)]"
+              style={{ width: PAGE_RAIL.boxW, height: PAGE_RAIL.boxH, border: `1.5px dashed ${open ? 'var(--book-brass)' : 'var(--book-pencil)'}` }}
+            >
+              <Plus aria-hidden="true" width={18} height={18} />
+            </span>
+            <span aria-hidden="true">{t('book.sheet.add')}</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            data-testid={placement === 'spine' ? 'add-page-spine' : 'add-page-fore-edge'}
+            data-no-book-swipe="true"
+            aria-label={label}
+            title={label}
+            className={`relative z-[5] grid shrink-0 place-items-center rounded-full p-0 ${ADD_PAGE_BUTTON.rest} ${open ? ADD_PAGE_BUTTON.active : ADD_PAGE_BUTTON.hover} before:absolute before:left-1/2 before:top-1/2 before:size-[var(--add-hit)] before:-translate-x-1/2 before:-translate-y-1/2 before:content-[''] ${FOCUS}`}
+            style={{
+              ...PLACEMENT_STYLE[placement],
+              '--add-hit': `${ADD_PAGE_BUTTON.touchHit}px`,
+              width: ADD_PAGE_BUTTON.size,
+              height: ADD_PAGE_BUTTON.size,
+            } as CSSProperties}
+          >
+            <Plus aria-hidden="true" width={ADD_PAGE_BUTTON.iconSize} height={ADD_PAGE_BUTTON.iconSize} />
+          </button>
+        )
       }
     >
       <div data-no-book-swipe="true" onPointerDown={(event) => event.stopPropagation()}>

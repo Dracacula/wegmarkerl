@@ -144,5 +144,5 @@ export const BOOK_SCALE_VAR = '--book-scale';
 /** The page-limit note sits this far above the page's bottom edge. */
 export const LIMIT_NOTE_BOTTOM = 44;
 
-/** Phone page strip (sheet f): a numbered box per page, the current one raised. */
-export const PAGE_STRIP = { boxW: 27, boxH: 36, gap: 7, raise: 3 } as const;
+/** The page rail in the phone's page sheet: a numbered box per page with a caption below. */
+export const PAGE_RAIL = { boxW: 46, boxH: 56, gap: 6, fade: 28 } as const;

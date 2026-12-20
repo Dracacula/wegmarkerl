@@ -11,7 +11,7 @@ import { suggestedLayoutIds } from '../domain/trayItems';
 import { JOURNAL_QUERY_KEY, type UseBookResult } from '../state/useBook';
 import { FillModeCard } from './FillModeCard';
 import { PageAddButton, type AddPlacement, type RestorableDay } from './PageAddButtons';
-import { DeletePageDialog, PageFlagMenu, PageMenu, type PageActions, type PageFlagData } from './PageFlagMenu';
+import { DeletePageDialog, PageFlagMenu, type PageActions, type PageFlagData, type PageTools } from './PageFlagMenu';
 import { pageFlagTitle, pageHeading } from './pageLabels';
 import type { PageRef } from './useTraySession';
 
@@ -179,10 +179,10 @@ export function usePageManagement({ book, design, onPageRemoved, reveal, showLay
     );
   };
 
-  const pageMenu = (leaf: BookLeaf | undefined): ReactNode => {
+  const pageTools = (leaf: BookLeaf | undefined): PageTools | null => {
     const target = targetOf(leaf);
     if (!target) return null;
-    return <PageMenu size="strip" flag={target} actions={actionsFor(target.trip.tripId)} />;
+    return { flag: target, actions: actionsFor(target.trip.tripId), add: addButton(leaf, 'sheet') };
   };
 
   const limitNote = (leaf: BookLeaf | undefined): ReactNode => {
@@ -227,5 +227,5 @@ export function usePageManagement({ book, design, onPageRemoved, reveal, showLay
     </>
   );
 
-  return { flag, addButton, pageMenu, limitNote, dialogs, openFillMode };
+  return { flag, addButton, pageTools, limitNote, dialogs, openFillMode };
 }

@@ -22,14 +22,14 @@ export function ModeSwitch({ design, onChange, touch = false }: { design: boolea
       className={touch ? `${SEGMENT} ${TOUCH_SEGMENT}` : SEGMENT}
       style={{ background: on === design ? 'var(--book-pop)' : 'transparent', boxShadow: on === design ? '0 0 0 1px var(--book-desk-line), 0 1px 2px rgb(40 30 10/.12)' : undefined }}
     >
-      {!touch && icon}
-      <span className={touch ? undefined : 'max-sm:sr-only'}>{label}</span>
+      {icon}
+      <span className={touch ? 'sr-only' : 'max-sm:sr-only'}>{label}</span>
     </button>
   );
   return (
     <div role="radiogroup" aria-label={t('book.design.modeLabel')} className="inline-flex gap-0.5 rounded-full p-0.5" style={{ background: 'var(--book-brass-soft)' }}>
-      {segment(false, 'read-toggle', t('book.design.read'), <BookOpen aria-hidden="true" width={15} height={15} />)}
-      {segment(true, 'design-toggle', t('book.design.toggle'), <PencilRuler aria-hidden="true" width={15} height={15} />)}
+      {segment(false, 'read-toggle', t('book.design.read'), <BookOpen aria-hidden="true" width={touch ? 18 : 15} height={touch ? 18 : 15} />)}
+      {segment(true, 'design-toggle', t('book.design.toggle'), <PencilRuler aria-hidden="true" width={touch ? 18 : 15} height={touch ? 18 : 15} />)}
     </div>
   );
 }
