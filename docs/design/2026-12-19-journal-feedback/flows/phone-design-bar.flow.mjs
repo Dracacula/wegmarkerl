@@ -7,7 +7,7 @@ const MIN_HIT_PX = 44;
 const SETTLE_MS = 300;
 const TURN_SETTLE_MS = 1000;
 const APP_HEADER = 'header:not([data-testid="phone-header"])';
-const BAR_CONTROLS = ['read-toggle', 'design-toggle', 'design-undo', 'design-redo', 'share-open', 'design-done'];
+const BAR_CONTROLS = ['read-toggle', 'design-toggle', 'design-undo', 'design-redo', 'phone-menu', 'design-done'];
 const PAGE_MENU_ITEMS = ['page-change-layout', 'page-duplicate', 'page-move-earlier', 'page-move-later', 'page-delete'];
 
 async function openOwnChapter(page, baseUrl) {
@@ -46,7 +46,7 @@ async function phone(page, baseUrl, shot) {
   await openOwnChapter(page, baseUrl);
   await page.getByTestId('phone-header').waitFor({ timeout: LIMITS.waitMs });
   await page.waitForTimeout(SETTLE_MS);
-  assert.equal(await page.locator(APP_HEADER).count(), 1, 'the app header is missing in Read mode on the phone');
+  assert.equal(await page.locator(APP_HEADER).count(), 0, 'an app header shows above the phone bar in Read mode');
 
   await testId(page, 'design-toggle').click();
   await page.getByTestId('design-done').waitFor({ timeout: LIMITS.waitMs });
@@ -55,7 +55,6 @@ async function phone(page, baseUrl, shot) {
   assert.equal(await page.getByTestId('phone-header').count(), 1, 'more than one phone bar');
 
   for (const id of BAR_CONTROLS) assert.equal(await page.getByTestId('phone-header').getByTestId(id).count(), 1, `${id} is not in the phone design bar`);
-  assert.equal(await page.getByTestId('phone-header').getByRole('status').count(), 1, 'the saved status is not in the phone design bar');
   assert.equal(await page.getByTestId('page-menu').count(), 0, 'a page menu is drawn outside the page sheet');
   assert.equal(await page.getByTestId('phone-header').getByTestId('page-counter').count(), 1, 'the page counter is not in the phone design bar');
   const small = (await hitSizes(page)).filter((item) => item.width < MIN_HIT_PX - 0.5 || item.height < MIN_HIT_PX - 0.5);
@@ -63,10 +62,6 @@ async function phone(page, baseUrl, shot) {
   const rects = (await hitRects(page)).sort((a, b) => a.left - b.left);
   const overlaps = rects.slice(1).filter((item, index) => item.left < rects[index].right - 0.5).map((item, index) => `${rects[index].name}/${item.name}`);
   assert.deepEqual(overlaps, [], 'phone design bar touch targets overlap');
-  for (const id of ['read-toggle', 'design-toggle']) {
-    const label = page.getByTestId('phone-header').getByTestId(id);
-    assert.ok((await label.innerText()).trim().length > 0 && (await label.locator('span').first().boundingBox())?.width > 0, `${id} shows no visible label (d3 shows Read | Design)`);
-  }
   const overflow = await page.getByTestId('phone-header').evaluate((bar) => bar.scrollWidth - bar.clientWidth);
   assert.ok(overflow <= 0, `the phone design bar overflows by ${overflow} px`);
   await page.mouse.move(2, 2);
@@ -81,13 +76,13 @@ async function phone(page, baseUrl, shot) {
   await testId(page, 'read-toggle').click();
   await page.getByTestId('design-toggle').waitFor({ timeout: LIMITS.waitMs });
   await page.waitForTimeout(SETTLE_MS);
-  assert.equal(await page.locator(APP_HEADER).count(), 1, 'the app header did not return after the switch');
+  assert.equal(await page.locator(APP_HEADER).count(), 0, 'an app header appeared after the switch');
 
   await testId(page, 'design-toggle').click();
   await page.getByTestId('design-done').click();
   await page.getByTestId('design-toggle').waitFor({ timeout: LIMITS.waitMs });
   await page.waitForTimeout(SETTLE_MS);
-  assert.equal(await page.locator(APP_HEADER).count(), 1, 'the app header did not return after Done');
+  assert.equal(await page.locator(APP_HEADER).count(), 0, 'an app header appeared after Done');
 }
 
 async function desktop(page, baseUrl, shot) {

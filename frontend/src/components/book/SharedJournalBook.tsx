@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/lib/api';
 import { useMediaQuery } from '@/lib/useMediaQuery';
@@ -18,17 +18,24 @@ import { CoverBoard } from './render/CoverBoard';
 import { CoverFace } from './render/CoverFace';
 import { Lightbox, type LightboxState } from './render/Lightbox';
 import { PageStage } from './render/PageStage';
+import type { BookAppChrome } from './render/BookAppChrome';
 import { PageNav } from './render/PageNav';
+import { PhoneViewerHeader } from './render/PhoneHeader';
+import { SettingsTrigger } from './render/SettingsTrigger';
 import { pagerState } from './render/pagerState';
 import { useBookTurning } from './render/useBookTurning';
 
 export interface SharedJournalBookProps {
   journal: SharedJournalDto;
   shareToken: string;
+  /** The page's app header; on the phone the viewer bar replaces it when `app` is given. */
+  appHeader?: ReactNode;
+  /** The app's mark and settings for the phone viewer bar. */
+  app?: BookAppChrome;
 }
 
 /** The read-only book behind a share link: the closed cover, then the one chapter the link allows. */
-export function SharedJournalBook({ journal, shareToken }: SharedJournalBookProps) {
+export function SharedJournalBook({ journal, shareToken, appHeader, app }: SharedJournalBookProps) {
   const { t } = useTranslation();
   const mode: BookMode = useMediaQuery(SPREAD_MEDIA_QUERY, true) ? 'spread' : 'single';
   const [leafKey, setLeafKey] = useState<string | null>(null);
@@ -97,8 +104,12 @@ export function SharedJournalBook({ journal, shareToken }: SharedJournalBookProp
     return page?.dayNumber ?? findDay(trip, page?.dayId)?.dayNumber ?? null;
   });
 
+  const phoneBar = mode === 'single' && app !== undefined;
+  const counter = stripItems.length > 0 ? <PageNav items={stripItems} currentKey={view.right?.key} onJump={goTo} title={journal.title} /> : null;
+
   return (
     <BookActionsContext.Provider value={actions}>
+      {!phoneBar && appHeader}
       <div className="contents" style={{ '--book-linen': coverLinenColor(book.cover.linen) } as CSSProperties}>
         <BookShell
           mode={mode}
@@ -107,12 +118,16 @@ export function SharedJournalBook({ journal, shareToken }: SharedJournalBookProp
           right={renderLeaf(view.right)}
           stack={stack}
           header={
+            phoneBar ? (
+              <PhoneViewerHeader logo={app.logo} counter={counter} settings={app.settings(<SettingsTrigger />)} />
+            ) : (
             <div className="flex shrink-0 items-center px-6 text-[var(--book-desk-muted)]" style={{ height: DESK_BAR_H }}>
               <b className="min-w-0 flex-1 truncate text-lg font-semibold text-[var(--book-desk-ink)]" style={{ fontFamily: 'var(--font-serif)' }}>
                 {journal.title}
               </b>
-              {mode === 'single' && stripItems.length > 0 && <PageNav items={stripItems} currentKey={view.right?.key} onJump={goTo} title={journal.title} />}
+              {mode === 'single' && counter}
             </div>
+            )
           }
           pageLabel={pageText}
           canPrev={canStep(index, -1, mode, length)}

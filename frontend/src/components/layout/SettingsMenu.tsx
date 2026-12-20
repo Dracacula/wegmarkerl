@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Download, Eye, EyeOff, KeyRound, LogOut, Settings, Shield } from 'lucide-react';
 import {
@@ -29,6 +29,8 @@ import type { Locale, TemperatureUnit } from '@/lib/types';
 export interface SettingsMenuProps {
   showLogout?: boolean;
   hideAdminLink?: boolean;
+  /** Replaces the icon button; the menu opens from it. */
+  trigger?: ReactNode;
 }
 
 function DialogPasswordInput({
@@ -61,6 +63,7 @@ function DialogPasswordInput({
 export function SettingsMenu({
   showLogout = true,
   hideAdminLink = false,
+  trigger,
 }: SettingsMenuProps) {
   const { t } = useTranslation();
   const { user, logout, updateLocale } = useAuth();
@@ -176,13 +179,15 @@ export function SettingsMenu({
         align="end"
         className="w-[264px]"
         trigger={
-          <IconButton
-            variant="ghost"
-            aria-label={t('app.settings')}
-            title={t('app.settings')}
-          >
-            <Settings className="h-4 w-4" />
-          </IconButton>
+          trigger ?? (
+            <IconButton
+              variant="ghost"
+              aria-label={t('app.settings')}
+              title={t('app.settings')}
+            >
+              <Settings className="h-4 w-4" />
+            </IconButton>
+          )
         }
       >
         {user && (

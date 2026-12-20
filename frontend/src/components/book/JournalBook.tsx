@@ -41,8 +41,7 @@ import { PageStage } from './render/PageStage';
 import { DeskActions } from './render/DeskActions';
 import { deskActionItems } from './render/deskActionItems';
 import { saveState, syncEntries } from './render/saveState';
-import { SaveStatus } from './render/SaveStatus';
-import { SyncBar } from './render/SyncBar';
+import type { BookAppChrome } from './render/BookAppChrome';
 import { formatPageDate } from './render/pageDates';
 import { phoneChrome } from './render/phoneChrome';
 import { pagerState } from './render/pagerState';
@@ -64,11 +63,13 @@ export interface BookHeaderChrome {
 export interface JournalBookProps {
   initialTripId?: string;
   onNavigateToAtlas(code?: string): void;
-  /** The header it draws must be `relative`: the switch is centred on it. Not called on the phone while designing, where the book's own bar is the only one. */
+  /** The header it draws must be `relative`: the switch is centred on it. Not called on the portrait phone once the book is up: its own bar is the only one there. */
   renderHeader?(chrome: BookHeaderChrome): ReactNode;
+  /** The app's mark and settings, which the phone bar and its menu carry. */
+  app?: BookAppChrome;
 }
 
-export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader }: JournalBookProps) {
+export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, app }: JournalBookProps) {
   const { t, i18n } = useTranslation();
   const switchAnchor = useRef<HTMLDivElement>(null);
   const bookState = useBook();
@@ -252,7 +253,6 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader }: 
   const chapterNumber = activeTrip ? trips.indexOf(activeTrip) + 1 : 0;
 
   const phone = phoneChrome({
-    t,
     enabled: mode === 'single',
     book: bookState,
     leaf: view.right,
@@ -261,12 +261,10 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader }: 
     tabs,
     goTo,
     selectTab,
-    onBack: () => onNavigateToAtlas(),
-    sync: <SyncBar book={bookState} chapters={visibleChapters} />,
-    saveStatus: <SaveStatus book={bookState} chapters={visibleChapters} iconOnly compact />,
+    chapters: visibleChapters,
     pageTools: pages.pageTools(view.right),
-    chapterMenu: sharingChrome.phoneMenu,
-    designAction: sharingChrome.phoneDesignAction,
+    chapter: sharingChrome.phoneChapter,
+    app,
   });
 
   const slipInteractive = design.design || mode === 'single';
@@ -302,7 +300,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader }: 
   const flagOf = (leaf: BookLeaf | undefined) => pages.flag(leaf) ?? (design.design && leaf?.kind === 'contents' ? <ContentsFlag number={leaf.number} /> : undefined);
   return (
     <>
-      {mode === 'single' && design.design ? null : landscapePhone ? (
+      {mode === 'single' ? null : landscapePhone ? (
         <div className="contents" style={LANDSCAPE_HEADER_VARS}>
           {renderHeader?.(spreadHeader)}
         </div>

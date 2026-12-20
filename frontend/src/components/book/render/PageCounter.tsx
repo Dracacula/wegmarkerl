@@ -1,7 +1,7 @@
 import { forwardRef } from 'react';
 import { List } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { FOCUS, TOUCH_HIT } from '../config/shell';
+import { FOCUS, TOUCH_HIT_Y } from '../config/shell';
 
 export interface PagePosition {
   current: number;
@@ -25,7 +25,7 @@ export const PageCounter = forwardRef<HTMLButtonElement, Props>(function PageCou
       aria-expanded={open}
       aria-label={position ? t('book.sheet.counter', { current: position.current, total: position.total }) : t('book.sheet.counterNone')}
       onClick={onOpen}
-      className={`${TOUCH_HIT} inline-flex h-9 min-w-11 shrink-0 items-center justify-center gap-1 rounded-full border-0 px-2.5 font-numeric text-[14px] font-semibold tabular-nums ${FOCUS}`}
+      className={`${TOUCH_HIT_Y} inline-flex h-9 min-w-11 shrink-0 items-center justify-center gap-1 rounded-full border-0 px-2.5 font-numeric text-[14px] font-semibold tabular-nums ${FOCUS}`}
       style={{
         background: open ? 'var(--book-brass-soft)' : 'var(--book-pop)',
         color: 'var(--book-ink)',

@@ -9,7 +9,7 @@ import { QuickAdd } from './QuickAdd';
 beforeAll(() => setAppLocale('en'));
 
 function opened(book: UseBookResult) {
-  const view = render(<QuickAdd book={book} variant="header" />);
+  const view = render(<QuickAdd book={book} />);
   fireEvent.click(screen.getByTestId('quick-add-open'));
   return view;
 }
@@ -38,7 +38,7 @@ describe('QuickAdd notepad', () => {
   });
 
   it('is absent when no chapter can take an addition', () => {
-    const { container } = render(<QuickAdd book={fakeBook('idle', { quickAddTarget: null }).book} variant="header" />);
+    const { container } = render(<QuickAdd book={fakeBook('idle', { quickAddTarget: null }).book} />);
     expect(container).toBeEmptyDOMElement();
   });
 
@@ -70,9 +70,9 @@ describe('QuickAdd notepad', () => {
 
   it('is one button named Quick add, with its label or as an icon', () => {
     const { book } = fakeBook('idle');
-    const { rerender } = render(<QuickAdd book={book} variant="header" />);
+    const { rerender } = render(<QuickAdd book={book} />);
     expect(screen.getByTestId('quick-add-open')).toHaveTextContent('Quick add');
-    rerender(<QuickAdd book={book} variant="header" iconOnly />);
+    rerender(<QuickAdd book={book} iconOnly />);
     expect(screen.getByTestId('quick-add-open')).toHaveTextContent('');
     expect(screen.getByTestId('quick-add-open')).toHaveAccessibleName('Quick add');
   });

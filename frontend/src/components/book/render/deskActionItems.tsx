@@ -24,7 +24,7 @@ export function deskActionItems({ book, chapters, design, history, onDone, chapt
           { id: 'separator', render: (folded: boolean) => (folded ? null : <span aria-hidden="true" className="mx-0.5 h-5 w-px bg-[var(--book-desk-line)]" />) },
         ]
       : []),
-    ...(design ? [] : [{ id: 'quickAdd', render: (folded: boolean) => <QuickAdd book={book} variant="header" iconOnly={folded} /> }]),
+    ...(design ? [] : [{ id: 'quickAdd', render: (folded: boolean) => <QuickAdd book={book} iconOnly={folded} /> }]),
     ...chapterActions,
     ...(design ? [{ id: 'done', render: () => <DoneButton onDone={onDone} iconOnly /> }] : []),
   ];

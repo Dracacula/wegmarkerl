@@ -2,13 +2,11 @@ import { useRef, useState } from 'react';
 import { ImagePlus, PencilLine, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Popover } from '@/components/ui';
-import { FOCUS } from '../config/shell';
+import { FOCUS, TOUCH_HIT } from '../config/shell';
 import { CHAPTER_LIMITS } from '../config/stage';
 import type { UseBookResult } from '../state/useBook';
 import { formatPageDate } from './pageDates';
 import { SyncNotice } from './SyncNotice';
-
-export type QuickAddVariant = 'header' | 'bar';
 
 type QuickAddBook = Pick<UseBookResult, 'quickAddTarget' | 'quickAdd' | 'uploadPhoto' | 'chapter' | 'today'>;
 
@@ -109,33 +107,25 @@ function QuickAddBody({ book }: { book: QuickAddBook }) {
   );
 }
 
-/** One button that opens the notepad, in the app header or the phone bar. It adds without entering design mode. */
-export function QuickAdd({ book, variant, iconOnly = false }: { book: QuickAddBook; variant: QuickAddVariant; iconOnly?: boolean }) {
+/** One button that opens the notepad, in the desk header or the phone bar. It adds without entering design mode. */
+export function QuickAdd({ book, iconOnly = false, touch = false }: { book: QuickAddBook; iconOnly?: boolean; touch?: boolean }) {
   const { t } = useTranslation();
   if (!book.quickAddTarget) return null;
 
-  const bar = variant === 'bar';
-  const label = t(bar ? 'book.tray.quick.open' : 'book.tray.quick.label');
+  const label = t('book.tray.quick.label');
   return (
     <Popover
       align="end"
-      side={bar ? 'top' : 'bottom'}
       trigger={
         <button
           type="button"
           data-testid="quick-add-open"
           aria-label={label}
           title={label}
-          className={`inline-flex items-center justify-center gap-1.5 border-0 text-sm font-semibold ${
-            bar ? 'h-10 rounded-full px-4' : `h-8 rounded-full ${iconOnly ? 'w-8 p-0' : 'px-3.5'}`
-          } ${FOCUS}`}
-          style={{
-            background: 'var(--book-pop)',
-            color: 'var(--book-ink)',
-            boxShadow: bar ? '0 0 0 1.5px var(--book-brass), 0 4px 10px -3px rgb(40 30 10/.35)' : '0 0 0 1px var(--book-rule-strong)',
-          }}
+          className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-full border-0 text-sm font-semibold ${iconOnly ? 'w-8 p-0' : 'px-3.5'} ${touch ? TOUCH_HIT : ''} ${FOCUS}`}
+          style={{ background: 'var(--book-pop)', color: 'var(--book-ink)', boxShadow: '0 0 0 1px var(--book-rule-strong)' }}
         >
-          <Plus aria-hidden="true" width={bar ? 18 : 16} height={bar ? 18 : 16} className="shrink-0 text-[var(--book-brass-ink)]" />
+          <Plus aria-hidden="true" width={16} height={16} className="shrink-0 text-[var(--book-brass-ink)]" />
           {!iconOnly && <span className="min-w-0 truncate whitespace-nowrap">{label}</span>}
         </button>
       }

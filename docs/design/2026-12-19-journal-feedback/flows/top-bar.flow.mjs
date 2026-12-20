@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { LIMITS, MOBILE_SIZE, openBook, testId } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
 
 const PHONE_MAX_WIDTH = 600;
-const MIN_HIT_PX = 44;
 const SETTLE_MS = 300;
 const DESIGN_ORDER = ['status', 'history', 'separator', 'share', 'done'];
 const APP_HEADER = 'header:not([data-testid="phone-header"])';
@@ -92,44 +91,22 @@ async function desktop(page, baseUrl, shot) {
   assert.ok((await navButtons(page)) >= 2, 'Atlas and Journal nav did not return in Read mode');
 }
 
-const logoVisible = (page) => page.locator(`${APP_HEADER} a[href="/"]`).first().isVisible();
-
-/** The book's own phone header: a control's hit area is its box or its ::before extension, whichever is larger. */
-async function hitSizes(page) {
-  return page.locator('[data-testid="phone-header"] button:visible').evaluateAll((nodes) =>
-    nodes.map((node) => {
-      const rect = node.getBoundingClientRect();
-      const extension = getComputedStyle(node, '::before');
-      const extra = extension.position === 'absolute' ? { width: parseFloat(extension.width) || 0, height: parseFloat(extension.height) || 0 } : { width: 0, height: 0 };
-      return { name: node.getAttribute('data-testid') || node.getAttribute('aria-label') || node.textContent?.trim() || node.tagName, width: Math.max(rect.width, extra.width), height: Math.max(rect.height, extra.height) };
-    })
-  );
-}
-
-async function phone(page, baseUrl, shot) {
+/** The phone's one bar is the book's own; the full phone checks live in the 2026-12-20 top-bar-a flow. */
+async function phone(page, baseUrl) {
   await openBook(page, baseUrl);
   await page.getByTestId('phone-header').waitFor({ timeout: LIMITS.waitMs });
   await page.waitForTimeout(SETTLE_MS);
-  assert.equal(await logoVisible(page), true, 'the logo mark is missing in Read mode on the phone');
-  const readNav = await navButtons(page);
-  assert.ok(readNav >= 2, 'Atlas and Journal nav are missing in Read mode on the phone');
-
+  assert.equal(await page.locator(APP_HEADER).count(), 0, 'an app header shows above the phone bar in Read mode');
   await testId(page, 'design-toggle').click();
   await page.getByTestId('design-done').waitFor({ timeout: LIMITS.waitMs });
   await page.waitForTimeout(SETTLE_MS);
-  assert.equal(await logoVisible(page), false, 'the logo mark still shows in Design on the phone');
-  assert.equal(await navButtons(page), 0, 'Atlas and Journal nav show in Design on the phone');
-  const small = (await hitSizes(page)).filter((item) => item.width < MIN_HIT_PX || item.height < MIN_HIT_PX);
-  assert.deepEqual(small, [], `phone header controls under ${MIN_HIT_PX} px in Design on the phone: ${JSON.stringify(small)}`);
-  await shot('phone-design');
-
+  assert.equal(await page.locator(APP_HEADER).count(), 0, 'an app header shows above the phone bar in Design');
+  assert.equal(await navButtons(page), 0, 'Atlas and Journal nav show on the phone');
   await testId(page, 'design-done').click();
   await page.getByTestId('design-toggle').waitFor({ timeout: LIMITS.waitMs });
-  await page.waitForTimeout(SETTLE_MS);
-  assert.equal(await logoVisible(page), true, 'the logo mark did not return in Read mode');
 }
 
 export default async function ({ page, baseUrl, viewport, shot }) {
   if (viewport.width >= PHONE_MAX_WIDTH) await desktop(page, baseUrl, shot);
-  else await phone(page, baseUrl, shot);
+  else await phone(page, baseUrl);
 }

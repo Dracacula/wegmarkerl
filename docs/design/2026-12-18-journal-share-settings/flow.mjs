@@ -406,10 +406,10 @@ async function phone({ page, baseUrl, viewport, shot }) {
   try {
     await openChapter(page, baseUrl);
     assert.equal(await present(page, 'share-open'), false, 'desk buttons show on the phone');
-    await testId(page, 'chapter-menu').click();
-    await page.getByTestId('chapter-menu-share').waitFor({ timeout: PROBE_TIMEOUT });
+    await testId(page, 'phone-menu').click();
+    await page.getByTestId('phone-menu-share').waitFor({ timeout: PROBE_TIMEOUT });
     await shot('phone-menu');
-    await page.getByTestId('chapter-menu-share').click();
+    await page.getByTestId('phone-menu-share').click();
     const sheet = page.getByTestId('share-sheet');
     await sheet.waitFor({ timeout: LIMITS.waitMs });
     await assertOpaque(page, sheet, 'the share sheet');
@@ -422,8 +422,8 @@ async function phone({ page, baseUrl, viewport, shot }) {
     await page.keyboard.press('Escape');
     await sheet.waitFor({ state: 'detached', timeout: PROBE_TIMEOUT });
 
-    await testId(page, 'chapter-menu').click();
-    await page.getByTestId('chapter-menu-settings').click();
+    await testId(page, 'phone-menu').click();
+    await page.getByTestId('phone-menu-chapter-settings').click();
     const settings = page.getByTestId('chapter-settings-sheet');
     await settings.waitFor({ timeout: LIMITS.waitMs });
     await assertNoOverflow(settings, 'the settings sheet');

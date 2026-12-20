@@ -234,11 +234,13 @@ describe('opt-in banner', () => {
 });
 
 describe('on the phone', () => {
-  it('opens Share and Chapter settings from the header menu as bottom sheets', async () => {
+  const openMenu = () => fireEvent.click(screen.getByTestId('phone-menu'));
+
+  it('opens Share and Chapter settings from the menu sheet as bottom sheets', async () => {
     await mounted({ role: 'Owner' }, { desktop: false });
     expect(screen.queryByTestId('share-open')).toBeNull();
-    fireEvent.pointerDown(screen.getByTestId('chapter-menu'), { button: 0, ctrlKey: false });
-    fireEvent.click(await screen.findByTestId('chapter-menu-share'));
+    openMenu();
+    fireEvent.click(await screen.findByTestId('phone-menu-share'));
     const sheet = await screen.findByTestId('share-sheet');
     expect(within(sheet).getByRole('heading', { name: 'Share this chapter' })).toBeInTheDocument();
     expect(within(sheet).getByTestId('share-create')).toBeInTheDocument();
@@ -246,26 +248,27 @@ describe('on the phone', () => {
 
   it('a viewer is offered Chapter settings only', async () => {
     await mounted({ role: 'Viewer' }, { desktop: false });
-    fireEvent.pointerDown(screen.getByTestId('chapter-menu'), { button: 0, ctrlKey: false });
-    expect(await screen.findByTestId('chapter-menu-settings')).toBeInTheDocument();
-    expect(screen.queryByTestId('chapter-menu-share')).toBeNull();
+    openMenu();
+    expect(await screen.findByTestId('phone-menu-chapter-settings')).toBeInTheDocument();
+    expect(screen.queryByTestId('phone-menu-share')).toBeNull();
   });
 
-  it('while designing, Share is an icon in the phone bar that opens the share sheet', async () => {
+  it('while designing, Share is in the menu sheet, not a button in the bar', async () => {
     await mounted({ role: 'Owner' }, { desktop: false });
     fireEvent.click(screen.getByTestId('design-toggle'));
     const bar = within(await screen.findByTestId('phone-header'));
-    expect(screen.queryByTestId('chapter-menu')).toBeNull();
-    fireEvent.click(bar.getByRole('button', { name: 'Share' }));
+    expect(bar.queryByRole('button', { name: 'Share' })).toBeNull();
+    fireEvent.click(bar.getByTestId('phone-menu'));
+    fireEvent.click(await screen.findByTestId('phone-menu-share'));
     expect(await screen.findByTestId('share-sheet')).toBeInTheDocument();
   });
 
-  it('while designing, a role without Share gets a settings icon that opens the settings sheet', async () => {
+  it('while designing, a role without Share gets Chapter settings in the menu sheet', async () => {
     await mounted({ role: 'Viewer' }, { desktop: false });
     fireEvent.click(screen.getByTestId('design-toggle'));
-    const bar = within(await screen.findByTestId('phone-header'));
-    expect(bar.queryByRole('button', { name: 'Share' })).toBeNull();
-    fireEvent.click(bar.getByRole('button', { name: 'Chapter settings' }));
+    fireEvent.click(within(await screen.findByTestId('phone-header')).getByTestId('phone-menu'));
+    expect(screen.queryByTestId('phone-menu-share')).toBeNull();
+    fireEvent.click(await screen.findByTestId('phone-menu-chapter-settings'));
     expect(await screen.findByTestId('chapter-settings-sheet')).toBeInTheDocument();
   });
 

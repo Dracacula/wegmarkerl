@@ -45,29 +45,37 @@ function getLastNonAtlasPath(): string {
 export function BrandMark({
   to,
   compactOnMobile = false,
+  markOnly = false,
 }: {
   to?: string;
   compactOnMobile?: boolean;
+  /** Just the mark, as a 44 px touch target around a 32 px square, for the phone bar. */
+  markOnly?: boolean;
 }) {
   const { t } = useTranslation();
   const content = (
     <>
-      <span className="h-7 w-7 rounded-[var(--radius-control)] bg-[var(--route-primary)] text-[var(--ink-inverse)] inline-flex items-center justify-center shrink-0">
+      <span className={`${markOnly ? 'size-8' : 'h-7 w-7'} rounded-[var(--radius-control)] bg-[var(--route-primary)] text-[var(--ink-inverse)] inline-flex items-center justify-center shrink-0`}>
         <Compass className="h-4 w-4" />
       </span>
-      <span
+      {!markOnly && <span
         className={`font-semibold text-sm tracking-tight text-[var(--ink-primary)] truncate ${
           compactOnMobile ? 'hidden sm:inline' : ''
         }`}
       >
         {t('app.name')}
-      </span>
+      </span>}
     </>
   );
 
   if (to) {
     return (
-      <Link to={to} className="inline-flex items-center gap-2 min-w-0">
+      <Link
+        to={to}
+        data-testid={markOnly ? 'app-logo' : undefined}
+        aria-label={markOnly ? t('app.name') : undefined}
+        className={`inline-flex items-center gap-2 min-w-0 ${markOnly ? "relative before:absolute before:-inset-1.5 before:content-['']" : ''}`}
+      >
         {content}
       </Link>
     );

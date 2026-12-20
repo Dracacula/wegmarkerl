@@ -394,29 +394,29 @@ describe('desk without chrome', () => {
   });
 
   describe('single page', () => {
-    it('leaves the header centre and actions empty and keeps the phone chrome', async () => {
+    it('draws the phone bar and no app header, in reading and designing, so there is one bar', async () => {
       setViewport(false);
       await mounted(TRIP_A);
-      const chrome = header.mock.calls.at(-1)![0];
-      expect(chrome.center).toBeUndefined();
-      expect(chrome.actions).toBeUndefined();
-      expect(screen.getByTestId('phone-header')).toBeInTheDocument();
+      expect(screen.getAllByTestId('phone-header')).toHaveLength(1);
+      expect(screen.queryByTestId('app-header')).toBeNull();
       expect(within(screen.getByTestId('phone-header')).getByTestId('page-counter')).toBeInTheDocument();
       expect(screen.queryByRole('navigation', { name: 'Pages' })).toBeNull();
-    });
-  });
-
-  describe('app header on the phone', () => {
-    it('is drawn while reading and dropped while designing, so the phone bar is the only one', async () => {
-      setViewport(false);
-      await mounted(TRIP_A);
-      expect(screen.getByTestId('app-header')).toBeInTheDocument();
       fireEvent.click(screen.getByTestId('design-toggle'));
       await screen.findByTestId('design-done');
+      expect(screen.getAllByTestId('phone-header')).toHaveLength(1);
       expect(screen.queryByTestId('app-header')).toBeNull();
       fireEvent.click(screen.getByTestId('design-done'));
-      await screen.findByTestId('design-toggle');
-      expect(screen.getByTestId('app-header')).toBeInTheDocument();
+      await screen.findByTestId('quick-add-open');
+      expect(screen.queryByTestId('app-header')).toBeNull();
+    });
+
+    it('does not ask for the app header once the book is on screen', async () => {
+      setViewport(false);
+      await mounted(TRIP_A);
+      header.mockClear();
+      fireEvent.click(screen.getByTestId('design-toggle'));
+      await screen.findByTestId('design-done');
+      expect(header).not.toHaveBeenCalled();
     });
   });
 

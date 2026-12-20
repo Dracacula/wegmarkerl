@@ -232,21 +232,6 @@ describe('reading chrome', () => {
     });
   });
 
-  describe('phone header', () => {
-    it('names the day and says when it is today', async () => {
-      setViewport(false);
-      await mounted(TRIP_A);
-      jumpTo(2);
-      await settled([`${TRIP_A}:a-d1`]);
-      const header = screen.getByTestId('phone-header');
-      expect(within(header).getByText('Trip A')).toBeInTheDocument();
-      expect(within(header).getByText('Day 2 of 2, today')).toBeInTheDocument();
-      jumpTo(1);
-      await settled([`${TRIP_A}:a-d0`]);
-      expect(within(screen.getByTestId('phone-header')).getByText('Day 1 of 2')).toBeInTheDocument();
-    });
-  });
-
   describe('swipes on photos', () => {
     it('a horizontal swipe that starts on a photo turns the page in read mode', async () => {
       setViewport(false);

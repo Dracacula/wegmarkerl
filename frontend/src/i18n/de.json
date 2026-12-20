@@ -752,7 +752,6 @@
     "share": {
       "beginsOn": "Dieses Reisetagebuch beginnt am {{date}}",
       "button": "Teilen",
-      "menu": "Kapitel teilen…",
       "title": "Kapitel teilen",
       "linkName": "Linkname",
       "optional": "optional",
@@ -807,9 +806,7 @@
       "pagesOf": "Seiten {{from}} und {{to}} von {{total}}",
       "back": "Zurück",
       "chapters": "Kapitel",
-      "tools": "Buchwerkzeuge",
-      "dayOf": "Tag {{day}} von {{total}}",
-      "dayOfToday": "Tag {{day}} von {{total}}, heute"
+      "tools": "Buchwerkzeuge"
     },
     "tabs": {
       "contents": "Inhalt",
@@ -1013,7 +1010,6 @@
       },
       "quick": {
         "label": "Schnell hinzufügen",
-        "open": "Zu heute hinzufügen",
         "today": "Heute, {{date}}",
         "note": "Notiz schreiben",
         "photos": "Fotos hinzufügen",
@@ -1067,8 +1063,6 @@
       "options": "Seitenoptionen",
       "dayIn": "Tag {{number}} in {{title}}",
       "dayHeading": "Tag {{number}}, {{title}}",
-      "subtitleUser": "Seite {{page}}, von dir gestaltet",
-      "subtitleMode": "Seite {{page}}, {{mode}}",
       "limitReached": "Dieses Kapitel hat sein Seitenlimit erreicht.",
       "add": {
         "spine": "Seite zwischen diesen beiden hinzufügen",
@@ -1340,7 +1334,6 @@
     },
     "chapterSettings": {
       "button": "Kapiteleinstellungen",
-      "menu": "Kapiteleinstellungen…",
       "title": "Kapiteleinstellungen",
       "yourChapter": "{{title}}, dein Kapitel",
       "shared": "Gemeinsames Kapitel",
@@ -1354,8 +1347,7 @@
       "choiceHint": "Du kannst jederzeit wechseln. Keines der Kapitel wird gelöscht.",
       "fillRow": "Wie sich dieses Kapitel füllt",
       "failed": "Das konnte nicht gespeichert werden. Versuche es erneut.",
-      "unsaved": "Deine letzten Änderungen an diesem Kapitel sind noch nicht gespeichert. Kläre das zuerst und versuche es dann erneut.",
-      "menuLabel": "Kapitel-Optionen"
+      "unsaved": "Deine letzten Änderungen an diesem Kapitel sind noch nicht gespeichert. Kläre das zuerst und versuche es dann erneut."
     },
     "optIn": {
       "label": "Gemeinsames Kapitel",
@@ -1366,6 +1358,12 @@
       "keep": "Eigenes behalten",
       "failed": "Das konnte nicht gespeichert werden. Versuche es erneut.",
       "unsaved": "Deine letzten Änderungen an diesem Kapitel sind noch nicht gespeichert. Kläre das zuerst und versuche es dann erneut."
+    },
+    "menu": {
+      "title": "Menü",
+      "label": "Menü",
+      "labelFailed": "Menü, Speichern fehlgeschlagen",
+      "journals": "Tagebuchliste"
     }
   }
 }

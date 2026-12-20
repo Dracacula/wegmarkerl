@@ -1,0 +1,128 @@
+import { useRef, useState, type ReactNode } from 'react';
+import { BookOpen, Check, Ellipsis, Globe2, LoaderCircle, Settings, Share2, SlidersHorizontal, TriangleAlert } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { FOCUS, TOUCH_HIT } from '../config/shell';
+import type { ChapterSurfaceName } from './ChapterSurfaceName';
+import { ChapterSheet } from './ChapterSurface';
+import type { SaveState } from './saveState';
+import { SHEET_ICON, SHEET_ROW } from './sheetRows';
+
+export interface PhoneMenuChapter {
+  share: boolean;
+  settings: boolean;
+  onOpen(surface: ChapterSurfaceName): void;
+}
+
+interface Props {
+  save: SaveState;
+  /** The save problem and what can be done about it; shown in the status row. */
+  failures: ReactNode;
+  /** Share and chapter settings of the chapter in view; absent on the cover and for roles with neither. */
+  chapter?: PhoneMenuChapter;
+  /** The app settings menu, opened from its row. */
+  settings?(trigger: ReactNode): ReactNode;
+}
+
+const ICON_SIZE = 18;
+const GROUP = 'mt-2 flex flex-col border-0 border-t border-solid border-[var(--book-rule)] pt-2';
+
+function SaveRow({ save, failures }: Pick<Props, 'save' | 'failures'>) {
+  const { t } = useTranslation();
+  if (save === 'failing') {
+    return (
+      <div data-testid="phone-menu-save" data-state={save} className="flex items-start gap-3 px-2 py-2.5">
+        <TriangleAlert aria-hidden="true" width={ICON_SIZE} height={ICON_SIZE} className="mt-0.5 shrink-0 text-[var(--book-danger-ink)]" />
+        <div className="min-w-0 flex-1">{failures}</div>
+      </div>
+    );
+  }
+  const saving = save === 'saving';
+  const Icon = saving ? LoaderCircle : Check;
+  return (
+    <div data-testid="phone-menu-save" data-state={save} role="status" className="flex min-h-9 items-center gap-3 px-2 text-sm text-[var(--book-ink-3)]">
+      <Icon aria-hidden="true" width={ICON_SIZE} height={ICON_SIZE} className={saving ? 'shrink-0 animate-spin text-[var(--book-brass-ink)] motion-reduce:animate-none' : 'shrink-0 text-[var(--book-green-ink)]'} />
+      {t(saving ? 'book.saveStatus.saving' : 'book.saveStatus.saved')}
+    </div>
+  );
+}
+
+/** The phone bar's `…`: save status, the chapter's Share and settings, and the app, in a bottom sheet. A red dot marks a failed save. */
+export function PhoneMenu({ save, failures, chapter, settings }: Props) {
+  const { t } = useTranslation();
+  const button = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const failed = save === 'failing';
+  const label = t(failed ? 'book.menu.labelFailed' : 'book.menu.label');
+  const close = () => setOpen(false);
+  const choose = (surface: ChapterSurfaceName) => () => {
+    close();
+    chapter?.onOpen(surface);
+  };
+  const settingsRow = (
+    <button type="button" data-testid="phone-menu-settings" className={SHEET_ROW}>
+      <Settings aria-hidden="true" width={ICON_SIZE} height={ICON_SIZE} className={SHEET_ICON} />
+      <span className="min-w-0 flex-1 break-words">{t('app.settings')}</span>
+    </button>
+  );
+
+  return (
+    <>
+      <button
+        ref={button}
+        type="button"
+        data-testid="phone-menu"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label={label}
+        title={label}
+        onClick={() => setOpen(true)}
+        className={`${TOUCH_HIT} grid size-8 shrink-0 place-items-center rounded-full border-0 p-0 ${FOCUS}`}
+        style={{ background: open ? 'var(--book-brass-soft)' : 'var(--book-pop)', color: 'var(--book-ink)', boxShadow: open ? '0 0 0 1.5px var(--book-brass)' : '0 0 0 1px var(--book-rule-strong)' }}
+      >
+        <Ellipsis aria-hidden="true" width={20} height={20} />
+        {failed && <span data-testid="phone-menu-dot" aria-hidden="true" className="absolute right-0 top-0 size-2.5 rounded-full" style={{ background: 'var(--book-danger-ink)', boxShadow: '0 0 0 2px var(--book-pop)' }} />}
+      </button>
+      <ChapterSheet
+        open={open}
+        onOpenChange={setOpen}
+        title={t('book.menu.title')}
+        testId="phone-menu-sheet"
+        className="max-h-[85dvh]"
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          button.current?.focus();
+        }}
+      >
+        <SaveRow save={save} failures={failures} />
+        {chapter && (chapter.share || chapter.settings) && (
+          <div className="flex flex-col">
+            {chapter.share && (
+              <button type="button" data-testid="phone-menu-share" onClick={choose('share')} className={SHEET_ROW}>
+                <Share2 aria-hidden="true" width={ICON_SIZE} height={ICON_SIZE} className={SHEET_ICON} />
+                <span className="min-w-0 flex-1 break-words">{t('book.share.button')}</span>
+              </button>
+            )}
+            {chapter.settings && (
+              <button type="button" data-testid="phone-menu-chapter-settings" onClick={choose('settings')} className={SHEET_ROW}>
+                <SlidersHorizontal aria-hidden="true" width={ICON_SIZE} height={ICON_SIZE} className={SHEET_ICON} />
+                <span className="min-w-0 flex-1 break-words">{t('book.chapterSettings.button')}</span>
+              </button>
+            )}
+          </div>
+        )}
+        <div className={GROUP}>
+          <Link to="/atlas" data-testid="phone-menu-atlas" onClick={close} className={SHEET_ROW}>
+            <Globe2 aria-hidden="true" width={ICON_SIZE} height={ICON_SIZE} className={SHEET_ICON} />
+            <span className="min-w-0 flex-1 break-words">{t('nav.atlas')}</span>
+          </Link>
+          <Link to="/" data-testid="phone-menu-journal" onClick={close} className={SHEET_ROW}>
+            <BookOpen aria-hidden="true" width={ICON_SIZE} height={ICON_SIZE} className={SHEET_ICON} />
+            <span className="min-w-0 flex-1 break-words">{t('book.menu.journals')}</span>
+          </Link>
+          {settings?.(settingsRow)}
+        </div>
+      </ChapterSheet>
+    </>
+  );
+}

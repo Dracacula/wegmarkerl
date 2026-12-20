@@ -752,7 +752,6 @@
     "share": {
       "beginsOn": "This journal begins on {{date}}",
       "button": "Share",
-      "menu": "Share chapter…",
       "title": "Share this chapter",
       "linkName": "Link name",
       "optional": "optional",
@@ -807,9 +806,7 @@
       "pagesOf": "Pages {{from}} and {{to}} of {{total}}",
       "back": "Back",
       "chapters": "Chapters",
-      "tools": "Book tools",
-      "dayOf": "Day {{day}} of {{total}}",
-      "dayOfToday": "Day {{day}} of {{total}}, today"
+      "tools": "Book tools"
     },
     "tabs": {
       "contents": "Contents",
@@ -1013,7 +1010,6 @@
       },
       "quick": {
         "label": "Quick add",
-        "open": "Add to today",
         "today": "Today, {{date}}",
         "note": "Write a note",
         "photos": "Add photos",
@@ -1067,8 +1063,6 @@
       "options": "Page options",
       "dayIn": "Day {{number}} in {{title}}",
       "dayHeading": "Day {{number}}, {{title}}",
-      "subtitleUser": "page {{page}}, arranged by you",
-      "subtitleMode": "page {{page}}, {{mode}}",
       "limitReached": "This chapter has reached its page limit.",
       "add": {
         "spine": "Add a page between these two",
@@ -1340,7 +1334,6 @@
     },
     "chapterSettings": {
       "button": "Chapter settings",
-      "menu": "Chapter settings…",
       "title": "Chapter settings",
       "yourChapter": "{{title}}, your chapter",
       "shared": "Shared chapter",
@@ -1354,8 +1347,7 @@
       "choiceHint": "Switch any time. Neither chapter is deleted.",
       "fillRow": "How this chapter fills",
       "failed": "That could not be saved. Try again.",
-      "unsaved": "Your latest changes to this chapter are not saved yet. Sort that out first, then try again.",
-      "menuLabel": "Chapter options"
+      "unsaved": "Your latest changes to this chapter are not saved yet. Sort that out first, then try again."
     },
     "optIn": {
       "label": "Shared chapter",
@@ -1366,6 +1358,12 @@
       "keep": "Keep my own",
       "failed": "That could not be saved. Try again.",
       "unsaved": "Your latest changes to this chapter are not saved yet. Sort that out first, then try again."
+    },
+    "menu": {
+      "title": "Menu",
+      "label": "Menu",
+      "labelFailed": "Menu, save failed",
+      "journals": "Journal list"
     }
   }
 }

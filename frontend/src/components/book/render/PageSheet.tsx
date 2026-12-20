@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { FOCUS, PAGE_RAIL } from '../config/shell';
 import type { StripItem, TabItem } from '../domain/bookNavigation';
 import type { PageTools } from '../edit/PageFlagMenu';
+import { SHEET_ICON, SHEET_ROW } from './sheetRows';
 
 export interface BookRows {
   onContents(): void;
@@ -23,8 +24,6 @@ interface Props {
   onChaptersOpen(open: boolean): void;
 }
 
-const ROW = `flex min-h-11 w-full min-w-0 items-center gap-3 rounded-lg border-0 bg-transparent px-2 text-left text-[15px] font-medium text-[var(--book-ink)] disabled:opacity-40 enabled:hover:bg-[var(--book-brass-soft)] ${FOCUS}`;
-const ICON = 'shrink-0 text-[var(--book-ink-3)]';
 const ACTION = `flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg border-0 text-sm font-semibold disabled:opacity-45 ${FOCUS}`;
 
 export function railLabel(item: StripItem, t: TFunction): string {
@@ -131,25 +130,25 @@ function PageActionRows({ tools, run }: { tools: PageTools; run(fn: () => void):
       )}
       <div className="mt-2 flex flex-col">
         {opener ? (
-          <button type="button" data-testid="page-fill-mode" onClick={run(actions.fillMode)} className={ROW}>
-            <WandSparkles aria-hidden="true" width={18} height={18} className={ICON} />
+          <button type="button" data-testid="page-fill-mode" onClick={run(actions.fillMode)} className={SHEET_ROW}>
+            <WandSparkles aria-hidden="true" width={18} height={18} className={SHEET_ICON} />
             {t('book.fill.menu')}
           </button>
         ) : (
           <>
-            <button type="button" data-testid="page-change-layout" onClick={run(() => actions.changeLayout(page.id))} className={ROW}>
-              <LayoutGrid aria-hidden="true" width={18} height={18} className={ICON} />
+            <button type="button" data-testid="page-change-layout" onClick={run(() => actions.changeLayout(page.id))} className={SHEET_ROW}>
+              <LayoutGrid aria-hidden="true" width={18} height={18} className={SHEET_ICON} />
               {t('book.pages.menu.changeLayout')}
             </button>
             {can.arrangeAgain && (
-              <button type="button" data-testid="page-arrange-again" onClick={run(() => actions.arrangeAgain(page.id))} className={ROW}>
-                <WandSparkles aria-hidden="true" width={18} height={18} className={ICON} />
+              <button type="button" data-testid="page-arrange-again" onClick={run(() => actions.arrangeAgain(page.id))} className={SHEET_ROW}>
+                <WandSparkles aria-hidden="true" width={18} height={18} className={SHEET_ICON} />
                 <span className="min-w-0 flex-1">{t('book.pages.menu.arrangeAgain')}</span>
                 <small className="text-xs font-normal text-[var(--book-ink-3)]">{t(`book.fill.modes.${fillMode}.name`)}</small>
               </button>
             )}
-            <button type="button" data-testid="page-duplicate" disabled={!can.duplicate} onClick={run(() => actions.duplicate(page.id))} className={ROW}>
-              <Copy aria-hidden="true" width={18} height={18} className={ICON} />
+            <button type="button" data-testid="page-duplicate" disabled={!can.duplicate} onClick={run(() => actions.duplicate(page.id))} className={SHEET_ROW}>
+              <Copy aria-hidden="true" width={18} height={18} className={SHEET_ICON} />
               {t('book.pages.menu.duplicate')}
             </button>
           </>
@@ -163,8 +162,8 @@ function ChapterList({ book, onPick, onBack }: { book: BookRows; onPick(item: Ta
   const { t } = useTranslation();
   return (
     <>
-      <button type="button" onClick={onBack} className={`${ROW} mb-1 text-[var(--book-ink-3)]`}>
-        <ChevronLeft aria-hidden="true" width={18} height={18} className={ICON} />
+      <button type="button" onClick={onBack} className={`${SHEET_ROW} mb-1 text-[var(--book-ink-3)]`}>
+        <ChevronLeft aria-hidden="true" width={18} height={18} className={SHEET_ICON} />
         {t('book.nav.back')}
       </button>
       <ul className="m-0 flex list-none flex-col gap-1 p-0">
@@ -175,7 +174,7 @@ function ChapterList({ book, onPick, onBack }: { book: BookRows; onPick(item: Ta
               data-testid="phone-chapter"
               aria-current={item.active ? 'true' : undefined}
               onClick={() => onPick(item)}
-              className={`${ROW} py-2.5`}
+              className={`${SHEET_ROW} py-2.5`}
               style={{ fontWeight: item.active ? 600 : 500, background: item.active ? 'var(--book-brass-soft)' : undefined }}
             >
               <span className="min-w-0 flex-1 break-words">{item.kind === 'contents' ? t('book.tabs.contents') : item.label}</span>
@@ -227,15 +226,15 @@ export function PageSheet({ items, currentKey, onJump, onClose, tools, book, cha
       {tools && <PageActionRows tools={tools} run={run} />}
       {book && (
         <div className={`flex flex-col ${items.length > 0 || tools ? 'mt-2 border-0 border-t border-solid border-[var(--book-rule)] pt-2' : ''}`}>
-          <button type="button" data-testid="page-sheet-contents" onClick={run(book.onContents)} className={ROW}>
-            <List aria-hidden="true" width={18} height={18} className={ICON} />
+          <button type="button" data-testid="page-sheet-contents" onClick={run(book.onContents)} className={SHEET_ROW}>
+            <List aria-hidden="true" width={18} height={18} className={SHEET_ICON} />
             {t('book.tabs.contents')}
           </button>
-          <button type="button" data-testid="page-sheet-chapters" onClick={() => onChaptersOpen(true)} className={ROW}>
-            <Library aria-hidden="true" width={18} height={18} className={ICON} />
+          <button type="button" data-testid="page-sheet-chapters" onClick={() => onChaptersOpen(true)} className={SHEET_ROW}>
+            <Library aria-hidden="true" width={18} height={18} className={SHEET_ICON} />
             <span className="min-w-0 flex-1">{t('book.nav.chapters')}</span>
             <span className="font-numeric text-[13px] font-medium text-[var(--book-ink-3)]">{count}</span>
-            <ChevronRight aria-hidden="true" width={16} height={16} className={ICON} />
+            <ChevronRight aria-hidden="true" width={16} height={16} className={SHEET_ICON} />
           </button>
         </div>
       )}
