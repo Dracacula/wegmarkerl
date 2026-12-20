@@ -30,6 +30,8 @@ export const TRAY = {
   side: { tabsH: 42, tabPadX: 10, rowPad: '10px 12px 12px', rowGap: 8 },
   /** Floor for the panel of the desk and the one-row sheet, so selecting an item (the element tab) never resizes the toolbox and moves the book. */
   panelMinPx: { desk: 134, sheet: 98 },
+  /** Width of the fade on the edge of a tab or tile row that has more content beyond it. */
+  edgeFadePx: 28,
   tile: { w: 78, h: 72 },
   layout: { w: 78, pageW: 40, pageH: 54 },
   sticker: { previewPx: 30 },

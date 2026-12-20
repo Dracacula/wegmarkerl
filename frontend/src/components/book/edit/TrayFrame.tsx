@@ -1,9 +1,10 @@
-import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useWheelScrollX } from '@/lib/useWheelScrollX';
 import type { ElementTint } from '../config/elementTint';
 import { TOUCH_HIT_Y } from '../config/shell';
 import { TRAY } from '../config/tray';
+import { useEdgeFade } from './useEdgeFade';
 
 export type TrayVariant = 'desk' | 'sheet' | 'side';
 
@@ -46,8 +47,18 @@ const FOCUS = 'outline-offset-1 focus-visible:outline-2 focus-visible:outline-[v
 /** The toolbox's chrome: the desk tray, the phone sheet or the side column, with a tab row and one panel. What the tabs hold is the caller's. */
 export function TrayFrame({ variant, tabs, active, onSelect, label, expandRequest = 0, rootAttrs, children }: TrayFrameProps) {
   const { t } = useTranslation();
-  const tabsWheelRef = useWheelScrollX();
-  const panelWheelRef = useWheelScrollX();
+  const tabsWheel = useWheelScrollX();
+  const panelWheel = useWheelScrollX();
+  const tabsFade = useEdgeFade();
+  const panelFade = useEdgeFade();
+  const tabsRef = useCallback((node: HTMLElement | null) => {
+    tabsWheel(node);
+    tabsFade.ref(node);
+  }, [tabsWheel, tabsFade.ref]);
+  const panelRef = useCallback((node: HTMLElement | null) => {
+    panelWheel(node);
+    panelFade.ref(node);
+  }, [panelWheel, panelFade.ref]);
   const [expanded, setExpanded] = useState(false);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const dragStart = useRef<number | null>(null);
@@ -141,12 +152,12 @@ export function TrayFrame({ variant, tabs, active, onSelect, label, expandReques
         </button>
       )}
       <div
-        ref={tabsWheelRef}
+        ref={tabsRef}
         role="tablist"
         aria-label={t('book.tray.tabs')}
         onKeyDown={onTabKey}
         className="flex flex-none items-center overflow-x-auto border-b border-[var(--book-rule)] [scrollbar-width:none]"
-        style={{ height: metrics.tabsH, padding: touch ? '0 10px' : '0 20px', gap: touch ? 0 : 4 }}
+        style={{ height: metrics.tabsH, padding: touch ? '0 10px' : '0 20px', gap: touch ? 0 : 4, ...tabsFade.style }}
       >
         {tabs.map((tab) => {
           const on = tab.id === active;
@@ -188,14 +199,14 @@ export function TrayFrame({ variant, tabs, active, onSelect, label, expandReques
       </div>
       <div
         key={active}
-        ref={panelWheelRef}
+        ref={panelRef}
         role="tabpanel"
         id="tray-panel"
         aria-labelledby={`tray-tab-${active}`}
         data-testid="tray-panel"
         data-expanded={sheet ? expanded : undefined}
         className={`flex [scrollbar-width:thin] ${side ? 'min-h-0 flex-1 flex-wrap content-start overflow-y-auto overflow-x-hidden' : sheet && expanded ? 'flex-wrap content-start overflow-y-auto overflow-x-hidden' : 'overflow-x-auto overflow-y-hidden'}`}
-        style={{ padding: metrics.rowPad, gap: metrics.rowGap, maxHeight: sheet && expanded ? TRAY.sheet.fullMaxHeight : undefined, minHeight: side ? undefined : sheet ? TRAY.panelMinPx.sheet : TRAY.panelMinPx.desk }}
+        style={{ ...panelFade.style, padding: metrics.rowPad, gap: metrics.rowGap, maxHeight: sheet && expanded ? TRAY.sheet.fullMaxHeight : undefined, minHeight: side ? undefined : sheet ? TRAY.panelMinPx.sheet : TRAY.panelMinPx.desk }}
       >
         {children({ touch, wrap: side || (sheet && expanded) })}
       </div>
