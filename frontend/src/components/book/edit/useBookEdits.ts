@@ -10,7 +10,7 @@ export interface BookEdits {
   cover: {
     setTitle(text: string): void;
     setNameLine(text: string): void;
-    /** A pick from the material samples: one undo step. */
+    /** A pick from the cover toolbox: one undo step. */
     set(patch: Partial<JournalBookCover>): void;
     /** Asks which photo, from any of the user's trips, and puts it in the cover window. */
     pickPhoto(): void;

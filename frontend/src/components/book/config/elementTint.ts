@@ -31,3 +31,6 @@ export const ELEMENT_TINTS: Record<JournalElementType, ElementTint> = {
   divider: BRASS,
   sticker: BRASS,
 };
+
+/** The cover's toolbox tabs and rule: the book's own green. */
+export const COVER_TINT: ElementTint = GREEN;

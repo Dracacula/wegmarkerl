@@ -19,7 +19,7 @@ import { commitElement, commitPageElements, reparent, resolveDrop } from '../dom
 import type { UseBookResult } from '../state/useBook';
 import { DesignLayer } from './DesignLayer';
 import type { PhotoPickRequest } from './PhotoPickerDialog';
-import type { TrayVariant } from './Tray';
+import type { TrayVariant } from './TrayFrame';
 import { useTraySession, type PageRef } from './useTraySession';
 import { GuideStore } from './guideStore';
 import type { ItemActions } from './ItemTag';

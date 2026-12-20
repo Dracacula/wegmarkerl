@@ -20,12 +20,12 @@ import {
 import { BOOK_SCOPE_ID, CONTENTS_PAGE_ID } from './domain/bookScope';
 import { contentsRows, leafIndexOf, type BookLeaf } from './domain/bookSequence';
 import { patchPageElement } from './domain/patchElement';
-import { CoverEditor } from './edit/CoverEditor';
 import { ModeSwitch } from './edit/DesignControls';
 import { usePageManagement } from './edit/usePageManagement';
 import { usePhotoPicker } from './edit/usePhotoPicker';
 import { ContentsFlag } from './edit/ContentsFlag';
 import { useBookEdits } from './edit/useBookEdits';
+import { useCoverToolbox } from './edit/useCoverToolbox';
 import { useDesignSession } from './edit/useDesignSession';
 import { useHistoryShortcuts } from './edit/useHistoryShortcuts';
 import { useBook } from './state/useBook';
@@ -112,13 +112,16 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader }: 
   );
   const edits = useBookEdits({ ...bookState, pickPhoto: photos.open });
   useHistoryShortcuts({ history: bookState.history, paused: lightboxOpen });
+  const trayVariant = trayDock === 'side' ? 'side' : mode === 'spread' ? 'desk' : 'sheet';
   const design = useDesignSession({
     book: bookState,
     onHoldEdge: (dir) => step(dir === 'next' ? 1 : -1),
     visible,
-    trayVariant: trayDock === 'side' ? 'side' : mode === 'spread' ? 'desk' : 'sheet',
+    trayVariant,
     pickPhoto: photos.open,
   });
+  const onCover = design.design && view.right?.kind === 'cover';
+  const coverToolbox = useCoverToolbox({ active: onCover, cover: book.doc.cover, displayName, edits, variant: trayVariant });
   const reveal = useCallback((key: string) => goTo(sequence.findIndex((leaf) => leaf.key === key)), [goTo, sequence]);
   const pages = usePageManagement({
     book: bookState,
@@ -236,6 +239,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader }: 
     rows: contentsRows(sequence, book.doc, openTripId, { includeHidden: true }),
     onJump: (leafKey) => goTo(sequence.findIndex((leaf) => leaf.key === leafKey)),
     edits: design.design ? edits : undefined,
+    onCoverTab: design.design ? coverToolbox.requestTab : undefined,
     decor: {
       selectedId: design.selectedId,
       overlay: design.overlayFor(chapter(BOOK_SCOPE_ID)?.doc.pages[0] ?? null, BOOK_SCOPE_ID),
@@ -296,7 +300,6 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader }: 
   };
 
   const { leftVoid, leftOverlay, rightOverlay } = overlays(renderLeaf);
-  const onCover = design.design && view.right?.kind === 'cover';
   const flagOf = (leaf: BookLeaf | undefined) => pages.flag(leaf) ?? (design.design && leaf?.kind === 'contents' ? <ContentsFlag number={leaf.number} /> : undefined);
   return (
     <>
@@ -332,14 +335,9 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader }: 
           rightSlip={slipNodes(slips.right)}
           gesture={design.pointerHandlers(turnHandlers)}
           hasSelection={design.selectedId !== undefined}
-          tray={onCover ? undefined : design.tray}
+          tray={onCover ? coverToolbox.node : design.tray}
           landscapePhone={landscapePhone}
           footSpace={mode === 'single' && goToIndex >= 0 ? RIBBON.phone.tailBelow : undefined}
-          samples={
-            onCover
-              ? (placement) => <CoverEditor cover={book.doc.cover} edits={edits} placement={placement} />
-              : undefined
-          }
           turning={turning}
           leftOverlay={leftOverlay}
           rightOverlay={rightOverlay}

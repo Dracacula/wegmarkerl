@@ -1,4 +1,3 @@
-import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { currentChoice, presentationOf, type OptionChoice, type OptionGroup } from '../config/itemOptions';
 import type { ElementTint } from '../config/elementTint';
@@ -6,6 +5,7 @@ import { FOCUS } from '../config/shell';
 import { TRAY } from '../config/tray';
 import type { JournalElement } from '../domain/chapterTypes';
 import { hasStylePreview, StylePreview } from './stylePreviews';
+import { ChipControl, CONTROL_RING, ControlGroup, SwatchControl, TRAY_SANS } from './TrayControls';
 import { TRAY_TYPE_ICONS } from './trayIcons';
 
 export interface ElementOptionsProps {
@@ -29,19 +29,16 @@ interface ControlProps {
   onOption(field: string, id: string): void;
 }
 
-const SANS = 'var(--font-sans)';
-const RING = '0 0 0 1px var(--book-rule-strong)';
 
-function controlProps({ group, choice, on, onOption }: ControlProps, label: string) {
-  return {
-    type: 'button' as const,
-    'data-testid': `option-${group.field}-${choice.id}`,
-    'data-presentation': presentationOf(group),
-    'aria-pressed': on,
-    title: label,
-    onClick: () => onOption(group.field, choice.id),
-  };
-}
+const pick = ({ group, choice, on, touch, tint, onOption }: ControlProps, label: string) => ({
+  label,
+  on,
+  tint,
+  touch,
+  testId: `option-${group.field}-${choice.id}`,
+  presentation: presentationOf(group),
+  onPick: () => onOption(group.field, choice.id),
+});
 
 function Tile(props: ControlProps) {
   const { t } = useTranslation();
@@ -54,15 +51,20 @@ function Tile(props: ControlProps) {
   );
   return (
     <button
-      {...controlProps(props, label)}
+      type="button"
+      data-testid={`option-${group.field}-${choice.id}`}
+      data-presentation={presentationOf(group)}
+      aria-pressed={on}
+      title={label}
+      onClick={() => props.onOption(group.field, choice.id)}
       className={`grid flex-none place-items-center gap-1 rounded-lg border-0 p-0 text-[11px] leading-[1.1] ${FOCUS}`}
       style={{
         width: TRAY.option.tileW,
         height: TRAY.option.tileH,
-        fontFamily: SANS,
+        fontFamily: TRAY_SANS,
         color: on ? 'var(--book-ink)' : 'var(--book-ink-2)',
         background: 'var(--book-pop)',
-        boxShadow: on ? `0 0 0 1.5px ${tint.accent}` : RING,
+        boxShadow: on ? `0 0 0 1.5px ${tint.accent}` : CONTROL_RING,
       }}
     >
       {picture}
@@ -82,42 +84,12 @@ function FallbackPicture({ type }: { type: JournalElement['type'] }) {
 
 function Swatch(props: ControlProps) {
   const { t } = useTranslation();
-  const { choice, tint, on, touch } = props;
-  const label = t(choice.labelKey);
-  const hit = touch ? TRAY.option.touchPx : TRAY.option.swatchPx + 6;
-  return (
-    <button {...controlProps(props, label)} aria-label={label} className={`grid flex-none place-items-center rounded-full border-0 bg-transparent p-0 ${FOCUS}`} style={{ width: hit, height: hit }}>
-      <span
-        aria-hidden="true"
-        className="block rounded-full"
-        style={{
-          width: TRAY.option.swatchPx,
-          height: TRAY.option.swatchPx,
-          background: choice.swatch,
-          boxShadow: on ? `inset 0 0 0 1px rgb(0 0 0/.14), 0 0 0 2px var(--book-tray), 0 0 0 3.5px ${tint.accent}` : 'inset 0 0 0 1px rgb(0 0 0/.14)',
-        }}
-      />
-    </button>
-  );
+  return <SwatchControl {...pick(props, t(props.choice.labelKey))} color={props.choice.swatch!} />;
 }
 
 function Chip(props: ControlProps) {
   const { t } = useTranslation();
-  const { choice, tint, on, touch } = props;
-  const label = t(choice.labelKey);
-  const style: CSSProperties = {
-    fontFamily: choice.fontFamily ?? SANS,
-    minHeight: touch ? TRAY.option.touchPx : undefined,
-    minWidth: touch ? TRAY.option.touchPx : undefined,
-    color: 'var(--book-ink)',
-    background: on ? `color-mix(in srgb, ${tint.accent} 16%, var(--book-pop))` : 'var(--book-pop)',
-    boxShadow: on ? `0 0 0 1.5px ${tint.accent}` : RING,
-  };
-  return (
-    <button {...controlProps(props, label)} className={`flex-none rounded-md border-0 px-[9px] py-1 text-xs ${FOCUS}`} style={style}>
-      {label}
-    </button>
-  );
+  return <ChipControl {...pick(props, t(props.choice.labelKey))} fontFamily={props.choice.fontFamily} />;
 }
 
 const CONTROL = { tile: Tile, swatch: Swatch, chip: Chip } as const;
@@ -144,12 +116,9 @@ export function ElementOptions({ element, groups, tint, onOption, touch = false,
       ))}
       {tiles.length > 0 && rest.length > 0 && <span aria-hidden="true" data-testid="option-separator" className={`w-px flex-none self-stretch ${wrap ? 'hidden' : ''}`} style={{ background: 'var(--book-rule-strong)' }} />}
       {rest.map((g) => (
-        <div key={g.field} role="group" aria-label={t(g.titleKey)} className="flex flex-none flex-col gap-1">
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--book-ink-3)]" style={{ fontFamily: SANS }}>
-            {t(g.titleKey)}
-          </span>
-          <div className={restLayout(g)}>{controls(g)}</div>
-        </div>
+        <ControlGroup key={g.field} title={t(g.titleKey)} wrap={wrap} className={restLayout(g)}>
+          {controls(g)}
+        </ControlGroup>
       ))}
     </>
   );

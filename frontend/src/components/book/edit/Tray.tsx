@@ -1,11 +1,9 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getCountryName } from '@/components/atlas/atlasMath';
 import type { JournalTripDto } from '@/lib/types';
-import { useWheelScrollX } from '@/lib/useWheelScrollX';
 import { ELEMENT_TINTS } from '../config/elementTint';
 import { optionGroups } from '../config/itemOptions';
-import { TOUCH_HIT_Y } from '../config/shell';
 import { BOOK_TRAY_GROUPS, TRAY, TRAY_GROUPS, type TrayGroupId } from '../config/tray';
 import { isBookScope } from '../domain/bookScope';
 import { STICKER_IDS, type JournalDocumentV2, type JournalElement, type JournalElementType, type JournalPageDocV2, type StickerId } from '../domain/chapterTypes';
@@ -14,9 +12,8 @@ import { suggestedLayoutIds, trayItemStatus, trayOptionValue, type TrayAddOption
 import { STICKER_CATALOG, StickerGraphic } from '../render/elements/StickerPack';
 import { ElementOptions } from './ElementOptions';
 import { LayoutPicker } from './LayoutPicker';
+import { TrayFrame, type TrayTab, type TrayVariant } from './TrayFrame';
 import { TRAY_GROUP_ICONS, TRAY_TYPE_ICONS } from './trayIcons';
-
-export type TrayVariant = 'desk' | 'sheet' | 'side';
 
 export interface TrayProps {
   page: JournalPageDocV2;
@@ -94,14 +91,10 @@ function TypeIcon({ type }: { type: JournalElementType }) {
 }
 
 export function Tray({ page, chapter, trip, variant, idle = false, layoutsRequest = 0, element, elementRequest = 0, onOption, onAdd, onApplyLayout }: TrayProps) {
-  const tabsWheelRef = useWheelScrollX();
-  const panelWheelRef = useWheelScrollX();
   const { t, i18n } = useTranslation();
   const groups = isBookScope(trip.tripId) ? BOOK_TRAY_GROUPS : TRAY_GROUPS;
   const [pickedTab, setTab] = useState<TrayGroupId>('layouts');
   const tab = groups.some((g) => g.id === pickedTab) ? pickedTab : groups[0].id;
-  const [expanded, setExpanded] = useState(false);
-  const tabRefs = useRef<Partial<Record<TabId, HTMLButtonElement | null>>>({});
   const elementGroups = element ? optionGroups(element) : [];
   const elementTab = element && elementGroups.length > 0 && onOption ? { element, groups: elementGroups, tint: ELEMENT_TINTS[element.type] } : null;
   const [elementFor, setElementFor] = useState<string | null>(null);
@@ -111,13 +104,10 @@ export function Tray({ page, chapter, trip, variant, idle = false, layoutsReques
     setElementFor(elementTab?.element.id ?? null);
   }
   const onElement = !!elementTab && elementFor === elementTab.element.id;
-  const dragStart = useRef<number | null>(null);
-  const dragged = useRef(false);
   useEffect(() => {
     if (layoutsRequest === 0) return;
     setTab('layouts');
     setElementFor(null);
-    setExpanded(true);
   }, [layoutsRequest]);
   const layoutless = chapter.fillMode === 'manual' && page.kind === 'day' && !page.layoutId;
   const lastPage = useRef(page.id);
@@ -135,8 +125,6 @@ export function Tray({ page, chapter, trip, variant, idle = false, layoutsReques
   const dayNumber = page.dayNumber ?? day?.dayNumber;
   const layoutsTitle = page.kind === 'day' && dayNumber != null ? t('book.tray.layoutsForDay', { number: dayNumber }) : t('book.tray.layoutsForPage');
   const suggested = chapter.fillMode === 'assist' && page.kind === 'day' ? suggestedLayoutIds({ page, trip }) : [];
-  const metrics = TRAY[variant];
-  const sheet = variant === 'sheet';
   const side = variant === 'side';
 
   const tile = (type: JournalElementType, opts?: TrayAddOptions, label = t(`book.design.type.${type}`), icon: ReactNode = <TypeIcon type={type} />) => (
@@ -159,189 +147,41 @@ export function Tray({ page, chapter, trip, variant, idle = false, layoutsReques
   const groupLabel = (id: TrayGroupId) => t(`book.tray.${id}`);
   const group = groups.find((g) => g.id === tab)!;
 
-  const tabOrder: TabId[] = [...(elementTab ? [ELEMENT_TAB as TabId] : []), ...groups.map((g) => g.id)];
   const activeTab: TabId = onElement ? ELEMENT_TAB : tab;
-  const selectTab = (id: TabId, focus = false) => {
+  const selectTab = (id: string) => {
     if (id === ELEMENT_TAB) setElementFor(elementTab?.element.id ?? null);
     else {
-      setTab(id);
+      setTab(id as TrayGroupId);
       setElementFor(null);
     }
-    if (focus) tabRefs.current[id]?.focus();
   };
-  const onTabKey = (event: KeyboardEvent) => {
-    const at = tabOrder.indexOf(activeTab);
-    const last = tabOrder.length - 1;
-    const next = { ArrowRight: at === last ? 0 : at + 1, ArrowLeft: at === 0 ? last : at - 1, Home: 0, End: last }[event.key];
-    if (next === undefined) return;
-    event.preventDefault();
-    selectTab(tabOrder[next], true);
-  };
-  const touch = sheet || side;
-  const tabHeight = touch ? 32 : 30;
-  const tabClass = `inline-flex flex-none items-center gap-[7px] rounded-lg border-0 text-[13px] font-semibold whitespace-nowrap ${touch ? TOUCH_HIT_Y : ''} ${FOCUS}`;
-  const ruleColor = onElement ? elementTab.tint.accent : undefined;
-
-  const onHandleDown = (event: PointerEvent) => {
-    dragStart.current = event.clientY;
-    dragged.current = false;
-    event.currentTarget.setPointerCapture?.(event.pointerId);
-  };
-  const onHandleUp = (event: PointerEvent) => {
-    const start = dragStart.current;
-    dragStart.current = null;
-    if (start === null) return;
-    const dy = event.clientY - start;
-    if (Math.abs(dy) < TRAY.sheet.handle.dragPx) return;
-    dragged.current = true;
-    setExpanded(dy < 0);
-  };
+  const tabs: TrayTab[] = [
+    ...(elementTab ? [{ id: ELEMENT_TAB, label: t(`book.tray.elementTab.${elementTab.element.type}`), tint: elementTab.tint, dot: true, divider: true }] : []),
+    ...groups.map(({ id }) => {
+      const Icon = TRAY_GROUP_ICONS[id];
+      return { id, label: groupLabel(id), description: id === 'layouts' ? layoutsTitle : groupLabel(id), icon: <Icon aria-hidden="true" width={15} height={15} /> };
+    }),
+  ];
 
   return (
-    <div
-      role="region"
-      aria-label={t('book.tray.label')}
-      data-testid="tray"
-      data-variant={variant}
-      data-tray-trip={trip.tripId}
-      className={side ? 'relative flex h-full min-h-0 flex-col' : 'relative'}
-      style={{
-        background: 'var(--book-grain), var(--book-tray)',
-        color: 'var(--book-ink)',
-        borderLeft: side ? `3px solid ${ruleColor ?? 'var(--book-linen)'}` : undefined,
-        boxShadow: side ? '-10px 0 24px -14px rgb(40 30 10/.4)' : sheet ? '0 0 0 1px var(--book-desk-line), 0 -12px 28px -12px rgb(40 30 10/.4)' : '0 -1px 0 var(--book-desk-line), 0 -10px 24px -14px rgb(40 30 10/.3)',
-        borderRadius: sheet ? `${TRAY.sheet.radius}px ${TRAY.sheet.radius}px 0 0` : undefined,
-        paddingBottom: sheet ? 'var(--safe-bottom)' : undefined,
-      }}
+    <TrayFrame
+      variant={variant}
+      tabs={tabs}
+      active={activeTab}
+      onSelect={selectTab}
+      label={t('book.tray.label')}
+      expandRequest={layoutsRequest}
+      rootAttrs={{ 'data-tray-trip': trip.tripId }}
     >
-      {ruleColor && !side && (
-        <span
-          aria-hidden="true"
-          data-testid="tray-rule"
-          className="pointer-events-none absolute inset-x-0 top-0 h-[3px]"
-          style={{ background: ruleColor, borderRadius: sheet ? `${TRAY.sheet.radius}px ${TRAY.sheet.radius}px 0 0` : undefined }}
-        />
-      )}
-      {variant === 'desk' && (
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0"
-          style={{ top: -TRAY.desk.lipPx, height: TRAY.desk.lipPx, background: 'var(--book-weave), var(--book-linen)', boxShadow: '0 -1px 0 var(--book-linen-edge)' }}
-        />
-      )}
-      {sheet && (
-        <button
-          type="button"
-          data-testid="tray-handle"
-          aria-label={t('book.tray.toggle')}
-          aria-expanded={expanded}
-          onPointerDown={onHandleDown}
-          onPointerUp={onHandleUp}
-          onPointerCancel={() => (dragStart.current = null)}
-          onClick={() => {
-            if (dragged.current) dragged.current = false;
-            else setExpanded((e) => !e);
-          }}
-          className={`mx-auto flex h-5 w-24 items-center justify-center border-0 bg-transparent p-0 ${FOCUS}`}
-          style={{ touchAction: 'none' }}
-        >
-          <i className="block rounded-[3px]" style={{ width: TRAY.sheet.handle.w, height: TRAY.sheet.handle.h, background: 'var(--book-pencil)' }} />
-        </button>
-      )}
-      <div
-        ref={tabsWheelRef}
-        role="tablist"
-        aria-label={t('book.tray.tabs')}
-        onKeyDown={onTabKey}
-        className="flex flex-none items-center overflow-x-auto border-b border-[var(--book-rule)] [scrollbar-width:none]"
-        style={{ height: metrics.tabsH, padding: sheet || side ? '0 10px' : '0 20px', gap: sheet || side ? 0 : 4 }}
-      >
-        {elementTab && (
-          <>
-            <button
-              type="button"
-              role="tab"
-              id="tray-tab-element"
-              aria-selected={onElement}
-              tabIndex={onElement ? 0 : -1}
-              ref={(node) => {
-                tabRefs.current[ELEMENT_TAB] = node;
-              }}
-              aria-controls="tray-panel"
-              aria-label={t(`book.tray.elementTab.${elementTab.element.type}`)}
-              data-testid="tray-tab-element"
-              onClick={() => selectTab(ELEMENT_TAB)}
-              className={tabClass}
-              style={{
-                height: tabHeight,
-                padding: `0 ${metrics.tabPadX}px`,
-                fontFamily: 'var(--font-sans)',
-                color: onElement ? elementTab.tint.ink : 'var(--book-ink-3)',
-                background: onElement ? elementTab.tint.soft : 'transparent',
-                boxShadow: onElement ? `inset 0 -2px 0 ${elementTab.tint.accent}` : undefined,
-              }}
-            >
-              <i aria-hidden="true" className="block size-[9px] flex-none rounded-full" style={{ background: elementTab.tint.accent }} />
-              {t(`book.tray.elementTab.${elementTab.element.type}`)}
-            </button>
-            <span aria-hidden="true" className="mx-1 h-[18px] w-px flex-none" style={{ background: 'var(--book-rule-strong)' }} />
-          </>
-        )}
-        {groups.map(({ id }) => {
-          const Icon = TRAY_GROUP_ICONS[id];
-          const on = id === activeTab;
-          const title = id === 'layouts' ? layoutsTitle : groupLabel(id);
-          return (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              id={`tray-tab-${id}`}
-              aria-selected={on}
-              tabIndex={on ? 0 : -1}
-              ref={(node) => {
-                tabRefs.current[id] = node;
-              }}
-              aria-controls="tray-panel"
-              aria-label={title}
-              title={title}
-              data-testid={`tray-tab-${id}`}
-              onClick={() => selectTab(id)}
-              className={tabClass}
-              style={{
-                height: tabHeight,
-                padding: `0 ${metrics.tabPadX}px`,
-                fontFamily: 'var(--font-sans)',
-                color: on ? 'var(--book-ink)' : 'var(--book-ink-3)',
-                background: on ? 'var(--book-brass-soft)' : 'transparent',
-                boxShadow: on ? 'inset 0 -2px 0 var(--book-brass)' : undefined,
-              }}
-            >
-              <Icon aria-hidden="true" width={15} height={15} />
-              {groupLabel(id)}
-            </button>
-          );
-        })}
-      </div>
-      <div
-        key={activeTab}
-        ref={panelWheelRef}
-        role="tabpanel"
-        id="tray-panel"
-        aria-labelledby={`tray-tab-${activeTab}`}
-        data-testid="tray-panel"
-        data-expanded={sheet ? expanded : undefined}
-        className={`flex [scrollbar-width:thin] ${side ? 'min-h-0 flex-1 flex-wrap content-start overflow-y-auto overflow-x-hidden' : sheet && expanded ? 'flex-wrap content-start overflow-y-auto overflow-x-hidden' : 'overflow-x-auto overflow-y-hidden'}`}
-        style={{ padding: metrics.rowPad, gap: metrics.rowGap, maxHeight: sheet && expanded ? TRAY.sheet.fullMaxHeight : undefined, minHeight: side ? undefined : sheet ? TRAY.panelMinPx.sheet : TRAY.panelMinPx.desk }}
-      >
-        {onElement ? (
-          <ElementOptions element={elementTab.element} groups={elementTab.groups} tint={elementTab.tint} onOption={onOption!} touch={touch} wrap={side || (sheet && expanded)} />
+      {({ touch, wrap }) =>
+        onElement ? (
+          <ElementOptions element={elementTab.element} groups={elementTab.groups} tint={elementTab.tint} onOption={onOption!} touch={touch} wrap={wrap} />
         ) : tab === 'layouts' ? (
           <LayoutPicker currentLayoutId={page.layoutId} suggested={suggested} disabled={idle} onApply={onApplyLayout} />
         ) : (
           group.items?.map((type) => itemsOf(type))
-        )}
-      </div>
-    </div>
+        )
+      }
+    </TrayFrame>
   );
 }

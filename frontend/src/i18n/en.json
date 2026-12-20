@@ -823,11 +823,18 @@
       "pickPhoto": "Choose a cover photo",
       "titleLabel": "Book title",
       "nameLabel": "Name on the cover",
-      "samples": {
+      "toolbox": {
+        "tab": { "material": "Material", "label": "Label", "photo": "Photo" },
         "linen": "Linen",
         "foil": "Foil",
         "emblem": "Emblem",
-        "front": "Front"
+        "text": "Text",
+        "shape": "Shape",
+        "plate": "Plate",
+        "none": "None",
+        "replace": "Replace",
+        "photoTile": "Cover photo",
+        "noPhoto": "No photo yet"
       },
       "linen": {
         "forest": "Forest",
@@ -847,11 +854,6 @@
         "wave": "Wave",
         "plane": "Plane",
         "none": "No emblem"
-      },
-      "front": {
-        "photo": "Photo",
-        "label": "Label",
-        "plain": "Plain"
       }
     },
     "bookplate": {

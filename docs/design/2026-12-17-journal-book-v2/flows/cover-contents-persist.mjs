@@ -3,7 +3,6 @@ import { LIMITS, openBook, waitForTurnEnd } from './book.mjs';
 
 const BOOK_ENDPOINT = '/api/atlas/journal/book';
 const DESKTOP_MIN_WIDTH = 1024;
-const BESIDE_MIN_WIDTH = 1180;
 const SAVE_WAIT_MS = 8000;
 const POLL_MS = 150;
 const TITLE_MAX = 80;
@@ -149,9 +148,10 @@ export default async function ({ page, baseUrl, viewport, shot }) {
 
   // The cover: materials beside the book (in the footer on a phone), typing on the cover.
   await enterDesign(page);
-  const samples = page.getByTestId('material-samples');
-  await samples.waitFor({ timeout: LIMITS.waitMs });
-  assert.equal(await samples.getAttribute('data-placement'), desktop && viewport.width >= BESIDE_MIN_WIDTH ? 'beside' : 'footer', 'material samples are in the wrong place for this width');
+  const toolbox = page.getByTestId('tray');
+  await toolbox.waitFor({ timeout: LIMITS.waitMs });
+  assert.equal(await toolbox.locator('[role=tab][aria-selected=true]').getAttribute('data-testid'), 'tray-tab-material', 'the cover toolbox does not open on Material');
+  assert.equal(await page.getByTestId('material-samples').count(), 0, 'material samples still show beside or under the cover');
   assert.equal(await page.getByTestId('book-cover-label').count(), 0, 'designing shows the label plate instead of the empty photo window');
   const emptyWindow = page.getByTestId('book-cover-window');
   await emptyWindow.waitFor({ timeout: LIMITS.waitMs });
@@ -166,6 +166,7 @@ export default async function ({ page, baseUrl, viewport, shot }) {
   await page.getByTestId('book-cover-title').click();
   await shot('cover-design');
 
+  await page.getByTestId('tray-tab-material').click();
   await page.getByTestId(`cover-linen-${linen}`).click();
   assert.equal(await page.getByTestId('book-cover-face').getAttribute('data-linen'), linen, 'the cover did not change linen');
   await until(page, 'the linen', (book) => book.cover.linen === linen);
@@ -254,6 +255,7 @@ export default async function ({ page, baseUrl, viewport, shot }) {
     await page.keyboard.press('ArrowLeft');
     await waitForTurnEnd(page);
   }
+  await page.getByTestId('tray-tab-material').click();
   await page.getByTestId(`cover-linen-${originalLinen}`).click();
   if (originalTitle === undefined) await typeInto(page, 'book-cover-title', '');
   else await typeInto(page, 'book-cover-title', originalTitle);

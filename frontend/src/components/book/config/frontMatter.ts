@@ -45,9 +45,10 @@ export const COVER_STYLE = {
   ruleShadow: '0 1px 0 rgb(255 255 255/.1), inset 0 1px 0 rgb(255 255 255/.07)',
   windowShadow: '0 0 0 3px rgb(0 0 0/.14), 0 1px 0 3px rgb(255 255 255/.1)',
   windowInset: 'inset 0 3px 7px rgb(0 0 0/.6), inset 0 0 0 1px rgb(0 0 0/.3)',
+  /** The label plate lies sunk in the board like the window, a little lighter. */
+  labelInset: 'inset 0 3px 7px rgb(0 0 0/.45), inset 0 0 0 1px rgb(0 0 0/.3)',
   /** A window with no photo yet: the cut board shows dark, and the foil mark says a picture belongs here. */
   windowEmpty: 'rgb(0 0 0/.34)',
-  labelShadow: '0 0 0 1px var(--book-foil-flat), 0 2px 4px rgb(0 0 0/.35)',
 } as const;
 
 export const ENDPAPER = {
@@ -93,17 +94,17 @@ export const PAPER_SELECTION = 'selection:bg-[var(--book-brass-soft)]';
 /** Typed-on text in design mode: the stitched frame sits `frameInset` outside the text, the pins on three of its corners; an empty field keeps a dotted writing line `minWidth` wide. */
 export const TEXT_EDIT = { commitMs: 600, frameInset: 7, minWidth: 96, cueLine: '1.5px dotted currentColor', cueOpacity: 0.55 } as const;
 
-/** Material samples (sheet g): the card sizes and where the set lies beside the closed book on the desk. */
-export const SAMPLES = {
-  linen: { w: 36, h: 50 },
-  foil: 32,
-  die: 38,
-  front: { w: 38, h: 50 },
-  /** Distance from the book frame's edge to the samples. */
-  gapFromBook: 48,
-  /** The samples sit beside the book only where the desk is this much wider than the book; below it they move to the footer. */
-  besideMinWidth: 1180,
-  pinOffset: -5,
+/** The cover toolbox's tabs, in order; the first is shown when the cover opens. */
+export const COVER_TABS = ['material', 'label', 'photo'] as const;
+export type CoverTab = (typeof COVER_TABS)[number];
+
+/** The cover toolbox (sheet e5): the foil disc and emblem die beside a chip's text, and the photo tile. */
+export const COVER_TOOLBOX = {
+  foilDotPx: 14,
+  dieDotPx: 20,
+  emblemPx: 14,
+  photoTile: { w: 72, h: 54, empty: '#10261F' },
+  nameFieldPx: 200,
 } as const;
 
 /** The bookplate tags (sheet h): a kraft tag under the plate and the pill that hands the wording back to the cover. */

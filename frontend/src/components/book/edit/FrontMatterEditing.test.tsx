@@ -185,6 +185,8 @@ describe('editing the cover, bookplate and contents in place', () => {
 
     fireEvent.click(screen.getByTestId('cover-linen-navy'));
     expect(face()).toHaveAttribute('data-linen', 'navy');
+    await waitFor(() => expect(mocks.saveBook).toHaveBeenCalled(), { timeout: 4000 });
+    expect(savedBook(mocks.saveBook.mock.calls.length - 1).cover.linen).toBe('navy');
 
     fireEvent.click(screen.getByTestId('design-undo'));
     expect(face()).toHaveAttribute('data-linen', before);
@@ -250,19 +252,171 @@ describe('contents decor in design mode', () => {
   });
 });
 
-describe('cover photo', () => {
-  it('the photo front lists the images of the trips and a pick becomes the cover window', async () => {
+describe('the cover toolbox', () => {
+  const tab = (id: string) => screen.getByTestId(`tray-tab-${id}`);
+  const face = () => screen.getByTestId('book-cover-face');
+
+  it('takes the place of the page tray on the cover with Material, Label and Photo, Material first', async () => {
     await mounted();
+    expect(screen.queryByTestId('tray')).toBeNull();
     await enterDesign();
 
-    fireEvent.click(screen.getByTestId('cover-front-photo'));
+    const tabs = within(await screen.findByTestId('tray')).getAllByRole('tab');
+    expect(tabs.map((node) => node.textContent)).toEqual(['Material', 'Label', 'Photo']);
+    expect(tab('material')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('cover-linen-forest')).toBeInTheDocument();
+    expect(screen.getByTestId('cover-foil-brass')).toBeInTheDocument();
+    expect(screen.getByTestId('cover-emblem-compass')).toBeInTheDocument();
+    expect(screen.queryByTestId('material-samples')).toBeNull();
+  });
+
+  it('gives the tray back when the book turns off the cover and when design ends', async () => {
+    await mounted();
+    await enterDesign();
+    await openInside();
+    expect(screen.queryByTestId('tray-tab-material')).toBeNull();
+    expect(screen.getByTestId('tray-tab-memories')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('design-done'));
+    await waitFor(() => expect(screen.queryByTestId('tray')).toBeNull());
+  });
+
+  it('a foil pick is one undo step', async () => {
+    await mounted();
+    await enterDesign();
+    const before = face().getAttribute('data-foil');
+    fireEvent.click(screen.getByTestId('cover-foil-silver'));
+    expect(face()).toHaveAttribute('data-foil', 'silver');
+    expect(screen.getByTestId('cover-foil-silver')).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByTestId('design-undo'));
+    expect(face()).toHaveAttribute('data-foil', before);
+    expect(screen.getByTestId('design-undo')).toBeDisabled();
+  });
+
+  it('Label None and Plate switch the front and each is undoable', async () => {
+    await mounted(bookWith((d) => { d.cover.front = 'label'; }));
+    await enterDesign();
+    fireEvent.click(tab('label'));
+    expect(tab('label')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('cover-shape-label')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('cover-shape-plain')).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(screen.getByTestId('cover-shape-plain'));
+    expect(face()).toHaveAttribute('data-front', 'plain');
+    expect(screen.getByTestId('cover-shape-plain')).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByTestId('cover-shape-label'));
+    expect(face()).toHaveAttribute('data-front', 'label');
+
+    fireEvent.click(screen.getByTestId('design-undo'));
+    expect(face()).toHaveAttribute('data-front', 'plain');
+    fireEvent.click(screen.getByTestId('design-undo'));
+    expect(face()).toHaveAttribute('data-front', 'label');
+  });
+
+  it('the Label text field writes the name line', async () => {
+    await mounted(bookWith((d) => { d.cover.front = 'label'; }));
+    await enterDesign();
+    fireEvent.click(tab('label'));
+    const field = screen.getByTestId('cover-name-input');
+    expect(field).toHaveTextContent(NAME_LINE);
+
+    typeInto(field, 'Norway 2026');
+    expect(within(screen.getByTestId('book-cover-label')).getByTestId('book-cover-name')).toHaveTextContent('Norway 2026');
+    fireEvent.keyDown(field, { key: 'Enter' });
+    await waitFor(() => expect(mocks.saveBook).toHaveBeenCalled(), { timeout: 4000 });
+    expect(savedBook(mocks.saveBook.mock.calls.length - 1).cover.nameLine).toBe('Norway 2026');
+    fireEvent.click(screen.getByTestId('design-undo'));
+    expect(field).toHaveTextContent(NAME_LINE);
+  });
+
+  it('Escape in the Label text field restores what it held at focus and leaves no undo step', async () => {
+    await mounted(bookWith((d) => { d.cover.front = 'label'; }));
+    await enterDesign();
+    fireEvent.click(tab('label'));
+    const field = screen.getByTestId('cover-name-input');
+
+    typeInto(field, 'Norway');
+    await waitFor(() => expect(screen.getByTestId('design-undo')).toBeEnabled(), { timeout: 2000 });
+    typeInto(field, 'Norway 2026');
+    fireEvent.keyDown(field, { key: 'Escape' });
+
+    expect(field).toHaveTextContent(NAME_LINE);
+    expect(within(screen.getByTestId('book-cover-label')).getByTestId('book-cover-name')).toHaveTextContent(NAME_LINE);
+    expect(screen.getByTestId('design-undo')).toBeDisabled();
+  });
+
+  it('the Label text stops at the book limit and Enter leaves the field', async () => {
+    await mounted();
+    await enterDesign();
+    fireEvent.click(tab('label'));
+    const field = screen.getByTestId('cover-name-input');
+    typeInto(field, 'x'.repeat(100));
+    expect(field.textContent).toHaveLength(BOOK_LIMITS.textChars);
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(document.activeElement).not.toBe(field);
+  });
+
+  it('a photo tile with no photo opens the picker and a pick becomes the cover window', async () => {
+    await mounted();
+    await enterDesign();
+    fireEvent.click(tab('photo'));
+
+    fireEvent.click(screen.getByTestId('cover-photo-tile'));
     expect(screen.queryByTestId('photo-upload')).toBeNull();
     fireEvent.click(await screen.findByTestId('photo-choice-img-1'));
 
-    await waitFor(() => expect(screen.getByTestId('book-cover-face')).toHaveAttribute('data-front', 'photo'));
+    await waitFor(() => expect(face()).toHaveAttribute('data-front', 'photo'));
     expect(screen.getByTestId('book-cover-window').querySelector('img')).toHaveAttribute('src', expect.stringContaining('img-1'));
     await waitFor(() => expect(mocks.saveBook).toHaveBeenCalled(), { timeout: 4000 });
     expect(savedBook(mocks.saveBook.mock.calls.length - 1).cover).toMatchObject({ front: 'photo', photoAttachmentId: 'img-1' });
+  });
+
+  it('with a photo the tile switches back to it, Replace asks for another and None makes the cover plain', async () => {
+    await mounted(bookWith((d) => { d.cover.front = 'plain'; d.cover.photoAttachmentId = 'img-1'; }));
+    await enterDesign();
+    fireEvent.click(tab('photo'));
+    expect(screen.getByTestId('cover-photo-tile')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByTestId('cover-shape-plain')).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(screen.getByTestId('cover-photo-tile'));
+    expect(face()).toHaveAttribute('data-front', 'photo');
+    expect(screen.queryByTestId('photo-choice-img-1')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('cover-photo-replace'));
+    expect(await screen.findByTestId('photo-choice-img-1')).toBeInTheDocument();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByTestId('photo-choice-img-1')).toBeNull());
+
+    fireEvent.click(screen.getByTestId('cover-shape-plain'));
+    expect(face()).toHaveAttribute('data-front', 'plain');
+    fireEvent.click(screen.getByTestId('design-undo'));
+    expect(face()).toHaveAttribute('data-front', 'photo');
+  });
+
+  it('pressing the label on the cover opens the Label tab, pressing the photo window opens the Photo tab', async () => {
+    await mounted(bookWith((d) => { d.cover.front = 'label'; }));
+    await enterDesign();
+    expect(tab('material')).toHaveAttribute('aria-selected', 'true');
+    fireEvent.click(screen.getByTestId('book-cover-label'));
+    expect(tab('label')).toHaveAttribute('aria-selected', 'true');
+    fireEvent.click(tab('material'));
+    fireEvent.click(screen.getByTestId('book-cover-label'));
+    expect(tab('label')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('pressing the photo window opens the Photo tab', async () => {
+    await mounted();
+    await enterDesign();
+    expect(tab('material')).toHaveAttribute('aria-selected', 'true');
+    fireEvent.click(screen.getByTestId('book-cover-window'));
+    expect(tab('photo')).toHaveAttribute('aria-selected', 'true');
+  });
+});
+
+describe('the label on the cover', () => {
+  it('is sunk into the board with an inset shadow, in reading and in design', async () => {
+    await mounted();
+    expect(within(screen.getByTestId('book-cover-label')).getByTestId('book-cover-label-inset')).toBeInTheDocument();
   });
 });
 

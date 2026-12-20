@@ -26,6 +26,7 @@ export default {
     'docs/design/2026-12-19-journal-feedback/flows/phone-design-bar.flow.mjs',
     'docs/design/2026-12-19-journal-feedback/flows/ribbon-landscape.flow.mjs',
     'docs/design/2026-12-19-journal-feedback/flows/element-tab.flow.mjs',
+    'docs/design/2026-12-19-journal-feedback/flows/cover-toolbox.flow.mjs',
   ],
   ignoreRequests: [{ url: /\/api\/auth\/me$/, status: 401 }],
 };

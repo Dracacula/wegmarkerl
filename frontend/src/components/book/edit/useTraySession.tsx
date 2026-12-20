@@ -7,7 +7,8 @@ import { addElementToPage, buildTrayElement, placeElementAt, trayItemStatus, tra
 import { place } from '../state/quickAdd';
 import type { UseBookResult } from '../state/useBook';
 import type { PhotoPickRequest } from './PhotoPickerDialog';
-import { Tray, type TrayVariant } from './Tray';
+import { Tray } from './Tray';
+import type { TrayVariant } from './TrayFrame';
 import type { ElementRef, TrayDragSource } from './useDragController';
 
 export interface PageRef {

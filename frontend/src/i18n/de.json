@@ -823,11 +823,18 @@
       "pickPhoto": "Titelfoto auswählen",
       "titleLabel": "Buchtitel",
       "nameLabel": "Name auf dem Einband",
-      "samples": {
+      "toolbox": {
+        "tab": { "material": "Material", "label": "Etikett", "photo": "Foto" },
         "linen": "Leinen",
         "foil": "Folie",
         "emblem": "Emblem",
-        "front": "Front"
+        "text": "Text",
+        "shape": "Form",
+        "plate": "Schild",
+        "none": "Ohne",
+        "replace": "Ersetzen",
+        "photoTile": "Titelfoto",
+        "noPhoto": "Noch kein Foto"
       },
       "linen": {
         "forest": "Wald",
@@ -847,11 +854,6 @@
         "wave": "Welle",
         "plane": "Flugzeug",
         "none": "Kein Emblem"
-      },
-      "front": {
-        "photo": "Foto",
-        "label": "Schild",
-        "plain": "Schlicht"
       }
     },
     "bookplate": {

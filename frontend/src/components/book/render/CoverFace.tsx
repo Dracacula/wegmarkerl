@@ -1,6 +1,6 @@
 import { ImagePlus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { COVER_FACE, COVER_FOILS, COVER_STYLE } from '../config/frontMatter';
+import { COVER_FACE, COVER_FOILS, COVER_STYLE, type CoverTab } from '../config/frontMatter';
 import { effectiveNameLine, type JournalBookDocument } from '../domain/bookDocument';
 import { BOOK_LIMITS } from '../config/stage';
 import type { BookEdits } from '../edit/useBookEdits';
@@ -14,6 +14,8 @@ interface CoverFaceProps {
   photoUrl?: string;
   /** Present while designing: the title and the name line take typing. */
   edits?: BookEdits;
+  /** Pressing the label or the photo window while designing: the toolbox shows that tab. */
+  onTab?(tab: CoverTab): void;
 }
 
 const CLAMP = (lines: number) =>
@@ -38,7 +40,7 @@ const FOIL_SELECTION = 'selection:bg-white/25 selection:[-webkit-text-fill-color
 const NAME_STYLE = { ...CLAMP(COVER_FACE.nameMaxLines), fontSize: COVER_FACE.nameSize, letterSpacing: '0.08em' } as const;
 
 /** The outside of the front board: groove, ruled frame, emblem, title, name line and the photo window or label. */
-export function CoverFace({ book, displayName, photoUrl, edits }: CoverFaceProps) {
+export function CoverFace({ book, displayName, photoUrl, edits, onTab }: CoverFaceProps) {
   const { t } = useTranslation();
   const { cover } = book;
   const foil = COVER_FOILS[cover.foil as keyof typeof COVER_FOILS] ?? COVER_FOILS.brass;
@@ -113,6 +115,7 @@ export function CoverFace({ book, displayName, photoUrl, edits }: CoverFaceProps
           <div
             data-testid="book-cover-window"
             data-empty={photoUrl ? undefined : 'true'}
+            onClick={() => onTab?.('photo')}
             className="relative mt-auto shrink-0"
             style={{ width: COVER_FACE.windowW, aspectRatio: COVER_FACE.windowRatio, marginBottom: COVER_FACE.windowBottom, boxShadow: COVER_STYLE.windowShadow }}
           >
@@ -136,6 +139,7 @@ export function CoverFace({ book, displayName, photoUrl, edits }: CoverFaceProps
         {front === 'label' && (
           <div
             data-testid="book-cover-label"
+            onClick={() => onTab?.('label')}
             className="relative mt-auto flex shrink-0 items-center justify-center text-center text-[var(--book-ink)]"
             style={{
               width: COVER_FACE.windowW,
@@ -143,7 +147,7 @@ export function CoverFace({ book, displayName, photoUrl, edits }: CoverFaceProps
               marginBottom: COVER_FACE.windowBottom,
               padding: COVER_FACE.labelPad,
               background: 'var(--book-grain), var(--book-paper)',
-              boxShadow: COVER_STYLE.labelShadow,
+              boxShadow: COVER_STYLE.windowShadow,
               fontFamily: 'var(--font-hand)',
               fontSize: COVER_FACE.labelSize,
               lineHeight: 1.2,
@@ -163,6 +167,7 @@ export function CoverFace({ book, displayName, photoUrl, edits }: CoverFaceProps
             ) : (
               <span style={CLAMP(COVER_FACE.labelMaxLines)}>{nameLine}</span>
             )}
+            <span aria-hidden="true" data-testid="book-cover-label-inset" className="pointer-events-none absolute inset-0" style={{ boxShadow: COVER_STYLE.labelInset }} />
           </div>
         )}
       </div>

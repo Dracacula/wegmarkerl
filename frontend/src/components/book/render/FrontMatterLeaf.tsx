@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { JournalTripDto } from '@/lib/types';
+import type { CoverTab } from '../config/frontMatter';
 import type { JournalBookDocument } from '../domain/bookDocument';
 import { BOOK_LEVEL_TRIP, BOOK_SCOPE_ID, CONTENTS_PAGE_ID } from '../domain/bookScope';
 import type { BookLeaf, ContentsRow } from '../domain/bookSequence';
@@ -22,6 +23,8 @@ export interface FrontMatter {
   onJump(leafKey: string): void;
   /** Design mode of the book's own faces: set while designing, with the edits it makes. */
   edits?: BookEdits;
+  /** Pressing the cover's label or photo window: opens that tab of the cover toolbox. */
+  onCoverTab?(tab: CoverTab): void;
   /** The contents decor in design mode: what is selected, the tools over the page and an element's own edits. */
   decor?: {
     selectedId?: string;
@@ -35,7 +38,7 @@ export function FrontMatterLeaf({ leaf, front }: { leaf: BookLeaf; front: FrontM
   if (leaf.kind === 'cover') {
     return (
       <CoverBoard>
-        <CoverFace book={front.book} displayName={front.displayName} photoUrl={front.coverPhotoUrl} edits={front.edits} />
+        <CoverFace book={front.book} displayName={front.displayName} photoUrl={front.coverPhotoUrl} edits={front.edits} onTab={front.onCoverTab} />
       </CoverBoard>
     );
   }
