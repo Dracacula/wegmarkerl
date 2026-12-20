@@ -316,7 +316,23 @@ public sealed record SharedJournalDto(
     string DocumentJson,
     SharedJournalCoverDto? Cover,
     DateOnly Today,
-    DateOnly? BeginsOn);
+    DateOnly? BeginsOn,
+    IReadOnlyList<SharedJournalMarkerDto> Markers);
+
+/// <summary>A book marker of the shared chapter; <c>PageId</c> is null for a chapter tab that is not tied to a page.</summary>
+public sealed record SharedJournalMarkerDto(
+    string Id,
+    string Kind,
+    string? PageId,
+    string? Edge,
+    double? Offset,
+    string? Colour,
+    string? Text,
+    double? X,
+    double? Y,
+    double? W,
+    double? Rotation,
+    string? Tint);
 
 /// <summary>Title and name line are null when the owner never wrote them; the client shows its localized default.</summary>
 public sealed record SharedJournalCoverDto(

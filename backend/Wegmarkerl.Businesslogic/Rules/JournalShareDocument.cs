@@ -6,7 +6,8 @@ namespace Wegmarkerl.Businesslogic.Rules;
 public sealed record JournalShareView(
     JournalDocument Document,
     IReadOnlySet<Guid> AllowedImageIds,
-    DateOnly? BeginsOn);
+    DateOnly? BeginsOn,
+    IReadOnlyList<SharedJournalMarkerDto> Markers);
 
 /// <summary>
 /// What a share link may show of a chapter. Pure and the only filter on the share path: pages of upcoming or undated
@@ -20,6 +21,8 @@ public static class JournalShareDocument
 
     /// <param name="tripImages">Every image of the trip with the day that owns it (null for trip-level images).</param>
     /// <param name="includeTickets">Booking references are removed from every element unless the link includes tickets.</param>
+    /// <param name="tripId">The shared trip; only book markers anchored to it are kept.</param>
+    /// <param name="bookMarkers">The markers of the book owner's book. Front-matter markers are dropped, and a marker on a page the link does not show is dropped with it.</param>
     /// <param name="shownCountryCodes">Countries of the stops on shown days. A stamp of any other country is dropped from every kept page, the opener included, because the stored opener can carry a country another trip unlocked. Null means none.</param>
     public static JournalShareView Build(
         JournalDocument filled,
@@ -27,7 +30,9 @@ public static class JournalShareDocument
         IReadOnlyList<(Guid Id, Guid? DayId)> tripImages,
         DateOnly today,
         bool includeTickets = false,
-        IReadOnlySet<string>? shownCountryCodes = null)
+        IReadOnlySet<string>? shownCountryCodes = null,
+        Guid tripId = default,
+        IReadOnlyList<JournalMarkerDoc>? bookMarkers = null)
     {
         var shownDayIds = ShownDayIds(days, today);
         var doc = JournalDocumentJson.Clone(filled);
@@ -77,7 +82,11 @@ public static class JournalShareDocument
             }
         }
 
-        return new JournalShareView(doc, allowed, doc.Pages.Any(p => p.Kind == JournalPageKinds.Day) ? null : BeginsOn(days, today));
+        return new JournalShareView(
+            doc,
+            allowed,
+            doc.Pages.Any(p => p.Kind == JournalPageKinds.Day) ? null : BeginsOn(days, today),
+            ShareableMarkers(bookMarkers ?? [], tripId, doc.Pages));
     }
 
     /// <summary>Ids of the days a link may show: dated, and not after today.</summary>
@@ -116,6 +125,21 @@ public static class JournalShareDocument
             OrDefault(cover.Emblem, JournalCatalog.DefaultEmblem),
             front,
             photoId);
+    }
+
+    private static List<SharedJournalMarkerDto> ShareableMarkers(
+        IReadOnlyList<JournalMarkerDoc> markers,
+        Guid tripId,
+        IReadOnlyList<JournalPageDoc> keptPages)
+    {
+        var keptPageIds = keptPages.Select(p => p.Id).ToHashSet(StringComparer.Ordinal);
+        return markers
+            .Where(m => m.Anchor is { ChapterTripId: { } chapter } anchor
+                && Guid.TryParse(chapter, out var id) && id == tripId
+                && (anchor.PageId is null || keptPageIds.Contains(anchor.PageId)))
+            .Select(m => new SharedJournalMarkerDto(
+                m.Id, m.Kind, m.Anchor!.PageId, m.Edge, m.Offset, m.Colour, m.Text, m.X, m.Y, m.W, m.Rotation, m.Tint))
+            .ToList();
     }
 
     private static string OrDefault(string? value, string fallback) => string.IsNullOrEmpty(value) ? fallback : value;

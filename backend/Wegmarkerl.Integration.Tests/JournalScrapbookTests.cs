@@ -1181,19 +1181,11 @@ public sealed class JournalScrapbookTests
 
     private static async Task SaveBookCoverAsync(HttpClient client, Guid? photoAttachmentId, string front)
     {
-        var book = new JournalBookDocument
-        {
-            Cover = new JournalBookCoverDoc
-            {
-                Title = "Summer",
-                NameLine = "Alex",
-                Linen = JournalCatalog.DefaultLinen,
-                Foil = JournalCatalog.DefaultFoil,
-                Emblem = JournalCatalog.DefaultEmblem,
-                Front = front,
-                PhotoAttachmentId = photoAttachmentId
-            }
-        };
+        var book = JournalBookDocument.CreateDefault();
+        book.Cover.Title = "Summer";
+        book.Cover.NameLine = "Alex";
+        book.Cover.Front = front;
+        book.Cover.PhotoAttachmentId = photoAttachmentId;
         var resp = await client.PutAsJsonAsync(
             "/api/atlas/journal/book",
             new SaveJournalBookRequest(0, JournalBookDocumentJson.Serialize(book)));

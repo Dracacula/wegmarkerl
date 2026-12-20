@@ -77,16 +77,16 @@ internal static class JournalShareResolver
             .Where(c => !string.IsNullOrWhiteSpace(c))
             .Select(c => c!.Trim().ToUpperInvariant())
             .ToHashSet(StringComparer.Ordinal);
-        var view = JournalShareDocument.Build(
-            filled, context.Days, tripImages, today, share.IncludeTickets, shownCountryCodes);
-
-        var book = await db.JournalBooks
+        var book = JournalBookDocumentJson.TryDeserialize(await db.JournalBooks
             .AsNoTracking()
             .Where(b => b.UserId == bookOwner)
             .Select(b => b.DocumentJson)
-            .FirstOrDefaultAsync(cancellationToken);
+            .FirstOrDefaultAsync(cancellationToken));
+        var view = JournalShareDocument.Build(
+            filled, context.Days, tripImages, today, share.IncludeTickets, shownCountryCodes, trip.Id, book?.Markers);
+
         var cover = JournalShareDocument.BuildCover(
-            JournalBookDocumentJson.TryDeserialize(book),
+            book,
             JournalShareDocument.ShareableImageIds(context.Days, tripImages, today));
 
         var allowed = new HashSet<Guid>(view.AllowedImageIds);

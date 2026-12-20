@@ -55,7 +55,30 @@
     "linens": ["forest", "navy", "oxblood", "sand", "charcoal"],
     "foils": ["brass", "silver", "blind"],
     "emblems": ["compass", "mountains", "wave", "plane", "none"],
-    "fronts": ["photo", "label", "plain"]
+    "fronts": ["photo", "label", "plain"],
+    "labelShapes": ["plate", "oval", "none"],
+    "labelPapers": ["ivory", "manila", "ochre"],
+    "windowShapes": ["rect", "oval", "arch"]
+  },
+  "tabColours": ["forest", "navy", "oxblood", "sand", "charcoal", "brass"],
+  "dividers": ["index", "folder", "flag"],
+  "contents": {
+    "designs": ["ledger", "route", "index"],
+    "days": ["none", "current", "all"]
+  },
+  "bookplate": {
+    "designs": ["ex-libris", "luggage-tag", "library-card"]
+  },
+  "markers": {
+    "kinds": ["ribbon", "tab", "sticky"],
+    "edges": ["top", "right", "bottom", "left"],
+    "frontMatter": ["cover", "bookplate", "contents"],
+    "stickyTints": ["butter", "rose", "sage", "sky"],
+    "max": 60,
+    "stickyTextMax": 280,
+    "maxOverhangFraction": 0.45,
+    "stage": { "w": 492, "h": 664 },
+    "sticky": { "minW": 12, "maxW": 40, "minRotation": -15, "maxRotation": 15 }
   },
   "autopilot": [
     { "hasTicket": true, "maxPhotos": 1, "layout": "ticket-note.v1" },

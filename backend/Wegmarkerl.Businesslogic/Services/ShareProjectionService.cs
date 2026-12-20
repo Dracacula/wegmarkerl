@@ -576,7 +576,8 @@ public sealed class ShareProjectionService(
             JournalDocumentJson.Serialize(resolved.View.Document),
             resolved.Cover,
             today,
-            resolved.View.BeginsOn);
+            resolved.View.BeginsOn,
+            resolved.View.Markers);
     }
 
     private async Task<IReadOnlyList<ShareLinkDto>> MapShareLinksWithCreatorsAsync(

@@ -119,7 +119,7 @@ public sealed class JournalBookTests
         Assert.Equal(0, book.Revision);
         Assert.Null(book.UpdatedAt);
         var doc = ParseDoc(book);
-        Assert.Equal(1, doc.Version);
+        Assert.Equal(3, doc.Version);
         Assert.Contains(doc.Cover.Linen, JournalCatalog.Linens);
         Assert.True(JournalBookDocumentValidator.Validate(book.DocumentJson, new HashSet<Guid>()).IsValid);
 
@@ -452,5 +452,194 @@ public sealed class JournalBookTests
             Assert.DoesNotContain("PRIVATE_BOOK_TITLE", text);
             Assert.DoesNotContain("journalBook", text, StringComparison.OrdinalIgnoreCase);
         }
+    }
+
+    [Fact]
+    public async Task PutBook_V1Document_IsAccepted_AndGetReturnsV3WithDefaults()
+    {
+        using var app = new WegmarkerlWebApplicationFactory();
+        var client = CreateCookieClient(app);
+        await RegisterAsync(client, "a@book.test", "Ada", first: true);
+        const string v1 = """{"version":1,"cover":{"title":"Old","linen":"navy","foil":"brass","emblem":"wave","front":"label"},"bookplate":{},"contents":{"chapters":{},"decor":[]}}""";
+
+        var put = await client.PutAsJsonAsync(BookUrl, new SaveJournalBookRequest(0, v1));
+        Assert.Equal(HttpStatusCode.OK, put.StatusCode);
+
+        var doc = ParseDoc(await ReadBookAsync(await client.GetAsync(BookUrl)));
+        Assert.Equal(3, doc.Version);
+        Assert.Equal("Old", doc.Cover.Title);
+        Assert.Equal("navy", doc.Cover.Linen);
+        Assert.Equal(JournalCatalog.DefaultLabelShape, doc.Cover.LabelShape);
+        Assert.Equal(JournalCatalog.DefaultContentsDesign, doc.Contents.Design);
+        Assert.Empty(doc.Markers);
+    }
+
+    [Fact]
+    public async Task PutBook_Version2Document_Returns400()
+    {
+        using var app = new WegmarkerlWebApplicationFactory();
+        var client = CreateCookieClient(app);
+        await RegisterAsync(client, "a@book.test", "Ada", first: true);
+        var v2 = JournalBookDocumentJson.Serialize(JournalBookDocument.CreateDefault()).Replace("\"version\":3", "\"version\":2");
+
+        var put = await client.PutAsJsonAsync(BookUrl, new SaveJournalBookRequest(0, v2));
+
+        Assert.Equal(HttpStatusCode.BadRequest, put.StatusCode);
+    }
+
+    [Fact]
+    public async Task DeletingAPhoto_RemovesItFromCoverContentsAndBookplate_BumpsRevision_AndTheNextSaveSucceeds()
+    {
+        using var app = new WegmarkerlWebApplicationFactory();
+        var owner = CreateCookieClient(app);
+        await RegisterAsync(owner, "a@book.test", "Ada", first: true);
+        var trip = await CreateTripAsync(owner, "Lisbon");
+        var photo = await UploadImageAsync(owner, trip.Id);
+        var keep = await UploadImageAsync(owner, trip.Id);
+        var put = await PutBookAsync(owner, 0, DocWith(d =>
+        {
+            d.Cover.Title = "Mine";
+            d.Cover.PhotoAttachmentId = photo.Id;
+            d.Contents.Decor.Add(PhotoElement(photo.Id));
+            d.Bookplate.Decor.Add(PhotoElement(photo.Id));
+            d.Bookplate.Decor.Add(new JournalElementDoc
+            {
+                Id = "p2", Type = "photo", X = 50, Y = 10, W = 30, H = 30, ZIndex = 2, AttachmentId = keep.Id.ToString(), Frame = "polaroid"
+            });
+        }));
+        Assert.Equal(HttpStatusCode.OK, put.StatusCode);
+
+        var delete = await owner.DeleteAsync($"/api/trips/{trip.Id}/attachments/{photo.Id}");
+        Assert.True(delete.IsSuccessStatusCode);
+
+        var read = await ReadBookAsync(await owner.GetAsync(BookUrl));
+        var doc = ParseDoc(read);
+        Assert.Equal(2, read.Revision);
+        Assert.Equal("Mine", doc.Cover.Title);
+        Assert.Null(doc.Cover.PhotoAttachmentId);
+        Assert.Empty(doc.Contents.Decor);
+        Assert.Equal(["p2"], doc.Bookplate.Decor.Select(e => e.Id));
+        Assert.DoesNotContain(photo.Id.ToString(), read.DocumentJson, StringComparison.OrdinalIgnoreCase);
+
+        var stale = await PutBookAsync(owner, 1, doc);
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        var next = await PutBookAsync(owner, read.Revision, doc);
+        Assert.Equal(HttpStatusCode.OK, next.StatusCode);
+    }
+
+    [Fact]
+    public async Task DeletingAPhoto_AlsoCleansAnotherUsersBookThatUsesIt()
+    {
+        using var app = new WegmarkerlWebApplicationFactory();
+        var owner = CreateCookieClient(app);
+        var member = CreateCookieClient(app);
+        await RegisterAsync(owner, "a@book.test", "Ada", first: true);
+        await RegisterAsync(member, "b@book.test", "Bo");
+        var trip = await CreateTripAsync(owner, "Shared");
+        var photo = await UploadImageAsync(owner, trip.Id);
+        await TestMembers.AddViaInvitationAsync(owner, member, trip.Id, "b@book.test", TripRole.Viewer);
+        await PutBookAsync(member, 0, DocWith(d => d.Bookplate.Decor.Add(PhotoElement(photo.Id))));
+
+        Assert.True((await owner.DeleteAsync($"/api/trips/{trip.Id}/attachments/{photo.Id}")).IsSuccessStatusCode);
+
+        var read = await ReadBookAsync(await member.GetAsync(BookUrl));
+        Assert.Equal(2, read.Revision);
+        Assert.Empty(ParseDoc(read).Bookplate.Decor);
+    }
+
+    [Fact]
+    public async Task GetBook_DropsUnreadableContentsAndBookplateDecorPhotos_WithoutWriting()
+    {
+        using var app = new WegmarkerlWebApplicationFactory();
+        var owner = CreateCookieClient(app);
+        var member = CreateCookieClient(app);
+        await RegisterAsync(owner, "a@book.test", "Ada", first: true);
+        var memberMe = await RegisterAsync(member, "b@book.test", "Bo");
+        var trip = await CreateTripAsync(owner, "Shared");
+        var photo = await UploadImageAsync(owner, trip.Id);
+        await TestMembers.AddViaInvitationAsync(owner, member, trip.Id, "b@book.test", TripRole.Viewer);
+        await PutBookAsync(member, 0, DocWith(d =>
+        {
+            d.Contents.Decor.Add(PhotoElement(photo.Id));
+            d.Bookplate.Decor.Add(PhotoElement(photo.Id));
+        }));
+        Assert.True((await owner.DeleteAsync($"/api/trips/{trip.Id}/members/{memberMe.Id}")).IsSuccessStatusCode);
+
+        var read = await ReadBookAsync(await member.GetAsync(BookUrl));
+
+        var doc = ParseDoc(read);
+        Assert.Empty(doc.Contents.Decor);
+        Assert.Empty(doc.Bookplate.Decor);
+        Assert.Equal(HttpStatusCode.OK, (await PutBookAsync(member, read.Revision, doc)).StatusCode);
+    }
+
+    [Fact]
+    public async Task PublicJournalShare_CarriesOnlyTheMarkersOfTheSharedTripThatItMayShow()
+    {
+        using var app = new WegmarkerlWebApplicationFactory();
+        var owner = CreateCookieClient(app);
+        var anon = CreateCookieClient(app);
+        await RegisterAsync(owner, "a@book.test", "Ada", first: true);
+        var shared = await CreateTripAsync(owner, "Shared trip");
+        var other = await CreateTripAsync(owner, "Other trip");
+        var put = await PutBookAsync(owner, 0, DocWith(d => d.Markers.AddRange(
+        [
+            new JournalMarkerDoc
+            {
+                Id = "tab-ok", Kind = "tab", Anchor = new JournalMarkerAnchorDoc { ChapterTripId = shared.Id.ToString() },
+                Edge = "right", Offset = 20, Colour = "brass", Text = "TAB_SHOWN"
+            },
+            new JournalMarkerDoc
+            {
+                Id = "sticky-hidden", Kind = "sticky", Anchor = new JournalMarkerAnchorDoc { ChapterTripId = shared.Id.ToString(), PageId = "no-such-page" },
+                X = 10, Y = 10, W = 20, Rotation = 0, Tint = "sage", Text = "SECRET_STICKY_UNSHARED_PAGE"
+            },
+            new JournalMarkerDoc
+            {
+                Id = "sticky-other", Kind = "sticky", Anchor = new JournalMarkerAnchorDoc { ChapterTripId = other.Id.ToString(), PageId = "opener" },
+                X = 10, Y = 10, W = 20, Rotation = 0, Tint = "sage", Text = "SECRET_STICKY_OTHER_TRIP"
+            },
+            new JournalMarkerDoc
+            {
+                Id = "ribbon-front", Kind = "ribbon", Anchor = new JournalMarkerAnchorDoc { FrontMatter = "contents" },
+                Edge = "top", Offset = 5, Colour = "navy"
+            }
+        ])));
+        Assert.Equal(HttpStatusCode.OK, put.StatusCode);
+        var shareResp = await owner.PostAsJsonAsync($"/api/trips/{shared.Id}/journal/shares", new CreateJournalShareRequest("Link"));
+        var share = (await shareResp.Content.ReadFromJsonAsync<ShareLinkDto>(JsonOptions))!;
+
+        var raw = await (await anon.GetAsync($"/api/shares/{share.Token}")).Content.ReadAsStringAsync();
+
+        using var json = JsonDocument.Parse(raw);
+        var markers = json.RootElement.GetProperty("journal").GetProperty("markers").EnumerateArray().ToList();
+        Assert.Equal(["tab-ok"], markers.Select(m => m.GetProperty("id").GetString()));
+        Assert.Equal("TAB_SHOWN", markers[0].GetProperty("text").GetString());
+        Assert.DoesNotContain("SECRET_STICKY", raw, StringComparison.Ordinal);
+        Assert.DoesNotContain("ribbon-front", raw, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Backup_FullExport_ExportsAV3BookWithMarkersUnchanged()
+    {
+        using var app = new WegmarkerlWebApplicationFactory();
+        var admin = CreateCookieClient(app);
+        var me = await RegisterAsync(admin, "a@book.test", "Ada", first: true);
+        var doc = DocWith(d =>
+        {
+            d.Bookplate.Note = "If found, please return to Graz";
+            d.Markers.Add(new JournalMarkerDoc
+            {
+                Id = "r1", Kind = "ribbon", Anchor = new JournalMarkerAnchorDoc { FrontMatter = "cover" },
+                Edge = "top", Offset = 12, Colour = "forest"
+            });
+        });
+        await PutBookAsync(admin, 0, doc);
+
+        var zip = await (await admin.GetAsync("/api/admin/backup")).Content.ReadAsByteArrayAsync();
+        using var manifest = JsonDocument.Parse(ReadZipEntryText(zip, "backup.json"));
+
+        var book = manifest.RootElement.GetProperty("journalBooks").EnumerateArray().Single(b => b.GetProperty("userId").GetGuid() == me.Id);
+        Assert.Equal(JournalBookDocumentJson.Serialize(doc), book.GetProperty("documentJson").GetString());
     }
 }

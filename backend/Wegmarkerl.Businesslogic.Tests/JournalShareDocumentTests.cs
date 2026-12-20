@@ -440,4 +440,90 @@ public sealed class JournalShareDocumentTests
         Assert.Equal(JournalCatalog.DefaultFront, cover.Front);
         Assert.Null(cover.PhotoAttachmentId);
     }
+
+    private static readonly Guid SharedTrip = Guid.NewGuid();
+
+    private static JournalMarkerDoc StickyOn(Guid trip, string? pageId, string id = "m-sticky") => new()
+    {
+        Id = id, Kind = "sticky", Anchor = new JournalMarkerAnchorDoc { ChapterTripId = trip.ToString(), PageId = pageId },
+        X = 10, Y = 10, W = 20, Rotation = 3, Tint = "rose", Text = "SECRET_STICKY"
+    };
+
+    private static JournalMarkerDoc TabOn(Guid trip, string? pageId, string id = "m-tab") => new()
+    {
+        Id = id, Kind = "tab", Anchor = new JournalMarkerAnchorDoc { ChapterTripId = trip.ToString(), PageId = pageId },
+        Edge = "right", Offset = 30, Colour = "brass", Text = "Day"
+    };
+
+    private static JournalMarkerDoc FrontMatterRibbon() => new()
+    {
+        Id = "m-front", Kind = "ribbon", Anchor = new JournalMarkerAnchorDoc { FrontMatter = "contents" },
+        Edge = "top", Offset = 10, Colour = "navy"
+    };
+
+    private static IReadOnlyList<string> SharedMarkerIds(JournalDocument doc, IReadOnlyList<JournalAutoFillDayFact> days, params JournalMarkerDoc[] markers) =>
+        JournalShareDocument.Build(doc, days, [], Today, tripId: SharedTrip, bookMarkers: markers).Markers.Select(m => m.Id).ToList();
+
+    [Fact]
+    public void Markers_OnShownPages_AreKept_WithTheirFields()
+    {
+        var day = Guid.NewGuid();
+        var doc = Doc(Opener(), DayPage(day));
+        var days = new[] { Day(day, 1, new DateOnly(2026, 7, 1)) };
+
+        var view = JournalShareDocument.Build(doc, days, [], Today, tripId: SharedTrip,
+            bookMarkers: [StickyOn(SharedTrip, $"p-{day}"), StickyOn(SharedTrip, "opener", "on-opener")]);
+
+        Assert.Equal(["m-sticky", "on-opener"], view.Markers.Select(m => m.Id));
+        var sticky = view.Markers[0];
+        Assert.Equal(("sticky", $"p-{day}", "SECRET_STICKY", "rose"), (sticky.Kind, sticky.PageId, sticky.Text, sticky.Tint));
+        Assert.Equal((10.0, 10.0, 20.0, 3.0), (sticky.X, sticky.Y, sticky.W, sticky.Rotation));
+    }
+
+    [Fact]
+    public void Markers_OnHiddenOrUpcomingPages_AreDropped_SoTheirTextNeverLeaves()
+    {
+        var past = Guid.NewGuid();
+        var future = Guid.NewGuid();
+        var doc = Doc(Opener(), DayPage(past), DayPage(future), Custom("after-future"));
+        var days = new[] { Day(past, 1, new DateOnly(2026, 7, 1)), Day(future, 2, new DateOnly(2026, 9, 1)) };
+
+        var ids = SharedMarkerIds(doc, days,
+            StickyOn(SharedTrip, $"p-{future}", "future"),
+            StickyOn(SharedTrip, "after-future", "after"),
+            StickyOn(SharedTrip, "gone-page", "unknown"),
+            StickyOn(SharedTrip, $"p-{past}", "past"),
+            TabOn(SharedTrip, $"p-{future}", "tab-future"));
+
+        Assert.Equal(["past"], ids);
+    }
+
+    [Fact]
+    public void Markers_FrontMatterAndOtherTrips_AreDropped()
+    {
+        var day = Guid.NewGuid();
+        var doc = Doc(Opener(), DayPage(day));
+        var days = new[] { Day(day, 1, new DateOnly(2026, 7, 1)) };
+
+        var ids = SharedMarkerIds(doc, days,
+            FrontMatterRibbon(),
+            StickyOn(Guid.NewGuid(), $"p-{day}", "other-trip"),
+            StickyOn(SharedTrip, $"p-{day}", "mine"));
+
+        Assert.Equal(["mine"], ids);
+    }
+
+    [Fact]
+    public void Markers_ATabWithoutAPage_IsKept()
+    {
+        var doc = Doc(Opener());
+
+        Assert.Equal(["m-tab"], SharedMarkerIds(doc, [], TabOn(SharedTrip, null)));
+    }
+
+    [Fact]
+    public void Markers_NoBookMarkers_YieldsNone()
+    {
+        Assert.Empty(JournalShareDocument.Build(Doc(Opener()), [], [], Today).Markers);
+    }
 }

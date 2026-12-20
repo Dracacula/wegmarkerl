@@ -337,6 +337,7 @@ public sealed class AttachmentService(
         if (trimJournal)
         {
             await RemoveFromJournalChaptersAsync(tripId, attachments, cancellationToken);
+            await RemoveFromJournalBooksAsync(attachments, cancellationToken);
         }
 
         var storageKeys = attachments
@@ -383,6 +384,40 @@ public sealed class AttachmentService(
             chapter.DocumentJson = JournalDocumentJson.Serialize(document);
             chapter.Revision++;
             chapter.UpdatedAt = now;
+        }
+    }
+
+    /// <summary>A book still holding a deleted image would answer every later save with 400, so every user's book is cleaned in the same save and its revision bumped; an open client then gets a 409 with the cleaned document.</summary>
+    private async Task RemoveFromJournalBooksAsync(List<Attachment> attachments, CancellationToken cancellationToken)
+    {
+        var imageIds = attachments.Where(a => a.Kind == AttachmentKind.Image).Select(a => a.Id).ToHashSet();
+        if (imageIds.Count == 0)
+        {
+            return;
+        }
+
+        // One query per id: a list-of-substrings predicate does not translate. The tracked rows are shared, so a book is found once.
+        var books = new Dictionary<Guid, JournalBook>();
+        foreach (var id in imageIds.Select(i => i.ToString().ToLowerInvariant()))
+        {
+            foreach (var book in await db.JournalBooks.Where(b => b.DocumentJson.ToLower().Contains(id)).ToListAsync(cancellationToken))
+            {
+                books[book.UserId] = book;
+            }
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        foreach (var book in books.Values)
+        {
+            var document = JournalBookDocumentJson.TryDeserialize(book.DocumentJson);
+            if (document is null || !JournalBookAttachmentReferences.RemovePhotos(document, imageIds.Contains))
+            {
+                continue;
+            }
+
+            book.DocumentJson = JournalBookDocumentJson.Serialize(document);
+            book.Revision++;
+            book.UpdatedAt = now;
         }
     }
 

@@ -120,7 +120,7 @@ public sealed class JournalBookService(
             : new JournalBookConflictException(ConflictMessage, await ToDtoAsync(latest, userId, cancellationToken));
     }
 
-    /// <summary>A cover photo the user can no longer read is dropped from what is returned; the stored row is left alone.</summary>
+    /// <summary>Photos the user can no longer read are dropped from what is returned (so the next save never fails on them); the stored row is left alone. A v1 row is returned upgraded.</summary>
     private async Task<JournalBookDto> ToDtoAsync(JournalBook row, Guid userId, CancellationToken cancellationToken)
     {
         var doc = JournalBookDocumentJson.TryDeserialize(row.DocumentJson);
@@ -129,18 +129,8 @@ public sealed class JournalBookService(
             return DefaultBook() with { Revision = row.Revision, UpdatedAt = row.UpdatedAt };
         }
 
-        if (doc.Cover?.PhotoAttachmentId is not { } coverPhotoId)
-        {
-            return ToStoredDto(row);
-        }
-
-        var readable = await ResolveReadableImageIdsAsync(userId, [coverPhotoId], cancellationToken);
-        if (readable.Contains(coverPhotoId))
-        {
-            return ToStoredDto(row);
-        }
-
-        doc.Cover.PhotoAttachmentId = null;
+        var readable = await ResolveReadableImageIdsAsync(userId, JournalBookAttachmentReferences.PhotoIds(doc), cancellationToken);
+        JournalBookAttachmentReferences.RemovePhotos(doc, id => !readable.Contains(id));
         return new JournalBookDto(JournalBookDocumentJson.Serialize(doc), row.Revision, row.UpdatedAt);
     }
 

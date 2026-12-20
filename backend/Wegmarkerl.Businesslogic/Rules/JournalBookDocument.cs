@@ -9,6 +9,7 @@ public sealed class JournalBookDocument
     public JournalBookCoverDoc Cover { get; set; } = new();
     public JournalBookplateDoc Bookplate { get; set; } = new();
     public JournalBookContentsDoc Contents { get; set; } = new();
+    public List<JournalMarkerDoc> Markers { get; set; } = [];
 
     /// <summary>Option defaults come from the shared catalog; text stays null so the client shows its localized default.</summary>
     public static JournalBookDocument CreateDefault() => new()
@@ -18,8 +19,13 @@ public sealed class JournalBookDocument
             Linen = JournalCatalog.DefaultLinen,
             Foil = JournalCatalog.DefaultFoil,
             Emblem = JournalCatalog.DefaultEmblem,
-            Front = JournalCatalog.DefaultFront
-        }
+            Front = JournalCatalog.DefaultFront,
+            LabelShape = JournalCatalog.DefaultLabelShape,
+            LabelPaper = JournalCatalog.DefaultLabelPaper,
+            WindowShape = JournalCatalog.DefaultWindowShape
+        },
+        Bookplate = new JournalBookplateDoc { Design = JournalCatalog.DefaultBookplateDesign },
+        Contents = new JournalBookContentsDoc { Design = JournalCatalog.DefaultContentsDesign }
     };
 }
 
@@ -31,18 +37,28 @@ public sealed class JournalBookCoverDoc
     public string Foil { get; set; } = string.Empty;
     public string Emblem { get; set; } = string.Empty;
     public string Front { get; set; } = string.Empty;
+    public string LabelShape { get; set; } = string.Empty;
+    public string LabelPaper { get; set; } = string.Empty;
+    public string WindowShape { get; set; } = string.Empty;
     public Guid? PhotoAttachmentId { get; set; }
 }
 
 public sealed class JournalBookplateDoc
 {
     public string? NameOverride { get; set; }
+    public string Design { get; set; } = string.Empty;
+    public string? Note { get; set; }
+    public List<JournalElementDoc> Decor { get; set; } = [];
 }
 
 public sealed class JournalBookContentsDoc
 {
     public string? Heading { get; set; }
     public string? Dedication { get; set; }
+    public string Design { get; set; } = string.Empty;
+
+    /// <summary>Null lets the client choose: the current day's entry, or none above six chapters.</summary>
+    public string? Days { get; set; }
     public Dictionary<string, JournalBookChapterEntryDoc> Chapters { get; set; } = [];
     public List<JournalElementDoc> Decor { get; set; } = [];
 }
@@ -51,6 +67,32 @@ public sealed class JournalBookChapterEntryDoc
 {
     public string? Title { get; set; }
     public bool? Hidden { get; set; }
+    public string? Colour { get; set; }
+    public string? Divider { get; set; }
+}
+
+public sealed class JournalMarkerDoc
+{
+    public string Id { get; set; } = string.Empty;
+    public string Kind { get; set; } = string.Empty;
+    public JournalMarkerAnchorDoc? Anchor { get; set; }
+    public string? Edge { get; set; }
+    public double? Offset { get; set; }
+    public string? Colour { get; set; }
+    public string? Text { get; set; }
+    public double? X { get; set; }
+    public double? Y { get; set; }
+    public double? W { get; set; }
+    public double? Rotation { get; set; }
+    public string? Tint { get; set; }
+}
+
+/// <summary>Exactly one of a chapter (with an optional page) or a front-matter leaf.</summary>
+public sealed class JournalMarkerAnchorDoc
+{
+    public string? ChapterTripId { get; set; }
+    public string? PageId { get; set; }
+    public string? FrontMatter { get; set; }
 }
 
 public static class JournalBookDocumentJson
@@ -67,7 +109,8 @@ public static class JournalBookDocumentJson
 
         try
         {
-            return JsonSerializer.Deserialize<JournalBookDocument>(json, JournalDocumentJson.SerializerOptions);
+            var raw = JsonSerializer.Deserialize<JournalBookDocument>(json, JournalDocumentJson.SerializerOptions);
+            return raw is null ? null : JournalBookDocumentUpgrade.ToCurrent(raw);
         }
         catch (JsonException)
         {
@@ -80,7 +123,8 @@ public sealed record JournalBookValidationResult(bool IsValid, string? Error, Jo
 
 public static class JournalBookDocumentValidator
 {
-    public const int CurrentVersion = 1;
+    public const int CurrentVersion = 3;
+    public const int LegacyVersion = 1;
     public const int MaxDocumentUtf8Bytes = 64 * 1024;
     public const int MaxTextLength = 80;
     public const int MaxDedicationLength = 160;
@@ -119,17 +163,18 @@ public static class JournalBookDocumentValidator
 
         if (doc.Version != CurrentVersion)
         {
-            return Fail($"Unsupported book document version {doc.Version}. Expected {CurrentVersion}.");
+            return Fail($"Unsupported book document version {doc.Version}. Expected {LegacyVersion} or {CurrentVersion}.");
         }
 
-        if (doc.Cover is null || doc.Bookplate is null || doc.Contents is null)
+        if (doc.Cover is null || doc.Bookplate is null || doc.Contents is null || doc.Markers is null)
         {
-            return Fail("Book document needs cover, bookplate and contents.");
+            return Fail("Book document needs cover, bookplate, contents and markers.");
         }
 
         var error = ValidateCover(doc.Cover, readableImageIds)
-            ?? ValidateBookplate(doc.Bookplate)
-            ?? ValidateContents(doc.Contents, readableImageIds);
+            ?? ValidateBookplate(doc.Bookplate, readableImageIds)
+            ?? ValidateContents(doc.Contents, readableImageIds)
+            ?? JournalBookMarkerRules.Validate(doc.Markers);
         return error is null ? new JournalBookValidationResult(true, null, doc) : Fail(error);
     }
 
@@ -142,21 +187,7 @@ public static class JournalBookDocumentValidator
             return [];
         }
 
-        var ids = new HashSet<Guid>();
-        if (doc.Cover?.PhotoAttachmentId is { } coverPhoto)
-        {
-            ids.Add(coverPhoto);
-        }
-
-        foreach (var element in doc.Contents?.Decor ?? [])
-        {
-            if (element is { Type: "photo" } && Guid.TryParse(element.AttachmentId, out var id))
-            {
-                ids.Add(id);
-            }
-        }
-
-        return [.. ids];
+        return JournalBookAttachmentReferences.PhotoIds(doc);
     }
 
     private static string? ValidateCover(JournalBookCoverDoc cover, IReadOnlySet<Guid> readableImageIds)
@@ -181,6 +212,21 @@ public static class JournalBookDocumentValidator
             return $"Unsupported cover front '{cover.Front}'.";
         }
 
+        if (!JournalCatalog.LabelShapes.Contains(cover.LabelShape ?? string.Empty))
+        {
+            return $"Unsupported cover label shape '{cover.LabelShape}'.";
+        }
+
+        if (!JournalCatalog.LabelPapers.Contains(cover.LabelPaper ?? string.Empty))
+        {
+            return $"Unsupported cover label paper '{cover.LabelPaper}'.";
+        }
+
+        if (!JournalCatalog.WindowShapes.Contains(cover.WindowShape ?? string.Empty))
+        {
+            return $"Unsupported cover window shape '{cover.WindowShape}'.";
+        }
+
         if (IsInvalidText(cover.Title, MaxTextLength))
         {
             return $"Cover title must be at most {MaxTextLength} characters.";
@@ -199,10 +245,27 @@ public static class JournalBookDocumentValidator
         return null;
     }
 
-    private static string? ValidateBookplate(JournalBookplateDoc bookplate) =>
-        IsInvalidText(bookplate.NameOverride, MaxTextLength)
-            ? $"Bookplate name must be at most {MaxTextLength} characters."
-            : null;
+    private static string? ValidateBookplate(JournalBookplateDoc bookplate, IReadOnlySet<Guid> readableImageIds)
+    {
+        if (!JournalCatalog.BookplateDesigns.Contains(bookplate.Design ?? string.Empty))
+        {
+            return $"Unsupported bookplate design '{bookplate.Design}'.";
+        }
+
+        if (IsInvalidText(bookplate.NameOverride, MaxTextLength))
+        {
+            return $"Bookplate name must be at most {MaxTextLength} characters.";
+        }
+
+        if (IsInvalidText(bookplate.Note, MaxTextLength))
+        {
+            return $"Bookplate note must be at most {MaxTextLength} characters.";
+        }
+
+        return bookplate.Decor is null
+            ? "Bookplate needs decor."
+            : ValidateDecor(bookplate.Decor, readableImageIds);
+    }
 
     private static string? ValidateContents(JournalBookContentsDoc contents, IReadOnlySet<Guid> readableImageIds)
     {
@@ -214,6 +277,16 @@ public static class JournalBookDocumentValidator
         if (IsInvalidText(contents.Dedication, MaxDedicationLength))
         {
             return $"Dedication must be at most {MaxDedicationLength} characters.";
+        }
+
+        if (!JournalCatalog.ContentsDesigns.Contains(contents.Design ?? string.Empty))
+        {
+            return $"Unsupported contents design '{contents.Design}'.";
+        }
+
+        if (contents.Days is not null && !JournalCatalog.ContentsDays.Contains(contents.Days))
+        {
+            return $"Unsupported contents days setting '{contents.Days}'.";
         }
 
         if (contents.Chapters is null || contents.Decor is null)
@@ -237,11 +310,27 @@ public static class JournalBookDocumentValidator
             {
                 return $"Chapter title must be at most {MaxTextLength} characters.";
             }
+
+            if (entry.Colour is not null && !JournalCatalog.TabColours.Contains(entry.Colour))
+            {
+                return $"Unsupported chapter tab colour '{entry.Colour}'.";
+            }
+
+            if (entry.Divider is not null && !JournalCatalog.Dividers.Contains(entry.Divider))
+            {
+                return $"Unsupported chapter divider '{entry.Divider}'.";
+            }
         }
 
-        if (contents.Decor.Count > MaxDecorElements)
+        return ValidateDecor(contents.Decor, readableImageIds);
+    }
+
+    private static string? ValidateDecor(List<JournalElementDoc> decor, IReadOnlySet<Guid> readableImageIds)
+    {
+
+        if (decor.Count > MaxDecorElements)
         {
-            return $"Contents may hold at most {MaxDecorElements} decor elements.";
+            return $"Decor may hold at most {MaxDecorElements} decor elements.";
         }
 
         var seenIds = new HashSet<string>(StringComparer.Ordinal);
@@ -249,7 +338,7 @@ public static class JournalBookDocumentValidator
             readableImageIds,
             new HashSet<string>(),
             new Dictionary<string, string?>());
-        foreach (var element in contents.Decor)
+        foreach (var element in decor)
         {
             if (element is null)
             {
