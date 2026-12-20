@@ -60,7 +60,7 @@ export function phoneChrome({ enabled, book, leaf, fallback, design, tabs, goTo,
             book={{ onContents: () => goTo(contentsIndex(book.sequence)), chapters: tabs, onSelectChapter: selectTab }}
           />
         }
-        menu={<PhoneMenu save={save} failures={<SyncFailures book={book} chapters={chapters} />} chapter={chapter} settings={app?.settings} />}
+        menu={<PhoneMenu save={save} design={design.design} failures={<SyncFailures book={book} chapters={chapters} />} chapter={chapter} settings={app?.settings} />}
       />
     ),
   };

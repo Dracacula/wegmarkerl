@@ -123,7 +123,7 @@ const isLayoutless = (page: JournalPageDocV2) => page.kind !== 'opener' && !page
 
 export function PageFlagMenu({ flag, actions }: FlagProps) {
   const { t } = useTranslation();
-  const { page, number, fillMode } = flag;
+  const { page, fillMode } = flag;
   const mode = FILL_MODE_OPTIONS.find((option) => option.id === fillMode)!;
   const modeName = t(`book.fill.modes.${fillMode}.name`);
   const byUser = page.arrangedBy === 'user';
@@ -134,7 +134,6 @@ export function PageFlagMenu({ flag, actions }: FlagProps) {
   return (
     <PageFlagFrame testId="page-flag" data={{ 'page-id': page.id, 'arranged-by': page.arrangedBy }}>
       <b className="shrink-0 font-numeric text-[13px] font-semibold tracking-[0.02em] text-[var(--book-ink)]">{pageFlagTitle(page, t)}</b>
-      {number !== null && <span className="shrink-0">{t('book.pages.flagPage', { number })}</span>}
       {opener && byUser && (
         <span className={`flex min-w-0 items-center gap-1 pl-2 text-[var(--book-brass-ink)] ${divider}`}>
           <Pencil aria-hidden="true" width={12} height={12} className="shrink-0" />

@@ -5,6 +5,7 @@ import { CHAPTER_LIMITS } from '../../config/stage';
 import { NOTE_TYPE, resolveNoteDesign } from '../../config/noteDesigns';
 import { resolveNoteFontFamily, resolveNotePaperTint } from '../../config/palettes';
 import type { NoteElement } from '../../domain/chapterDocument';
+import { useIsUpcoming } from '../useIsUpcoming';
 import { useBookActions } from '../BookActionsContext';
 import { canEditText, patcherFor, type ElementViewProps } from './viewTypes';
 
@@ -15,6 +16,7 @@ const LINE = `calc(1em * ${NOTE_TYPE.lineHeight})`;
 export function NoteView(props: ElementViewProps<NoteElement>) {
   const { element, onPatch } = props;
   const { t } = useTranslation();
+  const placeholder = t(useIsUpcoming(props.trip, props.today) ? 'book.elements.notePlaceholderUpcoming' : 'book.elements.notePlaceholder');
   const [typing, setTyping] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const allowed = canEditText(props);
@@ -162,7 +164,7 @@ export function NoteView(props: ElementViewProps<NoteElement>) {
             maxLength={CHAPTER_LIMITS.noteChars}
             onChange={(e) => patch({ text: e.target.value })}
             onPointerDown={(e) => e.stopPropagation()}
-            placeholder={t('book.elements.notePlaceholder')}
+            placeholder={placeholder}
             className="h-full w-full resize-none border-0 bg-transparent outline-none"
             style={{ fontSize: 'inherit', lineHeight: 'inherit', fontFamily: 'inherit', fontStyle: 'inherit', color: textColor }}
           />
@@ -171,7 +173,7 @@ export function NoteView(props: ElementViewProps<NoteElement>) {
             className={cn('h-full w-full overflow-hidden whitespace-pre-wrap break-words', !element.text.trim() && 'italic opacity-50')}
             style={{ color: textColor }}
           >
-            {element.text.trim() || t('book.elements.notePlaceholder')}
+            {element.text.trim() || placeholder}
           </div>
         )}
       </div>

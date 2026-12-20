@@ -297,7 +297,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
   };
 
   const { leftVoid, leftOverlay, rightOverlay } = overlays(renderLeaf);
-  const flagOf = (leaf: BookLeaf | undefined) => pages.flag(leaf) ?? (design.design && leaf?.kind === 'contents' ? <ContentsFlag number={leaf.number} /> : undefined);
+  const flagOf = (leaf: BookLeaf | undefined) => pages.flag(leaf) ?? (design.design && leaf?.kind === 'contents' ? <ContentsFlag /> : undefined);
   return (
     <>
       {mode === 'single' ? null : landscapePhone ? (

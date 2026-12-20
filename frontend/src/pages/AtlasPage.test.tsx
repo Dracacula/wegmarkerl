@@ -385,7 +385,7 @@ describe('AtlasPage', () => {
 
     // Top-left floating summary chip is completely removed
     expect(screen.queryByText(/countr(y|ies) on your map/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/waiting under foil/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/to unlock/i)).not.toBeInTheDocument();
 
     // No SegmentedControl switcher above map
     expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
@@ -411,7 +411,7 @@ describe('AtlasPage', () => {
       expect(screen.getByTestId('atlas-waiting-dot')).toBeInTheDocument();
     });
     const atlasBtn = screen.getByRole('button', {
-      name: 'Atlas (2 countries waiting under foil)',
+      name: 'Atlas (2 countries to unlock)',
     });
     const journalBtn = screen.getByRole('button', { name: 'Journal' });
     expect(atlasBtn).toHaveTextContent('');
@@ -573,7 +573,7 @@ describe('AtlasPage', () => {
     expect(
       screen.queryByRole('button', { name: /Scratch Italy on the globe/i })
     ).not.toBeInTheDocument();
-    expect(screen.queryByText(/waiting under foil/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/to unlock/i)).not.toBeInTheDocument();
   });
 
   it('saves encoded strokes <= 32 KB on coin release after dragging over under-foil country', async () => {
@@ -654,10 +654,10 @@ describe('AtlasPage', () => {
       ).toBeInTheDocument();
     });
 
-    // Rolled back to 2 waiting under foil with header dot and coin count intact
+    // Rolled back to 2 to unlock with header dot and coin count intact
     expect(
       screen.getByRole('button', {
-        name: 'Atlas (2 countries waiting under foil)',
+        name: 'Atlas (2 countries to unlock)',
       })
     ).toBeInTheDocument();
     expect(
@@ -746,7 +746,7 @@ describe('AtlasPage', () => {
     // NO stays Scratched, IT rolls back to UnderFoil (1 waiting)
     expect(
       screen.getByRole('button', {
-        name: 'Atlas (1 country waiting under foil)',
+        name: 'Atlas (1 country to unlock)',
       })
     ).toBeInTheDocument();
     expect(

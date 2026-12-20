@@ -527,14 +527,14 @@ describe('Escape after the history moved under a focused field', () => {
 });
 
 describe('the contents flag and the photo window in design mode', () => {
-  it('the contents page carries a paper flag with its name and page number', async () => {
+  it('the contents page carries a paper flag with its name and no page number', async () => {
     await mounted();
     expect(screen.queryByTestId('contents-flag')).toBeNull();
     await enterDesign();
     await openInside();
     const flag = screen.getByTestId('contents-flag');
     expect(flag).toHaveTextContent('Contents');
-    expect(flag).toHaveTextContent('page 1');
+    expect(flag).not.toHaveTextContent(/page/i);
     expect(flag).toHaveTextContent('Lists itself');
     expect(within(flag).queryByRole('button')).toBeNull();
     fireEvent.click(screen.getByTestId('design-done'));

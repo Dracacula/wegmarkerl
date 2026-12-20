@@ -12,8 +12,9 @@ function setup(props: Partial<React.ComponentProps<typeof PhoneMenu>> = {}) {
     <MemoryRouter>
       <PhoneMenu
         save="saved"
+        design
         failures={<p data-testid="failures">Your changes could not be saved.</p>}
-        chapter={{ share: true, settings: true, onOpen }}
+        chapter={{ share: true, settings: true, tripHref: '/trips/t1', onOpen }}
         settings={(trigger) => <span data-testid="app-settings-host">{trigger}</span>}
         {...props}
       />
@@ -26,11 +27,11 @@ const open = () => fireEvent.click(screen.getByTestId('phone-menu'));
 const sheet = () => within(screen.getByRole('dialog'));
 
 describe('PhoneMenu', () => {
-  it('opens a bottom sheet with the rows in order: status, Share, Chapter settings, Atlas, Journal list, Settings', () => {
+  it('opens a bottom sheet with the rows in order: status, Share, Chapter settings, Open trip, Atlas, Trips, Settings', () => {
     setup();
     open();
     const ids = [...screen.getByRole('dialog').querySelectorAll('[data-testid^="phone-menu-"]')].map((node) => node.getAttribute('data-testid'));
-    expect(ids).toEqual(['phone-menu-save', 'phone-menu-share', 'phone-menu-chapter-settings', 'phone-menu-atlas', 'phone-menu-journal', 'phone-menu-settings']);
+    expect(ids).toEqual(['phone-menu-save', 'phone-menu-share', 'phone-menu-chapter-settings', 'phone-menu-open-trip', 'phone-menu-atlas', 'phone-menu-journal', 'phone-menu-settings']);
     expect(screen.getByRole('dialog').getAttribute('data-testid')).toBe('phone-menu-sheet');
     expect(screen.getByRole('dialog').className).toContain('overscroll-contain');
   });
@@ -45,6 +46,41 @@ describe('PhoneMenu', () => {
     setup({ save: 'failing' });
     open();
     expect(within(sheet().getByTestId('phone-menu-save')).getByTestId('failures')).toBeInTheDocument();
+  });
+
+  it('in Read mode the status row shows only while saving; saved leaves it out', () => {
+    setup({ design: false });
+    open();
+    expect(sheet().queryByTestId('phone-menu-save')).toBeNull();
+  });
+
+  it('in Read mode the status row still shows while saving and after a failure', () => {
+    setup({ design: false, save: 'saving' });
+    open();
+    expect(sheet().getByTestId('phone-menu-save')).toHaveTextContent('Saving…');
+  });
+
+  it('in Read mode a failed save shows the notice and the red dot', () => {
+    setup({ design: false, save: 'failing' });
+    expect(screen.getByTestId('phone-menu-dot')).toBeInTheDocument();
+    open();
+    expect(within(sheet().getByTestId('phone-menu-save')).getByTestId('failures')).toBeInTheDocument();
+  });
+
+  it('Open trip links to the trip and closes the sheet', async () => {
+    setup();
+    open();
+    const link = sheet().getByTestId('phone-menu-open-trip');
+    expect(link).toHaveAttribute('href', '/trips/t1');
+    expect(link).toHaveTextContent('Open trip');
+    fireEvent.click(link);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('leaves out Open trip when the chapter offers no trip link', () => {
+    setup({ chapter: { share: true, settings: false, onOpen: vi.fn() } });
+    open();
+    expect(sheet().queryByTestId('phone-menu-open-trip')).toBeNull();
   });
 
   it('Share closes the sheet and asks to open the share surface', async () => {
@@ -69,6 +105,7 @@ describe('PhoneMenu', () => {
     expect(sheet().queryByTestId('phone-menu-chapter-settings')).toBeNull();
     expect(sheet().getByTestId('phone-menu-atlas')).toHaveAttribute('href', '/atlas');
     expect(sheet().getByTestId('phone-menu-journal')).toHaveAttribute('href', '/');
+    expect(sheet().getByTestId('phone-menu-journal')).toHaveTextContent('Trips');
   });
 
   it('a role without Share gets Chapter settings only', () => {

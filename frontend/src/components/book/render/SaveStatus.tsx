@@ -8,12 +8,15 @@ interface Props {
   book: Pick<UseBookResult, 'chapter'>;
   chapters: readonly SyncBarEntry[];
   iconOnly: boolean;
+  /** Read mode says nothing while all is saved. */
+  design: boolean;
 }
 
-export function SaveStatus({ book, chapters, iconOnly }: Props) {
+export function SaveStatus({ book, chapters, iconOnly, design }: Props) {
   const { t } = useTranslation();
   const state = saveState(book, chapters.map((entry) => entry.tripId));
   if (state === 'failing') return <SyncBar book={book} chapters={chapters} iconOnly={iconOnly} />;
+  if (state === 'saved' && !design) return null;
 
   const saving = state === 'saving';
   const label = t(saving ? 'book.saveStatus.saving' : 'book.saveStatus.saved');

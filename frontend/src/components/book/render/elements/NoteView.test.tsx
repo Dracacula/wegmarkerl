@@ -1,9 +1,11 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { JournalTripDto } from '@/lib/types';
 import type { JournalElement, NoteElement } from '../../domain/chapterDocument';
 import type { StageMode } from '../PageRenderContext';
 import { BookActionsContext } from '../BookActionsContext';
+import { setAppLocale } from '@/i18n';
+import { PageRenderContext } from '../PageRenderContext';
 import { NoteView } from './NoteView';
 
 const trip = { tripId: 't', title: 'T', startDate: '2026-06-10', days: [], countries: [] } as unknown as JournalTripDto;
@@ -73,5 +75,27 @@ describe('NoteView text editing', () => {
     mount();
     dblclick();
     expect(textarea()).toBeNull();
+  });
+});
+
+describe('NoteView empty text', () => {
+  beforeAll(() => setAppLocale('en'));
+
+  const empty = (upcoming: boolean) =>
+    render(
+      <PageRenderContext.Provider value={{ upcoming }}>
+        <NoteView element={note({ text: '' })} trip={trip} today="2026-06-15" mode="read" />
+      </PageRenderContext.Provider>
+    );
+
+  it('past and today pages keep the memory line', () => {
+    empty(false);
+    expect(screen.getByText('Write a memory from this trip...')).toBeInTheDocument();
+  });
+
+  it('an upcoming day gets a neutral line, not a memory prompt', () => {
+    empty(true);
+    expect(screen.getByText('Notes for this day')).toBeInTheDocument();
+    expect(screen.queryByText(/memory/i)).toBeNull();
   });
 });

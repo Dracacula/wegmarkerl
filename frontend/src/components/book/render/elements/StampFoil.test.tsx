@@ -13,7 +13,7 @@ describe('StampFoil German text', () => {
 
   it.each(STAMP_DESIGN_IDS)('keeps the longer German words readable inside the %s silhouette', (design) => {
     const { container, getByTestId } = render(<StampFoil countryCode="AE" countryName="Vereinigte Arabische Emirate" design={design} />);
-    expect(getByTestId('book-stamp-foil-AE')).toHaveTextContent('Drück mich'.toUpperCase());
+    expect(getByTestId('book-stamp-foil-AE')).toHaveTextContent('Atlas öffnen'.toUpperCase());
     const { unlock } = STAMP_SILHOUETTES[design].foil;
     for (const text of container.querySelectorAll('text[font-weight="500"]')) {
       expect(Number(text.getAttribute('font-size'))).toBeGreaterThanOrEqual(unlock.size * MIN_READABLE_SHARE);

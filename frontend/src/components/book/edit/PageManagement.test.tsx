@@ -151,7 +151,7 @@ describe('page flags', () => {
     expect(within(flagOf('d0')).getByText('Arranged by you')).toBeInTheDocument();
     expect(within(flagOf('op')).queryByText('Arranged by you')).toBeNull();
     expect(flagOf('d0')).toHaveTextContent('Day 1');
-    expect(flagOf('d0')).toHaveTextContent('page 3');
+    expect(flagOf('d0')).not.toHaveTextContent(/page \d/);
   });
 
   it('an opener the user arranged says so and still carries the fill mode chip', async () => {

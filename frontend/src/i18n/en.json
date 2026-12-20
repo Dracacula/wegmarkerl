@@ -700,8 +700,8 @@
   },
   "nav": {
     "atlas": "Atlas",
-    "atlasWaiting_one": "Atlas ({{count}} country waiting under foil)",
-    "atlasWaiting_other": "Atlas ({{count}} countries waiting under foil)",
+    "atlasWaiting_one": "Atlas ({{count}} country to unlock)",
+    "atlasWaiting_other": "Atlas ({{count}} countries to unlock)",
     "closeAtlas": "Close Atlas",
     "journal": "Journal",
     "closeJournal": "Close Journal"
@@ -891,7 +891,7 @@
       "unlockOnAtlas": "Unlock {{country}} on the Atlas",
       "foil": {
         "unlock": "Unlock on Atlas",
-        "press": "Press me",
+        "press": "Open Atlas",
         "label": "{{country}} is still under foil"
       }
     },
@@ -1056,7 +1056,6 @@
       "page": "Page {{page}}"
     },
     "pages": {
-      "flagPage": "page {{number}}",
       "opener": "Opener",
       "custom": "Page",
       "arrangedByYou": "Arranged by you",
@@ -1256,6 +1255,7 @@
       "noteTitlePlaceholder": "Heading...",
       "notesLabel": "Notes",
       "notePlaceholder": "Write a memory from this trip...",
+      "notePlaceholderUpcoming": "Notes for this day",
       "captionPlaceholder": "Add a caption...",
       "widgets": {
         "quoteKicker": "Highlight",
@@ -1359,11 +1359,12 @@
       "failed": "That could not be saved. Try again.",
       "unsaved": "Your latest changes to this chapter are not saved yet. Sort that out first, then try again."
     },
+    "openTrip": "Open trip",
     "menu": {
       "title": "Menu",
       "label": "Menu",
       "labelFailed": "Menu, save failed",
-      "journals": "Journal list"
+      "trips": "Trips"
     }
   }
 }

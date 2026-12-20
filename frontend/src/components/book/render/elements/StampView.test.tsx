@@ -73,7 +73,7 @@ describe('StampView foil', () => {
     const foil = screen.getByTestId('book-stamp-foil-IT');
     expect(foil).toHaveAttribute('data-foil-design', design);
     expect(foil).toHaveTextContent('Unlock');
-    expect(foil).toHaveTextContent('Press me'.toUpperCase());
+    expect(foil).toHaveTextContent('Open Atlas'.toUpperCase());
   });
 
   it('is one native button that opens the Atlas on a click (Enter on a button is verified in the ui-check flow)', () => {

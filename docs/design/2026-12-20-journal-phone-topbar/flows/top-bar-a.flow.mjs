@@ -112,7 +112,7 @@ async function english(page, baseUrl) {
   await shot('read-bar');
 
   const sheet = await openMenu(page);
-  for (const id of ['phone-menu-save', 'phone-menu-share', 'phone-menu-chapter-settings', 'phone-menu-atlas', 'phone-menu-journal', 'phone-menu-settings']) {
+  for (const id of ['phone-menu-share', 'phone-menu-chapter-settings', 'phone-menu-open-trip', 'phone-menu-atlas', 'phone-menu-journal', 'phone-menu-settings']) {
     assert.ok(await page.getByTestId(id).isVisible(), `the menu sheet lacks ${id}`);
   }
   const box = await sheet.boundingBox();

@@ -127,7 +127,7 @@ describe('desk without chrome', () => {
       await mounted(TRIP_A);
       expect(inHeader('header-center').getByRole('radiogroup')).toBeInTheDocument();
       expect(inHeader('header-actions').getByTestId('quick-add-open')).toHaveAccessibleName('Quick add');
-      expect(inHeader('header-actions').getByRole('status', { name: 'Saved' })).toBeInTheDocument();
+      expect(inHeader('header-actions').queryByRole('status')).toBeNull();
     });
 
     it('shows undo, redo and Done in the header while designing, without the quick add', async () => {
@@ -141,6 +141,7 @@ describe('desk without chrome', () => {
       expect(actions.queryByTestId('quick-add-open')).toBeNull();
       const ids = [...screen.getByTestId('desk-actions').querySelectorAll('[data-fold-item]')].map((node) => (node as HTMLElement).dataset.foldItem);
       expect(ids).toEqual(['status', 'history', 'separator', 'done']);
+      expect(actions.getByRole('status', { name: 'Saved' })).toBeInTheDocument();
       expect(actions.getByTestId('design-undo')).toHaveAttribute('title', 'Undo (Ctrl+Z)');
       expect(actions.getByTestId('design-redo')).toHaveAttribute('title', 'Redo (Ctrl+Shift+Z, also Ctrl+Y)');
       expect(screen.getByTestId('app-header')).toHaveAttribute('data-design', 'true');

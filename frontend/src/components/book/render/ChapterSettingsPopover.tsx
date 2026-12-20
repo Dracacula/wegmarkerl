@@ -6,6 +6,7 @@ import type { ChapterSharing } from '../domain/chapterSharing';
 import type { FillMode } from '../domain/chapterTypes';
 import type { useChapterMembership } from '../state/useChapterMembership';
 import { ChapterSettingsBody } from './ChapterSettingsBody';
+import { OpenTripLink } from './OpenTripLink';
 import { ChapterPopover } from './ChapterSurface';
 import { useSurfaceOffset } from './useSurfaceOffset';
 
@@ -20,6 +21,7 @@ interface Props extends Membership {
   open: boolean;
   onOpenChange(open: boolean): void;
   onOpenFill(returnFocusTo: HTMLElement | null): void;
+  tripHref?: string;
 }
 
 export function chapterSettingsSubtitle(t: (key: string, options?: Record<string, unknown>) => string, sharing: ChapterSharing, chapterName: string): string {
@@ -27,7 +29,7 @@ export function chapterSettingsSubtitle(t: (key: string, options?: Record<string
   return sharedSwitch || membershipChoice ? chapterName : t('book.chapterSettings.yourChapter', { title: chapterName });
 }
 
-export function ChapterSettingsPopover({ trip, sharing, fillMode, chapterName, design, open, onOpenChange, onOpenFill, setSharedEnabled, chooseMembership }: Props) {
+export function ChapterSettingsPopover({ trip, sharing, fillMode, chapterName, design, open, onOpenChange, onOpenFill, setSharedEnabled, chooseMembership, tripHref }: Props) {
   const { t } = useTranslation();
   const { trigger, offset, measure } = useSurfaceOffset(design);
   const label = t('book.chapterSettings.button');
@@ -67,6 +69,11 @@ export function ChapterSettingsPopover({ trip, sharing, fillMode, chapterName, d
           onOpenFill(trigger.current);
         }}
       />
+      {tripHref && (
+        <div className="mt-3 border-0 border-t border-solid border-[var(--book-rule)] pt-2">
+          <OpenTripLink href={tripHref} testId="open-trip" onNavigate={() => onOpenChange(false)} />
+        </div>
+      )}
     </ChapterPopover>
   );
 }

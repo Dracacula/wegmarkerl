@@ -17,7 +17,7 @@ interface Inputs {
 
 export function deskActionItems({ book, chapters, design, history, onDone, chapterActions = [] }: Inputs): DeskAction[] {
   return [
-    { id: 'status', render: (folded) => <SaveStatus book={book} chapters={chapters} iconOnly={folded} /> },
+    { id: 'status', render: (folded) => <SaveStatus book={book} chapters={chapters} iconOnly={folded} design={design} /> },
     ...(design
       ? [
           { id: 'history', render: () => <UndoRedoButtons history={history} /> },

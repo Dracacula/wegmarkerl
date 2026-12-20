@@ -1,21 +1,26 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { BookOpen, Check, Ellipsis, Globe2, LoaderCircle, Settings, Share2, SlidersHorizontal, TriangleAlert } from 'lucide-react';
+import { Check, Compass, Ellipsis, Globe2, LoaderCircle, Settings, Share2, SlidersHorizontal, TriangleAlert } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { FOCUS, TOUCH_HIT } from '../config/shell';
 import type { ChapterSurfaceName } from './ChapterSurfaceName';
 import { ChapterSheet } from './ChapterSurface';
 import type { SaveState } from './saveState';
+import { OpenTripLink } from './OpenTripLink';
 import { SHEET_ICON, SHEET_ROW } from './sheetRows';
 
 export interface PhoneMenuChapter {
   share: boolean;
   settings: boolean;
+  /** Where the chapter's trip opens; absent when the reader cannot open it. */
+  tripHref?: string;
   onOpen(surface: ChapterSurfaceName): void;
 }
 
 interface Props {
   save: SaveState;
+  /** Read mode shows the save row only while it has something to say. */
+  design: boolean;
   /** The save problem and what can be done about it; shown in the status row. */
   failures: ReactNode;
   /** Share and chapter settings of the chapter in view; absent on the cover and for roles with neither. */
@@ -27,8 +32,9 @@ interface Props {
 const ICON_SIZE = 18;
 const GROUP = 'mt-2 flex flex-col border-0 border-t border-solid border-[var(--book-rule)] pt-2';
 
-function SaveRow({ save, failures }: Pick<Props, 'save' | 'failures'>) {
+function SaveRow({ save, failures, design }: Pick<Props, 'save' | 'failures' | 'design'>) {
   const { t } = useTranslation();
+  if (save === 'saved' && !design) return null;
   if (save === 'failing') {
     return (
       <div data-testid="phone-menu-save" data-state={save} className="flex items-start gap-3 px-2 py-2.5">
@@ -47,8 +53,8 @@ function SaveRow({ save, failures }: Pick<Props, 'save' | 'failures'>) {
   );
 }
 
-/** The phone bar's `…`: save status, the chapter's Share and settings, and the app, in a bottom sheet. A red dot marks a failed save. */
-export function PhoneMenu({ save, failures, chapter, settings }: Props) {
+/** The phone bar's `…`: save status, the chapter's Share, settings and trip, and the app, in a bottom sheet. A red dot marks a failed save. */
+export function PhoneMenu({ save, design, failures, chapter, settings }: Props) {
   const { t } = useTranslation();
   const button = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -94,8 +100,8 @@ export function PhoneMenu({ save, failures, chapter, settings }: Props) {
           button.current?.focus();
         }}
       >
-        <SaveRow save={save} failures={failures} />
-        {chapter && (chapter.share || chapter.settings) && (
+        <SaveRow save={save} design={design} failures={failures} />
+        {chapter && (chapter.share || chapter.settings || chapter.tripHref) && (
           <div className="flex flex-col">
             {chapter.share && (
               <button type="button" data-testid="phone-menu-share" onClick={choose('share')} className={SHEET_ROW}>
@@ -109,6 +115,7 @@ export function PhoneMenu({ save, failures, chapter, settings }: Props) {
                 <span className="min-w-0 flex-1 break-words">{t('book.chapterSettings.button')}</span>
               </button>
             )}
+            {chapter.tripHref && <OpenTripLink href={chapter.tripHref} testId="phone-menu-open-trip" onNavigate={close} />}
           </div>
         )}
         <div className={GROUP}>
@@ -117,8 +124,8 @@ export function PhoneMenu({ save, failures, chapter, settings }: Props) {
             <span className="min-w-0 flex-1 break-words">{t('nav.atlas')}</span>
           </Link>
           <Link to="/" data-testid="phone-menu-journal" onClick={close} className={SHEET_ROW}>
-            <BookOpen aria-hidden="true" width={ICON_SIZE} height={ICON_SIZE} className={SHEET_ICON} />
-            <span className="min-w-0 flex-1 break-words">{t('book.menu.journals')}</span>
+            <Compass aria-hidden="true" width={ICON_SIZE} height={ICON_SIZE} className={SHEET_ICON} />
+            <span className="min-w-0 flex-1 break-words">{t('book.menu.trips')}</span>
           </Link>
           {settings?.(settingsRow)}
         </div>

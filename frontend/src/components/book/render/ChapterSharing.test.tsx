@@ -120,6 +120,20 @@ describe('Share and chapter settings in the header', () => {
     expect(within(settings).getByTestId('chapter-fill-row')).toBeInTheDocument();
   });
 
+  it('the Share menu ends with an Open trip link to the trip', async () => {
+    await mounted({ role: 'Owner' });
+    fireEvent.click(header().getByTestId('share-open'));
+    const link = within(await screen.findByTestId('share-popover')).getByTestId('open-trip');
+    expect(link).toHaveAttribute('href', `/trips/${TRIP}`);
+    expect(link).toHaveTextContent('Open trip');
+  });
+
+  it('the chapter settings menu of a role without Share has the Open trip link too', async () => {
+    await mounted({ role: 'Viewer' });
+    fireEvent.click(header().getByTestId('chapter-settings-open'));
+    expect(within(await screen.findByTestId('chapter-settings-popover')).getByTestId('open-trip')).toHaveAttribute('href', `/trips/${TRIP}`);
+  });
+
   it('Escape closes the Share menu and focus returns to the Share button', async () => {
     await mounted({ role: 'Owner' });
     fireEvent.click(header().getByTestId('share-open'));
@@ -244,6 +258,12 @@ describe('on the phone', () => {
     const sheet = await screen.findByTestId('share-sheet');
     expect(within(sheet).getByRole('heading', { name: 'Share this chapter' })).toBeInTheDocument();
     expect(within(sheet).getByTestId('share-create')).toBeInTheDocument();
+  });
+
+  it('the menu sheet has an Open trip row linking to the trip, for a viewer too', async () => {
+    await mounted({ role: 'Viewer', canEdit: false }, { desktop: false });
+    openMenu();
+    expect(await screen.findByTestId('phone-menu-open-trip')).toHaveAttribute('href', `/trips/${TRIP}`);
   });
 
   it('a viewer is offered Chapter settings only', async () => {

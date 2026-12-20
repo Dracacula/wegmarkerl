@@ -8,6 +8,7 @@ import type { useChapterMembership } from '../state/useChapterMembership';
 import type { ChapterLinks } from '../state/useChapterLinks';
 import { ChapterSettingsBody } from './ChapterSettingsBody';
 import { chapterSettingsSubtitle } from './ChapterSettingsPopover';
+import { OpenTripLink } from './OpenTripLink';
 import { ChapterPopover } from './ChapterSurface';
 import { ShareChapterBody } from './ShareChapterBody';
 import { useSurfaceOffset } from './useSurfaceOffset';
@@ -32,9 +33,10 @@ interface Props {
   open: boolean;
   onOpenChange(open: boolean): void;
   settings?: ShareSettings;
+  tripHref?: string;
 }
 
-export function ShareChapterPopover({ trip, access, links, today, chapterName, design, iconOnly, open, onOpenChange, settings }: Props) {
+export function ShareChapterPopover({ trip, access, links, today, chapterName, design, iconOnly, open, onOpenChange, settings, tripHref }: Props) {
   const { t } = useTranslation();
   const { trigger, offset, measure } = useSurfaceOffset(design);
   const label = t('book.share.button');
@@ -88,6 +90,11 @@ export function ShareChapterPopover({ trip, access, links, today, chapterName, d
             }}
           />
         </section>
+      )}
+      {tripHref && (
+        <div className="mt-3 border-0 border-t border-solid border-[var(--book-rule)] pt-2">
+          <OpenTripLink href={tripHref} testId="open-trip" onNavigate={() => onOpenChange(false)} />
+        </div>
       )}
     </ChapterPopover>
   );

@@ -700,8 +700,8 @@
   },
   "nav": {
     "atlas": "Atlas",
-    "atlasWaiting_one": "Atlas ({{count}} Land wartet unter Goldfolie)",
-    "atlasWaiting_other": "Atlas ({{count}} Länder warten unter Goldfolie)",
+    "atlasWaiting_one": "Atlas ({{count}} Land zum Freischalten)",
+    "atlasWaiting_other": "Atlas ({{count}} Länder zum Freischalten)",
     "closeAtlas": "Atlas schließen",
     "journal": "Tagebuch",
     "closeJournal": "Tagebuch schließen"
@@ -891,7 +891,7 @@
       "unlockOnAtlas": "{{country}} im Atlas freischalten",
       "foil": {
         "unlock": "Im Atlas freischalten",
-        "press": "Drück mich",
+        "press": "Atlas öffnen",
         "label": "{{country}} liegt noch unter der Folie"
       }
     },
@@ -1056,7 +1056,6 @@
       "page": "Seite {{page}}"
     },
     "pages": {
-      "flagPage": "Seite {{number}}",
       "opener": "Anfang",
       "custom": "Seite",
       "arrangedByYou": "Von dir gestaltet",
@@ -1256,6 +1255,7 @@
       "noteTitlePlaceholder": "Überschrift...",
       "notesLabel": "Notizen",
       "notePlaceholder": "Schreib eine Erinnerung zu dieser Reise...",
+      "notePlaceholderUpcoming": "Notizen für diesen Tag",
       "captionPlaceholder": "Bildunterschrift hinzufügen...",
       "widgets": {
         "quoteKicker": "Highlight",
@@ -1359,11 +1359,12 @@
       "failed": "Das konnte nicht gespeichert werden. Versuche es erneut.",
       "unsaved": "Deine letzten Änderungen an diesem Kapitel sind noch nicht gespeichert. Kläre das zuerst und versuche es dann erneut."
     },
+    "openTrip": "Reise öffnen",
     "menu": {
       "title": "Menü",
       "label": "Menü",
       "labelFailed": "Menü, Speichern fehlgeschlagen",
-      "journals": "Tagebuchliste"
+      "trips": "Reisen"
     }
   }
 }
