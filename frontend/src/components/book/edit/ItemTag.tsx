@@ -35,14 +35,14 @@ function TagButton({ label, danger, pressed, testId, onClick, children }: { labe
   );
 }
 
-/** A paper tag hung above the item (below it when the item sits at the top edge). */
+/** A paper tag hung above the item, below it when the item starts in the top third of the page. Icons only: the action names are aria-labels and tooltips. */
 export function ItemTag({ element, actions }: { element: JournalElement; actions: ItemActions }) {
   const { t } = useTranslation();
   const { tag } = DESIGN;
   const flip = element.y < tag.flipBelowPct;
   const centre = Math.min(100 - tag.edgeMarginPct, Math.max(tag.edgeMarginPct, element.x + element.w / 2));
   const place: CSSProperties = flip
-    ? { top: `calc(${element.y + element.h}% + ${tag.gapPx}px)` }
+    ? { top: `min(calc(${element.y + element.h}% + ${tag.gapPx}px), calc(100% - ${tag.heightPx}px / var(${BOOK_SCALE_VAR}, 1)))` }
     : { bottom: `calc(${100 - element.y}% + ${tag.gapPx + DESIGN.knob.gapPx + DESIGN.knob.sizePx}px)` };
   const tail: CSSProperties = flip
     ? { bottom: '100%' }
@@ -50,8 +50,9 @@ export function ItemTag({ element, actions }: { element: JournalElement; actions
   return (
     <div
       role="toolbar"
-      aria-label={t('book.design.tag')}
+      aria-label={`${t('book.design.tag')}: ${t(`book.design.type.${element.type}`)}`}
       data-testid="item-tag"
+      data-placement={flip ? 'below' : 'above'}
       data-design-ui="true"
       className="absolute flex flex-wrap items-center gap-0.5 rounded-[5px] pl-[9px] pr-[5px] pointer-coarse:min-h-11 pointer-coarse:gap-0 [[data-carrying=true]_&]:invisible"
       style={{
@@ -70,9 +71,6 @@ export function ItemTag({ element, actions }: { element: JournalElement; actions
       }}
     >
       <span aria-hidden="true" className="mr-2 size-2.5 shrink-0 rounded-full" style={{ background: 'var(--book-desk)', boxShadow: '0 0 0 2px var(--book-brass), inset 0 1px 1px rgb(0 0 0/.4)' }} />
-      <b className="mr-1 min-w-0 truncate pointer-coarse:hidden border-r border-[var(--book-rule-strong)] pr-2 text-[12.5px] font-semibold" style={{ fontFamily: 'var(--font-sans)' }}>
-        {t(`book.design.type.${element.type}`)}
-      </b>
       {element.type === 'photo' && actions.replacePhoto && (
         <TagButton label={t('book.design.replacePhoto')} testId="item-replace-photo" onClick={actions.replacePhoto}>
           <ImageUp aria-hidden="true" width={16} height={16} />

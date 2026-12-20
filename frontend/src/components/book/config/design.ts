@@ -8,7 +8,8 @@ export const DESIGN = {
   pin: { sizePx: 13, inset: -7, hitSlopPx: 16 },
   edgeHandle: { lengthPx: 22, thicknessPx: 8, inset: -4 },
   knob: { sizePx: 24, gapPx: 16, stemPx: 16 },
-  tag: { gapPx: 14, heightPx: 38, flipBelowPct: 14, edgeMarginPct: 22 },
+  /** The element toolbar opens below an element whose top is within `flipBelowPct` of the page top. */
+  tag: { gapPx: 14, heightPx: 38, flipBelowPct: 100 / 3, edgeMarginPct: 22 },
   chalk: { strokePx: 1.5, capPx: 7, capInsetPx: 5 },
   carried: { originOpacity: 0.28, liftShadow: '0 10px 18px rgb(30 20 0/.35)' },
   /** The stand-in a tray item becomes while it is carried over the book. */

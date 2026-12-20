@@ -9,6 +9,9 @@ const SETTLE_MS = 300;
 const LANDSCAPE_SETTLE_MS = 1000;
 const MIN_HIT_PX = 44;
 const OVERLAP_SLACK_PX = 1;
+const NARROW_DESK_SIZE = Object.freeze({ width: 480, height: 800 });
+const FADE_SCROLL_PX = 4000;
+const TOP_THIRD = 1 / 3;
 const LANDSCAPE_SIZE = Object.freeze({ width: 844, height: 390 });
 const PREFERRED_TYPES = ['note', 'quote', 'divider', 'photo', 'stamp', 'map'];
 const STYLED_TYPES = [...PREFERRED_TYPES, 'gallery', 'stops', 'stats', 'ticket', 'photo-strip', 'checklist', 'location-pin'];
@@ -52,6 +55,57 @@ async function enterDesign(page) {
     await page.getByTestId('design-done').waitFor({ timeout: LIMITS.waitMs });
   }
   await page.waitForTimeout(SETTLE_MS);
+}
+
+const fadesTrailing = (mask) => /rgba\(0, 0, 0, 0\) 100%\)$/.test(mask);
+const fadesLeading = (mask) => /^linear-gradient\(to right, rgba\(0, 0, 0, 0\) 0/.test(mask);
+
+async function assertTabRowFade(page, shot, name) {
+  const tabsId = 'tray';
+  const row = page.getByTestId(tabsId).getByRole('tablist');
+  const overflows = await row.evaluate((n) => n.scrollWidth > n.clientWidth + 1);
+  assert.ok(overflows, 'the tab row does not overflow, so there is no fade to check');
+  const mask = () => row.evaluate((n) => getComputedStyle(n).maskImage);
+  await row.evaluate((n) => { n.scrollLeft = 0; });
+  await page.waitForTimeout(SETTLE_MS);
+  assert.ok(fadesTrailing(await mask()) && !fadesLeading(await mask()), `the overflowing tab row has no trailing-only fade at its start: ${await mask()}`);
+  await shot(name);
+  await row.evaluate((n, px) => { n.scrollLeft = px; }, FADE_SCROLL_PX);
+  await page.waitForTimeout(SETTLE_MS);
+  const atEnd = await mask();
+  assert.ok(!fadesTrailing(atEnd) && fadesLeading(atEnd), `the tab row still fades its trailing edge after scrolling to the end: ${atEnd}`);
+  await row.evaluate((n) => { n.scrollLeft = 0; });
+}
+
+async function pagePlacement(page, id) {
+  return page.locator(`[data-element-id="${id}"]`).first().evaluate((el) => {
+    const b = el.getBoundingClientRect();
+    const p = el.closest('[data-testid="book-page"]').getBoundingClientRect();
+    return { topFraction: (b.top - p.top) / p.height };
+  });
+}
+
+async function assertToolbarPlacement(page, touch, shot) {
+  const all = (await candidates(page)).filter((c) => c.uncovered && c.onScreen);
+  const withY = [];
+  for (const c of all) withY.push({ ...c, ...(await pagePlacement(page, c.id)) });
+  const top = withY.filter((c) => c.topFraction < TOP_THIRD).sort((a, b) => a.topFraction - b.topFraction)[0];
+  const low = withY.filter((c) => c.topFraction >= TOP_THIRD).sort((a, b) => b.topFraction - a.topFraction)[0];
+  assert.ok(top, 'no element in the top third of the page to check the toolbar placement');
+  assert.ok(low, 'no element below the top third of the page to check the toolbar placement');
+  for (const [target, where] of [[top, 'below'], [low, 'above']]) {
+    await press(page, target, touch);
+    await page.getByTestId('item-tag').waitFor({ timeout: LIMITS.waitMs });
+    await page.waitForTimeout(SETTLE_MS);
+    const box = await page.locator(`[data-element-id="${target.id}"]`).first().boundingBox();
+    const tag = await page.getByTestId('item-tag').boundingBox();
+    if (where === 'below') assert.ok(tag.y > box.y + box.height - 1, `the toolbar of an element at ${target.topFraction.toFixed(2)} of the page is not below it`);
+    else assert.ok(tag.y + tag.height < box.y + 1, `the toolbar of an element at ${target.topFraction.toFixed(2)} of the page is not above it`);
+    if (!touch) assert.equal(await page.getByTestId('item-tag').locator('b').count(), 0, 'the toolbar shows a text label on a fine pointer');
+    await shot(`toolbar-${where}`);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(SETTLE_MS);
+  }
 }
 
 const tabs = (page) => page.getByTestId('tray').getByRole('tab');
@@ -176,6 +230,9 @@ async function run(page, baseUrl, shot, touch) {
       await press(page, target, false);
       await page.waitForTimeout(SETTLE_MS);
     }
+    await assertToolbarPlacement(page, touch, shot);
+    await press(page, target, touch);
+    await page.waitForTimeout(SETTLE_MS);
 
     const element = page.locator(`[data-element-id="${target.id}"]`).first();
     const designBefore = await element.evaluate((n) => n.outerHTML);
@@ -210,6 +267,15 @@ async function run(page, baseUrl, shot, touch) {
     await page.waitForTimeout(SETTLE_MS);
     assert.equal(await selectedTab(page), 'tray-tab-element', 'pressing another item did not reactivate the element tab');
 
+    if (touch) await assertTabRowFade(page, shot, 'phone-tabs-fade');
+    else {
+      const wide = page.viewportSize();
+      await page.setViewportSize(NARROW_DESK_SIZE);
+      await page.waitForTimeout(SETTLE_MS);
+      await assertTabRowFade(page, shot, 'desk-narrow-tabs-fade');
+      await page.setViewportSize(wide);
+      await page.waitForTimeout(SETTLE_MS);
+    }
     await page.keyboard.press('Escape');
     await page.waitForTimeout(SETTLE_MS);
     assert.equal(await page.getByTestId('tray-tab-element').count(), 0, 'deselecting left the element tab');
