@@ -268,6 +268,17 @@ describe('desk without chrome', () => {
       expect(screen.getByTestId('book-slip-right')).toHaveAttribute('data-align', 'start');
     });
 
+    it('share one band with the flag while designing, the slip at the spine and the flag at the outer edge', async () => {
+      setViewport(true);
+      await mounted(TRIP_B);
+      fireEvent.click(inHeader('header-center').getByTestId('design-toggle'));
+      for (const side of ['left', 'right'] as const) {
+        const band = await screen.findByTestId(`book-band-${side}`);
+        const order = Array.from(band.children).map((child) => (child.querySelector('[data-testid="page-flag"]') ? 'flag' : child.getAttribute('data-testid')));
+        expect(order).toEqual(side === 'left' ? ['flag', 'book-slip-left'] : ['book-slip-right', 'flag']);
+      }
+    });
+
     it('are static notes while reading: not focusable, no close', async () => {
       setViewport(true);
       await mounted(TRIP_B);

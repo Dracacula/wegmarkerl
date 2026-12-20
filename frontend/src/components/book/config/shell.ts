@@ -57,7 +57,7 @@ export const TOUCH_HIT_Y = "relative before:absolute before:inset-x-0 before:-in
 /** The saved check in the phone design bar: a quiet status, not a control. */
 export const PHONE_SAVE_ICON = 13;
 /** The flag on a page's top edge keeps this size on screen however far the book is scaled down. */
-export const PAGE_FLAG = { h: 32, overlap: 2, inset: 16, designTopSpace: 14 } as const;
+export const PAGE_FLAG = { h: 32, overlap: 2, inset: 16, designTopSpace: 14, slipGap: 8 } as const;
 
 export const STRIP_GAP = 8;
 

@@ -66,19 +66,32 @@ function stackShadow(side: 'left' | 'right', steps: number): string {
   }).join(', ');
 }
 
-function FlagSlot({ side, children }: { side: 'left' | 'right'; children: ReactNode }) {
+/** A designed page's flag and slips share one row, so a shrinking book truncates the flag instead of stacking them. */
+function FlagBand({ side, flag, slip }: { side: 'left' | 'right'; flag: ReactNode; slip?: ReactNode }) {
+  const flagBox = (
+    <div key="flag" className="min-w-0" style={{ [side === 'left' ? 'marginRight' : 'marginLeft']: 'auto' }}>
+      {flag}
+    </div>
+  );
+  const slipBox = slip && (
+    <div key="slip" data-testid={`book-slip-${side}`} data-align={side === 'left' ? 'end' : 'start'} className="flex flex-none items-end gap-2" style={{ transformOrigin: `${side === 'left' ? 'right' : 'left'} bottom`, transform: `rotate(${SLIPS.tilt[side]}deg)` }}>
+      {slip}
+    </div>
+  );
   return (
     <div
-      className="absolute z-[2]"
+      data-testid={`book-band-${side}`}
+      className="absolute z-[2] flex items-end"
       style={{
         bottom: `calc(100% - ${PAGE_FLAG.overlap}px)`,
         [side]: PAGE_FLAG.inset,
-        maxWidth: `calc(${PAGE_W - 2 * PAGE_FLAG.inset}px * var(${BOOK_SCALE_VAR}, 1))`,
+        width: `calc(${PAGE_W - 2 * PAGE_FLAG.inset}px * var(${BOOK_SCALE_VAR}, 1))`,
+        columnGap: PAGE_FLAG.slipGap,
         transformOrigin: `${side} bottom`,
         transform: `scale(calc(1 / var(${BOOK_SCALE_VAR}, 1)))`,
       }}
     >
-      {children}
+      {side === 'left' ? [flagBox, slipBox] : [slipBox, flagBox]}
     </div>
   );
 }
@@ -190,8 +203,11 @@ export function BookShell(props: BookShellProps) {
               {leftVoid && <div data-testid="book-left-void" aria-hidden="true" style={{ width: PAGE_W, flex: 'none' }} />}
               {left && (
                 <div data-testid="book-leaf-left" className="relative" style={{ borderRadius: '3px 0 0 3px', boxShadow: stackShadow('left', stack.left) }}>
-                  {leftFlag && <FlagSlot side="left">{leftFlag}</FlagSlot>}
-                  {leftSlip && <SlipSlot side="left" design={design} spread={mode === 'spread'}>{leftSlip}</SlipSlot>}
+                  {leftFlag ? (
+                    <FlagBand side="left" flag={leftFlag} slip={leftSlip} />
+                  ) : (
+                    leftSlip && <SlipSlot side="left" design={design} spread={mode === 'spread'}>{leftSlip}</SlipSlot>
+                  )}
                   {left}
                   <span aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ borderRadius: 'inherit', background: BOOK_FRAME_STYLE.leftShade }} />
                   {canPrev && <TurnArrow side="prev" label={prevLabel} onClick={onPrev} hasSelection={hasSelection} />}
@@ -200,8 +216,11 @@ export function BookShell(props: BookShellProps) {
               )}
               {right && (
                 <div data-testid="book-leaf-right" className="relative" style={{ borderRadius: '0 3px 3px 0', boxShadow: stackShadow('right', stack.right) }}>
-                  {rightFlag && <FlagSlot side="right">{rightFlag}</FlagSlot>}
-                  {rightSlip && <SlipSlot side="right" design={design} spread={mode === 'spread'}>{rightSlip}</SlipSlot>}
+                  {rightFlag ? (
+                    <FlagBand side="right" flag={rightFlag} slip={rightSlip} />
+                  ) : (
+                    rightSlip && <SlipSlot side="right" design={design} spread={mode === 'spread'}>{rightSlip}</SlipSlot>
+                  )}
                   {right}
                   {!closed && (
                     <span aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ borderRadius: 'inherit', background: BOOK_FRAME_STYLE.rightShade }} />

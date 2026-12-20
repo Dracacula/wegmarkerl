@@ -172,7 +172,7 @@ describe('page flags', () => {
     await enterDesign();
     const scaled = screen.getByTestId('book-frame').parentElement!;
     expect(scaled.style.getPropertyValue('--book-scale')).not.toBe('');
-    expect(flagOf('d0').parentElement!.style.transform).toBe('scale(calc(1 / var(--book-scale, 1)))');
+    expect(flagOf('d0').closest<HTMLElement>('[data-testid^="book-band-"]')!.style.transform).toBe('scale(calc(1 / var(--book-scale, 1)))');
     const spine = screen.getByTestId('add-page-spine');
     expect(spine.style.transform).toContain('scale(calc(1 / var(--book-scale, 1)))');
     expect(spine.style.width).toBe('28px');
