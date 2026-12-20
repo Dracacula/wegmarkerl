@@ -2,6 +2,9 @@ import { useId } from 'react';
 import { cn } from '@/lib/utils';
 import { resolveArchivalInk, type ArchivalInkId } from '../../config/palettes';
 import type { StampDesignId } from '../../config/stampDesigns';
+import { STAMP_SILHOUETTES } from '../../config/stampSilhouettes';
+import { fitScale } from '../../domain/foilLayout';
+import { STAMP_CHAR_EM, STAMP_FONT, StampRules, StampShapeEl, viewBoxOf } from './StampShapes';
 
 export interface StampGraphicProps {
   countryCode: string;
@@ -10,8 +13,13 @@ export interface StampGraphicProps {
   stampStyle: StampDesignId;
   inkColor: ArchivalInkId;
   isDarkPaper: boolean;
+  /** The trip's name, printed on the visa box. */
+  tripLabel?: string;
   className?: string;
 }
+
+/** What `dateLabel` says when the trip has no date; the visa box then leaves its date cell empty. */
+export const NO_DATE_LABEL = 'ENTRY';
 
 export function StampStyleSvg({
   countryCode,
@@ -20,45 +28,29 @@ export function StampStyleSvg({
   stampStyle,
   inkColor,
   isDarkPaper,
+  tripLabel = '',
   className,
 }: StampGraphicProps) {
   const uid = useId().replace(/:/g, '');
   const ink = resolveArchivalInk(inkColor, isDarkPaper).resolvedColor;
   const displayName = countryName.toUpperCase().slice(0, 18);
   const code = countryCode.toUpperCase();
+  const sil = STAMP_SILHOUETTES[stampStyle];
+
+  if (stampStyle === 'visa') {
+    return <VisaInk sil={sil} ink={ink} uid={uid} name={displayName} code={code} dateLabel={dateLabel} tripLabel={tripLabel} className={className} />;
+  }
 
   if (stampStyle === 'rectangle') {
     return (
       <svg
-        viewBox="0 0 180 118"
+        viewBox={viewBoxOf(sil)}
         className={cn('w-full h-full overflow-visible select-none', className)}
         aria-hidden="true"
       >
-        <rect
-          x="5"
-          y="5"
-          width="170"
-          height="108"
-          rx="11"
-          fill="none"
-          stroke={ink}
-          strokeWidth="3.2"
-          strokeDasharray="16 2.5 8 1.5"
-          opacity="0.88"
-        />
-        <rect
-          x="12"
-          y="12"
-          width="156"
-          height="94"
-          rx="6"
-          fill="none"
-          stroke={ink}
-          strokeWidth="1.2"
-          opacity="0.72"
-        />
-        <line x1="20" y1="36" x2="160" y2="36" stroke={ink} strokeWidth="1" opacity="0.55" />
-        <line x1="20" y1="84" x2="160" y2="84" stroke={ink} strokeWidth="1" opacity="0.55" />
+        <StampShapeEl shape={sil.outline} fill="none" stroke={ink} strokeWidth="3.2" strokeDasharray="16 2.5 8 1.5" opacity="0.88" />
+        <StampShapeEl shape={sil.inner} fill="none" stroke={ink} strokeWidth="1.2" opacity="0.72" />
+        <StampRules rules={sil.rules} stroke={ink} strokeWidth="1" opacity="0.55" />
         <text
           x="90"
           y="28"
@@ -115,33 +107,13 @@ export function StampStyleSvg({
   if (stampStyle === 'oval') {
     return (
       <svg
-        viewBox="0 0 184 118"
+        viewBox={viewBoxOf(sil)}
         className={cn('w-full h-full overflow-visible select-none', className)}
         aria-hidden="true"
       >
-        <ellipse
-          cx="92"
-          cy="59"
-          rx="86"
-          ry="52"
-          fill="none"
-          stroke={ink}
-          strokeWidth="3.2"
-          strokeDasharray="18 2 10 1.5"
-          opacity="0.88"
-        />
-        <ellipse
-          cx="92"
-          cy="59"
-          rx="77"
-          ry="44"
-          fill="none"
-          stroke={ink}
-          strokeWidth="1.2"
-          opacity="0.72"
-        />
-        <line x1="24" y1="45" x2="160" y2="45" stroke={ink} strokeWidth="0.95" opacity="0.55" />
-        <line x1="24" y1="74" x2="160" y2="74" stroke={ink} strokeWidth="0.95" opacity="0.55" />
+        <StampShapeEl shape={sil.outline} fill="none" stroke={ink} strokeWidth="3.2" strokeDasharray="18 2 10 1.5" opacity="0.88" />
+        <StampShapeEl shape={sil.inner} fill="none" stroke={ink} strokeWidth="1.2" opacity="0.72" />
+        <StampRules rules={sil.rules} stroke={ink} strokeWidth="0.95" opacity="0.55" />
         <text
           x="92"
           y="36"
@@ -186,27 +158,13 @@ export function StampStyleSvg({
   if (stampStyle === 'diamond') {
     return (
       <svg
-        viewBox="0 0 160 130"
+        viewBox={viewBoxOf(sil)}
         className={cn('w-full h-full overflow-visible select-none', className)}
         aria-hidden="true"
       >
-        <polygon
-          points="80,5 154,65 80,125 6,65"
-          fill="none"
-          stroke={ink}
-          strokeWidth="3.2"
-          opacity="0.88"
-        />
-        <polygon
-          points="80,14 143,65 80,116 17,65"
-          fill="none"
-          stroke={ink}
-          strokeWidth="1.2"
-          strokeDasharray="6 2"
-          opacity="0.74"
-        />
-        <line x1="36" y1="50" x2="124" y2="50" stroke={ink} strokeWidth="1" opacity="0.55" />
-        <line x1="36" y1="80" x2="124" y2="80" stroke={ink} strokeWidth="1" opacity="0.55" />
+        <StampShapeEl shape={sil.outline} fill="none" stroke={ink} strokeWidth="3.2" opacity="0.88" />
+        <StampShapeEl shape={sil.inner} fill="none" stroke={ink} strokeWidth="1.2" strokeDasharray="6 2" opacity="0.74" />
+        <StampRules rules={sil.rules} stroke={ink} strokeWidth="1" opacity="0.55" />
         <text
           x="80"
           y="42"
@@ -264,7 +222,7 @@ export function StampStyleSvg({
     const gradId = `wax-grad-${uid}`;
     return (
       <svg
-        viewBox="0 0 130 130"
+        viewBox={viewBoxOf(sil)}
         className={cn('w-full h-full overflow-visible select-none', className)}
         aria-hidden="true"
       >
@@ -275,24 +233,9 @@ export function StampStyleSvg({
             <stop offset="100%" stopColor="#14100C" stopOpacity="0.95" />
           </radialGradient>
         </defs>
-        <path
-          d="M65,6 C76,4 86,10 96,15 C106,20 116,28 120,40 C125,52 124,66 121,78 C118,90 112,102 101,110 C90,118 77,124 64,124 C50,124 37,118 27,110 C17,102 10,91 8,78 C5,65 6,51 11,39 C16,27 25,18 36,13 C46,8 55,8 65,6 Z"
-          fill={ink}
-          opacity="0.92"
-        />
-        <path
-          d="M65,6 C76,4 86,10 96,15 C106,20 116,28 120,40 C125,52 124,66 121,78 C118,90 112,102 101,110 C90,118 77,124 64,124 C50,124 37,118 27,110 C17,102 10,91 8,78 C5,65 6,51 11,39 C16,27 25,18 36,13 C46,8 55,8 65,6 Z"
-          fill={`url(#${gradId})`}
-        />
-        <circle
-          cx="65"
-          cy="65"
-          r="44"
-          fill="none"
-          stroke="#FFF7E6"
-          strokeOpacity="0.45"
-          strokeWidth="2.2"
-        />
+        <StampShapeEl shape={sil.outline} fill={ink} opacity="0.92" />
+        <StampShapeEl shape={sil.outline} fill={`url(#${gradId})`} />
+        <StampShapeEl shape={sil.inner} fill="none" stroke="#FFF7E6" strokeOpacity="0.45" strokeWidth="2.2" />
         <circle
           cx="65"
           cy="65"
@@ -335,7 +278,7 @@ export function StampStyleSvg({
   const botArcId = `stamp-bot-${uid}`;
   return (
     <svg
-      viewBox="0 0 140 140"
+      viewBox={viewBoxOf(sil)}
       className={cn('w-full h-full overflow-visible select-none', className)}
       aria-hidden="true"
     >
@@ -343,25 +286,8 @@ export function StampStyleSvg({
         <path id={topArcId} d="M 22,70 A 48,48 0 1,1 118,70" />
         <path id={botArcId} d="M 118,70 A 48,48 0 1,1 22,70" />
       </defs>
-      <circle
-        cx="70"
-        cy="70"
-        r="64"
-        fill="none"
-        stroke={ink}
-        strokeWidth="3.2"
-        strokeDasharray="16 2 9 1.5"
-        opacity="0.88"
-      />
-      <circle
-        cx="70"
-        cy="70"
-        r="56"
-        fill="none"
-        stroke={ink}
-        strokeWidth="1.2"
-        opacity="0.72"
-      />
+      <StampShapeEl shape={sil.outline} fill="none" stroke={ink} strokeWidth="3.2" strokeDasharray="16 2 9 1.5" opacity="0.88" />
+      <StampShapeEl shape={sil.inner} fill="none" stroke={ink} strokeWidth="1.2" opacity="0.72" />
       <circle
         cx="70"
         cy="70"
@@ -420,6 +346,91 @@ export function StampStyleSvg({
       >
         {code}
       </text>
+    </svg>
+  );
+}
+
+const ROSE = { x: 119, y: 36, scale: 22 / 48 };
+/** Same stamp-ink wobble the other designs get from their dashes. */
+const ROUGH = { baseFrequency: 0.9, octaves: 2, scale: 1.6 };
+
+function fitted(text: string, size: number, spacing: number, maxWidth: number) {
+  const k = fitScale({ text, size, spacing, charEm: STAMP_CHAR_EM.label, maxWidth });
+  return { size: size * k, spacing: spacing * k };
+}
+
+function VisaInk({
+  sil,
+  ink,
+  uid,
+  name,
+  code,
+  dateLabel,
+  tripLabel,
+  className,
+}: {
+  sil: (typeof STAMP_SILHOUETTES)['visa'];
+  ink: string;
+  uid: string;
+  name: string;
+  code: string;
+  dateLabel: string;
+  tripLabel: string;
+  className?: string;
+}) {
+  const roughId = `visa-rough-${uid}`;
+  const hasDate = dateLabel !== '' && dateLabel !== NO_DATE_LABEL;
+  const nameFit = fitted(name, 13, 4, 136);
+  const dateFit = fitted(dateLabel, 15.5, 0.3, 92);
+  const trip = tripLabel.toUpperCase().slice(0, 30);
+  const tripFit = fitted(trip, 8.5, 2.5, 136);
+  const face = { fontFamily: STAMP_FONT.label } as const;
+  return (
+    <svg
+      viewBox={viewBoxOf(sil)}
+      data-stamp-design="visa"
+      className={cn('w-full h-full overflow-visible select-none', className)}
+      aria-hidden="true"
+    >
+      <defs>
+        <filter id={roughId}>
+          <feTurbulence type="fractalNoise" baseFrequency={ROUGH.baseFrequency} numOctaves={ROUGH.octaves} result="n" />
+          <feDisplacementMap in="SourceGraphic" in2="n" scale={ROUGH.scale} />
+        </filter>
+      </defs>
+      <g fill="none" stroke={ink} filter={`url(#${roughId})`} opacity="0.9">
+        <StampShapeEl shape={sil.outline} strokeWidth="2.5" />
+        <StampShapeEl shape={sil.inner} />
+        <StampRules rules={sil.rules} />
+        <line x1="108" y1="30" x2="108" y2="77" />
+      </g>
+      <g fill={ink} opacity="0.9" style={face}>
+        <text x="80" y="24" textAnchor="middle" fontSize={nameFit.size} fontWeight="600" letterSpacing={nameFit.spacing}>
+          {name}
+        </text>
+        <text x="15" y="45" fontSize="8" letterSpacing="1.5">
+          ENTRY
+        </text>
+        {hasDate && (
+          <text x="15" y="66" fontSize={dateFit.size} fontWeight="700" letterSpacing={dateFit.spacing}>
+            {dateLabel}
+          </text>
+        )}
+        <text x="130" y="72" textAnchor="middle" fontSize="9" fontWeight="600" letterSpacing="2">
+          {code}
+        </text>
+        {trip && (
+          <text x="80" y="90" textAnchor="middle" fontSize={tripFit.size} letterSpacing={tripFit.spacing}>
+            {trip}
+          </text>
+        )}
+      </g>
+      <g transform={`translate(${ROSE.x} ${ROSE.y}) scale(${ROSE.scale})`} fill="none" stroke={ink} opacity="0.9">
+        <circle cx="24" cy="24" r="21" strokeWidth="1.5" />
+        <circle cx="24" cy="24" r="16" strokeDasharray="1 3" />
+        <path d="M24 5l4 15 15 4-15 4-4 15-4-15-15-4 15-4z" strokeWidth="1.5" strokeLinejoin="round" />
+        <path d="M24 5v38M5 24h38" strokeWidth="0.75" />
+      </g>
     </svg>
   );
 }

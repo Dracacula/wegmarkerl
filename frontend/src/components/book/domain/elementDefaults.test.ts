@@ -44,3 +44,15 @@ describe('createDefaultElement placement', () => {
     expect(overlap(created, map)).toBe(false);
   });
 });
+
+describe('a new stamp', () => {
+  it('is a visa box in its own size', () => {
+    const created = createDefaultElement('stamp', page('p', []));
+    expect(created.stampStyle).toBe('visa');
+    expect(created.w).toBeGreaterThan(created.h);
+  });
+
+  it('keeps a design the caller chose', () => {
+    expect(createDefaultElement('stamp', page('p', []), { stampStyle: 'round' }).stampStyle).toBe('round');
+  });
+});

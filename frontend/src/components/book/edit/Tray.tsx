@@ -95,7 +95,7 @@ export function Tray({ page, chapter, trip, variant, idle = false, layoutsReques
   const groups = isBookScope(trip.tripId) ? BOOK_TRAY_GROUPS : TRAY_GROUPS;
   const [pickedTab, setTab] = useState<TrayGroupId>('layouts');
   const tab = groups.some((g) => g.id === pickedTab) ? pickedTab : groups[0].id;
-  const elementGroups = element ? optionGroups(element) : [];
+  const elementGroups = element ? optionGroups(element, { trip }) : [];
   const elementTab = element && elementGroups.length > 0 && onOption ? { element, groups: elementGroups, tint: ELEMENT_TINTS[element.type] } : null;
   const [elementFor, setElementFor] = useState<string | null>(null);
   const [seenRequest, setSeenRequest] = useState(elementRequest);

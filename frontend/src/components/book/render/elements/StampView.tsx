@@ -1,11 +1,16 @@
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useMediaQuery } from '@/lib/useMediaQuery';
 import { getCountryName } from '@/components/atlas/atlasMath';
 import type { ArchivalInkId } from '../../config/palettes';
+import { REDUCED_MOTION_QUERY, UNLOCK_PRESS } from '../../config/motion';
 import { resolveStampDesign, type StampDesignId } from '../../config/stampDesigns';
 import type { StampElement } from '../../domain/chapterDocument';
+import { isStampLocked, stampCountriesOf } from '../../domain/stampCountries';
 import { useIsDark } from '../useIsDark';
 import { CountryTrigger } from './ActionTriggers';
-import { StampStyleSvg } from './StampGraphics';
+import { NO_DATE_LABEL, StampStyleSvg } from './StampGraphics';
+import { StampFoil } from './StampFoil';
 import type { ElementViewProps } from './viewTypes';
 
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
@@ -20,28 +25,28 @@ function hashSeed(input: string): number {
 }
 
 function formatStampDate(iso: string | null | undefined): string {
-  if (!iso) return 'ENTRY';
+  if (!iso) return NO_DATE_LABEL;
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
   if (!m) return iso.slice(0, 10).toUpperCase();
   const month = Math.max(0, Math.min(11, Number(m[2]) - 1));
   return `${m[3]} ${MONTHS[month]} ${m[1]}`;
 }
 
-function FoilSeal({ countryCode, countryName }: { countryCode: string; countryName: string }) {
-  const { t } = useTranslation();
-  return (
-    <div
-      role="img"
-      data-testid={`book-stamp-foil-${countryCode}`}
-      data-stamp-state="under-foil"
-      aria-label={t('book.elements.stamp.scratchToReveal', { country: countryName })}
-      className="journal-gold-foil-stamp relative flex h-full w-full min-w-0 flex-col items-center justify-center overflow-hidden rounded-full px-2 text-center"
-    >
-      <span className="shrink-0 font-bold leading-none text-[#4A320C]" style={{ fontSize: 'calc(2.5 * var(--ju))', letterSpacing: '0.2em' }}>
-        {countryCode}
-      </span>
-    </div>
-  );
+/** Unlocking presses the stamp in for a moment; a stamp that is already inked on mount stays still. */
+function useUnlockPress(locked: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  const wasLocked = useRef(locked);
+  const reduced = useMediaQuery(REDUCED_MOTION_QUERY, false);
+  useEffect(() => {
+    const unlocked = wasLocked.current && !locked;
+    wasLocked.current = locked;
+    if (!unlocked || reduced) return;
+    ref.current?.animate?.([{ transform: 'scale(1)' }, { transform: `scale(${UNLOCK_PRESS.scale})`, offset: 0.4 }, { transform: 'scale(1)' }], {
+      duration: UNLOCK_PRESS.ms,
+      easing: 'ease-out',
+    });
+  }, [locked, reduced]);
+  return ref;
 }
 
 export function StampView({ element, trip, mode }: ElementViewProps<StampElement>) {
@@ -51,11 +56,10 @@ export function StampView({ element, trip, mode }: ElementViewProps<StampElement
   const dateLabel = formatStampDate(trip.startDate ?? trip.endDate);
 
   const shared = mode === 'share';
-  const countries = element.countryCode
-    ? trip.countries.filter((c) => c.code.toUpperCase() === element.countryCode!.toUpperCase())
-    : shared
-      ? []
-      : trip.countries.slice(0, 2);
+  const countries = stampCountriesOf(element, trip, shared);
+  const pressRef = useUnlockPress(isStampLocked(element, trip, shared));
+  const design = resolveStampDesign(element.stampStyle).id;
+  const tripLabel = trip.title ?? '';
 
   if (countries.length === 0) {
     // A link shows only what the journal itself lists; a stamp it cannot place stays an empty plate.
@@ -63,13 +67,14 @@ export function StampView({ element, trip, mode }: ElementViewProps<StampElement
     if (!element.countryCode) return null;
     const code = element.countryCode.toUpperCase();
     return (
-      <div data-testid={`book-stamp-ink-${code}`} data-stamp-state="scratched" className="flex h-full w-full items-center justify-center">
+      <div data-testid={`book-stamp-ink-${code}`} data-stamp-state="scratched" data-stamp-style={design} className="flex h-full w-full items-center justify-center">
         <CountryTrigger code={code} name={getCountryName(code, locale) || code} mode={mode}>
           <StampStyleSvg
             countryCode={code}
             countryName={getCountryName(code, locale) || code}
             dateLabel={dateLabel}
-            stampStyle={resolveStampDesign(element.stampStyle).id}
+            stampStyle={design}
+            tripLabel={tripLabel}
             inkColor={element.inkColor ?? 'terracotta'}
             isDarkPaper={isDark}
           />
@@ -79,24 +84,22 @@ export function StampView({ element, trip, mode }: ElementViewProps<StampElement
   }
 
   return (
-    <div className={countries.length > 1 ? 'flex h-full w-full items-center justify-center gap-1.5 px-1' : 'flex h-full w-full items-center justify-center gap-1.5'}>
-      {countries.map((country, idx) => {
+    <div ref={pressRef} className={countries.length > 1 ? 'flex h-full w-full items-center justify-center gap-1.5 px-1' : 'flex h-full w-full items-center justify-center gap-1.5'}>
+      {countries.map((country) => {
         const code = country.code.toUpperCase();
         const countryName = getCountryName(code, locale) || code;
 
         if (country.state === 'UnderFoil') {
           return (
             <div key={code} className="flex h-full w-full min-w-0 items-center justify-center overflow-hidden">
-              <div className="aspect-square h-full max-h-full min-w-0 max-w-full">
-                <CountryTrigger code={code} name={countryName} mode={mode}>
-                  <FoilSeal countryCode={code} countryName={countryName} />
-                </CountryTrigger>
-              </div>
+              <CountryTrigger code={code} name={countryName} mode={mode} labelKey="book.stamp.unlockOnAtlas">
+                <StampFoil countryCode={code} countryName={countryName} design={design} />
+              </CountryTrigger>
             </div>
           );
         }
 
-        const stampStyle: StampDesignId = element.stampStyle ?? (idx % 2 === 0 ? 'round' : 'rectangle');
+        const stampStyle: StampDesignId = design;
         const seed = hashSeed(`${trip.tripId}:${code}`);
         const defaultInk: ArchivalInkId = seed % 3 === 0 ? 'terracotta' : seed % 3 === 1 ? 'navy' : 'forest';
         const inkColor: ArchivalInkId = element.inkColor ?? defaultInk;
@@ -116,6 +119,7 @@ export function StampView({ element, trip, mode }: ElementViewProps<StampElement
                 countryName={countryName}
                 dateLabel={dateLabel}
                 stampStyle={stampStyle}
+                tripLabel={tripLabel}
                 inkColor={inkColor}
                 isDarkPaper={isDark}
               />

@@ -1,4 +1,6 @@
-import type { JournalElement, JournalElementType } from '../domain/chapterTypes';
+import type { JournalTripDto } from '@/lib/types';
+import type { JournalElement, JournalElementType, StampElement } from '../domain/chapterTypes';
+import { isStampLocked } from '../domain/stampCountries';
 import {
   DIVIDER_STYLE_OPTIONS,
   GALLERY_LAYOUT_OPTIONS,
@@ -23,13 +25,18 @@ export interface OptionChoice {
   fontFamily?: string;
 }
 
+/** What a group may depend on beyond the element itself. */
+export interface OptionContext {
+  trip?: JournalTripDto;
+}
+
 /** One style control of an element type: the element field it writes and the choices that already exist in config. */
 export interface OptionGroup {
   field: string;
   titleKey: string;
   choices: readonly OptionChoice[];
   fallback(el: JournalElement): string;
-  applies?(el: JournalElement): boolean;
+  applies?(el: JournalElement, ctx: OptionContext): boolean;
 }
 
 const first = (choices: readonly OptionChoice[]) => () => choices[0].id;
@@ -57,7 +64,7 @@ export const ITEM_OPTIONS: Partial<Record<JournalElementType, readonly OptionGro
   'location-pin': [style(LOCATION_PIN_STYLE_OPTIONS)],
   divider: [style(DIVIDER_STYLE_OPTIONS), group('inkColor', 'book.design.group.ink', inks)],
   'photo-strip': [group('stripStyle', 'book.design.group.style', PHOTO_STRIP_STYLE_OPTIONS)],
-  stamp: [group('stampStyle', 'book.design.group.style', STAMP_DESIGNS), group('inkColor', 'book.design.group.ink', inks)],
+  stamp: [group('stampStyle', 'book.design.group.style', STAMP_DESIGNS), group('inkColor', 'book.design.group.ink', inks, { applies: (el, { trip }) => !(trip && isStampLocked(el as StampElement, trip)) })],
   note: [
     group('variant', 'book.design.group.design', NOTE_DESIGNS),
     group('stickyColor', 'book.design.group.paper', tints, {
@@ -79,8 +86,8 @@ export function presentationOf(g: OptionGroup): OptionPresentation {
   return TILE_FIELDS.has(g.field) ? 'tile' : 'chip';
 }
 
-export function optionGroups(el: JournalElement): readonly OptionGroup[] {
-  return (ITEM_OPTIONS[el.type] ?? []).filter((g) => g.applies?.(el) ?? true);
+export function optionGroups(el: JournalElement, ctx: OptionContext = {}): readonly OptionGroup[] {
+  return (ITEM_OPTIONS[el.type] ?? []).filter((g) => g.applies?.(el, ctx) ?? true);
 }
 
 export function currentChoice(el: JournalElement, g: OptionGroup): string {

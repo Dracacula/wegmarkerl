@@ -890,7 +890,13 @@
       "counter": "{{current}} von {{total}}"
     },
     "stamp": {
-      "openInAtlas": "{{country}} im Atlas öffnen"
+      "openInAtlas": "{{country}} im Atlas öffnen",
+      "unlockOnAtlas": "{{country}} im Atlas freischalten",
+      "foil": {
+        "unlock": "Im Atlas freischalten",
+        "press": "Drück mich",
+        "label": "{{country}} liegt noch unter der Folie"
+      }
     },
     "guard": {
       "title": "Nicht gespeicherte Änderungen",
@@ -1237,8 +1243,9 @@
         "handwritten": "Handschrift"
       },
       "stampStyle": {
+        "visa": "Visum-Kasten",
         "round": "Rund",
-        "rectangle": "Visum-Box",
+        "rectangle": "Rechteck",
         "oval": "Oval",
         "diamond": "Raute",
         "waxSeal": "Wachssiegel"
@@ -1316,10 +1323,7 @@
       "toolbar": {
         "delete": "Löschen"
       },
-      "emptyGallery": "Noch keine Reisefotos.",
-      "stamp": {
-        "scratchToReveal": "Im Atlas rubbeln"
-      }
+      "emptyGallery": "Noch keine Reisefotos."
     },
     "saveStatus": {
       "saved": "Gespeichert",

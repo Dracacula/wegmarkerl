@@ -77,6 +77,12 @@
   --book-brass:#B5873A;
   --book-brass-ink:#7A5514;
   --book-brass-soft:rgb(181 135 58/.14);
+  --book-foil-hi:#F6E6B4;
+  --book-foil-mid:#D2AC57;
+  --book-foil-lo:#B08A36;
+  --book-foil-frame:#7A5514;
+  --book-foil-text:#35260A;
+  --book-foil-shadow:rgb(40 30 10/.35);
   --book-ribbon:linear-gradient(90deg,#8E6A22,#C9A14E 45%,#9F7A2C);
   --book-green:#1B5E4B;
   --book-green-ink:#174F40;
@@ -216,6 +222,12 @@
   --book-brass:#D4A44C;
   --book-brass-ink:#E3BE74;
   --book-brass-soft:rgb(212 164 76/.16);
+  --book-foil-hi:#F6E6B4;
+  --book-foil-mid:#D2AC57;
+  --book-foil-lo:#B08A36;
+  --book-foil-frame:#7A5514;
+  --book-foil-text:#35260A;
+  --book-foil-shadow:rgb(40 30 10/.35);
   --book-ribbon:linear-gradient(90deg,#7C5C1C,#B8923F 45%,#8C6A24);
   --book-green:#3F9C80;
   --book-green-ink:#7FCBB0;
@@ -465,44 +477,6 @@ p, li, blockquote {
     position: relative;
   }
 
-  /* Metallic brushed gold-foil seal for un-scratched Atlas passport stamps */
-  @keyframes journal-foil-sweep {
-    0% { transform: translateX(-130%) skewX(-22deg); }
-    100% { transform: translateX(230%) skewX(-22deg); }
-  }
-
-  .journal-gold-foil-stamp {
-    position: relative;
-    overflow: hidden;
-    background:
-      radial-gradient(circle at 24% 22%, rgb(255 248 214 / 0.72) 0%, transparent 44%),
-      linear-gradient(132deg, #C7962E 0%, #F1D784 26%, #C38F28 50%, #F7E4A3 76%, #B47E1E 100%);
-    box-shadow:
-      inset 0 1px 1px rgb(255 251 232 / 0.72),
-      inset 0 -1.5px 2px rgb(98 63 8 / 0.45),
-      0 2px 8px rgb(82 54 12 / 0.24);
-  }
-
-  .journal-gold-foil-stamp::after {
-    content: '';
-    position: absolute;
-    inset: -20% -30%;
-    width: 44%;
-    background: linear-gradient(
-      90deg,
-      transparent 0%,
-      rgb(255 253 238 / 0.56) 50%,
-      transparent 100%
-    );
-    transform: translateX(-130%) skewX(-22deg);
-    pointer-events: none;
-  }
-
-  @media (hover: hover) {
-    .journal-gold-foil-stamp:hover::after {
-      animation: journal-foil-sweep 760ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-    }
-  }
   .font-serif {
     font-family: var(--font-serif);
     font-optical-sizing: auto;

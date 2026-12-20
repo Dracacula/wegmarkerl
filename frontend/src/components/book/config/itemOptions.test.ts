@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import en from '@/i18n/en.json';
 import de from '@/i18n/de.json';
+import type { JournalTripDto } from '@/lib/types';
 import type { JournalElement } from '../domain/chapterTypes';
 import { ITEM_OPTIONS, currentChoice, optionGroups, withChoice } from './itemOptions';
 
@@ -37,5 +38,29 @@ describe('item options registry', () => {
     const next = withChoice(photo, 'frame', 'deckle');
     expect(currentChoice(next, frame)).toBe('deckle');
     expect(photo).not.toHaveProperty('frame');
+  });
+
+  describe('stamp', () => {
+    const trip = { tripId: 't', countries: [{ code: 'JP', state: 'UnderFoil' }, { code: 'NO', state: 'Scratched' }] } as unknown as JournalTripDto;
+    const stamp = (countryCode: string) => el({ type: 'stamp', countryCode });
+    const fields = (countryCode: string) => optionGroups(stamp(countryCode), { trip }).map((g) => g.field);
+
+    it('a scratched stamp offers design and ink', () => {
+      expect(fields('NO')).toEqual(['stampStyle', 'inkColor']);
+    });
+
+    it('a locked stamp keeps the design picker and hides the ink', () => {
+      expect(fields('JP')).toEqual(['stampStyle']);
+    });
+
+    it('without a trip the ink stays, so existing callers keep working', () => {
+      expect(optionGroups(stamp('JP')).map((g) => g.field)).toEqual(['stampStyle', 'inkColor']);
+    });
+
+    it('lists the visa box first and preselects it for a stamp without a stored style', () => {
+      const [design] = optionGroups(stamp('JP'), { trip });
+      expect(design.choices[0].id).toBe('visa');
+      expect(currentChoice(stamp('JP'), design)).toBe('visa');
+    });
   });
 });

@@ -41,11 +41,13 @@ export function CountryTrigger({
   code,
   name,
   mode,
+  labelKey = 'book.stamp.openInAtlas',
   children,
 }: {
   code: string;
   name: string;
   mode: StageMode;
+  labelKey?: string;
   children: ReactNode;
 }) {
   const actions = useBookActions();
@@ -56,7 +58,7 @@ export function CountryTrigger({
     <button
       type="button"
       className={cn(TRIGGER_CLASS, 'cursor-pointer')}
-      aria-label={t('book.stamp.openInAtlas', { country: name })}
+      aria-label={t(labelKey, { country: name })}
       onClick={() => open(code)}
     >
       {children}

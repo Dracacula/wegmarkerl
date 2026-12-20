@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Journal stamps default to a new visa-box design (a passport page with country, entry date, ISO code and the trip's name), listed first in the stamp options; stored round, rectangle, oval, diamond and wax-seal stamps keep their look. A country not yet unlocked shows as brass foil in the shape of the chosen design with "Unlock on Atlas"; pressing it opens the Atlas on that country, unlocking presses the stamp in, and a locked stamp offers the design picker but no ink colours.
 - On the journal cover in design mode the materials, label and photo are edited in the toolbox (tabs Material, Label, Photo) instead of samples beside the book; the cover label now sits sunk into the board.
 - Designing a journal item opens its options in the toolbox: a leading tab in the item's colour (green for trip data, navy for stamps, brass for the rest) shows picture tiles for styles, round swatches for colours and text chips for the rest (fonts in their own face). It opens when you press the item on the page and goes away when you deselect it; the item tag keeps only quick actions, and on touch its buttons are 44 px targets.
 - On a phone the journal's "today" ribbon is a short head tab over the page's top edge plus a foot tail with a 44 px tap target that jumps to today's page (a swipe from it still turns the page); held sideways the book is a spread fitted to the height with a 44 px top bar, and the design toolbox docks to the right edge as a side sheet.

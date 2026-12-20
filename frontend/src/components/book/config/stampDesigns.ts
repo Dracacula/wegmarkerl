@@ -1,4 +1,4 @@
-export type StampDesignId = 'round' | 'rectangle' | 'oval' | 'diamond' | 'wax-seal';
+export type StampDesignId = 'visa' | 'round' | 'rectangle' | 'oval' | 'diamond' | 'wax-seal';
 
 export interface StampDesignSpec {
   readonly id: StampDesignId;
@@ -9,6 +9,13 @@ export interface StampDesignSpec {
 }
 
 export const STAMP_DESIGNS: readonly StampDesignSpec[] = [
+  {
+    id: 'visa',
+    labelKey: 'book.elements.stampStyle.visa',
+    defaultWidthPct: 34,
+    defaultHeightPct: 16,
+    aspectRatio: 1.54,
+  },
   {
     id: 'round',
     labelKey: 'book.elements.stampStyle.round',

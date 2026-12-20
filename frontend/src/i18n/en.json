@@ -890,7 +890,13 @@
       "counter": "{{current}} of {{total}}"
     },
     "stamp": {
-      "openInAtlas": "Open {{country}} in the Atlas"
+      "openInAtlas": "Open {{country}} in the Atlas",
+      "unlockOnAtlas": "Unlock {{country}} on the Atlas",
+      "foil": {
+        "unlock": "Unlock on Atlas",
+        "press": "Press me",
+        "label": "{{country}} is still under foil"
+      }
     },
     "guard": {
       "title": "Unsaved changes",
@@ -1237,8 +1243,9 @@
         "handwritten": "Script"
       },
       "stampStyle": {
+        "visa": "Visa box",
         "round": "Round",
-        "rectangle": "Visa Box",
+        "rectangle": "Rectangle",
         "oval": "Oval",
         "diamond": "Diamond",
         "waxSeal": "Wax Seal"
@@ -1316,10 +1323,7 @@
       "toolbar": {
         "delete": "Delete"
       },
-      "emptyGallery": "No trip photos yet.",
-      "stamp": {
-        "scratchToReveal": "Scratch in Atlas"
-      }
+      "emptyGallery": "No trip photos yet."
     },
     "saveStatus": {
       "saved": "Saved",

@@ -88,6 +88,7 @@ public static class JournalDocumentValidator
 
     public static readonly IReadOnlySet<string> AllowedStampStyles = new HashSet<string>(StringComparer.Ordinal)
     {
+        "visa",
         "round",
         "rectangle",
         "oval",

@@ -5,6 +5,25 @@ namespace Wegmarkerl.Businesslogic.Tests;
 
 public sealed class JournalDocumentValidatorTests
 {
+    [Theory]
+    [InlineData("visa", true)]
+    [InlineData("round", true)]
+    [InlineData("rectangle", true)]
+    [InlineData("oval", true)]
+    [InlineData("diamond", true)]
+    [InlineData("wax-seal", true)]
+    [InlineData("triangle", false)]
+    public void StampStyle_IsAcceptedOnlyForKnownDesigns(string stampStyle, bool valid)
+    {
+        var doc = CreateValidDocument();
+        doc.Pages[0].Elements.Single(e => e.Type == "stamp").StampStyle = stampStyle;
+
+        var result = Check(JournalDocumentJson.Serialize(doc), new HashSet<Guid>());
+
+        Assert.Equal(valid, result.IsValid);
+        if (!valid) Assert.Contains("stampStyle", result.Error!, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static JournalDocument CreateValidDocument(Guid? tripImageId = null)
     {
         var dayId = Guid.NewGuid().ToString();

@@ -51,3 +51,6 @@ export const TURN_STYLE = {
 
 /** The turn arrow fades in and slides this far from the page edge. */
 export const TURN_ARROW_MOTION = { fadeMs: 140, slidePx: 4 } as const;
+
+/** A stamp whose country has just been unlocked presses in and settles. */
+export const UNLOCK_PRESS = { scale: 0.97, ms: 200 } as const;

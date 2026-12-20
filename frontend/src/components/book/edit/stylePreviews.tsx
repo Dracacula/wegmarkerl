@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { Bus, Car, Compass, Leaf, Plane, Ship, Train, type LucideIcon } from 'lucide-react';
 import { ARCHIVAL_INK_PALETTE, NOTE_PAPER_TINTS } from '../config/palettes';
 import { TRAY } from '../config/tray';
-import type { StampDesignId } from '../config/stampDesigns';
+import { STAMP_DESIGN_IDS, type StampDesignId } from '../config/stampDesigns';
 import type { JournalElementType } from '../domain/chapterTypes';
 import { StampStyleSvg } from '../render/elements/StampGraphics';
 
@@ -74,8 +74,7 @@ const stampPreview = (stampStyle: StampDesignId): ReactNode => (
   <StampStyleSvg countryCode="WM" countryName="" dateLabel="" stampStyle={stampStyle} inkColor={ARCHIVAL_INK_PALETTE[0].id} isDarkPaper={false} />
 );
 
-const STAMP_STYLES: readonly StampDesignId[] = ['round', 'rectangle', 'oval', 'diamond', 'wax-seal'];
-const SVG_PREVIEWS: Record<string, ReactNode> = Object.fromEntries(STAMP_STYLES.map((id) => [`stamp.stampStyle.${id}`, stampPreview(id)]));
+const SVG_PREVIEWS: Record<string, ReactNode> = Object.fromEntries(STAMP_DESIGN_IDS.map((id) => [`stamp.stampStyle.${id}`, stampPreview(id)]));
 
 const frameOf = (children?: ReactNode) => (
   <span className="relative grid place-items-center" style={{ width: TRAY.option.previewW, height: TRAY.option.previewH }}>
