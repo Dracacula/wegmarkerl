@@ -257,6 +257,32 @@ public sealed class JournalBookTests
     }
 
     [Fact]
+    public async Task PutBook_OverwriteAfterTheCoverPhotoWasDeleted_DropsThePhoto_InsteadOfFailing()
+    {
+        using var app = new WegmarkerlWebApplicationFactory();
+        var client = CreateCookieClient(app);
+        await RegisterAsync(client, "a@book.test", "Ada", first: true);
+        var trip = await CreateTripAsync(client, "Algarve");
+        var photo = await UploadImageAsync(client, trip.Id);
+        var local = DocWith(d =>
+        {
+            d.Cover.PhotoAttachmentId = photo.Id;
+            d.Contents.Decor.Add(PhotoElement(photo.Id));
+        });
+        Assert.Equal(HttpStatusCode.OK, (await PutBookAsync(client, 0, local)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/trips/{trip.Id}/attachments/{photo.Id}")).StatusCode);
+
+        Assert.Equal(HttpStatusCode.Conflict, (await PutBookAsync(client, 1, local)).StatusCode);
+        var latest = await ReadBookAsync(await client.GetAsync(BookUrl));
+        var overwrite = await PutBookAsync(client, latest.Revision, local);
+
+        Assert.Equal(HttpStatusCode.OK, overwrite.StatusCode);
+        var saved = ParseDoc(await ReadBookAsync(overwrite));
+        Assert.Null(saved.Cover.PhotoAttachmentId);
+        Assert.Empty(saved.Contents.Decor);
+    }
+
+    [Fact]
     public async Task PutBook_PhotoFromTripUserCannotRead_Returns400()
     {
         using var app = new WegmarkerlWebApplicationFactory();
@@ -275,8 +301,6 @@ public sealed class JournalBookTests
             (await PutBookAsync(owner, 0, DocWith(d => d.Cover.PhotoAttachmentId = foreignPhoto.Id))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest,
             (await PutBookAsync(owner, 0, DocWith(d => d.Contents.Decor.Add(PhotoElement(foreignPhoto.Id))))).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest,
-            (await PutBookAsync(owner, 0, DocWith(d => d.Cover.PhotoAttachmentId = Guid.NewGuid()))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest,
             (await PutBookAsync(owner, 0, DocWith(d => d.Cover.PhotoAttachmentId = ownPdf.Id))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest,

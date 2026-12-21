@@ -176,11 +176,12 @@ public sealed class JournalService(
             .ToListAsync(cancellationToken);
 
         var allowedImageSet = new HashSet<Guid>(tripImageIds);
+        var documentJson = await DropDeletedImageReferencesAsync(request.DocumentJson, cancellationToken);
         var unlockedCountryCodes = await GetUnlockedCountryCodesAsync(tripId, cancellationToken);
         var storedDocument = JournalDocumentJson.TryDeserialize(chapter.DocumentJson);
         var existingStamps = JournalStampRules.ExistingStamps(storedDocument);
         var validated = JournalDocumentValidator.ValidateOrThrow(
-            request.DocumentJson,
+            documentJson,
             allowedImageSet,
             unlockedCountryCodes,
             existingStamps);
@@ -224,6 +225,35 @@ public sealed class JournalService(
         }
 
         return await ToChapterDtoAsync(chapter, canEdit: true, null, cancellationToken);
+    }
+
+    /// <summary>
+    /// A client that still holds an image deleted meanwhile (an "overwrite" after a conflict) loses those placements, exactly as the delete cleanup does.
+    /// Ids that exist on no attachment row are the deleted ones; ids of another trip's attachments still reach the validator and are rejected.
+    /// </summary>
+    private async Task<string?> DropDeletedImageReferencesAsync(string? documentJson, CancellationToken cancellationToken)
+    {
+        var document = JournalDocumentJson.TryDeserialize(documentJson);
+        if (document is null)
+        {
+            return documentJson;
+        }
+
+        var referenced = JournalAttachmentReferences.ReferencedIds(document);
+        if (referenced.Count == 0)
+        {
+            return documentJson;
+        }
+
+        var existing = await db.Attachments
+            .AsNoTracking()
+            .Where(a => referenced.Contains(a.Id))
+            .Select(a => a.Id)
+            .ToListAsync(cancellationToken);
+        var missing = referenced.Except(existing).ToHashSet();
+        return missing.Count > 0 && JournalAttachmentReferences.RemoveDeleted(document, missing)
+            ? JournalDocumentJson.Serialize(document)
+            : documentJson;
     }
 
     public async Task<JournalChapterStateDto> UpdateSettingsAsync(

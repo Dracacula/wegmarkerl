@@ -35,11 +35,12 @@ public sealed class JournalBookService(
             throw new ValidationException("ExpectedRevision must not be negative.");
         }
 
+        var documentJson = await DropDeletedPhotosAsync(request.DocumentJson, cancellationToken);
         var readable = await ResolveReadableImageIdsAsync(
             userId,
-            JournalBookDocumentValidator.ReferencedPhotoIds(request.DocumentJson),
+            JournalBookDocumentValidator.ReferencedPhotoIds(documentJson),
             cancellationToken);
-        var validated = JournalBookDocumentValidator.Validate(request.DocumentJson, readable);
+        var validated = JournalBookDocumentValidator.Validate(documentJson, readable);
         if (!validated.IsValid || validated.Document is null)
         {
             throw new ValidationException(validated.Error ?? "Invalid book document.");
@@ -102,6 +103,31 @@ public sealed class JournalBookService(
         }
 
         return ToStoredDto(row);
+    }
+
+    /// <summary>A client that still holds a photo deleted meanwhile (an "overwrite" after a conflict) loses it, as the delete cleanup does. Ids that exist on no attachment row are the deleted ones; other trips' photos still reach the validator.</summary>
+    private async Task<string?> DropDeletedPhotosAsync(string? documentJson, CancellationToken cancellationToken)
+    {
+        var document = JournalBookDocumentJson.TryDeserialize(documentJson);
+        if (document is null)
+        {
+            return documentJson;
+        }
+
+        var referenced = JournalBookAttachmentReferences.PhotoIds(document);
+        if (referenced.Count == 0)
+        {
+            return documentJson;
+        }
+
+        var existing = (await db.Attachments
+            .AsNoTracking()
+            .Where(a => referenced.Contains(a.Id))
+            .Select(a => a.Id)
+            .ToListAsync(cancellationToken)).ToHashSet();
+        return JournalBookAttachmentReferences.RemovePhotos(document, id => !existing.Contains(id))
+            ? JournalBookDocumentJson.Serialize(document)
+            : documentJson;
     }
 
     private static JournalBookDto DefaultBook() =>

@@ -16,6 +16,8 @@ public sealed class AttachmentService(
     IFileStorage fileStorage,
     ISettingsStore settingsStore)
 {
+    private const int MaxJournalCleanupAttempts = 4;
+
     public const int MaxLabelLength = 200;
     public const int MaxExternalUrlLength = 1000;
     public const int MaxBookingCodeLength = 120;
@@ -334,24 +336,53 @@ public sealed class AttachmentService(
             }
         }
 
-        if (trimJournal)
-        {
-            await RemoveFromJournalChaptersAsync(tripId, attachments, cancellationToken);
-            await RemoveFromJournalBooksAsync(attachments, cancellationToken);
-        }
-
         var storageKeys = attachments
             .Where(a => !string.IsNullOrEmpty(a.StorageKey))
             .Select(a => a.StorageKey!)
             .ToList();
 
         db.Attachments.RemoveRange(attachments);
-        await db.SaveChangesAsync(cancellationToken);
+        for (var attempt = 1; ; attempt++)
+        {
+            if (trimJournal)
+            {
+                await RemoveFromJournalChaptersAsync(tripId, attachments, cancellationToken);
+                await RemoveFromJournalBooksAsync(attachments, cancellationToken);
+            }
+
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken);
+                break;
+            }
+            catch (DbUpdateConcurrencyException ex) when (attempt < MaxJournalCleanupAttempts && DetachConflictingRows(ex))
+            {
+            }
+        }
 
         foreach (var storageKey in storageKeys)
         {
             await fileStorage.DeleteAsync(storageKey, cancellationToken);
         }
+    }
+
+    /// <summary>
+    /// A journal row changed by someone else since it was read is dropped from the tracker so the cleanup re-reads and reapplies it; a row already deleted is simply gone.
+    /// Any other conflicting row is not ours to resolve.
+    /// </summary>
+    private static bool DetachConflictingRows(DbUpdateConcurrencyException exception)
+    {
+        if (exception.Entries.Any(e => e.Entity is not (JournalChapter or JournalBook or Attachment)))
+        {
+            return false;
+        }
+
+        foreach (var entry in exception.Entries)
+        {
+            entry.State = EntityState.Detached;
+        }
+
+        return true;
     }
 
     /// <summary>A chapter that still placed a deleted image would fail validation on every later save, so the placements go in the same save.</summary>
@@ -382,6 +413,7 @@ public sealed class AttachmentService(
             }
 
             chapter.DocumentJson = JournalDocumentJson.Serialize(document);
+            chapter.SchemaVersion = JournalDocumentValidator.CurrentSchemaVersion;
             chapter.Revision++;
             chapter.UpdatedAt = now;
         }
