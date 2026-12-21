@@ -1380,7 +1380,7 @@
       "title": "Kapiteleinstellungen",
       "yourChapter": "{{title}}, dein Kapitel",
       "shared": "Gemeinsames Kapitel",
-      "sharedHint": "Bearbeiter können beitreten und es gemeinsam gestalten. Betrachter bearbeiten nie.",
+      "sharedHint": "Bearbeiter können beitreten und es gemeinsam gestalten. Betrachter bearbeiten nie. Beim Ausschalten bleibt es erhalten, und jedes persönliche Kapitel bleibt unverändert.",
       "choice": "Dein Kapitel für diese Reise",
       "sharedOption": "Gemeinsam",
       "sharedOptionBody": "Gestalte das gemeinsame Kapitel zusammen mit {{owner}}.",

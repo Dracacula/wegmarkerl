@@ -252,7 +252,6 @@ public sealed class JournalService(
         var sharedChapter = chapters.FirstOrDefault(c => c.OwnerUserId is null);
         var ownerPersonal = chapters.FirstOrDefault(c => c.OwnerUserId == userId);
         var now = timeProvider.GetUtcNow();
-        // A shared chapter left behind by an earlier "off" is stale: the Owner's personal chapter holds the current work.
         var wasEnabled = trip.SharedJournalEnabled;
 
         JournalChapter activeChapter;
@@ -295,15 +294,6 @@ public sealed class JournalService(
             }
             else
             {
-                if (!wasEnabled && ownerPersonal is not null)
-                {
-                    sharedChapter.DocumentJson = ownerPersonal.DocumentJson;
-                    sharedChapter.SchemaVersion = ownerPersonal.SchemaVersion;
-                    sharedChapter.Revision++;
-                    sharedChapter.UpdatedByUserId = userId;
-                    sharedChapter.UpdatedAt = now;
-                }
-
                 var autoFill = await BuildAutoFillContextAsync(tripId, userId, cancellationToken);
                 var existingDoc = JournalDocumentJson.TryDeserialize(sharedChapter.DocumentJson);
                 var result = JournalAutoFillRules.EnsureAutoFilled(existingDoc, autoFill);
@@ -323,53 +313,31 @@ public sealed class JournalService(
 
             if (sharedChapter is not null && wasEnabled)
             {
-                if (ownerPersonal is not null)
-                {
-                    ownerPersonal.DocumentJson = sharedChapter.DocumentJson;
-                    ownerPersonal.SchemaVersion = sharedChapter.SchemaVersion;
-                    ownerPersonal.Revision++;
-                    ownerPersonal.UpdatedByUserId = userId;
-                    ownerPersonal.UpdatedAt = now;
-                }
-                else
-                {
-                    ownerPersonal = new JournalChapter
-                    {
-                        Id = Guid.NewGuid(),
-                        TripId = tripId,
-                        OwnerUserId = userId,
-                        SchemaVersion = sharedChapter.SchemaVersion,
-                        DocumentJson = sharedChapter.DocumentJson,
-                        Revision = 1,
-                        UpdatedByUserId = userId,
-                        CreatedAt = now,
-                        UpdatedAt = now
-                    };
-                    db.JournalChapters.Add(ownerPersonal);
-                }
-
-                // Preserve a snapshot for any opted-in Editor who does not yet have a personal chapter.
-                var personalByOwner = chapters
+                // User rule: switching off never overwrites a personal chapter; only members without one get a copy.
+                var withPersonal = chapters
                     .Where(c => c.OwnerUserId.HasValue)
                     .Select(c => c.OwnerUserId!.Value)
                     .ToHashSet();
 
-                foreach (var editor in members.Where(m => m.Role == TripRole.Editor && m.UseSharedJournal == true))
+                foreach (var member in members.Where(m =>
+                    !withPersonal.Contains(m.UserId) && ShouldUseSharedChapter(true, m.Role, m.UseSharedJournal)))
                 {
-                    if (!personalByOwner.Contains(editor.UserId))
+                    var copy = new JournalChapter
                     {
-                        db.JournalChapters.Add(new JournalChapter
-                        {
-                            Id = Guid.NewGuid(),
-                            TripId = tripId,
-                            OwnerUserId = editor.UserId,
-                            SchemaVersion = sharedChapter.SchemaVersion,
-                            DocumentJson = sharedChapter.DocumentJson,
-                            Revision = 1,
-                            UpdatedByUserId = sharedChapter.UpdatedByUserId ?? editor.UserId,
-                            CreatedAt = now,
-                            UpdatedAt = now
-                        });
+                        Id = Guid.NewGuid(),
+                        TripId = tripId,
+                        OwnerUserId = member.UserId,
+                        SchemaVersion = sharedChapter.SchemaVersion,
+                        DocumentJson = sharedChapter.DocumentJson,
+                        Revision = 1,
+                        UpdatedByUserId = sharedChapter.UpdatedByUserId ?? member.UserId,
+                        CreatedAt = now,
+                        UpdatedAt = now
+                    };
+                    db.JournalChapters.Add(copy);
+                    if (member.UserId == userId)
+                    {
+                        ownerPersonal = copy;
                     }
                 }
             }

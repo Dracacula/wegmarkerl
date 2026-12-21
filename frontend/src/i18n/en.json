@@ -1380,7 +1380,7 @@
       "title": "Chapter settings",
       "yourChapter": "{{title}}, your chapter",
       "shared": "Shared chapter",
-      "sharedHint": "Editors can join and design it together. Viewers never edit.",
+      "sharedHint": "Editors can join and design it together. Viewers never edit. Turning it off keeps it, and every personal chapter stays as it is.",
       "choice": "Your chapter for this trip",
       "sharedOption": "Shared",
       "sharedOptionBody": "Design the shared chapter together with {{owner}}.",

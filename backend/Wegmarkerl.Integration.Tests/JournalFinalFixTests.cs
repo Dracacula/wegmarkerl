@@ -184,32 +184,82 @@ public sealed class JournalFinalFixTests
         var shared = (await SetSharedAsync(owner, trip.Id, true)).ActiveChapter;
         Assert.True(shared.IsShared);
         Assert.Contains("VERSION_ONE", shared.DocumentJson);
+        var sharedWork = await WriteNoteAsync(owner, trip.Id, shared, "SHARED_WORK");
 
+        // Off never overwrites: the personal chapter comes back exactly as it was.
         var backToPersonal = (await SetSharedAsync(owner, trip.Id, false)).ActiveChapter;
         Assert.Equal(personal.Id, backToPersonal.Id);
+        Assert.Equal(personal.Revision, backToPersonal.Revision);
         Assert.Contains("VERSION_ONE", backToPersonal.DocumentJson);
+        Assert.DoesNotContain("SHARED_WORK", backToPersonal.DocumentJson);
 
-        await WriteNoteAsync(owner, trip.Id, backToPersonal, "VERSION_TWO_PERSONAL");
-
-        // A repeated "off" must not copy the stale shared document over the personal one.
+        var personalEdit = await WriteNoteAsync(owner, trip.Id, backToPersonal, "VERSION_TWO_PERSONAL");
         var offAgain = (await SetSharedAsync(owner, trip.Id, false)).ActiveChapter;
+        Assert.Equal(personalEdit.Revision, offAgain.Revision);
         Assert.Contains("VERSION_TWO_PERSONAL", offAgain.DocumentJson);
 
-        // Turning it on again starts from the current personal chapter, not the stale shared one.
+        // On again resumes the kept shared chapter; the personal chapter is never copied over it.
         var sharedAgain = (await SetSharedAsync(owner, trip.Id, true)).ActiveChapter;
         Assert.Equal(shared.Id, sharedAgain.Id);
-        Assert.Contains("VERSION_TWO_PERSONAL", sharedAgain.DocumentJson);
-        Assert.DoesNotContain("VERSION_ONE", sharedAgain.DocumentJson);
+        Assert.Contains("SHARED_WORK", sharedAgain.DocumentJson);
+        Assert.DoesNotContain("VERSION_TWO_PERSONAL", sharedAgain.DocumentJson);
+        Assert.True(sharedAgain.Revision >= sharedWork.Revision);
 
-        // A repeated "on" keeps the live shared chapter as it is.
         var editedShared = await WriteNoteAsync(owner, trip.Id, sharedAgain, "VERSION_THREE_SHARED");
         var onAgain = (await SetSharedAsync(owner, trip.Id, true)).ActiveChapter;
-        Assert.Contains("VERSION_THREE_SHARED", onAgain.DocumentJson);
         Assert.Equal(editedShared.Id, onAgain.Id);
+        Assert.Contains("VERSION_THREE_SHARED", onAgain.DocumentJson);
 
         var finalPersonal = (await SetSharedAsync(owner, trip.Id, false)).ActiveChapter;
         Assert.Equal(personal.Id, finalPersonal.Id);
-        Assert.Contains("VERSION_THREE_SHARED", finalPersonal.DocumentJson);
+        Assert.Contains("VERSION_TWO_PERSONAL", finalPersonal.DocumentJson);
+        Assert.DoesNotContain("VERSION_THREE_SHARED", finalPersonal.DocumentJson);
+    }
+
+    [Fact]
+    public async Task SharedJournalOff_KeepsEveryOwnersPersonalChapter_AndCopiesOnlyToOwnersWithoutOne()
+    {
+        using var factory = new WegmarkerlWebApplicationFactory();
+        using var alice = factory.CreateCookieClient();
+        using var bob = factory.CreateCookieClient();
+        using var carol = factory.CreateCookieClient();
+        await RegisterAsync(alice, "alice3@finalfix.test", "Alice");
+        var bobMe = await RegisterAsync(bob, "bob3@finalfix.test", "Bob");
+        var carolMe = await RegisterAsync(carol, "carol3@finalfix.test", "Carol");
+
+        var trip = await CreateTripAsync(alice, "Three Owners");
+        await TestMembers.AddViaInvitationAsync(alice, bob, trip.Id, bobMe.Email, TripRole.Editor);
+        await TestMembers.AddViaInvitationAsync(alice, carol, trip.Id, carolMe.Email, TripRole.Editor);
+        foreach (var id in new[] { bobMe.Id, carolMe.Id })
+        {
+            Assert.Equal(HttpStatusCode.OK, (await alice.PatchAsJsonAsync(
+                $"/api/trips/{trip.Id}/members/{id}", new UpdateMemberRequest(TripRole.Owner))).StatusCode);
+        }
+
+        var alicePersonal = await WriteNoteAsync(alice, trip.Id, await ActiveChapterAsync(alice, trip.Id), "ALICE_PERSONAL");
+        var bobPersonal = await WriteNoteAsync(bob, trip.Id, await ActiveChapterAsync(bob, trip.Id), "BOB_PERSONAL");
+
+        var shared = (await SetSharedAsync(alice, trip.Id, true)).ActiveChapter;
+        var carolView = await ActiveChapterAsync(carol, trip.Id);
+        Assert.Equal(shared.Id, carolView.Id);
+        await WriteNoteAsync(carol, trip.Id, carolView, "SHARED_WORK");
+
+        var bobAfterOff = (await SetSharedAsync(bob, trip.Id, false)).ActiveChapter;
+        Assert.Equal(bobPersonal.Id, bobAfterOff.Id);
+        Assert.Equal(bobPersonal.Revision, bobAfterOff.Revision);
+        Assert.Contains("BOB_PERSONAL", bobAfterOff.DocumentJson);
+        Assert.DoesNotContain("SHARED_WORK", bobAfterOff.DocumentJson);
+
+        var aliceAfterOff = await ActiveChapterAsync(alice, trip.Id);
+        Assert.Equal(alicePersonal.Id, aliceAfterOff.Id);
+        Assert.Equal(alicePersonal.Revision, aliceAfterOff.Revision);
+        Assert.Contains("ALICE_PERSONAL", aliceAfterOff.DocumentJson);
+        Assert.DoesNotContain("SHARED_WORK", aliceAfterOff.DocumentJson);
+
+        var carolAfterOff = await ActiveChapterAsync(carol, trip.Id);
+        Assert.False(carolAfterOff.IsShared);
+        Assert.NotEqual(shared.Id, carolAfterOff.Id);
+        Assert.Contains("SHARED_WORK", carolAfterOff.DocumentJson);
     }
 
     private static readonly byte[] MinimalPngBytes = Convert.FromBase64String(
