@@ -9,7 +9,7 @@ export function BookImage({ src, onError, ...rest }: ImgHTMLAttributes<HTMLImage
   const failed = useFailedImages();
   const [failedSrc, setFailedSrc] = useState<string | undefined>();
 
-  if ((failedSrc !== undefined && failedSrc === src) || (src !== undefined && failed?.has(src))) {
+  if (failed ? src !== undefined && failed.has(src) : failedSrc !== undefined && failedSrc === src) {
     return <HatchedPlaceholder testId="book-image-missing" kind="missing" label={t('book.page.photoMissing')} />;
   }
 

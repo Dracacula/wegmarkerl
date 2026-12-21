@@ -644,6 +644,38 @@ public sealed class JournalBookTests
     }
 
     [Fact]
+    public async Task PublicJournalShare_OfASecondOwner_ShowsTheirOwnBook_NeverTheFirstOwners()
+    {
+        using var app = new WegmarkerlWebApplicationFactory();
+        var ada = CreateCookieClient(app);
+        var bob = CreateCookieClient(app);
+        var anon = CreateCookieClient(app);
+        await RegisterAsync(ada, "a@book.test", "Ada", first: true);
+        var bobMe = await RegisterAsync(bob, "b@book.test", "Bob");
+        var trip = await CreateTripAsync(ada, "Two Owners");
+        await TestMembers.AddViaInvitationAsync(ada, bob, trip.Id, bobMe.Email, TripRole.Editor);
+        Assert.Equal(HttpStatusCode.OK, (await ada.PatchAsJsonAsync(
+            $"/api/trips/{trip.Id}/members/{bobMe.Id}", new UpdateMemberRequest(TripRole.Owner))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await ada.PatchAsJsonAsync(
+            $"/api/trips/{trip.Id}/journal/settings", new { sharedJournalEnabled = true })).StatusCode);
+
+        JournalMarkerDoc Tab(string id, string text) => new()
+        {
+            Id = id, Kind = "tab", Anchor = new JournalMarkerAnchorDoc { ChapterTripId = trip.Id.ToString() },
+            Edge = "right", Offset = 20, Colour = "brass", Text = text
+        };
+        Assert.Equal(HttpStatusCode.OK, (await PutBookAsync(ada, 0, DocWith(d => d.Markers.Add(Tab("ada-tab", "ADA_PRIVATE"))))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await PutBookAsync(bob, 0, DocWith(d => d.Markers.Add(Tab("bob-tab", "BOB_SHARED"))))).StatusCode);
+
+        var shareResp = await bob.PostAsJsonAsync($"/api/trips/{trip.Id}/journal/shares", new CreateJournalShareRequest("Bob's link"));
+        var share = (await shareResp.Content.ReadFromJsonAsync<ShareLinkDto>(JsonOptions))!;
+        var raw = await (await anon.GetAsync($"/api/shares/{share.Token}")).Content.ReadAsStringAsync();
+
+        Assert.Contains("BOB_SHARED", raw, StringComparison.Ordinal);
+        Assert.DoesNotContain("ADA_PRIVATE", raw, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Backup_FullExport_ExportsAV3BookWithMarkersUnchanged()
     {
         using var app = new WegmarkerlWebApplicationFactory();

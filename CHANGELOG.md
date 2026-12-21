@@ -48,6 +48,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Tap-to-check PWA updates on the Settings version label with `Cache-Control: no-cache` on `/sw.js`, `/index.html`, and `/manifest.webmanifest`
 
 ### Fixed
+- On a phone, the journal's chapter flags no longer cover the page's outer edge: in design mode a tap there selects the item under it, its handles and toolbar stay reachable, and a swipe that starts on the flags turns the page.
+- A double-click (or double-tap) on a journal note opens it for editing again when the first press changes the toolbox's height; the book used to shift between the two presses.
+- A journal share link for a shared chapter shows the cover and markers of the member who made the link, not those of another Owner.
+- In the journal's design mode, Enter on a focused button presses that button instead of editing the selected marker, and Delete or the arrow keys no longer change a selected item that is not on the open pages.
+- Saving a journal chapter without a page list is rejected as invalid instead of failing with a server error.
 - A journal photo that fails to load is no longer clickable, is skipped when you page through a gallery or photo strip in the full-size viewer, and shows a quiet placeholder if it fails inside the viewer.
 - Choosing "Overwrite" in the journal after a photo was deleted meanwhile now saves (the deleted photo is simply left out) instead of failing again and again, in chapters and in the book.
 - Deleting a photo while a journal save happens at the same moment no longer fails with a server error; the delete retries, and a chapter cleaned after a delete is stored with the current document version.

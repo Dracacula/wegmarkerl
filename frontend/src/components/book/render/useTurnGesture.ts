@@ -2,6 +2,7 @@ import { useRef, type MutableRefObject, type PointerEvent as ReactPointerEvent }
 import { EDGE_TAP_PX, TOP_GRAB_FRACTION, TURN_HORIZONTAL_RATIO, TURN_START_PX } from '../config/motion';
 import { edgeTapDirection, turnIntent, type PressTarget } from '../domain/turnIntent';
 import { lostOwnCapture } from '../pointerCapture';
+import { itemUnderControl } from '../yieldToItem';
 import type { TurnDirection } from './TurnLayer';
 import type { TurnDrive } from './turnDrive';
 
@@ -67,8 +68,8 @@ export function useTurnGesture({ enabled, canStep, onStart, onEdgeTap, context, 
   };
 
   const onPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
-    const target = event.target;
-    if (!enabled || event.button > 0 || !(target instanceof Element)) return;
+    if (!enabled || event.button > 0 || !(event.target instanceof Element)) return;
+    const target = itemUnderControl(event.target, event.clientX, event.clientY) ?? event.target;
     const active = document.activeElement;
     const pressTarget = classify(target);
     const intent = turnIntent({
@@ -92,7 +93,7 @@ export function useTurnGesture({ enabled, canStep, onStart, onEdgeTap, context, 
       vx: 0,
       started: false,
       dead: false,
-      tap: pressTarget !== 'empty-paper' ? undefined : {
+      tap: pressTarget !== 'empty-paper' || target.closest(SWIPE_THROUGH) ? undefined : {
         pointerType: event.pointerType === 'touch' || event.pointerType === 'pen' ? event.pointerType : 'mouse',
         box,
         outerLeft: !leaf || leaf.matches(LEFT_LEAF) || !siblings?.querySelector(LEFT_LEAF),

@@ -4,10 +4,9 @@ import type { JournalElement, JournalPageDocV2 } from '../domain/chapterTypes';
 import { clampMove, pageUnderCentre, toPageSpace, type ElementRect, type Point2D } from '../domain/geometry';
 import { dropTarget, type DropTarget } from '../domain/reparent';
 import { guidesFor, snapBox, type Guide } from '../domain/snapGuides';
+import { PAGE, TURN_LAYERS } from '../yieldToItem';
 import type { EdgeBounds } from './holdEdge';
 
-export const PAGE = '[data-testid="book-page"]';
-const TURN_LAYERS = '[data-testid="book-turn"], [data-testid="book-board"], [data-testid="book-fade"]';
 
 export interface PageInfo {
   tripId: string;

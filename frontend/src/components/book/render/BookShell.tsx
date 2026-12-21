@@ -16,6 +16,7 @@ import { computeBookScale, type BookMode } from '../domain/stageScale';
 import { TurnArrow } from './TurnArrow';
 import { useBoxHeight } from './useBoxHeight';
 import { useDeskViewport } from './useDeskViewport';
+import { useTrayRoom } from './useTrayRoom';
 
 interface BookShellProps {
   mode: BookMode;
@@ -127,6 +128,7 @@ export function BookShell(props: BookShellProps) {
   const bannerBox = useBoxHeight(banner != null);
   const sideTray = landscapePhone && tray != null;
   const trayBox = useBoxHeight(tray != null && !sideTray);
+  const { room: trayRoom, onPress } = useTrayRoom(trayBox.height);
   const bandSpace = (leftFlag != null || rightFlag != null ? PAGE_FLAG.designTopSpace : 0) + (mode === 'single' && rightSlip != null ? SLIPS.singleSpace : 0);
   const design = leftFlag != null || rightFlag != null;
   const chrome = landscapePhone ? LANDSCAPE_PHONE.chrome[design ? 'design' : 'read'] : BOOK_CHROME[mode];
@@ -135,7 +137,7 @@ export function BookShell(props: BookShellProps) {
     ...chrome,
     frameH: 2 * pad,
     top: chrome.top + bandSpace + headerBox.height + bannerBox.height,
-    bottom: chrome.bottom + footSpace + trayBox.height,
+    bottom: chrome.bottom + footSpace + trayRoom,
   });
 
   const leaves = (left || leftVoid ? 1 : 0) + (right ? 1 : 0);
@@ -172,7 +174,7 @@ export function BookShell(props: BookShellProps) {
       )}
 
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center">
-        <div className="relative shrink-0" style={{ width: frameW * scale, height: frameH * scale, marginTop: bandSpace, marginBottom: footSpace }}>
+        <div className="relative shrink-0" onPointerDownCapture={onPress} style={{ width: frameW * scale, height: frameH * scale, marginTop: bandSpace, marginBottom: footSpace }}>
           <div
             className="absolute left-1/2 top-0"
             style={{ width: frameW, height: frameH, transform: `translateX(-50%) scale(${scale})`, transformOrigin: 'top center', [BOOK_SCALE_VAR]: scale } as CSSProperties}
@@ -240,8 +242,10 @@ export function BookShell(props: BookShellProps) {
       </div>
 
       {tray && !sideTray && (
-        <div ref={trayBox.ref} className="relative z-[5] shrink-0">
-          {tray}
+        <div className="relative z-[5] flex shrink-0 flex-col" style={{ height: trayRoom || undefined, justifyContent: trayBox.height < trayRoom ? 'flex-end' : 'flex-start' }}>
+          <div ref={trayBox.ref} className="shrink-0">
+            {tray}
+          </div>
         </div>
       )}
     </section>

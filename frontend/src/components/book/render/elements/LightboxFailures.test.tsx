@@ -83,4 +83,16 @@ describe('failed photos and the lightbox', () => {
     expect(screen.queryByTestId('book-image-missing')).toBeNull();
     expect(screen.getByRole('button', { name: 'Open photo: Bravo' })).toBeInTheDocument();
   });
+
+  it('tries a mounted photo without a viewer button again too, as in design mode', () => {
+    render(
+      <FailedImagesProvider>
+        <BookImage src="/plain.jpg" alt="Plain" />
+      </FailedImagesProvider>
+    );
+    fireEvent.error(screen.getByAltText('Plain'));
+    expect(screen.getByTestId('book-image-missing')).toBeInTheDocument();
+    fireEvent(window, new Event('online'));
+    expect(screen.getByAltText('Plain')).toBeInTheDocument();
+  });
 });

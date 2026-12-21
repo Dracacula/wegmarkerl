@@ -30,7 +30,6 @@ internal static class JournalShareResolver
         CancellationToken cancellationToken)
     {
         JournalChapter? chapter;
-        Guid? bookOwnerId;
         if (share.JournalChapterId.HasValue)
         {
             chapter = await db.JournalChapters
@@ -40,8 +39,6 @@ internal static class JournalShareResolver
             {
                 return null;
             }
-
-            bookOwnerId = chapter.OwnerUserId;
         }
         else
         {
@@ -59,10 +56,10 @@ internal static class JournalShareResolver
             chapter = await db.JournalChapters
                 .AsNoTracking()
                 .FirstOrDefaultAsync(c => c.TripId == trip.Id && c.OwnerUserId == ownerUserId, cancellationToken);
-            bookOwnerId = ownerUserId;
         }
 
-        var bookOwner = bookOwnerId ?? await FindTripOwnerIdAsync(db, trip, cancellationToken);
+        // On a shared chapter the cover and markers are the link creator's own; another Owner never agreed to publish theirs.
+        var bookOwner = chapter?.OwnerUserId ?? share.CreatedByUserId;
 
         var context = JournalDayFactBuilder.Build(JournalDayFactBuilder.FromTrip(trip, today)).Context;
         var existing = JournalDocumentJson.TryDeserialize(chapter?.DocumentJson);
@@ -97,15 +94,6 @@ internal static class JournalShareResolver
 
         return new ResolvedJournalShare(context, view, cover, allowed);
     }
-
-    private static async Task<Guid> FindTripOwnerIdAsync(IWegmarkerlDbContext db, Trip trip, CancellationToken cancellationToken) =>
-        await db.TripMembers
-            .AsNoTracking()
-            .Where(m => m.TripId == trip.Id && m.Role == TripRole.Owner)
-            .OrderBy(m => m.AddedAt)
-            .Select(m => (Guid?)m.UserId)
-            .FirstOrDefaultAsync(cancellationToken)
-        ?? trip.CreatedByUserId;
 
     /// <summary>Each image with the day that owns it (through the day, one of its stops or one of its legs); trip-level images have none.</summary>
     private static List<(Guid Id, Guid? DayId)> TripImages(Trip trip, IReadOnlyList<JournalAutoFillDayFact> days)

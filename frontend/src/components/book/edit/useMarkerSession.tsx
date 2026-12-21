@@ -34,6 +34,12 @@ interface Options {
 
 const ARROW_DELTA: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
+const FOCUSED_CONTROL = 'button, a[href], [role="button"], [role="tab"]';
+const MARKER_NODE = '[data-marker-id]';
+
+/** Enter belongs to a focused button or tab, unless that is the marker itself. */
+const enterIsTaken = (target: EventTarget | null) => target instanceof Element && !!target.closest(FOCUSED_CONTROL) && !target.closest(MARKER_NODE);
+
 const KIND_ICON = { ribbon: Ribbon, tab: Bookmark, sticky: StickyNote } as const;
 
 /** The book's markers while designing: selection, drag, tap and drop adds, the Markers tab, the selected marker's tab, in-place sticky text and keys. */
@@ -102,7 +108,12 @@ export function useMarkerSession({ design, list, edits, history, view, sequence,
   });
 
   const marker = markerId ? list.find((m) => m.id === markerId) : undefined;
-  if (markerId && !marker) setMarkerId(null);
+  const markerLeaf = marker && anchorLeafKey(marker, sequence, pageIdOf);
+  const onScreen = markerLeaf !== undefined && [view.left?.key, view.right?.key].includes(markerLeaf);
+  if (markerId && !onScreen) {
+    setMarkerId(null);
+    setEditingId(null);
+  }
   const editing: MarkerEditing | null =
     marker && marker.kind === 'sticky' && editingId === marker.id
       ? {
@@ -135,7 +146,7 @@ export function useMarkerSession({ design, list, edits, history, view, sequence,
       select(null);
       return true;
     }
-    if (event.key === 'Enter' && marker.kind === 'sticky') {
+    if (event.key === 'Enter' && marker.kind === 'sticky' && !enterIsTaken(event.target)) {
       setEditingId(marker.id);
       return true;
     }

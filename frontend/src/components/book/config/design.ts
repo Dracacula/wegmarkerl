@@ -1,4 +1,7 @@
 /** Sizes (stage px) and timings of the design-mode tools; colours are the `--book-*` tokens. */
+/** Two presses this close together are a double press; matches the browser's own `dblclick` interval. */
+export const DOUBLE_PRESS_MS = 500;
+
 export const DESIGN = {
   nudgePct: 0.5,
   nudgeCommitMs: 400,

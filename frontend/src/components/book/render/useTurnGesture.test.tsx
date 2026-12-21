@@ -33,6 +33,7 @@ function setup(context: { design: boolean; hasSelection: boolean } = { design: f
             <textarea data-testid="note-text" />
           </div>
         </div>
+        <button data-testid="flags" data-turn-through="true" data-yields-to-items="true" />
       </section>
     );
   }
@@ -109,6 +110,28 @@ describe('useTurnGesture turn intent', () => {
     expect(onStart).not.toHaveBeenCalled();
   });
 
+  describe('from the chapter flags beside the page', () => {
+    const over = (...ids: string[]) => {
+      document.elementsFromPoint = () => ids.map((id) => screen.getByTestId(id));
+    };
+    afterEach(() => {
+      delete (document as { elementsFromPoint?: unknown }).elementsFromPoint;
+    });
+
+    it('a swipe turns the page', () => {
+      const { onStart } = setup();
+      over('flags', 'paper-child');
+      swipe('flags', { pointerId: 7, pointerType: 'touch', button: 0 });
+      expect(onStart).toHaveBeenCalledWith('next', expect.any(String));
+    });
+    it('design mode: a swipe over an item leaves the press to the item', () => {
+      const { onStart } = setup({ design: true, hasSelection: false });
+      over('flags', 'el');
+      swipe('flags', { pointerId: 7, pointerType: 'touch', button: 0 });
+      expect(onStart).not.toHaveBeenCalled();
+    });
+  });
+
   describe('edge tap', () => {
     const t = { pointerId: 3, pointerType: 'touch', button: 0 };
     const box = { left: 0, top: 0, right: 400, bottom: 600, width: 400, height: 600, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
@@ -125,6 +148,11 @@ describe('useTurnGesture turn intent', () => {
       const { onEdgeTap } = setup();
       tapAt(390);
       expect(onEdgeTap).toHaveBeenCalledWith('next');
+    });
+    it('a tap on a control that lets swipes through belongs to the control', () => {
+      const { onEdgeTap } = setup();
+      tapAt(390, 'flags');
+      expect(onEdgeTap).not.toHaveBeenCalled();
     });
     it('a tap in the middle does not turn', () => {
       const { onEdgeTap } = setup();

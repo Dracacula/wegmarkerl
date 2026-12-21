@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { setAppLocale } from '@/i18n';
 import { DIVIDER_STYLES, PHONE_FLAGS } from '../config/chapterTabs';
@@ -78,11 +78,54 @@ describe('phone chapter flags', () => {
     render(<PhoneChapterFlags items={items} onOpen={onOpen} />);
     const strip = screen.getByTestId('chapter-flags');
     expect(strip).toHaveAccessibleName('Chapters');
+    expect(strip).toHaveAttribute('data-turn-through', 'true');
     expect(strip.style.width).toBe(`${PHONE_FLAGS.hit}px`);
     expect(screen.getAllByTestId('chapter-flag')).toHaveLength(items.length);
     expect(screen.getAllByTestId('chapter-flag')[1].style.background).toContain('--book-tab-navy');
     fireEvent.click(strip);
     expect(onOpen).toHaveBeenCalledOnce();
+  });
+
+  describe('over an item near the page edge', () => {
+    const mountOver = (mode: string, inert = false) => {
+      const onOpen = vi.fn();
+      render(
+        <>
+          <div data-testid="book-page" data-mode={mode} data-page-id="p1">
+            <div data-testid="item" data-element-id="e1" />
+          </div>
+          <PhoneChapterFlags items={items} onOpen={onOpen} inert={inert} />
+        </>
+      );
+      const strip = screen.getByTestId('chapter-flags');
+      document.elementsFromPoint = () => [strip, screen.getByTestId('item')];
+      return { strip, onOpen };
+    };
+    const tap = (strip: HTMLElement) => {
+      fireEvent.pointerDown(strip);
+      fireEvent.click(strip, { detail: 1 });
+    };
+    afterEach(() => {
+      delete (document as { elementsFromPoint?: unknown }).elementsFromPoint;
+    });
+
+    it('leaves a tap to the item in design mode, and still opens from the keyboard', () => {
+      const { strip, onOpen } = mountOver('design');
+      tap(strip);
+      expect(onOpen).not.toHaveBeenCalled();
+      fireEvent.click(strip, { detail: 0 });
+      expect(onOpen).toHaveBeenCalledOnce();
+    });
+
+    it('opens the chapter list while reading', () => {
+      const { strip, onOpen } = mountOver('read');
+      tap(strip);
+      expect(onOpen).toHaveBeenCalledOnce();
+    });
+
+    it('lets every press through while something is selected, so its handles and toolbar stay reachable', () => {
+      expect(mountOver('design', true).strip.style.pointerEvents).toBe('none');
+    });
   });
 });
 

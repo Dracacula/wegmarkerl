@@ -9,7 +9,8 @@ import { pinchElement, resizeByHandle, rotateByPointer, settlePinch } from '../d
 import { mayLandIn } from '../domain/crossDocument';
 import { commitElement } from '../domain/reparent';
 import { lostOwnCapture } from '../pointerCapture';
-import { bookBounds, carriedClone, designPages, frameSpace, locate, PAGE, trayGhost } from './carry';
+import { itemUnderControl, PAGE, TURN_LAYERS } from '../yieldToItem';
+import { bookBounds, carriedClone, designPages, frameSpace, locate, trayGhost } from './carry';
 import type { GuideStore } from './guideStore';
 import { createHoldEdge } from './holdEdge';
 
@@ -61,7 +62,6 @@ export interface DragControllerOptions {
 }
 
 const IGNORED = 'input, textarea, select, button, a, [contenteditable="true"], [data-no-book-swipe="true"], [data-design-ui="true"]';
-const TURN_LAYERS = '[data-testid="book-turn"], [data-testid="book-board"], [data-testid="book-fade"]';
 const OPEN_ELEMENT = '[data-element-id]';
 const TRAY_ITEM = '[data-tray-item]';
 const TRAY_SCOPE = '[data-tray-trip]';
@@ -291,8 +291,8 @@ export function useDragController(opts: DragControllerOptions) {
       if (second) beginPinch(current, event.pointerId);
       return;
     }
-    const target = event.target;
-    if (!enabled || event.button > 0 || !(target instanceof Element)) return;
+    if (!enabled || event.button > 0 || !(event.target instanceof Element)) return;
+    const target = itemUnderControl(event.target, at.x, at.y) ?? event.target;
     const trayNode = target.closest<HTMLElement>(TRAY_ITEM);
     if (trayNode) {
       startTrayPress(event, trayNode, at);

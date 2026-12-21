@@ -212,6 +212,49 @@ describe('tray in design mode', () => {
     expect(screen.getByTestId('marker-sticky').textContent).toBe('Write a note');
   });
 
+  it('Enter on a focused tray button stays with the button while a sticky is selected', async () => {
+    await mounted();
+    await enterDesign();
+    fireEvent.click(await screen.findByTestId('tray-tab-page-markers'));
+    fireEvent.click(screen.getByTestId('marker-tile-sticky'));
+    const tint = await screen.findByTestId('marker-tint-rose');
+    tint.focus();
+    expect(fireEvent.keyDown(tint, { key: 'Enter' })).toBe(true);
+    expect(screen.queryByTestId('marker-sticky-text')).toBeNull();
+    const sticky = screen.getByTestId('marker-sticky');
+    sticky.focus();
+    expect(fireEvent.keyDown(sticky, { key: 'Enter' })).toBe(false);
+    expect(await screen.findByTestId('marker-sticky-text')).toBeInTheDocument();
+  });
+
+  it('turning the page lets go of the selected marker, so Delete cannot remove it unseen', async () => {
+    await mounted({}, 'book-element-photo-1', true);
+    await enterDesign();
+    fireEvent.click(await screen.findByTestId('tray-tab-page-markers'));
+    fireEvent.click(screen.getByTestId('marker-tile-sticky'));
+    await screen.findByTestId('marker-sticky');
+    fireEvent.click(screen.getByTestId('contents-tab'));
+    await waitFor(() => expect(screen.queryByTestId('marker-sticky')).toBeNull(), { timeout: 3000 });
+    expect(screen.queryByTestId('tray-tab-page-marker')).toBeNull();
+    fireEvent.keyDown(document.body, { key: 'Delete' });
+    fireEvent.click(screen.getByTestId('chapter-tab'));
+    expect(await screen.findByTestId('marker-sticky', {}, { timeout: 3000 })).not.toHaveAttribute('data-selected', 'true');
+  });
+
+  it('Delete leaves a selected page item alone once its page is turned away', async () => {
+    await mounted({}, 'book-element-photo-1', true);
+    await enterDesign();
+    const item = screen.getByTestId('book-element-photo-1');
+    fireEvent.pointerDown(item, { pointerId: 1, pointerType: 'mouse', clientX: 200, clientY: 200, button: 0 });
+    fireEvent.pointerUp(item, { pointerId: 1, pointerType: 'mouse', clientX: 200, clientY: 200 });
+    await screen.findByTestId('selection-thread');
+    fireEvent.click(screen.getByTestId('contents-tab'));
+    await waitFor(() => expect(screen.queryByTestId('book-element-photo-1')).toBeNull(), { timeout: 3000 });
+    fireEvent.keyDown(document.body, { key: 'Delete' });
+    fireEvent.click(screen.getByTestId('chapter-tab'));
+    expect(await screen.findByTestId('book-element-photo-1', {}, { timeout: 3000 })).toBeInTheDocument();
+  });
+
   it('the tray only exists while designing', async () => {
     await mounted();
     expect(screen.queryByTestId('tray')).toBeNull();

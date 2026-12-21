@@ -220,7 +220,7 @@ export function useDesignSession({ book, markers, onHoldEdge, visible, trayVaria
       setSelected(null);
       return true;
     }
-    if (!element) return false;
+    if (!element || !visible.some((ref) => ref.tripId === selected.tripId && ref.pageId === selected.pageId)) return false;
     if (event.key === 'Delete' || event.key === 'Backspace') {
       actions.remove();
       return true;

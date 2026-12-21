@@ -7,7 +7,7 @@ public static class JournalAttachmentReferences
     public static IReadOnlySet<Guid> ReferencedIds(JournalDocument document)
     {
         var ids = new HashSet<Guid>();
-        foreach (var element in document.Pages.Where(p => p?.Elements is not null).SelectMany(p => p.Elements).Where(e => e is not null))
+        foreach (var element in (document.Pages ?? []).Where(p => p?.Elements is not null).SelectMany(p => p.Elements).Where(e => e is not null))
         {
             if (element.Type == "photo" && Guid.TryParse(element.AttachmentId, out var id))
             {

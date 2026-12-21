@@ -263,6 +263,21 @@ public sealed class JournalFinalFixTests
     }
 
     [Fact]
+    public async Task SavingAChapterWithNullPages_IsRejectedAsInvalid()
+    {
+        using var factory = new WegmarkerlWebApplicationFactory();
+        using var alice = factory.CreateCookieClient();
+        await RegisterAsync(alice, "alice-null@finalfix.test", "Alice");
+        var trip = await CreateTripAsync(alice, "Null pages");
+        var chapter = await ActiveChapterAsync(alice, trip.Id);
+
+        var response = await alice.PutAsJsonAsync($"/api/trips/{trip.Id}/journal/chapter",
+            new { chapterId = chapter.Id, expectedRevision = chapter.Revision, documentJson = """{"version":2,"pages":null}""" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
     public async Task SharedJournalOff_KeepsEveryOwnersPersonalChapter_AndCopiesOnlyToOwnersWithoutOne()
     {
         using var factory = new WegmarkerlWebApplicationFactory();

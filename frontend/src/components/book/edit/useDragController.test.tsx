@@ -44,6 +44,7 @@ function Harness({ opts }: { opts: DragControllerOptions }) {
         <button type="button" data-testid="tray-note" data-tray-item="note" data-tray-label="Note" />
         <button type="button" data-testid="tray-disabled" aria-disabled="true" />
       </div>
+      <button type="button" data-testid="flags" data-yields-to-items="true" />
     </section>
   );
 }
@@ -100,6 +101,33 @@ describe('useDragController', () => {
     up(102, 100);
     expect(select).toHaveBeenCalledOnce();
     expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  describe('a press on the chapter flags', () => {
+    const under = (...ids: string[]) => {
+      document.elementsFromPoint = () => ids.map((id) => screen.getByTestId(id));
+    };
+    const press = () => {
+      fireEvent.pointerDown(screen.getByTestId('flags'), { pointerId: 1, pointerType: 'touch', clientX: 100, clientY: 100, button: 0 });
+      up(100, 100);
+    };
+    afterEach(() => {
+      delete (document as { elementsFromPoint?: unknown }).elementsFromPoint;
+    });
+
+    it('selects the item that lies under them', () => {
+      const { select } = setup({ selected: null });
+      under('flags', 'el');
+      press();
+      expect(select).toHaveBeenCalledExactlyOnceWith({ tripId: TRIP, pageId: 'L', elementId: 'e1' });
+    });
+
+    it('stays with the flags over empty paper', () => {
+      const { select } = setup({ selected: null });
+      under('flags');
+      press();
+      expect(select).not.toHaveBeenCalled();
+    });
   });
 
   it('touch: a lostpointercapture from the child the finger landed on does not cancel the drag', () => {

@@ -386,7 +386,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
           markers={<MarkerLayer slots={shownMarkers} interactive={design.design} selectedId={design.markerId} turning={turning} editing={design.editing} />}
           fixtures={
             <>
-              {mode === 'single' && tabItems.length > 1 && <PhoneChapterFlags items={tabItems} onOpen={() => setChapterListRequest((n) => n + 1)} />}
+              {mode === 'single' && tabItems.length > 1 && <PhoneChapterFlags items={tabItems} inert={design.selectedId !== undefined || design.markerId !== null} onOpen={() => setChapterListRequest((n) => n + 1)} />}
               {mode === 'spread' && <ChapterTabs items={tabItems} hidden={hidden} onSelect={selectTab} onMore={() => goTo(contentsIndex(sequence))} />}
               {design.design && !turning && mode === 'spread' && (
                 <>
