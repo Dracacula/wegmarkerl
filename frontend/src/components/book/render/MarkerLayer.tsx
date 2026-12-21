@@ -6,6 +6,8 @@ import { PAGE_H, PAGE_W } from '../config/stage';
 import type { JournalMarker } from '../domain/bookMarkers';
 import type { MarkerSlot } from '../domain/markerPlacement';
 import { edgeBox, stickyHeightPct, type EdgeKind, type MarkerEdge } from '../domain/markerGeometry';
+import { MARKER_CATALOG } from '../domain/catalog';
+import { EditableText } from '../edit/EditableText';
 import { RibbonVisual, StickyVisual, TabVisual } from './markers/MarkerVisual';
 
 
@@ -16,6 +18,17 @@ interface MarkerLayerProps {
   selectedId?: string | null;
   /** A page is turning: the markers fade out and take no presses. */
   turning?: boolean;
+  /** The sticky whose text is being written in place, and how the book takes it. */
+  editing?: MarkerEditing | null;
+}
+
+export interface MarkerEditing {
+  id: string;
+  onChange(text: string): void;
+  onBegin(): void;
+  onCancel(): boolean;
+  /** Leaving the field: the edit is finished and the marker is a plain note again. */
+  onCommit(): void;
 }
 
 const HIT = `calc(${MARKER_HIT_PX}px / var(${BOOK_SCALE_VAR}, 1))`;
@@ -47,7 +60,7 @@ function Handle({ kind, label }: { kind: 'rotate' | 'resize'; label: string }) {
   );
 }
 
-function MarkerView({ marker, interactive, selected }: { marker: JournalMarker; interactive: boolean; selected: boolean }) {
+function MarkerView({ marker, interactive, selected, editing }: { marker: JournalMarker; interactive: boolean; selected: boolean; editing?: MarkerEditing | null }) {
   const { t } = useTranslation();
   const sticky = marker.kind === 'sticky';
   const box: CSSProperties = sticky
@@ -67,7 +80,31 @@ function MarkerView({ marker, interactive, selected }: { marker: JournalMarker; 
       className={`absolute ${FOCUS}`}
       style={{ ...box, pointerEvents: interactive ? 'auto' : 'none', touchAction: 'none', cursor: interactive ? 'grab' : undefined }}
     >
-      {marker.kind === 'ribbon' ? <RibbonVisual marker={marker} /> : marker.kind === 'tab' ? <TabVisual marker={marker} /> : <StickyVisual marker={marker} />}
+      {marker.kind === 'ribbon' ? (
+        <RibbonVisual marker={marker} />
+      ) : marker.kind === 'tab' ? (
+        <TabVisual marker={marker} />
+      ) : editing ? (
+        <StickyVisual marker={marker}>
+          <EditableText
+            as="div"
+            value={marker.text ?? ''}
+            fallback=""
+            max={MARKER_CATALOG.stickyTextMax}
+            label={t('book.markers.options.stickyText')}
+            placeholder={t('book.markers.options.stickyPlaceholder')}
+            testId="marker-sticky-text"
+            className="block min-h-full w-full whitespace-pre-wrap break-words"
+            autoFocus
+            onChange={editing.onChange}
+            onBegin={editing.onBegin}
+            onCancel={editing.onCancel}
+            onCommit={editing.onCommit}
+          />
+        </StickyVisual>
+      ) : (
+        <StickyVisual marker={marker} placeholder={interactive ? t('book.markers.options.stickyPlaceholder') : undefined} />
+      )}
       {interactive && <HitPad />}
       {selected && (
         <>
@@ -85,7 +122,7 @@ function MarkerView({ marker, interactive, selected }: { marker: JournalMarker; 
 }
 
 /** Ribbons, tabs and sticky notes of the book. They lie over both leaves in stage px, so a marker may overhang a page edge, and under the toolbox and the turn arrows. */
-export function MarkerLayer({ slots, interactive, selectedId, turning = false }: MarkerLayerProps) {
+export function MarkerLayer({ slots, interactive, selectedId, turning = false, editing }: MarkerLayerProps) {
   return (
     <div
       data-testid="marker-layer"
@@ -96,11 +133,12 @@ export function MarkerLayer({ slots, interactive, selectedId, turning = false }:
         <div
           key={slot.index}
           data-marker-leaf={slot.index}
+          data-marker-leaf-key={slot.leafKey}
           className="pointer-events-none absolute"
           style={{ left: BOOK_FRAME.margin + slot.index * PAGE_W, top: BOOK_FRAME.margin, width: PAGE_W, height: PAGE_H }}
         >
           {slot.markers.map((marker) => (
-            <MarkerView key={marker.id} marker={marker} interactive={interactive} selected={interactive && marker.id === selectedId} />
+            <MarkerView key={marker.id} marker={marker} interactive={interactive} selected={interactive && marker.id === selectedId} editing={editing?.id === marker.id ? editing : null} />
           ))}
         </div>
       ))}

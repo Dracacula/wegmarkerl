@@ -12,6 +12,7 @@ import { suggestedLayoutIds, trayItemStatus, trayOptionValue, type TrayAddOption
 import { STICKER_CATALOG, StickerGraphic } from '../render/elements/StickerPack';
 import { ElementOptions } from './ElementOptions';
 import { LayoutPicker } from './LayoutPicker';
+import { TrayTile } from './TrayTile';
 import { TrayFrame, type TrayPanelContext, type TrayTab, type TrayVariant } from './TrayFrame';
 import { TRAY_GROUP_ICONS, TRAY_TYPE_ICONS } from './trayIcons';
 
@@ -22,6 +23,8 @@ export interface TrayPageTab {
   pageId: string;
   /** Opened only by the user: page changes and a changing tab list never switch to it. */
   passive?: boolean;
+  /** Leads the tabs while it exists, like an element's tab. It opens when `request` counts up (a press on the page), not when it appears. */
+  lead?: { request: number };
   label: string;
   icon: ReactNode;
   render(context: TrayPanelContext): ReactNode;
@@ -50,7 +53,6 @@ const ELEMENT_TAB = 'element';
 const NO_PAGE_TABS: readonly TrayPageTab[] = [];
 type TabId = TrayGroupId | typeof ELEMENT_TAB | string;
 
-const FOCUS = 'outline-offset-1 focus-visible:outline-2 focus-visible:outline-[var(--book-focus)]';
 const STICKER_SET = new Set<string>(STICKER_IDS);
 
 interface TileProps {
@@ -59,43 +61,25 @@ interface TileProps {
   label: string;
   status: TrayItemStatus;
   icon: ReactNode;
-  /** The side sheet scrolls down, so a tile must leave vertical pans to it. */
   touchAction: 'pan-x' | 'pan-y';
   onAdd(type: JournalElementType, opts?: TrayAddOptions): void;
 }
 
-/** A tray item: tap adds it, a drag carries it. A disabled one stays in the tray with its reason as the tooltip and cannot be picked up. */
 function Tile({ type, opts, label, status, icon, touchAction, onAdd }: TileProps) {
   const { t } = useTranslation();
   const reason = status.reason ? t(status.reason.key, status.reason.values) : undefined;
   const value = trayOptionValue(type, opts);
   return (
-    <button
-      type="button"
-      data-testid={`tray-item-${type}${value ? `-${value}` : ''}`}
-      aria-disabled={status.disabled || undefined}
-      title={reason ?? label}
-      aria-description={reason}
-      {...(status.disabled ? {} : { 'data-tray-item': type, 'data-tray-value': value, 'data-tray-label': label })}
-      onClick={() => !status.disabled && onAdd(type, opts)}
-      className={`flex flex-none select-none flex-col items-center justify-center gap-1 rounded-[10px] border-0 px-0.5 text-[11.5px] font-semibold leading-[1.15] ${FOCUS}`}
-      style={{
-        width: TRAY.tile.w,
-        height: TRAY.tile.h,
-        fontFamily: 'var(--font-sans)',
-        background: 'var(--book-paper)',
-        color: 'var(--book-ink-2)',
-        boxShadow: '0 0 0 1px var(--book-rule-strong), 0 2px 3px -1px rgb(40 30 10/.2)',
-        opacity: status.disabled ? 0.5 : 1,
-        cursor: status.disabled ? 'not-allowed' : 'grab',
-        touchAction,
-      }}
-    >
-      <span className="grid place-items-center text-[var(--book-brass-ink)]" style={{ height: TRAY.sticker.previewPx }}>
-        {icon}
-      </span>
-      <span className="line-clamp-2 max-w-full break-words text-center [overflow-wrap:anywhere]">{label}</span>
-    </button>
+    <TrayTile
+      testId={`tray-item-${type}${value ? `-${value}` : ''}`}
+      label={label}
+      icon={icon}
+      disabled={status.disabled}
+      reason={reason}
+      touchAction={touchAction}
+      drag={{ 'data-tray-item': type, 'data-tray-value': value, 'data-tray-label': label }}
+      onPick={() => onAdd(type, opts)}
+    />
   );
 }
 
@@ -118,10 +102,11 @@ export function Tray({ page, chapter, trip, variant, idle = false, layoutsReques
     setElementFor(elementTab?.element.id ?? null);
   }
   const onElement = !!elementTab && elementFor === elementTab.element.id;
-  const eagerTabs = pageTabs.filter((p) => !p.passive);
+  const leadTab = pageTabs.find((p) => p.lead);
+  const eagerTabs = pageTabs.filter((p) => !p.passive && !p.lead);
   const preferredPageTab = (eagerTabs.find((p) => p.pageId === page.id) ?? eagerTabs[eagerTabs.length - 1])?.id ?? null;
   const [openPageTab, setOpenPageTab] = useState<string | null>(preferredPageTab);
-  const pageTabKey = pageTabs.map((p) => p.id).join('|');
+  const pageTabKey = pageTabs.filter((p) => !p.lead).map((p) => p.id).join('|');
   const [seenPageTabs, setSeenPageTabs] = useState(pageTabKey);
   if (seenPageTabs !== pageTabKey) {
     setSeenPageTabs(pageTabKey);
@@ -132,6 +117,12 @@ export function Tray({ page, chapter, trip, variant, idle = false, layoutsReques
     setSeenPage(page.id);
     const own = eagerTabs.find((p) => p.pageId === page.id);
     if (own) setOpenPageTab(own.id);
+  }
+  const [seenLead, setSeenLead] = useState(leadTab?.lead?.request ?? 0);
+  if (leadTab?.lead && seenLead !== leadTab.lead.request) {
+    setSeenLead(leadTab.lead.request);
+    setElementFor(null);
+    setOpenPageTab(leadTab.id);
   }
   const pageTab = onElement ? undefined : pageTabs.find((p) => p.id === openPageTab);
   useEffect(() => {
@@ -195,6 +186,7 @@ export function Tray({ page, chapter, trip, variant, idle = false, layoutsReques
   const ElementIcon = elementTab ? TRAY_TYPE_ICONS[elementTab.element.type] : null;
   const tabs: TrayTab[] = [
     ...(elementTab ? [{ id: ELEMENT_TAB, label: t(`book.tray.elementTab.${elementTab.element.type}`), icon: ElementIcon && <ElementIcon aria-hidden="true" width={15} height={15} /> }] : []),
+    ...(leadTab ? [{ id: leadTab.id, label: leadTab.label, icon: leadTab.icon }] : []),
     ...eagerTabs.map((p) => ({ id: p.id, label: p.label, icon: p.icon })),
     ...groups.map(({ id }) => {
       const Icon = TRAY_GROUP_ICONS[id];

@@ -26,8 +26,11 @@ export interface JournalMarker {
 }
 
 const MAX_ID_CHARS = 64;
-const MAX_TAB_TEXT_CHARS = 80;
+export const MAX_TAB_TEXT_CHARS = 80;
 const MAX_OFFSET = 100;
+
+/** The longest text a marker of this kind keeps; a ribbon has none. */
+export const markerTextMax = (kind: JournalMarkerKind): number => (kind === 'sticky' ? MARKER_CATALOG.stickyTextMax : kind === 'tab' ? MAX_TAB_TEXT_CHARS : 0);
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const isRecord = (raw: unknown): raw is Record<string, unknown> => !!raw && typeof raw === 'object' && !Array.isArray(raw);

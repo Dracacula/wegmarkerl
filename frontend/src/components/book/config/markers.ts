@@ -34,6 +34,7 @@ export const MARKER_STYLE = {
   handleShadow: '0 1px 2px rgb(40 30 10/.35)',
   handleRadius: 2,
   rotateLift: 2.2,
+  placeholderOpacity: 0.45,
 } as const;
 
 /** A ribbon's swallowtail points away from the edge it hangs from; the band's gradient runs across its short side. */

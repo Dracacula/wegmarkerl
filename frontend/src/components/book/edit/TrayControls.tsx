@@ -64,6 +64,24 @@ export function ChipControl({ fontFamily, children, ...control }: ControlProps &
   );
 }
 
+/** A plain action (not a choice): no pressed state. */
+export function ActionControl({ label, touch, testId, disabled, onPick, children }: { label: string; touch: boolean; testId: string; disabled?: boolean; onPick(): void; children?: ReactNode }) {
+  return (
+    <button
+      type="button"
+      data-testid={testId}
+      aria-label={label}
+      title={label}
+      disabled={disabled}
+      onClick={onPick}
+      className={`inline-flex flex-none items-center justify-center gap-1.5 rounded-md border-0 px-[9px] py-1 text-xs disabled:opacity-40 ${FOCUS}`}
+      style={{ fontFamily: TRAY_SANS, minHeight: touch ? TRAY.option.touchPx : undefined, minWidth: touch ? TRAY.option.touchPx : undefined, color: 'var(--book-ink)', background: 'var(--book-pop)', boxShadow: CONTROL_RING }}
+    >
+      {children}
+    </button>
+  );
+}
+
 /** Controls under a small caption, optionally naming the current choice. */
 export function ControlGroup({ title, value, className, wrap = false, grow = false, children }: { title: string; value?: string; className: string; wrap?: boolean; grow?: boolean; children: ReactNode }) {
   return (

@@ -813,14 +813,33 @@
       "contents": "Inhalt",
       "chapter": "Kapitel: {{title}}",
       "more": "{{count}} weitere",
-      "toolbox": {"tab": "Kapitelreiter", "colour": "Farbe", "divider": "Trennerform", "colours": {"forest": "Waldgrün", "navy": "Marineblau", "oxblood": "Ochsenblut", "sand": "Sand", "charcoal": "Anthrazit", "brass": "Messing"}, "dividers": {"index": "Register", "folder": "Mappe", "flag": "Fähnchen"}}
+      "toolbox": {"tab": "Kapiteltrenner", "colour": "Farbe", "divider": "Trennerform", "colours": {"forest": "Waldgrün", "navy": "Marineblau", "oxblood": "Ochsenblut", "sand": "Sand", "charcoal": "Anthrazit", "brass": "Messing"}, "dividers": {"index": "Register", "folder": "Mappe", "flag": "Fähnchen"}}
     },
     "markers": {
       "ribbon": "Lesezeichen",
       "tab": "Reiter",
       "sticky": "Haftnotiz",
       "rotate": "Haftnotiz drehen",
-      "resize": "Haftnotiz skalieren"
+      "resize": "Haftnotiz skalieren",
+      "name": { "ribbon": "Lesezeichen", "tab": "Kapitelreiter", "sticky": "Haftnotiz" },
+      "tray": {
+        "tab": "Markierungen",
+        "group": "Markierung hinzufügen",
+        "full": "Das Buch fasst bis zu {{max}} Markierungen. Lösche eine, um eine weitere hinzuzufügen."
+      },
+      "options": {
+        "colour": "Farbe",
+        "tint": "Papier",
+        "tints": { "butter": "Butter", "rose": "Rosa", "sage": "Salbei", "sky": "Himmel" },
+        "rotate": "Drehen",
+        "rotateLeft": "Nach links drehen",
+        "rotateRight": "Nach rechts drehen",
+        "label": "Beschriftung",
+        "labelField": "Beschriftung des Reiters",
+        "stickyText": "Text der Haftnotiz",
+        "stickyPlaceholder": "Notiz schreiben",
+        "delete": "Löschen"
+      }
     },
     "cover": {
       "defaultTitle": "Mein Reisetagebuch",

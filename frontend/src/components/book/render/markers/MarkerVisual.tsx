@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { CSSProperties } from 'react';
 import { MARKER_STYLE, RIBBON_SHAPE } from '../../config/markers';
 import { CHAPTER_COLOUR_TOKENS, CHAPTER_INK_TOKENS } from '../../config/contentsDesigns';
@@ -50,10 +51,11 @@ export function TabVisual({ marker }: { marker: JournalMarker }) {
   );
 }
 
-export function StickyVisual({ marker }: { marker: JournalMarker }) {
+export function StickyVisual({ marker, placeholder, children }: { marker: JournalMarker; placeholder?: string; children?: ReactNode }) {
   return (
     <span
-      aria-hidden="true"
+      aria-hidden={children ? undefined : 'true'}
+      data-empty={!marker.text && placeholder ? 'true' : undefined}
       className="absolute inset-0 overflow-hidden whitespace-pre-wrap break-words"
       style={{
         background: `var(--book-sticky-${marker.tint ?? 'butter'})`,
@@ -63,7 +65,7 @@ export function StickyVisual({ marker }: { marker: JournalMarker }) {
         boxShadow: MARKER_STYLE.stickyShadow,
       }}
     >
-      {marker.text}
+      {children ?? (marker.text || (placeholder && <span style={{ opacity: MARKER_STYLE.placeholderOpacity }}>{placeholder}</span>))}
     </span>
   );
 }

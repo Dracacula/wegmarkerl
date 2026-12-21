@@ -1,5 +1,5 @@
 import { BOOK_LIMITS } from '../config/stage';
-import type { JournalMarker } from './bookMarkers';
+import { markerTextMax, type JournalMarker } from './bookMarkers';
 import { DIVIDERS, MARKER_CATALOG, TAB_COLOURS } from './catalog';
 import type { JournalBookChapterEntry, JournalBookContents, JournalBookCover, JournalBookDocument } from './bookDocument';
 
@@ -103,4 +103,10 @@ export function withoutMarker(doc: JournalBookDocument, id: string): JournalBook
 
 export function withMarkerPatch(doc: JournalBookDocument, id: string, patch: Partial<JournalMarker>): JournalBookDocument {
   return doc.markers.some((m) => m.id === id) ? { ...doc, markers: doc.markers.map((m) => (m.id === id ? { ...m, ...patch } : m)) } : doc;
+}
+
+/** Sets a sticky's or tab's text, cut to what the document keeps. */
+export function withMarkerText(doc: JournalBookDocument, id: string, text: string): JournalBookDocument {
+  const marker = doc.markers.find((m) => m.id === id);
+  return marker ? withMarkerPatch(doc, id, { text: text.slice(0, markerTextMax(marker.kind)) }) : doc;
 }

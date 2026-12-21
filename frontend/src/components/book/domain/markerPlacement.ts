@@ -38,6 +38,8 @@ export function markersOnLeaves(
 export interface MarkerSlot {
   /** 0 is the first leaf of the frame, 1 the second. */
   index: 0 | 1;
+  /** The leaf the slot shows: a marker dropped on it anchors there. */
+  leafKey: string;
   markers: readonly JournalMarker[];
 }
 
@@ -50,7 +52,7 @@ export function markerSlots(
   const { left, right, leftVoid } = view;
   const shown = markersOnLeaves(markers, sequence, [left, right].flatMap((leaf) => (leaf ? [leaf.key] : [])), pageIdOf);
   return [
-    ...(left ? [{ index: 0 as const, markers: shown.get(left.key) ?? [] }] : []),
-    ...(right ? [{ index: (left || leftVoid ? 1 : 0) as 0 | 1, markers: shown.get(right.key) ?? [] }] : []),
+    ...(left ? [{ index: 0 as const, leafKey: left.key, markers: shown.get(left.key) ?? [] }] : []),
+    ...(right ? [{ index: (left || leftVoid ? 1 : 0) as 0 | 1, leafKey: right.key, markers: shown.get(right.key) ?? [] }] : []),
   ];
 }

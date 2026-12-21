@@ -1,0 +1,176 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Bookmark, Ribbon, StickyNote } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { MARKER_NUDGE_COMMIT_MS, MARKER_NUDGE_PCT } from '../config/markers';
+import { MARKER_DOUBLE_TAP } from '../config/markerKinds';
+import { TRAY_PAGE_TABS } from '../config/tray';
+import type { JournalMarker, JournalMarkerKind } from '../domain/bookMarkers';
+import type { BookLeaf } from '../domain/bookSequence';
+import { createClientId } from '../domain/chapterDocument';
+import { addTargetFor, markersFull, newMarker, newMarkerAt } from '../domain/markerAdd';
+import { nudgeMarker } from '../domain/markerGeometry';
+import type { MarkerEditing } from '../render/MarkerLayer';
+import { MarkerOptions } from './MarkerOptions';
+import { MarkersTab } from './MarkersTab';
+import type { TrayPageTab } from './Tray';
+import type { BookEdits } from './useBookEdits';
+import { useMarkerDrag } from './useMarkerDrag';
+import { MARKER_CATALOG } from '../domain/catalog';
+import type { UseBookResult } from '../state/useBook';
+
+interface Options {
+  design: boolean;
+  list: readonly JournalMarker[];
+  edits: BookEdits;
+  history: UseBookResult['history'];
+  /** The leaves on screen: a tap adds to the right one, else the left. */
+  view: { left?: BookLeaf; right?: BookLeaf };
+  sequence: readonly BookLeaf[];
+  pageIdOf(leaf: BookLeaf): string | undefined;
+  /** A marker was selected: whatever else was selected is let go. */
+  onSelected(): void;
+}
+
+const ARROW_DELTA: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+
+const KIND_ICON = { ribbon: Ribbon, tab: Bookmark, sticky: StickyNote } as const;
+
+/** The book's markers while designing: selection, drag, tap and drop adds, the Markers tab, the selected marker's tab, in-place sticky text and keys. */
+export function useMarkerSession({ design, list, edits, history, view, sequence, pageIdOf, onSelected }: Options) {
+  const { t } = useTranslation();
+  const [markerId, setMarkerId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [leadRequest, setLeadRequest] = useState(0);
+  const nudgeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastTap = useRef<{ id: string; at: number } | null>(null);
+
+  useEffect(
+    () => () => {
+      if (nudgeTimer.current) clearTimeout(nudgeTimer.current);
+    },
+    []
+  );
+
+  const select = useCallback(
+    (id: string | null) => {
+      setMarkerId(id);
+      setEditingId(null);
+      lastTap.current = null;
+      if (id) {
+        onSelected();
+        setLeadRequest((count) => count + 1);
+      }
+    },
+    [onSelected]
+  );
+
+  const add = (marker: JournalMarker) => {
+    edits.markers.add(marker);
+    select(marker.id);
+  };
+
+  const full = markersFull(list);
+  const canAddTo = (kind: JournalMarkerKind) => addTargetFor(kind, view, pageIdOf) !== undefined;
+  const addByTap = (kind: JournalMarkerKind) => {
+    const target = addTargetFor(kind, view, pageIdOf);
+    if (target && !full) add(newMarker(kind, target, list, createClientId()));
+  };
+  const addByDrop = (kind: string, leafKey: string, point: { x: number; y: number }) => {
+    const leaf = sequence.find((candidate) => candidate.key === leafKey);
+    const target = leaf && addTargetFor(kind as JournalMarkerKind, { right: leaf }, pageIdOf);
+    if (target && !full) add(newMarkerAt(kind as JournalMarkerKind, target.anchor, point, createClientId()));
+  };
+
+  const markerDrag = useMarkerDrag({
+    enabled: design,
+    markers: list,
+    selectedId: markerId,
+    select,
+    patch: edits.markers.patch,
+    begin: edits.begin,
+    commit: edits.markers.commit,
+    cancelEdit: () => void edits.cancel(),
+    onTap: (id) => {
+      const marker = list.find((m) => m.id === id);
+      const now = Date.now();
+      const again = lastTap.current?.id === id && now - lastTap.current.at <= MARKER_DOUBLE_TAP.ms;
+      lastTap.current = again ? null : { id, at: now };
+      if (again && marker?.kind === 'sticky') setEditingId(id);
+    },
+    onTileDrop: addByDrop,
+  });
+
+  const marker = markerId ? list.find((m) => m.id === markerId) : undefined;
+  if (markerId && !marker) setMarkerId(null);
+  const editing: MarkerEditing | null =
+    marker && marker.kind === 'sticky' && editingId === marker.id
+      ? {
+          id: marker.id,
+          onChange: (text) => edits.markers.setText(marker.id, text),
+          onBegin: edits.field.onBegin,
+          onCancel: edits.field.onCancel,
+          onCommit: () => {
+            edits.field.onCommit();
+            setEditingId(null);
+          },
+        }
+      : null;
+
+  const reset = () => {
+    markerDrag.cancel();
+    setMarkerId(null);
+    setEditingId(null);
+  };
+
+  const handleKey = (event: KeyboardEvent): boolean => {
+    if (event.key === 'Escape' && markerDrag.cancel()) return true;
+    if (!marker) return false;
+    if (event.key === 'Escape') {
+      select(null);
+      return true;
+    }
+    if (event.key === 'Delete' || event.key === 'Backspace') {
+      edits.markers.remove(marker.id);
+      select(null);
+      return true;
+    }
+    if (event.key === 'Enter' && marker.kind === 'sticky') {
+      setEditingId(marker.id);
+      return true;
+    }
+    const delta = ARROW_DELTA[event.key];
+    if (!delta) return false;
+    if (!nudgeTimer.current) history.commit('pending');
+    else clearTimeout(nudgeTimer.current);
+    edits.markers.patch(marker.id, nudgeMarker(marker, delta[0], delta[1], MARKER_NUDGE_PCT));
+    nudgeTimer.current = setTimeout(() => {
+      nudgeTimer.current = null;
+      history.commit('marker');
+    }, MARKER_NUDGE_COMMIT_MS);
+    return true;
+  };
+
+  const Icon = marker ? KIND_ICON[marker.kind] : null;
+  const tabs: TrayPageTab[] = [
+    {
+      id: TRAY_PAGE_TABS.markers,
+      pageId: TRAY_PAGE_TABS.markers,
+      passive: true,
+      label: t('book.markers.tray.tab'),
+      icon: <Bookmark aria-hidden="true" width={15} height={15} />,
+      render: ({ touch, wrap }) => <MarkersTab touch={touch} wrap={wrap} full={full} canAdd={canAddTo('sticky')} onAdd={addByTap} />,
+    },
+  ];
+  if (marker && Icon) {
+    tabs.unshift({
+      id: TRAY_PAGE_TABS.marker,
+      pageId: TRAY_PAGE_TABS.marker,
+      lead: { request: leadRequest },
+      label: t(`book.markers.name.${marker.kind}`),
+      icon: <Icon aria-hidden="true" width={15} height={15} style={{ color: marker.kind === 'sticky' ? `var(--book-sticky-${marker.tint ?? MARKER_CATALOG.stickyTints[0]})` : `var(--book-tab-${marker.colour ?? 'brass'})` }} />,
+      render: ({ touch, wrap }) => <MarkerOptions marker={marker} edits={edits} touch={touch} wrap={wrap} />,
+    });
+  }
+
+  return { markerId: marker?.id ?? null, editing, tabs, reset, handleKey, drag: markerDrag };
+}

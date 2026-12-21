@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { TEXT_EDIT } from '../config/frontMatter';
 import type { JournalMarker } from '../domain/bookMarkers';
 import type { JournalBookContents, JournalBookCover, JournalBookDocument } from '../domain/bookDocument';
-import { withMarkerPatch, withoutMarker, withBookplateDesign, withBookplateName, withBookplateNote, withChapterEntry, withChapterTab, withContentsLook, withContentsText, withCover, withCoverText } from '../domain/bookEdits';
+import { withMarker, withMarkerPatch, withMarkerText, withoutMarker, withBookplateDesign, withBookplateName, withBookplateNote, withChapterEntry, withChapterTab, withContentsLook, withContentsText, withCover, withCoverText } from '../domain/bookEdits';
 import { BOOK_SCOPE_ID } from '../domain/bookScope';
 import type { UseBookResult } from '../state/useBook';
 import type { PhotoPickRequest } from './PhotoPickerDialog';
@@ -39,6 +39,12 @@ export interface BookEdits {
     /** Closes what `patch` changed as one undo step. */
     commit(label: string): void;
     remove(id: string): void;
+    /** A new marker: one undo step. */
+    add(marker: JournalMarker): void;
+    /** A pick from a marker's toolbox tab: one undo step. */
+    set(id: string, patch: Partial<JournalMarker>): void;
+    /** A sticky's or tab's text: keystrokes run together until `settle`. */
+    setText(id: string, text: string): void;
   };
   /** The field being typed in lost focus: its keystrokes close as one undo step. */
   settle(): void;
@@ -132,6 +138,9 @@ export function useBookEdits({ book, history, pickPhoto }: Options): BookEdits {
         patch: (id, patch) => live.current.book.update((doc) => withMarkerPatch(doc, id, patch)),
         commit: (label) => live.current.history.commit(label),
         remove: (id) => apply('marker-delete', (doc) => withoutMarker(doc, id)),
+        add: (marker) => apply('marker-add', (doc) => withMarker(doc, marker)),
+        set: (id, patch) => apply('marker', (doc) => withMarkerPatch(doc, id, patch)),
+        setText: (id, text) => type((doc) => withMarkerText(doc, id, text)),
       },
       settle,
       begin,

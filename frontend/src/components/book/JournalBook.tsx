@@ -135,9 +135,10 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
   const chapterLooks = resolveChapterTabs(book.doc, trips.map((trip) => trip.tripId));
   const chapterLeaf = [view.right, view.left].find((leaf) => leaf?.tripId && leaf.kind !== 'padding');
   const chapterTab = useChapterTab({ tripId: chapterLeaf?.tripId, look: chapterLeaf?.tripId ? chapterLooks.get(chapterLeaf.tripId) : undefined, edits });
+  const pageIdOf = (leaf: BookLeaf) => (leaf.tripId && leaf.pageIndex !== undefined ? chapter(leaf.tripId)?.doc.pages[leaf.pageIndex]?.id : undefined);
   const design = useDesignSession({
     book: bookState,
-    markers: { list: book.doc.markers, edits },
+    markers: { list: book.doc.markers, edits, view: { left: view.left, right: view.right }, pageIdOf },
     onHoldEdge: (dir) => step(dir === 'next' ? 1 : -1),
     visible,
     trayVariant,
@@ -329,7 +330,6 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
   };
 
   const { leftVoid, leftOverlay, rightOverlay } = overlays(renderLeaf);
-  const pageIdOf = (leaf: BookLeaf) => (leaf.tripId && leaf.pageIndex !== undefined ? chapter(leaf.tripId)?.doc.pages[leaf.pageIndex]?.id : undefined);
   const shownMarkers = markerSlots(book.doc.markers, sequence, { left: view.left, right: view.right, leftVoid }, pageIdOf);
   const withEdgeBand = (leaf: BookLeaf | undefined, side: 'left' | 'right') => {
     const look = mode === 'spread' && leaf?.kind === 'opener' && leaf.tripId ? chapterLooks.get(leaf.tripId) : undefined;
@@ -381,7 +381,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
           turning={turning}
           leftOverlay={leftOverlay}
           rightOverlay={rightOverlay}
-          markers={<MarkerLayer slots={shownMarkers} interactive={design.design} selectedId={design.markerId} turning={turning} />}
+          markers={<MarkerLayer slots={shownMarkers} interactive={design.design} selectedId={design.markerId} turning={turning} editing={design.editing} />}
           fixtures={
             <>
               {mode === 'single' && tabItems.length > 1 && <PhoneChapterFlags items={tabItems} onOpen={() => setChapterListRequest((n) => n + 1)} />}

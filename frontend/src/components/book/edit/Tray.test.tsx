@@ -133,7 +133,7 @@ describe('tray in design mode', () => {
     const tabs = await screen.findAllByRole('tab');
     expect(tabs[0]).toHaveAccessibleName('Layouts for Day 1');
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
-    expect(tabs.map((t) => t.getAttribute('data-testid'))).toEqual(['tray-tab-layouts', 'tray-tab-trip', 'tray-tab-memories', 'tray-tab-decor', 'tray-tab-page-chapter-tab']);
+    expect(tabs.map((t) => t.getAttribute('data-testid'))).toEqual(['tray-tab-layouts', 'tray-tab-trip', 'tray-tab-memories', 'tray-tab-decor', 'tray-tab-page-markers', 'tray-tab-page-chapter-tab']);
   });
 
   it('the chapter tab is opened by hand, picks a colour and divider on the fore-edge tab, and undo restores them', async () => {
@@ -151,6 +151,65 @@ describe('tray in design mode', () => {
     expect(tabOf().dataset.divider).toBe('index');
     fireEvent.click(screen.getByTestId('design-undo'));
     expect(tabOf().style.background).toBe(before);
+  });
+
+  it('the Markers tab taps in a sticky on the page, selects it, and its own tab leads with tints', async () => {
+    await mounted();
+    await enterDesign();
+    fireEvent.click(await screen.findByTestId('tray-tab-page-markers'));
+    expect(screen.queryByTestId('marker-sticky')).toBeNull();
+    fireEvent.click(screen.getByTestId('marker-tile-sticky'));
+    const stickyNode = await screen.findByTestId('marker-sticky');
+    expect(stickyNode).toHaveAttribute('data-selected', 'true');
+    expect(screen.getByTestId('tray-tab-page-marker')).toHaveAccessibleName('Sticky note');
+    expect(screen.getAllByRole('tab')[0]).toBe(screen.getByTestId('tray-tab-page-marker'));
+    fireEvent.click(screen.getByTestId('marker-tint-rose'));
+    expect(screen.getByTestId('marker-sticky').innerHTML).toContain('--book-sticky-rose');
+    fireEvent.click(screen.getByTestId('design-undo'));
+    expect(screen.getByTestId('marker-sticky').innerHTML).toContain('--book-sticky-butter');
+    fireEvent.click(screen.getByTestId('design-undo'));
+    expect(screen.queryByTestId('marker-sticky')).toBeNull();
+  });
+
+  it('Delete removes the selected marker in one undoable step, and a typed Delete in the label field does not', async () => {
+    await mounted();
+    await enterDesign();
+    fireEvent.click(await screen.findByTestId('tray-tab-page-markers'));
+    fireEvent.click(screen.getByTestId('marker-tile-tab'));
+    const label = await screen.findByTestId('marker-label');
+    label.focus();
+    fireEvent.keyDown(label, { key: 'Delete' });
+    expect(screen.getByTestId('marker-tab')).toBeInTheDocument();
+    (label as HTMLInputElement).blur();
+    fireEvent.keyDown(document.body, { key: 'Delete' });
+    await waitFor(() => expect(screen.queryByTestId('marker-tab')).toBeNull());
+    fireEvent.click(screen.getByTestId('design-undo'));
+    expect(screen.getByTestId('marker-tab')).toBeInTheDocument();
+  });
+
+  it('two quick presses on a sticky open its text in place; the text is saved on blur, cut at 280, and undone as one step', async () => {
+    await mounted();
+    await enterDesign();
+    fireEvent.click(await screen.findByTestId('tray-tab-page-markers'));
+    fireEvent.click(screen.getByTestId('marker-tile-sticky'));
+    const sticky = await screen.findByTestId('marker-sticky');
+    expect(sticky).toHaveTextContent('Write a note');
+    const stage = sticky.closest('[data-testid="marker-layer"]')!.parentElement!;
+    const press = () => {
+      fireEvent.pointerDown(sticky, { pointerId: 1, button: 0, clientX: 50, clientY: 50, pointerType: 'mouse' });
+      fireEvent.pointerUp(stage, { pointerId: 1, button: 0, clientX: 50, clientY: 50, pointerType: 'mouse' });
+    };
+    press();
+    expect(screen.queryByTestId('marker-sticky-text')).toBeNull();
+    press();
+    const field = await screen.findByTestId('marker-sticky-text');
+    field.textContent = 'x'.repeat(300);
+    fireEvent.input(field);
+    fireEvent.blur(field);
+    await waitFor(() => expect(screen.queryByTestId('marker-sticky-text')).toBeNull());
+    expect(screen.getByTestId('marker-sticky').textContent).toBe('x'.repeat(280));
+    fireEvent.click(screen.getByTestId('design-undo'));
+    expect(screen.getByTestId('marker-sticky').textContent).toBe('Write a note');
   });
 
   it('the tray only exists while designing', async () => {
@@ -567,7 +626,7 @@ describe('element tab', () => {
     await enterDesign();
     press('note-1');
     const tab = await screen.findByTestId('tray-tab-element');
-    expect(tabIds()).toEqual(['tray-tab-element', 'tray-tab-layouts', 'tray-tab-trip', 'tray-tab-memories', 'tray-tab-decor', 'tray-tab-page-chapter-tab']);
+    expect(tabIds()).toEqual(['tray-tab-element', 'tray-tab-layouts', 'tray-tab-trip', 'tray-tab-memories', 'tray-tab-decor', 'tray-tab-page-markers', 'tray-tab-page-chapter-tab']);
     expect(tab).toHaveAccessibleName('Note');
     expect(selectedTab()).toBe('tray-tab-element');
     expect(screen.getByTestId('option-variant-lined')).toHaveAttribute('aria-pressed', 'true');

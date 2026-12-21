@@ -30,7 +30,7 @@ const sticky = { id: 's1', kind: 'sticky', anchor: { frontMatter: 'cover' }, x: 
 const ribbon = { id: 'r1', kind: 'ribbon', anchor: { frontMatter: 'cover' }, edge: 'top', offset: 50, colour: 'brass' } as JournalMarker;
 
 function setup({ enabled = true, selected = null as string | null } = {}) {
-  const calls = { select: vi.fn(), begin: vi.fn(), commit: vi.fn(), cancelEdit: vi.fn(), onTurnStart: vi.fn() };
+  const calls = { tap: vi.fn(), drop: vi.fn(), select: vi.fn(), begin: vi.fn(), commit: vi.fn(), cancelEdit: vi.fn(), onTurnStart: vi.fn() };
   const latest: { markers: JournalMarker[]; cancel?: () => boolean } = { markers: [] };
   function Harness() {
     const [markers, setMarkers] = useState<JournalMarker[]>([sticky, ribbon]);
@@ -49,6 +49,8 @@ function setup({ enabled = true, selected = null as string | null } = {}) {
       begin: calls.begin,
       commit: calls.commit,
       cancelEdit: calls.cancelEdit,
+      onTap: calls.tap,
+      onTileDrop: calls.drop,
     });
     latest.cancel = drag.cancel;
     const turn = useTurnGesture({ enabled: true, canStep: () => true, onStart: calls.onTurnStart, onEdgeTap: vi.fn(), drive, context: { current: { hasSelection: selectedId !== null } } });
@@ -74,7 +76,10 @@ function setup({ enabled = true, selected = null as string | null } = {}) {
         <div data-testid="book-leaf-right">
           <div data-testid="book-page" data-mode="design" />
         </div>
-        <MarkerLayer slots={[{ index: 0, markers }]} interactive={enabled} selectedId={selectedId} />
+        <button type="button" data-testid="tile" data-marker-tile="sticky">
+          Sticky note
+        </button>
+        <MarkerLayer slots={[{ index: 0, leafKey: 'cover', markers }]} interactive={enabled} selectedId={selectedId} />
       </section>
     );
   }
@@ -94,6 +99,73 @@ beforeEach(() => {
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(LEAF);
 });
 afterEach(() => vi.restoreAllMocks());
+
+describe('useMarkerDrag taps and tiles', () => {
+  it('reports a press that did not move as a tap, once', () => {
+    const { calls } = setup();
+    press(stickyNode(), 250, 300);
+    release(250, 300);
+    expect(calls.tap).toHaveBeenCalledTimes(1);
+    expect(calls.tap).toHaveBeenCalledWith('s1');
+  });
+
+  it('does not report a drag as a tap', () => {
+    const { calls } = setup();
+    press(stickyNode(), 250, 300);
+    move(300, 310);
+    release(300, 310);
+    expect(calls.tap).not.toHaveBeenCalled();
+  });
+
+  it('does not report a press on a handle as a tap', () => {
+    const { calls } = setup({ selected: 's1' });
+    press(screen.getByRole('button', { name: /rotate/i }), 250, 300);
+    release(250, 300);
+    expect(calls.tap).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['mouse', mouse],
+    ['finger', finger],
+  ])('a %s drag from a tile drops the kind on the leaf under the pointer, as a point in page percent', (_name, ptr) => {
+    const { calls } = setup();
+    press(screen.getByTestId('tile'), 20, 20, ptr);
+    move(120, 140, ptr);
+    move(246, 332, ptr);
+    release(246, 332, ptr);
+    expect(calls.drop).toHaveBeenCalledTimes(1);
+    expect(calls.drop).toHaveBeenCalledWith('sticky', 'cover', { x: 50, y: 50 });
+    expect(calls.onTurnStart).not.toHaveBeenCalled();
+  });
+
+  it('a tile press that does not move adds nothing here: the click path handles it', () => {
+    const { calls } = setup();
+    press(screen.getByTestId('tile'), 20, 20);
+    release(20, 20);
+    expect(calls.drop).not.toHaveBeenCalled();
+  });
+
+  it('a drop far from every leaf adds nothing', () => {
+    const { calls } = setup();
+    press(screen.getByTestId('tile'), 20, 20);
+    move(900, 900);
+    release(900, 900);
+    expect(calls.drop).not.toHaveBeenCalled();
+  });
+
+  it('removes the carried ghost when the drop ends, and when Escape cancels it', () => {
+    const { latest } = setup();
+    press(screen.getByTestId('tile'), 20, 20);
+    move(120, 140);
+    expect(document.querySelector('[data-marker-ghost]')).not.toBeNull();
+    expect(latest.cancel!()).toBe(true);
+    expect(document.querySelector('[data-marker-ghost]')).toBeNull();
+    press(screen.getByTestId('tile'), 20, 20);
+    move(120, 140);
+    release(120, 140);
+    expect(document.querySelector('[data-marker-ghost]')).toBeNull();
+  });
+});
 
 describe('useMarkerDrag', () => {
   it('a press selects the marker and changes nothing else', () => {

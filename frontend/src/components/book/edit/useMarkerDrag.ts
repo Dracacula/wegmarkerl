@@ -4,6 +4,7 @@ import { MARKER_CATALOG } from '../domain/catalog';
 import { normalizeAngle } from '../domain/geometry';
 import { decide, type Input } from '../domain/gestures';
 import { clampSticky, nearestEdge, clampOffset, resizeSticky, slideEdgeMarker, type EdgeKind, type MarkerEdge } from '../domain/markerGeometry';
+import { MARKER_DROP_SLACK_PX, MARKER_GHOST } from '../config/markerKinds';
 import { lostOwnCapture } from '../pointerCapture';
 
 export interface MarkerDragOptions {
@@ -17,6 +18,10 @@ export interface MarkerDragOptions {
   commit(label: string): void;
   /** Puts the document back to where `begin` found it. */
   cancelEdit(): void;
+  /** A press on a marker that neither moved nor dragged a handle. */
+  onTap?(id: string): void;
+  /** A tray tile was dragged and released over a leaf: where, in percent of that leaf (outside 0..100 when it is just past the edge). */
+  onTileDrop?(kind: string, leafKey: string, point: { x: number; y: number }): void;
 }
 
 type Phase = 'pending' | 'drag' | 'resize' | 'rotate';
@@ -35,6 +40,17 @@ interface Session {
   phase: Phase;
 }
 
+interface TileSession {
+  pointerId: number;
+  pointer: Input['pointer'];
+  kind: string;
+  node: HTMLElement;
+  start: { x: number; y: number };
+  ghost?: HTMLElement;
+}
+
+const TILE = '[data-marker-tile]';
+const LEAF_KEY = '[data-marker-leaf-key]';
 const MARKER = '[data-marker-id]';
 const HANDLE = '[data-marker-handle]';
 const LEAF = '[data-marker-leaf]';
@@ -49,6 +65,12 @@ export function useMarkerDrag(options: MarkerDragOptions) {
   const opts = useRef(options);
   opts.current = options;
   const session = useRef<Session | null>(null);
+  const tile = useRef<TileSession | null>(null);
+
+  const endTile = useCallback(() => {
+    tile.current?.ghost?.remove();
+    tile.current = null;
+  }, []);
 
   const finish = useCallback((save: boolean) => {
     const s = session.current;
@@ -62,6 +84,13 @@ export function useMarkerDrag(options: MarkerDragOptions) {
     const o = opts.current;
     if (!o.enabled || e.button !== 0 || !(e.target instanceof Element)) return;
     const target = e.target;
+    const tileNode = target.closest<HTMLElement>(TILE);
+    if (tileNode) {
+      if (!tile.current && !session.current && tileNode.dataset.markerTile) {
+        tile.current = { pointerId: e.pointerId, pointer: pointerType(e), kind: tileNode.dataset.markerTile, node: tileNode, start: { x: e.clientX, y: e.clientY } };
+      }
+      return;
+    }
     if (target.closest(IGNORED) && !target.closest(HANDLE)) return;
     const node = target.closest<HTMLElement>(MARKER);
     if (!node) {
@@ -93,7 +122,29 @@ export function useMarkerDrag(options: MarkerDragOptions) {
     e.currentTarget.setPointerCapture?.(e.pointerId);
   }, []);
 
+  const moveTile = useCallback((t: TileSession, e: ReactPointerEvent<HTMLElement>) => {
+    if (!t.ghost) {
+      const decision = decide({ pointer: t.pointer, target: 'tray', dx: e.clientX - t.start.x, dy: e.clientY - t.start.y, pointers: 1 });
+      if (decision !== 'drag') return;
+      const box = t.node.getBoundingClientRect();
+      const ghost = t.node.cloneNode(true) as HTMLElement;
+      ghost.querySelectorAll('[data-testid]').forEach((n) => n.removeAttribute('data-testid'));
+      ghost.removeAttribute('data-testid');
+      ghost.removeAttribute('data-marker-tile');
+      ghost.setAttribute('data-marker-ghost', t.kind);
+      ghost.setAttribute('aria-hidden', 'true');
+      Object.assign(ghost.style, { position: 'fixed', left: '0', top: '0', width: `${box.width}px`, height: `${box.height}px`, pointerEvents: 'none', zIndex: MARKER_GHOST.zIndex, opacity: MARKER_GHOST.opacity });
+      document.body.appendChild(ghost);
+      t.ghost = ghost;
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+      window.getSelection()?.removeAllRanges();
+    }
+    const box = t.node.getBoundingClientRect();
+    t.ghost.style.transform = `translate(${e.clientX - box.width / 2}px, ${e.clientY - box.height / 2}px)`;
+  }, []);
+
   const onPointerMove = useCallback((e: ReactPointerEvent<HTMLElement>) => {
+    if (tile.current?.pointerId === e.pointerId) return moveTile(tile.current, e);
     const s = session.current;
     if (!s || s.pointerId !== e.pointerId) return;
     const o = opts.current;
@@ -133,26 +184,51 @@ export function useMarkerDrag(options: MarkerDragOptions) {
     }
     const along = edge === 'top' || edge === 'bottom' ? point.x - s.base.pointer.x : point.y - s.base.pointer.y;
     o.patch(s.id, { edge, offset: clampOffset(kind, edge, s.base.offset + along) });
-  }, []);
+  }, [moveTile]);
+
+  const dropTile = useCallback(
+    (t: TileSession, e: ReactPointerEvent<HTMLElement>) => {
+      const dropped = t.ghost !== undefined;
+      endTile();
+      if (!dropped) return;
+      // The drag ends on the section, so the tile's own click would add a second marker.
+      const swallow = (event: Event) => event.stopPropagation();
+      window.addEventListener('click', swallow, { capture: true, once: true });
+      setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 0);
+      const slack = MARKER_DROP_SLACK_PX;
+      for (const leafNode of e.currentTarget.querySelectorAll<HTMLElement>(LEAF_KEY)) {
+        const box = leafNode.getBoundingClientRect();
+        if (e.clientX < box.left - slack || e.clientX > box.right + slack || e.clientY < box.top - slack || e.clientY > box.bottom + slack) continue;
+        opts.current.onTileDrop?.(t.kind, leafNode.dataset.markerLeafKey ?? '', pct(e, box));
+        return;
+      }
+    },
+    [endTile],
+  );
 
   const onPointerUp = useCallback(
     (e: ReactPointerEvent<HTMLElement>) => {
-      if (session.current?.pointerId !== e.pointerId) return;
+      if (tile.current?.pointerId === e.pointerId) return dropTile(tile.current, e);
+      const s = session.current;
+      if (s?.pointerId !== e.pointerId) return;
+      if (s.phase === 'pending' && !s.handle) opts.current.onTap?.(s.id);
       finish(true);
     },
-    [finish],
+    [finish, dropTile],
   );
 
   const onPointerCancel = useCallback(
     (e: ReactPointerEvent<HTMLElement>) => {
+      if (tile.current?.pointerId === e.pointerId) return endTile();
       if (session.current?.pointerId !== e.pointerId) return;
       finish(false);
     },
-    [finish],
+    [finish, endTile],
   );
 
   const onLostPointerCapture = useCallback(
     (e: ReactPointerEvent<HTMLElement>) => {
+      if (tile.current?.pointerId === e.pointerId) return;
       if (session.current?.pointerId === e.pointerId && lostOwnCapture(e)) finish(false);
     },
     [finish],
@@ -160,10 +236,15 @@ export function useMarkerDrag(options: MarkerDragOptions) {
 
   /** Escape mid-drag: true when a drag was running and has been undone. */
   const cancel = useCallback((): boolean => {
+    if (tile.current) {
+      const carrying = tile.current.ghost !== undefined;
+      endTile();
+      return carrying;
+    }
     if (session.current?.phase === undefined || session.current.phase === 'pending') return false;
     finish(false);
     return true;
-  }, [finish]);
+  }, [finish, endTile]);
 
-  return { onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onLostPointerCapture, cancel, active: () => session.current !== null };
+  return { onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onLostPointerCapture, cancel, active: () => session.current !== null || tile.current !== null };
 }
