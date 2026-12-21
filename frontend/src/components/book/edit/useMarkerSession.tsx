@@ -9,6 +9,7 @@ import type { BookLeaf } from '../domain/bookSequence';
 import { createClientId } from '../domain/chapterDocument';
 import { addTargetFor, markersFull, newMarker, newMarkerAt } from '../domain/markerAdd';
 import { nudgeMarker } from '../domain/markerGeometry';
+import { anchorLeafKey } from '../domain/markerPlacement';
 import type { MarkerEditing } from '../render/MarkerLayer';
 import { MarkerOptions } from './MarkerOptions';
 import { MarkersTab } from './MarkersTab';
@@ -73,7 +74,7 @@ export function useMarkerSession({ design, list, edits, history, view, sequence,
   const canAddTo = (kind: JournalMarkerKind) => addTargetFor(kind, view, pageIdOf) !== undefined;
   const addByTap = (kind: JournalMarkerKind) => {
     const target = addTargetFor(kind, view, pageIdOf);
-    if (target && !full) add(newMarker(kind, target, list, createClientId()));
+    if (target && !full) add(newMarker(kind, target, list, createClientId(), (marker) => anchorLeafKey(marker, sequence, pageIdOf)));
   };
   const addByDrop = (kind: string, leafKey: string, point: { x: number; y: number }) => {
     const leaf = sequence.find((candidate) => candidate.key === leafKey);

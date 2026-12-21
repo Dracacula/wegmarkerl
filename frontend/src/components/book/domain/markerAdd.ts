@@ -10,7 +10,11 @@ export interface AddTarget {
   anchor: JournalMarkerAnchor;
   /** Which leaf of the frame it is; the fore edge is the left edge of the left leaf and the right edge of the right leaf. */
   side: LeafSide;
+  leafKey: string;
 }
+
+/** The leaf a stored marker is drawn on; markers sharing a leaf are stepped apart whatever their anchor. */
+export type MarkerLeafOf = (marker: JournalMarker) => string | undefined;
 
 const FRONT_MATTER_OF: Partial<Record<BookLeaf['kind'], string>> = { cover: 'cover', 'inside-cover': 'bookplate' };
 
@@ -41,13 +45,10 @@ export function addTargetFor(
   for (const side of SIDE_ORDER[kind]) {
     const leaf = view[side];
     const anchor = leaf && anchorFor(kind, leaf, pageIdOf);
-    if (anchor) return { anchor, side };
+    if (anchor) return { anchor, side, leafKey: leaf.key };
   }
   return undefined;
 }
-
-const sameAnchor = (a: JournalMarkerAnchor, b: JournalMarkerAnchor): boolean =>
-  a.chapterTripId === b.chapterTripId && a.pageId === b.pageId && a.frontMatter === b.frontMatter;
 
 /** The first of the kind's start spots (then one step on, and so on) that no marker of the page holds; the start spot again when all are taken. */
 function freeSpot(candidates: readonly number[], taken: readonly number[], gap: number): number {
@@ -60,8 +61,8 @@ function edgeOffset(kind: EdgeKind, edge: MarkerEdge, start: number, step: numbe
   return freeSpot(candidates.length ? candidates : [clampOffset(kind, edge, start)], taken, Math.abs(step) * 0.75);
 }
 
-function edgeMarker(kind: 'ribbon' | 'tab', target: AddTarget, existing: readonly JournalMarker[], id: string): JournalMarker {
-  const near = existing.filter((m) => m.kind === kind && sameAnchor(m.anchor, target.anchor));
+function edgeMarker(kind: 'ribbon' | 'tab', target: AddTarget, onLeaf: readonly JournalMarker[], id: string): JournalMarker {
+  const near = onLeaf.filter((m) => m.kind === kind);
   const { anchor, side } = target;
   if (kind === 'ribbon') {
     const { edge, colour, fromOuter, step } = NEW_MARKER.ribbon;
@@ -73,18 +74,19 @@ function edgeMarker(kind: 'ribbon' | 'tab', target: AddTarget, existing: readonl
   return { id, kind, anchor, edge: side, colour, text, offset: edgeOffset(kind, side, along, step, near.filter((m) => m.edge === side).map((m) => m.offset ?? 0)) };
 }
 
-function stickyMarker(target: AddTarget, existing: readonly JournalMarker[], id: string): JournalMarker {
+function stickyMarker(target: AddTarget, onLeaf: readonly JournalMarker[], id: string): JournalMarker {
   const { tint, rotation, w, inset, y: startY, step } = NEW_MARKER.sticky;
   const x = target.side === 'right' ? 100 - inset - w : inset;
   const rows: number[] = [];
   for (let at = startY; at + stickyHeightPct(w) <= 100 - inset; at += step) rows.push(at);
-  const taken = existing.filter((m) => m.kind === 'sticky' && sameAnchor(m.anchor, target.anchor) && Math.abs((m.x ?? 0) - x) < step).map((m) => m.y ?? 0);
+  const taken = onLeaf.filter((m) => m.kind === 'sticky' && Math.abs((m.x ?? 0) - x) < step).map((m) => m.y ?? 0);
   return { id, kind: 'sticky', anchor: target.anchor, text: '', tint, rotation, w, x, y: freeSpot(rows, taken, step * 0.75) };
 }
 
 /** A marker for the tap path: on the fore edge of the target, stepped off any marker already there. */
-export function newMarker(kind: JournalMarkerKind, target: AddTarget, existing: readonly JournalMarker[], id: string): JournalMarker {
-  return kind === 'sticky' ? stickyMarker(target, existing, id) : edgeMarker(kind, target, existing, id);
+export function newMarker(kind: JournalMarkerKind, target: AddTarget, existing: readonly JournalMarker[], id: string, leafOf: MarkerLeafOf): JournalMarker {
+  const onLeaf = existing.filter((m) => leafOf(m) === target.leafKey);
+  return kind === 'sticky' ? stickyMarker(target, onLeaf, id) : edgeMarker(kind, target, onLeaf, id);
 }
 
 /** A marker for the drag path: an edge marker snaps to the edge nearest the drop point (page %), a sticky is centred on it. */
