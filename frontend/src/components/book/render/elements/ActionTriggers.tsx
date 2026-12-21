@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import { useBookActions, type LightboxImage } from '../BookActionsContext';
+import { useFailedImages } from '../FailedImages';
 import type { StageMode } from '../PageRenderContext';
 
 const TRIGGER_CLASS =
@@ -21,7 +22,9 @@ export function LightboxTrigger({
 }) {
   const actions = useBookActions();
   const { t } = useTranslation();
-  if (!actions || mode === 'design') return <>{children}</>;
+  const failed = useFailedImages();
+  const current = images[index];
+  if (!actions || mode === 'design' || (current && failed?.has(current.url))) return <>{children}</>;
   const label = images[index]?.label.trim();
   return (
     <button
@@ -29,7 +32,10 @@ export function LightboxTrigger({
       data-turn-through="true"
       className={cn(TRIGGER_CLASS, 'cursor-zoom-in')}
       aria-label={label ? t('book.lightbox.openNamed', { label }) : t('book.lightbox.open')}
-      onClick={(event) => actions.openLightbox(images, index, event.currentTarget)}
+      onClick={(event) => {
+        const shown = images.filter((image) => !failed?.has(image.url));
+        actions.openLightbox(shown, shown.indexOf(images[index]), event.currentTarget);
+      }}
     >
       {children}
     </button>

@@ -34,6 +34,7 @@ import { useDesignSession } from './edit/useDesignSession';
 import { useHistoryShortcuts } from './edit/useHistoryShortcuts';
 import { useBook } from './state/useBook';
 import { hasPendingWork, hasUnsavedWork, useUnsavedGuard } from './state/useUnsavedGuard';
+import { FailedImagesProvider } from './render/FailedImages';
 import { BookActionsContext, type BookActions } from './render/BookActionsContext';
 import { markerSlots } from './domain/markerPlacement';
 import { BookShell } from './render/BookShell';
@@ -353,6 +354,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
         renderHeader?.(spreadHeader)
       )}
       <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
+    <FailedImagesProvider>
     <BookActionsContext.Provider value={actions}>
       <div className="contents" style={{ '--book-linen': coverLinenColor(book.doc.cover.linen) } as CSSProperties}>
         <BookShell
@@ -415,6 +417,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
       {photos.dialog}
       <UnsavedDialog blocker={blocker} />
     </BookActionsContext.Provider>
+    </FailedImagesProvider>
       </main>
     </>
   );

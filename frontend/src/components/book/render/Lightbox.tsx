@@ -1,9 +1,11 @@
-import { useRef, type KeyboardEvent } from 'react';
+import { useRef, type CSSProperties, type KeyboardEvent } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { LIGHTBOX } from '../config/shell';
+import { STAGE_UNIT_PX } from '../config/stage';
 import type { LightboxImage } from './BookActionsContext';
+import { BookImage } from './elements/BookImage';
 
 export interface LightboxState {
   images: readonly LightboxImage[];
@@ -54,13 +56,18 @@ export function Lightbox({ state, onIndexChange, onClose }: LightboxProps) {
           className="fixed inset-0 z-[90] flex items-center justify-center p-4 outline-none"
         >
           <Dialog.Title className="sr-only">{t('book.lightbox.title')}</Dialog.Title>
-          <img
-            src={image.url}
-            alt={image.label || t('book.lightbox.title')}
-            className="max-w-[min(92vw,1200px)] rounded-[3px] object-contain shadow-[var(--book-shadow-pop)]"
-            style={{ maxHeight: `${LIGHTBOX.maxImageVh}vh` }}
-            draggable={false}
-          />
+          <div
+            className="flex items-center justify-center [&>[data-placeholder]]:h-[40vh] [&>[data-placeholder]]:w-[min(80vw,28rem)]"
+            style={{ '--ju': `${STAGE_UNIT_PX}px` } as CSSProperties}
+          >
+            <BookImage
+              src={image.url}
+              alt={image.label || t('book.lightbox.title')}
+              className="max-w-[min(92vw,1200px)] rounded-[3px] object-contain shadow-[var(--book-shadow-pop)]"
+              style={{ maxHeight: `${LIGHTBOX.maxImageVh}vh` }}
+              draggable={false}
+            />
+          </div>
           {image.label.trim() && (
             <p
               className="absolute inset-x-0 bottom-6 mx-auto max-w-[80vw] truncate text-center text-lg text-white"

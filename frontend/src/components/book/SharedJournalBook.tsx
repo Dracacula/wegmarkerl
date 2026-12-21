@@ -12,6 +12,7 @@ import { findDay } from './domain/dayScope';
 import { shareBookDocument } from './domain/shareCover';
 import type { BookMode } from './domain/stageScale';
 import { BeginsOnNote } from './render/BeginsOnNote';
+import { FailedImagesProvider } from './render/FailedImages';
 import { BookActionsContext, type BookActions } from './render/BookActionsContext';
 import { BookShell } from './render/BookShell';
 import { MarkerLayer } from './render/MarkerLayer';
@@ -114,6 +115,7 @@ export function SharedJournalBook({ journal, shareToken, appHeader, app }: Share
   const counter = stripItems.length > 0 ? <PageNav items={stripItems} currentKey={view.right?.key} onJump={goTo} title={journal.title} /> : null;
 
   return (
+    <FailedImagesProvider>
     <BookActionsContext.Provider value={actions}>
       {!phoneBar && appHeader}
       <div className="contents" style={{ '--book-linen': coverLinenColor(book.cover.linen) } as CSSProperties}>
@@ -155,5 +157,6 @@ export function SharedJournalBook({ journal, shareToken, appHeader, app }: Share
         onClose={() => setLightbox(null)}
       />
     </BookActionsContext.Provider>
+    </FailedImagesProvider>
   );
 }

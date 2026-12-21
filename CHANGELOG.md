@@ -48,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Tap-to-check PWA updates on the Settings version label with `Cache-Control: no-cache` on `/sw.js`, `/index.html`, and `/manifest.webmanifest`
 
 ### Fixed
+- A journal photo that fails to load is no longer clickable, is skipped when you page through a gallery or photo strip in the full-size viewer, and shows a quiet placeholder if it fails inside the viewer.
 - Choosing "Overwrite" in the journal after a photo was deleted meanwhile now saves (the deleted photo is simply left out) instead of failing again and again, in chapters and in the book.
 - Deleting a photo while a journal save happens at the same moment no longer fails with a server error; the delete retries, and a chapter cleaned after a delete is stored with the current document version.
 - An Owner moved to Editor or Viewer, or removed from the trip, loses the journal links they created as Owner: the links stop working, no longer show as active, and do not come back if they become Owner again.
