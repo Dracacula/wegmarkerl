@@ -93,3 +93,6 @@ export const PHOTO_STRIP_STYLE_OPTIONS: readonly StyleOptionSpec<PhotoStripStyle
   { id: 'warm', labelKey: 'book.elements.photoStrip.styleWarm' },
   { id: 'dark', labelKey: 'book.elements.photoStrip.styleDark' },
 ] as const;
+
+/** Washi tape sits just inside the top edge of its frame: stored slot tops leave only a few px under the header band, so it must not rise above the frame. */
+export const TAPE = { insetJu: 0.8 } as const;

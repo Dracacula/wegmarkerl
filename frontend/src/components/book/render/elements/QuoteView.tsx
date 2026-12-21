@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils';
 import { ELEMENT_LIMITS } from '../../config/stage';
 import type { QuoteElement } from '../../domain/chapterDocument';
 import { canEditInPlace, patcherFor, type ElementViewProps } from './viewTypes';
+import { pageType } from '../../config/pageType';
 
 export function QuoteView(props: ElementViewProps<QuoteElement>) {
   const { element, onPatch } = props;
@@ -46,7 +47,7 @@ export function QuoteView(props: ElementViewProps<QuoteElement>) {
               ? 'px-[calc(1.4*var(--ju))] py-[calc(0.3*var(--ju))] rounded-[2px] bg-[var(--book-brass)]/18 text-[var(--book-brass)]'
               : 'text-[var(--book-ink-3)]'
           )}
-          style={{ fontSize: 'calc(1.45 * var(--ju))' }}
+          style={{ fontSize: pageType(1.45) }}
         >
           {t('book.elements.widgets.quoteKicker')}
         </span>
@@ -92,12 +93,12 @@ export function QuoteView(props: ElementViewProps<QuoteElement>) {
             placeholder={t('book.elements.widgets.quoteAttributionPlaceholder')}
             maxLength={ELEMENT_LIMITS.quoteAttributionChars}
             className="w-full bg-transparent border-0 outline-none text-[var(--book-ink-2)] placeholder:text-[var(--book-ink-3)]/55 font-medium tracking-wide"
-            style={{ fontSize: 'calc(1.8 * var(--ju))' }}
+            style={{ fontSize: pageType(1.8) }}
           />
         ) : (
           <span
             className="text-[var(--book-ink-2)] font-medium tracking-wide truncate"
-            style={{ fontSize: 'calc(1.8 * var(--ju))' }}
+            style={{ fontSize: pageType(1.8) }}
           >
             {element.attribution?.trim() ||
               t('book.elements.widgets.quoteAttributionPlaceholder')}

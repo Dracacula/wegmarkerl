@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { JournalTripDto } from '@/lib/types';
 import type { JournalLayout } from '../domain/catalog';
 import type { JournalElement } from '../domain/chapterDocument';
+import { hasReadableContent } from '../domain/elementContent';
 import { type ElementPatcher, type StageMode } from './PageRenderContext';
 import { viewFor } from './elements/registry';
 
@@ -19,7 +20,7 @@ export interface ElementLayerProps {
 
 const isTextField = (target: EventTarget) => target instanceof HTMLElement && target.matches('input, textarea, [contenteditable="true"], [contenteditable=""]');
 
-/** The elements of a page in page percent, through the one set of element views. Chapter pages and the contents page both draw them here. */
+/** The elements of a page in page percent, through the one set of element views. Chapter pages and the contents page both draw them here. Reading and sharing skip elements that are only an empty placeholder. */
 export function ElementLayer({ elements, layout, trip, today, mode, shareToken, selectedId, onPatchElement }: ElementLayerProps) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const patcherFor = (elementId: string): ElementPatcher | undefined => (onPatchElement ? (fn) => onPatchElement(elementId, fn) : undefined);
@@ -27,6 +28,7 @@ export function ElementLayer({ elements, layout, trip, today, mode, shareToken, 
   return (
     <>
       {elements.map((element) => {
+        if (mode !== 'design' && !hasReadableContent(element)) return null;
         const View = viewFor(element.type);
         const slotKnown = element.slotId !== undefined && layout?.slots.some((s) => s.id === element.slotId);
         return (

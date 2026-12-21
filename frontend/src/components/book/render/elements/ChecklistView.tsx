@@ -5,6 +5,7 @@ import { ELEMENT_LIMITS } from '../../config/stage';
 import { resolveNotePaperTint } from '../../config/palettes';
 import { createClientId, type ChecklistElement } from '../../domain/chapterDocument';
 import { canEditInPlace, canInteract, patcherFor, type ElementViewProps } from './viewTypes';
+import { pageType } from '../../config/pageType';
 
 export function ChecklistView(props: ElementViewProps<ChecklistElement>) {
   const { element, onPatch } = props;
@@ -69,7 +70,7 @@ export function ChecklistView(props: ElementViewProps<ChecklistElement>) {
             maxLength={ELEMENT_LIMITS.titleChars}
             className="w-full bg-transparent border-0 outline-none uppercase font-semibold tracking-[0.14em]"
             style={{
-              fontSize: 'calc(1.7 * var(--ju))',
+              fontSize: pageType(1.7),
               color: tintSpec.mutedTextHex,
             }}
           />
@@ -77,7 +78,7 @@ export function ChecklistView(props: ElementViewProps<ChecklistElement>) {
           <span
             className="uppercase font-semibold tracking-[0.14em] truncate"
             style={{
-              fontSize: 'calc(1.7 * var(--ju))',
+              fontSize: pageType(1.7),
               color: tintSpec.mutedTextHex,
             }}
           >
@@ -124,7 +125,7 @@ export function ChecklistView(props: ElementViewProps<ChecklistElement>) {
                     'flex-1 min-w-0 bg-transparent border-0 outline-none font-serif',
                     item.checked && 'line-through opacity-60'
                   )}
-                  style={{ fontSize: 'calc(2.2 * var(--ju))', color: tintSpec.textHex }}
+                  style={{ fontSize: pageType(2.2), color: tintSpec.textHex }}
                 />
                 {element.items.length > 1 && (
                   <button
@@ -146,7 +147,7 @@ export function ChecklistView(props: ElementViewProps<ChecklistElement>) {
                   item.checked && 'line-through opacity-60',
                   !item.text.trim() && 'opacity-45 italic'
                 )}
-                style={{ fontSize: 'calc(2.2 * var(--ju))' }}
+                style={{ fontSize: pageType(2.2) }}
               >
                 {item.text.trim() || t('book.elements.checklist.itemPlaceholder')}
               </span>
@@ -161,7 +162,7 @@ export function ChecklistView(props: ElementViewProps<ChecklistElement>) {
             onPointerDown={(e) => e.stopPropagation()}
             onClick={addItem}
             className="mt-auto inline-flex items-center gap-1 self-start opacity-70 hover:opacity-100 cursor-pointer"
-            style={{ fontSize: 'calc(1.65 * var(--ju))', color: tintSpec.mutedTextHex }}
+            style={{ fontSize: pageType(1.65), color: tintSpec.mutedTextHex }}
           >
             <Plus className="w-3 h-3" />
             <span>{t('book.elements.checklist.addItem')}</span>

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import type { LocationPinElement } from '../../domain/chapterDocument';
 import { canEditInPlace, patcherFor, type ElementViewProps } from './viewTypes';
+import { pageType } from '../../config/pageType';
 
 export function LocationPinView(props: ElementViewProps<LocationPinElement>) {
   const { element, onPatch } = props;
@@ -45,7 +46,7 @@ export function LocationPinView(props: ElementViewProps<LocationPinElement>) {
               placeholder={t('book.elements.locationPin.labelPlaceholder')}
               maxLength={60}
               className="w-full bg-transparent border-0 outline-none font-serif font-semibold text-[var(--book-ink)] leading-tight"
-              style={{ fontSize: 'calc(2.3 * var(--ju))' }}
+              style={{ fontSize: pageType(2.3) }}
             />
             <input
               type="text"
@@ -55,7 +56,7 @@ export function LocationPinView(props: ElementViewProps<LocationPinElement>) {
               placeholder="47.2692° N, 11.4041° E"
               maxLength={60}
               className="w-full bg-transparent border-0 outline-none font-mono text-[var(--book-ink-3)] leading-tight"
-              style={{ fontSize: 'calc(1.55 * var(--ju))' }}
+              style={{ fontSize: pageType(1.55) }}
             />
           </>
         ) : (
@@ -63,14 +64,14 @@ export function LocationPinView(props: ElementViewProps<LocationPinElement>) {
             <div className="flex items-baseline gap-1.5 min-w-0">
               <span
                 className="font-serif font-semibold text-[var(--book-ink)] truncate leading-tight"
-                style={{ fontSize: 'calc(2.3 * var(--ju))' }}
+                style={{ fontSize: pageType(2.3) }}
               >
                 {element.label.trim() || t('book.elements.locationPin.labelPlaceholder')}
               </span>
               {element.elevationLabel?.trim() && (
                 <span
                   className="font-mono uppercase text-[var(--book-green-ink)] shrink-0"
-                  style={{ fontSize: 'calc(1.45 * var(--ju))' }}
+                  style={{ fontSize: pageType(1.45) }}
                 >
                   · {element.elevationLabel}
                 </span>
@@ -79,7 +80,7 @@ export function LocationPinView(props: ElementViewProps<LocationPinElement>) {
             {element.coordinates.trim() && (
               <span
                 className="font-mono text-[var(--book-ink-3)] truncate leading-tight tabular-nums"
-                style={{ fontSize: 'calc(1.55 * var(--ju))' }}
+                style={{ fontSize: pageType(1.55) }}
               >
                 {element.coordinates}
               </span>

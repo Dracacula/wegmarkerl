@@ -5,6 +5,7 @@ import { ELEMENT_LIMITS } from '../../config/stage';
 import type { StatsElement } from '../../domain/chapterDocument';
 import { computeTripStats } from '../../domain/tripStats';
 import { canEditInPlace, patcherFor, type ElementViewProps } from './viewTypes';
+import { pageType } from '../../config/pageType';
 
 export function StatsView(props: ElementViewProps<StatsElement>) {
   const { element, trip, onPatch } = props;
@@ -75,7 +76,7 @@ export function StatsView(props: ElementViewProps<StatsElement>) {
                 ? 'text-[#E7D4A8] placeholder:text-white/45'
                 : 'text-[var(--book-ink-3)] placeholder:text-[var(--book-ink-3)]/60'
             )}
-            style={{ fontSize: 'calc(1.7 * var(--ju))' }}
+            style={{ fontSize: pageType(1.7) }}
           />
         ) : (
           <span
@@ -83,7 +84,7 @@ export function StatsView(props: ElementViewProps<StatsElement>) {
               'uppercase font-semibold tracking-[0.16em] truncate',
               isEditorial ? 'text-[#E7D4A8]' : 'text-[var(--book-ink-3)]'
             )}
-            style={{ fontSize: 'calc(1.7 * var(--ju))' }}
+            style={{ fontSize: pageType(1.7) }}
           >
             {element.title?.trim() || t('book.elements.widgets.statsDefaultTitle')}
           </span>
@@ -93,7 +94,7 @@ export function StatsView(props: ElementViewProps<StatsElement>) {
             'font-numeric tabular-nums uppercase tracking-[0.1em] shrink-0',
             isEditorial ? 'text-white/60' : 'text-[var(--book-ink-3)]'
           )}
-          style={{ fontSize: 'calc(1.55 * var(--ju))' }}
+          style={{ fontSize: pageType(1.55) }}
         >
           {trip.startDate ? trip.startDate.slice(0, 4) : ''}
         </span>
@@ -130,7 +131,7 @@ export function StatsView(props: ElementViewProps<StatsElement>) {
                     'font-medium uppercase tracking-wider shrink-0',
                     isEditorial ? 'text-[#E7D4A8]' : 'text-[var(--book-green-ink)]'
                   )}
-                  style={{ fontSize: 'calc(1.6 * var(--ju))' }}
+                  style={{ fontSize: pageType(1.6) }}
                 >
                   {m.unitLabel}
                 </span>
@@ -141,7 +142,7 @@ export function StatsView(props: ElementViewProps<StatsElement>) {
                 'uppercase tracking-[0.1em] truncate mt-[calc(0.5*var(--ju))]',
                 isEditorial ? 'text-white/70' : 'text-[var(--book-ink-3)]'
               )}
-              style={{ fontSize: 'calc(1.5 * var(--ju))' }}
+              style={{ fontSize: pageType(1.5) }}
             >
               {m.label}
             </span>

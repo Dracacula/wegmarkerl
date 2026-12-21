@@ -151,10 +151,11 @@ describe('SharedJournalBook', () => {
     expect(screen.queryByTestId('page-strip')).toBeNull();
   });
 
-  it('cover label plate shown when cover has no photo', () => {
-    open(journal({ cover: cover({ front: 'photo', photoAttachmentId: null }) }));
-    expect(screen.getByTestId('book-cover-label')).toBeInTheDocument();
+  it('a photo front without a photo shows the name line, no plate and no empty window', () => {
+    open(journal({ cover: cover({ front: 'photo', photoAttachmentId: null, nameLine: 'Mara' }) }));
+    expect(screen.queryByTestId('book-cover-label')).toBeNull();
     expect(screen.queryByTestId('book-cover-window')).toBeNull();
+    expect(screen.getByTestId('book-cover-name')).toHaveTextContent('Mara');
     expect(screen.getByTestId('book-cover-title')).toHaveTextContent('Lisbon notes');
   });
 
@@ -173,7 +174,7 @@ describe('SharedJournalBook', () => {
   it('a missing cover falls back to the catalog defaults and the trip title', () => {
     open(journal({ cover: null }));
     expect(screen.getByTestId('book-cover-title')).toHaveTextContent('Lisbon');
-    expect(screen.getByTestId('book-cover-face')).toHaveAttribute('data-front', 'plain');
+    expect(screen.getByTestId('book-cover-face')).toHaveAttribute('data-front', 'photo');
     expect(screen.queryByTestId('book-cover-label')).toBeNull();
   });
 

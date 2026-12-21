@@ -13,6 +13,7 @@ import { HatchedPlaceholder } from './HatchedPlaceholder';
 import { BookImage } from './BookImage';
 import { LightboxTrigger } from './ActionTriggers';
 import type { ElementViewProps } from './viewTypes';
+import { pageType } from '../../config/pageType';
 
 const FRAME_CLASS =
   'relative overflow-hidden rounded-[2px] border border-[var(--book-rule)] bg-[var(--book-print)] shadow-[var(--book-shadow-photo)]';
@@ -84,7 +85,7 @@ export function GalleryView({ element, trip, today, mode, shareToken }: ElementV
         data-testid={`book-gallery-${element.id}`}
         className="flex h-full w-full items-center justify-center rounded-[calc(1.0*var(--ju))] border border-dashed border-[var(--book-rule-strong)] p-2 text-center"
       >
-        <span className="font-serif italic text-[var(--book-ink-3)]" style={{ fontSize: 'calc(1.9 * var(--ju))' }}>
+        <span className="font-serif italic text-[var(--book-ink-3)]" style={{ fontSize: pageType(1.9) }}>
           {t('book.elements.emptyGallery')}
         </span>
       </div>

@@ -45,10 +45,12 @@ describe('CoverFace', () => {
     expect(screen.queryByTestId('book-cover-label')).toBeNull();
   });
 
-  it('falls back to the label plate when the photo front has no photo', () => {
+  it('a photo front without a photo reads as the design layout minus the empty window: foil name line, no plate', () => {
     render(<CoverFace book={defaultBookDocument()} displayName="Mara" />);
+    expect(screen.getByTestId('book-cover-face')).toHaveAttribute('data-front', 'photo');
     expect(screen.queryByTestId('book-cover-window')).toBeNull();
-    expect(screen.getByTestId('book-cover-label')).toHaveTextContent('Mara');
+    expect(screen.queryByTestId('book-cover-label')).toBeNull();
+    expect(screen.getByTestId('book-cover-name')).toHaveTextContent('Mara');
   });
 
   it('a label front without any name is the plain board, not an empty plate', () => {

@@ -415,7 +415,7 @@ describe('the cover toolbox', () => {
 
 describe('the label on the cover', () => {
   it('is sunk into the board with an inset shadow, in reading and in design', async () => {
-    await mounted();
+    await mounted(bookWith((d) => { d.cover.front = 'label'; }));
     expect(within(screen.getByTestId('book-cover-label')).getByTestId('book-cover-label-inset')).toBeInTheDocument();
   });
 });
@@ -541,10 +541,11 @@ describe('the contents flag and the photo window in design mode', () => {
     await waitFor(() => expect(screen.queryByTestId('contents-flag')).toBeNull());
   });
 
-  it('a photo front without a photo shows an empty window that opens the picker, while reading keeps the label', async () => {
+  it('a photo front without a photo shows an empty window that opens the picker, while reading drops the window but keeps the name line', async () => {
     await mounted();
-    expect(screen.getByTestId('book-cover-face')).toHaveAttribute('data-front', 'label');
+    expect(screen.getByTestId('book-cover-face')).toHaveAttribute('data-front', 'photo');
     expect(screen.queryByTestId('book-cover-window')).toBeNull();
+    expect(screen.queryByTestId('book-cover-label')).toBeNull();
 
     await enterDesign();
     const window = await screen.findByTestId('book-cover-window');

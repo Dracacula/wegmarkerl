@@ -50,7 +50,7 @@ export function PhotoView(props: ElementViewProps<PhotoElement>) {
         clipPath: deckle ? DECKLE_EDGE : undefined,
       }}
     >
-      {taped && <TapeStrip className="-top-[5%] left-1/2 z-[2] h-[11%] w-[36%] -translate-x-1/2 -rotate-2" />}
+      {taped && <TapeStrip className="left-1/2 z-[2] h-[11%] w-[36%] -translate-x-1/2 -rotate-2" />}
       <div className="min-h-0 flex-1 overflow-hidden bg-[var(--book-paper-warm)]">
         <LightboxTrigger images={[{ url: photoUrl, label: element.caption ?? '' }]} index={0} mode={mode}>
           <BookImage

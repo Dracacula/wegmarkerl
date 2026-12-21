@@ -10,7 +10,7 @@ import { CoverEmblem } from './CoverEmblem';
 interface CoverFaceProps {
   book: JournalBookDocument;
   displayName: string;
-  /** Resolved URL of the cover photo; without it a photo front reads as the label plate, and designing shows the empty window. */
+  /** Resolved URL of the cover photo; without it a photo front keeps its title and name line and only the window is left out; designing shows the empty window. */
   photoUrl?: string;
   /** Present while designing: the title and the name line take typing. */
   edits?: BookEdits;
@@ -46,9 +46,8 @@ export function CoverFace({ book, displayName, photoUrl, edits, onTab }: CoverFa
   const foil = COVER_FOILS[cover.foil as keyof typeof COVER_FOILS] ?? COVER_FOILS.brass;
   const title = cover.title?.trim() || t('book.cover.defaultTitle');
   const nameLine = effectiveNameLine(book, displayName).trim();
-  const resolved = cover.front === 'photo' && !photoUrl && !edits ? 'label' : cover.front;
   // Reading never shows an empty plate: without a name the label is just the plain board.
-  const front = resolved === 'label' && !edits && !nameLine ? 'plain' : resolved;
+  const front = cover.front === 'label' && !edits && !nameLine ? 'plain' : cover.front;
   const { inset } = COVER_FACE;
 
   return (

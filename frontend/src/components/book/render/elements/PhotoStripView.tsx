@@ -7,6 +7,7 @@ import { useIsUpcoming } from '../useIsUpcoming';
 import { BookImage } from './BookImage';
 import { LightboxTrigger } from './ActionTriggers';
 import { canEditInPlace, patcherFor, type ElementViewProps } from './viewTypes';
+import { pageType } from '../../config/pageType';
 
 export function PhotoStripView(props: ElementViewProps<PhotoStripElement>) {
   const { element, trip, today, mode, shareToken, onPatch } = props;
@@ -48,7 +49,7 @@ export function PhotoStripView(props: ElementViewProps<PhotoStripElement>) {
               <div
                 key={slotIdx}
                 className="w-full h-full rounded-[2px] border border-dashed border-current/25 flex items-center justify-center opacity-45"
-                style={{ fontSize: 'calc(1.4 * var(--ju))' }}
+                style={{ fontSize: pageType(1.4) }}
               >
                 {slotIdx + 1}
               </div>
@@ -81,13 +82,13 @@ export function PhotoStripView(props: ElementViewProps<PhotoStripElement>) {
           placeholder={t('book.elements.captionPlaceholder')}
           maxLength={ELEMENT_LIMITS.titleChars}
           className="w-full bg-transparent border-0 outline-none text-center font-serif italic shrink-0"
-          style={{ fontSize: 'calc(1.65 * var(--ju))' }}
+          style={{ fontSize: pageType(1.65) }}
         />
       ) : (
         element.caption?.trim() && (
           <div
             className="text-center font-serif italic truncate shrink-0 opacity-85"
-            style={{ fontSize: 'calc(1.65 * var(--ju))' }}
+            style={{ fontSize: pageType(1.65) }}
           >
             {element.caption}
           </div>

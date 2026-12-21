@@ -83,7 +83,7 @@ async function assertFoil(page, code, design, label) {
   assert.equal(report.frameOpacity, '0.55', `${label}: hairline frame is not at 55 %`);
   assert.equal(report.ink, 'rgb(53, 38, 10)', `${label}: foil text is not #35260A (${report.ink})`);
   assert.match(report.text, /Unlock/, `${label}: no unlock text`);
-  assert.match(report.text, /PRESS ME/, `${label}: no press-me text`);
+  assert.match(report.text, /OPEN ATLAS/, `${label}: no open-atlas text`);
   assert.deepEqual(report.outside, [], `${label}: words stick out of the ${design} foil`);
 }
 

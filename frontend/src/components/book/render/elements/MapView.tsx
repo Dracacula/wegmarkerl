@@ -44,8 +44,8 @@ export function MapView({ element, trip }: ElementViewProps<MapElement>) {
       </div>
       {taped && (
         <>
-          <TapeStrip className="-top-[3%] left-[12%] h-[8%] w-[19%] -rotate-6" />
-          <TapeStrip className="-top-[3%] right-[12%] h-[8%] w-[19%] rotate-5" />
+          <TapeStrip className="left-[12%] h-[8%] w-[19%] -rotate-6" />
+          <TapeStrip className="right-[12%] h-[8%] w-[19%] rotate-5" />
         </>
       )}
     </div>

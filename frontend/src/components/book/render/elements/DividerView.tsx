@@ -4,6 +4,7 @@ import { resolveArchivalInk } from '../../config/palettes';
 import type { DividerElement } from '../../domain/chapterDocument';
 import { useIsDark } from '../useIsDark';
 import { canEditInPlace, patcherFor, type ElementViewProps } from './viewTypes';
+import { pageType } from '../../config/pageType';
 
 export function DividerView(props: ElementViewProps<DividerElement>) {
   const { element, onPatch } = props;
@@ -26,7 +27,7 @@ export function DividerView(props: ElementViewProps<DividerElement>) {
           className="px-[calc(2.8*var(--ju))] py-[calc(0.7*var(--ju))] rounded-[3px] text-white font-serif font-medium tracking-[0.06em] shadow-xs flex items-center gap-1.5 max-w-[78%]"
           style={{
             backgroundColor: ink,
-            fontSize: 'calc(2.0 * var(--ju))',
+            fontSize: pageType(2.0),
           }}
         >
           {editable ? (
@@ -78,13 +79,13 @@ export function DividerView(props: ElementViewProps<DividerElement>) {
             placeholder={t('book.elements.divider.labelPlaceholder')}
             maxLength={80}
             className="bg-transparent border-0 outline-none text-center uppercase tracking-[0.18em] font-semibold min-w-[70px]"
-            style={{ fontSize: 'calc(1.7 * var(--ju))', color: ink }}
+            style={{ fontSize: pageType(1.7), color: ink }}
           />
         ) : (
           label.trim() && (
             <span
               className="uppercase tracking-[0.18em] font-semibold truncate"
-              style={{ fontSize: 'calc(1.7 * var(--ju))' }}
+              style={{ fontSize: pageType(1.7) }}
             >
               {label}
             </span>

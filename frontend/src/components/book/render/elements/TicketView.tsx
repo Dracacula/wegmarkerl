@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Bus, Car, Plane, Ship, TrainFront } from 'lucide-react';
 import type { TicketElement, TicketMode } from '../../domain/chapterDocument';
 import { canEditInPlace, patcherFor, type ElementViewProps } from './viewTypes';
+import { pageType } from '../../config/pageType';
 
 function TicketModeIcon({
   mode,
@@ -60,12 +61,12 @@ export function TicketView(props: ElementViewProps<TicketElement>) {
                 placeholder={t('book.elements.widgets.ticketCarrier')}
                 maxLength={50}
                 className="bg-transparent border-0 outline-none uppercase font-semibold tracking-[0.12em] text-[var(--book-ink-2)] w-full min-w-0"
-                style={{ fontSize: 'calc(1.6 * var(--ju))' }}
+                style={{ fontSize: pageType(1.6) }}
               />
             ) : (
               <span
                 className="uppercase font-semibold tracking-[0.12em] text-[var(--book-ink-2)] truncate"
-                style={{ fontSize: 'calc(1.6 * var(--ju))' }}
+                style={{ fontSize: pageType(1.6) }}
               >
                 {element.carrier?.trim() || t('book.elements.widgets.ticketStubTitle')}
               </span>
@@ -80,12 +81,12 @@ export function TicketView(props: ElementViewProps<TicketElement>) {
               placeholder="RJX 162"
               maxLength={28}
               className="bg-transparent border-0 outline-none text-right font-mono font-semibold text-[var(--book-green-ink)] w-[30%]"
-              style={{ fontSize: 'calc(1.7 * var(--ju))' }}
+              style={{ fontSize: pageType(1.7) }}
             />
           ) : (
             <span
               className="font-mono font-semibold text-[var(--book-green-ink)] shrink-0"
-              style={{ fontSize: 'calc(1.7 * var(--ju))' }}
+              style={{ fontSize: pageType(1.7) }}
             >
               {element.lineNumber || ''}
             </span>
@@ -115,7 +116,7 @@ export function TicketView(props: ElementViewProps<TicketElement>) {
                   placeholder={t('book.elements.widgets.ticketFrom')}
                   maxLength={60}
                   className="bg-transparent border-0 outline-none text-[var(--book-ink-3)] w-full truncate mt-[calc(0.25*var(--ju))]"
-                  style={{ fontSize: 'calc(1.6 * var(--ju))' }}
+                  style={{ fontSize: pageType(1.6) }}
                 />
               </>
             ) : (
@@ -128,7 +129,7 @@ export function TicketView(props: ElementViewProps<TicketElement>) {
                 </div>
                 <div
                   className="text-[var(--book-ink-3)] truncate mt-[calc(0.25*var(--ju))]"
-                  style={{ fontSize: 'calc(1.6 * var(--ju))' }}
+                  style={{ fontSize: pageType(1.6) }}
                 >
                   {element.originLabel || t('book.elements.widgets.ticketFrom')}
                 </div>
@@ -138,7 +139,7 @@ export function TicketView(props: ElementViewProps<TicketElement>) {
 
           <div className="flex items-center gap-[calc(0.5*var(--ju))] text-[var(--book-brass)]">
             <span className="h-px w-[calc(2.0*var(--ju))] border-t border-dashed border-current" />
-            <span style={{ fontSize: 'calc(1.9 * var(--ju))' }}>→</span>
+            <span style={{ fontSize: pageType(1.9) }}>→</span>
             <span className="h-px w-[calc(2.0*var(--ju))] border-t border-dashed border-current" />
           </div>
 
@@ -168,7 +169,7 @@ export function TicketView(props: ElementViewProps<TicketElement>) {
                   placeholder={t('book.elements.widgets.ticketTo')}
                   maxLength={60}
                   className="bg-transparent border-0 outline-none text-right text-[var(--book-ink-3)] w-full truncate mt-[calc(0.25*var(--ju))]"
-                  style={{ fontSize: 'calc(1.6 * var(--ju))' }}
+                  style={{ fontSize: pageType(1.6) }}
                 />
               </>
             ) : (
@@ -181,7 +182,7 @@ export function TicketView(props: ElementViewProps<TicketElement>) {
                 </div>
                 <div
                   className="text-[var(--book-ink-3)] truncate mt-[calc(0.25*var(--ju))]"
-                  style={{ fontSize: 'calc(1.6 * var(--ju))' }}
+                  style={{ fontSize: pageType(1.6) }}
                 >
                   {element.destinationLabel || t('book.elements.widgets.ticketTo')}
                 </div>
@@ -200,12 +201,12 @@ export function TicketView(props: ElementViewProps<TicketElement>) {
               placeholder={t('book.elements.widgets.ticketDate')}
               maxLength={40}
               className="bg-transparent border-0 outline-none text-[var(--book-ink-2)] w-[58%]"
-              style={{ fontSize: 'calc(1.55 * var(--ju))' }}
+              style={{ fontSize: pageType(1.55) }}
             />
           ) : (
             <span
               className="text-[var(--book-ink-2)] truncate"
-              style={{ fontSize: 'calc(1.55 * var(--ju))' }}
+              style={{ fontSize: pageType(1.55) }}
             >
               {element.dateLabel || ''}
             </span>
@@ -219,12 +220,12 @@ export function TicketView(props: ElementViewProps<TicketElement>) {
               placeholder="09:30"
               maxLength={24}
               className="bg-transparent border-0 outline-none text-right font-mono font-medium text-[var(--book-ink)] w-[36%]"
-              style={{ fontSize: 'calc(1.65 * var(--ju))' }}
+              style={{ fontSize: pageType(1.65) }}
             />
           ) : (
             <span
               className="font-mono font-medium text-[var(--book-ink)] shrink-0"
-              style={{ fontSize: 'calc(1.65 * var(--ju))' }}
+              style={{ fontSize: pageType(1.65) }}
             >
               {element.timeLabel || ''}
             </span>
@@ -240,7 +241,7 @@ export function TicketView(props: ElementViewProps<TicketElement>) {
       >
         <span
           className="uppercase tracking-[0.16em] text-[var(--book-ink-3)] font-semibold"
-          style={{ fontSize: 'calc(1.3 * var(--ju))' }}
+          style={{ fontSize: pageType(1.3) }}
         >
           {t('book.elements.widgets.ticketRefLabel')}
         </span>
@@ -256,12 +257,12 @@ export function TicketView(props: ElementViewProps<TicketElement>) {
             placeholder="TR-204"
             maxLength={24}
             className="bg-transparent border-0 outline-none text-center font-mono font-bold text-[var(--book-ink)] w-full"
-            style={{ fontSize: 'calc(1.85 * var(--ju))' }}
+            style={{ fontSize: pageType(1.85) }}
           />
         ) : (
           <span
             className="font-mono font-bold text-[var(--book-ink)] text-center truncate w-full"
-            style={{ fontSize: 'calc(1.85 * var(--ju))' }}
+            style={{ fontSize: pageType(1.85) }}
           >
             {element.bookingRef || 'ADMIT'}
           </span>

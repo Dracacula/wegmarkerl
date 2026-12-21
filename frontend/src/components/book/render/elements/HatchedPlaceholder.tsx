@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Image as ImageIcon } from 'lucide-react';
+import { pageType } from '../../config/pageType';
 
 /** Pencil-dashed hatched area for content that does not exist yet (sheet e). */
 export function HatchedPlaceholder({
@@ -23,7 +24,7 @@ export function HatchedPlaceholder({
     >
       <span className="flex flex-col items-center gap-1">
         <ImageIcon aria-hidden="true" style={{ width: 'calc(4 * var(--ju))', height: 'calc(4 * var(--ju))' }} strokeWidth={1.6} />
-        <b className="font-medium italic" style={{ fontSize: 'calc(1.9 * var(--ju))' }}>
+        <b className="font-medium italic" style={{ fontSize: pageType(1.9) }}>
           {label}
         </b>
       </span>

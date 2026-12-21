@@ -44,6 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Tap-to-check PWA updates on the Settings version label with `Cache-Control: no-cache` on `/sw.js`, `/index.html`, and `/manifest.webmanifest`
 
 ### Fixed
+- Journal pages: a cover with a photo front but no photo reads like it does in design (title and name line, no white plate); a ticket with no text is left out in reading and on share links (designing still shows it); washi tape on photos and maps no longer reaches over the day's date line; the smallest page text (stop lists, times, small caps labels, ticket details) is larger, about 11 px on a desktop spread.
 - Buttons, tabs, menu items, summaries and links show a pointer cursor across the app, and the mouse wheel scrolls the journal toolbox's tabs and Decor row sideways.
 - In the journal book, an item dropped across the spine now belongs to the page under its centre instead of hanging out past its page, a note added from the tray lands on free paper instead of on top of the map, and the round stop markers are no longer cut off at their left edge.
 - In the journal book Ctrl/Cmd+Z undoes and Ctrl/Cmd+Shift+Z or Ctrl+Y redoes, in reading mode too; inside a text field the browser's own undo still applies. A double-click (or double-tap) on a note edits it while reading, when you may edit the chapter; it is saved and can be undone like any other change, and it stays closed on share links and on locked notes.

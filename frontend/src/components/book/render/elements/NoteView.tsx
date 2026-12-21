@@ -8,6 +8,7 @@ import type { NoteElement } from '../../domain/chapterDocument';
 import { useIsUpcoming } from '../useIsUpcoming';
 import { useBookActions } from '../BookActionsContext';
 import { canEditText, patcherFor, type ElementViewProps } from './viewTypes';
+import { pageType } from '../../config/pageType';
 
 const TORN_EDGE =
   'polygon(0% 1%, 4% 0%, 9% 1.5%, 16% 0.3%, 23% 1.2%, 31% 0%, 39% 1.4%, 48% 0.2%, 57% 1.3%, 66% 0%, 75% 1.2%, 84% 0.3%, 93% 1.3%, 100% 0.4%, 99.4% 96%, 94% 99%, 87% 96.5%, 79% 99.5%, 71% 96.8%, 63% 99.2%, 54% 96.6%, 45% 99.4%, 36% 96.8%, 27% 99.2%, 18% 96.5%, 9% 99.4%, 2% 97%, 0% 99%)';
@@ -142,12 +143,12 @@ export function NoteView(props: ElementViewProps<NoteElement>) {
               placeholder={t('book.elements.noteTitlePlaceholder')}
               maxLength={80}
               className="w-full border-0 bg-transparent font-semibold uppercase tracking-[0.14em] outline-none"
-              style={{ fontSize: 'calc(1.7 * var(--ju))', color: mutedColor }}
+              style={{ fontSize: pageType(1.7), color: mutedColor }}
             />
           ) : (
             <div
               className="truncate font-semibold uppercase tracking-[0.14em]"
-              style={{ fontSize: 'calc(1.7 * var(--ju))', color: mutedColor }}
+              style={{ fontSize: pageType(1.7), color: mutedColor }}
             >
               {element.title?.trim() || t('book.elements.notesLabel')}
             </div>

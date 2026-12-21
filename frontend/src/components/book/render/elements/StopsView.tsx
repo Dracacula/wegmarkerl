@@ -6,6 +6,7 @@ import { stopsForScope } from '../../domain/dayScope';
 import { PAGE_CHROME } from '../../config/pageChrome';
 import { useIsUpcoming } from '../useIsUpcoming';
 import type { ElementViewProps } from './viewTypes';
+import { pageType } from '../../config/pageType';
 
 export function StopsView({ element, trip, today }: ElementViewProps<StopsElement>) {
   const { t } = useTranslation();
@@ -37,17 +38,17 @@ export function StopsView({ element, trip, today }: ElementViewProps<StopsElemen
       <div className="mb-[calc(1.0*var(--ju))] flex items-center justify-between border-b border-[var(--book-rule)] pb-[calc(0.6*var(--ju))]">
         <span
           className="truncate font-semibold uppercase tracking-[0.16em] text-[var(--book-ink-3)]"
-          style={{ fontSize: 'calc(1.65 * var(--ju))' }}
+          style={{ fontSize: pageType(1.65) }}
         >
           {heading}
         </span>
-        <span className="font-numeric tabular-nums text-[var(--book-ink-3)]" style={{ fontSize: 'calc(1.55 * var(--ju))' }}>
+        <span className="font-numeric tabular-nums text-[var(--book-ink-3)]" style={{ fontSize: pageType(1.55) }}>
           {stops.length}
         </span>
       </div>
 
       {visible.length === 0 ? (
-        <div className="font-serif italic text-[var(--book-ink-3)]" style={{ fontSize: 'calc(2.1 * var(--ju))' }}>
+        <div className="font-serif italic text-[var(--book-ink-3)]" style={{ fontSize: pageType(2.1) }}>
           {t('book.elements.noStopsForScope')}
         </div>
       ) : (
@@ -80,7 +81,7 @@ export function StopsView({ element, trip, today }: ElementViewProps<StopsElemen
                   style={{
                     width: 'calc(2.9 * var(--ju))',
                     height: 'calc(2.9 * var(--ju))',
-                    fontSize: 'calc(1.45 * var(--ju))',
+                    fontSize: pageType(1.45),
                     background: pencil ? 'var(--book-paper)' : 'var(--book-green)',
                     color: pencil ? 'var(--book-ink-3)' : 'var(--book-on-green)',
                     boxShadow: pencil ? `0 0 0 1.5px ${accent}` : undefined,
@@ -104,12 +105,12 @@ export function StopsView({ element, trip, today }: ElementViewProps<StopsElemen
               <div className="flex min-w-0 flex-1 items-baseline justify-between gap-2">
                 <span
                   className="truncate font-serif font-medium"
-                  style={{ fontSize: 'calc(2.25 * var(--ju))', color: textColor }}
+                  style={{ fontSize: pageType(2.25), color: textColor }}
                 >
                   {stop.title}
                 </span>
                 {stop.startTime && (
-                  <time className="shrink-0 font-numeric tabular-nums text-[var(--book-ink-3)]" style={{ fontSize: 'calc(1.65 * var(--ju))' }}>
+                  <time className="shrink-0 font-numeric tabular-nums text-[var(--book-ink-3)]" style={{ fontSize: pageType(1.65) }}>
                     {stop.startTime.slice(0, 5)}
                   </time>
                 )}
@@ -119,7 +120,7 @@ export function StopsView({ element, trip, today }: ElementViewProps<StopsElemen
           {overflow > 0 && (
             <li
               className="italic text-[var(--book-ink-3)]"
-              style={{ fontSize: 'calc(1.75 * var(--ju))', paddingInlineStart: 'calc(3.5 * var(--ju))' }}
+              style={{ fontSize: pageType(1.75), paddingInlineStart: 'calc(3.5 * var(--ju))' }}
             >
               +{overflow} {t('book.elements.moreStops', { count: overflow })}
             </li>
