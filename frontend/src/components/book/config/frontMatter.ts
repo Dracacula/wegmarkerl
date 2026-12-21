@@ -53,7 +53,6 @@ export const COVER_STYLE = {
 
 export const ENDPAPER = {
   grid: 16,
-  plate: { left: 126, top: 232, width: 240, padTop: 20, padSide: 16, padBottom: 18, rotationDeg: -1, emblem: 38, nameSize: 24, nameMaxLines: 3, captionSize: 12 },
 } as const;
 
 export const CONTENTS_STYLE = {
@@ -110,4 +109,4 @@ export const COVER_TOOLBOX = {
 } as const;
 
 /** The bookplate tags (sheet h): a kraft tag under the plate and the pill that hands the wording back to the cover. */
-export const PLATE_TAG = { top: 'calc(100% + 10px)', resetGap: 14 } as const;
+export const PLATE_TAG = { top: 'calc(100% + 10px)', resetGap: 14, inset: 16 } as const;

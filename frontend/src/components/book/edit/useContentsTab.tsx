@@ -1,5 +1,6 @@
 import { ListTree } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { CONTENTS_PAGE_ID } from '../domain/bookScope';
 import { TRAY_PAGE_TABS } from '../config/tray';
 import type { JournalBookContents } from '../domain/bookDocument';
 import { ContentsOptions } from './ContentsOptions';
@@ -20,6 +21,7 @@ export function useContentsTab({ active, contents, listedChapters, edits }: Opti
   if (!active) return undefined;
   return {
     id: TRAY_PAGE_TABS.contents,
+    pageId: CONTENTS_PAGE_ID,
     label: t('book.contents.toolbox.tab'),
     icon: <ListTree aria-hidden="true" width={15} height={15} />,
     render: ({ touch, wrap }) => <ContentsOptions contents={contents} listedChapters={listedChapters} edits={edits} touch={touch} wrap={wrap} />,

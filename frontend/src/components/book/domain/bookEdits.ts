@@ -35,6 +35,14 @@ export function withBookplateName(doc: JournalBookDocument, text: string): Journ
   return { ...doc, bookplate: withText(doc.bookplate, 'nameOverride', plainText(text, BOOK_LIMITS.textChars)) };
 }
 
+export function withBookplateNote(doc: JournalBookDocument, text: string): JournalBookDocument {
+  return { ...doc, bookplate: withText(doc.bookplate, 'note', plainText(text, BOOK_LIMITS.textChars)) };
+}
+
+export function withBookplateDesign(doc: JournalBookDocument, design: string): JournalBookDocument {
+  return { ...doc, bookplate: { ...doc.bookplate, design } };
+}
+
 export function withContentsText(doc: JournalBookDocument, field: ContentsTextField, text: string): JournalBookDocument {
   const max = field === 'dedication' ? BOOK_LIMITS.dedicationChars : BOOK_LIMITS.textChars;
   return { ...doc, contents: withText(doc.contents, field, plainText(text, max)) };

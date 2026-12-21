@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { TEXT_EDIT } from '../config/frontMatter';
 import type { JournalBookContents, JournalBookCover, JournalBookDocument } from '../domain/bookDocument';
-import { withBookplateName, withChapterEntry, withContentsLook, withContentsText, withCover, withCoverText } from '../domain/bookEdits';
+import { withBookplateDesign, withBookplateName, withBookplateNote, withChapterEntry, withContentsLook, withContentsText, withCover, withCoverText } from '../domain/bookEdits';
 import { BOOK_SCOPE_ID } from '../domain/bookScope';
 import type { UseBookResult } from '../state/useBook';
 import type { PhotoPickRequest } from './PhotoPickerDialog';
@@ -17,6 +17,9 @@ export interface BookEdits {
   };
   bookplate: {
     setName(text: string): void;
+    setNote(text: string): void;
+    /** A pick from the bookplate toolbox: one undo step. */
+    setDesign(design: string): void;
     follow(): void;
   };
   contents: {
@@ -103,6 +106,8 @@ export function useBookEdits({ book, history, pickPhoto }: Options): BookEdits {
       },
       bookplate: {
         setName: (text) => type((doc) => withBookplateName(doc, text)),
+        setNote: (text) => type((doc) => withBookplateNote(doc, text)),
+        setDesign: (design) => apply('bookplate', (doc) => withBookplateDesign(doc, design)),
         follow: () => apply('bookplate', (doc) => withBookplateName(doc, '')),
       },
       contents: {

@@ -23,7 +23,7 @@ export const BOOK_TRAY_GROUPS: readonly TrayGroup[] = [
 ];
 
 /** Ids of the tabs a page adds to the toolbox. */
-export const TRAY_PAGE_TABS = { contents: 'page-contents' } as const;
+export const TRAY_PAGE_TABS = { contents: 'page-contents', bookplate: 'page-bookplate' } as const;
 
 export const TRAY = {
   /** The desk tray is as tall as its tab needs, up to `maxHeightPx` in all, then the panel scrolls. */

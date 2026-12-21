@@ -17,7 +17,7 @@ import {
   visibleTabs,
   type TabItem,
 } from './domain/bookNavigation';
-import { BOOK_SCOPE_ID, CONTENTS_PAGE_ID } from './domain/bookScope';
+import { BOOK_SCOPE_ID, BOOKPLATE_PAGE_ID, CONTENTS_PAGE_ID } from './domain/bookScope';
 import { contentsRows, leafIndexOf, listedChapterCount, type BookLeaf } from './domain/bookSequence';
 import { patchPageElement } from './domain/patchElement';
 import { ModeSwitch } from './edit/DesignControls';
@@ -25,6 +25,7 @@ import { usePageManagement } from './edit/usePageManagement';
 import { usePhotoPicker } from './edit/usePhotoPicker';
 import { ContentsFlag } from './edit/ContentsFlag';
 import { useBookEdits } from './edit/useBookEdits';
+import { useBookplateTab } from './edit/useBookplateTab';
 import { useContentsTab } from './edit/useContentsTab';
 import { useCoverToolbox } from './edit/useCoverToolbox';
 import { useDesignSession } from './edit/useDesignSession';
@@ -108,6 +109,8 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
   const visible = [view.left, view.right].flatMap((leaf) =>
     leaf?.kind === 'contents' && (leaf.pageIndex ?? 0) === 0
       ? [{ tripId: BOOK_SCOPE_ID, pageId: CONTENTS_PAGE_ID }]
+      : leaf?.kind === 'inside-cover'
+      ? [{ tripId: BOOK_SCOPE_ID, pageId: BOOKPLATE_PAGE_ID }]
       : leaf?.tripId && leaf.pageIndex !== undefined && chapter(leaf.tripId)?.doc.pages[leaf.pageIndex]
       ? [{ tripId: leaf.tripId, pageId: chapter(leaf.tripId)!.doc.pages[leaf.pageIndex].id }]
       : []
@@ -121,13 +124,14 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
     listedChapters: listedChapterCount(sequence, book.doc),
     edits,
   });
+  const bookplateTab = useBookplateTab({ active: [view.left, view.right].some((leaf) => leaf?.kind === 'inside-cover'), bookplate: book.doc.bookplate, edits });
   const design = useDesignSession({
     book: bookState,
     onHoldEdge: (dir) => step(dir === 'next' ? 1 : -1),
     visible,
     trayVariant,
     pickPhoto: photos.open,
-    pageTab: contentsTab,
+    pageTabs: [bookplateTab, contentsTab].filter((tab) => tab !== undefined),
   });
   const onCover = design.design && view.right?.kind === 'cover';
   const coverToolbox = useCoverToolbox({ active: onCover, cover: book.doc.cover, displayName, edits, variant: trayVariant });
@@ -251,8 +255,16 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
     onCoverTab: design.design ? coverToolbox.requestTab : undefined,
     decor: {
       selectedId: design.selectedId,
-      overlay: design.overlayFor(chapter(BOOK_SCOPE_ID)?.doc.pages[0] ?? null, BOOK_SCOPE_ID),
-      onPatchElement: (elementId, fn) => chapter(BOOK_SCOPE_ID)?.update((current) => patchPageElement(current, 0, elementId, fn)),
+      overlayFor: (pageId) => design.overlayFor(chapter(BOOK_SCOPE_ID)?.doc.pages.find((p) => p.id === pageId) ?? null, BOOK_SCOPE_ID),
+      onPatchElement: (pageId, elementId, fn) =>
+        chapter(BOOK_SCOPE_ID)?.update((current) =>
+          patchPageElement(
+            current,
+            current.pages.findIndex((p) => p.id === pageId),
+            elementId,
+            fn
+          )
+        ),
     },
   };
   const ribbonPlacement: RibbonPlacement = mode === 'single' ? 'single' : shown.length === 1 && shownIndex === 0 ? 'cover' : 'spread';

@@ -15,9 +15,11 @@ import { LayoutPicker } from './LayoutPicker';
 import { TrayFrame, type TrayPanelContext, type TrayTab, type TrayVariant } from './TrayFrame';
 import { TRAY_GROUP_ICONS, TRAY_TYPE_ICONS } from './trayIcons';
 
-/** A tab for what the page on screen is (the contents page's look): it opens first while that page is shown. */
+/** A tab for what a page on screen is (the contents page's or the bookplate's look). The one of the page the tray works on opens first. */
 export interface TrayPageTab {
   id: string;
+  /** The book page it belongs to. */
+  pageId: string;
   label: string;
   icon: ReactNode;
   render(context: TrayPanelContext): ReactNode;
@@ -37,12 +39,13 @@ export interface TrayProps {
   /** Counts up whenever an element is picked on the page, which opens its tab. Adding from the tray does not. */
   elementRequest?: number;
   onOption?(field: string, id: string): void;
-  pageTab?: TrayPageTab;
+  pageTabs?: readonly TrayPageTab[];
   onAdd(type: JournalElementType, opts?: TrayAddOptions): void;
   onApplyLayout(layoutId: string): void;
 }
 
 const ELEMENT_TAB = 'element';
+const NO_PAGE_TABS: readonly TrayPageTab[] = [];
 type TabId = TrayGroupId | typeof ELEMENT_TAB | string;
 
 const FOCUS = 'outline-offset-1 focus-visible:outline-2 focus-visible:outline-[var(--book-focus)]';
@@ -99,7 +102,7 @@ function TypeIcon({ type }: { type: JournalElementType }) {
   return <Icon aria-hidden="true" width={22} height={22} strokeWidth={1.6} />;
 }
 
-export function Tray({ page, chapter, trip, variant, idle = false, layoutsRequest = 0, element, elementRequest = 0, onOption, pageTab, onAdd, onApplyLayout }: TrayProps) {
+export function Tray({ page, chapter, trip, variant, idle = false, layoutsRequest = 0, element, elementRequest = 0, onOption, pageTabs = NO_PAGE_TABS, onAdd, onApplyLayout }: TrayProps) {
   const { t, i18n } = useTranslation();
   const groups = isBookScope(trip.tripId) ? BOOK_TRAY_GROUPS : TRAY_GROUPS;
   const [pickedTab, setTab] = useState<TrayGroupId>('layouts');
@@ -113,18 +116,26 @@ export function Tray({ page, chapter, trip, variant, idle = false, layoutsReques
     setElementFor(elementTab?.element.id ?? null);
   }
   const onElement = !!elementTab && elementFor === elementTab.element.id;
-  const [pageTabOpen, setPageTabOpen] = useState(!!pageTab);
-  const [hadPageTab, setHadPageTab] = useState(!!pageTab);
-  if (hadPageTab !== !!pageTab) {
-    setHadPageTab(!!pageTab);
-    setPageTabOpen(!!pageTab);
+  const preferredPageTab = (pageTabs.find((p) => p.pageId === page.id) ?? pageTabs[pageTabs.length - 1])?.id ?? null;
+  const [openPageTab, setOpenPageTab] = useState<string | null>(preferredPageTab);
+  const pageTabKey = pageTabs.map((p) => p.id).join('|');
+  const [seenPageTabs, setSeenPageTabs] = useState(pageTabKey);
+  if (seenPageTabs !== pageTabKey) {
+    setSeenPageTabs(pageTabKey);
+    setOpenPageTab(preferredPageTab);
   }
-  const onPageTab = !!pageTab && pageTabOpen && !onElement;
+  const [seenPage, setSeenPage] = useState(page.id);
+  if (seenPage !== page.id) {
+    setSeenPage(page.id);
+    const own = pageTabs.find((p) => p.pageId === page.id);
+    if (own) setOpenPageTab(own.id);
+  }
+  const pageTab = onElement ? undefined : pageTabs.find((p) => p.id === openPageTab);
   useEffect(() => {
     if (layoutsRequest === 0) return;
     setTab('layouts');
     setElementFor(null);
-    setPageTabOpen(false);
+    setOpenPageTab(null);
   }, [layoutsRequest]);
   const layoutless = chapter.fillMode === 'manual' && page.kind === 'day' && !page.layoutId;
   const lastPage = useRef(page.id);
@@ -134,7 +145,7 @@ export function Tray({ page, chapter, trip, variant, idle = false, layoutsReques
     if (layoutless) {
       setTab('layouts');
       setElementFor(null);
-      setPageTabOpen(false);
+      setOpenPageTab(null);
     }
   }, [page.id, layoutless]);
 
@@ -165,15 +176,15 @@ export function Tray({ page, chapter, trip, variant, idle = false, layoutsReques
   const groupLabel = (id: TrayGroupId) => t(`book.tray.${id}`);
   const group = groups.find((g) => g.id === tab)!;
 
-  const activeTab: TabId = onElement ? ELEMENT_TAB : onPageTab ? pageTab!.id : tab;
+  const activeTab: TabId = onElement ? ELEMENT_TAB : pageTab ? pageTab.id : tab;
   const selectTab = (id: string) => {
     if (id === ELEMENT_TAB) {
       setElementFor(elementTab?.element.id ?? null);
-    } else if (id === pageTab?.id) {
+    } else if (pageTabs.some((p) => p.id === id)) {
       setElementFor(null);
-      setPageTabOpen(true);
+      setOpenPageTab(id);
     } else {
-      setPageTabOpen(false);
+      setOpenPageTab(null);
       setTab(id as TrayGroupId);
       setElementFor(null);
     }
@@ -181,7 +192,7 @@ export function Tray({ page, chapter, trip, variant, idle = false, layoutsReques
   const ElementIcon = elementTab ? TRAY_TYPE_ICONS[elementTab.element.type] : null;
   const tabs: TrayTab[] = [
     ...(elementTab ? [{ id: ELEMENT_TAB, label: t(`book.tray.elementTab.${elementTab.element.type}`), icon: ElementIcon && <ElementIcon aria-hidden="true" width={15} height={15} /> }] : []),
-    ...(pageTab ? [{ id: pageTab.id, label: pageTab.label, icon: pageTab.icon }] : []),
+    ...pageTabs.map((p) => ({ id: p.id, label: p.label, icon: p.icon })),
     ...groups.map(({ id }) => {
       const Icon = TRAY_GROUP_ICONS[id];
       return { id, label: groupLabel(id), description: id === 'layouts' ? layoutsTitle : groupLabel(id), icon: <Icon aria-hidden="true" width={15} height={15} /> };
@@ -199,8 +210,8 @@ export function Tray({ page, chapter, trip, variant, idle = false, layoutsReques
       rootAttrs={{ 'data-tray-trip': trip.tripId }}
     >
       {({ touch, wrap }) =>
-        onPageTab ? (
-          pageTab!.render({ touch, wrap })
+        pageTab ? (
+          pageTab.render({ touch, wrap })
         ) : onElement ? (
           <ElementOptions element={elementTab.element} groups={elementTab.groups} tint={elementTab.tint} onOption={onOption!} touch={touch} wrap={wrap} />
         ) : tab === 'layouts' ? (

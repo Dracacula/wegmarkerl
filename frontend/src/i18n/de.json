@@ -859,7 +859,15 @@
       "nameLabel": "Name auf dem Exlibris",
       "follows": "Wie auf dem Einband",
       "own": "Eigener Wortlaut",
-      "followAgain": "Wieder wie der Einband"
+      "followAgain": "Wieder wie der Einband",
+      "owner": "Besitzer",
+      "noteLabel": "Zeile auf dem Exlibris",
+      "notePlaceholder": "Bei Fund bitte zurück an …",
+      "toolbox": {
+        "tab": "Exlibris",
+        "design": "Design",
+        "designs": { "ex-libris": "Exlibris", "luggage-tag": "Gepäckanhänger", "library-card": "Leihkarte" }
+      }
     },
     "contents": {
       "hidden": "ausgeblendet",

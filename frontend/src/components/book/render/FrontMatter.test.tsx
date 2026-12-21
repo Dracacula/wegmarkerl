@@ -141,6 +141,42 @@ describe('contents decor', () => {
   });
 });
 
+describe('bookplate decor', () => {
+  const sticker = { id: 'plate-1', type: 'sticker', stickerId: 'sunburst', x: 60, y: 6, w: 20, h: 12, rotation: 8, zIndex: 2 } as unknown as JournalElement;
+  const inside: BookLeaf = { key: 'inside-cover', kind: 'inside-cover', number: null, upcoming: false } as BookLeaf;
+  const front = (): FrontMatter => {
+    const book = defaultBookDocument();
+    book.bookplate.decor = [sticker];
+    book.contents.decor = [{ ...sticker, id: 'contents-1' }];
+    return { book, displayName: 'Mara', trips: [], today: '2026-06-15', rows: [], onJump: () => {} };
+  };
+
+  it('is drawn over the endpaper through the page element views, and the contents decor is not', () => {
+    render(<FrontMatterLeaf leaf={inside} front={front()} />);
+    expect(screen.getByTestId('book-element-plate-1')).toHaveStyle({ left: '60%', top: '6%', width: '20%', transform: 'rotate(8deg)' });
+    expect(screen.queryByTestId('book-element-contents-1')).toBeNull();
+    expect(screen.getByTestId('book-page')).toHaveAttribute('data-mode', 'read');
+  });
+
+  it('is not drawn on the contents page', () => {
+    const contents = { key: 'contents:0', kind: 'contents', number: 1, pageIndex: 0, upcoming: false } as BookLeaf;
+    render(<FrontMatterLeaf leaf={contents} front={front()} />);
+    expect(screen.queryByTestId('book-element-plate-1')).toBeNull();
+    expect(screen.getByTestId('book-element-contents-1')).toBeInTheDocument();
+  });
+
+  it('while designing, the inside cover is a page of the book scope that elements can be dropped on', () => {
+    const none = () => {};
+    const edits = { bookplate: { setName: none, setNote: none, setDesign: none, follow: none }, field: { onBegin: none, onCancel: () => true, onCommit: none } } as unknown as BookEdits;
+    const designing = { ...front(), edits };
+    render(<FrontMatterLeaf leaf={inside} front={designing} />);
+    const page = screen.getByTestId('book-page');
+    expect(page).toHaveAttribute('data-mode', 'design');
+    expect(page).toHaveAttribute('data-page-id', 'bookplate');
+    expect(page).toHaveAttribute('data-trip-id', 'book');
+  });
+});
+
 describe('contents fold-out', () => {
   const trip = { tripId: 't1', title: 'Trip A', startDate: '2026-05-01', days: [], activeChapter: null } as never;
   const row = {

@@ -859,7 +859,15 @@
       "nameLabel": "Name on the bookplate",
       "follows": "Follows the cover",
       "own": "Own wording",
-      "followAgain": "Follow the cover again"
+      "followAgain": "Follow the cover again",
+      "owner": "Owner",
+      "noteLabel": "Note on the bookplate",
+      "notePlaceholder": "If found, please return to …",
+      "toolbox": {
+        "tab": "Bookplate",
+        "design": "Design",
+        "designs": { "ex-libris": "Ex libris", "luggage-tag": "Luggage tag", "library-card": "Library card" }
+      }
     },
     "contents": {
       "hidden": "hidden",

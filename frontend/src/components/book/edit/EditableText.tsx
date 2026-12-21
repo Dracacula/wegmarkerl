@@ -9,6 +9,8 @@ interface Props {
   fallback: string;
   max: number;
   label: string;
+  /** What an empty field asks for, shown faintly until something is typed. */
+  placeholder?: string;
   as?: ElementType;
   testId?: string;
   className?: string;
@@ -49,7 +51,7 @@ function caretToEnd(node: HTMLElement) {
 }
 
 /** Inline plain-text editing: one line, a paste keeps only its text, and the length stops at `max`. */
-export function EditableText({ value, fallback, max, label, as: Tag = 'span', testId, className, style, autoFocus, onChange, onBegin, onCancel, onCommit }: Props) {
+export function EditableText({ value, fallback, max, label, placeholder, as: Tag = 'span', testId, className, style, autoFocus, onChange, onBegin, onCancel, onCommit }: Props) {
   const ref = useRef<HTMLElement>(null);
   const [focused, setFocused] = useState(false);
   const composing = useRef(false);
@@ -129,6 +131,7 @@ export function EditableText({ value, fallback, max, label, as: Tag = 'span', te
         spellCheck={false}
         data-testid={testId}
         data-empty={value === '' ? 'true' : undefined}
+        data-placeholder={placeholder}
         className={className}
         style={{ minWidth: value === '' ? TEXT_EDIT.minWidth : undefined, minHeight: '1em', cursor: 'text', outline: 'none', ...style }}
         onFocus={(event: React.FocusEvent<HTMLElement>) => {
@@ -160,6 +163,11 @@ export function EditableText({ value, fallback, max, label, as: Tag = 'span', te
         onPaste={onPaste}
         onKeyDown={onKeyDown}
       />
+      {value === '' && !focused && fallback === '' && placeholder && (
+        <span aria-hidden="true" data-testid="text-placeholder" className="pointer-events-none absolute inset-x-0 top-0 opacity-50" style={style}>
+          {placeholder}
+        </span>
+      )}
       {value === '' && !focused && fallback === '' && (
         <i aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0" style={{ borderBottom: TEXT_EDIT.cueLine, opacity: TEXT_EDIT.cueOpacity }} />
       )}

@@ -309,6 +309,91 @@ describe('the contents tab of the toolbox', () => {
   });
 });
 
+describe('the bookplate tab of the toolbox', () => {
+  const plate = () => screen.getByTestId('book-bookplate');
+  const opened = async () => {
+    await mounted();
+    await enterDesign();
+    await openInside();
+    await screen.findByTestId('tray');
+  };
+
+  it('is not there on the cover', async () => {
+    await mounted();
+    await enterDesign();
+    await screen.findByTestId('tray');
+    expect(screen.queryByTestId('tray-tab-page-bookplate')).toBeNull();
+  });
+
+  it('sits beside the contents tab while the inside cover is on screen, the contents page staying first', async () => {
+    await opened();
+    expect(screen.getByTestId('tray-tab-page-bookplate')).toBeInTheDocument();
+    expect(screen.getByTestId('tray-tab-page-contents')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('pressing the inside cover brings its tab forward, with the three designs and the ex libris chosen', async () => {
+    await opened();
+    fireEvent.pointerDown(screen.getByTestId('book-endpaper'));
+    expect(screen.getByTestId('tray-tab-page-bookplate')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('bookplate-design-ex-libris')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('bookplate-design-luggage-tag')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByTestId('bookplate-design-library-card')).toBeInTheDocument();
+  });
+
+  it('a design pick redraws the plate, saves with the book and undoes in one step', async () => {
+    await opened();
+    fireEvent.click(screen.getByTestId('tray-tab-page-bookplate'));
+    fireEvent.click(screen.getByTestId('bookplate-design-luggage-tag'));
+    expect(plate()).toHaveAttribute('data-design', 'luggage-tag');
+    await waitFor(() => expect(mocks.saveBook).toHaveBeenCalled(), { timeout: 4000 });
+    expect(savedBook(mocks.saveBook.mock.calls.length - 1).bookplate.design).toBe('luggage-tag');
+
+    fireEvent.click(screen.getByTestId('design-undo'));
+    expect(plate()).toHaveAttribute('data-design', 'ex-libris');
+    fireEvent.click(screen.getByTestId('design-redo'));
+    expect(plate()).toHaveAttribute('data-design', 'luggage-tag');
+  });
+
+  it('picking what is already chosen makes no undo step', async () => {
+    await opened();
+    fireEvent.click(screen.getByTestId('tray-tab-page-bookplate'));
+    fireEvent.click(screen.getByTestId('bookplate-design-ex-libris'));
+    expect(screen.getByTestId('design-undo')).toBeDisabled();
+  });
+
+  it('the note is typed in place on a design that has one, saved, and an emptied note is stored as absent', async () => {
+    await mounted(bookWith((doc) => void (doc.bookplate.design = 'library-card')));
+    await enterDesign();
+    await openInside();
+
+    typeInto(screen.getByTestId('book-bookplate-note'), 'Return to Graz');
+    fireEvent.blur(screen.getByTestId('book-bookplate-note'));
+    await waitFor(() => expect(mocks.saveBook).toHaveBeenCalledTimes(1), { timeout: 4000 });
+    expect(savedBook().bookplate.note).toBe('Return to Graz');
+
+    typeInto(screen.getByTestId('book-bookplate-note'), '');
+    fireEvent.blur(screen.getByTestId('book-bookplate-note'));
+    await waitFor(() => expect(mocks.saveBook).toHaveBeenCalledTimes(2), { timeout: 4000 });
+    expect(savedBook(1).bookplate.note).toBeUndefined();
+  });
+
+  it('a sticker added while the inside cover is pressed lands on the bookplate page, not on the contents', async () => {
+    await opened();
+    fireEvent.pointerDown(screen.getByTestId('book-endpaper'));
+    fireEvent.click(await screen.findByTestId('tray-tab-decor'));
+    fireEvent.click(screen.getAllByTestId(/^tray-item-sticker-/)[0]);
+
+    await waitFor(() => expect(screen.getByTestId('book-endpaper').closest('[data-testid="book-page"]')!.querySelector('[data-element-type="sticker"]')).not.toBeNull());
+    await waitFor(() => expect(mocks.saveBook).toHaveBeenCalled(), { timeout: 4000 });
+    const saved = savedBook(mocks.saveBook.mock.calls.length - 1);
+    expect(saved.bookplate.decor).toHaveLength(1);
+    expect(saved.contents.decor).toHaveLength(0);
+
+    fireEvent.click(screen.getByTestId('design-undo'));
+    expect(screen.getByTestId('book-endpaper').closest('[data-testid="book-page"]')!.querySelector('[data-element-type="sticker"]')).toBeNull();
+  });
+});
+
 describe('the cover toolbox', () => {
   const tab = (id: string) => screen.getByTestId(`tray-tab-${id}`);
   const face = () => screen.getByTestId('book-cover-face');

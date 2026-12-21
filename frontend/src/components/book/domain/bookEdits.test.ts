@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { BOOK_LIMITS } from '../config/stage';
 import { defaultBookDocument } from './bookDocument';
-import { plainText, withBookplateName, withChapterEntry, withContentsLook, withContentsText, withCoverText } from './bookEdits';
+import { plainText, withBookplateDesign, withBookplateName, withBookplateNote, withChapterEntry, withContentsLook, withContentsText, withCoverText } from './bookEdits';
 
 const TRIP = '00000000-0000-4000-8000-000000000001';
 
@@ -57,5 +58,19 @@ describe('withContentsLook', () => {
 
   it('a patch without days keeps the days', () => {
     expect(withContentsLook(withContentsLook(defaultBookDocument(), { days: 'none' }), { design: 'index' }).contents.days).toBe('none');
+  });
+
+  it('a bookplate design is set by id and leaves name, note and decor alone', () => {
+    const start = withBookplateNote(withBookplateName(defaultBookDocument(), 'Mara'), 'Return to Graz');
+    const next = withBookplateDesign(start, 'luggage-tag');
+    expect(next.bookplate).toEqual({ ...start.bookplate, design: 'luggage-tag' });
+  });
+
+  it('a bookplate note is one line cut to the limit, and an emptied note is stored as absent', () => {
+    const doc = withBookplateNote(defaultBookDocument(), 'a\nb');
+    expect(doc.bookplate.note).toBe('a b');
+    expect(withBookplateNote(doc, 'x'.repeat(500)).bookplate.note).toHaveLength(BOOK_LIMITS.textChars);
+    const cleared = withBookplateNote(doc, '  ');
+    expect('note' in cleared.bookplate).toBe(false);
   });
 });
