@@ -170,7 +170,7 @@ export function useMarkerSession({ design, list, edits, history, view, sequence,
       passive: true,
       label: t('book.markers.tray.tab'),
       icon: <Bookmark aria-hidden="true" width={15} height={15} />,
-      render: ({ touch, wrap }) => <MarkersTab touch={touch} wrap={wrap} full={full} canAdd={canAddTo('sticky')} onAdd={addByTap} />,
+      render: ({ touch, wrap }) => <MarkersTab touch={touch} wrap={wrap} full={full} canAdd={canAddTo} onAdd={addByTap} />,
     },
   ];
   if (marker && Icon) {

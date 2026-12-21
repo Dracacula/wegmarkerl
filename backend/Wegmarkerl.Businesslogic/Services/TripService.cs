@@ -759,6 +759,7 @@ public sealed class TripService(
                 DateTimeOffset.UtcNow,
                 cancellationToken,
                 ownerJournalLinksOnly: true);
+            await DropJournalFromFullTripLinksAsync(tripId, targetUserId, cancellationToken);
         }
 
         await db.SaveChangesAsync(cancellationToken);
@@ -856,6 +857,18 @@ public sealed class TripService(
         foreach (var token in revokedTokens)
         {
             shareTokens.RememberInvalid(token);
+        }
+    }
+
+    private async Task DropJournalFromFullTripLinksAsync(Guid tripId, Guid memberUserId, CancellationToken cancellationToken)
+    {
+        var links = await db.ShareLinks
+            .Where(s => s.TripId == tripId && s.CreatedByUserId == memberUserId && s.RevokedAt == null
+                && s.ScopeType == ShareScopeType.FullTrip && s.IncludeJournal)
+            .ToListAsync(cancellationToken);
+        foreach (var link in links)
+        {
+            link.IncludeJournal = false;
         }
     }
 

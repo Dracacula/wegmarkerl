@@ -11,8 +11,8 @@ export const MARKERS_TAB_TILES = MARKER_KIND_ORDER;
 interface Props extends TrayPanelContext {
   /** The book is at its marker limit. */
   full: boolean;
-  /** A page on screen can take a marker. */
-  canAdd: boolean;
+  /** A page on screen can take a marker of this kind. */
+  canAdd(kind: JournalMarkerKind): boolean;
   onAdd(kind: JournalMarkerKind): void;
 }
 
@@ -37,7 +37,7 @@ export function MarkersTab({ touch, wrap, full, canAdd, onAdd }: Props) {
       testId={`marker-tile-${kind}`}
       label={t(`book.markers.name.${kind}`)}
       icon={<Glyph kind={kind} />}
-      disabled={full || !canAdd}
+      disabled={full || !canAdd(kind)}
       reason={reason}
       touchAction={wrap ? 'pan-y' : 'pan-x'}
       drag={{ 'data-marker-tile': kind }}

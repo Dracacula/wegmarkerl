@@ -219,6 +219,38 @@ public sealed class JournalFinalFixTests
     }
 
     [Fact]
+    public async Task FullTripLink_LosesOnlyItsJournalForGood_WhenItsCreatorLeavesTheOwnerRole()
+    {
+        using var factory = new WegmarkerlWebApplicationFactory();
+        using var alice = factory.CreateCookieClient();
+        using var bob = factory.CreateCookieClient();
+        using var anon = factory.CreateCookieClient();
+        await RegisterAsync(alice, "alice-full@finalfix.test", "Alice");
+        var bobMe = await RegisterAsync(bob, "bob-full@finalfix.test", "Bob");
+        var trip = await CreateTripAsync(alice, "Full Trip Demotion");
+        await TestMembers.AddViaInvitationAsync(alice, bob, trip.Id, bobMe.Email, TripRole.Editor);
+        var memberUrl = $"/api/trips/{trip.Id}/members/{bobMe.Id}";
+        Assert.Equal(HttpStatusCode.OK, (await alice.PatchAsJsonAsync(memberUrl, new UpdateMemberRequest(TripRole.Owner))).StatusCode);
+        await WriteNoteAsync(bob, trip.Id, await ActiveChapterAsync(bob, trip.Id), "BOB_PERSONAL");
+        var created = await bob.PostAsJsonAsync($"/api/trips/{trip.Id}/shares",
+            new CreateShareLinkRequest("Full", ShareScopeType.FullTrip, IncludeJournal: true));
+        var link = (await created.Content.ReadFromJsonAsync<ShareLinkDto>(JsonOptions))!;
+        Assert.Contains("BOB_PERSONAL", await SharedRawAsync(anon, link));
+
+        foreach (var role in new[] { TripRole.Editor, TripRole.Owner })
+        {
+            Assert.Equal(HttpStatusCode.OK, (await alice.PatchAsJsonAsync(memberUrl, new UpdateMemberRequest(role))).StatusCode);
+            var raw = await SharedRawAsync(anon, link);
+            Assert.NotNull(raw);
+            Assert.Contains("Full Trip Demotion", raw);
+            Assert.DoesNotContain("BOB_PERSONAL", raw);
+        }
+
+        var listed = (await alice.GetFromJsonAsync<List<ShareLinkDto>>($"/api/trips/{trip.Id}/shares", JsonOptions))!;
+        Assert.False(Assert.Single(listed, l => l.Id == link.Id).IncludeJournal);
+    }
+
+    [Fact]
     public async Task SharedJournalSwitch_NeverLosesTheOwnersPersonalEdits()
     {
         using var factory = new WegmarkerlWebApplicationFactory();
