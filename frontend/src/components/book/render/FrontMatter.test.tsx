@@ -111,7 +111,7 @@ describe('InsideCover', () => {
   it('an own wording on the plate wins over the cover', () => {
     const book = defaultBookDocument();
     book.cover = { ...book.cover, nameLine: 'Cover wording' };
-    book.bookplate = { nameOverride: 'Plate wording' };
+    book.bookplate = { ...book.bookplate, nameOverride: 'Plate wording' };
     render(<InsideCover book={book} displayName="Mara" />);
     expect(screen.getByTestId('book-bookplate-name')).toHaveTextContent('Plate wording');
     expect(screen.getByText('This book belongs to')).toBeInTheDocument();

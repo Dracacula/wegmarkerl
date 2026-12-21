@@ -314,6 +314,22 @@ export interface SharedJournalDto {
   cover: SharedJournalCoverDto | null;
   today: string;
   beginsOn: string | null;
+  markers: SharedJournalMarkerDto[];
+}
+
+export interface SharedJournalMarkerDto {
+  id: string;
+  kind: 'ribbon' | 'tab' | 'sticky';
+  pageId: string | null;
+  edge: string | null;
+  offset: number | null;
+  colour: string | null;
+  text: string | null;
+  x: number | null;
+  y: number | null;
+  w: number | null;
+  rotation: number | null;
+  tint: string | null;
 }
 
 export interface SharedJournalCoverDto {

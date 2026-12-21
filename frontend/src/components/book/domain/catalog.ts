@@ -30,11 +30,31 @@ interface CoverOptions {
   foils: readonly string[];
   emblems: readonly string[];
   fronts: readonly string[];
+  labelShapes: readonly string[];
+  labelPapers: readonly string[];
+  windowShapes: readonly string[];
+}
+
+interface MarkerCatalog {
+  kinds: readonly string[];
+  edges: readonly string[];
+  frontMatter: readonly string[];
+  stickyTints: readonly string[];
+  max: number;
+  stickyTextMax: number;
+  maxOverhangFraction: number;
+  stage: { w: number; h: number };
+  sticky: { minW: number; maxW: number; minRotation: number; maxRotation: number };
 }
 
 interface CatalogFile {
   layouts: JournalLayout[];
   cover: CoverOptions;
+  tabColours: readonly string[];
+  dividers: readonly string[];
+  contents: { designs: readonly string[]; days: readonly string[] };
+  bookplate: { designs: readonly string[] };
+  markers: MarkerCatalog;
   autopilot: AutopilotRule[];
 }
 
@@ -42,6 +62,11 @@ const catalog: CatalogFile = catalogJson;
 
 export const LAYOUTS: readonly JournalLayout[] = catalog.layouts;
 export const COVER_OPTIONS: CoverOptions = catalog.cover;
+export const TAB_COLOURS: readonly string[] = catalog.tabColours;
+export const DIVIDERS: readonly string[] = catalog.dividers;
+export const CONTENTS_OPTIONS = catalog.contents;
+export const BOOKPLATE_OPTIONS = catalog.bookplate;
+export const MARKER_CATALOG: MarkerCatalog = catalog.markers;
 
 const LAYOUT_BY_ID = new Map(LAYOUTS.map((layout) => [layout.id, layout]));
 

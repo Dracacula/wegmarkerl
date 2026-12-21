@@ -27,7 +27,7 @@ describe('book edits', () => {
   it('a blank bookplate wording follows the cover again', () => {
     const own = withBookplateName(defaultBookDocument(), 'Mara');
     expect(own.bookplate.nameOverride).toBe('Mara');
-    expect(withBookplateName(own, '').bookplate).toEqual({});
+    expect(withBookplateName(own, '').bookplate).toEqual(defaultBookDocument().bookplate);
   });
 
   it('the dedication has its own, longer limit', () => {

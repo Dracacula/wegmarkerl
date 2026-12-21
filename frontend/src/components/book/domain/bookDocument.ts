@@ -1,9 +1,10 @@
 import { BOOK_LIMITS } from '../config/stage';
 import { BOOK_DECOR_TYPES } from './bookScope';
-import { COVER_OPTIONS } from './catalog';
+import { sanitizeMarkers, type JournalMarker } from './bookMarkers';
+import { BOOKPLATE_OPTIONS, CONTENTS_OPTIONS, COVER_OPTIONS, DIVIDERS, TAB_COLOURS } from './catalog';
 import { sanitizeElementList, type JournalElement } from './chapterDocument';
 
-export const BOOK_SCHEMA_VERSION = 1;
+export const BOOK_SCHEMA_VERSION = 3;
 
 export interface JournalBookCover {
   title?: string | null;
@@ -12,31 +13,45 @@ export interface JournalBookCover {
   foil: string;
   emblem: string;
   front: string;
+  labelShape: string;
+  labelPaper: string;
+  windowShape: string;
   photoAttachmentId?: string | null;
 }
 
 export interface JournalBookplate {
   nameOverride?: string | null;
+  design: string;
+  note?: string | null;
+  decor: JournalElement[];
 }
 
 export interface JournalBookChapterEntry {
   title?: string | null;
   hidden?: boolean;
+  colour?: string;
+  divider?: string;
 }
 
 export interface JournalBookContents {
   heading?: string | null;
   dedication?: string | null;
+  design: string;
+  /** Absent or null leaves the choice to the renderer. */
+  days?: 'none' | 'current' | 'all' | null;
   chapters: Record<string, JournalBookChapterEntry>;
   decor: JournalElement[];
 }
 
 export interface JournalBookDocument {
-  version: 1;
+  version: 3;
   cover: JournalBookCover;
   bookplate: JournalBookplate;
   contents: JournalBookContents;
+  markers: JournalMarker[];
 }
+
+export type { JournalMarker } from './bookMarkers';
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -48,14 +63,18 @@ export function defaultBookDocument(): JournalBookDocument {
       foil: COVER_OPTIONS.foils[0],
       emblem: COVER_OPTIONS.emblems[0],
       front: COVER_OPTIONS.fronts[0],
+      labelShape: COVER_OPTIONS.labelShapes[0],
+      labelPaper: COVER_OPTIONS.labelPapers[0],
+      windowShape: COVER_OPTIONS.windowShapes[0],
     },
-    bookplate: {},
-    contents: { chapters: {}, decor: [] },
+    bookplate: { design: BOOKPLATE_OPTIONS.designs[0], decor: [] },
+    contents: { design: CONTENTS_OPTIONS.designs[0], chapters: {}, decor: [] },
+    markers: [],
   };
 }
 
 function text(raw: unknown, max: number): string | undefined {
-  return typeof raw === 'string' ? raw.slice(0, max) : undefined;
+  return typeof raw === 'string' ? raw.replaceAll('\0', '').slice(0, max) : undefined;
 }
 
 function option(raw: unknown, allowed: readonly string[], fallback: string): string {
@@ -64,6 +83,10 @@ function option(raw: unknown, allowed: readonly string[], fallback: string): str
 
 function isRecord(raw: unknown): raw is Record<string, unknown> {
   return !!raw && typeof raw === 'object' && !Array.isArray(raw);
+}
+
+function decorList(raw: unknown): JournalElement[] {
+  return sanitizeElementList(raw, BOOK_LIMITS.decorElements).filter((el) => BOOK_DECOR_TYPES.includes(el.type));
 }
 
 export function parseBookDocument(json: string | null | undefined): JournalBookDocument {
@@ -84,7 +107,9 @@ export function parseBookDocument(json: string | null | undefined): JournalBookD
   const title = text(cover.title, BOOK_LIMITS.textChars);
   const nameLine = text(cover.nameLine, BOOK_LIMITS.textChars);
   const photo = typeof cover.photoAttachmentId === 'string' ? cover.photoAttachmentId : undefined;
+  const days = CONTENTS_OPTIONS.days.find((d) => d === contents.days) as JournalBookContents['days'] | undefined;
   const nameOverride = text(bookplate.nameOverride, BOOK_LIMITS.textChars);
+  const note = text(bookplate.note, BOOK_LIMITS.textChars);
   const heading = text(contents.heading, BOOK_LIMITS.textChars);
   const dedication = text(contents.dedication, BOOK_LIMITS.dedicationChars);
 
@@ -94,9 +119,13 @@ export function parseBookDocument(json: string | null | undefined): JournalBookD
       if (Object.keys(chapters).length >= BOOK_LIMITS.chapterEntries) break;
       if (!GUID.test(tripId) || !isRecord(raw)) continue;
       const entryTitle = text(raw.title, BOOK_LIMITS.textChars);
+      const colour = typeof raw.colour === 'string' && TAB_COLOURS.includes(raw.colour) ? raw.colour : undefined;
+      const divider = typeof raw.divider === 'string' && DIVIDERS.includes(raw.divider) ? raw.divider : undefined;
       chapters[tripId] = {
         ...(entryTitle !== undefined ? { title: entryTitle } : {}),
         ...(raw.hidden === true ? { hidden: true } : {}),
+        ...(colour ? { colour } : {}),
+        ...(divider ? { divider } : {}),
       };
     }
   }
@@ -110,17 +139,26 @@ export function parseBookDocument(json: string | null | undefined): JournalBookD
       foil: option(cover.foil, COVER_OPTIONS.foils, fallback.cover.foil),
       emblem: option(cover.emblem, COVER_OPTIONS.emblems, fallback.cover.emblem),
       front: option(cover.front, COVER_OPTIONS.fronts, fallback.cover.front),
+      labelShape: option(cover.labelShape, COVER_OPTIONS.labelShapes, fallback.cover.labelShape),
+      labelPaper: option(cover.labelPaper, COVER_OPTIONS.labelPapers, fallback.cover.labelPaper),
+      windowShape: option(cover.windowShape, COVER_OPTIONS.windowShapes, fallback.cover.windowShape),
       ...(photo ? { photoAttachmentId: photo } : {}),
     },
-    bookplate: nameOverride !== undefined ? { nameOverride } : {},
+    bookplate: {
+      ...(nameOverride !== undefined ? { nameOverride } : {}),
+      design: option(bookplate.design, BOOKPLATE_OPTIONS.designs, fallback.bookplate.design),
+      ...(note !== undefined ? { note } : {}),
+      decor: decorList(bookplate.decor),
+    },
     contents: {
       ...(heading !== undefined ? { heading } : {}),
       ...(dedication !== undefined ? { dedication } : {}),
+      design: option(contents.design, CONTENTS_OPTIONS.designs, fallback.contents.design),
+      ...(days ? { days } : {}),
       chapters,
-      decor: sanitizeElementList(contents.decor, BOOK_LIMITS.decorElements).filter((el) =>
-        BOOK_DECOR_TYPES.includes(el.type)
-      ),
+      decor: decorList(contents.decor),
     },
+    markers: sanitizeMarkers(parsed.markers),
   };
 }
 
