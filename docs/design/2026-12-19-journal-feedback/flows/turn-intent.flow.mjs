@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { assertBookRestored, bookState, LIMITS, MOBILE_SIZE, openBook, pageBoxes, settled, stableBox, turn, undoAll, waitForTurnEnd, watchSaves } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
+import { assertBookRestored, bookState, LIMITS, MOBILE_SIZE, movedOnPage, openBook, pageBoxes, placeOnPage, settled, stableBox, turn, undoAll, waitForTurnEnd, watchSaves } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
 
 const PHONE_MAX_WIDTH = 600;
 const SWIPE_PX = 220;
@@ -8,8 +8,12 @@ const DRAG_DELTA = { x: 36, y: 48 };
 const DRAG_TOLERANCE_PX = 12;
 const STEP_MS = 16;
 const SETTLE_MS = 250;
+/** The book follows the tray's new height a moment after a press (`DOUBLE_PRESS_MS`). */
+const RESCALE_WAIT_MS = 700;
 const SPOT_GRID = 14;
 const EDGE_INSET_PX = 12;
+/** The browser moves a tap this close to a button onto the button. */
+const CONTROL_CLEARANCE_PX = 24;
 const TURN_LAYERS = '[data-testid="book-turn"], [data-testid="book-board"], [data-testid="book-fade"]';
 
 const pageKeys = (page) =>
@@ -88,17 +92,20 @@ const emptyPaperSpot = (page) =>
   }, SPOT_GRID);
 
 const outerEdgeSpot = (page, inset) =>
-  page.evaluate((px) => {
+  page.evaluate(([px, clearance]) => {
     const papers = [...document.querySelectorAll('[data-testid="book-page"]')].filter((n) => !n.closest('[data-testid="book-turn"], [data-testid="book-board"], [data-testid="book-fade"]'));
     const paper = papers[papers.length - 1];
     const r = paper.getBoundingClientRect();
     const x = r.right - px;
     for (let y = r.top + r.height * 0.3; y < r.bottom - 20; y += 8) {
-      const hit = document.elementFromPoint(x, y);
-      if (hit && paper.contains(hit) && !hit.closest('[data-element-id], button, a, input, textarea')) return { x, y };
+      const free = [-clearance, 0, clearance].every((dy) => {
+        const hit = document.elementFromPoint(x, y + dy);
+        return hit && paper.contains(hit) && !hit.closest('[data-element-id], button, a, input, textarea');
+      });
+      if (free) return { x, y };
     }
     return null;
-  }, inset);
+  }, [inset, CONTROL_CLEARANCE_PX]);
 
 async function findNote(page) {
   for (let step = 0; step <= LIMITS.maxTurns; step += 1) {
@@ -141,13 +148,13 @@ async function run(page, input) {
 
   await page.getByTestId('design-toggle').click();
   const start = await stableBox(note);
+  const placed = await placeOnPage(note);
 
   // Design mode: a drag on an unselected element moves it and never turns.
   const from = centre(start);
   await input.drag(from, { x: from.x + DRAG_DELTA.x, y: from.y + DRAG_DELTA.y });
   await page.waitForTimeout(SETTLE_MS);
-  const end = await stableBox(note);
-  const moved = { x: end.x - start.x, y: end.y - start.y };
+  const moved = movedOnPage(placed, await placeOnPage(note));
   assert.ok(Math.abs(moved.x - DRAG_DELTA.x) <= DRAG_TOLERANCE_PX && Math.abs(moved.y - DRAG_DELTA.y) <= DRAG_TOLERANCE_PX, `${label}: dragging an unselected note moved it by ${JSON.stringify(moved)}, expected about ${JSON.stringify(DRAG_DELTA)}`);
   await expectNoTurn(page, keys, `${label}: dragging an unselected element`);
   await page.getByTestId('item-tag').waitFor({ timeout: LIMITS.waitMs });
@@ -160,7 +167,8 @@ async function run(page, input) {
   await page.getByTestId('item-tag').waitFor({ state: 'detached', timeout: LIMITS.waitMs });
 
   // Editing a note: pressing and dragging next to it never turns.
-  const now = await note.boundingBox();
+  await page.waitForTimeout(RESCALE_WAIT_MS);
+  const now = await stableBox(note);
   await input.doubleTap(centre(now).x, centre(now).y);
   const area = note.locator('textarea').first();
   await area.waitFor({ timeout: LIMITS.waitMs });

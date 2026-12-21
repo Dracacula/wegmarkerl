@@ -191,6 +191,18 @@ export async function undoAll(page) {
 const STABLE_FRAMES = 12;
 const STABLE_WAIT_MS = 5000;
 
+/** An element's place on its page as a share of the page; the book rescales with the tray, so screen positions before and after a selection do not compare. */
+export async function placeOnPage(locator) {
+  await stableBox(locator);
+  return locator.evaluate((el) => {
+    const paper = el.closest('[data-testid="book-page"]').getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    return { x: (r.x - paper.x) / paper.width, y: (r.y - paper.y) / paper.height, pageW: paper.width, pageH: paper.height };
+  });
+}
+
+export const movedOnPage = (from, to) => ({ x: (to.x - from.x) * from.pageW, y: (to.y - from.y) * from.pageH });
+
 /** The box of an element once the layout around it has stopped moving, e.g. after the book rescales for the design chrome. */
 export async function stableBox(locator) {
   const handle = await locator.elementHandle();

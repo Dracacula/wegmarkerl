@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { LIMITS, MOBILE_SIZE, openBook, settled, waitForTurnEnd, watchSaves } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
+import { LIMITS, MOBILE_SIZE, openBook, settled, stableBox, waitForTurnEnd, watchSaves } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
 
 const PHONE_MAX_WIDTH = 600;
 /** Below every plate and clear of the edge-tap strips, which turn the page on a phone. */
@@ -179,10 +179,12 @@ async function run(page, baseUrl, shot, touch, cdp, label) {
   // Put the demo book back through the UI: a reload has emptied the undo history.
   try {
     if ((await page.locator('[data-testid="design-toggle"][aria-checked="true"]').count()) === 0) await page.getByTestId('design-toggle').click();
+    await page.getByTestId('tray').waitFor({ timeout: LIMITS.waitMs });
     if ((await page.getByTestId('book-endpaper').count()) === 0) await openInsideCover(page);
     if ((await stickersOnPlate(page).count()) > 0) {
-      const box = await stickersOnPlate(page).first().boundingBox();
+      const box = await stableBox(stickersOnPlate(page).first());
       await input.tap(centre(box).x, centre(box).y);
+      await page.getByTestId('item-tag').waitFor({ timeout: LIMITS.waitMs });
       await page.keyboard.press('Delete');
     }
     await press(page, input, page.getByTestId('tray-tab-page-bookplate'));

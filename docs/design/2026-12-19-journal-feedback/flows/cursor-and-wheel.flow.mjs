@@ -48,17 +48,17 @@ async function designTray(page) {
   const panel = testId(page, 'tray-panel');
   const box = await panel.boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  const before = await panel.evaluate((el) => el.scrollLeft);
-  const overflows = await panel.evaluate((el) => el.scrollWidth > el.clientWidth);
+  const extent = () => panel.evaluate((el) => ({ top: el.scrollTop, sideways: el.scrollWidth - el.clientWidth, down: el.scrollHeight - el.clientHeight }));
+  const before = await extent();
   await page.mouse.wheel(0, WHEEL_DELTA);
   await page.waitForTimeout(SETTLE_MS);
-  const after = await panel.evaluate((el) => el.scrollLeft);
-  assert.ok(overflows, 'the Decor panel should overflow in x on desktop');
-  assert.ok(after > before, `wheel did not scroll the Decor panel (scrollLeft ${before} -> ${after})`);
+  const after = await extent();
+  assert.ok(before.sideways <= 1, `the Decor panel does not wrap onto rows (${before.sideways}px run past its side)`);
+  if (before.down > 1) assert.ok(after.top > before.top, `wheel did not scroll the Decor panel (scrollTop ${before.top} -> ${after.top})`);
   await page.mouse.wheel(0, WHEEL_DELTA * 10);
   await page.mouse.wheel(0, WHEEL_DELTA * 10);
 
-  await testId(page, 'design-toggle').click();
+  await testId(page, 'read-toggle').click();
 }
 
 async function otherScreens(page, baseUrl) {

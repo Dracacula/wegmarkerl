@@ -54,7 +54,7 @@ async function designShortcuts(page, id) {
   await page.keyboard.press(UNDO);
   await expectCount(page, id, 1, 'Ctrl+Z did not bring the element back a second time');
   await page.keyboard.press('Escape');
-  await page.getByTestId('design-toggle').click();
+  await page.getByTestId('read-toggle').click();
   await page.waitForTimeout(SETTLE_MS);
 }
 

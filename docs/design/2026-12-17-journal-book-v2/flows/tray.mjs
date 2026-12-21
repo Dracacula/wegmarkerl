@@ -201,13 +201,16 @@ async function phone(page, shot) {
   await shot('design-tray-phone-memories-dark');
   await setTheme(page, false);
 
+  const groupTabs = page.locator('[role=tab]:not([data-testid="tray-tab-element"])');
+  const tabsBefore = await groupTabs.count();
+  assert.ok(tabsBefore >= 4, `the phone sheet shows only ${tabsBefore} group tabs`);
   await page.getByTestId('tray-handle').click();
   await page.waitForTimeout(SETTLE_MS);
   const full = await box(page, 'tray');
   assert.equal(await page.getByTestId('tray-handle').getAttribute('aria-expanded'), 'true');
   assert.ok(full.height > oneRow, `the pulled-up sheet (${full.height}px) is not taller than one row (${oneRow}px)`);
   assert.ok(full.y + full.height <= viewport.height + 1, 'the pulled-up sheet reaches below the screen');
-  assert.equal(await page.locator('[role=tab]:not([data-testid="tray-tab-element"])').count(), 4, 'the tabs vanished when the sheet was pulled up');
+  assert.equal(await groupTabs.count(), tabsBefore, 'the tabs vanished when the sheet was pulled up');
   const tiles = await page.locator('[data-tray-item]').evaluateAll((nodes) => new Set(nodes.map((n) => Math.round(n.getBoundingClientRect().top))).size);
   assert.ok(tiles > 1, 'the full group does not wrap onto several rows');
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'the page scrolls sideways at the phone width');

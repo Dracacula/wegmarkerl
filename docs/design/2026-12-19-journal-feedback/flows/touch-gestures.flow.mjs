@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { assertBookRestored, bookState, LIMITS, MOBILE_SIZE, openBook, pageBoxes, settled, stableBox, turn, undoAll, waitForTurnEnd, watchSaves } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
+import { assertBookRestored, bookState, LIMITS, MOBILE_SIZE, movedOnPage, openBook, pageBoxes, placeOnPage, settled, stableBox, turn, undoAll, waitForTurnEnd, watchSaves } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
 
 const PHONE_MAX_WIDTH = 600;
 const SWIPE_STEPS = 12;
@@ -9,6 +9,8 @@ const DRAG_DELTA = { x: 36, y: 48 };
 const DRAG_TOLERANCE_PX = 12;
 const STEP_MS = 16;
 const SETTLE_MS = 250;
+/** The book follows the tray's new height a moment after a tap (`DOUBLE_PRESS_MS`). */
+const RESCALE_WAIT_MS = 700;
 const SPOT_GRID = 14;
 
 const pageKeys = (page) =>
@@ -96,11 +98,12 @@ async function dragSelected(page, touch) {
   await touch.tap(centre(start).x, centre(start).y);
   await page.getByTestId('item-tag').waitFor({ timeout: LIMITS.waitMs });
   assert.equal(await page.getByTestId('book').evaluate((el) => getComputedStyle(el).touchAction), 'none', 'book touch-action is not none in design mode');
-  const from = centre(start);
+  await page.waitForTimeout(RESCALE_WAIT_MS);
+  const placed = await placeOnPage(note);
+  const from = centre(await stableBox(note));
   await touch.drag(from, { x: from.x + DRAG_DELTA.x, y: from.y + DRAG_DELTA.y });
   await page.waitForTimeout(SETTLE_MS);
-  const end = await stableBox(note);
-  const moved = { x: end.x - start.x, y: end.y - start.y };
+  const moved = movedOnPage(placed, await placeOnPage(note));
   assert.ok(
     Math.abs(moved.x - DRAG_DELTA.x) <= DRAG_TOLERANCE_PX && Math.abs(moved.y - DRAG_DELTA.y) <= DRAG_TOLERANCE_PX,
     `touch drag moved the note by ${JSON.stringify(moved)}, expected about ${JSON.stringify(DRAG_DELTA)}`,
