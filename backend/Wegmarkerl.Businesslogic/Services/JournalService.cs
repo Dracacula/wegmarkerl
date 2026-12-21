@@ -186,6 +186,7 @@ public sealed class JournalService(
             unlockedCountryCodes,
             existingStamps);
         JournalLegacyNoteMarker.Reconcile(validated, storedDocument);
+        JournalRetiredDays.Carry(storedDocument, validated);
         JournalStampRules.CarryRetiredStamps(storedDocument, validated);
 
         if (chapter.Revision != request.ExpectedRevision)

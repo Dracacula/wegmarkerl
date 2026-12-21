@@ -120,7 +120,18 @@ public sealed class JournalPageDoc
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? ManuallyPositioned { get; set; }
 
+    /// <summary>Server-owned: set when the page's day left the trip; share links hide the page until that day's date.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public JournalRetiredDayDoc? RetiredDay { get; set; }
+
     public List<JournalElementDoc> Elements { get; set; } = [];
+}
+
+public sealed class JournalRetiredDayDoc
+{
+    /// <summary>The removed day's date as yyyy-MM-dd; null when it had none, which keeps the page off links for good.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Date { get; set; }
 }
 
 public sealed class JournalChecklistItemDoc

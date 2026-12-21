@@ -330,6 +330,11 @@ public static class JournalDocumentValidator
                 return Fail($"Duplicate page id '{page.Id}'.");
             }
 
+            if (page.RetiredDay?.Date is { } retiredOn && !JournalRetiredDays.TryParseDate(retiredOn, out _))
+            {
+                return Fail($"Page '{page.Id}' has an invalid retired day date.");
+            }
+
             if (page.Kind is null || !JournalPageKinds.All.Contains(page.Kind))
             {
                 return Fail($"Page '{page.Id}' has an unknown kind '{page.Kind}'.");

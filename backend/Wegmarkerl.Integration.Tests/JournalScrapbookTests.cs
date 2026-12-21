@@ -1563,6 +1563,43 @@ public sealed class JournalScrapbookTests
     }
 
     [Fact]
+    public async Task ARemovedFutureDaysPage_StaysOffTheLinkUntilItsDate_EvenAfterTheBrowserSavesWithoutTheField()
+    {
+        using var baseFactory = new WegmarkerlWebApplicationFactory();
+        var (app, clock) = CreateApp(baseFactory, new DateTimeOffset(2026, 7, 2, 10, 0, 0, TimeSpan.Zero));
+        using var _app = app;
+        var client = CreateCookieClient(app);
+        var anon = app.CreateClient();
+        await RegisterAndAttachCsrfAsync(client, "retired@scrapbook.test", "Retired");
+        var trip = await CreateTripAsync(client, "Algarve", new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 3));
+        var tomorrow = trip.Days.OrderBy(d => d.SortOrder).Last();
+        string pageId = string.Empty;
+        await SaveChapterDocumentAsync(client, trip.Id, doc =>
+        {
+            var page = doc.Pages.Single(p => p.DayId == tomorrow.Id.ToString());
+            pageId = page.Id;
+            page.ArrangedBy = JournalArrangedBy.User;
+            page.Elements.Add(new JournalElementDoc { Id = "plan", Type = "note", Text = "Surprise boat tour", FontScale = 1.0, X = 10, Y = 40, W = 60, H = 20, ZIndex = 40 });
+        });
+
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/trips/{trip.Id}/days/{tomorrow.Id}")).StatusCode);
+        var retired = (await ReadChapterAsync(client, trip.Id)).Doc.Pages.Single(p => p.Id == pageId);
+        Assert.Equal(JournalPageKinds.Custom, retired.Kind);
+        Assert.Equal("2026-07-03", retired.RetiredDay?.Date);
+
+        await SaveChapterDocumentAsync(client, trip.Id, doc => doc.Pages.ForEach(p => p.RetiredDay = null));
+        Assert.Equal("2026-07-03", (await ReadChapterAsync(client, trip.Id)).Doc.Pages.Single(p => p.Id == pageId).RetiredDay?.Date);
+
+        var share = await CreateJournalShareAsync(client, trip.Id);
+        var before = await GetSharedJournalAsync(anon, share.Token);
+        Assert.DoesNotContain("Surprise boat tour", before.DocumentJson, StringComparison.Ordinal);
+
+        clock.CurrentUtc = new DateTimeOffset(2026, 7, 3, 10, 0, 0, TimeSpan.Zero);
+        var onTheDay = await GetSharedJournalAsync(anon, share.Token);
+        Assert.Contains("Surprise boat tour", onTheDay.DocumentJson, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task SharedJournal_EditedSpillPageShares_WhileUntouchedSpillPageStaysPrivate()
     {
         using var baseFactory = new WegmarkerlWebApplicationFactory();

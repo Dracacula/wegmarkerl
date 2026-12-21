@@ -30,7 +30,9 @@ internal static class JournalItineraryReconcile
                 continue;
             }
 
-            var title = OldDayTitle(page, ctx.StartDate);
+            var date = OldDayDate(page, ctx.StartDate);
+            var title = OldDayTitle(page, date);
+            JournalRetiredDays.Mark(page, date);
             page.Kind = JournalPageKinds.Custom;
             page.DayId = null;
             page.DayNumber = null;
@@ -87,17 +89,22 @@ internal static class JournalItineraryReconcile
         doc.Pages = [.. openers, .. front, .. groups.OrderBy(g => g.SortOrder).SelectMany(g => g.Pages)];
     }
 
-    private static string OldDayTitle(JournalPageDoc page, DateOnly? tripStart)
+    private static DateOnly? OldDayDate(JournalPageDoc page, DateOnly? tripStart)
     {
-        var date = page.Elements
-            .Select(e => e.DateLabel)
-            .FirstOrDefault(label => DateOnly.TryParseExact(label, "yyyy-MM-dd", out _));
-        if (date is null && tripStart is not null && page.DayNumber is > 0)
+        foreach (var element in page.Elements)
         {
-            date = tripStart.Value.AddDays(page.DayNumber.Value - 1).ToString("yyyy-MM-dd");
+            if (JournalRetiredDays.TryParseDate(element.DateLabel, out var labelled))
+            {
+                return labelled;
+            }
         }
 
+        return tripStart is not null && page.DayNumber is > 0 ? tripStart.Value.AddDays(page.DayNumber.Value - 1) : null;
+    }
+
+    private static string OldDayTitle(JournalPageDoc page, DateOnly? date)
+    {
         var day = page.DayNumber is > 0 ? $"Day {page.DayNumber}" : "Day";
-        return date is null ? day : $"{day} · {date}";
+        return date is null ? day : $"{day} · {date.Value:yyyy-MM-dd}";
     }
 }
