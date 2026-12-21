@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { setAppLocale } from '@/i18n';
+import { TRAY } from '../config/tray';
 import { TrayFrame, type TrayTab } from './TrayFrame';
 
 beforeAll(() => setAppLocale('en'));
@@ -29,6 +30,25 @@ describe('TrayFrame', () => {
     expect(screen.getByTestId('tray-tab-a')).toHaveAttribute('aria-selected', 'false');
     expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'tray-tab-b');
     expect(screen.getByTestId('content')).toHaveTextContent('b');
+  });
+
+  it.each([
+    { where: 'cut at the start', from: 300, tab: { left: -100, right: -10 }, to: 200 - TRAY.edgeFadePx },
+    { where: 'cut at the end', from: 0, tab: { left: 350, right: 450 }, to: 50 + TRAY.edgeFadePx },
+    { where: 'in view', from: 120, tab: { left: 100, right: 200 }, to: 120 },
+  ])('a newly active tab that is $where ends up clear of the row edges', ({ from, tab, to }) => {
+    const view = (active: string) => (
+      <TrayFrame variant="sheet" label="Toolbox" tabs={TABS} active={active} onSelect={vi.fn()}>
+        {() => null}
+      </TrayFrame>
+    );
+    const { rerender } = render(view('a'));
+    const row = screen.getByRole('tablist');
+    row.scrollLeft = from;
+    row.getBoundingClientRect = () => ({ left: 0, right: 400 }) as DOMRect;
+    screen.getByTestId('tray-tab-b').getBoundingClientRect = () => tab as DOMRect;
+    rerender(view('b'));
+    expect(row.scrollLeft).toBe(to);
   });
 
   it('selects by click and moves with the arrow keys, wrapping at the ends, Home and End', () => {

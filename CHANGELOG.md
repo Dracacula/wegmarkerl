@@ -52,6 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A double-click (or double-tap) on a journal note opens it for editing again when the first press changes the toolbox's height; the book used to shift between the two presses.
 - A journal share link for a shared chapter shows the cover and markers of the member who made the link, not those of another Owner.
 - In the journal's design mode, Enter on a focused button presses that button instead of editing the selected marker, and Delete or the arrow keys no longer change a selected item that is not on the open pages.
+- On phones, the journal toolbox scrolls to the tab that just opened, so a selected item's tab is always in view.
 - In the journal's Markers tab, a chapter tab can be added to a chapter that has no pages yet.
 - Saving a journal chapter without a page list is rejected as invalid instead of failing with a server error.
 - A journal photo that fails to load is no longer clickable, is skipped when you page through a gallery or photo strip in the full-size viewer, and shows a quiet placeholder if it fails inside the viewer.

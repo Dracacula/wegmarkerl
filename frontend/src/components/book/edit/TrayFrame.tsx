@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SegmentedControl } from '@/components/ui';
 import { useWheelScrollX } from '@/lib/useWheelScrollX';
@@ -45,10 +45,22 @@ export function TrayFrame({ variant, tabs, active, onSelect, label, expandReques
   const tabsWheel = useWheelScrollX();
   const panelWheel = useWheelScrollX();
   const tabsFade = useEdgeFade();
+  const tabRow = useRef<HTMLDivElement | null>(null);
   const tabsRef = useCallback((node: HTMLDivElement | null) => {
+    tabRow.current = node;
     tabsWheel(node);
     tabsFade.ref(node);
   }, [tabsWheel, tabsFade.ref]);
+  useLayoutEffect(() => {
+    const row = tabRow.current;
+    const tab = row?.querySelector('[aria-selected="true"]')?.getBoundingClientRect();
+    if (!row || !tab) return;
+    const { left, right } = row.getBoundingClientRect();
+    const cutStart = left + TRAY.edgeFadePx - tab.left;
+    const cutEnd = tab.right - (right - TRAY.edgeFadePx);
+    if (cutStart > 0) row.scrollLeft -= cutStart;
+    else if (cutEnd > 0) row.scrollLeft += cutEnd;
+  }, [active]);
   const [expanded, setExpanded] = useState(false);
   const dragStart = useRef<number | null>(null);
   const dragged = useRef(false);

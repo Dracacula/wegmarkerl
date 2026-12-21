@@ -87,13 +87,13 @@ export function ControlGroup({ title, value, className, wrap = false, grow = fal
   return (
     <div
       role="group"
-      aria-label={title}
+      aria-label={title || undefined}
       data-grow={grow || undefined}
       className={`flex min-w-0 flex-col gap-1 ${grow ? 'grow shrink' : 'flex-none'} ${wrap ? 'max-w-full' : ''}`}
       style={grow ? { flexBasis: TRAY.option.groupBasisPx } : undefined}
     >
       <span className="text-[11px] font-medium text-[var(--book-ink-3)]" style={{ fontFamily: TRAY_SANS }}>
-        {title}
+        {title || '\u00a0'}
         {value && <b className="ml-1 font-semibold text-[var(--book-ink-2)]">{value}</b>}
       </span>
       <div className={className}>{children}</div>
