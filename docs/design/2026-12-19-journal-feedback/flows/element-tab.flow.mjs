@@ -116,13 +116,11 @@ async function assertTabLeads(page, label) {
   assert.equal(first, 'tray-tab-element', `${label}: the element tab does not lead the tab row`);
   assert.equal(await selectedTab(page), 'tray-tab-element', `${label}: the element tab is not active after pressing the item`);
   const paint = await page.evaluate(() => {
-    const rule = document.querySelector('[data-testid="tray-rule"]');
-    const side = document.querySelector('[data-testid="tray"][data-variant="side"]');
-    return { dot: document.querySelector('[data-testid="tray-tab-element"] i')?.tagName ?? null, rule: rule ? getComputedStyle(rule).backgroundColor : side ? getComputedStyle(side).borderLeftColor : null };
+    const tray = getComputedStyle(document.querySelector('[data-testid="tray"]'));
+    return { dot: document.querySelector('[data-testid="tray-tab-element"] i')?.tagName ?? null, edge: tray.borderTopWidth === '0px' ? tray.borderLeftWidth : tray.borderTopWidth };
   });
-  assert.ok(paint.rule, `${label}: the toolbox shows no rule in the element colour`);
+  assert.equal(paint.edge, '1px', `${label}: the toolbox edge is not a 1px hairline`);
   assert.equal(paint.dot, null, `${label}: the element tab still carries a tint dot`);
-  assert.notEqual(paint.rule, 'rgba(0, 0, 0, 0)', `${label}: the toolbox rule is transparent`);
 }
 
 async function assertTouchSizes(page, label) {
@@ -203,12 +201,12 @@ async function run(page, baseUrl, shot, touch) {
     assert.equal(await page.getByTestId('tray-tab-element').count(), 0, 'the element tab shows without a selection');
 
     const trayHeight = async () => (await page.getByTestId('tray').boundingBox()).height;
-    const heightBefore = await trayHeight();
     await press(page, target, touch);
     await page.getByTestId('item-tag').waitFor({ timeout: LIMITS.waitMs });
     await page.getByTestId('tray-tab-element').waitFor({ timeout: LIMITS.waitMs });
     await page.waitForTimeout(SETTLE_MS);
-    assert.ok(Math.abs((await trayHeight()) - heightBefore) <= OVERLAP_SLACK_PX, 'selecting an item resized the toolbox, which would move the book');
+    const viewportH = await page.evaluate(() => innerHeight);
+    assert.ok((await trayHeight()) <= Math.max(210, viewportH * 0.4) + OVERLAP_SLACK_PX, 'the toolbox grew past its height cap when an item was selected');
     assert.equal(await page.getByTestId('item-style').count(), 0, 'the tag still has the style button');
     const tagRows = await page.getByTestId('item-tag').evaluate((tag) => new Set([...tag.querySelectorAll('button')].map((b) => Math.round(b.getBoundingClientRect().top))).size);
     assert.equal(tagRows, 1, `the item tag wraps onto ${tagRows} rows although the page has room for one`);

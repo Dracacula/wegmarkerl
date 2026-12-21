@@ -74,7 +74,7 @@ export function ShareChapterPopover({ trip, access, links, today, chapterName, d
       <ShareChapterBody trip={trip} access={access} links={links} today={today} sheet={false} />
       {settings && (
         <section data-testid="share-chapter-settings" aria-labelledby="share-settings-heading" className="mt-4 border-t border-[var(--book-rule)] pt-3.5">
-          <h3 id="share-settings-heading" className="m-0 text-[15px] font-semibold text-[var(--book-ink)]" style={{ fontFamily: 'var(--font-serif)' }}>
+          <h3 id="share-settings-heading" className="m-0 text-base font-semibold text-[var(--book-ink)]">
             {t('book.chapterSettings.title')}
           </h3>
           <p className="m-0 mb-3 mt-0.5 text-[13px] leading-snug text-[var(--book-ink-3)]">{chapterSettingsSubtitle(t, settings.sharing, chapterName)}</p>

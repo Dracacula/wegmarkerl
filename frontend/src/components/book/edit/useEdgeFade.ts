@@ -9,20 +9,23 @@ export interface EdgeCuts {
 const NONE: EdgeCuts = { start: false, end: false };
 const SLACK_PX = 1;
 
-export function edgeCuts({ scrollLeft, scrollWidth, clientWidth }: Pick<HTMLElement, 'scrollLeft' | 'scrollWidth' | 'clientWidth'>): EdgeCuts {
-  if (scrollWidth - clientWidth <= SLACK_PX) return NONE;
-  return { start: scrollLeft > SLACK_PX, end: scrollLeft + clientWidth < scrollWidth - SLACK_PX };
+export type FadeAxis = 'x' | 'y';
+
+export function edgeCuts(el: Partial<Pick<HTMLElement, 'scrollLeft' | 'scrollWidth' | 'clientWidth' | 'scrollTop' | 'scrollHeight' | 'clientHeight'>>, axis: FadeAxis = 'x'): EdgeCuts {
+  const [pos, size, view] = axis === 'x' ? [el.scrollLeft ?? 0, el.scrollWidth ?? 0, el.clientWidth ?? 0] : [el.scrollTop ?? 0, el.scrollHeight ?? 0, el.clientHeight ?? 0];
+  if (size - view <= SLACK_PX) return NONE;
+  return { start: pos > SLACK_PX, end: pos + view < size - SLACK_PX };
 }
 
-export function edgeFadeMask({ start, end }: EdgeCuts, px: number): string | undefined {
+export function edgeFadeMask({ start, end }: EdgeCuts, px: number, axis: FadeAxis = 'x'): string | undefined {
   if (!start && !end) return undefined;
   const from = start ? `transparent 0, #000 ${px}px` : '#000 0';
   const to = end ? `#000 calc(100% - ${px}px), transparent 100%` : '#000 100%';
-  return `linear-gradient(to right, ${from}, ${to})`;
+  return `linear-gradient(to ${axis === 'x' ? 'right' : 'bottom'}, ${from}, ${to})`;
 }
 
-/** A callback ref and the mask style for one sideways scrolling row: the edge that has more content beyond it fades out. */
-export function useEdgeFade(px: number = TRAY.edgeFadePx) {
+/** A callback ref and the mask style for one scrolling row or column: the edge that has more content beyond it fades out. */
+export function useEdgeFade(px: number = TRAY.edgeFadePx, axis: FadeAxis = 'x') {
   const [cuts, setCuts] = useState<EdgeCuts>(NONE);
   const [node, setNode] = useState<HTMLElement | null>(null);
   const last = useRef(NONE);
@@ -31,7 +34,7 @@ export function useEdgeFade(px: number = TRAY.edgeFadePx) {
   useEffect(() => {
     if (!node) return;
     const measure = () => {
-      const next = edgeCuts(node);
+      const next = edgeCuts(node, axis);
       if (next.start === last.current.start && next.end === last.current.end) return;
       last.current = next;
       setCuts(next);
@@ -45,9 +48,9 @@ export function useEdgeFade(px: number = TRAY.edgeFadePx) {
       node.removeEventListener('scroll', measure);
       observer?.disconnect();
     };
-  }, [node]);
+  }, [node, axis]);
 
-  const mask = edgeFadeMask(cuts, px);
+  const mask = edgeFadeMask(cuts, px, axis);
   const style = useMemo<CSSProperties>(() => ({ maskImage: mask, WebkitMaskImage: mask }), [mask]);
   return { ref, style };
 }

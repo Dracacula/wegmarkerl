@@ -79,7 +79,7 @@ function MembershipChoice({ owner, value, busy, onChange }: { owner: string | nu
               style={{ background: on ? 'var(--book-green-soft)' : 'var(--book-pop)', boxShadow: on ? 'inset 0 0 0 2px var(--book-green)' : 'inset 0 0 0 1px var(--book-rule-strong)' }}
             >
               <span aria-hidden="true" className="absolute right-3 top-3 size-[18px] rounded-full" style={{ boxShadow: on ? 'inset 0 0 0 5.5px var(--book-green)' : 'inset 0 0 0 1.5px var(--book-ink-3)' }} />
-              <b className="flex items-center gap-2 text-[15px] font-semibold" style={{ fontFamily: 'var(--font-serif)' }}>
+              <b className="flex items-center gap-2 text-sm font-semibold">
                 <Icon aria-hidden="true" width={15} height={15} className="text-[var(--book-green-ink)]" />
                 {t(`book.chapterSettings.${choice}Option`)}
               </b>

@@ -36,7 +36,7 @@ const TINT = COVER_TINT;
 
 const TABS: readonly TrayTab[] = COVER_TABS.map((id) => {
   const Icon = COVER_TAB_ICONS[id];
-  return { id, label: id, tint: TINT, icon: <Icon aria-hidden="true" width={15} height={15} /> };
+  return { id, label: id, icon: <Icon aria-hidden="true" width={15} height={15} /> };
 });
 
 function FoilDisc({ foil }: { foil: string }) {
@@ -185,7 +185,7 @@ export function CoverToolbox({ cover, displayName, photoUrl, edits, variant, req
   };
 
   return (
-    <TrayFrame variant={variant} tabs={tabs} active={tab} onSelect={(id) => setTab(id as CoverTab)} label={t('book.tray.label')}>
+    <TrayFrame variant={variant} tabs={tabs} active={tab} onSelect={(id) => setTab(id as CoverTab)} label={t('book.tray.label')} alwaysWrap>
       {({ touch, wrap }) => (tab === 'material' ? material(touch, wrap) : tab === 'label' ? label(touch, wrap) : photoPanel(touch))}
     </TrayFrame>
   );

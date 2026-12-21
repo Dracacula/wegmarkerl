@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 import { DialogContent, DialogDescription, DialogRoot, DialogTitle, PopoverContent, PopoverRoot, PopoverTrigger } from '@/components/ui';
 import { SHARE_SURFACE } from '../config/sharing';
+import { CHROME_TITLE } from '../config/shell';
 
 const PAPER = { background: 'var(--book-pop)', color: 'var(--book-ink)', boxShadow: 'var(--book-shadow-pop)', fontFamily: 'var(--font-sans)' } as const;
-const TITLE = 'm-0 whitespace-normal text-[21px] font-medium leading-[1.15] tracking-[-0.01em] text-[var(--book-ink)]';
 
 interface HeadingProps {
   title: string;
@@ -16,19 +16,19 @@ function Heading({ title, subtitle, inSheet }: HeadingProps) {
   return (
     <header className="mb-3.5">
       {inSheet ? (
-        <DialogTitle className={TITLE} style={{ fontFamily: 'var(--font-serif)' }}>
+        <DialogTitle className={CHROME_TITLE}>
           {title}
         </DialogTitle>
       ) : (
-        <h2 className={TITLE} style={{ fontFamily: 'var(--font-serif)' }}>
+        <h2 className={CHROME_TITLE}>
           {title}
         </h2>
       )}
       {subtitle &&
         (inSheet ? (
-          <DialogDescription className="mt-0.5 text-[13px] leading-snug text-[var(--book-ink-3)]">{subtitle}</DialogDescription>
+          <DialogDescription className="mt-0.5 text-xs leading-snug text-[var(--book-ink-3)]">{subtitle}</DialogDescription>
         ) : (
-          <p className="m-0 mt-0.5 text-[13px] leading-snug text-[var(--book-ink-3)]">{subtitle}</p>
+          <p className="m-0 mt-0.5 text-xs leading-snug text-[var(--book-ink-3)]">{subtitle}</p>
         ))}
     </header>
   );

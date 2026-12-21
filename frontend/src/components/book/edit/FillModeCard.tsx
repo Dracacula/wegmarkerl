@@ -2,7 +2,7 @@ import { useRef, type KeyboardEvent, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, DialogContent, DialogRoot, DialogTitle } from '@/components/ui';
 import { FILL_CARD, FILL_MODE_OPTIONS, FILL_RULES } from '../config/fillModes';
-import { FOCUS } from '../config/shell';
+import { CHROME_TITLE, FOCUS } from '../config/shell';
 import { findLayout } from '../domain/catalog';
 import type { FillMode } from '../domain/chapterTypes';
 import { LayoutThumbnail } from './LayoutPicker';
@@ -48,7 +48,7 @@ export function FillModeCard({ open, chapterTitle, mode, counts, returnFocusTo, 
       >
         <span aria-hidden="true" data-testid="fill-mode-band" className="absolute inset-x-0 top-0 h-2" style={{ background: 'var(--book-weave), var(--book-linen)' }} />
         <span className="font-numeric text-[13px] font-semibold tracking-[0.05em] text-[var(--book-brass-ink)]">{t('book.fill.eyebrow', { title: chapterTitle })}</span>
-        <DialogTitle className="mb-4 mt-0.5 whitespace-normal text-[26px] font-medium leading-[1.15] tracking-[-0.02em] text-[var(--book-ink)]" style={{ fontFamily: 'var(--font-serif)' }}>
+        <DialogTitle className={`${CHROME_TITLE} mb-4 mt-0.5`}>
           {t('book.fill.title')}
         </DialogTitle>
 
@@ -82,7 +82,7 @@ export function FillModeCard({ open, chapterTitle, mode, counts, returnFocusTo, 
                   {layout && <LayoutThumbnail layout={layout} width={FILL_CARD.diagram.w} height={FILL_CARD.diagram.h} outlined={option.diagram.outlined} />}
                   <span className="text-[11.5px] leading-[1.3] text-[var(--book-ink-3)]">{t(`book.fill.modes.${option.id}.who`)}</span>
                 </span>
-                <b className="flex items-center gap-[7px] text-[17px] font-semibold" style={{ fontFamily: 'var(--font-serif)' }}>
+                <b className="flex items-center gap-[7px] text-base font-semibold">
                   <Icon aria-hidden="true" width={18} height={18} className="text-[var(--book-green-ink)]" />
                   {t(`book.fill.modes.${option.id}.name`)}
                 </b>

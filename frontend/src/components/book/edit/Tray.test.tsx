@@ -437,7 +437,7 @@ describe('Tray component', () => {
     fireEvent.click(handle);
     expect(handle).toHaveAttribute('aria-expanded', 'true');
     expect(panel.className).toContain('flex-wrap');
-    expect(panel.style.maxHeight).not.toBe('');
+    expect(tray.style.maxHeight).toBe('40dvh');
     expect(screen.getAllByRole('tab')).toHaveLength(4);
 
     fireEvent.click(handle);
@@ -554,16 +554,6 @@ describe('element tab', () => {
     expect(tab).toHaveAccessibleName('Note');
     expect(selectedTab()).toBe('tray-tab-element');
     expect(screen.getByTestId('option-variant-lined')).toHaveAttribute('aria-pressed', 'true');
-  });
-
-  it('the toolbox top rule takes the element colour while the tab is active', async () => {
-    await mounted();
-    await enterDesign();
-    expect(screen.queryByTestId('tray-rule')).toBeNull();
-    press('note-1');
-    expect((await screen.findByTestId('tray-rule')).style.background).toContain('--book-brass');
-    openTab('trip');
-    expect(screen.queryByTestId('tray-rule')).toBeNull();
   });
 
   it('a style change is one undoable history step', async () => {

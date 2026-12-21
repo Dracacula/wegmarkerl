@@ -5,7 +5,7 @@ import { Button, DialogContent, DialogDescription, DialogFooter, DialogRoot, Dia
 import { Menu, MenuItem, MenuSeparator } from '@/components/ui/dropdown-menu';
 import type { JournalTripDto } from '@/lib/types';
 import { FILL_MODE_OPTIONS } from '../config/fillModes';
-import { FOCUS } from '../config/shell';
+import { CHROME_TITLE, FOCUS } from '../config/shell';
 import type { FillMode, JournalPageDocV2 } from '../domain/chapterTypes';
 import { deleteSummary, type DeleteSummary } from './deleteSummary';
 import { PageFlagFrame } from './PageFlagFrame';
@@ -242,7 +242,7 @@ export function DeletePageDialog({ target, onConfirm, onClose }: DialogProps) {
         <span aria-hidden="true" className="grid size-10 place-items-center rounded-[10px] bg-[var(--book-danger-soft)] text-[var(--book-danger-ink)]">
           <TriangleAlert width={22} height={22} />
         </span>
-        <DialogTitle className="mb-2 mt-3.5 whitespace-normal break-words text-[23px] font-medium leading-[1.15] tracking-[-0.015em]" style={{ fontFamily: 'var(--font-serif)' }}>
+        <DialogTitle className={`${CHROME_TITLE} mb-2 mt-3.5`}>
           {target ? deleteTitle(target, t) : ''}
         </DialogTitle>
         <DialogDescription className="m-0 text-sm leading-normal text-[var(--book-ink-2)]">

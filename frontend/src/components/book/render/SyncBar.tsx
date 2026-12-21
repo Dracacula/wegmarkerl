@@ -30,7 +30,7 @@ export function SyncFailures({ book, chapters }: Pick<Props, 'book' | 'chapters'
     <div className="flex flex-col gap-3">
       {failing.map(({ entry, doc }) => (
         <div key={entry.tripId} data-testid={`sync-chapter-${entry.tripId}`} className="flex flex-col gap-1.5">
-          {failing.length > 1 && <b className="text-[13px]" style={{ fontFamily: 'var(--font-serif)' }}>{entry.title}</b>}
+          {failing.length > 1 && <b className="text-[13px]">{entry.title}</b>}
           <SyncNotice doc={doc} />
         </div>
       ))}

@@ -61,7 +61,7 @@ function QuickAddBody({ book }: { book: QuickAddBook }) {
   return (
     <div data-testid="quick-add" className="flex flex-col gap-1.5" style={{ fontFamily: 'var(--font-sans)', color: 'var(--book-ink)' }}>
       <span className="font-numeric text-xs font-semibold tracking-[0.04em] text-[var(--book-green-ink)]">{heading}</span>
-      <b className="mb-1.5 min-w-0 break-words text-[17px] font-medium leading-[1.15]" style={{ fontFamily: 'var(--font-serif)' }}>
+      <b className="mb-1.5 min-w-0 break-words text-base font-semibold leading-snug">
         {dayTitle}
       </b>
       {doc && <SyncNotice doc={doc} />}
@@ -76,7 +76,7 @@ function QuickAddBody({ book }: { book: QuickAddBook }) {
             data-testid="quick-add-text"
             onChange={(e) => setText(e.target.value)}
             className={`w-full resize-none rounded-lg border-0 p-2 text-[13px] ${FOCUS}`}
-            style={{ background: 'var(--book-paper-warm)', color: 'var(--book-ink)', fontFamily: 'var(--font-hand)', boxShadow: 'inset 0 0 0 1px var(--book-rule-strong)' }}
+            style={{ background: 'var(--book-paper-warm)', color: 'var(--book-ink)', boxShadow: 'inset 0 0 0 1px var(--book-rule-strong)' }}
           />
           <div className="flex gap-1.5">
             <button type="button" data-testid="quick-add-submit" disabled={!text.trim()} onClick={addNote} className={`${PAD_BUTTON} justify-center disabled:opacity-50`} style={{ background: 'var(--book-brass-soft)' }}>

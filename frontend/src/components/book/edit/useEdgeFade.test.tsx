@@ -24,6 +24,14 @@ describe('edgeCuts', () => {
   });
 });
 
+describe('edgeCuts, vertical', () => {
+  it('cuts the bottom edge of a column that overflows and fades downwards', () => {
+    expect(edgeCuts({ scrollTop: 0, scrollHeight: 400, clientHeight: 200 }, 'y')).toEqual({ start: false, end: true });
+    expect(edgeCuts({ scrollTop: 200, scrollHeight: 400, clientHeight: 200 }, 'y')).toEqual({ start: true, end: false });
+    expect(edgeFadeMask({ start: false, end: true }, 28, 'y')).toContain('to bottom');
+  });
+});
+
 describe('edgeFadeMask', () => {
   it('has no mask without a cut edge', () => {
     expect(edgeFadeMask({ start: false, end: false }, 28)).toBeUndefined();

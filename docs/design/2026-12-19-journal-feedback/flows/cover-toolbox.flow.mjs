@@ -68,7 +68,6 @@ async function run(page, baseUrl, shot, touch, label, { checkLandscape = false }
     assertClear(report, label);
     await shot(`${label}-cover-design`);
 
-    const height = (await page.getByTestId('tray').boundingBox()).height;
     const original = await linenOf(page);
     const swatch = page.locator('[data-testid^="cover-linen-"][aria-pressed="false"]').first();
     const pick = await swatch.getAttribute('data-testid');
@@ -80,13 +79,13 @@ async function run(page, baseUrl, shot, touch, label, { checkLandscape = false }
     assert.equal(await tabId(page), 'tray-tab-label', `${label}: the Label tab did not open`);
     const tinted = await page.evaluate(() => {
       const tab = document.querySelector('[data-testid="tray-tab-label"]');
-      const rule = document.querySelector('[data-testid="tray-rule"]');
-      const side = document.querySelector('[data-testid="tray"][data-variant="side"]');
-      return { tab: getComputedStyle(tab).color, rule: rule ? getComputedStyle(rule).backgroundColor : getComputedStyle(side).borderLeftColor, plain: getComputedStyle(document.querySelector('[data-testid="tray-tab-photo"]')).color };
+      const tray = getComputedStyle(document.querySelector('[data-testid="tray"]'));
+      return { tab: getComputedStyle(tab).color, edge: tray.borderTopWidth === '0px' ? tray.borderLeftWidth : tray.borderTopWidth, plain: getComputedStyle(document.querySelector('[data-testid="tray-tab-photo"]')).color };
     });
     assert.notEqual(tinted.tab, tinted.plain, `${label}: the active Label tab is not tinted`);
-    assert.ok(tinted.rule, `${label}: the toolbox rule has no colour`);
-    assert.ok(Math.abs((await page.getByTestId('tray').boundingBox()).height - height) <= SLACK_PX, `${label}: switching tab resized the toolbox`);
+    assert.equal(tinted.edge, '1px', `${label}: the toolbox edge is not a 1px hairline`);
+    const capped = await page.evaluate(() => document.querySelector('[data-testid="tray"]').getBoundingClientRect().height <= innerHeight * 0.4 + 1);
+    assert.ok(capped, `${label}: the toolbox is taller than 40% of the screen`);
     await shot(`${label}-label-tab`);
     await assertControlsFit(page, `${label} label`);
 

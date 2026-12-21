@@ -5,10 +5,9 @@ import { TrayFrame, type TrayTab } from './TrayFrame';
 
 beforeAll(() => setAppLocale('en'));
 
-const GREEN = { accent: 'rgb(1, 2, 3)', soft: 'rgb(4, 5, 6)', ink: 'rgb(7, 8, 9)' };
 const TABS: TrayTab[] = [
-  { id: 'a', label: 'Alpha', tint: GREEN },
-  { id: 'b', label: 'Beta', tint: GREEN },
+  { id: 'a', label: 'Alpha' },
+  { id: 'b', label: 'Beta' },
   { id: 'c', label: 'Gamma' },
 ];
 
@@ -58,26 +57,56 @@ describe('TrayFrame', () => {
     expect(screen.getByTestId('tray-tab-a').parentElement?.className).toContain('--book-paper-edge');
     expect(screen.getByTestId('tray-tab-a').className).toContain('--book-pop');
     expect(screen.getByTestId('tray-tab-b').className).not.toContain('--book-pop');
-    expect(screen.getByTestId('tray-tab-a')).not.toHaveStyle({ color: GREEN.ink });
     expect(screen.getByTestId('tray-tab-a').querySelector('i')).toBeNull();
     expect(screen.getByTestId('icon-a')).toBeInTheDocument();
     expect(screen.getByTestId('icon-b')).toBeInTheDocument();
   });
 
-  it('the rule above the tabs takes the active tab tint', () => {
+  it('has a 1px hairline edge and the tray shadow token instead of a coloured rule', () => {
     frame('a');
-    expect(screen.getByTestId('tray-rule')).toHaveStyle({ background: GREEN.accent });
-  });
-
-  it('shows no rule while the active tab has no tint', () => {
-    frame('c');
+    const tray = screen.getByTestId('tray');
     expect(screen.queryByTestId('tray-rule')).toBeNull();
+    expect(tray.querySelector(':scope > [aria-hidden="true"].absolute')).toBeNull();
+    expect(tray.style.borderTopWidth).toBe('1px');
+    expect(tray.style.borderTopStyle).toBe('solid');
+    expect(tray.style.boxShadow).toBe('var(--book-shadow-tray)');
   });
 
-  it('colours the side column edge instead of a rule on a landscape phone', () => {
+  it('the desk tray is as tall as its content up to 210px, then the panel scrolls inside', () => {
+    frame('a');
+    const panel = screen.getByTestId('tray-panel');
+    expect(screen.getByTestId('tray')).toHaveStyle({ maxHeight: '210px' });
+    expect(panel.style.minHeight).toBe('');
+    expect(panel.className).toContain('overflow-y-auto');
+    expect(panel.className).toContain('overscroll-contain');
+    expect(panel.className).toContain('flex-wrap');
+  });
+
+  it('the phone sheet is capped at 40% of the viewport height with the hairline on its rounded corners', () => {
+    frame('a', vi.fn(), 'sheet');
+    const tray = screen.getByTestId('tray');
+    expect(tray.style.maxHeight).toBe('40dvh');
+    expect(tray.style.borderTopWidth).toBe('1px');
+    expect(tray.style.borderBottomWidth).toBe('0px');
+    expect(screen.getByTestId('tray-panel').style.minHeight).toBe('');
+  });
+
+  it('the side column has a 1px hairline edge', () => {
     frame('a', vi.fn(), 'side');
-    expect(screen.queryByTestId('tray-rule')).toBeNull();
-    expect(screen.getByTestId('tray')).toHaveStyle({ borderLeft: `3px solid ${GREEN.accent}` });
+    const tray = screen.getByTestId('tray');
+    expect(tray.style.borderLeftWidth).toBe('1px');
+    expect(tray.style.boxShadow).toBe('var(--book-shadow-tray-side)');
+  });
+
+  it('a sheet that always wraps lays its groups on rows and has no handle', () => {
+    render(
+      <TrayFrame variant="sheet" label="Toolbox" tabs={TABS} active="a" onSelect={vi.fn()} alwaysWrap>
+        {({ wrap }) => <p data-testid="content">{String(wrap)}</p>}
+      </TrayFrame>
+    );
+    expect(screen.queryByTestId('tray-handle')).toBeNull();
+    expect(screen.getByTestId('content')).toHaveTextContent('true');
+    expect(screen.getByTestId('tray-panel').className).toContain('flex-wrap');
   });
 
   it('the phone sheet pulls up and down by its handle', () => {

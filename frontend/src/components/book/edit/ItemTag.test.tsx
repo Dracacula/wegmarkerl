@@ -54,6 +54,22 @@ describe('ItemTag labels', () => {
     });
   });
 
+  it('keeps every action name and groups order, move and delete with hairlines', () => {
+    render(<ItemTag element={note(50)} actions={actions} />);
+    const names = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'));
+    expect(names).toEqual(['Bring forward', 'Send backward', 'Duplicate', 'Move to page', 'Delete'].map((n) => expect.stringMatching(new RegExp(n.split(' ')[0], 'i'))));
+    expect(screen.getAllByTestId('item-tag-separator')).toHaveLength(3);
+  });
+
+  it('draws forward and backward as up and down arrows and move to page as a file-in icon', () => {
+    render(<ItemTag element={note(50)} actions={actions} />);
+    const icon = (name: RegExp) => screen.getByRole('button', { name }).querySelector('svg')?.getAttribute('class') ?? '';
+    expect(icon(/forward/i)).toContain('lucide-arrow-up-to-line');
+    expect(icon(/backward/i)).toContain('lucide-arrow-down-to-line');
+    expect(icon(/move/i)).toContain('lucide-file-input');
+    expect(icon(/delete/i)).toContain('lucide-trash');
+  });
+
   it('names the toolbar after the element type', () => {
     render(<ItemTag element={note(50)} actions={actions} />);
     expect(screen.getByRole('toolbar').getAttribute('aria-label')).toMatch(/note/i);

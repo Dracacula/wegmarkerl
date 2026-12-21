@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { ArrowRightLeft, ImageUp, BringToFront, Copy, SendToBack, Trash2 } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpToLine, Copy, FileInput, ImageUp, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { DESIGN } from '../config/design';
 import { BOOK_SCALE_VAR } from '../config/shell';
@@ -16,6 +16,10 @@ export interface ItemActions {
   replacePhoto?(): void;
   remove(): void;
   setOption(field: string, id: string): void;
+}
+
+function TagSeparator() {
+  return <span aria-hidden="true" data-testid="item-tag-separator" className="mx-[3px] h-5 w-px shrink-0" style={{ background: 'var(--book-rule-strong)' }} />;
 }
 
 function TagButton({ label, danger, pressed, testId, onClick, children }: { label: string; danger?: boolean; pressed?: boolean; testId?: string; onClick(): void; children: ReactNode }) {
@@ -76,11 +80,12 @@ export function ItemTag({ element, actions }: { element: JournalElement; actions
           <ImageUp aria-hidden="true" width={16} height={16} />
         </TagButton>
       )}
+      <TagSeparator />
       <TagButton label={t('book.design.forward')} onClick={actions.forward}>
-        <BringToFront aria-hidden="true" width={16} height={16} />
+        <ArrowUpToLine aria-hidden="true" width={16} height={16} />
       </TagButton>
       <TagButton label={t('book.design.backward')} onClick={actions.backward}>
-        <SendToBack aria-hidden="true" width={16} height={16} />
+        <ArrowDownToLine aria-hidden="true" width={16} height={16} />
       </TagButton>
       {actions.duplicate && (
         <TagButton label={t('book.design.duplicate')} onClick={actions.duplicate}>
@@ -88,10 +93,14 @@ export function ItemTag({ element, actions }: { element: JournalElement; actions
         </TagButton>
       )}
       {actions.moveToPage && (
-        <TagButton label={t('book.design.moveToPage')} onClick={actions.moveToPage}>
-          <ArrowRightLeft aria-hidden="true" width={16} height={16} />
-        </TagButton>
+        <>
+          <TagSeparator />
+          <TagButton label={t('book.design.moveToPage')} onClick={actions.moveToPage}>
+            <FileInput aria-hidden="true" width={16} height={16} />
+          </TagButton>
+        </>
       )}
+      <TagSeparator />
       <TagButton label={t('book.design.delete')} danger onClick={actions.remove}>
         <Trash2 aria-hidden="true" width={16} height={16} />
       </TagButton>

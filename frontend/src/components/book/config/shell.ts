@@ -152,3 +152,6 @@ export const LIMIT_NOTE_BOTTOM = 44;
 
 /** The page rail in the phone's page sheet: a numbered box per page with a caption below. */
 export const PAGE_RAIL = { boxW: 46, boxH: 56, gap: 6, fade: 28 } as const;
+
+/** Titles of sheets, dialogs and popovers: the app sans, never a book face. */
+export const CHROME_TITLE = 'm-0 whitespace-normal break-words text-base font-semibold leading-snug text-[var(--book-ink)]';
