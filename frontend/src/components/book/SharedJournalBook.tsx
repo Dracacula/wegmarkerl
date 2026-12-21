@@ -14,6 +14,9 @@ import type { BookMode } from './domain/stageScale';
 import { BeginsOnNote } from './render/BeginsOnNote';
 import { BookActionsContext, type BookActions } from './render/BookActionsContext';
 import { BookShell } from './render/BookShell';
+import { MarkerLayer } from './render/MarkerLayer';
+import { markerSlots } from './domain/markerPlacement';
+import { sharedMarkers } from './domain/bookMarkers';
 import { CoverBoard } from './render/CoverBoard';
 import { CoverFace } from './render/CoverFace';
 import { Lightbox, type LightboxState } from './render/Lightbox';
@@ -63,6 +66,7 @@ export function SharedJournalBook({ journal, shareToken, appHeader, app }: Share
   const sequence = useMemo(() => buildShareSequence(journal.tripId, pages, journal.days, journal.today), [journal.tripId, journal.days, journal.today, pages]);
   const book = useMemo(() => shareBookDocument(journal.cover, journal.title), [journal.cover, journal.title]);
   const coverPhotoId = book.cover.photoAttachmentId;
+  const markers = useMemo(() => sharedMarkers(journal.markers, journal.tripId), [journal.markers, journal.tripId]);
 
   const length = sequence.length;
   const keyedIndex = leafIndexOf(sequence, leafKey);
@@ -98,6 +102,8 @@ export function SharedJournalBook({ journal, shareToken, appHeader, app }: Share
 
   const { view, pageText, stack } = pagerState(t, sequence, shownIndex, mode);
   const { leftVoid, leftOverlay, rightOverlay } = overlays(renderLeaf);
+  const pageIdOf = (leaf: BookLeaf) => (leaf.tripId === journal.tripId && leaf.pageIndex !== undefined ? pages[leaf.pageIndex]?.id : undefined);
+  const shownMarkers = markerSlots(markers, sequence, { left: view.left, right: view.right, leftVoid }, pageIdOf);
 
   const stripItems = chapterStrip(sequence, journal.tripId, (leaf) => {
     const page = leaf.pageIndex !== undefined ? pages[leaf.pageIndex] : undefined;
@@ -140,6 +146,7 @@ export function SharedJournalBook({ journal, shareToken, appHeader, app }: Share
           leftOverlay={leftOverlay}
           rightOverlay={rightOverlay}
           fixtures={null}
+          markers={<MarkerLayer slots={shownMarkers} interactive={false} turning={turning} />}
         />
       </div>
       <Lightbox

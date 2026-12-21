@@ -1,4 +1,6 @@
 import { BOOK_LIMITS } from '../config/stage';
+import type { JournalMarker } from './bookMarkers';
+import { MARKER_CATALOG } from './catalog';
 import type { JournalBookChapterEntry, JournalBookContents, JournalBookCover, JournalBookDocument } from './bookDocument';
 
 export type CoverTextField = 'title' | 'nameLine';
@@ -71,4 +73,20 @@ export function withContentsLook(doc: JournalBookDocument, patch: { design?: str
   const { days: _days, ...rest } = doc.contents;
   const days = patch.days === undefined ? doc.contents.days : patch.days;
   return { ...doc, contents: { ...rest, ...(patch.design !== undefined ? { design: patch.design } : {}), ...(days ? { days } : {}) } };
+}
+
+/** Adds a marker, or replaces the one with the same id where it stands; the list never passes the catalog maximum. */
+export function withMarker(doc: JournalBookDocument, marker: JournalMarker): JournalBookDocument {
+  const at = doc.markers.findIndex((m) => m.id === marker.id);
+  if (at >= 0) return { ...doc, markers: doc.markers.map((m, i) => (i === at ? marker : m)) };
+  if (doc.markers.length >= MARKER_CATALOG.max) return doc;
+  return { ...doc, markers: [...doc.markers, marker] };
+}
+
+export function withoutMarker(doc: JournalBookDocument, id: string): JournalBookDocument {
+  return doc.markers.some((m) => m.id === id) ? { ...doc, markers: doc.markers.filter((m) => m.id !== id) } : doc;
+}
+
+export function withMarkerPatch(doc: JournalBookDocument, id: string, patch: Partial<JournalMarker>): JournalBookDocument {
+  return doc.markers.some((m) => m.id === id) ? { ...doc, markers: doc.markers.map((m) => (m.id === id ? { ...m, ...patch } : m)) } : doc;
 }

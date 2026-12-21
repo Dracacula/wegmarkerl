@@ -31,6 +31,8 @@ interface BookShellProps {
   closed: boolean;
   /** Fore-edge tabs and the ribbon sit on the book frame. */
   fixtures: ReactNode;
+  /** Ribbons, tabs and sticky notes: they lie over both leaves, under the turn arrows. */
+  markers?: ReactNode;
   /** A running page turn or fade lies over the leaf whose side it belongs to. */
   leftOverlay?: ReactNode;
   rightOverlay?: ReactNode;
@@ -118,7 +120,7 @@ function SlipSlot({ side, design, spread, children }: { side: 'left' | 'right'; 
 }
 
 export function BookShell(props: BookShellProps) {
-  const { mode, left, right, stack, pageLabel, canPrev, canNext, onPrev, onNext, closed, fixtures, leftOverlay, rightOverlay, gesture, hasSelection = false, turning, leftVoid, tray, landscapePhone = false, footSpace = 0, header, banner, leftFlag, rightFlag, leftSlip, rightSlip } = props;
+  const { mode, left, right, stack, pageLabel, canPrev, canNext, onPrev, onNext, closed, fixtures, markers, leftOverlay, rightOverlay, gesture, hasSelection = false, turning, leftVoid, tray, landscapePhone = false, footSpace = 0, header, banner, leftFlag, rightFlag, leftSlip, rightSlip } = props;
   const { t, i18n } = useTranslation();
   const { ref, viewport } = useDeskViewport();
   const headerBox = useBoxHeight(header != null);
@@ -230,6 +232,7 @@ export function BookShell(props: BookShellProps) {
                   {rightOverlay}
                 </div>
               )}
+              {markers}
               {fixtures}
             </div>
           </div>

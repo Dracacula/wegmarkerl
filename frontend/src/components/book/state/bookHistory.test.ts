@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { defaultBookDocument, type JournalBookDocument } from '../domain/bookDocument';
 import type { JournalDocumentV2 } from '../domain/chapterDocument';
+import { withMarker, withMarkerPatch, withoutMarker } from '../domain/bookEdits';
 import { BookHistory, type HistoryEntry } from './bookHistory';
 
 const TRIP = '33333333-3333-4333-8333-333333333333';
@@ -64,5 +65,31 @@ describe('book history over the v3 document', () => {
     expect(s.book.markers[0]).toMatchObject({ x: 10, y: 10 });
     s.history.undo();
     expect(s.book.markers).toEqual([]);
+  });
+});
+
+describe('book history over marker edits', () => {
+  const sticky = { id: 'm', kind: 'sticky', anchor: { frontMatter: 'cover' }, x: 10, y: 10, w: 20, rotation: 0, text: 'n', tint: 'butter' } as const;
+
+  it('a finished drag is one undo step back to the old position, and a delete is one step too', () => {
+    const s = setup();
+    s.edit('add', (d) => withMarker(d, sticky));
+    s.edit('marker', (d) => withMarkerPatch(d, 'm', { x: 33, y: 44 }));
+    expect(s.history.depth).toBe(2);
+    s.history.undo();
+    expect(s.book.markers[0]).toMatchObject({ x: 10, y: 10 });
+    s.history.redo();
+    s.edit('marker-delete', (d) => withoutMarker(d, 'm'));
+    expect(s.book.markers).toEqual([]);
+    s.history.undo();
+    expect(s.book.markers[0]).toMatchObject({ x: 33, y: 44 });
+  });
+
+  it('live patches during a drag are one step when committed once', () => {
+    const s = setup();
+    s.edit('add', (d) => withMarker(d, sticky));
+    const before = s.history.depth;
+    s.edit('marker', (d) => withMarkerPatch(withMarkerPatch(withMarkerPatch(d, 'm', { x: 12 }), 'm', { x: 18 }), 'm', { x: 25 }));
+    expect(s.history.depth).toBe(before + 1);
   });
 });

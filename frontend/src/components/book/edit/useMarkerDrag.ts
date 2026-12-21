@@ -1,0 +1,169 @@
+import { useCallback, useRef, type PointerEvent as ReactPointerEvent } from 'react';
+import type { JournalMarker } from '../domain/bookMarkers';
+import { MARKER_CATALOG } from '../domain/catalog';
+import { normalizeAngle } from '../domain/geometry';
+import { decide, type Input } from '../domain/gestures';
+import { clampSticky, nearestEdge, clampOffset, resizeSticky, slideEdgeMarker, type EdgeKind, type MarkerEdge } from '../domain/markerGeometry';
+import { lostOwnCapture } from '../pointerCapture';
+
+export interface MarkerDragOptions {
+  enabled: boolean;
+  markers: readonly JournalMarker[];
+  selectedId: string | null;
+  select(id: string | null): void;
+  patch(id: string, patch: Partial<JournalMarker>): void;
+  /** Called once when a press turns into a drag: it flushes pending history and remembers the start. */
+  begin(): void;
+  commit(label: string): void;
+  /** Puts the document back to where `begin` found it. */
+  cancelEdit(): void;
+}
+
+type Phase = 'pending' | 'drag' | 'resize' | 'rotate';
+
+interface Session {
+  pointerId: number;
+  pointer: Input['pointer'];
+  id: string;
+  handle?: 'resize' | 'rotate';
+  start: { x: number; y: number };
+  marker: JournalMarker;
+  leaf: DOMRect;
+  centre: { x: number; y: number };
+  /** Edge markers: the edge and offset the slide is measured from, and the pointer position (page %) at that moment. */
+  base: { edge: MarkerEdge; offset: number; pointer: { x: number; y: number } };
+  phase: Phase;
+}
+
+const MARKER = '[data-marker-id]';
+const HANDLE = '[data-marker-handle]';
+const LEAF = '[data-marker-leaf]';
+const PAPER = '[data-testid="book-page"], [data-testid="book-cover"]';
+const IGNORED = 'input, textarea, select, button, a, [contenteditable="true"], [data-no-book-swipe="true"], [data-design-ui="true"]';
+
+const pointerType = (e: ReactPointerEvent): Input['pointer'] => (e.pointerType === 'touch' ? 'touch' : e.pointerType === 'pen' ? 'pen' : 'mouse');
+const pct = (e: { clientX: number; clientY: number }, leaf: DOMRect) => ({ x: ((e.clientX - leaf.left) / leaf.width) * 100, y: ((e.clientY - leaf.top) / leaf.height) * 100 });
+
+/** Pointer handling for ribbons, tabs and sticky notes in design mode. A press on a marker never reaches the page turn. */
+export function useMarkerDrag(options: MarkerDragOptions) {
+  const opts = useRef(options);
+  opts.current = options;
+  const session = useRef<Session | null>(null);
+
+  const finish = useCallback((save: boolean) => {
+    const s = session.current;
+    session.current = null;
+    if (!s || s.phase === 'pending') return;
+    if (save) opts.current.commit('marker');
+    else opts.current.cancelEdit();
+  }, []);
+
+  const onPointerDown = useCallback((e: ReactPointerEvent<HTMLElement>) => {
+    const o = opts.current;
+    if (!o.enabled || e.button !== 0 || !(e.target instanceof Element)) return;
+    const target = e.target;
+    if (target.closest(IGNORED) && !target.closest(HANDLE)) return;
+    const node = target.closest<HTMLElement>(MARKER);
+    if (!node) {
+      if (o.selectedId !== null && target.closest(PAPER)) o.select(null);
+      return;
+    }
+    const marker = o.markers.find((m) => m.id === node.dataset.markerId);
+    const leafNode = node.closest<HTMLElement>(LEAF);
+    if (!marker || !leafNode || session.current) return;
+    const leaf = leafNode.getBoundingClientRect();
+    const box = node.getBoundingClientRect();
+    const handle = target.closest<HTMLElement>(HANDLE)?.dataset.markerHandle as Session['handle'];
+    const start = { x: e.clientX, y: e.clientY };
+    session.current = {
+      pointerId: e.pointerId,
+      pointer: pointerType(e),
+      id: marker.id,
+      handle,
+      start,
+      marker,
+      leaf,
+      centre: { x: box.left + box.width / 2, y: box.top + box.height / 2 },
+      base: { edge: (marker.edge as MarkerEdge) ?? 'top', offset: marker.offset ?? 50, pointer: pct(e, leaf) },
+      phase: 'pending',
+    };
+    // Without this a mouse drag over the page also starts a text selection, which steals the pointer capture.
+    e.preventDefault();
+    if (o.selectedId !== marker.id) o.select(marker.id);
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  }, []);
+
+  const onPointerMove = useCallback((e: ReactPointerEvent<HTMLElement>) => {
+    const s = session.current;
+    if (!s || s.pointerId !== e.pointerId) return;
+    const o = opts.current;
+    const dx = e.clientX - s.start.x;
+    const dy = e.clientY - s.start.y;
+    if (s.phase === 'pending') {
+      const decision = decide({ pointer: s.pointer, target: s.handle ? 'handle' : 'item', dx, dy, pointers: 1, handle: s.handle });
+      if (decision !== 'drag' && decision !== 'resize' && decision !== 'rotate') return;
+      s.phase = decision;
+      o.begin();
+    }
+    const { marker, leaf } = s;
+    if (s.phase === 'rotate') {
+      const angle = (Math.atan2(e.clientX - s.centre.x, -(e.clientY - s.centre.y)) * 180) / Math.PI;
+      const { minRotation, maxRotation } = MARKER_CATALOG.sticky;
+      o.patch(s.id, { rotation: Math.min(maxRotation, Math.max(minRotation, normalizeAngle(angle))) });
+      return;
+    }
+    if (s.phase === 'resize') {
+      const { w } = resizeSticky({ x: marker.x ?? 0, y: marker.y ?? 0, w: marker.w ?? 0 }, marker.rotation ?? 0, dx, dy, leaf.width);
+      o.patch(s.id, { w });
+      return;
+    }
+    if (marker.kind === 'sticky') {
+      const { x, y, w } = clampSticky({ x: (marker.x ?? 0) + (dx / leaf.width) * 100, y: (marker.y ?? 0) + (dy / leaf.height) * 100, w: marker.w ?? 0 });
+      o.patch(s.id, { x, y, w });
+      return;
+    }
+    const point = pct(e, leaf);
+    const kind = marker.kind as EdgeKind;
+    const edge = nearestEdge(point);
+    if (edge !== s.base.edge) {
+      const next = slideEdgeMarker(kind, point);
+      s.base = { ...next, pointer: point };
+      o.patch(s.id, next);
+      return;
+    }
+    const along = edge === 'top' || edge === 'bottom' ? point.x - s.base.pointer.x : point.y - s.base.pointer.y;
+    o.patch(s.id, { edge, offset: clampOffset(kind, edge, s.base.offset + along) });
+  }, []);
+
+  const onPointerUp = useCallback(
+    (e: ReactPointerEvent<HTMLElement>) => {
+      if (session.current?.pointerId !== e.pointerId) return;
+      finish(true);
+    },
+    [finish],
+  );
+
+  const onPointerCancel = useCallback(
+    (e: ReactPointerEvent<HTMLElement>) => {
+      if (session.current?.pointerId !== e.pointerId) return;
+      finish(false);
+    },
+    [finish],
+  );
+
+  const onLostPointerCapture = useCallback(
+    (e: ReactPointerEvent<HTMLElement>) => {
+      if (session.current?.pointerId === e.pointerId && lostOwnCapture(e)) finish(false);
+    },
+    [finish],
+  );
+
+  /** Escape mid-drag: true when a drag was running and has been undone. */
+  const cancel = useCallback((): boolean => {
+    if (session.current?.phase === undefined || session.current.phase === 'pending') return false;
+    finish(false);
+    return true;
+  }, [finish]);
+
+  return { onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onLostPointerCapture, cancel, active: () => session.current !== null };
+}

@@ -33,7 +33,9 @@ import { useHistoryShortcuts } from './edit/useHistoryShortcuts';
 import { useBook } from './state/useBook';
 import { hasPendingWork, hasUnsavedWork, useUnsavedGuard } from './state/useUnsavedGuard';
 import { BookActionsContext, type BookActions } from './render/BookActionsContext';
+import { markerSlots } from './domain/markerPlacement';
 import { BookShell } from './render/BookShell';
+import { MarkerLayer } from './render/MarkerLayer';
 import { ChapterTabs, TodayRibbon, type RibbonPlacement } from './render/ChapterTabs';
 import { FrontMatterLeaf, type FrontMatter } from './render/FrontMatterLeaf';
 import { UpcomingSlip } from './render/UpcomingSlip';
@@ -127,6 +129,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
   const bookplateTab = useBookplateTab({ active: [view.left, view.right].some((leaf) => leaf?.kind === 'inside-cover'), bookplate: book.doc.bookplate, edits });
   const design = useDesignSession({
     book: bookState,
+    markers: { list: book.doc.markers, edits },
     onHoldEdge: (dir) => step(dir === 'next' ? 1 : -1),
     visible,
     trayVariant,
@@ -157,7 +160,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
   );
 
   designKey.current = design.handleKey;
-  gestureContext.current = { hasSelection: design.selectedId !== undefined };
+  gestureContext.current = { hasSelection: design.selectedId !== undefined || design.markerId !== null };
 
   const commitHistory = history.commit;
   const actions = useMemo<BookActions>(
@@ -317,6 +320,8 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
   };
 
   const { leftVoid, leftOverlay, rightOverlay } = overlays(renderLeaf);
+  const pageIdOf = (leaf: BookLeaf) => (leaf.tripId && leaf.pageIndex !== undefined ? chapter(leaf.tripId)?.doc.pages[leaf.pageIndex]?.id : undefined);
+  const shownMarkers = markerSlots(book.doc.markers, sequence, { left: view.left, right: view.right, leftVoid }, pageIdOf);
   const flagOf = (leaf: BookLeaf | undefined) => pages.flag(leaf) ?? (design.design && leaf?.kind === 'contents' ? <ContentsFlag /> : undefined);
   return (
     <>
@@ -349,13 +354,14 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
           leftSlip={slipNodes(slips.left)}
           rightSlip={slipNodes(slips.right)}
           gesture={design.pointerHandlers(turnHandlers)}
-          hasSelection={design.selectedId !== undefined}
+          hasSelection={design.selectedId !== undefined || design.markerId !== null}
           tray={onCover ? coverToolbox.node : design.tray}
           landscapePhone={landscapePhone}
           footSpace={mode === 'single' && goToIndex >= 0 ? RIBBON.phone.tailBelow : undefined}
           turning={turning}
           leftOverlay={leftOverlay}
           rightOverlay={rightOverlay}
+          markers={<MarkerLayer slots={shownMarkers} interactive={design.design} selectedId={design.markerId} turning={turning} />}
           fixtures={
             <>
               {mode === 'spread' && <ChapterTabs items={tabItems} hidden={hidden} onSelect={selectTab} onMore={() => goTo(contentsIndex(sequence))} />}

@@ -814,6 +814,13 @@
       "chapter": "Kapitel: {{title}}",
       "more": "{{count}} weitere"
     },
+    "markers": {
+      "ribbon": "Lesezeichen",
+      "tab": "Reiter",
+      "sticky": "Haftnotiz",
+      "rotate": "Haftnotiz drehen",
+      "resize": "Haftnotiz skalieren"
+    },
     "cover": {
       "defaultTitle": "Mein Reisetagebuch",
       "label": "Buchdeckel",

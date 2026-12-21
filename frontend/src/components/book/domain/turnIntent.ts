@@ -1,4 +1,4 @@
-export type PressTarget = 'empty-paper' | 'element' | 'turn-arrow' | 'control';
+export type PressTarget = 'empty-paper' | 'element' | 'turn-arrow' | 'control' | 'marker';
 export type TurnIntent = 'turn' | 'deselect' | 'none';
 
 export interface TurnIntentInput {
@@ -8,9 +8,9 @@ export interface TurnIntentInput {
   pressTarget: PressTarget;
 }
 
-/** What a press may do to the page: only empty paper or the arrow turns it, never during text editing, and never a design-mode press on an element. A selection turns a press on empty paper into a plain deselect. */
+/** What a press may do to the page: a marker, being a book-level fixture, never turns it either; only empty paper or the arrow turns it, never during text editing, and never a design-mode press on an element. A selection turns a press on empty paper into a plain deselect. */
 export function turnIntent({ mode, hasSelection, isEditingText, pressTarget }: TurnIntentInput): TurnIntent {
-  if (isEditingText || pressTarget === 'control') return 'none';
+  if (isEditingText || pressTarget === 'control' || pressTarget === 'marker') return 'none';
   if (pressTarget === 'turn-arrow') return 'turn';
   if (pressTarget === 'element') return mode === 'design' ? 'none' : 'turn';
   return mode === 'design' && hasSelection ? 'deselect' : 'turn';

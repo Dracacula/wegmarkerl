@@ -16,6 +16,11 @@ import { isBookScope } from '../domain/bookScope';
 import { isSingleUseElement } from '../domain/pageOps';
 import { moveElementAcross } from '../domain/crossDocument';
 import { commitElement, commitPageElements, reparent, resolveDrop } from '../domain/reparent';
+import type { JournalMarker } from '../domain/bookMarkers';
+import { nudgeMarker } from '../domain/markerGeometry';
+import { MARKER_NUDGE_COMMIT_MS, MARKER_NUDGE_PCT } from '../config/markers';
+import type { BookEdits } from './useBookEdits';
+import { useMarkerDrag } from './useMarkerDrag';
 import type { UseBookResult } from '../state/useBook';
 import { DesignLayer } from './DesignLayer';
 import type { PhotoPickRequest } from './PhotoPickerDialog';
@@ -30,6 +35,8 @@ import type { JournalTripDto } from '@/lib/types';
 
 interface Options {
   book: Pick<UseBookResult, 'chapter' | 'history' | 'sequence' | 'trips'>;
+  /** The book's markers and the edits that change them. */
+  markers: { list: readonly JournalMarker[]; edits: BookEdits };
   onHoldEdge(dir: 'next' | 'prev'): void;
   /** Pages on screen, left to right: the tray works on one of them. */
   visible: readonly PageRef[];
@@ -54,10 +61,11 @@ type PointerHandlers = Pick<
 >;
 
 /** Design mode for the book: selection, the tag's actions, keyboard nudges and the drag controller, kept out of `JournalBook`. */
-export function useDesignSession({ book, onHoldEdge, visible, trayVariant, pickPhoto, pageTabs }: Options) {
+export function useDesignSession({ book, markers, onHoldEdge, visible, trayVariant, pickPhoto, pageTabs }: Options) {
   const { chapter, history, sequence } = book;
   const [design, setDesign] = useState(false);
   const [selected, setSelected] = useState<ElementRef | null>(null);
+  const [markerId, setMarkerId] = useState<string | null>(null);
   const [moveOpen, setMoveOpen] = useState(false);
   const [focus, setFocus] = useState<PageRef | null>(null);
   const [layoutsRequest, setLayoutsRequest] = useState(0);
@@ -162,6 +170,7 @@ export function useDesignSession({ book, onHoldEdge, visible, trayVariant, pickP
   /** Pressing an element on the page also opens its tab in the tray. */
   const selectOnPage = (ref: ElementRef | null) => {
     setSelected(ref);
+    if (ref) setMarkerId(null);
     if (ref) setElementRequest((count) => count + 1);
   };
 
@@ -185,8 +194,28 @@ export function useDesignSession({ book, onHoldEdge, visible, trayVariant, pickP
     tray: tray.dragSource,
   });
 
+  /** A marker and an element are never selected together. */
+  const selectMarker = (id: string | null) => {
+    setMarkerId(id);
+    if (id) setSelected(null);
+  };
+  const markerDrag = useMarkerDrag({
+    enabled: design,
+    markers: markers.list,
+    selectedId: markerId,
+    select: selectMarker,
+    patch: markers.edits.markers.patch,
+    begin: markers.edits.begin,
+    commit: markers.edits.markers.commit,
+    cancelEdit: () => void markers.edits.cancel(),
+  });
+  const marker = markerId ? markers.list.find((m) => m.id === markerId) : undefined;
+  if (markerId && !marker) setMarkerId(null);
+
   const setMode = (on: boolean) => {
     drag.cancel();
+    markerDrag.cancel();
+    setMarkerId(null);
     setDesign(on);
     setSelected(null);
     setMoveOpen(false);
@@ -199,10 +228,33 @@ export function useDesignSession({ book, onHoldEdge, visible, trayVariant, pickP
     []
   );
 
+  const handleMarkerKey = (event: KeyboardEvent, target: JournalMarker): boolean => {
+    if (event.key === 'Escape') {
+      setMarkerId(null);
+      return true;
+    }
+    if (event.key === 'Delete' || event.key === 'Backspace') {
+      markers.edits.markers.remove(target.id);
+      setMarkerId(null);
+      return true;
+    }
+    const delta = ARROW_DELTA[event.key];
+    if (!delta) return false;
+    if (!nudgeTimer.current) history.commit('pending');
+    else clearTimeout(nudgeTimer.current);
+    markers.edits.markers.patch(target.id, nudgeMarker(target, delta[0], delta[1], MARKER_NUDGE_PCT));
+    nudgeTimer.current = setTimeout(() => {
+      nudgeTimer.current = null;
+      history.commit('marker');
+    }, MARKER_NUDGE_COMMIT_MS);
+    return true;
+  };
+
   /** Returns true when the key was used for design work, so the book does not turn the page on it. */
   const handleKey = (event: KeyboardEvent): boolean => {
     if (!design) return false;
-    if (event.key === 'Escape' && drag.cancel()) return true;
+    if (event.key === 'Escape' && (drag.cancel() || markerDrag.cancel())) return true;
+    if (marker) return handleMarkerKey(event, marker);
     if (!selected) return false;
     if (event.key === 'Escape') {
       setSelected(null);
@@ -266,25 +318,30 @@ export function useDesignSession({ book, onHoldEdge, visible, trayVariant, pickP
       const page = e.target instanceof Element ? e.target.closest<HTMLElement>(DESIGN_PAGE) : null;
       if (page?.dataset.pageId) setFocus((cur) => (cur?.pageId === page.dataset.pageId ? cur : { tripId: page.dataset.tripId ?? '', pageId: page.dataset.pageId! }));
       drag.onPointerDown(e);
+      markerDrag.onPointerDown(e);
       turn.onPointerDown?.(e);
     },
     onPointerMove: (e) => {
       drag.onPointerMove(e);
+      markerDrag.onPointerMove(e);
       turn.onPointerMove?.(e);
     },
     onPointerUp: (e) => {
       drag.onPointerUp(e);
+      markerDrag.onPointerUp(e);
       turn.onPointerUp?.(e);
     },
     onPointerCancel: (e) => {
       drag.onPointerCancel(e);
+      markerDrag.onPointerCancel(e);
       turn.onPointerCancel?.(e);
     },
     onLostPointerCapture: (e) => {
       drag.onLostPointerCapture(e);
+      markerDrag.onLostPointerCapture(e);
       turn.onLostPointerCapture?.(e);
     },
   });
 
-  return { design, setMode, showLayouts, selectedId: selected?.elementId, element, handleKey, overlayFor, moveDialog, pointerHandlers, tray: tray.node };
+  return { design, setMode, showLayouts, selectedId: selected?.elementId, markerId: marker?.id ?? null, element, handleKey, overlayFor, moveDialog, pointerHandlers, tray: tray.node };
 }

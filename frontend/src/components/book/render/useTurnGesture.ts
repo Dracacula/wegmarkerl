@@ -10,6 +10,7 @@ const CONTROL = 'button, a, input, textarea, select, [contenteditable="true"], [
 export const TEXT_FIELD = 'input, textarea, select, [contenteditable=""], [contenteditable="true"]';
 const TURN_ARROW = '[data-testid="book-turn-prev"], [data-testid="book-turn-next"]';
 const ELEMENT = '[data-element-id]';
+const MARKER = '[data-marker-id]';
 /** A photo that opens full size on a tap still gives way to a swipe: only a drag turns the page, a tap never does. */
 const SWIPE_THROUGH = '[data-turn-through="true"]';
 const PAPER = '[data-testid="book-page"], [data-testid="book-cover"]';
@@ -61,6 +62,7 @@ export function useTurnGesture({ enabled, canStep, onStart, onEdgeTap, context, 
     if (target.closest(TURN_ARROW)) return 'turn-arrow';
     const control = target.closest(CONTROL);
     if (control && !control.matches(SWIPE_THROUGH)) return 'control';
+    if (target.closest(MARKER)) return 'marker';
     return target.closest(ELEMENT) ? 'element' : 'empty-paper';
   };
 

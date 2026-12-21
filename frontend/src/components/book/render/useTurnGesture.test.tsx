@@ -29,6 +29,7 @@ function setup(context: { design: boolean; hasSelection: boolean } = { design: f
           <div data-testid="book-page" data-mode={context.design ? 'design' : 'read'}>
             <div data-testid="paper-child" />
             <div data-testid="el" data-element-id="e1" />
+            <div data-testid="marker" data-marker-id="m1" />
             <textarea data-testid="note-text" />
           </div>
         </div>
@@ -87,6 +88,15 @@ describe('useTurnGesture turn intent', () => {
     swipe('paper-child');
     expect(onStart).not.toHaveBeenCalled();
   });
+  it.each([
+    ['design', true],
+    ['read', false],
+  ])('%s mode: a swipe from a marker never turns, with a mouse or a finger', (_mode, design) => {
+    const { onStart } = setup({ design, hasSelection: false });
+    swipe('marker');
+    swipe('marker', { pointerId: 7, pointerType: 'touch', button: 0 });
+    expect(onStart).not.toHaveBeenCalled();
+  });
   it('a swipe never turns while text is being edited', () => {
     const { onStart } = setup();
     screen.getByTestId('note-text').focus();
@@ -124,6 +134,11 @@ describe('useTurnGesture turn intent', () => {
     it('a tap on an element near the edge does not turn', () => {
       const { onEdgeTap } = setup();
       tapAt(390, 'el');
+      expect(onEdgeTap).not.toHaveBeenCalled();
+    });
+    it('a tap on a marker near the edge does not turn', () => {
+      const { onEdgeTap } = setup();
+      tapAt(390, 'marker');
       expect(onEdgeTap).not.toHaveBeenCalled();
     });
     it('a mouse click near the edge does not turn', () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MARKER_CATALOG, TAB_COLOURS } from './catalog';
-import { sanitizeMarkers } from './bookMarkers';
+import { sanitizeMarkers, sharedMarkers } from './bookMarkers';
+import type { SharedJournalMarkerDto } from '@/lib/types';
 
 const TRIP = '33333333-3333-4333-8333-333333333333';
 const { sticky, stage, maxOverhangFraction: overhang } = MARKER_CATALOG;
@@ -126,5 +127,38 @@ describe('sanitizeMarkers', () => {
 
   it('drops a NUL from text', () => {
     expect(sanitizeMarkers([note({ text: 'a\0b' })])[0].text).toBe('ab');
+  });
+});
+
+describe('sharedMarkers', () => {
+  const dto = (extra: Partial<SharedJournalMarkerDto>): SharedJournalMarkerDto => ({
+    id: 'm',
+    kind: 'sticky',
+    pageId: null,
+    edge: null,
+    offset: null,
+    colour: null,
+    text: null,
+    x: null,
+    y: null,
+    w: null,
+    rotation: null,
+    tint: null,
+    ...extra,
+  });
+
+  it('anchors a page marker to the shared trip and its page', () => {
+    const [marker] = sharedMarkers([dto({ kind: 'sticky', pageId: 'p1', text: 'hi', x: 5, y: 6, w: 20, rotation: 2, tint: 'sage' })], TRIP);
+    expect(marker).toMatchObject({ kind: 'sticky', anchor: { chapterTripId: TRIP, pageId: 'p1' }, text: 'hi', x: 5, y: 6, w: 20, rotation: 2, tint: 'sage' });
+  });
+
+  it('anchors a page-less tab to the chapter', () => {
+    const [marker] = sharedMarkers([dto({ kind: 'tab', edge: 'right', offset: 20, colour: 'navy', text: 'Day 1' })], TRIP);
+    expect(marker.anchor).toEqual({ chapterTripId: TRIP });
+    expect(marker.text).toBe('Day 1');
+  });
+
+  it('applies the same rules as the book: a page-less sticky and a bad edge are dropped', () => {
+    expect(sharedMarkers([dto({ kind: 'sticky', text: 'x', x: 1, y: 1, w: 20, rotation: 0 }), dto({ id: 'r', kind: 'ribbon', pageId: 'p1', edge: 'diagonal', offset: 5 })], TRIP)).toEqual([]);
   });
 });

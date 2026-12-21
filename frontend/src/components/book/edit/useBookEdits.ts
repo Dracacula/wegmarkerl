@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { TEXT_EDIT } from '../config/frontMatter';
+import type { JournalMarker } from '../domain/bookMarkers';
 import type { JournalBookContents, JournalBookCover, JournalBookDocument } from '../domain/bookDocument';
-import { withBookplateDesign, withBookplateName, withBookplateNote, withChapterEntry, withContentsLook, withContentsText, withCover, withCoverText } from '../domain/bookEdits';
+import { withMarkerPatch, withoutMarker, withBookplateDesign, withBookplateName, withBookplateNote, withChapterEntry, withContentsLook, withContentsText, withCover, withCoverText } from '../domain/bookEdits';
 import { BOOK_SCOPE_ID } from '../domain/bookScope';
 import type { UseBookResult } from '../state/useBook';
 import type { PhotoPickRequest } from './PhotoPickerDialog';
@@ -29,6 +30,13 @@ export interface BookEdits {
     setHidden(tripId: string, hidden: boolean): void;
     /** A pick from the contents toolbox: one undo step. */
     setLook(patch: { design?: string; days?: JournalBookContents['days'] }): void;
+  };
+  markers: {
+    /** Live change while a marker is dragged: no undo step until `commit`. */
+    patch(id: string, patch: Partial<JournalMarker>): void;
+    /** Closes what `patch` changed as one undo step. */
+    commit(label: string): void;
+    remove(id: string): void;
   };
   /** The field being typed in lost focus: its keystrokes close as one undo step. */
   settle(): void;
@@ -116,6 +124,11 @@ export function useBookEdits({ book, history, pickPhoto }: Options): BookEdits {
         renameChapter: (tripId, text) => type((doc) => withChapterEntry(doc, tripId, { title: text })),
         setHidden: (tripId, hidden) => apply('contents', (doc) => withChapterEntry(doc, tripId, { hidden })),
         setLook: (patch) => apply('contents', (doc) => withContentsLook(doc, patch)),
+      },
+      markers: {
+        patch: (id, patch) => live.current.book.update((doc) => withMarkerPatch(doc, id, patch)),
+        commit: (label) => live.current.history.commit(label),
+        remove: (id) => apply('marker-delete', (doc) => withoutMarker(doc, id)),
       },
       settle,
       begin,

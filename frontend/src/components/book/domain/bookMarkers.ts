@@ -1,4 +1,6 @@
 import { MARKER_CATALOG, TAB_COLOURS } from './catalog';
+import type { SharedJournalMarkerDto } from '@/lib/types';
+import { clampSticky } from './markerGeometry';
 
 export type JournalMarkerKind = 'ribbon' | 'tab' | 'sticky';
 
@@ -74,21 +76,15 @@ function edgeMarker(base: Pick<JournalMarker, 'id' | 'kind' | 'anchor'>, raw: Re
 }
 
 function sticky(base: Pick<JournalMarker, 'id' | 'kind' | 'anchor'>, raw: Record<string, unknown>): JournalMarker | undefined {
-  const { sticky: limits, stage, maxOverhangFraction } = MARKER_CATALOG;
+  const limits = MARKER_CATALOG.sticky;
   const body = text(raw.text, MARKER_CATALOG.stickyTextMax);
   if (body === undefined || !finite(raw.x) || !finite(raw.y) || !finite(raw.w) || !finite(raw.rotation)) return undefined;
 
-  const w = clamp(raw.w, limits.minW, limits.maxW);
-  const h = (w * stage.w) / stage.h;
-  const overhangW = maxOverhangFraction * w;
-  const overhangH = maxOverhangFraction * h;
   return {
     ...base,
     text: body,
     tint: oneOf(raw.tint, MARKER_CATALOG.stickyTints, MARKER_CATALOG.stickyTints[0]),
-    x: clamp(raw.x, -overhangW, 100 + overhangW - w),
-    y: clamp(raw.y, -overhangH, 100 + overhangH - h),
-    w,
+    ...clampSticky({ x: raw.x, y: raw.y, w: raw.w }),
     rotation: clamp(raw.rotation, limits.minRotation, limits.maxRotation),
   };
 }
@@ -113,4 +109,14 @@ export function sanitizeMarkers(raw: unknown): JournalMarker[] {
     markers.push(marker);
   }
   return markers;
+}
+
+/** Share links carry markers already filtered to the one chapter; they get the book's rules all the same. */
+export function sharedMarkers(dtos: readonly SharedJournalMarkerDto[], tripId: string): JournalMarker[] {
+  return sanitizeMarkers(
+    dtos.map(({ pageId, ...rest }) => ({
+      ...Object.fromEntries(Object.entries(rest).filter(([, value]) => value !== null)),
+      anchor: pageId === null ? { chapterTripId: tripId } : { chapterTripId: tripId, pageId },
+    }))
+  );
 }
