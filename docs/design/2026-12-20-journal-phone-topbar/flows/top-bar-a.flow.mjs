@@ -124,6 +124,7 @@ async function english(page, baseUrl) {
 
   await page.getByTestId('phone-menu-share').click();
   await page.getByTestId('share-sheet').waitFor({ timeout: LIMITS.waitMs });
+  await page.getByTestId('phone-menu-sheet').waitFor({ state: 'detached', timeout: LIMITS.waitMs });
   await shot('share-from-menu');
   await page.keyboard.press('Escape');
   await page.getByTestId('share-sheet').waitFor({ state: 'detached', timeout: LIMITS.waitMs });
@@ -131,6 +132,7 @@ async function english(page, baseUrl) {
   await openMenu(page);
   await page.getByTestId('phone-menu-chapter-settings').click();
   await page.getByTestId('chapter-settings-sheet').waitFor({ timeout: LIMITS.waitMs });
+  await page.getByTestId('phone-menu-sheet').waitFor({ state: 'detached', timeout: LIMITS.waitMs });
   await page.keyboard.press('Escape');
   await page.getByTestId('chapter-settings-sheet').waitFor({ state: 'detached', timeout: LIMITS.waitMs });
 

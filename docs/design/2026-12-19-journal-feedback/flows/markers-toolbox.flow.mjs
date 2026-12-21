@@ -178,7 +178,7 @@ async function run(page, baseUrl, shot, touch, cdp, label) {
       // Drag a tile onto the page.
       const beforeDrop = await markerIds(page);
       await page.getByTestId('tray-tab-page-markers').click();
-      const tile = centre(await page.getByTestId('marker-tile-sticky').boundingBox());
+      const tile = centre(await stableBox(page.getByTestId('marker-tile-sticky')));
       const target = await stableBox(page.locator('[data-marker-leaf]').first());
       await input.drag(tile, centre(target));
       await page.waitForTimeout(SETTLE_MS);
