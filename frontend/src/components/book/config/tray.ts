@@ -23,11 +23,11 @@ export const BOOK_TRAY_GROUPS: readonly TrayGroup[] = [
 ];
 
 export const TRAY = {
-  desk: { tabsH: 40, tabPadX: 12, rowPad: '10px 20px 12px', rowGap: 10, lipPx: 5 },
+  desk: { tabsH: 40, rowPad: '10px 20px 12px', rowGap: 10, lipPx: 5 },
   /** Sheet f: one row of tiles, or pulled up to the whole group (`fullMaxHeight` caps it and the group scrolls). A drag of `dragPx` on the handle switches. */
-  sheet: { tabsH: 42, tabPadX: 10, rowPad: '10px 12px 6px', rowGap: 8, radius: 18, handle: { w: 38, h: 5, dragPx: 24 }, fullMaxHeight: '46dvh' },
+  sheet: { tabsH: 42, rowPad: '10px 12px 6px', rowGap: 8, radius: 18, handle: { w: 38, h: 5, dragPx: 24 }, fullMaxHeight: '46dvh' },
   /** Landscape phone: a full-height column at the right edge, its width is `LANDSCAPE_PHONE.trayW`. */
-  side: { tabsH: 42, tabPadX: 10, rowPad: '10px 12px 12px', rowGap: 8 },
+  side: { tabsH: 42, rowPad: '10px 12px 12px', rowGap: 8 },
   /** Floor for the panel of the desk and the one-row sheet, so selecting an item (the element tab) never resizes the toolbox and moves the book. */
   panelMinPx: { desk: 134, sheet: 98 },
   /** Width of the fade on the edge of a tab or tile row that has more content beyond it. */

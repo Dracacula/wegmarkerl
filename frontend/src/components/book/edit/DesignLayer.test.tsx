@@ -167,9 +167,8 @@ describe('design mode', () => {
     await enterDesign();
     tap(photoEl());
     await screen.findByTestId('selection-thread');
-    fireEvent.click(screen.getByTestId('design-done'));
+    fireEvent.click(screen.getByTestId('read-toggle'));
     await waitFor(() => expect(screen.queryByTestId('selection-thread')).toBeNull());
-    expect(screen.queryByTestId('design-done')).toBeNull();
     expect(screen.getByTestId('read-toggle')).toHaveAttribute('aria-checked', 'true');
   });
 
@@ -203,12 +202,6 @@ describe('design mode', () => {
     await waitFor(() => expect(noteEl.style.touchAction).not.toBe('none'));
     fireEvent.focusOut(field);
     await waitFor(() => expect(noteEl.style.touchAction).toBe('none'));
-  });
-
-  it('Done is the green primary button', async () => {
-    await mounted();
-    await enterDesign();
-    expect(screen.getByTestId('design-done').style.background).toContain('--book-green');
   });
 
   it('Escape mid-carry returns the item with no change and keeps it selected', async () => {

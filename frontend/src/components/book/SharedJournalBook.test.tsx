@@ -132,7 +132,7 @@ describe('SharedJournalBook', () => {
     setViewport(desktop);
     open(journal());
     await openBook();
-    for (const id of ['design-toggle', 'design-done', 'tray', 'quick-add', 'page-sheet-contents']) {
+    for (const id of ['design-toggle', 'read-toggle', 'tray', 'quick-add', 'page-sheet-contents']) {
       expect(screen.queryByTestId(id)).toBeNull();
     }
     expect(screen.queryByRole('button', { name: /design/i })).toBeNull();

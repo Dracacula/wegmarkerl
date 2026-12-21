@@ -137,7 +137,7 @@ async function landscape(page, shot) {
   await shot('landscape-read');
 
   await testId(page, 'design-toggle').click();
-  await page.getByTestId('design-done').waitFor({ timeout: LIMITS.waitMs });
+  await page.locator('[data-testid=\"design-toggle\"][aria-checked=\"true\"]').waitFor({ timeout: LIMITS.waitMs });
   await page.waitForTimeout(SETTLE_MS);
   const tray = page.getByTestId('tray');
   await tray.waitFor({ timeout: LIMITS.waitMs });
@@ -154,7 +154,7 @@ async function landscape(page, shot) {
   assert.equal(await page.getByRole('tablist').evaluate((el) => getComputedStyle(el).overflowX), 'auto', 'the side sheet tabs do not scroll');
   await shot('landscape-design');
 
-  await page.getByTestId('design-done').click();
+  await page.getByTestId('read-toggle').click();
   await testId(page, 'design-toggle').waitFor({ timeout: LIMITS.waitMs });
   await page.waitForTimeout(SETTLE_MS);
   assert.equal(await page.getByTestId('tray').count(), 0, 'the toolbox stayed after Done');
@@ -173,7 +173,7 @@ async function desktop(page, baseUrl, shot) {
   assert.ok(Math.abs(box.width - 13) <= TOLERANCE * 2, `the desk ribbon is ${box.width} px wide`);
   assert.ok(box.y + box.height > frame.y + frame.height, 'the desk ribbon tail no longer hangs below the book');
   await testId(page, 'design-toggle').click();
-  await page.getByTestId('design-done').waitFor({ timeout: LIMITS.waitMs });
+  await page.locator('[data-testid=\"design-toggle\"][aria-checked=\"true\"]').waitFor({ timeout: LIMITS.waitMs });
   await page.waitForTimeout(SETTLE_MS);
   const tray = page.getByTestId('tray');
   assert.equal(await tray.getAttribute('data-variant'), 'desk', 'the desk toolbox changed its variant');
@@ -183,7 +183,7 @@ async function desktop(page, baseUrl, shot) {
   assert.ok(Math.abs(trayBox.y + trayBox.height - size.height) <= TOLERANCE * 2, 'the desk toolbox is not at the bottom');
   assert.ok(trayBox.width >= size.width - 2, 'the desk toolbox no longer spans the width');
   await shot('desktop-design');
-  await page.getByTestId('design-done').click();
+  await page.getByTestId('read-toggle').click();
   await testId(page, 'design-toggle').waitFor({ timeout: LIMITS.waitMs });
 }
 

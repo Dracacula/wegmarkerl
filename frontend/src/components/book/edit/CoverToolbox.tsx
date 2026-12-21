@@ -11,6 +11,7 @@ import { COVER_OPTIONS } from '../domain/catalog';
 import { CoverEmblem } from '../render/CoverEmblem';
 import { EditableText } from './EditableText';
 import { ChipControl, CONTROL_RING, ControlGroup, SwatchControl } from './TrayControls';
+import { COVER_TAB_ICONS } from './trayIcons';
 import { TrayFrame, type TrayTab, type TrayVariant } from './TrayFrame';
 import type { BookEdits } from './useBookEdits';
 
@@ -33,7 +34,10 @@ interface Props {
 const BLIND_FOIL = 'var(--book-weave), var(--book-linen)';
 const TINT = COVER_TINT;
 
-const TABS: readonly TrayTab[] = COVER_TABS.map((id) => ({ id, label: id, tint: TINT }));
+const TABS: readonly TrayTab[] = COVER_TABS.map((id) => {
+  const Icon = COVER_TAB_ICONS[id];
+  return { id, label: id, tint: TINT, icon: <Icon aria-hidden="true" width={15} height={15} /> };
+});
 
 function FoilDisc({ foil }: { foil: string }) {
   const blind = foil === 'blind';
@@ -81,7 +85,7 @@ export function CoverToolbox({ cover, displayName, photoUrl, edits, variant, req
     setTab(request.tab);
   }
 
-  const tabs = TABS.map((entry) => ({ ...entry, label: t(`book.cover.toolbox.tab.${entry.id}`), dot: entry.id === tab }));
+  const tabs = TABS.map((entry) => ({ ...entry, label: t(`book.cover.toolbox.tab.${entry.id}`) }));
   const choose = (patch: Partial<JournalBookCover>) => {
     if ((Object.keys(patch) as (keyof JournalBookCover)[]).every((key) => cover[key] === patch[key])) return;
     edits.cover.set(patch);

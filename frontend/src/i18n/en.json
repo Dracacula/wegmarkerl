@@ -752,6 +752,7 @@
     "share": {
       "beginsOn": "This journal begins on {{date}}",
       "button": "Share",
+      "unavailable": "Nothing to share on this page",
       "title": "Share this chapter",
       "linkName": "Link name",
       "optional": "optional",
@@ -959,7 +960,6 @@
         "ink": "Ink",
         "mode": "Type"
       },
-      "done": "Done",
       "read": "Read",
       "modeLabel": "Mode",
       "replacePhoto": "Replace photo"

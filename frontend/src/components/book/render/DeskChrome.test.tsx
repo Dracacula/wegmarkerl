@@ -9,6 +9,7 @@ import { defaultBookDocument } from '../domain/bookDocument';
 import type { JournalPageDocV2 } from '../domain/chapterDocument';
 import { JournalBook } from '../JournalBook';
 import { headerHost } from './headerHost.testutil';
+import { DESK_STATUS_SLOT } from '../config/shell';
 
 const mocks = vi.hoisted(() => ({ journal: vi.fn(), book: vi.fn() }));
 
@@ -130,25 +131,41 @@ describe('desk without chrome', () => {
       expect(inHeader('header-actions').queryByRole('status')).toBeNull();
     });
 
-    it('shows undo, redo and Done in the header while designing, without the quick add', async () => {
+    it('keeps one mode slot: quick add while reading, undo and redo while designing, and no Done button', async () => {
       setViewport(true);
       await mounted(TRIP_A);
-      expect(inHeader('header-actions').queryByTestId('design-done')).toBeNull();
+      const slotIds = () => [...screen.getByTestId('desk-actions').querySelectorAll('[data-fold-item]')].map((node) => (node as HTMLElement).dataset.foldItem);
+      expect(screen.queryByTestId('design-done')).toBeNull();
+      expect(slotIds().slice(0, 2)).toEqual(['status', 'mode']);
+      expect(screen.getByTestId('status-slot').className).toContain(DESK_STATUS_SLOT.wide);
+      expect(inHeader('header-actions').getByTestId('quick-add-open')).toBeInTheDocument();
+      const readingIds = slotIds();
       fireEvent.click(inHeader('header-center').getByTestId('design-toggle'));
       const actions = inHeader('header-actions');
       expect(await actions.findByTestId('design-undo')).toBeInTheDocument();
       expect(actions.getByTestId('design-redo')).toBeInTheDocument();
       expect(actions.queryByTestId('quick-add-open')).toBeNull();
-      const ids = [...screen.getByTestId('desk-actions').querySelectorAll('[data-fold-item]')].map((node) => (node as HTMLElement).dataset.foldItem);
-      expect(ids).toEqual(['status', 'history', 'separator', 'done']);
+      expect(actions.queryByTestId('design-done')).toBeNull();
+      expect(slotIds()).toEqual(readingIds);
+      expect(within(screen.getByTestId('status-slot')).getByRole('status', { name: 'Saved' })).toBeInTheDocument();
       expect(actions.getByRole('status', { name: 'Saved' })).toBeInTheDocument();
       expect(actions.getByTestId('design-undo')).toHaveAttribute('title', 'Undo (Ctrl+Z)');
       expect(actions.getByTestId('design-redo')).toHaveAttribute('title', 'Redo (Ctrl+Shift+Z, also Ctrl+Y)');
       expect(screen.getByTestId('app-header')).toHaveAttribute('data-design', 'true');
-      fireEvent.click(actions.getByTestId('design-done'));
-      await waitFor(() => expect(inHeader('header-actions').queryByTestId('design-done')).toBeNull());
+      fireEvent.click(inHeader('header-center').getByTestId('read-toggle'));
+      await waitFor(() => expect(inHeader('header-actions').queryByTestId('design-undo')).toBeNull());
       expect(inHeader('header-actions').getByTestId('quick-add-open')).toBeInTheDocument();
       expect(screen.getByTestId('app-header')).toHaveAttribute('data-design', 'false');
+    });
+
+    it('always draws Share last in the group; without a trip on the page it is disabled and says why', async () => {
+      setViewport(true);
+      await mounted();
+      const share = await inHeader('header-actions').findByTestId('share-open');
+      expect(share).toBeDisabled();
+      expect(share).toHaveAttribute('title', 'Nothing to share on this page');
+      expect(share.closest('[data-fold-item]')?.getAttribute('data-fold-item')).toBe('share');
+      expect(screen.getByTestId('desk-actions').lastElementChild).toBe(share.closest('[data-fold-item]'));
     });
 
     it('still turns with the arrow keys, and the corner buttons are in the tab order', async () => {
@@ -403,10 +420,10 @@ describe('desk without chrome', () => {
       expect(within(screen.getByTestId('phone-header')).getByTestId('page-counter')).toBeInTheDocument();
       expect(screen.queryByRole('navigation', { name: 'Pages' })).toBeNull();
       fireEvent.click(screen.getByTestId('design-toggle'));
-      await screen.findByTestId('design-done');
+      await waitFor(() => expect(screen.getByTestId('design-toggle')).toHaveAttribute('aria-checked', 'true'));
       expect(screen.getAllByTestId('phone-header')).toHaveLength(1);
       expect(screen.queryByTestId('app-header')).toBeNull();
-      fireEvent.click(screen.getByTestId('design-done'));
+      fireEvent.click(screen.getByTestId('read-toggle'));
       await screen.findByTestId('quick-add-open');
       expect(screen.queryByTestId('app-header')).toBeNull();
     });
@@ -416,7 +433,7 @@ describe('desk without chrome', () => {
       await mounted(TRIP_A);
       header.mockClear();
       fireEvent.click(screen.getByTestId('design-toggle'));
-      await screen.findByTestId('design-done');
+      await waitFor(() => expect(screen.getByTestId('design-toggle')).toHaveAttribute('aria-checked', 'true'));
       expect(header).not.toHaveBeenCalled();
     });
   });

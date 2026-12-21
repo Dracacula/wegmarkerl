@@ -97,7 +97,7 @@ async function mounted(book: JournalBookDto = bookWith()) {
 
 const enterDesign = async () => {
   fireEvent.click(screen.getByTestId('design-toggle'));
-  await waitFor(() => expect(screen.getByTestId('design-done')).toBeInTheDocument());
+  await waitFor(() => expect(screen.getByTestId('design-toggle')).toHaveAttribute('aria-checked', 'true'));
 };
 
 const openInside = async () => {
@@ -277,7 +277,7 @@ describe('the cover toolbox', () => {
     expect(screen.queryByTestId('tray-tab-material')).toBeNull();
     expect(screen.getByTestId('tray-tab-memories')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByTestId('design-done'));
+    fireEvent.click(screen.getByTestId('read-toggle'));
     await waitFor(() => expect(screen.queryByTestId('tray')).toBeNull());
   });
 
@@ -537,7 +537,7 @@ describe('the contents flag and the photo window in design mode', () => {
     expect(flag).not.toHaveTextContent(/page/i);
     expect(flag).toHaveTextContent('Lists itself');
     expect(within(flag).queryByRole('button')).toBeNull();
-    fireEvent.click(screen.getByTestId('design-done'));
+    fireEvent.click(screen.getByTestId('read-toggle'));
     await waitFor(() => expect(screen.queryByTestId('contents-flag')).toBeNull());
   });
 
@@ -555,8 +555,8 @@ describe('the contents flag and the photo window in design mode', () => {
     fireEvent.click(await screen.findByTestId('photo-choice-img-1'));
     await waitFor(() => expect(screen.getByTestId('book-cover-window').querySelector('img')).not.toBeNull());
 
-    fireEvent.click(screen.getByTestId('design-done'));
-    await waitFor(() => expect(screen.queryByTestId('design-done')).toBeNull());
+    fireEvent.click(screen.getByTestId('read-toggle'));
+    await waitFor(() => expect(screen.getByTestId('read-toggle')).toHaveAttribute('aria-checked', 'true'));
     expect(screen.getByTestId('book-cover-window').querySelector('img')).not.toBeNull();
   });
 });

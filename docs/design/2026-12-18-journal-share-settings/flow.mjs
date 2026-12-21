@@ -172,7 +172,7 @@ async function germanPopovers(page, baseUrl, viewport, shot) {
 
 async function designPopover(page, shot) {
   await page.getByTestId('design-toggle').click();
-  await page.getByTestId('design-done').waitFor({ timeout: LIMITS.waitMs });
+  await page.locator('[data-testid=\"design-toggle\"][aria-checked=\"true\"]').waitFor({ timeout: LIMITS.waitMs });
   await page.waitForTimeout(LIMITS.settleMs);
   try {
     for (const [button, popoverId] of [['share-open', 'share-popover']]) {
@@ -201,7 +201,7 @@ async function designPopover(page, shot) {
       await popover.waitFor({ state: 'detached', timeout: PROBE_TIMEOUT });
     }
   } finally {
-    await page.getByTestId('design-done').click();
+    await page.getByTestId('read-toggle').click();
     await page.getByTestId('design-toggle').waitFor({ timeout: LIMITS.waitMs });
   }
 }
@@ -333,7 +333,7 @@ async function undecidedAgainThenKeep(page, baseUrl, shot) {
 
 async function viewer(page, baseUrl, shot) {
   await openChapter(page, baseUrl);
-  assert.equal(await present(page, 'share-open'), false, 'a viewer was given Share');
+  assert.equal(await testId(page, 'share-open').isDisabled(), true, 'a viewer was given Share');
   assert.equal(await present(page, 'opt-in-banner'), false, 'a viewer was shown the opt-in');
   await testId(page, 'chapter-settings-open').click();
   const popover = page.getByTestId('chapter-settings-popover');
@@ -348,7 +348,8 @@ async function viewer(page, baseUrl, shot) {
 async function noControlsOnCover(page, baseUrl) {
   await page.goto(`${baseUrl}/journal`);
   await testId(page, 'book-cover').waitFor({ timeout: LIMITS.waitMs });
-  assert.equal(await present(page, 'share-open'), false, 'Share shows on the cover');
+  assert.equal(await present(page, 'share-open'), true, 'the Share placeholder is missing on the cover');
+  assert.equal(await testId(page, 'share-open').isDisabled(), true, 'Share is enabled on the cover');
   assert.equal(await present(page, 'chapter-settings-open'), false, 'Chapter settings show on the cover');
 }
 
@@ -360,7 +361,7 @@ async function desktop({ page, baseUrl, viewport, shot }) {
     await noControlsOnCover(page, baseUrl);
     const chapter = await openChapter(page, baseUrl);
     const order = await page.getByTestId('desk-actions').evaluate((group) => [...group.querySelectorAll('[data-fold-item]')].map((node) => node.dataset.foldItem));
-    assert.deepEqual(order.slice(-2), ['quickAdd', 'share'], `the header order is ${order.join(', ')}`);
+    assert.deepEqual(order.slice(-2), ['mode', 'share'], `the header order is ${order.join(', ')}`);
     await shareLifecycle(page, chapter, shot);
     await ownerSettings(page, shot);
     await designPopover(page, shot);

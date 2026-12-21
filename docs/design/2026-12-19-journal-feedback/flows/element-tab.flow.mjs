@@ -52,7 +52,7 @@ const press = async (page, at, touch) => (touch ? page.touchscreen.tap(at.x, at.
 async function enterDesign(page) {
   if ((await page.getByTestId('design-toggle').getAttribute('aria-checked')) !== 'true') {
     await page.getByTestId('design-toggle').click();
-    await page.getByTestId('design-done').waitFor({ timeout: LIMITS.waitMs });
+    await page.locator('[data-testid=\"design-toggle\"][aria-checked=\"true\"]').waitFor({ timeout: LIMITS.waitMs });
   }
   await page.waitForTimeout(SETTLE_MS);
 }
@@ -116,13 +116,13 @@ async function assertTabLeads(page, label) {
   assert.equal(first, 'tray-tab-element', `${label}: the element tab does not lead the tab row`);
   assert.equal(await selectedTab(page), 'tray-tab-element', `${label}: the element tab is not active after pressing the item`);
   const paint = await page.evaluate(() => {
-    const dot = document.querySelector('[data-testid="tray-tab-element"] i');
     const rule = document.querySelector('[data-testid="tray-rule"]');
     const side = document.querySelector('[data-testid="tray"][data-variant="side"]');
-    return { dot: getComputedStyle(dot).backgroundColor, rule: rule ? getComputedStyle(rule).backgroundColor : side ? getComputedStyle(side).borderLeftColor : null };
+    return { dot: document.querySelector('[data-testid="tray-tab-element"] i')?.tagName ?? null, rule: rule ? getComputedStyle(rule).backgroundColor : side ? getComputedStyle(side).borderLeftColor : null };
   });
   assert.ok(paint.rule, `${label}: the toolbox shows no rule in the element colour`);
-  assert.equal(paint.rule, paint.dot, `${label}: the toolbox rule ${paint.rule} is not the element tint ${paint.dot}`);
+  assert.equal(paint.dot, null, `${label}: the element tab still carries a tint dot`);
+  assert.notEqual(paint.rule, 'rgba(0, 0, 0, 0)', `${label}: the toolbox rule is transparent`);
 }
 
 async function assertTouchSizes(page, label) {

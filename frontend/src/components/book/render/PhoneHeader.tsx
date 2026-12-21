@@ -1,12 +1,10 @@
 import type { ReactNode } from 'react';
 import { DESK_BAR_H } from '../config/shell';
-import { DoneButton, ModeSwitch, UndoRedoButtons } from '../edit/DesignControls';
+import { ModeSwitch, UndoRedoButtons } from '../edit/DesignControls';
 import type { BookHistoryApi } from '../state/useBook';
 
-/** Beside a 32 px control, the 6 px its 44 px target reaches past it; two neighbours then sit 12 px apart. */
-const SLOT = 'mx-1.5 inline-flex shrink-0';
-/** The last control gives back 2 px of its margin: at 320 px the German design bar would otherwise reach 2 px past the screen. */
-const END_SLOT = 'ml-1.5 mr-1 inline-flex shrink-0';
+/** Circles are 40 px in 44 px targets, so a 2 px margin on each side keeps neighbouring targets from overlapping. */
+const SLOT = 'mx-0.5 inline-flex shrink-0';
 /** The logo is a 44 px target; under 360 px there is no room for it and the menu has the same destination. */
 const LOGO_SLOT = 'mx-1.5 hidden shrink-0 min-[360px]:inline-flex';
 
@@ -48,7 +46,9 @@ export function PhoneHeader({ design, onDesign, history, logo, counter, quickAdd
   return (
     <PhoneBar saving={saving}>
       {logo && <span className={LOGO_SLOT}>{logo}</span>}
-      <ModeSwitch design={design} onChange={onDesign} touch />
+      <span className="ml-1 inline-flex shrink-0">
+        <ModeSwitch design={design} onChange={onDesign} touch />
+      </span>
       <div className="min-w-0 flex-1" />
       {design ? (
         <>
@@ -57,9 +57,6 @@ export function PhoneHeader({ design, onDesign, history, logo, counter, quickAdd
           </span>
           {counter}
           {menu && <span className={SLOT}>{menu}</span>}
-          <span className={END_SLOT}>
-            <DoneButton onDone={() => onDesign(false)} iconOnly touch />
-          </span>
         </>
       ) : (
         <>

@@ -155,8 +155,9 @@ export function Tray({ page, chapter, trip, variant, idle = false, layoutsReques
       setElementFor(null);
     }
   };
+  const ElementIcon = elementTab ? TRAY_TYPE_ICONS[elementTab.element.type] : null;
   const tabs: TrayTab[] = [
-    ...(elementTab ? [{ id: ELEMENT_TAB, label: t(`book.tray.elementTab.${elementTab.element.type}`), tint: elementTab.tint, dot: true, divider: true }] : []),
+    ...(elementTab ? [{ id: ELEMENT_TAB, label: t(`book.tray.elementTab.${elementTab.element.type}`), tint: elementTab.tint, icon: ElementIcon && <ElementIcon aria-hidden="true" width={15} height={15} /> }] : []),
     ...groups.map(({ id }) => {
       const Icon = TRAY_GROUP_ICONS[id];
       return { id, label: groupLabel(id), description: id === 'layouts' ? layoutsTitle : groupLabel(id), icon: <Icon aria-hidden="true" width={15} height={15} /> };

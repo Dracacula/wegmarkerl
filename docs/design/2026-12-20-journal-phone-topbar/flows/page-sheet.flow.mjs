@@ -87,7 +87,7 @@ async function readAndDesign(page, baseUrl) {
     await page.waitForTimeout(SETTLE_MS);
 
     await testId(page, 'design-toggle').click();
-    await page.getByTestId('design-done').waitFor({ timeout: LIMITS.waitMs });
+    await page.locator('[data-testid=\"design-toggle\"][aria-checked=\"true\"]').waitFor({ timeout: LIMITS.waitMs });
     await page.waitForTimeout(SETTLE_MS);
     await shot('design-closed');
     assert.ok((await headerOverflow(page)) <= OVERFLOW_SLACK, `the design header overflows by ${await headerOverflow(page)} px`);
@@ -147,7 +147,7 @@ async function narrowGerman(page, baseUrl) {
   assert.ok((await sheet.evaluate((el) => el.scrollWidth - el.clientWidth)) <= OVERFLOW_SLACK, 'the 320 px sheet scrolls sideways');
   await closeSheet(page);
   await testId(page, 'design-toggle').click();
-  await page.getByTestId('design-done').waitFor({ timeout: LIMITS.waitMs });
+  await page.locator('[data-testid=\"design-toggle\"][aria-checked=\"true\"]').waitFor({ timeout: LIMITS.waitMs });
   await page.waitForTimeout(SETTLE_MS);
   await shot('de-320-design');
   await openSheet(page);

@@ -151,7 +151,7 @@ async function desktop(page, shot) {
   await shot('design-tray-decor-dark');
   await setTheme(page, false);
 
-  await page.getByTestId('design-done').click();
+  await page.getByTestId('read-toggle').click();
   await page.getByTestId('quick-add-open').click();
   await page.getByTestId('quick-add-note').click();
   await page.getByTestId('quick-add-text').fill(QUICK_NOTE);

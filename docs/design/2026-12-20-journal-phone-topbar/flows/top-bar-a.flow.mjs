@@ -15,7 +15,7 @@ const SLACK = 0.5;
 const BOOK_TOP_MAX = 64;
 const NARROW_LOGO_MIN = 360;
 const READ_ORDER = ['app-logo', 'read-toggle', 'design-toggle', 'quick-add-open', 'page-counter', 'phone-menu'];
-const DESIGN_ORDER = ['app-logo', 'read-toggle', 'design-toggle', 'design-undo', 'design-redo', 'page-counter', 'phone-menu', 'design-done'];
+const DESIGN_ORDER = ['app-logo', 'read-toggle', 'design-toggle', 'design-undo', 'design-redo', 'page-counter', 'phone-menu'];
 
 const shooter = (page) => async (name) => {
   await mkdir(SHOT_DIR, { recursive: true });
@@ -91,7 +91,7 @@ async function closeMenu(page) {
 
 async function toDesign(page) {
   await testId(page, 'design-toggle').click();
-  await page.getByTestId('design-done').waitFor({ timeout: LIMITS.waitMs });
+  await page.locator('[data-testid=\"design-toggle\"][aria-checked=\"true\"]').waitFor({ timeout: LIMITS.waitMs });
   await page.waitForTimeout(SETTLE_MS);
 }
 
@@ -157,7 +157,7 @@ async function english(page, baseUrl) {
   await setTheme(page, true);
   await shot('design-bar-dark');
   await setTheme(page, false);
-  await testId(page, 'design-done').click();
+  await testId(page, 'read-toggle').click();
   await page.getByTestId('design-toggle').waitFor({ timeout: LIMITS.waitMs });
 }
 
@@ -177,7 +177,7 @@ async function narrowGerman(page, baseUrl) {
   await toDesign(page);
   await assertBar(page, DESIGN_ORDER, 'de-320 design', NARROW_SIZE.width);
   await shot('de-320-design');
-  await testId(page, 'design-done').click();
+  await testId(page, 'read-toggle').click();
 }
 
 export default async function ({ page, baseUrl, viewport }) {

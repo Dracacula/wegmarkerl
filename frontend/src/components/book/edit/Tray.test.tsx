@@ -141,7 +141,7 @@ describe('tray in design mode', () => {
     expect(screen.queryByTestId('tray')).toBeNull();
     await enterDesign();
     expect(await screen.findByTestId('tray')).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('design-done'));
+    fireEvent.click(screen.getByTestId('read-toggle'));
     await waitFor(() => expect(screen.queryByTestId('tray')).toBeNull());
   });
 
@@ -358,7 +358,7 @@ describe('save problems and the notepad while designing', () => {
     openTab('memories');
     fireEvent.click(await screen.findByTestId('tray-item-quote'));
     await screen.findByTestId('sync-bar', undefined, { timeout: 4000 });
-    fireEvent.click(screen.getByTestId('design-done'));
+    fireEvent.click(screen.getByTestId('read-toggle'));
     fireEvent.click(await screen.findByTestId('sync-bar'));
     expect(await screen.findByTestId('sync-error')).toBeInTheDocument();
   });
@@ -369,7 +369,7 @@ describe('save problems and the notepad while designing', () => {
     expect(screen.queryByTestId('quick-add-pad')).toBeNull();
     await enterDesign();
     expect(screen.queryByTestId('quick-add-open')).toBeNull();
-    fireEvent.click(screen.getByTestId('design-done'));
+    fireEvent.click(screen.getByTestId('read-toggle'));
     expect(await screen.findByTestId('quick-add-open')).toBeInTheDocument();
   });
 });

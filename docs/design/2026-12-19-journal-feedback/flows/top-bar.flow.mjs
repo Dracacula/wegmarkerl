@@ -3,7 +3,7 @@ import { LIMITS, MOBILE_SIZE, openBook, testId } from '../../2026-12-17-journal-
 
 const PHONE_MAX_WIDTH = 600;
 const SETTLE_MS = 300;
-const DESIGN_ORDER = ['status', 'history', 'separator', 'share', 'done'];
+const DESIGN_ORDER = ['status', 'mode', 'share'];
 const APP_HEADER = 'header:not([data-testid="phone-header"])';
 
 const api = (page, path) =>
@@ -35,22 +35,22 @@ const focused = (page, id) => page.getByTestId(id).evaluate((node) => node === d
 async function desktop(page, baseUrl, shot) {
   await openOwnChapter(page, baseUrl);
 
-  assert.ok((await foldIds(page)).includes('quickAdd'), 'Read mode lost Quick add');
+  assert.equal(await page.getByTestId('quick-add-open').count(), 1, 'Read mode lost Quick add');
   assert.equal(await page.getByTestId('chapter-settings-open').count(), 0, 'a separate chapter settings button is still in the header');
   assert.ok((await navButtons(page)) >= 2, 'Atlas and Journal nav are missing in Read mode');
 
   await testId(page, 'design-toggle').click();
-  await page.getByTestId('design-done').waitFor({ timeout: LIMITS.waitMs });
+  await page.locator('[data-testid=\"design-toggle\"][aria-checked=\"true\"]').waitFor({ timeout: LIMITS.waitMs });
   await page.waitForTimeout(SETTLE_MS);
   assert.deepEqual(await foldIds(page), DESIGN_ORDER, 'design header order');
   assert.equal(await page.getByTestId('quick-add-open').count(), 0, 'Quick add is still in the design header');
-  assert.equal((await testId(page, 'design-done').boundingBox()).width, 32, 'Done is wider than the 32 px green check');
-  assert.equal(await navButtons(page), 0, 'Atlas and Journal nav show in Design mode');
+  assert.equal(await page.getByTestId('design-done').count(), 0, 'a Done button is still in the design header');
+  assert.ok((await navButtons(page)) >= 2, 'Atlas and Journal nav are missing in Design mode');
 
   const x = async (selector) => (await page.locator(selector).first().boundingBox()).x;
   const status = await page.getByTestId('desk-actions').getByRole('status').first();
   assert.equal(await status.evaluate((node) => Boolean(node.closest('button'))), false, 'save status is a button');
-  const xs = [await status.boundingBox().then((box) => box.x), await x('[data-testid="design-undo"]'), await x('[data-testid="design-redo"]'), await x('[data-fold-item="separator"] span'), await x('[data-testid="share-open"]'), await x('[data-testid="design-done"]')];
+  const xs = [await status.boundingBox().then((box) => box.x), await x('[data-testid="design-undo"]'), await x('[data-testid="design-redo"]'), await x('[data-testid="share-open"]')];
   assert.deepEqual([...xs].sort((a, b) => a - b), xs, `header items are not left to right in panel D order: ${xs}`);
 
   const title = (id) => testId(page, id).getAttribute('title');
@@ -86,7 +86,7 @@ async function desktop(page, baseUrl, shot) {
   await page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'share-open', null, { timeout: LIMITS.waitMs });
   assert.equal(await focused(page, 'share-open'), true, 'Escape did not return focus to Share');
 
-  await testId(page, 'design-done').click();
+  await testId(page, 'read-toggle').click();
   await page.getByTestId('quick-add-open').waitFor({ timeout: LIMITS.waitMs });
   assert.ok((await navButtons(page)) >= 2, 'Atlas and Journal nav did not return in Read mode');
 }
@@ -98,11 +98,11 @@ async function phone(page, baseUrl) {
   await page.waitForTimeout(SETTLE_MS);
   assert.equal(await page.locator(APP_HEADER).count(), 0, 'an app header shows above the phone bar in Read mode');
   await testId(page, 'design-toggle').click();
-  await page.getByTestId('design-done').waitFor({ timeout: LIMITS.waitMs });
+  await page.locator('[data-testid=\"design-toggle\"][aria-checked=\"true\"]').waitFor({ timeout: LIMITS.waitMs });
   await page.waitForTimeout(SETTLE_MS);
   assert.equal(await page.locator(APP_HEADER).count(), 0, 'an app header shows above the phone bar in Design');
   assert.equal(await navButtons(page), 0, 'Atlas and Journal nav show on the phone');
-  await testId(page, 'design-done').click();
+  await testId(page, 'read-toggle').click();
   await page.getByTestId('design-toggle').waitFor({ timeout: LIMITS.waitMs });
 }
 

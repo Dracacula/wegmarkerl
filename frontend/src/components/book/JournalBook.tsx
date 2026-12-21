@@ -289,7 +289,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
             <DeskActions
               anchor={switchAnchor}
               watch={`${i18n.language}|${saveState(bookState, visibleChapters.map((chapterEntry) => chapterEntry.tripId))}`}
-              items={deskActionItems({ book: bookState, chapters: visibleChapters, design: design.design, history, onDone: () => design.setMode(false), chapterActions: sharingChrome.deskItems })}
+              items={deskActionItems({ book: bookState, chapters: visibleChapters, design: design.design, history, chapterActions: sharingChrome.deskItems })}
             />
           ),
         }

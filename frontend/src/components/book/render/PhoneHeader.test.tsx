@@ -9,7 +9,7 @@ beforeAll(() => setAppLocale('en'));
 const history = (overrides: Partial<BookHistoryApi> = {}) => ({ canUndo: true, canRedo: false, undo: vi.fn(), redo: vi.fn(), ...overrides }) as BookHistoryApi;
 const stub = (id: string) => <button type="button" data-testid={id} />;
 
-const BAR_ITEMS = '[data-testid="app-logo"], [data-testid="read-toggle"], [data-testid="design-toggle"], [data-testid="quick-add-open"], [data-testid="design-undo"], [data-testid="design-redo"], [data-testid="page-counter"], [data-testid="phone-menu"], [data-testid="design-done"]';
+const BAR_ITEMS = '[data-testid="app-logo"], [data-testid="read-toggle"], [data-testid="design-toggle"], [data-testid="quick-add-open"], [data-testid="design-undo"], [data-testid="design-redo"], [data-testid="page-counter"], [data-testid="phone-menu"]';
 const order = () => [...screen.getByTestId('phone-header').querySelectorAll(BAR_ITEMS)].map((node) => node.getAttribute('data-testid'));
 
 function setup(overrides: Partial<React.ComponentProps<typeof PhoneHeader>> = {}) {
@@ -51,20 +51,45 @@ describe('PhoneHeader while reading', () => {
 });
 
 describe('PhoneHeader while designing', () => {
-  it('is one bar: logo, switch, undo, redo, counter, menu and Done, with no Add to today', () => {
+  it('is one bar: logo, switch, undo, redo, counter and menu, with no Done and no Add to today', () => {
     setup({ design: true, quickAdd: undefined });
-    expect(order()).toEqual(['app-logo', 'read-toggle', 'design-toggle', 'design-undo', 'design-redo', 'page-counter', 'phone-menu', 'design-done']);
+    expect(order()).toEqual(['app-logo', 'read-toggle', 'design-toggle', 'design-undo', 'design-redo', 'page-counter', 'phone-menu']);
     expect(screen.getByRole('radio', { name: /design/i })).toBeChecked();
   });
 
-  it('Done is an icon-only green check named Done and leaves design mode', () => {
+  it('has no Done button: the Read toggle ends design', () => {
     const { onDesign } = setup({ design: true });
-    const done = screen.getByTestId('design-done');
-    expect(done).toHaveAccessibleName('Done');
-    expect(done).not.toHaveTextContent('Done');
-    expect(done.style.background).toContain('--book-green');
-    fireEvent.click(done);
+    expect(screen.queryByTestId('design-done')).toBeNull();
+    fireEvent.click(screen.getByTestId('read-toggle'));
     expect(onDesign).toHaveBeenCalledWith(false);
+  });
+
+  it('the switch is icon-only with Read and Design as names and tooltips, in a fully rounded track', () => {
+    setup();
+    expect(screen.getByTestId('read-toggle')).toHaveAccessibleName('Read');
+    expect(screen.getByTestId('read-toggle')).toHaveAttribute('title', 'Read');
+    expect(screen.getByTestId('design-toggle')).toHaveAccessibleName('Design');
+    expect(screen.getByTestId('design-toggle')).toHaveAttribute('title', 'Design');
+    expect(screen.getByRole('radiogroup').className).toContain('rounded-full');
+    expect(screen.getByTestId('read-toggle').querySelector('svg')?.getAttribute('class')).toContain('lucide-eye');
+  });
+
+  it('a disabled undo or redo drops its ring and fill and turns pencil grey; an enabled one is a 40 px circle', () => {
+    setup({ design: true, history: history({ canUndo: true, canRedo: false }) });
+    const undo = screen.getByTestId('design-undo');
+    const redo = screen.getByTestId('design-redo');
+    expect(undo.className).toMatch(/\bh-10\b/);
+    expect(undo.className).toContain('rounded-full');
+    expect(undo.style.boxShadow).toContain('--book-rule-strong');
+    expect(redo).toBeDisabled();
+    expect(redo.style.boxShadow).toBe('');
+    expect(redo.style.background).toBe('');
+    expect(redo.style.color).toContain('--book-pencil');
+  });
+
+  it('undo and redo circles are spaced so their 44 px targets do not overlap', () => {
+    setup({ design: true });
+    expect(screen.getByTestId('design-undo').parentElement?.className).toContain('gap-1');
   });
 
   it('undo and redo follow the history and redo is disabled with nothing to redo', () => {

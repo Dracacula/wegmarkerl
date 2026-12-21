@@ -1,8 +1,8 @@
-import { Fragment, useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { SegmentedControl } from '@/components/ui';
 import { useWheelScrollX } from '@/lib/useWheelScrollX';
 import type { ElementTint } from '../config/elementTint';
-import { TOUCH_HIT_Y } from '../config/shell';
 import { TRAY } from '../config/tray';
 import { useEdgeFade } from './useEdgeFade';
 
@@ -14,12 +14,8 @@ export interface TrayTab {
   /** Names the tab to assistive tech and as its tooltip, where the visible text is shorter. */
   description?: string;
   icon?: ReactNode;
-  /** The tab's own colour: its text, fill and underline while active, and the toolbox rule above the tabs. Without it the tab is brass. */
+  /** The colour of the toolbox rule above the tabs while this tab is active. */
   tint?: ElementTint;
-  /** A dot in the tint before the label. */
-  dot?: boolean;
-  /** A thin divider after the tab. */
-  divider?: boolean;
 }
 
 export interface TrayPanelContext {
@@ -51,7 +47,7 @@ export function TrayFrame({ variant, tabs, active, onSelect, label, expandReques
   const panelWheel = useWheelScrollX();
   const tabsFade = useEdgeFade();
   const panelFade = useEdgeFade();
-  const tabsRef = useCallback((node: HTMLElement | null) => {
+  const tabsRef = useCallback((node: HTMLDivElement | null) => {
     tabsWheel(node);
     tabsFade.ref(node);
   }, [tabsWheel, tabsFade.ref]);
@@ -60,7 +56,6 @@ export function TrayFrame({ variant, tabs, active, onSelect, label, expandReques
     panelFade.ref(node);
   }, [panelWheel, panelFade.ref]);
   const [expanded, setExpanded] = useState(false);
-  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const dragStart = useRef<number | null>(null);
   const dragged = useRef(false);
   useEffect(() => {
@@ -71,19 +66,7 @@ export function TrayFrame({ variant, tabs, active, onSelect, label, expandReques
   const sheet = variant === 'sheet';
   const side = variant === 'side';
   const touch = sheet || side;
-  const tabHeight = touch ? 32 : 30;
-  const tabClass = `inline-flex flex-none items-center gap-[7px] rounded-lg border-0 text-[13px] font-semibold whitespace-nowrap ${touch ? TOUCH_HIT_Y : ''} ${FOCUS}`;
   const ruleColor = tabs.find((tab) => tab.id === active)?.tint?.accent;
-
-  const onTabKey = (event: KeyboardEvent) => {
-    const at = tabs.findIndex((tab) => tab.id === active);
-    const last = tabs.length - 1;
-    const next = { ArrowRight: at === last ? 0 : at + 1, ArrowLeft: at === 0 ? last : at - 1, Home: 0, End: last }[event.key];
-    if (next === undefined) return;
-    event.preventDefault();
-    onSelect(tabs[next].id);
-    tabRefs.current[tabs[next].id]?.focus();
-  };
 
   const onHandleDown = (event: PointerEvent) => {
     dragStart.current = event.clientY;
@@ -152,50 +135,34 @@ export function TrayFrame({ variant, tabs, active, onSelect, label, expandReques
         </button>
       )}
       <div
-        ref={tabsRef}
-        role="tablist"
-        aria-label={t('book.tray.tabs')}
-        onKeyDown={onTabKey}
-        className="flex flex-none items-center overflow-x-auto border-b border-[var(--book-rule)] [scrollbar-width:none]"
-        style={{ height: metrics.tabsH, padding: touch ? '0 10px' : '0 20px', gap: touch ? 0 : 4, ...tabsFade.style }}
+        className="flex flex-none items-center border-b border-[var(--book-rule)]"
+        style={{ height: metrics.tabsH, padding: touch ? '0 10px' : '0 20px' }}
       >
-        {tabs.map((tab) => {
-          const on = tab.id === active;
-          const tint = tab.tint;
-          return (
-            <Fragment key={tab.id}>
-              <button
-                type="button"
-                role="tab"
-                id={`tray-tab-${tab.id}`}
-                aria-selected={on}
-                tabIndex={on ? 0 : -1}
-                ref={(node) => {
-                  tabRefs.current[tab.id] = node;
-                }}
-                aria-controls="tray-panel"
-                aria-label={tab.description ?? tab.label}
-                title={tab.description}
-                data-testid={`tray-tab-${tab.id}`}
-                onClick={() => onSelect(tab.id)}
-                className={tabClass}
-                style={{
-                  height: tabHeight,
-                  padding: `0 ${metrics.tabPadX}px`,
-                  fontFamily: 'var(--font-sans)',
-                  color: on ? (tint?.ink ?? 'var(--book-ink)') : 'var(--book-ink-3)',
-                  background: on ? (tint?.soft ?? 'var(--book-brass-soft)') : 'transparent',
-                  boxShadow: on ? `inset 0 -2px 0 ${tint?.accent ?? 'var(--book-brass)'}` : undefined,
-                }}
-              >
-                {tab.dot && tint && <i aria-hidden="true" className="block size-[9px] flex-none rounded-full" style={{ background: tint.accent }} />}
+        <SegmentedControl
+          tabs
+          tone="paper"
+          size="roomy"
+          ariaLabel={t('book.tray.tabs')}
+          controls="tray-panel"
+          value={active}
+          onValueChange={onSelect}
+          scroll
+          listRef={tabsRef}
+          listStyle={tabsFade.style}
+          options={tabs.map((tab) => ({
+            value: tab.id,
+            id: `tray-tab-${tab.id}`,
+            testId: `tray-tab-${tab.id}`,
+            ariaLabel: tab.description ?? tab.label,
+            title: tab.description,
+            label: (
+              <>
                 {tab.icon}
                 {tab.label}
-              </button>
-              {tab.divider && <span aria-hidden="true" className="mx-1 h-[18px] w-px flex-none" style={{ background: 'var(--book-rule-strong)' }} />}
-            </Fragment>
-          );
-        })}
+              </>
+            ),
+          }))}
+        />
       </div>
       <div
         key={active}

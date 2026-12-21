@@ -752,6 +752,7 @@
     "share": {
       "beginsOn": "Dieses Reisetagebuch beginnt am {{date}}",
       "button": "Teilen",
+      "unavailable": "Auf dieser Seite gibt es nichts zu teilen",
       "title": "Kapitel teilen",
       "linkName": "Linkname",
       "optional": "optional",
@@ -959,7 +960,6 @@
         "ink": "Tinte",
         "mode": "Art"
       },
-      "done": "Fertig",
       "read": "Lesen",
       "modeLabel": "Modus",
       "replacePhoto": "Foto ersetzen"

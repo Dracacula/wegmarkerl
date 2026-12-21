@@ -7,7 +7,7 @@ const MIN_HIT_PX = 44;
 const SETTLE_MS = 300;
 const TURN_SETTLE_MS = 1000;
 const APP_HEADER = 'header:not([data-testid="phone-header"])';
-const BAR_CONTROLS = ['read-toggle', 'design-toggle', 'design-undo', 'design-redo', 'phone-menu', 'design-done'];
+const BAR_CONTROLS = ['read-toggle', 'design-toggle', 'design-undo', 'design-redo', 'phone-menu'];
 const PAGE_MENU_ITEMS = ['page-change-layout', 'page-duplicate', 'page-move-earlier', 'page-move-later', 'page-delete'];
 
 async function openOwnChapter(page, baseUrl) {
@@ -49,7 +49,7 @@ async function phone(page, baseUrl, shot) {
   assert.equal(await page.locator(APP_HEADER).count(), 0, 'an app header shows above the phone bar in Read mode');
 
   await testId(page, 'design-toggle').click();
-  await page.getByTestId('design-done').waitFor({ timeout: LIMITS.waitMs });
+  await page.locator('[data-testid=\"design-toggle\"][aria-checked=\"true\"]').waitFor({ timeout: LIMITS.waitMs });
   await page.waitForTimeout(SETTLE_MS);
   assert.equal(await page.locator(APP_HEADER).count(), 0, 'the app header still shows above the phone design bar');
   assert.equal(await page.getByTestId('phone-header').count(), 1, 'more than one phone bar');
@@ -79,7 +79,7 @@ async function phone(page, baseUrl, shot) {
   assert.equal(await page.locator(APP_HEADER).count(), 0, 'an app header appeared after the switch');
 
   await testId(page, 'design-toggle').click();
-  await page.getByTestId('design-done').click();
+  await page.getByTestId('read-toggle').click();
   await page.getByTestId('design-toggle').waitFor({ timeout: LIMITS.waitMs });
   await page.waitForTimeout(SETTLE_MS);
   assert.equal(await page.locator(APP_HEADER).count(), 0, 'an app header appeared after Done');
@@ -90,11 +90,11 @@ async function desktop(page, baseUrl, shot) {
   await openOwnChapter(page, baseUrl);
   await page.getByTestId('desk-switch').waitFor({ timeout: LIMITS.waitMs });
   await testId(page, 'design-toggle').click();
-  await page.getByTestId('design-done').waitFor({ timeout: LIMITS.waitMs });
+  await page.locator('[data-testid=\"design-toggle\"][aria-checked=\"true\"]').waitFor({ timeout: LIMITS.waitMs });
   await page.waitForTimeout(SETTLE_MS);
   assert.equal(await page.locator(APP_HEADER).count(), 1, 'the desk top bar is gone');
   assert.equal(await page.getByTestId('phone-header').count(), 0, 'the phone bar shows on the desk');
-  for (const id of ['desk-switch', 'share-open', 'design-done']) assert.ok(await page.getByTestId(id).count(), `${id} is missing in the desk bar`);
+  for (const id of ['desk-switch', 'share-open', 'design-undo']) assert.ok(await page.getByTestId(id).count(), `${id} is missing in the desk bar`);
   await shot('desk-design-bar');
 }
 

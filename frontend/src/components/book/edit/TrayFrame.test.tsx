@@ -37,22 +37,35 @@ describe('TrayFrame', () => {
     fireEvent.click(screen.getByTestId('tray-tab-c'));
     expect(onSelect).toHaveBeenLastCalledWith('c');
 
-    const list = screen.getByRole('tablist');
-    fireEvent.keyDown(list, { key: 'ArrowRight' });
+    const a = screen.getByTestId('tray-tab-a');
+    fireEvent.keyDown(a, { key: 'ArrowRight' });
     expect(onSelect).toHaveBeenLastCalledWith('b');
-    fireEvent.keyDown(list, { key: 'ArrowLeft' });
+    fireEvent.keyDown(a, { key: 'ArrowLeft' });
     expect(onSelect).toHaveBeenLastCalledWith('c');
-    fireEvent.keyDown(list, { key: 'End' });
+    fireEvent.keyDown(a, { key: 'End' });
     expect(onSelect).toHaveBeenLastCalledWith('c');
-    fireEvent.keyDown(list, { key: 'Home' });
+    fireEvent.keyDown(screen.getByTestId('tray-tab-c'), { key: 'Home' });
     expect(onSelect).toHaveBeenLastCalledWith('a');
     expect(document.activeElement).toBe(screen.getByTestId('tray-tab-a'));
   });
 
-  it('only the active tab takes the tint, and the rule above the tabs takes the same colour', () => {
+  it('every tab is the app segmented control on the paper edge: one selected style, no tint, no dot, icon kept', () => {
+    render(
+      <TrayFrame variant="desk" label="Toolbox" tabs={[{ ...TABS[0], icon: <svg data-testid="icon-a" /> }, { ...TABS[1], icon: <svg data-testid="icon-b" /> }]} active="a" onSelect={vi.fn()}>
+        {() => null}
+      </TrayFrame>
+    );
+    expect(screen.getByTestId('tray-tab-a').parentElement?.className).toContain('--book-paper-edge');
+    expect(screen.getByTestId('tray-tab-a').className).toContain('--book-pop');
+    expect(screen.getByTestId('tray-tab-b').className).not.toContain('--book-pop');
+    expect(screen.getByTestId('tray-tab-a')).not.toHaveStyle({ color: GREEN.ink });
+    expect(screen.getByTestId('tray-tab-a').querySelector('i')).toBeNull();
+    expect(screen.getByTestId('icon-a')).toBeInTheDocument();
+    expect(screen.getByTestId('icon-b')).toBeInTheDocument();
+  });
+
+  it('the rule above the tabs takes the active tab tint', () => {
     frame('a');
-    expect(screen.getByTestId('tray-tab-a')).toHaveStyle({ color: GREEN.ink, background: GREEN.soft });
-    expect(screen.getByTestId('tray-tab-b')).not.toHaveStyle({ color: GREEN.ink });
     expect(screen.getByTestId('tray-rule')).toHaveStyle({ background: GREEN.accent });
   });
 

@@ -2,7 +2,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { Check, Compass, Ellipsis, Globe2, LoaderCircle, Settings, Share2, SlidersHorizontal, TriangleAlert } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { FOCUS, TOUCH_HIT } from '../config/shell';
+import { FOCUS, PHONE_CIRCLE } from '../config/shell';
 import type { ChapterSurfaceName } from './ChapterSurfaceName';
 import { ChapterSheet } from './ChapterSurface';
 import type { SaveState } from './saveState';
@@ -83,7 +83,7 @@ export function PhoneMenu({ save, design, failures, chapter, settings }: Props) 
         aria-label={label}
         title={label}
         onClick={() => setOpen(true)}
-        className={`${TOUCH_HIT} grid size-8 shrink-0 place-items-center rounded-full border-0 p-0 ${FOCUS}`}
+        className={`${PHONE_CIRCLE} ${FOCUS}`}
         style={{ background: open ? 'var(--book-brass-soft)' : 'var(--book-pop)', color: 'var(--book-ink)', boxShadow: open ? '0 0 0 1.5px var(--book-brass)' : '0 0 0 1px var(--book-rule-strong)' }}
       >
         <Ellipsis aria-hidden="true" width={20} height={20} />

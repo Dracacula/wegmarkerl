@@ -182,7 +182,7 @@ describe('page flags', () => {
   it('flags are gone again in read mode', async () => {
     await mounted();
     await enterDesign();
-    fireEvent.click(screen.getByTestId('design-done'));
+    fireEvent.click(screen.getByTestId('read-toggle'));
     await waitFor(() => expect(screen.queryByTestId('page-flag')).toBeNull());
     expect(screen.queryByTestId('add-page-spine')).toBeNull();
   });

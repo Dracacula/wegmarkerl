@@ -30,7 +30,6 @@ export function JournalPage() {
             <BrandMark to="/" compactOnMobile />
           </span>
         }
-        hideAtlasNav={chrome.design}
         center={chrome.center}
         alwaysShowCenter
         trailing={

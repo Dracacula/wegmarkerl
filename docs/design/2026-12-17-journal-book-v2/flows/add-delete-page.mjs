@@ -107,7 +107,7 @@ const upcomingTrip = (page) =>
 async function upcomingChapter(page, shot) {
   const ahead = await upcomingTrip(page);
   assert.ok(ahead, 'the demo book has no chapter that starts after today');
-  await page.getByTestId('design-done').click();
+  await page.getByTestId('read-toggle').click();
   await page.getByTestId('design-toggle').waitFor({ timeout: LIMITS.waitMs });
   await page.getByTestId('contents-tab').first().click();
   await waitForTurnEnd(page);
@@ -411,7 +411,7 @@ async function phone(page, shot) {
   await closeSheet(page);
 
   await page.getByTestId('design-toggle').click();
-  await page.getByTestId('design-done').waitFor({ timeout: LIMITS.waitMs });
+  await page.locator('[data-testid=\"design-toggle\"][aria-checked=\"true\"]').waitFor({ timeout: LIMITS.waitMs });
   await page.waitForTimeout(SETTLE_MS);
   assert.equal(await page.getByTestId('page-menu').count(), 0, 'a page menu is drawn outside the sheet');
   assert.equal(await page.getByTestId('phone-header').locator('small').count(), 0, 'the design bar still carries a title or subtitle');
@@ -426,8 +426,8 @@ async function phone(page, shot) {
   await shot('phone-add-menu');
   await page.keyboard.press('Escape');
   await closeSheet(page);
-  await page.getByTestId('design-done').click();
-  await page.getByTestId('design-toggle').waitFor({ timeout: LIMITS.waitMs });
+  await page.getByTestId('read-toggle').click();
+  await page.locator('[data-testid="read-toggle"][aria-checked="true"]').waitFor({ timeout: LIMITS.waitMs });
 
   let photo = null;
   for (let at = 0; at < count && !photo; at += 1) {

@@ -52,7 +52,7 @@ async function findStamp(page, kind) {
 async function enterDesign(page) {
   if ((await page.getByTestId('design-toggle').getAttribute('aria-checked')) !== 'true') {
     await page.getByTestId('design-toggle').click();
-    await page.getByTestId('design-done').waitFor({ timeout: LIMITS.waitMs });
+    await page.locator('[data-testid=\"design-toggle\"][aria-checked=\"true\"]').waitFor({ timeout: LIMITS.waitMs });
   }
   await page.waitForTimeout(SETTLE_MS);
 }

@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { ImagePlus, PencilLine, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Popover } from '@/components/ui';
-import { FOCUS, TOUCH_HIT } from '../config/shell';
+import { DESK_BUTTON, FOCUS, PHONE_CIRCLE } from '../config/shell';
 import { CHAPTER_LIMITS } from '../config/stage';
 import type { UseBookResult } from '../state/useBook';
 import { formatPageDate } from './pageDates';
@@ -122,7 +122,7 @@ export function QuickAdd({ book, iconOnly = false, touch = false }: { book: Quic
           data-testid="quick-add-open"
           aria-label={label}
           title={label}
-          className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-full border-0 text-sm font-semibold ${iconOnly ? 'w-8 p-0' : 'px-3.5'} ${touch ? TOUCH_HIT : ''} ${FOCUS}`}
+          className={`${touch ? PHONE_CIRCLE : `${DESK_BUTTON} ${iconOnly ? 'w-8 p-0' : 'px-3.5'}`} ${FOCUS}`}
           style={{ background: 'var(--book-pop)', color: 'var(--book-ink)', boxShadow: '0 0 0 1px var(--book-rule-strong)' }}
         >
           <Plus aria-hidden="true" width={16} height={16} className="shrink-0 text-[var(--book-brass-ink)]" />

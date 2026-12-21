@@ -42,11 +42,11 @@ async function until(page, what, check) {
 
 async function enterDesign(page) {
   await page.getByTestId('design-toggle').click();
-  await page.getByTestId('design-done').waitFor({ timeout: LIMITS.waitMs });
+  await page.locator('[data-testid=\"design-toggle\"][aria-checked=\"true\"]').waitFor({ timeout: LIMITS.waitMs });
 }
 
 async function leaveDesign(page) {
-  await page.getByTestId('design-done').click();
+  await page.getByTestId('read-toggle').click();
   await page.getByTestId('design-toggle').waitFor({ timeout: LIMITS.waitMs });
 }
 

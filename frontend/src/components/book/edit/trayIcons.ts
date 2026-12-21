@@ -13,12 +13,15 @@ import {
   Quote,
   Route,
   Camera,
+  Palette,
+  Tag,
   Sparkles,
   Stamp,
   StickyNote,
   Ticket,
   type LucideIcon,
 } from 'lucide-react';
+import type { CoverTab } from '../config/frontMatter';
 import type { TrayGroupId } from '../config/tray';
 import type { JournalElementType } from '../domain/chapterTypes';
 
@@ -46,3 +49,5 @@ export const TRAY_GROUP_ICONS: Record<TrayGroupId, LucideIcon> = {
   memories: Camera,
   decor: Sparkles,
 };
+
+export const COVER_TAB_ICONS: Record<CoverTab, LucideIcon> = { material: Palette, label: Tag, photo: Camera };

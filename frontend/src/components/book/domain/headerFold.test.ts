@@ -23,8 +23,8 @@ function layout(items: readonly Item[]) {
 }
 
 const fixed = (id: string, width: number): Item => ({ id, full: width, icon: width });
-const EN = { status: { id: 'status', full: 61, icon: 22 }, quickRead: { id: 'quickAdd', full: 108, icon: 32 }, share: { id: 'share', full: 82, icon: 32 } };
-const DE = { status: { id: 'status', full: 100, icon: 22 }, quickRead: { id: 'quickAdd', full: 166, icon: 32 }, share: { id: 'share', full: 70, icon: 32 } };
+const EN = { status: { id: 'status', full: 61, icon: 22 }, quickRead: { id: 'mode', full: 108, icon: 32 }, share: { id: 'share', full: 82, icon: 32 } };
+const DE = { status: { id: 'status', full: 100, icon: 22 }, quickRead: { id: 'mode', full: 166, icon: 32 }, share: { id: 'share', full: 70, icon: 32 } };
 const designTools = [fixed('undo', 32), fixed('redo', 32), fixed('sep', 1)];
 const settings = fixed('settings', 32);
 const done = fixed('done', 32);
@@ -49,7 +49,7 @@ describe('foldHeader by window width', () => {
     { name: 'English, designing', items: [EN.status, ...designTools, done], folded: [[], [], []] },
     { name: 'German, designing', items: [DE.status, ...designTools, done], folded: [[], [], []] },
     { name: 'English, reading, with Share and Chapter settings', items: [EN.status, EN.quickRead, EN.share, settings], folded: [[], [], ['status']] },
-    { name: 'German, reading, with Share and Chapter settings', items: [DE.status, DE.quickRead, DE.share, settings], folded: [[], ['status'], ['status', 'quickAdd']] },
+    { name: 'German, reading, with Share and Chapter settings', items: [DE.status, DE.quickRead, DE.share, settings], folded: [[], ['status'], ['status', 'mode']] },
     { name: 'English, designing, with Share', items: [EN.status, ...designTools, EN.share, done], folded: [[], [], []] },
     { name: 'German, designing, with Share', items: [DE.status, ...designTools, DE.share, done], folded: [[], [], ['status']] },
   ];
@@ -64,7 +64,7 @@ describe('foldHeader by window width', () => {
 describe('foldHeader boundaries', () => {
   const steps: FoldStep[] = [
     { id: 'status', saves: 40 },
-    { id: 'quickAdd', saves: 70 },
+    { id: 'mode', saves: 70 },
     { id: 'share', saves: 50 },
   ];
 
@@ -78,12 +78,12 @@ describe('foldHeader boundaries', () => {
 
   it('folds in the approved order, one step at a time, and stops when it fits', () => {
     expect(foldHeader({ available: 160 + 16, natural: 200, steps, clearance: 16 })).toEqual(['status']);
-    expect(foldHeader({ available: 90 + 16, natural: 200, steps, clearance: 16 })).toEqual(['status', 'quickAdd']);
-    expect(foldHeader({ available: 40 + 16, natural: 200, steps, clearance: 16 })).toEqual(['status', 'quickAdd', 'share']);
+    expect(foldHeader({ available: 90 + 16, natural: 200, steps, clearance: 16 })).toEqual(['status', 'mode']);
+    expect(foldHeader({ available: 40 + 16, natural: 200, steps, clearance: 16 })).toEqual(['status', 'mode', 'share']);
   });
 
   it('folds everything it can when there is no room at all', () => {
-    expect(foldHeader({ available: 0, natural: 200, steps, clearance: 16 })).toEqual(['status', 'quickAdd', 'share']);
+    expect(foldHeader({ available: 0, natural: 200, steps, clearance: 16 })).toEqual(['status', 'mode', 'share']);
   });
 
   it('keeps everything when it is wider than the group', () => {
@@ -91,13 +91,13 @@ describe('foldHeader boundaries', () => {
   });
 
   it('skips an item that is an icon already', () => {
-    expect(foldHeader({ available: 0, natural: 200, steps: [{ id: 'status', saves: 40 }, { id: 'quickAdd', saves: 0 }], clearance: 16 })).toEqual(['status']);
+    expect(foldHeader({ available: 0, natural: 200, steps: [{ id: 'status', saves: 40 }, { id: 'mode', saves: 0 }], clearance: 16 })).toEqual(['status']);
   });
 });
 
 describe('the fold order', () => {
   it('folds Saved, Quick add and Share, and drops the hairline last; Done is always its icon', () => {
-    expect(HEADER_FOLD.order).toEqual(['status', 'quickAdd', 'share', 'separator']);
+    expect(HEADER_FOLD.order).toEqual(['status', 'mode', 'share']);
   });
 
   it('folds Saved, Quick add and Share in that order before the hairline goes', () => {
@@ -109,13 +109,13 @@ describe('the fold order', () => {
   it('drops the undo/redo hairline only when everything before it is folded and one more pixel is missing', () => {
     const steps: FoldStep[] = [
       { id: 'status', saves: 39 },
-      { id: 'quickAdd', saves: 76 },
+      { id: 'mode', saves: 76 },
       { id: 'share', saves: 50 },
       { id: 'separator', saves: 1 },
     ];
     const natural = 500;
     const allButHairline = natural - (39 + 76 + 50);
-    expect(foldHeader({ available: allButHairline + CLEARANCE, natural, steps, clearance: CLEARANCE })).toEqual(['status', 'quickAdd', 'share']);
-    expect(foldHeader({ available: allButHairline - 1 + CLEARANCE, natural, steps, clearance: CLEARANCE })).toEqual(['status', 'quickAdd', 'share', 'separator']);
+    expect(foldHeader({ available: allButHairline + CLEARANCE, natural, steps, clearance: CLEARANCE })).toEqual(['status', 'mode', 'share']);
+    expect(foldHeader({ available: allButHairline - 1 + CLEARANCE, natural, steps, clearance: CLEARANCE })).toEqual(['status', 'mode', 'share', 'separator']);
   });
 });

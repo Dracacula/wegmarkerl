@@ -101,10 +101,10 @@ beforeEach(() => {
 afterEach(() => vi.clearAllMocks());
 
 describe('Share and chapter settings in the header', () => {
-  it('owner: one Share button after Quick add, with no separate settings button', async () => {
+  it('owner: one Share button after the mode slot, with no separate settings button', async () => {
     await mounted({ role: 'Owner' });
     const ids = [...screen.getByTestId('desk-actions').querySelectorAll('[data-fold-item]')].map((node) => (node as HTMLElement).dataset.foldItem);
-    expect(ids).toEqual(['status', 'quickAdd', 'share']);
+    expect(ids).toEqual(['status', 'mode', 'share']);
     expect(header().getByTestId('share-open')).toHaveAccessibleName('Share');
     expect(header().queryByTestId('chapter-settings-open')).toBeNull();
   });
@@ -166,16 +166,17 @@ describe('Share and chapter settings in the header', () => {
 
   it('viewer: the chapter settings button only, and it holds the fill row alone', async () => {
     await mounted({ role: 'Viewer' });
-    expect(header().queryByTestId('share-open')).toBeNull();
+    expect(header().getByTestId('share-open')).toBeDisabled();
     fireEvent.click(header().getByTestId('chapter-settings-open'));
     expect(await screen.findByTestId('chapter-fill-row')).toBeInTheDocument();
     expect(screen.queryByRole('switch')).toBeNull();
     expect(screen.queryByRole('radiogroup')).toBeNull();
   });
 
-  it('shows neither on the cover', async () => {
+  it('on the cover Share is a disabled placeholder and there is no settings button', async () => {
     await mounted({ role: 'Owner' }, { atCover: true });
-    expect(header().queryByTestId('share-open')).toBeNull();
+    expect(header().getByTestId('share-open')).toBeDisabled();
+    expect(header().getByTestId('share-open')).toHaveAttribute('title', 'Nothing to share on this page');
     expect(header().queryByTestId('chapter-settings-open')).toBeNull();
   });
 

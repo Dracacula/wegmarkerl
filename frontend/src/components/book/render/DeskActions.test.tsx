@@ -28,7 +28,7 @@ function layOut(switchRight: number) {
 
 const items: DeskAction[] = [
   { id: 'status', render: (folded) => <span data-testid="status" data-w={folded ? 22 : 60} /> },
-  { id: 'quickAdd', render: (folded) => <span data-testid="quick" data-w={folded ? 32 : 90} /> },
+  { id: 'mode', render: (folded) => <span data-testid="quick" data-w={folded ? 32 : 90} /> },
   { id: 'done', render: () => <span data-testid="done" data-w={80} /> },
 ];
 
