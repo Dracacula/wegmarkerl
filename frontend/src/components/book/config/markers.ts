@@ -36,9 +36,6 @@ export const MARKER_STYLE = {
   rotateLift: 2.2,
 } as const;
 
-/** Tab and ribbon ids whose paper is light enough to need dark lettering. */
-export const LIGHT_TAB_COLOURS: ReadonlySet<string> = new Set(['sand', 'brass']);
-
 /** A ribbon's swallowtail points away from the edge it hangs from; the band's gradient runs across its short side. */
 export const RIBBON_SHAPE = {
   top: { clip: 'polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 6px), 0 100%)', angle: '90deg' },

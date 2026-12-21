@@ -812,7 +812,8 @@
     "tabs": {
       "contents": "Contents",
       "chapter": "Chapter: {{title}}",
-      "more": "{{count}} more"
+      "more": "{{count}} more",
+      "toolbox": {"tab": "Chapter tab", "colour": "Colour", "divider": "Divider", "colours": {"forest": "Forest", "navy": "Navy", "oxblood": "Oxblood", "sand": "Sand", "charcoal": "Charcoal", "brass": "Brass"}, "dividers": {"index": "Index", "folder": "Folder", "flag": "Flag"}}
     },
     "markers": {
       "ribbon": "Ribbon",

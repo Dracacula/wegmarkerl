@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { defaultBookDocument, type JournalBookDocument } from '../domain/bookDocument';
 import type { JournalDocumentV2 } from '../domain/chapterDocument';
-import { withMarker, withMarkerPatch, withoutMarker } from '../domain/bookEdits';
+import { withChapterTab, withMarker, withMarkerPatch, withoutMarker } from '../domain/bookEdits';
 import { BookHistory, type HistoryEntry } from './bookHistory';
 
 const TRIP = '33333333-3333-4333-8333-333333333333';
@@ -36,6 +36,7 @@ describe('book history over the v3 document', () => {
     ['bookplate design', (d) => ({ ...d, bookplate: { ...d.bookplate, design: 'library-card' } })],
     ['bookplate decor', (d) => ({ ...d, bookplate: { ...d.bookplate, decor: [{ id: 'e', type: 'sticker', x: 1, y: 1, w: 10, h: 10, rotation: 0, zIndex: 1 } as never] } })],
     ['chapter colour', (d) => ({ ...d, contents: { ...d.contents, chapters: { [TRIP]: { colour: 'brass', divider: 'flag' } } } })],
+    ['chapter tab pick', (d) => withChapterTab(d, TRIP, { colour: 'oxblood', divider: 'folder' })],
     ['cover label', (d) => ({ ...d, cover: { ...d.cover, labelShape: 'oval', windowShape: 'arch' } })],
     ['add marker', (d) => ({ ...d, markers: [{ id: 'm', kind: 'tab', anchor: { chapterTripId: TRIP }, edge: 'top', offset: 10, colour: 'navy' }] })],
   ];

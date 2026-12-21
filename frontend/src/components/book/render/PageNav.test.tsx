@@ -204,3 +204,14 @@ describe('page sheet while designing', () => {
     expect(page.actions.fillMode).toHaveBeenCalledOnce();
   });
 });
+
+describe('chapter list request', () => {
+  it('opens the sheet on the chapter list when the request count rises, and not before', () => {
+    const { rerender } = setup({ chapterListRequest: 0 });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    rerender(
+      <PageNav items={items} currentKey="t:d1" onJump={vi.fn()} title="Trip A" book={{ onContents: vi.fn(), chapters, onSelectChapter: vi.fn() }} chapterListRequest={1} />
+    );
+    expect(within(screen.getByRole('dialog')).getAllByTestId('phone-chapter').length).toBe(chapters.length);
+  });
+});

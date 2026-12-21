@@ -20,12 +20,14 @@ import {
 import { BOOK_SCOPE_ID, BOOKPLATE_PAGE_ID, CONTENTS_PAGE_ID } from './domain/bookScope';
 import { contentsRows, leafIndexOf, listedChapterCount, type BookLeaf } from './domain/bookSequence';
 import { patchPageElement } from './domain/patchElement';
+import { resolveChapterTabs } from './domain/chapterTabs';
 import { ModeSwitch } from './edit/DesignControls';
 import { usePageManagement } from './edit/usePageManagement';
 import { usePhotoPicker } from './edit/usePhotoPicker';
 import { ContentsFlag } from './edit/ContentsFlag';
 import { useBookEdits } from './edit/useBookEdits';
 import { useBookplateTab } from './edit/useBookplateTab';
+import { useChapterTab } from './edit/useChapterTab';
 import { useContentsTab } from './edit/useContentsTab';
 import { useCoverToolbox } from './edit/useCoverToolbox';
 import { useDesignSession } from './edit/useDesignSession';
@@ -36,6 +38,8 @@ import { BookActionsContext, type BookActions } from './render/BookActionsContex
 import { markerSlots } from './domain/markerPlacement';
 import { BookShell } from './render/BookShell';
 import { MarkerLayer } from './render/MarkerLayer';
+import { ChapterEdgeBand } from './render/ChapterEdgeBand';
+import { PhoneChapterFlags } from './render/PhoneChapterFlags';
 import { ChapterTabs, TodayRibbon, type RibbonPlacement } from './render/ChapterTabs';
 import { FrontMatterLeaf, type FrontMatter } from './render/FrontMatterLeaf';
 import { UpcomingSlip } from './render/UpcomingSlip';
@@ -83,6 +87,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
 
   const [leafKey, setLeafKey] = useState<string | null>(null);
   const [lightbox, setLightbox] = useState<LightboxState | null>(null);
+  const [chapterListRequest, setChapterListRequest] = useState(0);
   const lastChapterId = useRef<string | undefined>(undefined);
   useEffect(() => setLeafKey(null), [initialTripId]);
 
@@ -127,6 +132,9 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
     edits,
   });
   const bookplateTab = useBookplateTab({ active: [view.left, view.right].some((leaf) => leaf?.kind === 'inside-cover'), bookplate: book.doc.bookplate, edits });
+  const chapterLooks = resolveChapterTabs(book.doc, trips.map((trip) => trip.tripId));
+  const chapterLeaf = [view.right, view.left].find((leaf) => leaf?.tripId && leaf.kind !== 'padding');
+  const chapterTab = useChapterTab({ tripId: chapterLeaf?.tripId, look: chapterLeaf?.tripId ? chapterLooks.get(chapterLeaf.tripId) : undefined, edits });
   const design = useDesignSession({
     book: bookState,
     markers: { list: book.doc.markers, edits },
@@ -134,7 +142,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
     visible,
     trayVariant,
     pickPhoto: photos.open,
-    pageTabs: [bookplateTab, contentsTab].filter((tab) => tab !== undefined),
+    pageTabs: [bookplateTab, contentsTab, chapterTab].filter((tab) => tab !== undefined),
   });
   const onCover = design.design && view.right?.kind === 'cover';
   const coverToolbox = useCoverToolbox({ active: onCover, cover: book.doc.cover, displayName, edits, variant: trayVariant });
@@ -288,6 +296,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
     pageTools: pages.pageTools(view.right),
     chapter: sharingChrome.phoneChapter,
     app,
+    chapterListRequest,
   });
 
   const slipInteractive = design.design || mode === 'single';
@@ -322,6 +331,17 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
   const { leftVoid, leftOverlay, rightOverlay } = overlays(renderLeaf);
   const pageIdOf = (leaf: BookLeaf) => (leaf.tripId && leaf.pageIndex !== undefined ? chapter(leaf.tripId)?.doc.pages[leaf.pageIndex]?.id : undefined);
   const shownMarkers = markerSlots(book.doc.markers, sequence, { left: view.left, right: view.right, leftVoid }, pageIdOf);
+  const withEdgeBand = (leaf: BookLeaf | undefined, side: 'left' | 'right') => {
+    const look = mode === 'spread' && leaf?.kind === 'opener' && leaf.tripId ? chapterLooks.get(leaf.tripId) : undefined;
+    const page = renderLeaf(leaf);
+    if (!look || !page) return page;
+    return (
+      <>
+        {page}
+        <ChapterEdgeBand colour={look.colour} divider={look.divider} side={side} />
+      </>
+    );
+  };
   const flagOf = (leaf: BookLeaf | undefined) => pages.flag(leaf) ?? (design.design && leaf?.kind === 'contents' ? <ContentsFlag /> : undefined);
   return (
     <>
@@ -337,9 +357,9 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
       <div className="contents" style={{ '--book-linen': coverLinenColor(book.doc.cover.linen) } as CSSProperties}>
         <BookShell
           mode={mode}
-          left={leftVoid ? null : renderLeaf(view.left)}
+          left={leftVoid ? null : withEdgeBand(view.left, 'left')}
           leftVoid={leftVoid}
-          right={renderLeaf(view.right)}
+          right={withEdgeBand(view.right, 'right')}
           stack={stack}
           header={phone.header}
           banner={sharingChrome.banner}
@@ -364,6 +384,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
           markers={<MarkerLayer slots={shownMarkers} interactive={design.design} selectedId={design.markerId} turning={turning} />}
           fixtures={
             <>
+              {mode === 'single' && tabItems.length > 1 && <PhoneChapterFlags items={tabItems} onOpen={() => setChapterListRequest((n) => n + 1)} />}
               {mode === 'spread' && <ChapterTabs items={tabItems} hidden={hidden} onSelect={selectTab} onMore={() => goTo(contentsIndex(sequence))} />}
               {design.design && !turning && mode === 'spread' && (
                 <>

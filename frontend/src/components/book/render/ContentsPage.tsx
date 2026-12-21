@@ -9,7 +9,7 @@ import { BOOK_LIMITS } from '../config/stage';
 import type { JournalBookDocument } from '../domain/bookDocument';
 import { contentsPageRows, hasDedication as bookHasDedication, type ContentsDayRow, type ContentsRow } from '../domain/bookSequence';
 import { parseChapterDocument } from '../domain/chapterDocument';
-import { TAB_COLOURS } from '../domain/catalog';
+import { resolveChapterTab } from '../domain/chapterTabs';
 import { resolveContentsDays } from '../domain/contentsDays';
 import { foldHiddenRows, rowCapacity } from '../domain/contentsFit';
 import { findDay } from '../domain/dayScope';
@@ -69,6 +69,7 @@ export function ContentsPage({ rows, trips, book, today, pageIndex, mode, edits,
   };
 
   const listed = rows.filter((row) => !row.hidden);
+  const tripIds = rows.map((row) => row.tripId);
   const daysMode = resolveContentsDays(book.contents.days, listed.length);
   const contentsDesign = contentsDesignOf(book.contents.design);
   const drawn = pageRows.filter((row) => tripById.has(row.tripId));
@@ -82,7 +83,7 @@ export function ContentsPage({ rows, trips, book, today, pageIndex, mode, edits,
   const entries: ContentsEntry[] = drawn.map((row, i) => {
     const trip = tripById.get(row.tripId)!;
     const fit = folds[i];
-    const colourId = book.contents.chapters[row.tripId]?.colour ?? TAB_COLOURS[Math.max(0, listed.indexOf(row)) % TAB_COLOURS.length];
+    const colourId = resolveChapterTab(book, row.tripId, tripIds).colour;
     return {
       leafKey: row.leafKey,
       tripId: row.tripId,
@@ -92,7 +93,7 @@ export function ContentsPage({ rows, trips, book, today, pageIndex, mode, edits,
       planned: row.planned,
       hidden: row.hidden,
       open: row.days.length > 0,
-      colour: CHAPTER_COLOUR_TOKENS[colourId] ?? CHAPTER_COLOUR_TOKENS[TAB_COLOURS[0]],
+      colour: CHAPTER_COLOUR_TOKENS[colourId],
       dayTotal: row.dayCount,
       days: row.days.slice(0, fit.shown).map((day) => dayLabels(trip, day)),
       more: fit.more,

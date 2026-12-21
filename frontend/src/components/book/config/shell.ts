@@ -80,7 +80,13 @@ export const TABS = {
   gap: 5,
   minHeight: 74,
   maxHeight: 92,
+  /** A label wraps to this many columns, then ends in an ellipsis; its column is the tab's height less its padding. */
+  labelLines: 3,
+  labelMax: 68,
+  labelLineHeight: 1.15,
   maxVisible: 6,
+  /** Over the marker layer (z 5), so a marker tab hanging over the fore edge never covers a chapter tab. */
+  z: 6,
 } as const;
 
 const PHONE_RIBBON_HIT = 44;
@@ -105,14 +111,23 @@ export const RIBBON = {
 export const LIGHTBOX = { maxImageVh: 82 } as const;
 
 export const TAB_STYLE = {
-  paddingIdle: '12px 6px 12px 7px',
-  paddingActive: '12px 11px 12px 7px',
+  padY: 12,
+  padLeft: 7,
+  padRightIdle: 6,
+  padRightActive: 11,
   radius: '0 7px 7px 0',
   font: '600 11.5px var(--font-label)',
   moreFont: '500 11.5px var(--font-label)',
   shadowIdle: '1px 1px 0 var(--book-deck), 2px 2px 5px rgb(20 16 8/.18)',
   shadowActive: 'inset -3px 0 0 var(--book-green), 1px 1px 0 var(--book-deck), 2px 2px 6px rgb(20 16 8/.22)',
+  /** A coloured tab marks the open chapter with a bar in its own lettering colour, so it shows on every colour in both themes. */
+  insetActive: 'inset -3px 0 0 currentColor',
+  shadowActiveColour: 'inset -3px 0 0 currentColor, 1px 1px 0 var(--book-deck), 2px 2px 6px rgb(20 16 8/.22)',
 } as const;
+
+/** `tail` is extra room under the label for a swallowtail cut. */
+export const tabPadding = (active: boolean, tail = 0): string =>
+  `${TAB_STYLE.padY}px ${active ? TAB_STYLE.padRightActive : TAB_STYLE.padRightIdle}px ${TAB_STYLE.padY + tail}px ${TAB_STYLE.padLeft}px`;
 
 export const RIBBON_STYLE = {
   shadow: '1px 0 2px rgb(0 0 0/.25)',

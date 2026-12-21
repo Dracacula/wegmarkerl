@@ -3,7 +3,7 @@ import { BOOK_LIMITS } from '../config/stage';
 import { defaultBookDocument } from './bookDocument';
 import { MARKER_CATALOG } from './catalog';
 import type { JournalMarker } from './bookMarkers';
-import { plainText, withMarker, withMarkerPatch, withoutMarker, withBookplateDesign, withBookplateName, withBookplateNote, withChapterEntry, withContentsLook, withContentsText, withCoverText } from './bookEdits';
+import { plainText, withMarker, withMarkerPatch, withoutMarker, withBookplateDesign, withBookplateName, withBookplateNote, withChapterEntry, withChapterTab, withContentsLook, withContentsText, withCoverText } from './bookEdits';
 
 const TRIP = '00000000-0000-4000-8000-000000000001';
 
@@ -104,5 +104,24 @@ describe('marker edits', () => {
     const doc = withMarker(defaultBookDocument(), marker('a'));
     expect(withMarkerPatch(doc, 'a', { x: 40 }).markers[0]).toMatchObject({ id: 'a', x: 40, y: 10 });
     expect(withMarkerPatch(doc, 'zz', { x: 40 })).toBe(doc);
+  });
+  it('a chapter keeps its tab colour and divider next to its title and hidden flag', () => {
+    const tab = withChapterTab(defaultBookDocument(), TRIP, { colour: 'navy', divider: 'folder' });
+    expect(tab.contents.chapters[TRIP]).toEqual({ colour: 'navy', divider: 'folder' });
+
+    const titled = withChapterEntry(tab, TRIP, { title: 'Algarve' });
+    expect(titled.contents.chapters[TRIP]).toEqual({ colour: 'navy', divider: 'folder', title: 'Algarve' });
+    expect(withChapterEntry(titled, TRIP, { title: '' }).contents.chapters[TRIP]).toEqual({ colour: 'navy', divider: 'folder' });
+  });
+
+  it('a tab pick changes only what it names, and an unknown id is ignored', () => {
+    const base = withChapterTab(defaultBookDocument(), TRIP, { colour: 'navy', divider: 'folder' });
+    expect(withChapterTab(base, TRIP, { divider: 'flag' }).contents.chapters[TRIP]).toEqual({ colour: 'navy', divider: 'flag' });
+    expect(withChapterTab(base, TRIP, { colour: 'neon', divider: 'zigzag' })).toBe(base);
+  });
+
+  it('an entry whose only content is a tab choice is dropped when nothing is left', () => {
+    const tab = withChapterTab(defaultBookDocument(), TRIP, { colour: 'navy' });
+    expect(withChapterTab(tab, TRIP, { colour: null }).contents.chapters).toEqual({});
   });
 });

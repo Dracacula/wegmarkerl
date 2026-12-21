@@ -293,7 +293,7 @@ describe('contents designs', () => {
       });
       const waypoints = screen.getAllByTestId('route-waypoint');
       expect(waypoints).toHaveLength(3);
-      expect(waypoints[0]).toHaveStyle({ background: 'var(--book-linen-oxblood)' });
+      expect(waypoints[0]).toHaveStyle({ background: 'var(--book-tab-oxblood)' });
       expect(screen.getByTestId('route-line')).toBeInTheDocument();
       expect(screen.getAllByTestId('route-stop-number').map((n) => n.textContent)).toEqual(['1', '2', '3']);
     });

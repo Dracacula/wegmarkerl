@@ -1,18 +1,14 @@
+import { TAB_COLOURS } from '../domain/catalog';
+
 /** Books with more chapters than this list no days under their chapters until the setting says so. */
 export const CONTENTS_AUTO_DAYS_MAX_CHAPTERS = 6;
 
 /** With Days on All, one chapter lists at most this many days, so later chapters get theirs too; the rest is "+N more". */
 export const CONTENTS_ALL_DAYS_PER_CHAPTER = 3;
 
-/** A chapter's tab colour id, as a token. The linens carry the tab colours; brass is the book's own. */
-export const CHAPTER_COLOUR_TOKENS: Readonly<Record<string, string>> = {
-  forest: 'var(--book-linen-forest)',
-  navy: 'var(--book-linen-navy)',
-  oxblood: 'var(--book-linen-oxblood)',
-  sand: 'var(--book-linen-sand)',
-  charcoal: 'var(--book-linen-charcoal)',
-  brass: 'var(--book-brass)',
-};
+/** A chapter's tab colour id, as a token; `-ink` is the lettering that reads on it. Light and dark values live in tokens.css. */
+export const CHAPTER_COLOUR_TOKENS: Readonly<Record<string, string>> = Object.fromEntries(TAB_COLOURS.map((id) => [id, `var(--book-tab-${id})`]));
+export const CHAPTER_INK_TOKENS: Readonly<Record<string, string>> = Object.fromEntries(TAB_COLOURS.map((id) => [id, `var(--book-tab-${id}-ink)`]));
 
 /** Coloured text (a folio) is mixed with the ink so it reads on light and dark paper alike. */
 export const CHAPTER_INK_MIX = 62;

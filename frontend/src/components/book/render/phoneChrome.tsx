@@ -25,9 +25,10 @@ interface Inputs {
   pageTools: PageTools | null;
   chapter: PhoneMenuChapter | undefined;
   app: BookAppChrome | undefined;
+  chapterListRequest: number;
 }
 
-export function phoneChrome({ enabled, book, leaf, fallback, design, tabs, goTo, selectTab, chapters, pageTools, chapter, app }: Inputs) {
+export function phoneChrome({ enabled, book, leaf, fallback, design, tabs, goTo, selectTab, chapters, pageTools, chapter, app, chapterListRequest }: Inputs) {
   if (!enabled) return { header: undefined };
 
   const trip = leaf?.tripId ? book.trips.find((candidate) => candidate.tripId === leaf.tripId) : undefined;
@@ -57,6 +58,7 @@ export function phoneChrome({ enabled, book, leaf, fallback, design, tabs, goTo,
             title={fallback.title}
             subtitle={fallback.subtitle}
             tools={design.design ? pageTools : null}
+            chapterListRequest={chapterListRequest}
             book={{ onContents: () => goTo(contentsIndex(book.sequence)), chapters: tabs, onSelectChapter: selectTab }}
           />
         }

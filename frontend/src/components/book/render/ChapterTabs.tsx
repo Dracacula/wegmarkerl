@@ -1,7 +1,20 @@
+import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { RIBBON, RIBBON_STYLE, TAB_STYLE, TABS } from '../config/shell';
+import { dividerStyleOf } from '../config/chapterTabs';
+import { CHAPTER_COLOUR_TOKENS, CHAPTER_INK_TOKENS } from '../config/contentsDesigns';
+import { RIBBON, RIBBON_STYLE, TAB_STYLE, TABS, tabPadding } from '../config/shell';
 import { PhoneRibbon } from './PhoneRibbon';
 import type { TabItem } from '../domain/bookNavigation';
+
+const LABEL_STYLE: CSSProperties = {
+  display: '-webkit-box',
+  WebkitBoxOrient: 'vertical',
+  WebkitLineClamp: TABS.labelLines,
+  overflow: 'hidden',
+  overflowWrap: 'anywhere',
+  lineHeight: TABS.labelLineHeight,
+  maxHeight: TABS.labelMax,
+};
 
 interface ChapterTabsProps {
   items: readonly TabItem[];
@@ -17,33 +30,49 @@ export function ChapterTabs({ items, hidden, onSelect, onMore }: ChapterTabsProp
   const { t } = useTranslation();
   return (
     <div
-      className="absolute z-0 flex flex-col"
-      style={{ top: TABS.top, left: `calc(100% - ${TABS.overlap}px)`, gap: TABS.gap }}
+      className="absolute flex flex-col"
+      style={{ top: TABS.top, left: `calc(100% - ${TABS.overlap}px)`, gap: TABS.gap, zIndex: TABS.z }}
     >
-      {items.map((item) => (
-        <button
-          key={item.key}
-          type="button"
-          data-testid={item.kind === 'chapter' ? 'chapter-tab' : 'contents-tab'}
-          aria-current={item.active ? 'true' : undefined}
-          aria-label={item.kind === 'chapter' ? t('book.tabs.chapter', { title: item.label }) : t('book.tabs.contents')}
-          onClick={() => onSelect(item)}
-          className={`overflow-hidden text-ellipsis whitespace-nowrap text-center ${FOCUS}`}
-          style={{
-            writingMode: 'vertical-rl',
-            minHeight: TABS.minHeight,
-            maxHeight: TABS.maxHeight,
-            padding: item.active ? TAB_STYLE.paddingActive : TAB_STYLE.paddingIdle,
-            borderRadius: TAB_STYLE.radius,
-            background: item.active ? 'var(--book-paper)' : 'var(--book-paper-warm)',
-            color: item.active ? 'var(--book-ink)' : 'var(--book-ink-3)',
-            font: TAB_STYLE.font,
-            boxShadow: item.active ? TAB_STYLE.shadowActive : TAB_STYLE.shadowIdle,
-          }}
-        >
-          {item.label}
-        </button>
-      ))}
+      {items.map((item) => {
+        const coloured = item.kind === 'chapter' && item.colour !== undefined;
+        const shape = dividerStyleOf(item.divider);
+        return (
+          <button
+            key={item.key}
+            type="button"
+            data-testid={item.kind === 'chapter' ? 'chapter-tab' : 'contents-tab'}
+            data-divider={coloured ? (item.divider ?? 'index') : undefined}
+            aria-current={item.active ? 'true' : undefined}
+            aria-label={item.kind === 'chapter' ? t('book.tabs.chapter', { title: item.label }) : t('book.tabs.contents')}
+            onClick={() => onSelect(item)}
+            className={`overflow-hidden text-center ${FOCUS}`}
+            style={{
+              writingMode: 'vertical-rl',
+              minHeight: TABS.minHeight,
+              maxHeight: TABS.maxHeight,
+              padding: tabPadding(item.active, coloured ? shape.tailPad : 0),
+              borderRadius: coloured ? shape.radius : TAB_STYLE.radius,
+              ...(coloured
+                ? {
+                    clipPath: shape.clip,
+                    background: CHAPTER_COLOUR_TOKENS[item.colour!],
+                    color: CHAPTER_INK_TOKENS[item.colour!],
+                    boxShadow: shape.clip ? (item.active ? TAB_STYLE.insetActive : undefined) : item.active ? TAB_STYLE.shadowActiveColour : TAB_STYLE.shadowIdle,
+                  }
+                : {
+                    background: item.active ? 'var(--book-paper)' : 'var(--book-paper-warm)',
+                    color: item.active ? 'var(--book-ink)' : 'var(--book-ink-3)',
+                    boxShadow: item.active ? TAB_STYLE.shadowActive : TAB_STYLE.shadowIdle,
+                  }),
+              font: TAB_STYLE.font,
+            }}
+          >
+            <span data-tab-label style={LABEL_STYLE}>
+              {item.label}
+            </span>
+          </button>
+        );
+      })}
       {hidden > 0 && (
         <button
           type="button"

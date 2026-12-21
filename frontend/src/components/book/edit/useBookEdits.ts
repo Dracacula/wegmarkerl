@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { TEXT_EDIT } from '../config/frontMatter';
 import type { JournalMarker } from '../domain/bookMarkers';
 import type { JournalBookContents, JournalBookCover, JournalBookDocument } from '../domain/bookDocument';
-import { withMarkerPatch, withoutMarker, withBookplateDesign, withBookplateName, withBookplateNote, withChapterEntry, withContentsLook, withContentsText, withCover, withCoverText } from '../domain/bookEdits';
+import { withMarkerPatch, withoutMarker, withBookplateDesign, withBookplateName, withBookplateNote, withChapterEntry, withChapterTab, withContentsLook, withContentsText, withCover, withCoverText } from '../domain/bookEdits';
 import { BOOK_SCOPE_ID } from '../domain/bookScope';
 import type { UseBookResult } from '../state/useBook';
 import type { PhotoPickRequest } from './PhotoPickerDialog';
@@ -30,6 +30,8 @@ export interface BookEdits {
     setHidden(tripId: string, hidden: boolean): void;
     /** A pick from the contents toolbox: one undo step. */
     setLook(patch: { design?: string; days?: JournalBookContents['days'] }): void;
+    /** A pick from the chapter tab toolbox: one undo step. */
+    setChapterTab(tripId: string, patch: { colour?: string; divider?: string }): void;
   };
   markers: {
     /** Live change while a marker is dragged: no undo step until `commit`. */
@@ -124,6 +126,7 @@ export function useBookEdits({ book, history, pickPhoto }: Options): BookEdits {
         renameChapter: (tripId, text) => type((doc) => withChapterEntry(doc, tripId, { title: text })),
         setHidden: (tripId, hidden) => apply('contents', (doc) => withChapterEntry(doc, tripId, { hidden })),
         setLook: (patch) => apply('contents', (doc) => withContentsLook(doc, patch)),
+        setChapterTab: (tripId, patch) => apply('chapter-tab', (doc) => withChapterTab(doc, tripId, patch)),
       },
       markers: {
         patch: (id, patch) => live.current.book.update((doc) => withMarkerPatch(doc, id, patch)),

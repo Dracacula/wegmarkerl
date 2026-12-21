@@ -812,7 +812,8 @@
     "tabs": {
       "contents": "Inhalt",
       "chapter": "Kapitel: {{title}}",
-      "more": "{{count}} weitere"
+      "more": "{{count}} weitere",
+      "toolbox": {"tab": "Kapitelreiter", "colour": "Farbe", "divider": "Trennerform", "colours": {"forest": "Waldgrün", "navy": "Marineblau", "oxblood": "Ochsenblut", "sand": "Sand", "charcoal": "Anthrazit", "brass": "Messing"}, "dividers": {"index": "Register", "folder": "Mappe", "flag": "Fähnchen"}}
     },
     "markers": {
       "ribbon": "Lesezeichen",

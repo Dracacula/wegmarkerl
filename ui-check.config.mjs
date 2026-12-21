@@ -31,6 +31,7 @@ export default {
     'docs/design/2026-12-19-journal-feedback/flows/contents-designs.flow.mjs',
     'docs/design/2026-12-19-journal-feedback/flows/bookplate-designs.flow.mjs',
     'docs/design/2026-12-19-journal-feedback/flows/markers-layer.flow.mjs',
+    'docs/design/2026-12-19-journal-feedback/flows/chapter-tabs.flow.mjs',
     'docs/design/2026-12-20-journal-phone-topbar/flows/page-sheet.flow.mjs',
   ],
   ignoreRequests: [{ url: /\/api\/auth\/me$/, status: 401 }],

@@ -1,6 +1,7 @@
 import type { JournalTripDto } from '@/lib/types';
 import { PAGE_STACK, TABS } from '../config/shell';
 import type { JournalBookDocument } from './bookDocument';
+import { resolveChapterTabs } from './chapterTabs';
 import { spreadAt, type BookLeaf } from './bookSequence';
 import type { BookMode } from './stageScale';
 
@@ -104,6 +105,9 @@ export interface TabItem {
   tripId?: string;
   label: string;
   active: boolean;
+  /** Chapters only: the resolved tab colour id and divider id. */
+  colour?: string;
+  divider?: string;
 }
 
 export function chapterTitle(trip: JournalTripDto, book: JournalBookDocument): string {
@@ -117,6 +121,7 @@ export function buildTabItems(
   activeTripId: string | undefined,
   contentsActive: boolean
 ): TabItem[] {
+  const looks = resolveChapterTabs(book, trips.map((trip) => trip.tripId));
   const chapters = trips
     .filter((trip) => book.contents.chapters[trip.tripId]?.hidden !== true)
     .map(
@@ -126,6 +131,7 @@ export function buildTabItems(
         tripId: trip.tripId,
         label: chapterTitle(trip, book),
         active: trip.tripId === activeTripId,
+        ...looks.get(trip.tripId),
       })
     );
   return [{ key: 'contents', kind: 'contents', label: contentsLabel, active: contentsActive }, ...chapters];

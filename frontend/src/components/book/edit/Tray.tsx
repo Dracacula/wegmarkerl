@@ -20,6 +20,8 @@ export interface TrayPageTab {
   id: string;
   /** The book page it belongs to. */
   pageId: string;
+  /** Opened only by the user: page changes and a changing tab list never switch to it. */
+  passive?: boolean;
   label: string;
   icon: ReactNode;
   render(context: TrayPanelContext): ReactNode;
@@ -116,7 +118,8 @@ export function Tray({ page, chapter, trip, variant, idle = false, layoutsReques
     setElementFor(elementTab?.element.id ?? null);
   }
   const onElement = !!elementTab && elementFor === elementTab.element.id;
-  const preferredPageTab = (pageTabs.find((p) => p.pageId === page.id) ?? pageTabs[pageTabs.length - 1])?.id ?? null;
+  const eagerTabs = pageTabs.filter((p) => !p.passive);
+  const preferredPageTab = (eagerTabs.find((p) => p.pageId === page.id) ?? eagerTabs[eagerTabs.length - 1])?.id ?? null;
   const [openPageTab, setOpenPageTab] = useState<string | null>(preferredPageTab);
   const pageTabKey = pageTabs.map((p) => p.id).join('|');
   const [seenPageTabs, setSeenPageTabs] = useState(pageTabKey);
@@ -127,7 +130,7 @@ export function Tray({ page, chapter, trip, variant, idle = false, layoutsReques
   const [seenPage, setSeenPage] = useState(page.id);
   if (seenPage !== page.id) {
     setSeenPage(page.id);
-    const own = pageTabs.find((p) => p.pageId === page.id);
+    const own = eagerTabs.find((p) => p.pageId === page.id);
     if (own) setOpenPageTab(own.id);
   }
   const pageTab = onElement ? undefined : pageTabs.find((p) => p.id === openPageTab);
@@ -192,11 +195,12 @@ export function Tray({ page, chapter, trip, variant, idle = false, layoutsReques
   const ElementIcon = elementTab ? TRAY_TYPE_ICONS[elementTab.element.type] : null;
   const tabs: TrayTab[] = [
     ...(elementTab ? [{ id: ELEMENT_TAB, label: t(`book.tray.elementTab.${elementTab.element.type}`), icon: ElementIcon && <ElementIcon aria-hidden="true" width={15} height={15} /> }] : []),
-    ...pageTabs.map((p) => ({ id: p.id, label: p.label, icon: p.icon })),
+    ...eagerTabs.map((p) => ({ id: p.id, label: p.label, icon: p.icon })),
     ...groups.map(({ id }) => {
       const Icon = TRAY_GROUP_ICONS[id];
       return { id, label: groupLabel(id), description: id === 'layouts' ? layoutsTitle : groupLabel(id), icon: <Icon aria-hidden="true" width={15} height={15} /> };
     }),
+    ...pageTabs.filter((p) => p.passive).map((p) => ({ id: p.id, label: p.label, icon: p.icon })),
   ];
 
   return (

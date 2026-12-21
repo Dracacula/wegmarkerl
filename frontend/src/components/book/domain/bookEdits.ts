@@ -1,6 +1,6 @@
 import { BOOK_LIMITS } from '../config/stage';
 import type { JournalMarker } from './bookMarkers';
-import { MARKER_CATALOG } from './catalog';
+import { DIVIDERS, MARKER_CATALOG, TAB_COLOURS } from './catalog';
 import type { JournalBookChapterEntry, JournalBookContents, JournalBookCover, JournalBookDocument } from './bookDocument';
 
 export type CoverTextField = 'title' | 'nameLine';
@@ -50,7 +50,7 @@ export function withContentsText(doc: JournalBookDocument, field: ContentsTextFi
   return { ...doc, contents: withText(doc.contents, field, plainText(text, max)) };
 }
 
-/** A chapter's own row title and its hidden flag; an entry with neither is dropped. */
+/** A chapter's own row title and its hidden flag; an entry left with nothing is dropped. */
 export function withChapterEntry(
   doc: JournalBookDocument,
   tripId: string,
@@ -63,9 +63,23 @@ export function withChapterEntry(
     const { hidden: _hidden, ...rest } = next;
     next = patch.hidden ? { ...rest, hidden: true } : rest;
   }
+  return withEntry(doc, tripId, next);
+}
+
+function withEntry(doc: JournalBookDocument, tripId: string, entry: JournalBookChapterEntry): JournalBookDocument {
   const { [tripId]: _gone, ...others } = doc.contents.chapters;
-  const chapters = next.title === undefined && !next.hidden ? others : { ...others, [tripId]: next };
-  return { ...doc, contents: { ...doc.contents, chapters } };
+  const blank = entry.title === undefined && !entry.hidden && entry.colour === undefined && entry.divider === undefined;
+  return { ...doc, contents: { ...doc.contents, chapters: blank ? others : { ...others, [tripId]: entry } } };
+}
+
+/** A chapter's tab colour and divider (`null` hands one back to the book's own choice); ids outside the catalog change nothing. */
+export function withChapterTab(doc: JournalBookDocument, tripId: string, patch: { colour?: string | null; divider?: string | null }): JournalBookDocument {
+  const known = (value: string | null | undefined, list: readonly string[]) => value === undefined || value === null || list.includes(value);
+  if (!known(patch.colour, TAB_COLOURS) || !known(patch.divider, DIVIDERS)) return doc;
+  const { colour: oldColour, divider: oldDivider, ...rest } = doc.contents.chapters[tripId] ?? {};
+  const colour = patch.colour === undefined ? oldColour : (patch.colour ?? undefined);
+  const divider = patch.divider === undefined ? oldDivider : (patch.divider ?? undefined);
+  return withEntry(doc, tripId, { ...rest, ...(colour ? { colour } : {}), ...(divider ? { divider } : {}) });
 }
 
 /** The contents page's look: its design, and how many days it lists under the chapters (`null` hands that back to the auto rule). */

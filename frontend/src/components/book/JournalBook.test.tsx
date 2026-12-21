@@ -211,6 +211,24 @@ describe('JournalBook', () => {
     expect(tab).toHaveAttribute('aria-current', 'true');
   });
 
+  it('on a phone the chapter tabs fold to flags, and a tap on them lists the chapters by name', async () => {
+    setViewport(false);
+    await mounted(TRIP_A);
+    expect(screen.queryAllByTestId('chapter-tab')).toHaveLength(0);
+    fireEvent.click(screen.getByTestId('chapter-flags'));
+    const names = (await screen.findAllByTestId('phone-chapter')).map((el) => el.textContent);
+    expect(names).toEqual(['Contents', 'Trip A', 'Trip B']);
+  });
+
+  it('on the desktop there is no flag strip, the tabs carry the chapter colours', async () => {
+    setViewport(true);
+    await mounted(TRIP_A);
+    expect(screen.queryByTestId('chapter-flags')).toBeNull();
+    const [a, b] = screen.getAllByTestId('chapter-tab');
+    expect(a.style.background).toContain('--book-tab-forest');
+    expect(b.style.background).toContain('--book-tab-navy');
+  });
+
   it('photo click opens lightbox, Escape closes it and returns focus', async () => {
     setViewport(true);
     await mounted(TRIP_A);

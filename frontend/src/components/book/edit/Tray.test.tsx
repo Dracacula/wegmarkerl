@@ -133,7 +133,24 @@ describe('tray in design mode', () => {
     const tabs = await screen.findAllByRole('tab');
     expect(tabs[0]).toHaveAccessibleName('Layouts for Day 1');
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
-    expect(tabs.map((t) => t.getAttribute('data-testid'))).toEqual(['tray-tab-layouts', 'tray-tab-trip', 'tray-tab-memories', 'tray-tab-decor']);
+    expect(tabs.map((t) => t.getAttribute('data-testid'))).toEqual(['tray-tab-layouts', 'tray-tab-trip', 'tray-tab-memories', 'tray-tab-decor', 'tray-tab-page-chapter-tab']);
+  });
+
+  it('the chapter tab is opened by hand, picks a colour and divider on the fore-edge tab, and undo restores them', async () => {
+    await mounted();
+    await enterDesign();
+    expect(await screen.findByTestId('tray-tab-layouts')).toHaveAttribute('aria-selected', 'true');
+    const tabOf = () => screen.getAllByTestId('chapter-tab').find((el) => el.textContent?.includes('Trip A'))!;
+    const before = tabOf().style.background;
+    fireEvent.click(screen.getByTestId('tray-tab-page-chapter-tab'));
+    fireEvent.click(screen.getByTestId('chapter-tab-colour-oxblood'));
+    fireEvent.click(screen.getByTestId('chapter-tab-divider-flag'));
+    expect(tabOf().style.background).toContain('--book-tab-oxblood');
+    expect(tabOf().dataset.divider).toBe('flag');
+    fireEvent.click(screen.getByTestId('design-undo'));
+    expect(tabOf().dataset.divider).toBe('index');
+    fireEvent.click(screen.getByTestId('design-undo'));
+    expect(tabOf().style.background).toBe(before);
   });
 
   it('the tray only exists while designing', async () => {
@@ -550,7 +567,7 @@ describe('element tab', () => {
     await enterDesign();
     press('note-1');
     const tab = await screen.findByTestId('tray-tab-element');
-    expect(tabIds()).toEqual(['tray-tab-element', 'tray-tab-layouts', 'tray-tab-trip', 'tray-tab-memories', 'tray-tab-decor']);
+    expect(tabIds()).toEqual(['tray-tab-element', 'tray-tab-layouts', 'tray-tab-trip', 'tray-tab-memories', 'tray-tab-decor', 'tray-tab-page-chapter-tab']);
     expect(tab).toHaveAccessibleName('Note');
     expect(selectedTab()).toBe('tray-tab-element');
     expect(screen.getByTestId('option-variant-lined')).toHaveAttribute('aria-pressed', 'true');
