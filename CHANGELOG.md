@@ -48,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Tap-to-check PWA updates on the Settings version label with `Cache-Control: no-cache` on `/sw.js`, `/index.html`, and `/manifest.webmanifest`
 
 ### Fixed
+- An Owner moved to Editor or Viewer, or removed from the trip, loses the journal links they created as Owner: the links stop working, no longer show as active, and do not come back if they become Owner again.
 - Turning a trip's shared journal off no longer overwrites anyone's personal chapter, also on trips with several Owners: personal chapters stay as they were, and only members without one get a copy of the shared chapter. Turning it on again resumes the shared chapter where it was left instead of replacing it with the Owner's personal one.
 - Journal pages: a cover with a photo front but no photo reads like it does in design (title and name line, no white plate); a ticket with no text is left out in reading and on share links (designing still shows it); washi tape on photos and maps no longer reaches over the day's date line; the smallest page text (stop lists, times, small caps labels, ticket details) is larger, about 11 px on a desktop spread.
 - Buttons, tabs, menu items, summaries and links show a pointer cursor across the app, and the mouse wheel scrolls the journal toolbox's tabs and Decor row sideways.

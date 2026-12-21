@@ -114,8 +114,8 @@ Provider calls are limited per user (`RateLimiting:StopRoutingPermitLimit`, defa
 - `POST /api/trips/{tripId}/members` `{ email, role: "Editor"|"Viewer" }` → `200 TripEmailInvitationDto { id, email, role, createdAt }` (Owner only). Creates a **pending invitation** keyed by the normalized email; it never adds the person directly and grants no access. The response is identical whether or not an account exists for that email (no display name, no existence hint). Re-inviting the same email updates the pending role. `400` for `Owner` role or an invalid email, `409` if a member with that email already exists, at most 100 pending invitations per trip.
 - `GET /api/trips/{tripId}/members/invitations` → `200 TripEmailInvitationDto[]` (Owner only)
 - `DELETE /api/trips/{tripId}/members/invitations/{invitationId}` → `204` (Owner only; `404` if not on this trip)
-- `PATCH /api/trips/{tripId}/members/{userId}` `{ role: "Owner"|"Editor"|"Viewer" }` → `200`
-- `DELETE /api/trips/{tripId}/members/{userId}` → `204`
+- `PATCH /api/trips/{tripId}/members/{userId}` `{ role: "Owner"|"Editor"|"Viewer" }` → `200` (demotion to Viewer revokes all of that member's share links; an Owner moved to Editor loses their journal links without a chapter id, which do not come back on re-promotion)
+- `DELETE /api/trips/{tripId}/members/{userId}` → `204` (revokes all of that member's share links)
 - `POST /api/trips/{tripId}/invites` `{ role: "Editor"|"Viewer", expiresInHours?: number }` → `201 { token, inviteUrl, role, expiresAt }`
 - `POST /api/invites/{token}/accept` → `200 { tripId }`
 

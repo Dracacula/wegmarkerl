@@ -738,6 +738,7 @@ public sealed class TripService(
         }
 
         var wasDemotedToViewer = member.Role > TripRole.Viewer && request.Role == TripRole.Viewer;
+        var leftOwnerRole = member.Role == TripRole.Owner && request.Role != TripRole.Owner;
         member.Role = request.Role;
 
         List<string> revokedTokens = [];
@@ -749,6 +750,15 @@ public sealed class TripService(
                 targetUserId,
                 DateTimeOffset.UtcNow,
                 cancellationToken);
+        }
+        else if (leftOwnerRole)
+        {
+            revokedTokens = await MarkMemberShareLinksRevokedAsync(
+                tripId,
+                targetUserId,
+                DateTimeOffset.UtcNow,
+                cancellationToken,
+                ownerJournalLinksOnly: true);
         }
 
         await db.SaveChangesAsync(cancellationToken);
@@ -853,11 +863,17 @@ public sealed class TripService(
         Guid tripId,
         Guid memberUserId,
         DateTimeOffset now,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool ownerJournalLinksOnly = false)
     {
-        var activeLinks = await db.ShareLinks
-            .Where(s => s.TripId == tripId && s.CreatedByUserId == memberUserId && s.RevokedAt == null)
-            .ToListAsync(cancellationToken);
+        var query = db.ShareLinks
+            .Where(s => s.TripId == tripId && s.CreatedByUserId == memberUserId && s.RevokedAt == null);
+        if (ownerJournalLinksOnly)
+        {
+            query = query.Where(s => s.ScopeType == ShareScopeType.Journal && s.JournalChapterId == null);
+        }
+
+        var activeLinks = await query.ToListAsync(cancellationToken);
 
         var tokens = new List<string>(activeLinks.Count);
         foreach (var link in activeLinks)

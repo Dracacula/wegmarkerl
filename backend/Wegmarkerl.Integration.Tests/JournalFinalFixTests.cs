@@ -172,6 +172,46 @@ public sealed class JournalFinalFixTests
         Assert.Null(await SharedRawAsync(anon, bobLink));
     }
 
+    [Theory]
+    [InlineData("Editor")]
+    [InlineData("Viewer")]
+    [InlineData("Remove")]
+    public async Task OwnerLink_IsRevoked_WhenItsCreatorLeavesTheOwnerRole(string change)
+    {
+        using var factory = new WegmarkerlWebApplicationFactory();
+        using var alice = factory.CreateCookieClient();
+        using var bob = factory.CreateCookieClient();
+        using var anon = factory.CreateCookieClient();
+        await RegisterAsync(alice, $"alice-{change}@finalfix.test", "Alice");
+        var bobMe = await RegisterAsync(bob, $"bob-{change}@finalfix.test", "Bob");
+
+        var trip = await CreateTripAsync(alice, "Revoke On Demotion");
+        await TestMembers.AddViaInvitationAsync(alice, bob, trip.Id, bobMe.Email, TripRole.Editor);
+        var memberUrl = $"/api/trips/{trip.Id}/members/{bobMe.Id}";
+        Assert.Equal(HttpStatusCode.OK, (await alice.PatchAsJsonAsync(memberUrl, new UpdateMemberRequest(TripRole.Owner))).StatusCode);
+        await WriteNoteAsync(bob, trip.Id, await ActiveChapterAsync(bob, trip.Id), "BOB_PERSONAL");
+        var bobLink = await CreateJournalLinkAsync(bob, trip.Id);
+        var aliceLink = await CreateJournalLinkAsync(alice, trip.Id);
+
+        var resp = change == "Remove"
+            ? await alice.DeleteAsync(memberUrl)
+            : await alice.PatchAsJsonAsync(memberUrl, new UpdateMemberRequest(Enum.Parse<TripRole>(change)));
+        Assert.True(resp.IsSuccessStatusCode);
+
+        var listed = (await alice.GetFromJsonAsync<List<ShareLinkDto>>($"/api/trips/{trip.Id}/journal/shares", JsonOptions))!;
+        Assert.DoesNotContain(listed, l => l.Id == bobLink.Id);
+        Assert.Contains(listed, l => l.Id == aliceLink.Id);
+        Assert.Null(await SharedRawAsync(anon, bobLink));
+
+        if (change != "Remove")
+        {
+            Assert.Equal(HttpStatusCode.OK, (await alice.PatchAsJsonAsync(memberUrl, new UpdateMemberRequest(TripRole.Owner))).StatusCode);
+            Assert.Null(await SharedRawAsync(anon, bobLink));
+            var bobListed = (await bob.GetFromJsonAsync<List<ShareLinkDto>>($"/api/trips/{trip.Id}/journal/shares", JsonOptions))!;
+            Assert.DoesNotContain(bobListed, l => l.Id == bobLink.Id);
+        }
+    }
+
     [Fact]
     public async Task SharedJournalSwitch_NeverLosesTheOwnersPersonalEdits()
     {
