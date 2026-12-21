@@ -349,3 +349,51 @@ describe('buildShareSequence', () => {
     expect(buildShareSequence('t', [], [], '2026-06-11').map((leaf) => leaf.kind)).toEqual(['cover', 'opener']);
   });
 });
+
+describe('contentsRows days setting', () => {
+  const trips = [trip(1), trip(2), trip(3)];
+  const withDays = (days: 'none' | 'current' | 'all' | null | undefined) => {
+    const doc = defaultBookDocument();
+    doc.contents.days = days;
+    return doc;
+  };
+  const listed = (doc = withDays(undefined), open?: string) => contentsRows(buildBookSequence(trips, doc, TODAY), doc, open).map((r) => r.days.length);
+
+  it('none lists no day rows, even under the open chapter', () => {
+    expect(listed(withDays('none'), trips[0].tripId)).toEqual([0, 0, 0]);
+  });
+
+  it('current lists the open chapter only', () => {
+    expect(listed(withDays('current'), trips[1].tripId)).toEqual([0, 2, 0]);
+    expect(listed(withDays('current'))).toEqual([0, 0, 0]);
+  });
+
+  it('all lists every chapter', () => {
+    expect(listed(withDays('all'))).toEqual([2, 2, 2]);
+  });
+
+  it('absent days follow the auto rule: current up to six chapters, none beyond', () => {
+    expect(listed(withDays(undefined), trips[0].tripId)).toEqual([2, 0, 0]);
+    const many = Array.from({ length: 7 }, (_, i) => trip(i + 1));
+    const doc = withDays(null);
+    expect(contentsRows(buildBookSequence(many, doc, TODAY), doc, many[0].tripId).every((r) => r.days.length === 0)).toBe(true);
+  });
+
+  it('hidden chapters do not count towards the auto limit and never fold out', () => {
+    const many = Array.from({ length: 8 }, (_, i) => trip(i + 1));
+    const doc = withDays('all');
+    doc.contents.chapters[many[0].tripId] = { hidden: true };
+    const rows = contentsRows(buildBookSequence(many, doc, TODAY), doc, undefined, { includeHidden: true });
+    expect(rows[0].days).toEqual([]);
+    expect(rows[1].days).toHaveLength(2);
+    const six = defaultBookDocument();
+    for (const t of many.slice(0, 2)) six.contents.chapters[t.tripId] = { hidden: true };
+    const open = many[3].tripId;
+    expect(contentsRows(buildBookSequence(many, six, TODAY), six, open).find((r) => r.tripId === open)!.days).toHaveLength(2);
+  });
+
+  it('every row carries its day count for the index design', () => {
+    const doc = withDays('none');
+    expect(contentsRows(buildBookSequence(trips, doc, TODAY), doc).map((r) => r.dayCount)).toEqual([2, 2, 2]);
+  });
+});

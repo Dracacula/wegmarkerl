@@ -68,10 +68,27 @@ export function foldHiddenRows<T extends { hidden: boolean }>(rows: readonly T[]
  * geometry only, so the contents never grow a page or scroll with what is open.
  */
 export function foldOutFit(options: { pageIndex: number; chapterRows: number; hasDedication: boolean; days: number }): DayFoldOut {
-  const { pageIndex, chapterRows, hasDedication, days } = options;
-  const room = listRoom(pageIndex, hasDedication) - chapterRows * CONTENTS_STYLE.chapterRowH;
-  const slots = Math.max(0, Math.floor(room / CONTENTS_STYLE.dayRowH));
-  if (days <= slots) return { shown: days, more: 0 };
-  if (slots < 1) return { shown: 0, more: 0 };
-  return { shown: slots - 1, more: days - (slots - 1) };
+  return foldOutDays({ ...options, days: [options.days] })[0];
+}
+
+/**
+ * Every chapter's share of the day rows that fit one contents page, in page order: each takes the room the earlier ones left.
+ * `perChapter` caps one chapter, so a long chapter does not leave the next ones without days.
+ */
+export function foldOutDays(options: { pageIndex: number; chapterRows: number; hasDedication: boolean; days: readonly number[]; perChapter?: number }): DayFoldOut[] {
+  const { pageIndex, chapterRows, hasDedication, days, perChapter = Infinity } = options;
+  let slots = Math.max(0, Math.floor((listRoom(pageIndex, hasDedication) - chapterRows * CONTENTS_STYLE.chapterRowH) / CONTENTS_STYLE.dayRowH));
+  return days.map((count) => {
+    if (count === 0) return { shown: 0, more: 0 };
+    const own = Math.min(slots, perChapter + 1);
+    let fold: DayFoldOut;
+    if (count <= own && count <= perChapter) fold = { shown: count, more: 0 };
+    else if (own < 1) fold = { shown: 0, more: 0 };
+    else {
+      const shown = Math.min(own - 1, perChapter);
+      fold = { shown, more: count - shown };
+    }
+    slots -= fold.shown + (fold.more > 0 ? 1 : 0);
+    return fold;
+  });
 }

@@ -144,7 +144,7 @@ describe('contents decor', () => {
 describe('contents fold-out', () => {
   const trip = { tripId: 't1', title: 'Trip A', startDate: '2026-05-01', days: [], activeChapter: null } as never;
   const row = {
-    tripId: 't1', leafKey: 't1:opener', number: 2, titleOverride: null, hidden: false, planned: false,
+    tripId: 't1', leafKey: 't1:opener', number: 2, titleOverride: null, hidden: false, planned: false, dayCount: 1,
     days: Array.from({ length: 40 }, (_, i) => ({ leafKey: `t1:d${i}`, pageIndex: i + 1, number: i + 3, upcoming: false })),
   };
   const none = () => {};
@@ -190,7 +190,7 @@ describe('contents header in design mode', () => {
 describe('hidden chapters on a full contents page in design mode', () => {
   const trips = Array.from({ length: CONTENTS_ROWS_PER_PAGE + 4 }, (_, i) => ({ tripId: `t${i}`, title: `Trip ${i}`, startDate: '2026-05-01', days: [], activeChapter: null }) as never);
   const rows = trips.map((trip: { tripId: string }, i: number) => ({
-    tripId: trip.tripId, leafKey: `${trip.tripId}:opener`, number: i + 2, titleOverride: null, hidden: i >= CONTENTS_ROWS_PER_PAGE, planned: false, days: [],
+    tripId: trip.tripId, leafKey: `${trip.tripId}:opener`, number: i + 2, titleOverride: null, hidden: i >= CONTENTS_ROWS_PER_PAGE, planned: false, dayCount: 0, days: [],
   }));
   const setHidden = vi.fn();
   const none = () => {};
@@ -228,7 +228,7 @@ describe('contents rows with a dedication, and focus after showing a chapter aga
   const none = () => {};
   const tripsOf = (n: number) => Array.from({ length: n }, (_, i) => ({ tripId: `t${i}`, title: `Trip ${i}`, startDate: '2026-05-01', days: [], activeChapter: null }) as never);
   const rowsOf = (n: number, hidden: number[]) =>
-    Array.from({ length: n }, (_, i) => ({ tripId: `t${i}`, leafKey: `t${i}:opener`, number: i + 2, titleOverride: null, hidden: hidden.includes(i), planned: false, days: [] }));
+    Array.from({ length: n }, (_, i) => ({ tripId: `t${i}`, leafKey: `t${i}:opener`, number: i + 2, titleOverride: null, hidden: hidden.includes(i), planned: false, dayCount: 0, days: [] }));
   const editsWith = (setHidden: (id: string, hidden: boolean) => void) =>
     ({ contents: { setHeading: none, setDedication: none, renameChapter: none, setHidden }, field: { onBegin: none, onCancel: none, onCommit: none }, settle: none, begin: none, cancel: none }) as unknown as BookEdits;
 

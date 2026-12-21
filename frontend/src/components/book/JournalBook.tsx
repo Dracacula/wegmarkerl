@@ -18,13 +18,14 @@ import {
   type TabItem,
 } from './domain/bookNavigation';
 import { BOOK_SCOPE_ID, CONTENTS_PAGE_ID } from './domain/bookScope';
-import { contentsRows, leafIndexOf, type BookLeaf } from './domain/bookSequence';
+import { contentsRows, leafIndexOf, listedChapterCount, type BookLeaf } from './domain/bookSequence';
 import { patchPageElement } from './domain/patchElement';
 import { ModeSwitch } from './edit/DesignControls';
 import { usePageManagement } from './edit/usePageManagement';
 import { usePhotoPicker } from './edit/usePhotoPicker';
 import { ContentsFlag } from './edit/ContentsFlag';
 import { useBookEdits } from './edit/useBookEdits';
+import { useContentsTab } from './edit/useContentsTab';
 import { useCoverToolbox } from './edit/useCoverToolbox';
 import { useDesignSession } from './edit/useDesignSession';
 import { useHistoryShortcuts } from './edit/useHistoryShortcuts';
@@ -114,12 +115,19 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
   const edits = useBookEdits({ ...bookState, pickPhoto: photos.open });
   useHistoryShortcuts({ history: bookState.history, paused: lightboxOpen });
   const trayVariant = trayDock === 'side' ? 'side' : mode === 'spread' ? 'desk' : 'sheet';
+  const contentsTab = useContentsTab({
+    active: [view.left, view.right].some((leaf) => leaf?.kind === 'contents'),
+    contents: book.doc.contents,
+    listedChapters: listedChapterCount(sequence, book.doc),
+    edits,
+  });
   const design = useDesignSession({
     book: bookState,
     onHoldEdge: (dir) => step(dir === 'next' ? 1 : -1),
     visible,
     trayVariant,
     pickPhoto: photos.open,
+    pageTab: contentsTab,
   });
   const onCover = design.design && view.right?.kind === 'cover';
   const coverToolbox = useCoverToolbox({ active: onCover, cover: book.doc.cover, displayName, edits, variant: trayVariant });

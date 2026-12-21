@@ -5,7 +5,7 @@ import { FOCUS } from '../config/shell';
 import { TRAY } from '../config/tray';
 import type { JournalElement } from '../domain/chapterTypes';
 import { hasStylePreview, StylePreview } from './stylePreviews';
-import { ChipControl, CONTROL_RING, ControlGroup, SwatchControl, TRAY_SANS } from './TrayControls';
+import { ChipControl, CONTROL_RING, ControlGroup, OptionRow, SwatchControl, TRAY_SANS } from './TrayControls';
 import { TRAY_TYPE_ICONS } from './trayIcons';
 
 export interface ElementOptionsProps {
@@ -129,9 +129,5 @@ export function ElementOptions({ element, groups, tint, onOption, touch = false,
     </>
   );
   if (!row) return body;
-  return (
-    <div data-testid="option-row" className="flex min-w-0 flex-1 flex-wrap content-start items-start" style={{ columnGap: TRAY.option.groupGapPx, rowGap: TRAY.option.groupRowGapPx }}>
-      {body}
-    </div>
-  );
+  return <OptionRow>{body}</OptionRow>;
 }

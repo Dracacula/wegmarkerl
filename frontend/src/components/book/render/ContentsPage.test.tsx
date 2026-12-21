@@ -5,7 +5,9 @@ import type { JournalTripDto } from '@/lib/types';
 import { CONTENTS_ROWS_PER_PAGE } from '../config/stage';
 import { defaultBookDocument } from '../domain/bookDocument';
 import { buildBookSequence, contentsRows } from '../domain/bookSequence';
+import { CONTENTS_OPTIONS } from '../domain/catalog';
 import { ContentsPage } from './ContentsPage';
+import { CONTENTS_DESIGNS } from './contents';
 
 const TODAY = '2026-06-15';
 const guid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -108,6 +110,8 @@ describe('ContentsPage', () => {
     expect(within(days[0]).getByText('Spot 2.1')).toBeInTheDocument();
     expect(days[1]).toHaveAttribute('data-today', 'true');
     expect(within(days[1]).getByText('Today')).toBeInTheDocument();
+    expect(within(screen.getAllByTestId('contents-row')[1]).queryByText('Today')).toBeNull();
+    expect(screen.getAllByText('Today')).toHaveLength(1);
     expect(screen.getAllByTestId('contents-row').filter((row) => row.getAttribute('data-open') === 'true')).toHaveLength(1);
   });
 
@@ -181,7 +185,7 @@ describe('ContentsPage', () => {
       const more = screen.getByTestId('contents-more-days');
       expect(days.length).toBeGreaterThan(3);
       expect(days.length).toBeLessThan(30);
-      expect(more).toHaveTextContent(`+${30 - days.length} more days`);
+      expect(more).toHaveTextContent(`+${30 - days.length} more`);
       expect(screen.getByTestId('book-contents').querySelector('ol')!.className).not.toMatch(/overflow-y-auto|overflow-auto/);
     });
 
@@ -208,5 +212,151 @@ describe('ContentsPage', () => {
       expect(screen.getAllByTestId('contents-day')).toHaveLength(3);
       expect(screen.queryByTestId('contents-more-days')).toBeNull();
     });
+  });
+});
+
+describe('contents designs', () => {
+  const design = (id: string, days?: 'none' | 'current' | 'all') => (doc: ReturnType<typeof defaultBookDocument>) => {
+    doc.contents.design = id;
+    if (days) doc.contents.days = days;
+  };
+  const BIG = trip(40, 'Grand tour', manyDays(30));
+
+  it('has a renderer for every design of the catalog and none besides', () => {
+    expect(Object.keys(CONTENTS_DESIGNS).sort()).toEqual([...CONTENTS_OPTIONS.designs].sort());
+  });
+
+  it.each(CONTENTS_OPTIONS.designs)('draws the %s design from the book document', (id) => {
+    setup({ openTripId: NOW.tripId, edit: design(id) });
+    expect(screen.getByTestId('contents-list')).toHaveAttribute('data-design', id);
+    expect(screen.getAllByTestId('contents-row')).toHaveLength(3);
+  });
+
+  it('an unknown design falls back to the ledger', () => {
+    setup({ edit: design('mystery') });
+    expect(within(screen.getAllByTestId('contents-row')[0]).getByTestId('contents-page-number')).toBeVisible();
+  });
+
+  it.each(CONTENTS_OPTIONS.designs)('%s: pressing a chapter goes to its opener', (id) => {
+    const { sequence, onJump } = setup({ edit: design(id) });
+    fireEvent.click(within(screen.getAllByTestId('contents-row')[2]).getAllByRole('button')[0]);
+    expect(onJump).toHaveBeenLastCalledWith(sequence.find((l) => l.tripId === AHEAD.tripId && l.kind === 'opener')!.key);
+  });
+
+  it.each(['ledger', 'route'])('%s: Days none draws no day rows, even under the open chapter', (id) => {
+    setup({ openTripId: NOW.tripId, edit: design(id, 'none') });
+    expect(screen.queryAllByTestId('contents-day')).toHaveLength(0);
+  });
+
+  it.each(['ledger', 'route'])('%s: Days all lists days under every chapter, capped so each chapter gets some', (id) => {
+    setup({ trips: [PAST, BIG, AHEAD], edit: design(id, 'all') });
+    const open = screen.getAllByTestId('contents-row').map((row) => row.getAttribute('data-open'));
+    expect(open).toEqual(['true', 'true', 'true']);
+    expect(screen.getAllByTestId('contents-day').length).toBeGreaterThan(3);
+    expect(screen.getAllByTestId('contents-more-days')).toHaveLength(1);
+  });
+
+  it.each(['ledger', 'route'])('%s: "+N more" counts what is left and opens the chapter', (id) => {
+    const { sequence, onJump } = setup({ trips: [PAST, BIG], edit: design(id, 'all') });
+    const more = screen.getByTestId('contents-more-days');
+    expect(more).toHaveTextContent(/^\+\d+ more$/);
+    fireEvent.click(within(more).getByRole('button'));
+    expect(onJump).toHaveBeenLastCalledWith(sequence.find((l) => l.tripId === BIG.tripId && l.kind === 'opener')!.key);
+  });
+
+  it('Today shows on the day row of today, never on a chapter row, in every design', () => {
+    for (const id of CONTENTS_OPTIONS.designs) {
+      const { unmount } = renderDesign(id);
+      const rows = screen.getAllByTestId('contents-row');
+      for (const row of rows) expect(within(row).queryByText('Today')).toBeNull();
+      expect(screen.queryAllByText('Today').length).toBeLessThanOrEqual(1);
+      unmount();
+    }
+    function renderDesign(id: string) {
+      const book = defaultBookDocument();
+      book.contents.design = id;
+      book.contents.days = 'all';
+      const trips = [PAST, NOW];
+      const rows = contentsRows(buildBookSequence(trips, book, TODAY), book, NOW.tripId);
+      return render(<ContentsPage rows={rows} trips={trips} book={book} today={TODAY} pageIndex={0} mode="read" onJump={() => {}} />);
+    }
+  });
+
+  describe('route', () => {
+    it('has a waypoint per chapter in its tab colour and numbers the days as stops', () => {
+      setup({
+        openTripId: NOW.tripId,
+        edit: (doc) => {
+          doc.contents.design = 'route';
+          doc.contents.chapters[PAST.tripId] = { colour: 'oxblood' };
+        },
+      });
+      const waypoints = screen.getAllByTestId('route-waypoint');
+      expect(waypoints).toHaveLength(3);
+      expect(waypoints[0]).toHaveStyle({ background: 'var(--book-linen-oxblood)' });
+      expect(screen.getByTestId('route-line')).toBeInTheDocument();
+      expect(screen.getAllByTestId('route-stop-number').map((n) => n.textContent)).toEqual(['1', '2', '3']);
+    });
+
+    it('writes the chapter line as month, year and page', () => {
+      setup({ edit: design('route') });
+      expect(screen.getAllByTestId('contents-row')[0]).toHaveTextContent(/May 2026, p\. \d+/);
+    });
+
+    it('draws no line for an empty book', () => {
+      setup({ trips: [], edit: design('route') });
+      expect(screen.queryByTestId('route-line')).toBeNull();
+    });
+  });
+
+  describe('index', () => {
+    it('writes zero-padded folios and a colour key per chapter', () => {
+      setup({ edit: design('index') });
+      const folios = screen.getAllByTestId('contents-page-number').map((n) => n.textContent);
+      expect(folios.every((f) => /^\d{2,}$/.test(f ?? ''))).toBe(true);
+      expect(screen.getAllByTestId('index-key')).toHaveLength(3);
+    });
+
+    it('collapses days to a range with "+N more", and counts the days of the others', () => {
+      setup({ trips: [PAST, BIG], openTripId: BIG.tripId, edit: design('index', 'current') });
+      const rows = screen.getAllByTestId('contents-row');
+      expect(rows[0]).toHaveTextContent('2 days');
+      expect(rows[1]).toHaveTextContent('Day 1 to 3, +27 more');
+      expect(screen.queryAllByTestId('contents-day')).toHaveLength(0);
+    });
+
+    it('a chapter whose days are all in the range has no "+N more", and a one-day chapter reads as one day', () => {
+      setup({ trips: [NOW, AHEAD], openTripId: NOW.tripId, edit: design('index', 'all') });
+      const rows = screen.getAllByTestId('contents-row');
+      expect(rows[0]).toHaveTextContent('Day 1 to 3');
+      expect(rows[0]).not.toHaveTextContent('more');
+      expect(rows[1]).toHaveTextContent('Day 1');
+    });
+
+    it('"+N more" opens the chapter', () => {
+      const { sequence, onJump } = setup({ trips: [BIG], openTripId: BIG.tripId, edit: design('index', 'current') });
+      fireEvent.click(screen.getByRole('button', { name: '+27 more' }));
+      expect(onJump).toHaveBeenLastCalledWith(sequence.find((l) => l.tripId === BIG.tripId && l.kind === 'opener')!.key);
+    });
+
+    it('takes room from no page: a long chapter adds no rows', () => {
+      setup({ trips: [BIG], openTripId: BIG.tripId, edit: design('index', 'current') });
+      expect(screen.getAllByTestId('contents-row')).toHaveLength(1);
+    });
+  });
+
+  it.each(CONTENTS_OPTIONS.designs)('%s: a long German title is cut, the folio stays', (id) => {
+    setAppLocale('de');
+    const long = 'Rundreise durch die Dolomiten, Südtirol und das Trentino mit vielen langen Wanderungen im Herbst';
+    setup({ trips: [trip(30, long, ['2026-05-01'])], edit: design(id) });
+    expect(screen.getByText(long)).toHaveStyle({ textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' });
+    expect(screen.getByTestId('contents-row')).toHaveTextContent(id === 'route' ? /S\. \d+/ : /\d+/);
+    if (id !== 'route') expect(screen.getByTestId('contents-page-number')).toBeVisible();
+  });
+
+  it('the ledger leader keeps a minimum width, so a long title is cut before the leader goes', () => {
+    setup({ trips: [trip(30, 'x'.repeat(90), ['2026-05-01'])] });
+    const leader = screen.getByTestId('contents-row').querySelector('i[aria-hidden]')!;
+    expect(leader).toHaveStyle({ minWidth: '36px' });
   });
 });

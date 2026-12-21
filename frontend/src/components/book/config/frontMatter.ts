@@ -78,6 +78,8 @@ export const CONTENTS_STYLE = {
   dayNumberSize: 13,
   badgeSize: 12,
   leaderTop: 9,
+  /** The dotted leader never gets narrower than this: a long title is cut short before the leader goes. */
+  leaderMinW: 36,
   chevron: 14,
   /** Rename and hide tools sit this far from the row's right edge, clear of the page number. */
   actionsRight: 36,

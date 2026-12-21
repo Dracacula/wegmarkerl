@@ -863,8 +863,16 @@
     },
     "contents": {
       "hidden": "ausgeblendet",
-      "moreDays_one": "+{{count}} weiterer Tag",
-      "moreDays_other": "+{{count}} weitere Tage",
+      "more": "+{{count}} weitere",
+      "route": { "dateAndPage": "{{date}}, S. {{page}}" },
+      "index": { "days_one": "{{count}} Tag", "days_other": "{{count}} Tage", "range": "Tag {{from}} bis {{to}}" },
+      "toolbox": {
+        "tab": "Inhalt",
+        "design": "Gestaltung",
+        "days": "Tage",
+        "designs": { "ledger": "Register", "route": "Route", "index": "Index" },
+        "daysOptions": { "none": "Keine", "current": "Aktuelles Kapitel", "all": "Alle" }
+      },
       "headingLabel": "Überschrift des Inhaltsverzeichnisses",
       "dedicationLabel": "Widmung",
       "rename": "Im Inhaltsverzeichnis umbenennen",

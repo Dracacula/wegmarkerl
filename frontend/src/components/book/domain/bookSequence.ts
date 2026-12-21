@@ -1,6 +1,7 @@
 import type { JournalDayDto, JournalTripDto } from '@/lib/types';
 import type { JournalBookDocument } from './bookDocument';
 import { isUpcoming, parseChapterDocument, type JournalPageDocV2 } from './chapterDocument';
+import { resolveContentsDays } from './contentsDays';
 import { contentsPageCount, contentsPageOf } from './contentsFit';
 
 export type BookLeafKind =
@@ -37,6 +38,9 @@ export interface ContentsRow {
   hidden: boolean;
   /** Every day of the chapter is still ahead (written in pencil). */
   planned: boolean;
+  /** All days of the chapter, listed or not. */
+  dayCount: number;
+  /** The days the Days setting lists under this chapter. */
   days: ContentsDayRow[];
 }
 
@@ -147,6 +151,12 @@ export function leafIndexOf(seq: readonly BookLeaf[], key: string | null): numbe
   return seq.reduce((last, leaf, index) => (leaf.kind === 'contents' ? index : last), -1);
 }
 
+/** Chapters the contents list: every chapter in the sequence that is not hidden. */
+export function listedChapterCount(seq: readonly BookLeaf[], book: JournalBookDocument): number {
+  const trips = new Set(seq.flatMap((leaf) => (leaf.tripId && leaf.kind !== 'padding' ? [leaf.tripId] : [])));
+  return [...trips].filter((tripId) => book.contents.chapters[tripId]?.hidden !== true).length;
+}
+
 export function contentsRows(
   seq: readonly BookLeaf[],
   book: JournalBookDocument,
@@ -162,12 +172,15 @@ export function contentsRows(
     else byTrip.set(leaf.tripId, [leaf]);
   }
 
+  const daysSetting = resolveContentsDays(book.contents.days, listedChapterCount(seq, book));
+
   for (const [tripId, leaves] of byTrip) {
     const entry = book.contents.chapters[tripId];
     const hidden = entry?.hidden === true;
     if (hidden && !options.includeHidden) continue;
 
     const dayLeaves = leaves.filter((l) => l.kind === 'day');
+    const listsDays = !hidden && (daysSetting === 'all' || (daysSetting === 'current' && tripId === openTripId));
     rows.push({
       tripId,
       leafKey: leaves[0].key,
@@ -175,8 +188,8 @@ export function contentsRows(
       titleOverride: entry?.title ?? null,
       hidden,
       planned: dayLeaves.length > 0 && dayLeaves.every((l) => l.upcoming),
-      days:
-        tripId === openTripId
+      dayCount: dayLeaves.length,
+      days: listsDays
           ? dayLeaves.map((l) => ({
               leafKey: l.key,
               pageIndex: l.pageIndex!,

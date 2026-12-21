@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultBookDocument } from './bookDocument';
-import { plainText, withBookplateName, withChapterEntry, withContentsText, withCoverText } from './bookEdits';
+import { plainText, withBookplateName, withChapterEntry, withContentsLook, withContentsText, withCoverText } from './bookEdits';
 
 const TRIP = '00000000-0000-4000-8000-000000000001';
 
@@ -43,5 +43,19 @@ describe('book edits', () => {
     const shown = withChapterEntry(hidden, TRIP, { hidden: false });
     expect(shown.contents.chapters[TRIP]).toEqual({ title: 'Algarve' });
     expect(withChapterEntry(shown, TRIP, { title: '' }).contents.chapters).toEqual({});
+  });
+});
+
+describe('withContentsLook', () => {
+  it('sets the design and the days, and null hands the days back to the auto rule', () => {
+    const route = withContentsLook(defaultBookDocument(), { design: 'route', days: 'all' });
+    expect(route.contents).toMatchObject({ design: 'route', days: 'all' });
+    const auto = withContentsLook(route, { days: null });
+    expect('days' in auto.contents).toBe(false);
+    expect(auto.contents.design).toBe('route');
+  });
+
+  it('a patch without days keeps the days', () => {
+    expect(withContentsLook(withContentsLook(defaultBookDocument(), { days: 'none' }), { design: 'index' }).contents.days).toBe('none');
   });
 });

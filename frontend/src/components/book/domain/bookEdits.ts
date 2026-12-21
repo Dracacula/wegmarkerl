@@ -1,5 +1,5 @@
 import { BOOK_LIMITS } from '../config/stage';
-import type { JournalBookChapterEntry, JournalBookCover, JournalBookDocument } from './bookDocument';
+import type { JournalBookChapterEntry, JournalBookContents, JournalBookCover, JournalBookDocument } from './bookDocument';
 
 export type CoverTextField = 'title' | 'nameLine';
 export type ContentsTextField = 'heading' | 'dedication';
@@ -56,4 +56,11 @@ export function withChapterEntry(
   const { [tripId]: _gone, ...others } = doc.contents.chapters;
   const chapters = next.title === undefined && !next.hidden ? others : { ...others, [tripId]: next };
   return { ...doc, contents: { ...doc.contents, chapters } };
+}
+
+/** The contents page's look: its design, and how many days it lists under the chapters (`null` hands that back to the auto rule). */
+export function withContentsLook(doc: JournalBookDocument, patch: { design?: string; days?: JournalBookContents['days'] }): JournalBookDocument {
+  const { days: _days, ...rest } = doc.contents;
+  const days = patch.days === undefined ? doc.contents.days : patch.days;
+  return { ...doc, contents: { ...rest, ...(patch.design !== undefined ? { design: patch.design } : {}), ...(days ? { days } : {}) } };
 }

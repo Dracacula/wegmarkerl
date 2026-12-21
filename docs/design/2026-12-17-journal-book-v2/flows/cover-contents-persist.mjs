@@ -276,7 +276,7 @@ export default async function ({ page, baseUrl, viewport, shot }) {
 
 /**
  * The contents page keeps its promises with more in it than the demo holds: an open chapter with more days than fit shows its
- * "+N more days" row with the dedication still empty, and hidden chapters that overflow a full page fold into one row that shows them again.
+ * "+N more" row with the dedication still empty, and hidden chapters that overflow a full page fold into one row that shows them again.
  */
 async function fitsContentsPage(page, { desktop, shot, before }) {
   const tripsBefore = await tripIds(page);
@@ -288,8 +288,10 @@ async function fitsContentsPage(page, { desktop, shot, before }) {
     await reloadToCover(page);
     await openContents(page, desktop);
 
-    assert.match((await page.locator('[data-testid="contents-row"][data-open="true"]').first().textContent()) ?? '', new RegExp(longTrip.title), 'the open chapter is not the long trip; the demo has another trip around today');
+    // With more than six chapters the days setting follows the auto rule and lists none, so the open chapter's days are asked for.
     await enterDesign(page);
+    await page.getByTestId('contents-days-current').click();
+    assert.match((await page.locator('[data-testid="contents-row"][data-open="true"]').first().textContent()) ?? '', new RegExp(longTrip.title), 'the open chapter is not the long trip; the demo has another trip around today');
     assert.equal(await page.getByTestId('contents-dedication').evaluate((node) => node.closest('[data-dedication-slot]').getAttribute('data-in-flow')), 'false', 'an empty dedication takes room in the flow');
     const more = page.getByTestId('contents-more-days');
     await more.waitFor({ timeout: LIMITS.waitMs });
@@ -298,9 +300,10 @@ async function fitsContentsPage(page, { desktop, shot, before }) {
       const row = node.getBoundingClientRect();
       return row.bottom - list.bottom;
     });
-    assert.ok(clipped <= 1, `the "+N more days" row is cut off by ${clipped}px while designing`);
+    assert.ok(clipped <= 1, `the "+N more" row is cut off by ${clipped}px while designing`);
     assert.ok((await page.getByTestId('contents-day').count()) > 0 && (await page.getByTestId('contents-day').count()) < LONG_TRIP_DAYS, 'the fold-out does not show a part of the days');
     await shot('contents-fold-out-room');
+    await page.getByTestId('design-undo').click();
     await leaveDesign(page);
 
     // A full first contents page plus two rows after it, whatever the demo holds: the two hidden ones no longer fit under the full page.

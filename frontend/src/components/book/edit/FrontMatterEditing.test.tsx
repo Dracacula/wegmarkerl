@@ -252,6 +252,63 @@ describe('contents decor in design mode', () => {
   });
 });
 
+describe('the contents tab of the toolbox', () => {
+  const list = () => screen.getByTestId('contents-list');
+  const opened = async () => {
+    await mounted();
+    await enterDesign();
+    await openInside();
+    await screen.findByTestId('tray');
+  };
+
+  it('opens first on the contents page with Design and Days, Ledger and the auto days shown', async () => {
+    await opened();
+    expect(screen.getByTestId('tray-tab-page-contents')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('contents-design-ledger')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('contents-days-current')).toHaveAttribute('aria-pressed', 'true');
+    expect(list()).toHaveAttribute('data-design', 'ledger');
+  });
+
+  it('leaves the tab to the other groups and is not there on the cover', async () => {
+    await opened();
+    fireEvent.click(screen.getByTestId('tray-tab-memories'));
+    expect(screen.queryByTestId('contents-design-route')).toBeNull();
+    fireEvent.click(screen.getByTestId('tray-tab-page-contents'));
+    expect(screen.getByTestId('contents-design-route')).toBeInTheDocument();
+  });
+
+  it('a design pick redraws the page, saves with the book and undoes in one step', async () => {
+    await opened();
+    fireEvent.click(screen.getByTestId('contents-design-route'));
+    expect(list()).toHaveAttribute('data-design', 'route');
+    await waitFor(() => expect(mocks.saveBook).toHaveBeenCalled(), { timeout: 4000 });
+    expect(savedBook(mocks.saveBook.mock.calls.length - 1).contents.design).toBe('route');
+
+    fireEvent.click(screen.getByTestId('design-undo'));
+    expect(list()).toHaveAttribute('data-design', 'ledger');
+  });
+
+  it('a days pick lists the day rows and undoes in one step', async () => {
+    await opened();
+    expect(screen.queryAllByTestId('contents-day')).toHaveLength(0);
+    fireEvent.click(screen.getByTestId('contents-days-all'));
+    expect(screen.getAllByTestId('contents-day').length).toBeGreaterThan(0);
+    expect(screen.getByTestId('contents-days-all')).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => expect(mocks.saveBook).toHaveBeenCalled(), { timeout: 4000 });
+    expect(savedBook(mocks.saveBook.mock.calls.length - 1).contents.days).toBe('all');
+
+    fireEvent.click(screen.getByTestId('design-undo'));
+    expect(screen.queryAllByTestId('contents-day')).toHaveLength(0);
+    expect(screen.getByTestId('contents-days-current')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('picking what is already chosen makes no undo step', async () => {
+    await opened();
+    fireEvent.click(screen.getByTestId('contents-design-ledger'));
+    expect(screen.getByTestId('design-undo')).toBeDisabled();
+  });
+});
+
 describe('the cover toolbox', () => {
   const tab = (id: string) => screen.getByTestId(`tray-tab-${id}`);
   const face = () => screen.getByTestId('book-cover-face');

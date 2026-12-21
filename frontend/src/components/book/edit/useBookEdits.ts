@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { TEXT_EDIT } from '../config/frontMatter';
-import type { JournalBookCover, JournalBookDocument } from '../domain/bookDocument';
-import { withBookplateName, withChapterEntry, withContentsText, withCover, withCoverText } from '../domain/bookEdits';
+import type { JournalBookContents, JournalBookCover, JournalBookDocument } from '../domain/bookDocument';
+import { withBookplateName, withChapterEntry, withContentsLook, withContentsText, withCover, withCoverText } from '../domain/bookEdits';
 import { BOOK_SCOPE_ID } from '../domain/bookScope';
 import type { UseBookResult } from '../state/useBook';
 import type { PhotoPickRequest } from './PhotoPickerDialog';
@@ -24,6 +24,8 @@ export interface BookEdits {
     setDedication(text: string): void;
     renameChapter(tripId: string, text: string): void;
     setHidden(tripId: string, hidden: boolean): void;
+    /** A pick from the contents toolbox: one undo step. */
+    setLook(patch: { design?: string; days?: JournalBookContents['days'] }): void;
   };
   /** The field being typed in lost focus: its keystrokes close as one undo step. */
   settle(): void;
@@ -108,6 +110,7 @@ export function useBookEdits({ book, history, pickPhoto }: Options): BookEdits {
         setDedication: (text) => type((doc) => withContentsText(doc, 'dedication', text)),
         renameChapter: (tripId, text) => type((doc) => withChapterEntry(doc, tripId, { title: text })),
         setHidden: (tripId, hidden) => apply('contents', (doc) => withChapterEntry(doc, tripId, { hidden })),
+        setLook: (patch) => apply('contents', (doc) => withContentsLook(doc, patch)),
       },
       settle,
       begin,

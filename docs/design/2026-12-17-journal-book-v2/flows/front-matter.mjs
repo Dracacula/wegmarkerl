@@ -82,8 +82,10 @@ export default async function ({ page, baseUrl, viewport, shot }) {
   await openBook(page, baseUrl);
 
   if (viewport.width < DESKTOP_MIN_WIDTH) {
-    await page.getByRole('button', { name: /contents|inhalt/i }).first().click();
-    await waitForTurnEnd(page);
+    for (let turn = 0; turn < 3 && !(await page.getByTestId('book-contents').isVisible()); turn++) {
+      await page.keyboard.press('ArrowRight');
+      await waitForTurnEnd(page);
+    }
     await shot('contents-phone');
     const overflow = await page.getByTestId('book-contents').evaluate((el) => el.scrollWidth - el.clientWidth);
     assert.ok(overflow <= 0, `phone contents overflow by ${overflow}px`);

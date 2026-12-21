@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { foldHiddenRows, rowCapacity } from './contentsFit';
+import { foldHiddenRows, foldOutDays, foldOutFit, rowCapacity } from './contentsFit';
 
 const row = (id: string, hidden = false) => ({ id, hidden });
 
@@ -27,5 +27,38 @@ describe('rowCapacity', () => {
   it('the first page holds fewer rows than a continuation, and a dedication takes some more', () => {
     expect(rowCapacity({ pageIndex: 0, hasDedication: false })).toBeLessThan(rowCapacity({ pageIndex: 1, hasDedication: false }));
     expect(rowCapacity({ pageIndex: 0, hasDedication: true })).toBeLessThan(rowCapacity({ pageIndex: 0, hasDedication: false }));
+  });
+});
+
+describe('foldOutDays', () => {
+  const base = { pageIndex: 0, chapterRows: 3, hasDedication: false };
+
+  it('gives each chapter its days in order from the room the earlier ones left', () => {
+    const [first, second] = foldOutDays({ ...base, days: [2, 2] });
+    expect(first).toEqual({ shown: 2, more: 0 });
+    expect(second).toEqual({ shown: 2, more: 0 });
+  });
+
+  it('a chapter whose days do not fit shows what fits and "+N more", and later chapters get what is left', () => {
+    const room = foldOutFit({ ...base, days: 0 });
+    expect(room).toEqual({ shown: 0, more: 0 });
+    const out = foldOutDays({ ...base, days: [60, 2] });
+    expect(out[0].more).toBeGreaterThan(0);
+    expect(out[0].shown + out[0].more).toBe(60);
+    expect(out[1]).toEqual({ shown: 0, more: 0 });
+  });
+
+  it('a per-chapter cap leaves room for the next chapter', () => {
+    const out = foldOutDays({ ...base, days: [10, 10], perChapter: 3 });
+    expect(out[0]).toEqual({ shown: 3, more: 7 });
+    expect(out[1]).toEqual({ shown: 3, more: 7 });
+  });
+
+  it('matches foldOutFit for one chapter', () => {
+    expect(foldOutDays({ ...base, days: [30] })[0]).toEqual(foldOutFit({ ...base, days: 30 }));
+  });
+
+  it('a chapter with no days stays empty', () => {
+    expect(foldOutDays({ ...base, days: [0, 4] })[0]).toEqual({ shown: 0, more: 0 });
   });
 });

@@ -82,3 +82,12 @@ export function ControlGroup({ title, value, className, wrap = false, grow = fal
     </div>
   );
 }
+
+/** The desk tray's panel: the groups lie in one wrapping row. */
+export function OptionRow({ children }: { children: ReactNode }) {
+  return (
+    <div data-testid="option-row" className="flex min-w-0 flex-1 flex-wrap content-start items-start" style={{ columnGap: TRAY.option.groupGapPx, rowGap: TRAY.option.groupRowGapPx }}>
+      {children}
+    </div>
+  );
+}

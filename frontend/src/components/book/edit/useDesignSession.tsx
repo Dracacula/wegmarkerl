@@ -20,6 +20,7 @@ import type { UseBookResult } from '../state/useBook';
 import { DesignLayer } from './DesignLayer';
 import type { PhotoPickRequest } from './PhotoPickerDialog';
 import type { TrayVariant } from './TrayFrame';
+import type { TrayPageTab } from './Tray';
 import { useTraySession, type PageRef } from './useTraySession';
 import { GuideStore } from './guideStore';
 import type { ItemActions } from './ItemTag';
@@ -34,6 +35,8 @@ interface Options {
   visible: readonly PageRef[];
   trayVariant: TrayVariant;
   pickPhoto(request: PhotoPickRequest): void;
+  /** The tab the page on screen adds to the toolbox. */
+  pageTab?: TrayPageTab;
 }
 
 const DESIGN_PAGE = '[data-testid="book-page"][data-mode="design"]';
@@ -51,7 +54,7 @@ type PointerHandlers = Pick<
 >;
 
 /** Design mode for the book: selection, the tag's actions, keyboard nudges and the drag controller, kept out of `JournalBook`. */
-export function useDesignSession({ book, onHoldEdge, visible, trayVariant, pickPhoto }: Options) {
+export function useDesignSession({ book, onHoldEdge, visible, trayVariant, pickPhoto, pageTab }: Options) {
   const { chapter, history, sequence } = book;
   const [design, setDesign] = useState(false);
   const [selected, setSelected] = useState<ElementRef | null>(null);
@@ -154,7 +157,7 @@ export function useDesignSession({ book, onHoldEdge, visible, trayVariant, pickP
     history.commit('move');
   };
 
-  const tray = useTraySession({ book, design, variant: trayVariant, selected, focus, visible, select: setSelected, pickPhoto, layoutsRequest, element, elementRequest, setOption: actions.setOption });
+  const tray = useTraySession({ book, design, variant: trayVariant, selected, focus, visible, select: setSelected, pickPhoto, layoutsRequest, element, elementRequest, setOption: actions.setOption, pageTab });
 
   /** Pressing an element on the page also opens its tab in the tray. */
   const selectOnPage = (ref: ElementRef | null) => {
