@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, type ReactNode } from 'react';
+import React, { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Download, Eye, EyeOff, KeyRound, LogOut, Settings, Shield } from 'lucide-react';
 import {
@@ -18,9 +18,9 @@ import {
 } from '@/components/ui';
 import { useTheme, type Theme } from '@/theme/ThemeProvider';
 import { useAuth } from '@/app/AuthContext';
+import { useUpdateCheck, VersionCheckItem } from './VersionCheckItem';
 import { getAppLocale } from '@/i18n';
 import { usePwaInstall } from '@/lib/pwaInstall';
-import { checkForPwaUpdate, type PwaCheckResult } from '@/lib/pwaUpdate';
 import { api, ApiError } from '@/lib/api';
 import { getInitials } from '@/lib/formatters';
 import { usePublicConfigOptional, useTemperatureUnit } from '@/lib/weather';
@@ -75,50 +75,11 @@ export function SettingsMenu({
     publicConfig?.defaultTemperatureUnit ?? 'c'
   );
   const [open, setOpen] = useState(false);
-  const [updateCheckState, setUpdateCheckState] = useState<'idle' | 'checking' | PwaCheckResult>(
-    'idle'
-  );
-  const updateResetTimerRef = useRef<number | null>(null);
-
-  const clearUpdateResetTimer = () => {
-    if (updateResetTimerRef.current !== null) {
-      window.clearTimeout(updateResetTimerRef.current);
-      updateResetTimerRef.current = null;
-    }
-  };
-
-  useEffect(() => clearUpdateResetTimer, []);
+  const updateCheck = useUpdateCheck(() => setOpen(false));
 
   const handleMenuOpenChange = (nextOpen: boolean) => {
     setOpen(nextOpen);
-    if (!nextOpen) {
-      clearUpdateResetTimer();
-      setUpdateCheckState('idle');
-    }
-  };
-
-  const handleCheckUpdate = async () => {
-    if (updateCheckState === 'checking') return;
-    clearUpdateResetTimer();
-    setUpdateCheckState('checking');
-    const startedAt = Date.now();
-    const result = await checkForPwaUpdate();
-    const elapsed = Date.now() - startedAt;
-    if (elapsed < 450) {
-      await new Promise((resolve) => window.setTimeout(resolve, 450 - elapsed));
-    }
-    setUpdateCheckState(result);
-    if (result === 'update-found') {
-      // Close menu shortly so the bottom update banner is immediately visible on mobile.
-      updateResetTimerRef.current = window.setTimeout(() => {
-        setOpen(false);
-        setUpdateCheckState('idle');
-      }, 900);
-    } else {
-      updateResetTimerRef.current = window.setTimeout(() => {
-        setUpdateCheckState('idle');
-      }, 2400);
-    }
+    if (!nextOpen) updateCheck.reset();
   };
 
   const [pwOpen, setPwOpen] = useState(false);
@@ -301,35 +262,7 @@ export function SettingsMenu({
         )}
 
         <MenuSeparator />
-        <button
-          type="button"
-          onClick={() => void handleCheckUpdate()}
-          disabled={updateCheckState === 'checking'}
-          title={t('app.checkForUpdates')}
-          aria-live="polite"
-          className={`w-full text-start px-2.5 py-1.5 coarse:py-2.5 rounded-[var(--radius-control)] text-[11px] tabular-nums atlas-interactive cursor-pointer disabled:cursor-default transition-colors ${
-            updateCheckState === 'update-found'
-              ? 'text-[var(--route-ink)] font-medium'
-              : updateCheckState === 'up-to-date'
-              ? 'text-[var(--ink-secondary)]'
-              : 'text-[var(--ink-muted)]'
-          }`}
-          data-testid="app-version"
-        >
-          {updateCheckState === 'checking' ? (
-            <span className="atlas-text-shimmer font-medium">{t('app.checkingUpdate')}</span>
-          ) : updateCheckState === 'update-found' ? (
-            t('app.updateAvailable')
-          ) : updateCheckState === 'up-to-date' ? (
-            t('app.upToDate')
-          ) : updateCheckState === 'offline' ? (
-            t('app.updateOffline')
-          ) : updateCheckState === 'unavailable' ? (
-            t('app.updateUnavailable')
-          ) : (
-            t('app.version', { version: __APP_VERSION__ })
-          )}
-        </button>
+        <VersionCheckItem state={updateCheck.state} onCheck={updateCheck.check} />
       </Menu>
 
       <Dialog
