@@ -519,7 +519,7 @@ public sealed class JournalService(
         Guid? legacyNoteUserId,
         CancellationToken cancellationToken)
     {
-        var today = DateOnly.FromDateTime(timeProvider.GetLocalNow().DateTime);
+        var today = timeProvider.LocalToday();
 
         var trip = await db.Trips
             .AsNoTracking()

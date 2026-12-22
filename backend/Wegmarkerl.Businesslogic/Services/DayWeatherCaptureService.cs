@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Wegmarkerl.Businesslogic.Helpers;
 using Wegmarkerl.Businesslogic.Rules;
 using Wegmarkerl.DataAccess.Interfaces;
 using Wegmarkerl.Entities.Enums;
@@ -63,7 +64,7 @@ public sealed class DayWeatherCaptureService(
         }
 
         var db = scope.ServiceProvider.GetRequiredService<IWegmarkerlDbContext>();
-        var today = DateOnly.FromDateTime(timeProvider.GetLocalNow().DateTime);
+        var today = timeProvider.LocalToday();
         var now = timeProvider.GetUtcNow();
 
         var candidates = await db.TripDays

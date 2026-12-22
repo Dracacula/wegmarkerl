@@ -457,7 +457,7 @@ public sealed class ShareProjectionService(
         IReadOnlyDictionary<Guid, string> categoryNameById,
         CancellationToken cancellationToken)
     {
-        var today = DateOnly.FromDateTime(_time.GetLocalNow().DateTime);
+        var today = _time.LocalToday();
         var now = DateTimeOffset.UtcNow;
 
         var resolved = await JournalShareResolver.ResolveAsync(db, trip, share, today, cancellationToken);

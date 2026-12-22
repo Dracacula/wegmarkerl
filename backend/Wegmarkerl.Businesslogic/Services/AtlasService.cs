@@ -931,7 +931,7 @@ public sealed class AtlasService(
     }
 
     private DateOnly GetServerToday() =>
-        DateOnly.FromDateTime(timeProvider.GetLocalNow().DateTime);
+        timeProvider.LocalToday();
 
     private string NormalizeAndValidateCode(string? rawCode)
     {

@@ -105,6 +105,6 @@ internal static class JournalItineraryReconcile
     private static string OldDayTitle(JournalPageDoc page, DateOnly? date)
     {
         var day = page.DayNumber is > 0 ? $"Day {page.DayNumber}" : "Day";
-        return date is null ? day : $"{day} · {date.Value:yyyy-MM-dd}";
+        return date is null ? day : $"{day} · {JournalDates.Format(date.Value)}";
     }
 }

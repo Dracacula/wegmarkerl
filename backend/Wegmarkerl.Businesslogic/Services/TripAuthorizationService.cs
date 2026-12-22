@@ -129,7 +129,7 @@ public sealed class TripAuthorizationService(
             .FirstOrDefaultAsync(t => t.Id == share.TripId, cancellationToken)
             ?? throw new NotFoundException("Trip not found.");
 
-        var today = DateOnly.FromDateTime(_time.GetLocalNow().DateTime);
+        var today = _time.LocalToday();
 
         IReadOnlySet<Guid>? journalAllowedImageIds = null;
         if (share.ScopeType == ShareScopeType.Journal)

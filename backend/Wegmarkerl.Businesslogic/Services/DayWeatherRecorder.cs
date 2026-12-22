@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Wegmarkerl.Businesslogic.Helpers;
 using Wegmarkerl.Businesslogic.Rules;
 using Wegmarkerl.DataAccess.Interfaces;
 using Wegmarkerl.Entities;
@@ -20,7 +21,7 @@ public sealed class DayWeatherRecorder(
         DayWeatherSummaryDto summary,
         CancellationToken cancellationToken = default)
     {
-        var today = DateOnly.FromDateTime(timeProvider.GetLocalNow().DateTime);
+        var today = timeProvider.LocalToday();
         var existing = await db.TripDayWeather.FirstOrDefaultAsync(w => w.TripDayId == dayId, cancellationToken);
         if (!DayWeatherCaptureRules.ShouldStore(dayDate, today, existing))
         {

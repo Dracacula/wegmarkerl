@@ -123,7 +123,7 @@ public static class JournalDayFactBuilder
             ClampTemperature(weather.TempMinC),
             ClampTemperature(weather.TempMaxC),
             weather.LocationLabel,
-            weather.Date.ToString("yyyy-MM-dd"));
+            JournalDates.Format(weather.Date));
     }
 
     private static double ClampTemperature(double celsius) => Math.Clamp(celsius, JournalFieldLimits.MinTempC, JournalFieldLimits.MaxTempC);

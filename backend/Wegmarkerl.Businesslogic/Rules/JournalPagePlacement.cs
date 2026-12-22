@@ -195,7 +195,7 @@ internal static class JournalPagePlacement
         Carrier = JournalText.Clip(ticket.Carrier, JournalFieldLimits.LabelLength),
         LineNumber = JournalText.Clip(ticket.LineNumber, JournalFieldLimits.LineLength),
         TimeLabel = JournalText.Clip(ticket.DepartureTime?.ToString("HH:mm"), JournalFieldLimits.TimeLength),
-        DateLabel = date?.ToString("yyyy-MM-dd")
+        DateLabel = date is { } value ? JournalDates.Format(value) : null
     };
 
     private static void Snap(JournalElementDoc element, JournalLayoutSlot slot)

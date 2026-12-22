@@ -1,4 +1,3 @@
-using System.Globalization;
 
 namespace Wegmarkerl.Businesslogic.Rules;
 
@@ -9,13 +8,11 @@ namespace Wegmarkerl.Businesslogic.Rules;
 /// </summary>
 public static class JournalRetiredDays
 {
-    private const string DateFormat = "yyyy-MM-dd";
-
     public static void Mark(JournalPageDoc page, DateOnly? date) =>
-        page.RetiredDay = new JournalRetiredDayDoc { Date = date?.ToString(DateFormat, CultureInfo.InvariantCulture) };
+        page.RetiredDay = new JournalRetiredDayDoc { Date = date is { } value ? JournalDates.Format(value) : null };
 
     public static bool TryParseDate(string? value, out DateOnly date) =>
-        DateOnly.TryParseExact(value, DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out date);
+        JournalDates.TryParse(value, out date);
 
     /// <summary>An undated retired day never comes, like an undated day.</summary>
     public static bool HidesFromLinks(JournalPageDoc page, DateOnly today) =>

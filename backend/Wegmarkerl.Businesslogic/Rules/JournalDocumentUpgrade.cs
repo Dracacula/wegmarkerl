@@ -2,8 +2,6 @@ namespace Wegmarkerl.Businesslogic.Rules;
 
 public static class JournalDocumentUpgrade
 {
-    private const string IntroKey = "intro";
-
     /// <summary>Pure: a v1 input is copied, never mutated; a v2 input is returned as is.</summary>
     public static JournalDocument ToCurrent(JournalDocument raw)
     {
@@ -12,7 +10,7 @@ public static class JournalDocumentUpgrade
             return raw;
         }
 
-        var openerPending = raw.GeneratedDayKeys?.Contains(IntroKey) == true;
+        var openerPending = raw.GeneratedDayKeys?.Contains(JournalAutoFillRules.IntroKey) == true;
 
         JournalPageDoc UpgradePage(JournalPageDoc page)
         {
