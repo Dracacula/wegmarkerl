@@ -1,6 +1,7 @@
 import { BOOK_SCOPE_ID } from '../domain/bookScope';
 import type { UseBookResult } from '../state/useBook';
 import type { SyncBarEntry } from './SyncBar';
+import { isFailed } from '../state/revisionedDocumentController';
 
 export type SaveState = 'saved' | 'saving' | 'failing';
 
@@ -9,7 +10,7 @@ export function saveState(book: Pick<UseBookResult, 'chapter'>, chapterIds: read
     const doc = book.chapter(id);
     return doc ? [doc.status] : [];
   });
-  if (statuses.some((status) => status === 'conflict' || status === 'error')) return 'failing';
+  if (statuses.some(isFailed)) return 'failing';
   return statuses.includes('saving') ? 'saving' : 'saved';
 }
 

@@ -4,6 +4,7 @@ import { Popover } from '@/components/ui';
 import type { UseBookResult } from '../state/useBook';
 import { SyncNotice } from './SyncNotice';
 import { FOCUS } from '../config/shell';
+import { isFailed } from '../state/revisionedDocumentController';
 
 export interface SyncBarEntry {
   tripId: string;
@@ -19,7 +20,7 @@ interface Props {
 function failingChapters({ book, chapters }: Pick<Props, 'book' | 'chapters'>) {
   return chapters.flatMap((entry) => {
     const doc = book.chapter(entry.tripId);
-    return doc && (doc.status === 'conflict' || doc.status === 'error') ? [{ entry, doc }] : [];
+    return doc && isFailed(doc.status) ? [{ entry, doc }] : [];
   });
 }
 
