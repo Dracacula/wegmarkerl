@@ -1,0 +1,718 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Journal handling: design sheet</title>
+<style>
+@font-face{font-family:'Fraunces Variable';font-weight:100 900;src:local('Fraunces Variable'),url(../../../frontend/node_modules/@fontsource-variable/fraunces/files/fraunces-latin-wght-normal.woff2) format('woff2')}
+@font-face{font-family:'Plus Jakarta Sans Variable';font-weight:200 800;src:local('Plus Jakarta Sans Variable'),url(../../../frontend/node_modules/@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2) format('woff2')}
+@font-face{font-family:'Instrument Sans Variable';font-weight:400 700;src:local('Instrument Sans Variable'),url(../../../frontend/node_modules/@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2) format('woff2')}
+@font-face{font-family:'Kalam';font-weight:400;src:local('Kalam'),url(../../../frontend/node_modules/@fontsource/kalam/files/kalam-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Kalam';font-weight:700;src:local('Kalam Bold'),url(../../../frontend/node_modules/@fontsource/kalam/files/kalam-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:'Barlow Semi Condensed';font-weight:500;src:local('Barlow Semi Condensed Medium'),url(../../../frontend/node_modules/@fontsource/barlow-semi-condensed/files/barlow-semi-condensed-latin-500-normal.woff2) format('woff2')}
+
+/* Tokens copied from frontend/src/theme/tokens.css. Nothing here is new. */
+:root{
+--surface:#FFFFFF;--border-strong:rgb(21 34 43/.16);
+--book-desk:#E2DAC8;--book-desk-ink:#2A2920;--book-desk-muted:#675F4E;--book-desk-line:rgb(60 48 20/.16);
+--book-linen:#1B5E4B;--book-linen-edge:#124033;
+--book-tab-forest:#1B5E4B;--book-tab-navy:#22395C;--book-tab-oxblood:#7A2E2E;--book-tab-sand:#B9A57E;--book-tab-sand-ink:#2A2920;--book-tab-charcoal:#2F3438;--book-tab-brass:#B5873A;
+--book-paper:#FAF7F0;--book-paper-warm:#F3EDE0;--book-paper-edge:#E6DFCE;--book-deck:#CFC6AF;--book-print:#FFFEFA;
+--book-ink:#15222B;--book-ink-2:#3C505C;--book-ink-3:#5A6B78;--book-pencil:#8D979C;
+--book-brass:#B5873A;--book-brass-ink:#7A5514;--book-brass-soft:rgb(181 135 58/.14);
+--book-ribbon:linear-gradient(90deg,#8E6A22,#C9A14E 45%,#9F7A2C);
+--book-green:#1B5E4B;--book-green-ink:#174F40;--book-green-soft:rgb(27 94 75/.10);--book-on-green:#FFFFFF;
+--book-danger-ink:#9E2A1E;--book-danger-soft:rgb(184 59 46/.10);
+--book-ep-bg:#E9DFC6;--book-pin:radial-gradient(circle at 34% 28%,#FBEBB9,#C9A14E 52%,#7A5514);
+--book-tray:#FBF8F1;--book-pop:#FFFDF8;--book-kraft:#E9DCC0;
+--book-rule:rgb(21 34 43/.09);--book-rule-strong:rgb(21 34 43/.2);--book-tape:rgb(224 198 142/.74);
+--book-sticky-butter:#F4E3A1;--book-sticky-rose:#F3C9BD;--book-sticky-sage:#CFE0C8;--book-sticky-sky:#C9DDEA;--book-sticky-ink:#3A3320;
+--book-focus:#1B5E4B;--book-edge-shade:rgb(118 102 74/.10);--book-page-hi:rgb(255 253 246/.28);--book-gutter-mid:rgb(42 35 24/.09);--book-gutter-deep:rgb(28 24 18/.24);
+--book-shadow-photo:0 1px 2px rgb(40 30 10/.16),0 6px 14px -4px rgb(40 30 10/.24);
+--book-shadow-tray:0 -6px 16px -8px rgb(30 22 8/.3);
+--book-shadow-pop:0 0 0 1px rgb(60 48 20/.10),0 4px 10px -2px rgb(40 30 10/.12),0 16px 32px -8px rgb(40 30 10/.24);
+--book-plate-land:#F4EFE2;
+--radius-inner:4px;--radius-control:8px;--radius-card:12px;
+--font-sans:'Plus Jakarta Sans Variable','Instrument Sans Variable',ui-sans-serif,system-ui,sans-serif;
+--font-serif:'Fraunces Variable',Georgia,'Times New Roman',serif;
+--font-numeric:'Barlow Semi Condensed',var(--font-sans);
+--font-hand:'Kalam','Segoe Print','Bradley Hand',cursive;
+--font-label:'Instrument Sans Variable',ui-sans-serif,system-ui,sans-serif;
+--ease-out:cubic-bezier(.23,1,.32,1);
+--left-shade:linear-gradient(90deg,var(--book-edge-shade),transparent 6%,transparent 80%,var(--book-page-hi) 90%,var(--book-gutter-mid) 96%,var(--book-gutter-deep));
+--right-shade:linear-gradient(270deg,var(--book-edge-shade),transparent 6%,transparent 80%,var(--book-page-hi) 90%,var(--book-gutter-mid) 96%,var(--book-gutter-deep));
+--sel:rgb(51 122 255/.34);
+}
+[data-theme=dark]{
+--surface:#151E25;--border-strong:rgb(255 255 255/.16);
+--book-desk:#101816;--book-desk-ink:#E9E4D6;--book-desk-muted:#9AA29B;--book-desk-line:rgb(255 244 214/.13);
+--book-linen:#143C31;--book-linen-edge:#0A211A;
+--book-tab-forest:#2E7A63;--book-tab-navy:#4A6BA3;--book-tab-oxblood:#A24D4D;--book-tab-sand:#B9A57E;--book-tab-sand-ink:#1E1A12;--book-tab-charcoal:#69737A;--book-tab-brass:#D4A44C;
+--book-paper:#25221A;--book-paper-warm:#2E2A20;--book-paper-edge:#3A3528;--book-deck:#11181C;--book-print:#E9E5DA;
+--book-ink:#EEE9DC;--book-ink-2:#CFC8B6;--book-ink-3:#A8A08C;--book-pencil:#857D6B;
+--book-brass:#D4A44C;--book-brass-ink:#E3BE74;--book-brass-soft:rgb(212 164 76/.16);
+--book-ribbon:linear-gradient(90deg,#7C5C1C,#B8923F 45%,#8C6A24);
+--book-green:#3F9C80;--book-green-ink:#7FCBB0;--book-green-soft:rgb(95 180 150/.14);--book-on-green:#06201A;
+--book-danger-ink:#F0998B;--book-danger-soft:rgb(224 112 95/.14);
+--book-ep-bg:#1E2B25;
+--book-tray:#201E17;--book-pop:#2B2820;--book-kraft:#3A3628;
+--book-rule:rgb(255 244 214/.10);--book-rule-strong:rgb(255 244 214/.22);--book-tape:rgb(214 184 122/.42);
+--book-sticky-butter:#6F6230;--book-sticky-rose:#76473F;--book-sticky-sage:#4A6450;--book-sticky-sky:#44606F;--book-sticky-ink:#F4EEDB;
+--book-focus:#7FCBB0;--book-edge-shade:rgb(0 0 0/.24);--book-page-hi:rgb(255 244 220/.045);--book-gutter-mid:rgb(0 0 0/.22);--book-gutter-deep:rgb(0 0 0/.55);
+--book-shadow-photo:0 1px 3px rgb(0 0 0/.4),0 8px 16px -4px rgb(0 0 0/.5);
+--book-shadow-tray:0 -6px 16px -8px rgb(0 0 0/.5);
+--book-shadow-pop:0 0 0 1px rgb(255 244 214/.11),0 16px 32px -8px rgb(0 0 0/.6);
+--book-plate-land:#27343B;
+}
+
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:64px}
+body{margin:0;background:var(--book-desk);color:var(--book-desk-ink);font:14px/1.5 var(--font-sans);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--book-focus);outline-offset:2px}
+.ic{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px 64px}
+.bar{position:sticky;top:0;z-index:50;background:var(--book-desk);border-bottom:1px solid var(--book-desk-line)}
+.bar-in{max-width:1180px;margin:0 auto;padding:8px 20px;display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap}
+.bar h1{font:600 18px/1.2 var(--font-serif);letter-spacing:-.01em;margin:0;margin-inline-end:auto}
+.jump{display:flex;gap:2px}
+.jump a{display:grid;place-items:center;width:28px;height:32px;border-radius:var(--radius-control);font:600 13px var(--font-label);color:var(--book-desk-muted);text-decoration:none}
+@media(hover:hover){.jump a:hover{background:var(--book-rule);color:var(--book-desk-ink)}}
+.lead{margin:20px 0 0;max-width:68ch;color:var(--book-desk-muted)}
+.lead b{color:var(--book-desk-ink);font-weight:600}
+
+/* Segmented control: same look as Read / Design in the app header and the toolbox tabs */
+.seg{display:inline-flex;gap:2px;padding:3px;border-radius:10px;background:var(--book-rule);max-width:100%;overflow-x:auto}
+.seg button{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:0;border-radius:var(--radius-control);background:none;font-weight:600;color:var(--book-ink-3);white-space:nowrap;flex:none}
+.bar .seg button{color:var(--book-desk-muted)}
+.seg button[aria-pressed=true]{background:var(--book-pop);color:var(--book-ink);box-shadow:0 1px 2px rgb(40 30 10/.16)}
+.sw{position:relative;width:36px;height:20px;border:0;border-radius:999px;background:var(--border-strong);flex:none;padding:0;transition:background-color .12s}
+.sw::after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgb(0 0 0/.25);transition:transform .12s var(--ease-out)}
+.sw[aria-checked=true]{background:var(--book-green)}
+.sw[aria-checked=true]::after{transform:translateX(16px)}
+.swl{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:13px;color:var(--book-ink-2)}
+
+.panel{background:var(--book-tray);color:var(--book-ink);border-radius:var(--radius-card);box-shadow:var(--book-shadow-pop);padding:20px;margin-top:20px;container-type:inline-size}
+.panel>header{display:flex;align-items:center;gap:12px}
+.key{display:grid;place-items:center;width:28px;height:28px;flex:none;border-radius:var(--radius-control);background:var(--book-green);color:var(--book-on-green);font:700 14px var(--font-label)}
+h2{font:600 20px/1.2 var(--font-serif);letter-spacing:-.01em;margin:0;text-wrap:balance}
+h3{font:600 14px/1.3 var(--font-sans);margin:24px 0 8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ok{font:700 12px var(--font-label);color:var(--book-green-ink);background:var(--book-green-soft);border-radius:var(--radius-inner);padding:2px 6px}
+.rec,.new{font:600 11.5px var(--font-label);border-radius:999px;padding:2px 8px;white-space:nowrap}
+.rec{color:var(--book-green-ink);background:var(--book-green-soft);box-shadow:inset 0 0 0 1px var(--book-green)}
+.new{color:var(--book-brass-ink);background:var(--book-brass-soft);box-shadow:inset 0 0 0 1px var(--book-brass)}
+.np{display:grid;grid-template-columns:72px minmax(0,1fr);gap:4px 8px;margin:12px 0 0;max-width:86ch}
+.np dt{font:600 12px/21px var(--font-label);color:var(--book-ink-3)}
+.np dt.p{color:var(--book-green-ink)}
+.np dd{margin:0;color:var(--book-ink-2)}
+.cap{font-size:12.5px;color:var(--book-ink-3);margin:8px 0 0;max-width:80ch}
+.cap b,.np b{color:var(--book-ink);font-weight:600}
+.row{display:flex;gap:12px 16px;flex-wrap:wrap;align-items:center}
+.tools{margin-top:16px}
+.desk{background:var(--book-desk);border-radius:var(--radius-control);margin-top:12px;overflow:hidden}
+.scroll{overflow-x:auto;overscroll-behavior-x:contain}
+.status{min-height:21px;font:600 12.5px var(--font-label);color:var(--book-green-ink);margin-top:8px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin-top:12px}
+.card{border:1px solid var(--book-rule-strong);border-radius:var(--radius-control);padding:12px;min-width:0}
+.card h4{margin:0 0 8px;font:600 13px var(--font-sans)}
+.card h4 small{font-weight:500;color:var(--book-ink-3)}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:start;padding:6px 12px 6px 0;border-bottom:1px solid var(--book-rule);vertical-align:top}
+th{font:600 12px var(--font-label);color:var(--book-ink-3)}
+td:first-child{font-weight:600;white-space:nowrap}
+code{font:500 12px var(--font-numeric);background:var(--book-rule);padding:1px 4px;border-radius:3px;white-space:nowrap}
+
+/* Book mock. --u is one stage px (page 492 x 664). */
+.stage{--u:clamp(.5px,calc(100cqw / 1130),.66px);padding:calc(44*var(--u)) calc(74*var(--u)) calc(64*var(--u));width:max-content;margin:0 auto;user-select:none;-webkit-user-select:none;touch-action:pan-y}
+.spread{position:relative;width:calc(984*var(--u));height:calc(664*var(--u))}
+.case{position:absolute;inset:calc(-4*var(--u));border-radius:8px;background:var(--book-linen);box-shadow:0 1px 0 var(--book-linen-edge),0 3px 0 var(--book-linen-edge),0 14px 24px -8px rgb(16 12 4/.5)}
+.pg{position:absolute;top:0;width:50%;height:100%;background:var(--left-shade),var(--book-paper)}
+.pg.r{left:50%;background:var(--right-shade),var(--book-paper)}
+.it{position:absolute;left:calc(var(--x)*var(--u));top:calc(var(--y)*var(--u));width:calc(var(--w)*var(--u));height:calc(var(--h)*var(--u))}
+.gk{background:repeating-linear-gradient(to bottom,transparent 0 calc(14*var(--u)),color-mix(in srgb,var(--book-ink-3) 42%,transparent) 0 calc(18*var(--u)),transparent 0 calc(26*var(--u)))}
+.ttl{font:600 calc(44*var(--u))/1 var(--font-serif);letter-spacing:-.015em;color:var(--book-ink);height:auto;white-space:nowrap}
+.fol{font:500 calc(13*var(--u)) var(--font-numeric);color:var(--book-ink-3);height:auto;width:auto}
+.ph{z-index:2;background:var(--book-print);padding:calc(8*var(--u));box-shadow:var(--book-shadow-photo)}
+.ph i{display:block;height:100%;background:linear-gradient(160deg,var(--book-plate-land),var(--book-kraft))}
+.ctabs{position:absolute;left:calc(100% - 9*var(--u));top:calc(34*var(--u));z-index:6;display:flex;flex-direction:column;gap:calc(5*var(--u))}
+.ctabs i{width:calc(60*var(--u));height:calc(84*var(--u));border-radius:0 calc(7*var(--u)) calc(7*var(--u)) 0;background:var(--c);box-shadow:1px 1px 0 var(--book-deck),2px 2px 5px rgb(20 16 8/.18)}
+
+/* Today ribbon */
+#b-stage{padding-bottom:calc(64*var(--u) + 44px)}
+.rib{position:absolute;z-index:3;left:calc(var(--x)*var(--u));top:calc(-10*var(--u));width:calc(13*var(--u));height:calc(714*var(--u));filter:drop-shadow(1px 0 2px rgb(0 0 0/.25));touch-action:none;border-radius:2px}
+.rib::before{content:"";position:absolute;inset:0 -16px}
+.rib b{position:absolute;inset:0;background:var(--book-ribbon);clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 7px),0 100%)}
+.rib u{position:absolute;left:-16px;right:-16px;height:calc(46*var(--u));cursor:pointer}
+.rib u.hd{top:calc(-8*var(--u));height:calc(18*var(--u))}.rib u.tl{bottom:0}
+[data-layer=b1] .rib{z-index:1}
+[data-mode=read] .rib{pointer-events:none}
+[data-mode=read] .rib u{pointer-events:auto}
+[data-mode=design] .rib u{display:none}
+.tip{position:absolute;top:calc(100% + 8px);left:50%;translate:-50% 0;background:var(--book-pop);color:var(--book-ink);font:600 12px/1 var(--font-label);padding:6px 8px;border-radius:var(--radius-control);box-shadow:var(--book-shadow-pop);white-space:nowrap;pointer-events:none}
+[data-mv].sel{outline:1.5px dashed var(--book-brass);outline-offset:3px}
+[data-mode=design] [data-mv]{cursor:default;touch-action:none}
+[data-mode=design] [data-mv].sel{cursor:move}
+[data-mode=design] .rib.sel{cursor:ew-resize}
+@media(hover:hover){[data-mode=design] [data-mv]:not(.sel):hover{outline:1px solid var(--book-brass);outline-offset:3px}}
+.hd4::before,.hd4::after,.hd4 s::before,.hd4 s::after{content:"";position:absolute;width:10px;height:10px;background:var(--book-pop);border:2px solid var(--book-brass);border-radius:2px;box-shadow:0 1px 2px rgb(40 30 10/.35)}
+.hd4{position:absolute;inset:-8px;pointer-events:none;display:none}
+.sel>.hd4{display:block}
+.hd4::before{left:0;top:0}.hd4::after{right:0;top:0}.hd4 s::before{left:0;bottom:0}.hd4 s::after{right:0;bottom:0}
+
+/* Sticky note: one renderer for the marker and for the Note element. --k is one px of the note. */
+.st{--paper:var(--book-sticky-butter);--k:1px;position:relative;flex:none;width:calc(120*var(--k));height:calc(120*var(--k));color:var(--book-sticky-ink);font:400 calc(11.5*var(--k))/1.25 var(--font-hand);filter:drop-shadow(0 1px 1px rgb(40 30 10/.2)) drop-shadow(0 6px 5px rgb(40 30 10/.26));--lines:7}
+.st.note{width:calc(187*var(--k));height:calc(146*var(--k));--lines:8}
+.st[data-p=rose]{--paper:var(--book-sticky-rose)}.st[data-p=sage]{--paper:var(--book-sticky-sage)}.st[data-p=sky]{--paper:var(--book-sticky-sky)}
+.st-p{position:absolute;inset:0;background:var(--paper);padding:calc(9*var(--k)) calc(8*var(--k));display:flex;flex-direction:column;overflow:hidden}
+.st-h{flex:none;margin:calc(-9*var(--k)) calc(-8*var(--k)) calc(6*var(--k));padding:calc(5*var(--k)) calc(8*var(--k)) calc(3*var(--k));background:color-mix(in srgb,var(--paper),var(--book-sticky-ink) 12%);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-b{flex:1;min-height:0;overflow:hidden}
+.st-t{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:var(--lines);overflow:hidden;overflow-wrap:anywhere}
+.st[data-h="1"]{--lines:5}.st.note[data-h="1"]{--lines:7}
+.st[data-h="0"] .st-h{display:none}
+.st .hint{opacity:.7}
+.st[data-d=taped]::before{content:"";position:absolute;z-index:1;left:50%;top:calc(-6*var(--k));width:calc(44*var(--k));height:calc(13*var(--k));translate:-50% 0;rotate:-3deg;background:var(--book-tape)}
+.st[data-d=lined] .st-b{background:repeating-linear-gradient(transparent 0 calc(1.25em - 1px),color-mix(in srgb,var(--book-sticky-ink) 24%,transparent) 0 1.25em)}
+.st[data-d=folded] .st-p{clip-path:polygon(0 0,100% 0,100% calc(100% - 18*var(--k)),calc(100% - 18*var(--k)) 100%,0 100%)}
+.st[data-d=folded]::after{content:"";position:absolute;right:0;bottom:0;width:calc(18*var(--k));height:calc(18*var(--k));background:linear-gradient(135deg,color-mix(in srgb,var(--paper),var(--book-sticky-ink) 24%) 50%,transparent 50%)}
+.st[data-d=pinned]::before{content:"";position:absolute;z-index:1;left:50%;top:calc(4*var(--k));width:calc(11*var(--k));height:calc(11*var(--k));translate:-50% 0;border-radius:50%;background:var(--book-pin);box-shadow:0 calc(2*var(--k)) calc(2*var(--k)) rgb(40 30 10/.35)}
+.st[data-d=pinned][data-h="0"] .st-p{padding-top:calc(20*var(--k))}
+.st[data-d=pinned] .st-h{padding-top:calc(17*var(--k))}
+.st[data-d=pinned]{--lines:6}.st[data-d=pinned][data-h="1"]{--lines:4}.st.note[data-d=pinned]{--lines:7}.st.note[data-d=pinned][data-h="1"]{--lines:6}
+.st[data-d=torn] .st-p{clip-path:polygon(0 4%,5% 1%,11% 3.5%,18% .5%,25% 3%,33% 1%,41% 3.5%,50% .5%,58% 3%,66% 1%,74% 3.5%,82% .5%,90% 3%,96% 1%,100% 3.5%,100% 100%,0 100%)}
+.stage .st{--k:var(--u);position:absolute;z-index:7;left:calc(var(--x)*var(--u));top:calc(var(--y)*var(--u));rotate:var(--r,0deg)}
+
+/* Toolbox */
+.tray{background:var(--book-tray);color:var(--book-ink);box-shadow:var(--book-shadow-tray);display:flex;flex-direction:column;min-width:0}
+.tray-tabs{flex:none;height:40px;display:flex;align-items:center;padding:0 20px;border-bottom:1px solid var(--book-rule);overflow-x:auto;scrollbar-width:none}
+.tray-tabs .seg{padding:2px;overflow:visible;max-width:none}
+.tray-tabs .seg button{height:30px}
+.tray-row{flex:1;min-height:0;position:relative}
+.tray-sc{height:100%;display:flex;gap:10px;padding:10px 20px 12px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;align-items:flex-start}
+.tray-row.more .tray-sc{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
+.tile{--tile-h:88px;--thumb-h:44px;flex:none;width:78px;height:var(--tile-h);padding:6px 4px 5px;display:flex;flex-direction:column;align-items:center;gap:4px;border:1px solid var(--book-rule-strong);border-radius:var(--radius-control);background:var(--book-pop)}
+.tile .th{flex:none;height:var(--thumb-h);display:grid;place-items:center;color:var(--book-brass-ink)}
+.tile .th .ic{width:30px;height:30px;stroke-width:1.5}
+.tile .tl{flex:1;min-height:0;display:flex;align-items:center;font:500 11px/13px var(--font-sans);text-align:center;color:var(--book-ink-2)}
+.tile .tl span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.tile[aria-pressed=true],.otile[aria-pressed=true]{border-color:var(--book-green);background:var(--book-green-soft);box-shadow:inset 0 0 0 .5px var(--book-green)}
+.lt{height:100%;aspect-ratio:40/54;background:var(--book-pop);border:1px solid var(--book-rule-strong);border-radius:2px;padding:12% 12% 0}
+.lt::before{content:"";display:block;height:var(--b,45%);background:var(--book-kraft)}
+.lt::after{content:"";display:block;margin-top:12%;height:30%;background:repeating-linear-gradient(var(--book-rule-strong) 0 1px,transparent 0 4px)}
+.tray[data-style=two] .tray-sc{display:grid;grid-auto-flow:column;grid-template-rows:72px 72px;grid-auto-columns:78px}
+.tray[data-style=two] .tile{--tile-h:72px;--thumb-h:30px}
+.tray[data-style=two] .tile .ic{width:26px;height:26px}
+.tray[data-style=now-tile] .tile{--tile-h:72px;--thumb-h:30px;justify-content:center}
+.tray[data-style=now-tile] .tile .tl{flex:none}
+.tray[data-style=now-wrap] .tray-sc{flex-wrap:wrap;overflow-y:auto;align-content:flex-start}
+.tray[data-style=now-wrap] .tile{--tile-h:72px;--thumb-h:30px;justify-content:center}
+.tray[data-style=now-wrap] .tile .tl{flex:none}
+.tray[data-style=now-layout] .tile{--tile-h:auto;--thumb-h:54px;border-color:transparent;background:none;height:auto;padding:6px 4px}
+.tray[data-style=now-layout] .tile .tl{flex:none;min-height:26px}
+.og{display:flex;flex-direction:column;gap:6px;flex:none}
+.og>span{font:600 11px/11px var(--font-label);color:var(--book-ink-3)}
+.og>div{display:flex;gap:8px;align-items:center;min-height:60px}
+.otile{flex:none;width:66px;height:60px;border:1px solid var(--book-rule-strong);border-radius:var(--radius-control);background:var(--book-pop);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font:500 11px/1 var(--font-sans);color:var(--book-ink-2);padding:0}
+.otile .st{--k:.2px;pointer-events:none}
+.swatch{width:22px;height:22px;border-radius:50%;border:0;padding:0;flex:none;background:var(--c);box-shadow:inset 0 0 0 1px rgb(0 0 0/.14);position:relative}
+.swatch::before{content:"";position:absolute;inset:-6px}
+.swatch[aria-pressed=true]{outline:2px solid var(--book-green);outline-offset:2px}
+.del{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:0;border-radius:var(--radius-control);background:var(--book-danger-soft);color:var(--book-danger-ink);font-weight:600;flex:none;margin-inline-start:auto}
+.vsep{flex:none;width:1px;align-self:stretch;background:var(--book-rule);margin:0 8px}
+
+/* a */
+.a-prev{display:flex;gap:28px 40px;flex-wrap:wrap;align-items:flex-start;padding:28px 24px;background:var(--book-paper)}
+.a-prev figure{margin:0;display:flex;flex-direction:column;gap:14px}
+figcaption{font:500 12px/1.4 var(--font-sans);color:var(--book-ink-3)}
+.a-all{display:flex;gap:24px 20px;flex-wrap:wrap;padding:24px;background:var(--book-paper)}
+/* c */
+.c-desk{height:420px;display:flex;flex-direction:column}
+.c-book{flex:1;min-height:0;display:grid;place-items:center;position:relative}
+.c-bk{height:calc(100% - 28px);aspect-ratio:984/664;border-radius:5px;background:linear-gradient(90deg,var(--book-paper) 49.6%,var(--book-gutter-deep) 50%,var(--book-paper) 50.6%);box-shadow:0 0 0 3px var(--book-linen),0 10px 18px -8px rgb(16 12 4/.5)}
+.c-read{position:absolute;left:12px;top:10px;font:600 12px var(--font-label);color:var(--book-desk-muted);font-variant-numeric:tabular-nums}
+/* d */
+.d-desk{display:flex;gap:16px 56px;flex-wrap:wrap;padding:20px 24px;justify-content:center}
+.d-col{display:flex;gap:12px}
+.d-col>p{margin:0;font:600 12px/1.5 var(--font-label);color:var(--book-desk-muted);width:92px;font-variant-numeric:tabular-nums}
+.d-col>p b{display:block;color:var(--book-desk-ink);font-size:13px}
+.d-tabs{display:flex;flex-direction:column;gap:5px;align-items:flex-start;position:relative}
+.d-tabs::before{content:"";position:absolute;left:-14px;top:-10px;bottom:-10px;width:14px;background:var(--book-paper);box-shadow:inset -3px 0 4px -2px var(--book-gutter-deep)}
+.ctab{writing-mode:vertical-rl;min-height:74px;max-height:92px;width:var(--tw);padding:12px 6px 12px 7px;border:0;border-radius:0 7px 7px 0;background:var(--c,var(--book-paper-warm));color:var(--i,var(--book-ink-2));font:600 11.5px/1.15 var(--font-label);text-align:center;box-shadow:1px 1px 0 var(--book-deck),2px 2px 5px rgb(20 16 8/.18);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.d-now .ctab[aria-pressed=true]{padding-right:11px;box-shadow:inset -3px 0 0 var(--bar,currentColor),1px 1px 0 var(--book-deck),2px 2px 6px rgb(20 16 8/.22)}
+.d-new .ctab[aria-pressed=true]{box-shadow:3px 0 0 var(--bar,currentColor),4px 1px 0 var(--book-deck),5px 2px 6px rgb(20 16 8/.22)}
+/* e */
+.e-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:12px}
+.e-row figure{margin:0;display:flex;flex-direction:column;gap:8px}
+.crop{position:relative;height:132px;background:var(--book-desk);border-radius:var(--radius-control);overflow:hidden}
+.crop .pp{position:absolute;left:0;top:0;right:34px;bottom:16px;background:linear-gradient(270deg,var(--book-edge-shade),transparent 12%),var(--book-paper);box-shadow:1px 0 0 var(--book-paper-edge),2px 1px 0 var(--book-deck),3px 2px 0 var(--book-paper-edge),0 3px 0 3px var(--book-linen)}
+.crop .tx{position:absolute;left:14px;right:40px;top:12px;height:56px;background:repeating-linear-gradient(to bottom,color-mix(in srgb,var(--book-ink-3) 40%,transparent) 0 2px,transparent 0 12px)}
+.crop .fo{position:absolute;right:74px;bottom:38px;font:500 12px/1 var(--font-numeric);color:var(--book-ink-3)}
+.curl{--c:12px;position:absolute;right:0;bottom:0;width:var(--c);height:var(--c);background:linear-gradient(315deg,var(--book-paper-edge) 0 50%,var(--book-paper-warm) 50% 62%,var(--book-paper) 100%);box-shadow:-2px -2px 5px -1px rgb(40 30 10/.3);border-top-left-radius:3px;transition:width .16s var(--ease-out),height .16s var(--ease-out)}
+.hit{position:absolute;right:0;bottom:0;width:44px;height:44px;border:0;background:none;padding:0;border-radius:var(--radius-inner);cursor:grab;touch-action:none}
+.plus{position:absolute;right:3px;bottom:36px;width:28px;height:28px;border-radius:50%;background:var(--book-pop);border:1px dashed var(--book-pencil);display:grid;place-items:center;color:var(--book-ink-2)}
+.needle{position:absolute;right:42px;top:30px;width:40px;height:40px;border-radius:50%;background:var(--book-pop);box-shadow:var(--book-shadow-pop);display:grid;place-items:center;color:var(--book-ink-2)}
+.strike{position:absolute;inset:0;background:linear-gradient(to top right,transparent calc(50% - 1px),var(--book-danger-ink) 0 calc(50% + 1px),transparent 0);opacity:.7}
+.phn{position:relative;width:118px;height:160px;margin:0 auto;border-radius:6px;background:var(--book-paper);box-shadow:0 0 0 3px var(--book-linen)}
+.phn .tx{position:absolute;inset:14px 12px 40px;background:repeating-linear-gradient(to bottom,color-mix(in srgb,var(--book-ink-3) 40%,transparent) 0 2px,transparent 0 10px)}
+.phn .sw-arrow{position:absolute;left:18px;right:18px;top:64px;height:24px;display:flex;align-items:center;justify-content:center;gap:4px;border-radius:999px;background:var(--book-pop);box-shadow:var(--book-shadow-pop);font:600 11px var(--font-label);color:var(--book-ink-2)}
+/* g */
+.sk{position:relative;height:120px;border-radius:var(--radius-inner);background:var(--book-paper);overflow:hidden}
+.sk .l{position:absolute;left:12px;right:12px;height:8px;border-radius:1px;background:repeating-linear-gradient(90deg,color-mix(in srgb,var(--book-ink-3) 50%,transparent) 0 22px,transparent 0 27px)}
+.sk .l.m{box-shadow:0 0 0 3px var(--sel);background-color:var(--sel)}
+.sk .p{position:absolute;width:74px;height:54px;background:var(--book-print);padding:4px;box-shadow:var(--book-shadow-photo)}
+.sk .p i{display:block;height:100%;background:linear-gradient(160deg,var(--book-plate-land),var(--book-kraft))}
+.sk .p.m i{box-shadow:inset 0 0 0 99px var(--sel)}
+.sk .ghost{opacity:.35;box-shadow:none;outline:1px dashed var(--book-pencil)}
+.sk .cur{position:absolute;width:14px;height:14px;color:var(--book-ink)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pair figure{margin:0;display:flex;flex-direction:column;gap:6px}
+.g-live{--u:1px;position:relative;height:250px;background:var(--book-paper);padding:0;width:auto;margin:0}
+.g-live .spread{position:absolute;inset:0;width:auto;height:auto}
+.g-live .ph{width:150px;height:110px;padding:6px}
+.g-live .nt{z-index:2;width:230px;height:auto;padding:8px 10px;font:400 14px/1.6 var(--font-serif);color:var(--book-ink);background:var(--book-paper-warm)}
+.txt{outline:0}
+[data-mode=read] .txt{user-select:text;-webkit-user-select:text;cursor:text}
+.editing{outline:1.5px solid var(--book-brass)!important;cursor:text!important}
+.editing .txt{user-select:text;-webkit-user-select:text;cursor:text}
+.busy,.busy *{user-select:none!important;-webkit-user-select:none!important}
+/* h */
+.h-wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:8px;padding:8px}
+.h-wrap figure{margin:0;padding:12px 0 8px;text-align:center}
+.h-wrap figcaption{color:var(--book-desk-muted);font-weight:600}
+.hb{--d:620ms;position:relative;width:300px;height:202px;margin:22px auto 30px;perspective:732px}
+.hb>*{position:absolute}
+.hb .cs{inset:-3px;border-radius:5px;background:var(--book-linen);box-shadow:0 10px 18px -8px rgb(16 12 4/.5)}
+.hb .o,.hb .fin{left:0;top:0;width:150px;height:100%;background:var(--left-shade),var(--book-paper)}
+.hb .rt{left:150px;top:0;width:150px;height:100%;background:var(--right-shade),var(--book-paper)}
+.hb .gkk{position:absolute;inset:24px 18px 30px;background:repeating-linear-gradient(to bottom,color-mix(in srgb,var(--book-ink-3) 40%,transparent) 0 2px,transparent 0 9px)}
+.hb .gkk.t{inset:24px 18px auto;height:10px;background:var(--book-ink-2);width:70px;opacity:.7}
+.hb .leaf{left:150px;top:0;width:150px;height:100%;transform-origin:0 50%;transform-style:preserve-3d}
+.hb .leaf>div{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:var(--book-paper)}
+.hb .leaf .bk{transform:rotateY(180deg);background:var(--book-paper-warm)}
+.hb .leaf i{position:absolute;inset:0}
+.hb .sh{background:linear-gradient(90deg,rgb(20 16 8/.3),rgb(20 16 8/.12) 9%,rgb(20 16 8/.03) 36%,rgb(20 16 8/.08))}
+.hb .bk .sh{transform:scaleX(-1)}
+.hb .gu{background:var(--left-shade),var(--book-paper);opacity:0}
+.hb .ed{left:0;top:0;width:150px;height:100%;box-shadow:-1px 0 0 var(--book-paper-edge),-2px 1px 0 var(--book-deck),-3px 2px 0 var(--book-paper-edge);opacity:0;pointer-events:none}
+.hb .ex{inset:0;opacity:0;pointer-events:none}
+.hb .ex>*{position:absolute}
+.hb .ex .r{left:157px;top:-3px;width:4px;height:217px;background:var(--book-ribbon)}
+.hb .ex .s{left:22px;top:96px;width:38px;height:38px;background:var(--book-sticky-butter);rotate:-4deg;box-shadow:0 4px 5px -2px rgb(40 30 10/.4)}
+.hb .ex .m{left:-9px;top:40px;width:12px;height:26px;border-radius:3px 0 0 3px;background:var(--book-tab-oxblood)}
+.hb .fin{display:none}
+.hb.done .fin{display:block}.hb.done .leaf{display:none}.hb.done .ed,.hb.done .ex{opacity:1}
+.hb[data-kind=prop].done .ex{transition:opacity calc(140ms*var(--slow,1)) linear}
+.hb.cover .o{visibility:hidden}
+.hb.cover:not(.done) .cs{left:147px}
+.hb.cover .leaf .ft{background:var(--book-linen);box-shadow:0 0 0 3px var(--book-linen)}
+.hb.cover .leaf .ft *{display:none}
+.hb.cover .leaf .bk,.hb.cover .fin,.hb.cover .gu{background:var(--book-ep-bg)}
+.hb.cover .leaf .bk{box-shadow:0 0 0 3px var(--book-linen)}
+.hb.reduced .leaf{display:none}
+.hb.reduced .fin{display:block;opacity:0}
+.hb.reduced.done .fin{opacity:1}
+.hb.reduced .fin,.hb.reduced .ed,.hb.reduced .ex{transition:opacity calc(180ms*var(--slow,1)) linear}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:8px 32px;margin-top:12px}
+.legend ul{margin:0;padding:0;list-style:none}
+.legend li{padding:5px 0;border-bottom:1px solid var(--book-rule);font-size:13px;color:var(--book-ink-2)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;font:500 11.5px var(--font-numeric);color:var(--book-ink-2)}
+.chip i{width:16px;height:16px;border-radius:4px;background:var(--c);box-shadow:inset 0 0 0 1px rgb(0 0 0/.14)}
+@media(max-width:600px){.wrap{padding:0 12px 48px}.bar-in{padding:8px 12px}.panel{padding:16px 12px}.np{grid-template-columns:1fr}.np dt{margin-top:6px}.tray-tabs,.tray-sc{padding-inline:12px}.jump{order:3;width:100%;justify-content:space-between}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+<symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+<symbol id="i-bookmark" viewBox="0 0 24 24"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6"/></symbol>
+<symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></symbol>
+<symbol id="i-note" viewBox="0 0 24 24"><path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z"/><path d="M15 3v4a2 2 0 0 0 2 2h4"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></symbol>
+<symbol id="i-layout" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+<symbol id="i-map" viewBox="0 0 24 24"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0zM15 5.764v15M9 3.236v15"/></symbol>
+<symbol id="i-spark" viewBox="0 0 24 24"><path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 16v4M17 18h4"/></symbol>
+<symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></symbol>
+<symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497zM15 5l4 4"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+<symbol id="i-ticket" viewBox="0 0 24 24"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2ZM13 5v2M13 17v2M13 11v2"/></symbol>
+<symbol id="i-swipe" viewBox="0 0 24 24"><path d="M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M6 3l14 9-14 9z"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 3l14 8-6 2-2 7z"/></symbol>
+</svg>
+
+<div class="bar"><div class="bar-in">
+  <h1>Journal handling</h1>
+  <nav class="jump" aria-label="Panels"><a href="#a">a</a><a href="#b">b</a><a href="#c">c</a><a href="#d">d</a><a href="#e">e</a><a href="#f">f</a><a href="#g">g</a><a href="#h">h</a></nav>
+  <div class="seg" data-for="html" data-attr="theme"><button data-v="light" aria-pressed="true">Light</button><button data-v="dark" aria-pressed="false">Dark</button></div>
+</div></div>
+
+<div class="wrap">
+<p class="lead"><b>Design sheet, 22 December 2026.</b> The look of the book stays. This sheet changes how eight things behave. Each panel shows what happens now, the proposal, and the options. Answer with the labels, for example "b2, c1". Most mocks are live: click, drag and switch them.</p>
+
+<!-- a -->
+<section class="panel" id="a">
+<header><span class="key">a</span><h2>Notes and sticky notes: header on or off, six designs</h2></header>
+<dl class="np">
+<dt>Now</dt><dd>There are two things. The <b>Note</b> is a page element with 6 designs. The <b>Sticky note</b> is a book marker with 4 papers. The Note saves "show heading", but no control sets it, and its sticky design always draws a dark band on top. The marker has no header at all.</dd>
+<dt class="p">Proposal</dt><dd>Both get a <b>Header</b> switch in the toolbox. Both share one set of sticky designs. Off means no band and no title: the text starts at the top. "Sticker design" in the feedback is read here as <b>sticky-note design</b>. If you meant the Decor stickers, say so.</dd>
+</dl>
+<div class="row tools"><span class="swl">Text in the mock</span><div class="seg" data-for="a" data-attr="text"><button data-v="empty" aria-pressed="false">Empty</button><button data-v="short" aria-pressed="true">Short</button><button data-v="long" aria-pressed="false">Long</button></div></div>
+<div class="desk">
+  <div class="a-prev">
+    <figure><div class="st note" id="a-note"></div><figcaption>Note, sticky design (page element)<br>real size, 38% of the page wide</figcaption></figure>
+    <figure><div class="st" id="a-mark"></div><figcaption>Sticky note (book marker)<br>real size, 120 px</figcaption></figure>
+  </div>
+  <div class="tray" style="height:150px"><div class="tray-tabs"><div class="seg"><button aria-pressed="true"><svg class="ic"><use href="#i-note"/></svg>Sticky note</button></div></div>
+  <div class="tray-row"><div class="tray-sc" id="a-opts"></div></div></div>
+</div>
+<p class="cap"><b>Header on:</b> one bold line on the band. A long title ends with "…". <b>Header off:</b> no band, two more lines of text. <b>Empty:</b> a hint in the same ink at 70%. <b>Long text:</b> ends with "…" at the last full line; resize the note to see more.</p>
+<h3><span class="ok">a1</span> The six designs at real size, in the four papers <span class="rec">Recommended: ship all six</span></h3>
+<div class="desk"><div class="a-all" id="a-all"></div></div>
+<p class="cap">Plain is today's look. Taped, pinned and torn reuse parts the book already has (tape, brass pin, torn edge). Lined and folded corner are drawn from the paper and ink colours. <span class="new">new</span> Six design shapes and the 70% hint. No new colour.</p>
+</section>
+
+<!-- b -->
+<section class="panel" id="b">
+<header><span class="key">b</span><h2>Today ribbon: full length, says where it goes, can be moved</h2></header>
+<dl class="np">
+<dt>Now</dt><dd>Only a 40 px stub shows under the book. A click jumps to today's page. Nothing explains it, so it looks like a ribbon that was cut off.</dd>
+<dt class="p">Proposal</dt><dd>One ribbon runs from above the top edge to below the bottom edge. It rests in the inner margin, 22 px from the spine, where it covers no text. Its two ends say where it goes. In design mode you select it, then drag it sideways.</dd>
+</dl>
+<div class="row tools">
+  <div class="seg" data-for="b-stage" data-attr="mode"><button data-v="read" aria-pressed="false"><svg class="ic"><use href="#i-eye"/></svg>Read</button><button data-v="design" aria-pressed="true"><svg class="ic"><use href="#i-pencil"/></svg>Design</button></div>
+  <div class="seg" data-for="b-stage" data-attr="layer"><button data-v="b1" aria-pressed="false">b1 on the paper</button><button data-v="b2" aria-pressed="true">b2 on top</button></div>
+</div>
+<div class="desk scroll"><div class="stage" id="b-stage" data-mode="design" data-layer="b2"></div></div>
+<div class="status" id="b-status" aria-live="polite">Design mode: click the ribbon once to select it. Then drag it sideways. Drag it over the photo to compare b1 and b2.</div>
+<div class="cols">
+  <div class="card"><h4><span class="ok">b1</span> It lies on the paper</h4><p class="cap" style="margin:0">Photos and notes lie above the ribbon. Nothing is ever covered. It looks less like a real ribbon: a photo seems glued over it.</p></div>
+  <div class="card"><h4><span class="ok">b2</span> It lies on top <span class="rec">Recommended</span></h4><p class="cap" style="margin:0">Like a real ribbon. It lies over photos and notes, under sticky notes and chapter tabs. It rests in the margin, and you can move it away.</p></div>
+  <div class="card"><h4>What it says</h4><p class="cap" style="margin:0">On hover and on keyboard focus of the head or tail: <b>"Today: Day 3"</b> during the trip, <b>"Last day: Day 5"</b> after it, <b>"First day"</b> before it. In read mode only the two ends are clickable, so text under the ribbon can still be selected.</p></div>
+</div>
+<h3>Phone <small style="font-weight:500;color:var(--book-ink-3)">real size crops, page 390 px wide</small></h3>
+<div class="cols">
+  <figure style="margin:0"><div class="crop" style="height:96px"><div class="pp" style="left:8px;right:8px;top:30px;bottom:-8px;box-shadow:0 0 0 3px var(--book-linen)"></div><div class="tx" style="top:48px;left:24px;right:24px;height:40px"></div><span style="position:absolute;left:55%;top:10px;translate:-50% 0;padding:5px 8px;border-radius:6px 6px 0 0;background:var(--book-tab-brass);color:var(--book-tab-sand-ink);font:600 11.5px/1 var(--font-label);box-shadow:1px 1px 0 rgb(0 0 0/.14)">Today</span></div><figcaption>Top edge. The head becomes a small brass tab with the word "Today". Same look as a marker tab.</figcaption></figure>
+  <figure style="margin:0"><div class="crop" style="height:96px"><div class="pp" style="left:8px;right:8px;top:-8px;bottom:44px;box-shadow:0 0 0 3px var(--book-linen)"></div><div class="tx" style="top:8px;left:24px;right:24px;height:30px"></div><span style="position:absolute;left:55%;top:50px;translate:-50% 0;width:13px;height:36px;background:var(--book-ribbon);clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 7px),0 100%)"></span></div><figcaption>Bottom edge. The tail stays as it is. No ribbon between them, so the text stays free. In design mode: select, then drag sideways; head and tail move together.</figcaption></figure>
+</div>
+<p class="cap"><span class="new">new</span> Resting place <code>50% + 22px</code> instead of <code>50% + 52px</code>: the inner margin is about 53 px wide (measured on the screenshot), so at 52 the ribbon touches the text. <span class="new">new</span> A saved sideways position per book.</p>
+</section>
+
+<!-- c -->
+<section class="panel" id="c">
+<header><span class="key">c</span><h2>Toolbox: one height, one tile</h2></header>
+<dl class="np">
+<dt>Now</dt><dd>The toolbox is 107 to 210 px high, by tab. The book rescales with it (537 to 639 px), so everything jumps. Layout tiles have no border and 54 px thumbnails. The others have a border and 30 px icons.</dd>
+<dt class="p">Proposal</dt><dd>Every tab uses the same tile: 78 by 88 px, a 44 px thumbnail box, a two-line label. The toolbox is always 150 px high, also when an item is selected. The book never rescales.</dd>
+</dl>
+<div class="row tools"><div class="seg" data-for="c-desk" data-attr="v"><button data-v="now" aria-pressed="false">Now</button><button data-v="c1" aria-pressed="true">c1 one row</button><button data-v="c2" aria-pressed="false">c2 two rows</button></div><span class="cap" style="margin:0">Click the toolbox tabs. Watch the book.</span></div>
+<div class="desk c-desk" id="c-desk" data-v="c1">
+  <div class="c-book"><span class="c-read" id="c-read"></span><div class="c-bk"></div></div>
+  <div class="tray" id="c-tray"><div class="tray-tabs"><div class="seg" id="c-tabs"></div></div><div class="tray-row"><div class="tray-sc" id="c-sc"></div></div></div>
+</div>
+<div class="cols">
+  <div class="card"><h4><span class="ok">c1</span> One row that scrolls sideways <span class="rec">Recommended</span></h4><p class="cap" style="margin:0">150 px, book 596 px high. Decor has 20 tiles: 16 show at 1440 px, the rest scroll in under the existing 28 px edge fade. Layout thumbnails stay readable (32 by 44 px).</p></div>
+  <div class="card"><h4><span class="ok">c2</span> Two fixed rows</h4><p class="cap" style="margin:0">216 px, book 530 px high: the book is always as small as in today's worst case. Tiles must shrink to 72 px, so layout thumbnails drop to 22 by 30 px. Most tabs leave the second row empty.</p></div>
+</div>
+<p class="cap"><span class="new">new</span> Tile height 88 (was 72) and layout thumbnail 32 by 44 (was 40 by 54): one thumbnail box must fit both a layout page and a 30 px icon. <span class="new">new</span> Fixed toolbox height 150. Icons in this mock are stand-ins for the real thumbnails. "Now" heights between 107 and 210 are estimates.</p>
+</section>
+
+<!-- d -->
+<section class="panel" id="d">
+<header><span class="key">d</span><h2>Chapter tabs keep their size</h2></header>
+<dl class="np">
+<dt>Now</dt><dd>The active tab gets 11 px right padding instead of 6. When Contents or a chapter without a colour is active, all tabs grow from 59.6 to 65.3 px.</dd>
+<dt class="p">Proposal</dt><dd>Padding is 6 px on every tab, always. The 3 px bar that marks the active tab moves outside the tab, as a shadow. No box changes, so no tab can change size.</dd>
+</dl>
+<div class="desk d-desk">
+  <div class="d-col"><div class="d-tabs d-now" id="d-now"></div><p><b>Now</b>Width <span id="d-wn"></span></p></div>
+  <div class="d-col"><div class="d-tabs d-new" id="d-new"></div><p><b>Proposed</b>Width <span id="d-wp"></span></p></div>
+</div>
+<p class="cap">Click any tab. Both columns switch together. The widths are measured live. <span class="new">new</span> Active mark <code>3px 0 0</code> outside, replacing <code>inset -3px 0 0</code> plus 5 px of padding. Same bar, same colours.</p>
+</section>
+
+<!-- e -->
+<section class="panel" id="e">
+<header><span class="key">e</span><h2>Page corner: the only place that turns the page</h2></header>
+<dl class="np">
+<dt>Now</dt><dd>A drag anywhere on empty paper turns the page. A round button appears along the outer edge.</dd>
+<dt class="p">Proposal</dt><dd>A small paper curl sits in the bottom outer corner of each page, beside the page number. Only this 44 px corner turns the page. The curl replaces the round button. The page number stays about 10 px clear of the curl.</dd>
+</dl>
+<div class="e-row">
+  <figure><div class="crop"><div class="pp"></div><div class="tx"></div><span class="fo">27</span><span class="needle"><svg class="ic"><use href="#i-chev"/></svg></span><i class="strike"></i></div><figcaption><b>Now.</b> Round button at the edge. Removed.</figcaption></figure>
+  <figure><div class="crop"><div class="pp"><i class="curl"></i></div><div class="tx"></div><span class="fo">27</span></div><figcaption><b>Rest.</b> 12 px curl. Always there, so a phone shows it too.</figcaption></figure>
+  <figure><div class="crop"><div class="pp"><i class="curl" style="--c:28px"></i></div><div class="tx"></div><span class="fo">27</span><svg class="ic" style="position:absolute;right:40px;bottom:22px;color:var(--book-ink)"><use href="#i-arrow"/></svg></div><figcaption><b>Hover.</b> Curl grows to 28 px in 160 ms. Cursor: grab.</figcaption></figure>
+  <figure><div class="crop"><div class="pp"><i class="curl" style="--c:84px"></i></div><div class="tx"></div><span class="fo" style="opacity:.35">27</span></div><figcaption><b>Pressed, dragging.</b> The corner follows the pointer. Cursor: grabbing. A click turns the page at once.</figcaption></figure>
+  <figure><div class="crop"><div class="pp"><i class="curl" style="--c:28px"></i><i style="position:absolute;right:2px;bottom:2px;width:28px;height:28px;border-radius:4px;outline:2px solid var(--book-focus);outline-offset:2px"></i></div><div class="tx"></div><span class="fo">27</span></div><figcaption><b>Keyboard focus.</b> Existing focus ring, drawn around the curl so the page number stays free. Enter turns the page. Arrow keys still work.</figcaption></figure>
+  <figure><div class="crop" id="e-try"><div class="pp"><i class="curl"></i><button class="hit" aria-label="Next page"></button></div><div class="tx"></div><span class="fo">27</span><span class="plus"><svg class="ic"><use href="#i-plus"/></svg></span></div><figcaption><b>Try it, design mode.</b> Hover and drag the corner. The "+" page button sits outside the page and stays clear.</figcaption></figure>
+</div>
+<h3>Phone</h3>
+<div class="cols">
+  <div class="card"><h4><span class="ok">e1</span> Corner only</h4><div class="phn"><div class="tx"></div><i class="curl" style="--c:16px"></i></div><p class="cap">One rule on every device. A phone has no hover, so the small curl is the only hint.</p></div>
+  <div class="card"><h4><span class="ok">e2</span> Corner and swipe <span class="rec">Recommended</span></h4><div class="phn"><div class="tx"></div><span class="sw-arrow"><svg class="ic"><use href="#i-swipe"/></svg>Swipe</span><i class="curl" style="--c:16px"></i></div><p class="cap">The swipe people already know stays. In design mode a swipe that starts on an item does not turn the page.</p></div>
+</div>
+<p class="cap"><span class="new">new</span> Curl sizes 12 and 28 px and the 44 px corner target. The curl uses the paper colours only.</p>
+</section>
+
+<!-- f -->
+<section class="panel" id="f">
+<header><span class="key">f</span><h2>Sticky notes across the middle of the book</h2></header>
+<dl class="np">
+<dt>Now</dt><dd>A sticky note belongs to one page and stops 45% past its edge. At the spine it is cut. At the outer edge it slides under the chapter tabs.</dd>
+<dt class="p">Proposal</dt><dd>A sticky note can lie across the spine on both pages. It can hang over the top, bottom and outer edge by up to 45%, as today. It is always drawn on top, in one fixed order.</dd>
+</dl>
+<div class="desk scroll"><div class="stage" id="f-stage" data-mode="design"></div></div>
+<p class="cap"><b>Stacking order, bottom to top:</b> paper, page items, today ribbon, chapter tabs, marker tabs and ribbons, sticky notes, selection frame, toolbox. Among sticky notes, the one moved last is on top.</p>
+<p class="cap">Select a note, then drag it. A note turns with the page where its centre lies. On a phone, with one page on screen, the part on the other page is hidden. A note can cover part of a chapter tab; the tab stays clickable where it shows. Nothing new in look.</p>
+</section>
+
+<!-- g -->
+<section class="panel" id="g">
+<header><span class="key">g</span><h2>Handling rules</h2></header>
+<dl class="np">
+<dt>Now</dt><dd>In design mode the first press already moves an item, so items move by accident. While you drag, resize or turn a page, the browser marks text and images in blue.</dd>
+<dt class="p">Proposal</dt><dd>Select first, then act. The browser marks text only where text can be read or is being edited.</dd>
+</dl>
+<div class="cols">
+  <div class="card"><h4>1. Select first <small>design mode</small></h4><div class="pair">
+    <figure><div class="sk"><i class="l" style="top:14px"></i><i class="l" style="top:30px"></i><i class="p ghost" style="left:14px;top:52px"><i></i></i><i class="p" style="left:70px;top:44px"><i></i></i><svg class="ic cur" style="left:118px;top:76px"><use href="#i-arrow"/></svg></div><figcaption><b>Now.</b> First press moves it.</figcaption></figure>
+    <figure><div class="sk"><i class="l" style="top:14px"></i><i class="l" style="top:30px"></i><i class="p" style="left:14px;top:52px;outline:1.5px dashed var(--book-brass);outline-offset:3px"><i></i></i><svg class="ic cur" style="left:62px;top:84px"><use href="#i-arrow"/></svg></div><figcaption><b>Proposed.</b> First press selects. It stays in place.</figcaption></figure>
+  </div></div>
+  <div class="card"><h4>2. No blue marking while you drag</h4><div class="pair">
+    <figure><div class="sk"><i class="l m" style="top:14px"></i><i class="l m" style="top:30px"></i><i class="p m" style="left:40px;top:52px"><i></i></i></div><figcaption><b>Now.</b> Text and photo turn blue.</figcaption></figure>
+    <figure><div class="sk"><i class="l" style="top:14px"></i><i class="l" style="top:30px"></i><i class="p" style="left:40px;top:52px;outline:1.5px dashed var(--book-brass);outline-offset:3px"><i></i></i></div><figcaption><b>Proposed.</b> Nothing is marked during move, resize, rotate or page turn.</figcaption></figure>
+  </div></div>
+</div>
+<div class="cols">
+  <div class="card scroll"><h4>States in design mode</h4><table>
+    <tr><th>State</th><th>Looks</th><th>Cursor</th><th>A press</th></tr>
+    <tr><td>Not selected</td><td>As in read mode</td><td>Arrow</td><td>Selects. Never moves.</td></tr>
+    <tr><td>Hover</td><td>Thin brass line <span class="new">new</span></td><td>Arrow</td><td></td></tr>
+    <tr><td>Selected</td><td>Dashed brass frame, handles</td><td>Move. Arrows on handles.</td><td>Drag moves. Handle resizes. Click on text edits.</td></tr>
+    <tr><td>Editing text</td><td>Solid brass frame, caret</td><td>Text</td><td>Sets the caret. Drag marks text. Esc ends.</td></tr>
+    <tr><td>During a drag</td><td>Unchanged</td><td>Grabbing</td><td>Nothing else reacts.</td></tr>
+  </table></div>
+  <div class="card scroll"><h4>What the browser may mark</h4><table>
+    <tr><th>Mode</th><th>Text</th><th>Photos, decor, markers, tabs</th></tr>
+    <tr><td>Read</td><td>Yes</td><td>No</td></tr>
+    <tr><td>Design</td><td>Only the text being edited</td><td>No</td></tr>
+    <tr><td>Any drag or turn</td><td>No</td><td>No</td></tr>
+  </table><p class="cap">A drag starts after 3 px of movement (existing value), so a click on text is not a move.</p></div>
+</div>
+<h3>Try it</h3>
+<div class="row"><div class="seg" data-for="g-stage" data-attr="mode"><button data-v="read" aria-pressed="false"><svg class="ic"><use href="#i-eye"/></svg>Read</button><button data-v="design" aria-pressed="true"><svg class="ic"><use href="#i-pencil"/></svg>Design</button></div></div>
+<div class="desk"><div class="stage g-live" id="g-stage" data-mode="design" data-px="1"><div class="spread">
+  <div class="it ph" data-mv="xy" tabindex="0" style="--x:24;--y:28"><i></i><span class="hd4"><s></s></span></div>
+  <div class="it nt" data-mv="xy" tabindex="0" style="--x:210;--y:60"><div class="txt">Best meal: grilled sardines in Faro, eaten standing up.</div><span class="hd4"><s></s></span></div>
+</div></div></div>
+<p class="cap">Design: click once to select, drag to move, click the text of the selected note to edit it. Read: only the text can be marked. The blue in the sketches is the browser's own highlight, not an app colour.</p>
+</section>
+
+<!-- h -->
+<section class="panel" id="h">
+<header><span class="key">h</span><h2>Smoother end of the page turn and the cover opening</h2></header>
+<dl class="np">
+<dt>Now</dt><dd>At the last frame the 3D board is swapped for the flat page. The 7 px depth, the page shading, the stacked page edges, the ribbon and the markers all change in that one frame.</dd>
+<dt class="p">Proposal</dt><dd>Over the last 30% of the swing, depth and shading ease to the flat look and the page edges fade in. At the swap nothing is left to change. Ribbon and markers fade in after it.</dd>
+</dl>
+<div class="row tools">
+  <button class="del" id="h-play" style="margin:0;background:var(--book-green);color:var(--book-on-green)"><svg class="ic"><use href="#i-play"/></svg>Play</button>
+  <div class="seg" data-for="h" data-attr="what"><button data-v="page" aria-pressed="true">Page turn</button><button data-v="cover" aria-pressed="false">Cover opening</button></div>
+  <label class="swl"><button class="sw" role="switch" aria-checked="true" id="h-slow"></button>Slow motion, 5 times</label>
+  <label class="swl"><button class="sw" role="switch" aria-checked="false" id="h-red"></button>Reduced motion</label>
+</div>
+<div class="desk h-wrap">
+  <figure><div class="hb" data-kind="now"></div><figcaption>Now: watch the last frame</figcaption></figure>
+  <figure><div class="hb" data-kind="prop"></div><figcaption>Proposed</figcaption></figure>
+</div>
+<div class="card scroll" style="margin-top:12px"><table>
+  <tr><th>Step</th><th>Page turn, 620 ms</th><th>Cover, 780 ms</th><th>What happens</th></tr>
+  <tr><td>Swing</td><td>0 to 434 ms</td><td>0 to 546 ms</td><td>As today. Durations do not change.</td></tr>
+  <tr><td>Flatten <span class="new">new</span></td><td>434 to 620 ms</td><td>546 to 780 ms</td><td>Depth 7 px to 0, turn shading to gutter shading, page edges fade in. Ease out.</td></tr>
+  <tr><td>Swap</td><td>620 ms</td><td>780 ms</td><td>3D board to flat page. No visible change.</td></tr>
+  <tr><td>After</td><td>plus 140 ms</td><td>plus 140 ms</td><td>Ribbon and markers fade in (existing marker fade).</td></tr>
+  <tr><td>Dragged turn</td><td colspan="2">from 126 of 180 degrees</td><td>The flatten step follows the angle, so it follows the finger.</td></tr>
+  <tr><td>Reduced motion</td><td colspan="2">180 ms</td><td>No swing. The old and new spread cross-fade (existing value). Nothing is in 3D, so nothing pops.</td></tr>
+</table></div>
+<p class="cap">The turn starts the same way in reverse: depth and shading ease in over the first 30%. The mock draws the 7 px depth 4 times larger so it shows at this size. <span class="new">new</span> The flatten window (last 30%). No duration changes.</p>
+</section>
+
+<!-- legend -->
+<section class="panel" id="legend">
+<header><span class="key" style="background:var(--book-brass);color:#35260A">i</span><h2>Values used</h2></header>
+<div class="legend">
+<div><h3 style="margin-top:8px">Reused from the app</h3><ul>
+<li><b>Fonts:</b> Fraunces (titles), Plus Jakarta Sans (UI), Instrument Sans 600 11.5 px (tabs, labels), Kalam 11.5 px / 1.25 (sticky), Barlow Semi Condensed (numbers)</li>
+<li><b>Radii:</b> 4, 8, 12 px. Chapter tab <code>0 7px 7px 0</code>. Handle 2 px</li>
+<li><b>Controls:</b> 32 px buttons, segmented tabs, switch 36 by 20, option tile 66 by 60, swatch 22 px, 44 px touch target</li>
+<li><b>Selection:</b> <code>1.5px dashed brass</code> frame, 16 px handles, focus ring 2 px with 2 px offset</li>
+<li><b>Ribbon:</b> 13 px wide, swallowtail, 40 px tail, brass gradient, <code>1px 0 2px</code> shadow</li>
+<li><b>Icons:</b> lucide, 16 px, round caps</li>
+<li><b>Motion:</b> 620 and 780 ms turns, 140 ms marker fade, 180 ms reduced fade, 160 ms pop, ease out</li>
+</ul>
+<div class="chips">
+<span class="chip"><i style="--c:var(--book-paper)"></i>paper</span><span class="chip"><i style="--c:var(--book-tray)"></i>tray</span><span class="chip"><i style="--c:var(--book-desk)"></i>desk</span><span class="chip"><i style="--c:var(--book-green)"></i>green</span><span class="chip"><i style="--c:var(--book-brass)"></i>brass</span><span class="chip"><i style="--c:var(--book-sticky-butter)"></i>butter</span><span class="chip"><i style="--c:var(--book-sticky-rose)"></i>rose</span><span class="chip"><i style="--c:var(--book-sticky-sage)"></i>sage</span><span class="chip"><i style="--c:var(--book-sticky-sky)"></i>sky</span><span class="chip"><i style="--c:var(--book-tape)"></i>tape</span>
+</div></div>
+<div><h3 style="margin-top:8px">New, with the reason</h3><ul>
+<li><span class="new">new</span> <b>a</b> Six sticky shapes. Band and fold are the paper colour mixed with 12% and 24% of the sticky ink: no new colour token</li>
+<li><span class="new">new</span> <b>a</b> Hint text at 70% instead of 45%: 45% is about 2.3:1 on butter, 70% is about 4.4:1</li>
+<li><span class="new">new</span> <b>b</b> Ribbon rests at spine + 22 px (was + 52): clear of the text</li>
+<li><span class="new">new</span> <b>c</b> Tile 78 by 88, thumbnail box 44, layout thumbnail 32 by 44, toolbox 150: one box for pages and icons</li>
+<li><span class="new">new</span> <b>d</b> Active bar as an outer 3 px shadow: no padding change</li>
+<li><span class="new">new</span> <b>e</b> Curl 12 and 28 px, 44 px corner target: replaces the 40 px round button</li>
+<li><span class="new">new</span> <b>g</b> 1 px brass hover line on items that are not selected: shows what a click will select</li>
+<li><span class="new">new</span> <b>h</b> Flatten window, last 30% of the swing: hides the swap</li>
+</ul></div>
+</div>
+<p class="cap">Contrast, checked by calculation in both themes: sticky ink on the four papers is 5.3:1 or more in dark and 9:1 or more in light. Muted text on the tray is above 4.5:1. No new colour was added.</p>
+</section>
+
+<!-- choices -->
+<section class="panel" id="choices">
+<header><span class="key" style="background:var(--book-brass);color:#35260A">?</span><h2>Your choices</h2></header>
+<div class="scroll"><table style="margin-top:12px;min-width:560px">
+<tr><th>Panel</th><th>Choice</th><th>Recommended</th><th>Why</th></tr>
+<tr><td>a</td><td>Header switch for both kinds. Which of the six designs to ship</td><td>All six</td><td>They share one renderer and need no new colour.</td></tr>
+<tr><td>b</td><td>b1 on the paper, or b2 on top</td><td>b2</td><td>Reads as a real ribbon. It rests where it covers nothing and can be moved.</td></tr>
+<tr><td>c</td><td>c1 one scrolling row, or c2 two rows</td><td>c1</td><td>Bigger book, readable layout thumbnails.</td></tr>
+<tr><td>d</td><td>Bar outside the tab</td><td>Yes</td><td>No box changes, so no size changes.</td></tr>
+<tr><td>e</td><td>Phone: e1 corner only, or e2 corner and swipe</td><td>e2</td><td>A phone has no hover. The swipe is already learned.</td></tr>
+<tr><td>f</td><td>Sticky notes above chapter tabs</td><td>Yes</td><td>One order everywhere. Tell me if tabs should win at the outer edge.</td></tr>
+<tr><td>g</td><td>Select first; no marking during drags</td><td>Yes</td><td>Stops accidental moves and the blue wash.</td></tr>
+<tr><td>h</td><td>Flatten over the last 30%</td><td>Yes</td><td>Same durations, no pop.</td></tr>
+</table></div>
+</section>
+</div>
+
+<script>
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const ic=n=>`<svg class="ic"><use href="#i-${n}"/></svg>`;
+const hooks={};
+// Segmented controls
+document.addEventListener('click',e=>{
+  const b=e.target.closest('.seg[data-for] button');if(!b)return;
+  const s=b.parentElement,t=s.dataset.for==='html'?document.documentElement:document.getElementById(s.dataset.for);
+  $$('button',s).forEach(x=>x.setAttribute('aria-pressed',x===b));
+  t.dataset[s.dataset.attr]=b.dataset.v;(hooks[s.dataset.for+':'+s.dataset.attr]||(()=>{}))(b.dataset.v);
+});
+if(matchMedia('(prefers-color-scheme: dark)').matches)$('.seg[data-attr=theme] [data-v=dark]').click();
+document.addEventListener('click',e=>{const s=e.target.closest('.sw');if(!s)return;s.setAttribute('aria-checked',s.getAttribute('aria-checked')!=='true');s.dispatchEvent(new CustomEvent('sw',{bubbles:true}))});
+
+// Sticky renderer
+const DESIGNS=[['plain','Plain'],['taped','Taped'],['lined','Lined'],['folded','Folded'],['pinned','Pinned'],['torn','Torn']],PAPERS=['butter','rose','sage','sky'];
+const TXT={empty:['',''],short:['Best meal','Grilled sardines in Faro, eaten standing up.'],long:['Things to remember from the second evening in Lagos','Boat tour at 7, bring cash. The sea caves were worth the early alarm. Ask for the table by the window next time, and do not skip the lemon cake at the corner bakery near the harbour.']};
+const inner=(t,b)=>`<div class="st-p"><div class="st-h">${t||'<span class="hint">Title</span>'}</div><div class="st-b"><div class="st-t">${b||'<span class="hint">Write a note</span>'}</div></div></div>`;
+const optRow=()=>`<div class="og"><span>Design</span><div data-g="d">${DESIGNS.map(([d,l],i)=>`<button class="otile" data-v="${d}" aria-pressed="${!i}"><div class="st" data-d="${d}" data-h="0"><div class="st-p"></div></div>${l}</button>`).join('')}</div></div><i class="vsep"></i><div class="og"><span>Paper</span><div data-g="p" style="gap:12px">${PAPERS.map((p,i)=>`<button class="swatch" data-v="${p}" aria-pressed="${!i}" aria-label="${p}" style="--c:var(--book-sticky-${p})"></button>`).join('')}</div></div><i class="vsep"></i><div class="og"><span>Header</span><div><button class="sw" role="switch" aria-checked="true" aria-label="Header"></button></div></div><i class="vsep"></i><div class="og"><span>&nbsp;</span><div><button class="del">${ic('trash')}Delete</button></div></div>`;
+const A={d:'plain',p:'butter',h:1};
+function renderA(){const[t,b]=TXT[$('#a').dataset.text||'short'];['#a-note','#a-mark'].forEach(s=>{const n=$(s);n.dataset.d=A.d;n.dataset.p=A.p;n.dataset.h=A.h;n.innerHTML=inner(t,b)})}
+$('#a-opts').innerHTML=optRow();
+document.addEventListener('click',e=>{const b=e.target.closest('[data-g] button');if(!b)return;$$('button',b.parentElement).forEach(x=>x.setAttribute('aria-pressed',x===b));if(b.closest('#a')){A[b.parentElement.dataset.g]=b.dataset.v;renderA()}});
+$('#a-opts').addEventListener('sw',e=>{A.h=e.target.getAttribute('aria-checked')==='true'?1:0;renderA()});
+hooks['a:text']=renderA;renderA();
+$('#a-all').innerHTML=DESIGNS.map(([d,l],i)=>`<figure style="margin:0;display:flex;flex-direction:column;gap:12px"><div class="st" data-d="${d}" data-p="${PAPERS[i%4]}" data-h="${i%2?0:1}">${inner(...TXT.short)}</div><figcaption>${l}, ${PAPERS[i%4]}<br>header ${i%2?'off':'on'}</figcaption></figure>`).join('');
+
+// Book spreads
+const tabs=`<div class="ctabs">${['paper-warm','tab-forest','tab-navy','tab-oxblood','tab-sand','tab-charcoal'].map(c=>`<i style="--c:var(--book-${c})"></i>`).join('')}</div>`;
+const base=`<div class="case"></div><div class="pg"></div><div class="pg r"></div>
+<div class="it ttl" style="--x:50;--y:56;--w:380">Lisbon to Lagos</div><div class="it gk" style="--x:50;--y:400;--w:380;--h:182"></div><div class="it fol" style="--x:50;--y:630">26</div>
+<div class="it gk" style="--x:545;--y:60;--w:390;--h:208"></div><div class="it gk" style="--x:545;--y:540;--w:390;--h:52"></div><div class="it fol" style="--x:926;--y:630">27</div>`;
+$('#b-stage').innerHTML=`<div class="spread">${base}<div class="it ph" style="--x:50;--y:130;--w:300;--h:230"><i></i></div><div class="it ph" style="--x:600;--y:300;--w:310;--h:210"><i></i></div>
+<div class="rib" data-mv="x" data-read="Read mode: a click on the head or tail goes to Day 3." tabindex="0" aria-label="Today: Day 3" style="--x:514"><b></b><u class="hd"></u><u class="tl"></u><span class="tip">Today: Day 3</span></div>${tabs}</div>`;
+$('#f-stage').innerHTML=`<div class="spread">${base}<div class="it ph" style="--x:50;--y:130;--w:300;--h:230"><i></i></div>
+${[[432,300,'butter','taped',-3,'Across the spine'],[690,-44,'sky','plain',2,'Over the top edge'],[900,150,'rose','folded',4,'Beside the tabs']].map(([x,y,p,d,r,t])=>`<div class="st" data-mv="xy" tabindex="0" data-d="${d}" data-p="${p}" data-h="0" style="--x:${x};--y:${y};--r:${r}deg">${inner('',t)}</div>`).join('')}${tabs}</div>`;
+hooks['b-stage:mode']=v=>{$('#b-status').textContent=v==='read'?'Read mode: only the head and the tail of the ribbon react. Click one.':'Design mode: click the ribbon once to select it. Then drag it sideways.';$$('#b-stage .sel').forEach(x=>x.classList.remove('sel'))};
+hooks['g-stage:mode']=()=>$$('#g-stage .sel,#g-stage .editing').forEach(endEdit);
+function endEdit(x){x.classList.remove('sel','editing');const t=$('.txt',x);if(t)t.contentEditable='false'}
+
+// Select first, then move
+$$('.stage').forEach(stage=>{
+  const sp=$('.spread',stage),unit=()=>stage.dataset.px?1:sp.offsetWidth/984;
+  const desel=k=>$$('.sel,.editing',stage).forEach(x=>x!==k&&endEdit(x));
+  const set=(it,x,y)=>{const u=unit(),W=sp.offsetWidth/u,H=sp.offsetHeight/u,w=it.offsetWidth/u,h=it.offsetHeight/u;
+    if(it.dataset.mv==='x'){it.style.setProperty('--x',Math.max(8,Math.min(W-21,x)));return}
+    it.style.setProperty('--x',Math.max(-.45*w,Math.min(W-.55*w,x)));it.style.setProperty('--y',Math.max(-.45*h,Math.min(H-.55*h,y)))};
+  const get=it=>[+it.style.getPropertyValue('--x'),+it.style.getPropertyValue('--y')||0];
+  stage.addEventListener('pointerdown',e=>{
+    const it=e.target.closest('[data-mv]');
+    if(!it){desel();return}
+    if(stage.dataset.mode==='read'){if(it.dataset.read)$('#b-status').textContent=it.dataset.read;return}
+    if(it.classList.contains('editing'))return;
+    if(!it.classList.contains('sel')){desel();it.classList.add('sel');if(stage.id==='b-stage')$('#b-status').textContent='Selected. Now drag it sideways.';return}
+    e.preventDefault();const u=unit(),[x0,y0]=get(it),sx=e.clientX,sy=e.clientY;let moved=false;
+    it.setPointerCapture(e.pointerId);
+    const mv=ev=>{const dx=ev.clientX-sx,dy=ev.clientY-sy;if(!moved&&Math.hypot(dx,dy)<3)return;moved=true;stage.classList.add('busy');if(it.classList.contains('st'))it.style.zIndex=8+(stage._z=(stage._z||0)+0);set(it,x0+dx/u,y0+dy/u)};
+    const up=ev=>{it.removeEventListener('pointermove',mv);stage.classList.remove('busy');
+      if(!moved&&e.target.closest('.txt')){it.classList.add('editing');const t=$('.txt',it);t.contentEditable='true';t.focus()}
+      if(moved&&it.classList.contains('st')){stage._z=(stage._z||0)+1;it.style.zIndex=7+stage._z}};
+    it.addEventListener('pointermove',mv);it.addEventListener('pointerup',up,{once:true});it.addEventListener('pointercancel',up,{once:true});
+  });
+  stage.addEventListener('keydown',e=>{const it=e.target.closest('[data-mv]');if(!it||stage.dataset.mode==='read'||it.classList.contains('editing')){if(e.key==='Escape'&&it)endEdit(it);return}
+    if(e.key==='Enter'){desel(it);it.classList.add('sel');return}if(e.key==='Escape'){endEdit(it);return}
+    const d={ArrowLeft:[-5,0],ArrowRight:[5,0],ArrowUp:[0,-5],ArrowDown:[0,5]}[e.key];if(!d||!it.classList.contains('sel'))return;e.preventDefault();const[x,y]=get(it);set(it,x+d[0],y+d[1])});
+});
+
+// c: toolbox
+const C={layouts:['Layouts','layout',['Map and stops','Blank','Photo and note','Big photo','Two photos','Photo grid','Diary entry','Ticket and note','Day mix'],159],
+trip:['From the trip','route',['Map:map','Stamp:ticket','Stops:list','Journey in numbers:list','Weather:spark','Location pin:pin'],134],
+memories:['Memories','camera',['Photo:image','Gallery:image','Photo strip:image','Note:note','Quote:note','Checklist:list','Ticket:ticket'],134],
+decor:['Decor','spark',['Divider:minus','Washi tape:minus','Torn masking tape:minus','Striped washi tape:minus','Dotted washi tape:minus','Photo corner:image','Brass pushpin:pin','Paperclip:pin','Compass rose:spark','Postmark stamp:ticket','Train ticket:ticket','Sea shell:spark','Mountain peaks:spark','Pine tree:spark','Sunburst:spark','Coffee cup:spark','Vintage camera:camera','Luggage tag:ticket','Hand-drawn arrow:route','Flag pin:pin'],210],
+markers:['Markers','bookmark',['Ribbon:bookmark','Tab:bookmark','Sticky note:note'],134],
+divider:['Chapter divider','bookmark',null,107],
+sel:['Sticky note','note',null,178]};
+let cTab='layouts';
+const tile=(n,i)=>{const[l,icn]=n.split(':');return`<button class="tile" aria-pressed="${cTab==='layouts'&&!i}"><span class="th">${icn?`<svg class="ic"><use href="#i-${icn}"/></svg>`:`<i class="lt" style="--b:${[45,0,38,70,30,52,12,24,40][i]}%"></i>`}</span><span class="tl"><span>${l}</span></span></button>`};
+function renderC(){const v=$('#c-desk').dataset.v,[, ,items,nowH]=C[cTab],tray=$('#c-tray'),sc=$('#c-sc');
+  $('#c-tabs').innerHTML=Object.entries(C).map(([k,[l,i]])=>`<button data-k="${k}" aria-pressed="${k===cTab}">${ic(i)}${l}</button>`).join('');
+  const th=v==='now'?nowH:v==='c1'?150:216;tray.style.height=th+'px';
+  tray.dataset.style=v==='now'?(cTab==='layouts'?'now-layout':cTab==='decor'?'now-wrap':'now-tile'):v==='c2'?'two':'uni';
+  if(items)sc.innerHTML=items.map(tile).join('');
+  else if(cTab==='sel')sc.innerHTML=optRow();
+  else sc.innerHTML=`<div class="og"><span>Tab colour</span><div data-g="c" style="gap:12px">${['forest','navy','oxblood','sand','charcoal','brass'].map((c,i)=>`<button class="swatch" aria-pressed="${!i}" aria-label="${c}" style="--c:var(--book-tab-${c})"></button>`).join('')}</div></div><i class="vsep"></i><div class="og"><span>Show tab</span><div><button class="sw" role="switch" aria-checked="true" aria-label="Show tab"></button></div></div>`;
+  if(!items&&(v!=='now'))sc.style.alignItems='center';else sc.style.alignItems='';
+  sc.style.flexWrap=(v==='now'&&cTab==='sel')?'wrap':'';sc.scrollLeft=0;
+  $('#c-read').textContent=`Toolbox ${th} px, book ${746-th} px`;
+  sc.parentElement.classList.toggle('more',sc.scrollWidth>sc.clientWidth+2);}
+$('#c-tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){cTab=b.dataset.k;renderC()}});
+hooks['c-desk:v']=renderC;renderC();addEventListener('resize',renderC);
+
+// d: chapter tabs
+const D=[['Contents'],['Algarve Coast Road Trip','forest','#fff'],['Lofoten in Midsummer','navy','#fff'],['Vienna to Salzburg'],['Kyoto & Tokyo','sand','var(--book-tab-sand-ink)'],['Dalmatian Islands Sailing','charcoal','#fff']];
+let dA=1;
+function renderD(){const plain=!D[dA][1];
+  ['now','new'].forEach(k=>{$('#d-'+k).innerHTML=D.map(([l,c,i],n)=>`<button class="ctab" data-n="${n}" aria-pressed="${n===dA}" style="--tw:${k==='now'&&plain?65.3:59.6}px;${c?`--c:var(--book-tab-${c});--i:${i}`:'--bar:var(--book-green)'}">${l}</button>`).join('')});
+  $('#d-wn').textContent=$('#d-now .ctab').getBoundingClientRect().width.toFixed(1)+' px';$('#d-wp').textContent=$('#d-new .ctab').getBoundingClientRect().width.toFixed(1)+' px'}
+$('.d-desk').addEventListener('click',e=>{const b=e.target.closest('.ctab');if(b){dA=+b.dataset.n;renderD()}});renderD();
+
+// e: live corner
+(()=>{const c=$('#e-try'),curl=$('.curl',c),hit=$('.hit',c),pp=$('.pp',c);let down=false;
+  hit.addEventListener('pointerenter',()=>{if(!down)curl.style.setProperty('--c','28px')});
+  hit.addEventListener('pointerleave',()=>{if(!down)curl.style.setProperty('--c','12px')});
+  hit.addEventListener('pointerdown',e=>{down=true;hit.setPointerCapture(e.pointerId);hit.style.cursor='grabbing';curl.style.transition='none'});
+  hit.addEventListener('pointermove',e=>{if(!down)return;const r=pp.getBoundingClientRect();curl.style.setProperty('--c',Math.max(12,Math.min(110,Math.max(r.right-e.clientX,r.bottom-e.clientY)))+'px')});
+  const up=()=>{down=false;hit.style.cursor='';curl.style.transition='';curl.style.setProperty('--c','12px')};
+  hit.addEventListener('pointerup',up);hit.addEventListener('pointercancel',up);
+  hit.addEventListener('focus',()=>curl.style.setProperty('--c','28px'));hit.addEventListener('blur',()=>curl.style.setProperty('--c','12px'))})();
+
+// h: turn
+const HB=$$('.hb');
+HB.forEach(b=>b.innerHTML=`<div class="cs"></div><div class="o"><i class="gkk t"></i><i class="gkk" style="top:44px"></i></div><div class="rt"><i class="gkk"></i></div>
+<div class="leaf"><div class="ft"><i class="gkk t"></i><i class="gkk" style="top:44px"></i><i class="sh"></i></div><div class="bk"><i class="gu"></i><i class="gkk"></i><i class="sh"></i></div></div>
+<div class="fin"><i class="gkk"></i></div><div class="ed"></div><div class="ex"><i class="r"></i><i class="s"></i><i class="m"></i></div>`);
+const sm=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
+function hframe(b,p,idle){const prop=b.dataset.kind==='prop',e=p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2,flat=prop?sm((p-.7)/.3):0,k=idle?0:(prop?sm(p/.3):1)*(1-flat);
+  $('.leaf',b).style.transform=`rotateY(${-180*e}deg) translateZ(${8.5*k}px)`;$$('.sh',b).forEach(s=>s.style.opacity=k);$('.gu',b).style.opacity=prop?flat:0;$('.ed',b).style.opacity=prop?flat:''}
+let hRaf=0;
+function hReset(){cancelAnimationFrame(hRaf);const cover=$('#h').dataset.what==='cover',red=$('#h-red').getAttribute('aria-checked')==='true',slow=$('#h-slow').getAttribute('aria-checked')==='true'?5:1;
+  HB.forEach(b=>{b.classList.remove('done');b.classList.toggle('cover',cover);b.classList.toggle('reduced',red);b.style.setProperty('--slow',slow);hframe(b,0,true)});return{d:(cover?780:620)*slow,red}}
+function hPlay(){const{d,red}=hReset();if(red){requestAnimationFrame(()=>requestAnimationFrame(()=>HB.forEach(b=>b.classList.add('done'))));return}
+  let t0;const step=t=>{t0??=t;const p=Math.min(1,(t-t0)/d);HB.forEach(b=>hframe(b,p));if(p<1)hRaf=requestAnimationFrame(step);else HB.forEach(b=>{b.offsetWidth;b.classList.add('done')})};
+  hRaf=requestAnimationFrame(()=>requestAnimationFrame(step))}
+$('#h-play').addEventListener('click',hPlay);hooks['h:what']=hReset;$('#h').addEventListener('sw',hReset);hReset();
+window.__h={frame:p=>HB.forEach(b=>hframe(b,p))};
+</script>
+</body>
+</html>
