@@ -741,11 +741,11 @@ public sealed class TripService(
         var leftOwnerRole = member.Role == TripRole.Owner && request.Role != TripRole.Owner;
         member.Role = request.Role;
 
-        List<string> revokedTokens = [];
+        RevokedShareLinks? revokedLinks = null;
         if (wasDemotedToViewer)
         {
             member.UseSharedJournal = null;
-            revokedTokens = await MarkMemberShareLinksRevokedAsync(
+            revokedLinks = await MarkMemberShareLinksRevokedAsync(
                 tripId,
                 targetUserId,
                 DateTimeOffset.UtcNow,
@@ -753,7 +753,7 @@ public sealed class TripService(
         }
         else if (leftOwnerRole)
         {
-            revokedTokens = await MarkMemberShareLinksRevokedAsync(
+            revokedLinks = await MarkMemberShareLinksRevokedAsync(
                 tripId,
                 targetUserId,
                 DateTimeOffset.UtcNow,
@@ -763,11 +763,7 @@ public sealed class TripService(
         }
 
         await db.SaveChangesAsync(cancellationToken);
-
-        foreach (var token in revokedTokens)
-        {
-            shareTokens.RememberInvalid(token);
-        }
+        revokedLinks?.Publish();
 
         return DtoMapper.ToDto(member);
     }
@@ -794,7 +790,7 @@ public sealed class TripService(
         }
 
         var now = DateTimeOffset.UtcNow;
-        var revokedTokens = await MarkMemberShareLinksRevokedAsync(tripId, targetUserId, now, cancellationToken);
+        var revokedLinks = await MarkMemberShareLinksRevokedAsync(tripId, targetUserId, now, cancellationToken);
 
         db.TripMembers.Remove(member);
         await db.SaveChangesAsync(cancellationToken);
@@ -809,11 +805,7 @@ public sealed class TripService(
                 cancellationToken);
 
         await tx.CommitAsync(cancellationToken);
-
-        foreach (var token in revokedTokens)
-        {
-            shareTokens.RememberInvalid(token);
-        }
+        revokedLinks.Publish();
     }
 
     public async Task LeaveTripAsync(
@@ -838,7 +830,7 @@ public sealed class TripService(
         }
 
         var now = DateTimeOffset.UtcNow;
-        var revokedTokens = await MarkMemberShareLinksRevokedAsync(tripId, userId, now, cancellationToken);
+        var revokedLinks = await MarkMemberShareLinksRevokedAsync(tripId, userId, now, cancellationToken);
 
         db.TripMembers.Remove(member);
         await db.SaveChangesAsync(cancellationToken);
@@ -853,11 +845,7 @@ public sealed class TripService(
                 cancellationToken);
 
         await tx.CommitAsync(cancellationToken);
-
-        foreach (var token in revokedTokens)
-        {
-            shareTokens.RememberInvalid(token);
-        }
+        revokedLinks.Publish();
     }
 
     private async Task DropJournalFromFullTripLinksAsync(Guid tripId, Guid memberUserId, CancellationToken cancellationToken)
@@ -872,7 +860,7 @@ public sealed class TripService(
         }
     }
 
-    private async Task<List<string>> MarkMemberShareLinksRevokedAsync(
+    private async Task<RevokedShareLinks> MarkMemberShareLinksRevokedAsync(
         Guid tripId,
         Guid memberUserId,
         DateTimeOffset now,
@@ -886,16 +874,7 @@ public sealed class TripService(
             query = query.Where(s => s.ScopeType == ShareScopeType.Journal && s.JournalChapterId == null);
         }
 
-        var activeLinks = await query.ToListAsync(cancellationToken);
-
-        var tokens = new List<string>(activeLinks.Count);
-        foreach (var link in activeLinks)
-        {
-            link.RevokedAt = now;
-            tokens.Add(link.Token);
-        }
-
-        return tokens;
+        return await ShareLinkRevoker.MarkAsync(query, shareTokens, now, cancellationToken);
     }
 
     public async Task<IReadOnlyList<InviteResponseDto>> ListInvitesAsync(

@@ -197,13 +197,7 @@ public sealed class ShareProjectionService(
             .FirstOrDefaultAsync(s => s.Id == shareId && s.TripId == tripId, cancellationToken)
             ?? throw new NotFoundException("Share link not found.");
 
-        if (link.RevokedAt is null)
-        {
-            link.RevokedAt = DateTimeOffset.UtcNow;
-            await db.SaveChangesAsync(cancellationToken);
-        }
-        // Revoking takes effect for map tiles immediately, even against a lookup still in flight.
-        shareTokens.RememberInvalid(link.Token);
+        await ShareLinkRevoker.RevokeAsync(db, shareTokens, link, cancellationToken);
     }
 
     public async Task<IReadOnlyList<ShareLinkDto>> ListJournalSharesAsync(
@@ -361,13 +355,7 @@ public sealed class ShareProjectionService(
             throw new ForbiddenException("You can only revoke your own journal share links.");
         }
 
-        if (link.RevokedAt is null)
-        {
-            link.RevokedAt = DateTimeOffset.UtcNow;
-            await db.SaveChangesAsync(cancellationToken);
-        }
-
-        shareTokens.RememberInvalid(link.Token);
+        await ShareLinkRevoker.RevokeAsync(db, shareTokens, link, cancellationToken);
     }
 
     public async Task<SharedTripDto> GetSharedTripAsync(string token, CancellationToken cancellationToken = default)
