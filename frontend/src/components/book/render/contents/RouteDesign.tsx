@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ROUTE_STYLE } from '../../config/contentsDesigns';
 import { CONTENTS_STYLE } from '../../config/frontMatter';
-import { MoreButton, rowBox, TodayBadge, TRUNCATE } from './parts';
+import { ChapterPress, DayItem, HIDDEN_TITLE, isPlanned, MoreItem, rowBox, TodayBadge, TRUNCATE } from './parts';
 import type { ContentsDesignProps, ContentsEntry } from './types';
 import { FOCUS } from '../../config/shell';
 
@@ -21,13 +21,13 @@ export function RouteDesign({ entries, item, title, editing, onPress, onJump }: 
 
   const chapter = (entry: ContentsEntry) => {
     const typing = editing(entry);
-    const planned = entry.planned && !entry.hidden;
+    const planned = isPlanned(entry);
     const className = `relative flex w-full flex-col justify-center rounded-md border-0 bg-transparent text-left hover:bg-[var(--book-brass-soft)] ${FOCUS} ${planned ? 'text-[var(--book-pencil)]' : ''}`;
     const style: CSSProperties = { ...rowBox(CONTENTS_STYLE.chapterRowH), paddingLeft: textPad, paddingRight: CONTENTS_STYLE.rowBleed };
     const content = (
       <>
         <i aria-hidden="true" data-testid="route-waypoint" style={{ ...pointAt(ROUTE_STYLE.waypoint), background: entry.colour, boxShadow: '0 0 0 2px var(--book-paper)' }} />
-        <b className={`min-w-0 font-medium ${planned ? 'italic' : ''} ${entry.hidden ? 'text-[var(--book-pencil)] line-through' : ''}`} style={{ ...(typing ? {} : TRUNCATE), fontSize: ROUTE_STYLE.titleSize, lineHeight: '20px' }}>
+        <b className={`min-w-0 font-medium ${planned ? 'italic' : ''} ${entry.hidden ? HIDDEN_TITLE : ''}`} style={{ ...(typing ? {} : TRUNCATE), fontSize: ROUTE_STYLE.titleSize, lineHeight: '20px' }}>
           {title(entry)}
         </b>
         <small className="font-numeric text-[var(--book-ink-3)]" style={{ ...TRUNCATE, fontSize: ROUTE_STYLE.subSize, lineHeight: '15px', letterSpacing: '0.03em' }}>
@@ -35,14 +35,10 @@ export function RouteDesign({ entries, item, title, editing, onPress, onJump }: 
         </small>
       </>
     );
-    return typing ? (
-      <div className={className} style={style}>
+    return (
+      <ChapterPress typing={typing} onPress={() => onPress(entry)} className={className} style={style}>
         {content}
-      </div>
-    ) : (
-      <button type="button" onClick={() => onPress(entry)} className={className} style={style}>
-        {content}
-      </button>
+      </ChapterPress>
     );
   };
 
@@ -52,34 +48,32 @@ export function RouteDesign({ entries, item, title, editing, onPress, onJump }: 
       {entries.flatMap((entry) => [
         item(entry, chapter(entry)),
         ...entry.days.map((d) => (
-          <li key={d.leafKey} data-testid="contents-day" data-today={d.isToday ? 'true' : undefined} data-upcoming={d.upcoming ? 'true' : undefined}>
-            <button
-              type="button"
-              onClick={() => onJump(d.leafKey)}
-              className={`relative flex w-full items-baseline gap-2 rounded-md border-0 bg-transparent text-left hover:bg-[var(--book-brass-soft)] ${FOCUS} ${d.upcoming ? 'text-[var(--book-pencil)]' : ''}`}
-              style={{ ...rowBox(CONTENTS_STYLE.dayRowH), paddingLeft: textPad, paddingRight: CONTENTS_STYLE.rowBleed, fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: ROUTE_STYLE.stopSize }}
-            >
-              <i aria-hidden="true" style={{ ...pointAt(6), top: '50%', marginTop: -3, background: 'var(--book-ink-3)' }} />
-              <span data-testid="route-stop-number" className="font-numeric shrink-0 not-italic font-semibold tabular-nums text-[var(--book-ink-3)]" style={{ minWidth: ROUTE_STYLE.stopNumberW, fontSize: CONTENTS_STYLE.dayLabelSize + 1 }}>
-                {d.dayNumber}
-              </span>
-              <b className="min-w-0 font-normal" style={TRUNCATE}>
-                {d.title}
-              </b>
-              {d.isToday && <TodayBadge />}
-            </button>
-          </li>
+          <DayItem
+            key={d.leafKey}
+            day={d}
+            onJump={onJump}
+            className="relative gap-2"
+            style={{ ...rowBox(CONTENTS_STYLE.dayRowH), paddingLeft: textPad, paddingRight: CONTENTS_STYLE.rowBleed, fontFamily: 'var(--font-serif)', fontStyle: 'italic', fontSize: ROUTE_STYLE.stopSize }}
+          >
+            <i aria-hidden="true" style={{ ...pointAt(6), top: '50%', marginTop: -3, background: 'var(--book-ink-3)' }} />
+            <span data-testid="route-stop-number" className="font-numeric shrink-0 not-italic font-semibold tabular-nums text-[var(--book-ink-3)]" style={{ minWidth: ROUTE_STYLE.stopNumberW, fontSize: CONTENTS_STYLE.dayLabelSize + 1 }}>
+              {d.dayNumber}
+            </span>
+            <b className="min-w-0 font-normal" style={TRUNCATE}>
+              {d.title}
+            </b>
+            {d.isToday && <TodayBadge />}
+          </DayItem>
         )),
         ...(entry.more > 0
           ? [
-              <li key={`${entry.leafKey}:more`} data-testid="contents-more-days">
-                <MoreButton
-                  count={entry.more}
-                  onPress={() => onJump(entry.leafKey)}
-                  className="flex w-full items-center rounded-md hover:bg-[var(--book-brass-soft)]"
-                  style={{ ...rowBox(CONTENTS_STYLE.dayRowH), paddingLeft: textPad + ROUTE_STYLE.stopNumberW + 8, fontSize: CONTENTS_STYLE.dayLabelSize + 1 }}
-                />
-              </li>,
+              <MoreItem
+                key={`${entry.leafKey}:more`}
+                entry={entry}
+                onJump={onJump}
+                className="items-center"
+                style={{ ...rowBox(CONTENTS_STYLE.dayRowH), paddingLeft: textPad + ROUTE_STYLE.stopNumberW + 8, fontSize: CONTENTS_STYLE.dayLabelSize + 1 }}
+              />,
             ]
           : []),
       ])}

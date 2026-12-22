@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { CHAPTER_INK_MIX, INDEX_STYLE } from '../../config/contentsDesigns';
 import { CONTENTS_STYLE } from '../../config/frontMatter';
 import { dayRangeSummary } from '../../domain/contentsDays';
-import { MoreButton, rowBox, TRUNCATE } from './parts';
+import { HIDDEN_TITLE, isPlanned, MoreButton, rowBox, TRUNCATE } from './parts';
 import type { ContentsDesignProps, ContentsEntry } from './types';
 
 const folioOf = (pageNumber: number | null) => (pageNumber === null ? '' : String(pageNumber).padStart(2, '0'));
@@ -28,10 +28,10 @@ export function IndexDesign({ entries, item, title, editing, onPress, onJump }: 
 
   return entries.map((entry) => {
     const typing = editing(entry);
-    const planned = entry.planned && !entry.hidden;
+    const planned = isPlanned(entry);
     const folio: CSSProperties = { width: INDEX_STYLE.folioW, fontSize: INDEX_STYLE.folioSize, lineHeight: 1, color: `color-mix(in srgb, ${entry.colour} ${CHAPTER_INK_MIX}%, var(--book-ink))` };
     const titleNode = (
-      <b className={`block font-medium ${planned ? 'italic text-[var(--book-pencil)]' : ''} ${entry.hidden ? 'text-[var(--book-pencil)] line-through' : ''}`} style={{ ...(typing ? {} : TRUNCATE), fontSize: INDEX_STYLE.titleSize, lineHeight: '20px' }}>
+      <b className={`block font-medium ${planned ? 'italic text-[var(--book-pencil)]' : ''} ${entry.hidden ? HIDDEN_TITLE : ''}`} style={{ ...(typing ? {} : TRUNCATE), fontSize: INDEX_STYLE.titleSize, lineHeight: '20px' }}>
         {title(entry)}
       </b>
     );
