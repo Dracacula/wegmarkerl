@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { EDITABLE_TARGET } from '../render/useBookTurning';
+import { EDITABLE_TARGET } from '../selectors';
 
 export const UNDO_KEY = 'z';
 export const REDO_KEYS = ['y'] as const;

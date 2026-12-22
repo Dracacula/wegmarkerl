@@ -16,6 +16,7 @@ import { tripHref as tripHrefOf } from './OpenTripLink';
 import { OptInBanner } from './OptInBanner';
 import { ShareChapterBody } from './ShareChapterBody';
 import { ShareChapterPopover, type ShareSettings } from './ShareChapterPopover';
+import { focusBook } from '../selectors';
 
 interface Inputs {
   book: UseBookResult;
@@ -26,7 +27,6 @@ interface Inputs {
   openFillMode(tripId: string, returnFocusTo: HTMLElement | null): void;
 }
 
-const focusBook = () => document.querySelector<HTMLElement>('[data-testid="book"]')?.focus({ preventScroll: true });
 
 /** Share, chapter settings and the editor's opt-in for the chapter in view: on the desk the Share menu (with the settings inside; a role without Share gets a settings button) and a banner, on the phone rows for the menu sheet and bottom sheets. */
 export function useChapterSharingChrome({ book, leaves, mode, design, openFillMode }: Inputs) {

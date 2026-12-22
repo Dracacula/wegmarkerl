@@ -5,6 +5,7 @@ import { PAGE_H, PAGE_W } from '../config/stage';
 import { markerExtent, roomBesideRibbon, type MarkerLook, type PeekSide } from '../domain/markerLooks';
 import type { BookMode } from '../domain/stageScale';
 import { useYieldingPress } from '../yieldToItem';
+import { focusBook } from '../selectors';
 
 interface TipTarget {
   look: MarkerLook;
@@ -70,7 +71,7 @@ export function MarkerPress({ look, neighbours, todayRibbon, mode, label, disabl
     if (disabled || !press.keeps(event)) return;
     onTip(null);
     // The control goes once its page is open; focus stays in the book.
-    event.currentTarget.closest<HTMLElement>('[data-testid="book"]')?.focus({ preventScroll: true });
+    focusBook(event.currentTarget);
     onOpen();
   };
   return (

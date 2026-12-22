@@ -18,6 +18,7 @@ import type { BookEdits } from '../state/editingApi';
 import { useMarkerDrag } from './useMarkerDrag';
 import { MARKER_CATALOG } from '../domain/catalog';
 import type { UseBookResult } from '../state/useBook';
+import { MARKER } from '../selectors';
 
 interface Options {
   design: boolean;
@@ -37,10 +38,9 @@ interface Options {
 const ARROW_DELTA: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
 const FOCUSED_CONTROL = 'button, a[href], [role="button"], [role="tab"]';
-const MARKER_NODE = '[data-marker-id]';
 
 /** Enter belongs to a focused button or tab, unless that is the marker itself. */
-const enterIsTaken = (target: EventTarget | null) => target instanceof Element && !!target.closest(FOCUSED_CONTROL) && !target.closest(MARKER_NODE);
+const enterIsTaken = (target: EventTarget | null) => target instanceof Element && !!target.closest(FOCUSED_CONTROL) && !target.closest(MARKER);
 
 const KIND_ICON = { ribbon: Ribbon, tab: Bookmark, sticky: StickyNote } as const;
 

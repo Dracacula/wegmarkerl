@@ -36,6 +36,7 @@ import type { ItemActions } from './ItemTag';
 import { MoveToPageDialog, type MoveTarget } from './MoveToPageDialog';
 import { useDragController, type DropResult, type ElementRef } from './useDragController';
 import type { JournalTripDto } from '@/lib/types';
+import { DESIGN_PAGE } from '../selectors';
 
 interface Options {
   book: Pick<UseBookResult, 'chapter' | 'history' | 'sequence' | 'trips'>;
@@ -52,7 +53,6 @@ interface Options {
   ribbon: RibbonTarget;
 }
 
-const DESIGN_PAGE = '[data-testid="book-page"][data-mode="design"]';
 
 const ARROW_DELTA: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0],

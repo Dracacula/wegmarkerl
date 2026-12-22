@@ -6,7 +6,9 @@ import { normalizeAngle } from '../domain/geometry';
 import { decide, type Input } from '../domain/gestures';
 import { clampSticky, markerEdgeAt, clampOffset, resizeSticky, slideEdgeMarker, spineSideOf, type EdgeKind, type MarkerEdge, type StickyBox } from '../domain/markerGeometry';
 import { MARKER_DROP_SLACK_PX, MARKER_GHOST } from '../config/markerKinds';
-import { lostOwnCapture } from '../pointerCapture';
+import { lostOwnCapture, pointerTypeOf, swallowNextClick } from '../pointer';
+import { DRAG_IGNORED, MARKER, PAPER } from '../selectors';
+import { stripIdentity } from './carry';
 
 export interface MarkerDragOptions {
   enabled: boolean;
@@ -63,13 +65,9 @@ interface TileSession {
 
 const TILE = '[data-marker-tile]';
 const LEAF_KEY = '[data-marker-leaf-key]';
-const MARKER = '[data-marker-id]';
 const HANDLE = '[data-marker-handle]';
 const LEAF = '[data-marker-leaf]';
-const PAPER = '[data-testid="book-page"], [data-testid="book-cover"]';
-const IGNORED = 'input, textarea, select, button, a, [contenteditable="true"], [data-no-book-swipe="true"], [data-design-ui="true"]';
 
-const pointerType = (e: ReactPointerEvent): Input['pointer'] => (e.pointerType === 'touch' ? 'touch' : e.pointerType === 'pen' ? 'pen' : 'mouse');
 const pct = (e: { clientX: number; clientY: number }, leaf: DOMRect) => ({ x: ((e.clientX - leaf.left) / leaf.width) * 100, y: ((e.clientY - leaf.top) / leaf.height) * 100 });
 
 /** Pointer handling for ribbons, tabs and sticky notes in design mode. Only a finger that swipes over an unselected marker reaches the page turn. */
@@ -100,11 +98,11 @@ export function useMarkerDrag(options: MarkerDragOptions) {
     const tileNode = target.closest<HTMLElement>(TILE);
     if (tileNode) {
       if (!tile.current && !session.current && tileNode.dataset.markerTile) {
-        tile.current = { pointerId: e.pointerId, pointer: pointerType(e), kind: tileNode.dataset.markerTile, node: tileNode, start: { x: e.clientX, y: e.clientY } };
+        tile.current = { pointerId: e.pointerId, pointer: pointerTypeOf(e), kind: tileNode.dataset.markerTile, node: tileNode, start: { x: e.clientX, y: e.clientY } };
       }
       return;
     }
-    if (target.closest(IGNORED) && !target.closest(HANDLE)) return;
+    if (target.closest(DRAG_IGNORED) && !target.closest(HANDLE)) return;
     const node = target.closest<HTMLElement>(MARKER);
     if (!node) {
       if (o.selectedId !== null && target.closest(PAPER)) o.select(null);
@@ -119,7 +117,7 @@ export function useMarkerDrag(options: MarkerDragOptions) {
     const start = { x: e.clientX, y: e.clientY };
     session.current = {
       pointerId: e.pointerId,
-      pointer: pointerType(e),
+      pointer: pointerTypeOf(e),
       id: marker.id,
       wasSelected: o.selectedId === marker.id,
       section: e.currentTarget,
@@ -146,8 +144,7 @@ export function useMarkerDrag(options: MarkerDragOptions) {
       if (decision !== 'drag') return;
       const box = t.node.getBoundingClientRect();
       const ghost = t.node.cloneNode(true) as HTMLElement;
-      ghost.querySelectorAll('[data-testid]').forEach((n) => n.removeAttribute('data-testid'));
-      ghost.removeAttribute('data-testid');
+      stripIdentity(ghost);
       ghost.removeAttribute('data-marker-tile');
       ghost.setAttribute('data-marker-ghost', t.kind);
       ghost.setAttribute('aria-hidden', 'true');
@@ -220,9 +217,7 @@ export function useMarkerDrag(options: MarkerDragOptions) {
       endTile();
       if (!dropped) return;
       // The drag ends on the section, so the tile's own click would add a second marker.
-      const swallow = (event: Event) => event.stopPropagation();
-      window.addEventListener('click', swallow, { capture: true, once: true });
-      setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 0);
+      swallowNextClick();
       const slack = MARKER_DROP_SLACK_PX;
       for (const leafNode of e.currentTarget.querySelectorAll<HTMLElement>(LEAF_KEY)) {
         const box = leafNode.getBoundingClientRect();

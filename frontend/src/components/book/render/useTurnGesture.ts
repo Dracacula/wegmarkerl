@@ -1,29 +1,23 @@
 import { useRef, type MutableRefObject, type PointerEvent as ReactPointerEvent } from 'react';
 import { EDGE_TAP_PX, TOP_GRAB_FRACTION, TURN_HORIZONTAL_RATIO, TURN_START_PX } from '../config/motion';
 import { edgeTapDirection, turnIntent, type PressTarget } from '../domain/turnIntent';
-import { lostOwnCapture } from '../pointerCapture';
+import { lostOwnCapture, pointerTypeOf, swallowNextClick, type PointerKind } from '../pointer';
 import { itemUnderControl } from '../yieldToItem';
 import { isOnText } from './textAt';
 import type { TurnDirection } from './TurnLayer';
 import type { TurnDrive } from './turnDrive';
+import { ELEMENT, LEAF, LEFT_LEAF, MARKER, PAPER, RIGHT_LEAF, TEXT_FIELD } from '../selectors';
 
 /** Controls and in-place editors keep their own pointer handling. */
 const CONTROL = 'button, a, input, textarea, select, [contenteditable="true"], [data-no-book-swipe="true"]';
-export const TEXT_FIELD = 'input, textarea, select, [contenteditable=""], [contenteditable="true"]';
 const PREV_CURL = '[data-testid="book-turn-prev"]';
 const TURN_CURL = `${PREV_CURL}, [data-testid="book-turn-next"]`;
-const ELEMENT = '[data-element-id]';
-const MARKER = '[data-marker-id]';
 /** Text that is typed in place; until it has the focus a finger may swipe over it. */
 const EDITABLE_TEXT = '[data-editable-text="true"]';
 /** A photo that opens full size on a tap, or the buttons of a contents row, still give way to a swipe: only a drag turns the page, a tap never does. */
 const SWIPE_THROUGH = '[data-turn-through="true"]';
 /** A control that a mouse or pen may drag past to turn; a finger's press stays with it. */
 const DRAG_TURNS = '[data-drag-turns="true"]';
-const PAPER = '[data-testid="book-page"], [data-testid="book-cover"]';
-const LEAF = '[data-testid="book-leaf-left"], [data-testid="book-leaf-right"]';
-const LEFT_LEAF = '[data-testid="book-leaf-left"]';
-const RIGHT_LEAF = '[data-testid="book-leaf-right"]';
 
 interface Gesture {
   id: number;
@@ -35,12 +29,12 @@ interface Gesture {
   vx: number;
   started: boolean;
   dead: boolean;
-  pointerType: 'mouse' | 'pen' | 'touch';
+  pointerType: PointerKind;
   /** Gives the page its native selection and drag back. */
   release(): void;
   /** A grabbed corner turns its own way only. */
   curl?: TurnDirection;
-  tap?: { pointerType: 'mouse' | 'pen' | 'touch'; box: { left: number; right: number }; outerLeft: boolean; outerRight: boolean };
+  tap?: { pointerType: PointerKind; box: { left: number; right: number }; outerLeft: boolean; outerRight: boolean };
 }
 
 /** What the design session knows and the DOM does not; design mode itself is read from the page's `data-mode`. */
@@ -57,13 +51,6 @@ interface Options {
   onEdgeTap: (dir: TurnDirection) => void;
   context: MutableRefObject<GestureContext>;
   drive: MutableRefObject<TurnDrive>;
-}
-
-/** The click that ends a swipe lands on whatever lay under the finger; it must not open a photo. */
-function swallowNextClick() {
-  const stop = (event: Event) => event.stopPropagation();
-  window.addEventListener('click', stop, { capture: true, once: true });
-  setTimeout(() => window.removeEventListener('click', stop, { capture: true }), 0);
 }
 
 /** A mouse or pen press that may become a turn selects no text and drags no image until it is let go, wherever that happens. */
@@ -103,7 +90,7 @@ export function useTurnGesture({ enabled, canStep, onStart, onEdgeTap, context, 
     if (!(enabled() || drive.current.release) || event.button > 0 || !(event.target instanceof Element)) return;
     const target = itemUnderControl(event.target, event.clientX, event.clientY) ?? event.target;
     const active = document.activeElement;
-    const pointerType = event.pointerType === 'touch' || event.pointerType === 'pen' ? event.pointerType : 'mouse';
+    const pointerType = pointerTypeOf(event);
     const fine = pointerType !== 'touch';
     const pressTarget = classify(target, fine);
     const mode = target.closest('[data-mode]')?.getAttribute('data-mode') === 'design' ? 'design' : 'read';

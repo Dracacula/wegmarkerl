@@ -9,8 +9,9 @@ import { decide, type Input } from '../domain/gestures';
 import { pinchElement, resizeByHandle, rotateByPointer, settlePinch } from '../domain/handleEdit';
 import { mayLandIn } from '../domain/crossDocument';
 import { commitElement } from '../domain/reparent';
-import { lostOwnCapture } from '../pointerCapture';
-import { itemUnderControl, PAGE, TURN_LAYERS } from '../yieldToItem';
+import { lostOwnCapture, pointerTypeOf } from '../pointer';
+import { DRAG_IGNORED, ELEMENT, PAGE, TURN_LAYERS } from '../selectors';
+import { itemUnderControl } from '../yieldToItem';
 import { bookBounds, carriedClone, designPages, frameSpace, locate, trayGhost } from './carry';
 import type { GuideStore } from './guideStore';
 import { createHoldEdge } from './holdEdge';
@@ -62,8 +63,6 @@ export interface DragControllerOptions {
   tray?: TrayDragSource;
 }
 
-const IGNORED = 'input, textarea, select, button, a, [contenteditable="true"], [data-no-book-swipe="true"], [data-design-ui="true"]';
-const OPEN_ELEMENT = '[data-element-id]';
 const TRAY_ITEM = '[data-tray-item]';
 const TRAY_SCOPE = '[data-tray-trip]';
 
@@ -97,6 +96,20 @@ interface Session {
 function findElement(doc: JournalDocumentV2 | undefined, ref: ElementRef): JournalElement | undefined {
   return doc?.pages.find((p) => p.id === ref.pageId)?.elements.find((e) => e.id === ref.elementId);
 }
+
+const newSession = (event: ReactPointerEvent<HTMLElement>, at: Point2D) => ({
+  pointerId: event.pointerId,
+  pointer: pointerTypeOf(event),
+  start: at,
+  last: at,
+  alt: false,
+  phase: 'pending' as const,
+  section: event.currentTarget,
+  scale: 1,
+  center: at,
+  startAngle: 0,
+  grab: { x: 0, y: 0 },
+});
 
 /** Pointer state machine of design mode: select, carry across pages, resize, rotate, pinch. The geometry lives in `domain/handleEdit` and `edit/carry`. */
 export function useDragController(opts: DragControllerOptions) {
@@ -206,7 +219,7 @@ export function useDragController(opts: DragControllerOptions) {
     if (s.tray) return beginTrayDrag(s);
     const { select, getDoc } = optsRef.current;
     const ref = s.ref!;
-    const node = s.downTarget.closest<HTMLElement>(OPEN_ELEMENT);
+    const node = s.downTarget.closest<HTMLElement>(ELEMENT);
     const el = findElement(getDoc(ref.tripId), ref);
     const space = frameSpace(s.section);
     const pageNode = node?.closest<HTMLElement>(PAGE);
@@ -267,19 +280,9 @@ export function useDragController(opts: DragControllerOptions) {
     const probe = source && tripId ? source.probe(type, value, tripId) : null;
     if (!probe) return;
     session.current = {
-      pointerId: event.pointerId,
-      pointer: event.pointerType === 'touch' || event.pointerType === 'pen' ? event.pointerType : 'mouse',
+      ...newSession(event, at),
       target: 'tray',
-      start: at,
-      last: at,
-      alt: false,
-      phase: 'pending',
-      section: event.currentTarget,
       downTarget: node,
-      scale: 1,
-      center: at,
-      startAngle: 0,
-      grab: { x: 0, y: 0 },
       tray: { tripId, type, value, label: node.dataset.trayLabel ?? '', probe },
     };
   };
@@ -301,12 +304,12 @@ export function useDragController(opts: DragControllerOptions) {
       startTrayPress(event, trayNode, at);
       return;
     }
-    if (target.closest(IGNORED)) return;
+    if (target.closest(DRAG_IGNORED)) return;
     const page = target.closest<HTMLElement>(PAGE);
     if (!page || page.dataset.mode !== 'design' || page.closest(TURN_LAYERS)) return;
 
     const handleNode = target.closest<HTMLElement>('[data-handle]');
-    const elementNode = target.closest<HTMLElement>(OPEN_ELEMENT);
+    const elementNode = target.closest<HTMLElement>(ELEMENT);
     const tripId = page.dataset.tripId ?? '';
     const pageId = page.dataset.pageId ?? '';
     let kind: Input['target'] = 'paper';
@@ -319,21 +322,13 @@ export function useDragController(opts: DragControllerOptions) {
       kind = selected && selected.pageId === pageId && selected.elementId === ref.elementId ? 'selected-item' : 'item';
     }
     session.current = {
-      pointerId: event.pointerId,
-      pointer: event.pointerType === 'touch' || event.pointerType === 'pen' ? event.pointerType : 'mouse',
+      ...newSession(event, at),
       target: kind,
       handle: handleNode?.dataset.handle as HandleId | undefined,
       ref,
-      start: at,
-      last: at,
       alt: event.altKey,
-      phase: 'pending',
-      section: event.currentTarget,
       downTarget: target,
       scale: page.getBoundingClientRect().width / PAGE_W || 1,
-      center: at,
-      startAngle: 0,
-      grab: { x: 0, y: 0 },
     };
   }, []);
 

@@ -7,6 +7,7 @@ import type { BookMode } from '../domain/stageScale';
 import type { TurnDriver } from './TurnLayer';
 import { markerPoser } from './markerTurn';
 import type { TurnDrive } from './turnDrive';
+import { BOOK_FRAME_NODE } from '../selectors';
 
 /** The board covers its page block plus the margin on every side; its layout box stays the page size. */
 const BOARD_W = PAGE_W + 2 * BOOK_FRAME.margin;
@@ -85,7 +86,7 @@ export function CoverBoardTurn({ dir, mode, driver, drive, front, back, onSettle
     const sheetX = (clientX: number) => (clientX - rect.left) / scale;
     const startX = drive.current.origin ? sheetX(drive.current.origin.x) : 0;
 
-    const frameEl = mode === 'spread' ? root.closest<HTMLElement>('[data-testid="book-frame"]') : null;
+    const frameEl = mode === 'spread' ? root.closest<HTMLElement>(BOOK_FRAME_NODE) : null;
     const edges = frameEl ? Array.from(frameEl.querySelectorAll<HTMLElement>('[data-turn-edges]')) : [];
     /** `openness` runs 0 closed to 1 open; only the open end has a flat spread to hand over to. */
     const land = (openness: number) => {

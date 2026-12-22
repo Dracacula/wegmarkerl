@@ -4,7 +4,7 @@ import type { JournalElement, JournalPageDocV2 } from '../domain/chapterTypes';
 import { clampMove, pageUnderCentre, toPageSpace, type ElementRect, type Point2D } from '../domain/geometry';
 import { dropTarget, type DropTarget } from '../domain/reparent';
 import { guidesFor, snapBox, type Guide } from '../domain/snapGuides';
-import { PAGE, TURN_LAYERS } from '../yieldToItem';
+import { BOOK_FRAME_NODE, DESIGN_PAGE, PAGE, TURN_LAYERS } from '../selectors';
 import type { EdgeBounds } from './holdEdge';
 
 
@@ -15,7 +15,7 @@ export interface PageInfo {
 }
 
 export function designPages(section: HTMLElement): PageInfo[] {
-  return [...section.querySelectorAll<HTMLElement>(`${PAGE}[data-mode="design"]`)]
+  return [...section.querySelectorAll<HTMLElement>(DESIGN_PAGE)]
     .filter((node) => !node.closest(TURN_LAYERS))
     .map((node) => ({ tripId: node.dataset.tripId ?? '', pageId: node.dataset.pageId, rect: node.getBoundingClientRect() }))
     .sort((a, b) => a.rect.left - b.rect.left);
@@ -33,7 +33,7 @@ export function bookBounds(pages: readonly PageInfo[]): EdgeBounds | null {
 
 /** The book frame is scaled as one; carried items live in its unscaled space. */
 export function frameSpace(section: HTMLElement) {
-  const frame = section.querySelector<HTMLElement>('[data-testid="book-frame"]');
+  const frame = section.querySelector<HTMLElement>(BOOK_FRAME_NODE);
   const box = frame?.getBoundingClientRect();
   const scale = frame && box && frame.offsetWidth > 0 ? box.width / frame.offsetWidth : 1;
   const left = box?.left ?? 0;
@@ -45,14 +45,19 @@ export function frameSpace(section: HTMLElement) {
   };
 }
 
-export function carriedClone(node: HTMLElement, el: JournalElement): HTMLElement {
-  const copy = node.cloneNode(true) as HTMLElement;
-  const sources = node.querySelectorAll('canvas');
-  copy.querySelectorAll('canvas').forEach((canvas, i) => canvas.getContext('2d')?.drawImage(sources[i], 0, 0));
+/** A copy that stands in for a node while it is dragged must not be found in its place. */
+export function stripIdentity(copy: HTMLElement): void {
   [copy, ...copy.querySelectorAll<HTMLElement>('[data-element-id], [data-testid]')].forEach((n) => {
     n.removeAttribute('data-element-id');
     n.removeAttribute('data-testid');
   });
+}
+
+export function carriedClone(node: HTMLElement, el: JournalElement): HTMLElement {
+  const copy = node.cloneNode(true) as HTMLElement;
+  const sources = node.querySelectorAll('canvas');
+  copy.querySelectorAll('canvas').forEach((canvas, i) => canvas.getContext('2d')?.drawImage(sources[i], 0, 0));
+  stripIdentity(copy);
   Object.assign(copy.style, { left: '0', top: '0', width: '100%', height: '100%', transform: '', zIndex: '', position: 'absolute' });
   const holder = document.createElement('div');
   holder.dataset.testid = CARRIED_CLONE_ID;
