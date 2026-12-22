@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { JOURNAL_ROUTE, LIMITS, openBook } from './book.mjs';
+import { enterDesign } from '../../ui-check/helpers.mjs';
 
 const ME_ENDPOINT = '/api/auth/me';
 const JOURNAL_ENDPOINT = '/api/atlas/journal';
@@ -68,11 +69,6 @@ function assertHeader(boxes, label) {
   assert.ok(clearance >= CLEARANCE_PX - ROUNDING_PX, `${label}: the action group is only ${clearance.toFixed(1)}px clear of the switch`);
   assert.ok(Math.abs(centreOffset) <= ROUNDING_PX, `${label}: the switch is ${centreOffset.toFixed(1)}px off the header centre`);
   assert.ok(boxes.row.right <= boxes.header.right + ROUNDING_PX, `${label}: the header's right side runs ${(boxes.row.right - boxes.header.right).toFixed(1)}px out of the header`);
-}
-
-async function enterDesign(page) {
-  await page.getByTestId('design-toggle').click();
-  await page.locator('[data-testid=\"design-toggle\"][aria-checked=\"true\"]').waitFor({ timeout: LIMITS.waitMs });
 }
 
 async function leaveDesign(page) {

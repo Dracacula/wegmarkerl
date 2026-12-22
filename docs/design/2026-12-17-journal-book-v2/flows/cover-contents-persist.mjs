@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { LIMITS, openBook, waitForTurnEnd } from './book.mjs';
+import { enterDesign } from '../../ui-check/helpers.mjs';
 
 const BOOK_ENDPOINT = '/api/atlas/journal/book';
 const DESKTOP_MIN_WIDTH = 1024;
@@ -70,11 +71,6 @@ async function dropChapterEntries(page, ids) {
   if (!ids.some((id) => id in doc.contents.chapters)) return;
   for (const id of ids) delete doc.contents.chapters[id];
   await api(page, 'PUT', '/api/atlas/journal/book', { documentJson: JSON.stringify(doc), expectedRevision: current.revision });
-}
-
-async function enterDesign(page) {
-  await page.getByTestId('design-toggle').click();
-  await page.locator('[data-testid=\"design-toggle\"][aria-checked=\"true\"]').waitFor({ timeout: LIMITS.waitMs });
 }
 
 async function leaveDesign(page) {

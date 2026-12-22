@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { closeSheet, jumpToRail, openOwnChapter, openSheet } from '../../2026-12-20-journal-phone-topbar/flows/pageSheet.mjs';
 import { assertBookRestored, bookState, LIMITS, MOBILE_SIZE, openBook, pageBoxes, settled, testId, turn, undoAll, watchSaves } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
+import { setTheme } from '../../ui-check/helpers.mjs';
 
 const PHONE_MAX_WIDTH = 600;
 const RING_PX = 28;
@@ -8,14 +9,6 @@ const RING_TOLERANCE_PX = 1;
 const MIN_HIT_PX = 44;
 const SETTLE_MS = 300;
 const ADD_BUTTONS = '[data-testid^="add-page-"]:is([data-testid="add-page-spine"],[data-testid="add-page-fore-edge"])';
-
-async function setTheme(page, dark) {
-  await page.evaluate((on) => {
-    document.documentElement.classList.toggle('dark', on);
-    if (on) document.documentElement.dataset.theme = 'dark';
-    else delete document.documentElement.dataset.theme;
-  }, dark);
-}
 
 async function toDesign(page) {
   await testId(page, 'design-toggle').click();

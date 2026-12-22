@@ -1,17 +1,10 @@
 import assert from 'node:assert/strict';
 import { LIMITS, openBook, pageBoxes, waitForTurnEnd } from './book.mjs';
+import { setTheme } from '../../ui-check/helpers.mjs';
 
 const DESKTOP_MIN_WIDTH = 1024;
 const COVER_MID_MS = 330;
 const COVER_INNER_MS = 230;
-
-async function setTheme(page, dark) {
-  await page.evaluate((on) => {
-    document.documentElement.classList.toggle('dark', on);
-    if (on) document.documentElement.dataset.theme = 'dark';
-    else delete document.documentElement.dataset.theme;
-  }, dark);
-}
 
 const kinds = (page) =>
   page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)').evaluateAll((nodes) =>

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { assertBookRestored, bookState, LIMITS, MOBILE_SIZE, movedOnPage, openBook, pageBoxes, placeOnPage, settled, stableBox, turn, undoAll, waitForTurnEnd, watchSaves } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
+import { centre } from '../../ui-check/helpers.mjs';
 
 const PHONE_MAX_WIDTH = 600;
 const SWIPE_PX = 220;
@@ -22,7 +23,6 @@ const pageKeys = (page) =>
   page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)').evaluateAll((nodes, layers) => nodes.filter((n) => !n.closest(layers)).map((n) => n.dataset.pageKey).join('|'), TURN_LAYERS);
 
 const pause = (ms = STEP_MS) => new Promise((resolve) => setTimeout(resolve, ms));
-const centre = (box) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
 const lerp = (a, b, i) => ({ x: a.x + ((b.x - a.x) * i) / DRAG_STEPS, y: a.y + ((b.y - a.y) * i) / DRAG_STEPS });
 
 /** One input surface per pointer kind: a mouse on the desktop page, real touch events through CDP on the phone. */

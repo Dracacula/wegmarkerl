@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { assertBookRestored, bookState, LIMITS, MOBILE_SIZE, openBook, settled, turn, undoAll, waitForTurnEnd, watchSaves } from '../2026-12-17-journal-book-v2/flows/book.mjs';
+import { centreOf as centre } from '../ui-check/helpers.mjs';
 
 /** Fitting photos (approved 2026-12-22, proposal A): the step after a pick and an upload, moving and zooming by mouse, touch and keys, shapes and sizes, galleries. */
 const PHONE_MAX_WIDTH = 600;
@@ -42,11 +43,6 @@ async function stepReady(page) {
 }
 
 const closed = (page) => page.getByTestId('photo-fit-dialog').waitFor({ state: 'detached', timeout: LIMITS.waitMs });
-const centre = async (locator) => {
-  const b = await locator.boundingBox();
-  return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
-};
-
 function hands(page, cdp) {
   if (!cdp) {
     return {

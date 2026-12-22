@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { closeSheet, jumpToRail, openSheet, railCount, railItems, sheetOf } from '../../2026-12-20-journal-phone-topbar/flows/pageSheet.mjs';
 import { assertBookRestored, assertOpaque, bookState, LIMITS, openBook, settled, undoAll, waitForTurnEnd, watchSaves } from './book.mjs';
+import { setTheme } from '../../ui-check/helpers.mjs';
 
 const DESKTOP_MIN_WIDTH = 1024;
 const SETTLE_MS = 300;
@@ -27,14 +28,6 @@ const pagesInView = (page) =>
         return { key: n.dataset.pageKey, pageId: n.dataset.pageId ?? null, kind: n.dataset.pageKind, tripId: n.dataset.tripId ?? null, left: r.left, top: r.top, width: r.width, height: r.height };
       }),
   LAYERS);
-
-async function setTheme(page, dark) {
-  await page.evaluate((on) => {
-    document.documentElement.classList.toggle('dark', on);
-    if (on) document.documentElement.dataset.theme = 'dark';
-    else delete document.documentElement.dataset.theme;
-  }, dark);
-}
 
 /** Everything a page operation can change in a chapter: the pages and the three document-level lists. */
 const chapterFacts = (page) =>

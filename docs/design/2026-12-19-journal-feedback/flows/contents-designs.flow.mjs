@@ -3,20 +3,12 @@ import { mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { LIMITS, MOBILE_SIZE, openBook, settled, undoAll, waitForTurnEnd, watchSaves } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
+import { setTheme } from '../../ui-check/helpers.mjs';
 
 const PHONE_MAX_WIDTH = 600;
 const SETTLE_MS = 300;
 const DESIGNS = ['ledger', 'route', 'index'];
 const SHOT_DIR = process.env.CONTENTS_DESIGNS_SHOT_DIR ?? path.join(tmpdir(), 'ui-check-contents-designs');
-
-async function setTheme(page, dark) {
-  await page.evaluate((on) => {
-    document.documentElement.classList.toggle('dark', on);
-    if (on) document.documentElement.dataset.theme = 'dark';
-    else delete document.documentElement.dataset.theme;
-  }, dark);
-  await page.waitForTimeout(SETTLE_MS);
-}
 
 const contentsLook = (page) =>
   page.evaluate(async () => {
@@ -60,9 +52,9 @@ async function assertFits(page, label) {
 
 async function shots(page, shot, label) {
   await shot(`${label}-light`);
-  await setTheme(page, true);
+  await setTheme(page, true, SETTLE_MS);
   await shot(`${label}-dark`);
-  await setTheme(page, false);
+  await setTheme(page, false, SETTLE_MS);
 }
 
 async function run(page, baseUrl, shot, touch, label) {

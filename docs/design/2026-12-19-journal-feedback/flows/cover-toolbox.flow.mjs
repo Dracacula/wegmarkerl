@@ -3,6 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { assertBookRestored, bookState, LIMITS, MOBILE_SIZE, openBook, settled, undoAll, watchSaves } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
+import { enterDesign } from '../../ui-check/helpers.mjs';
 
 const PHONE_MAX_WIDTH = 600;
 const SETTLE_MS = 300;
@@ -15,15 +16,6 @@ const TAB_IDS = ['material', 'label', 'photo'];
 
 const tabId = (page) => page.getByTestId('tray').locator('[role=tab][aria-selected=true]').getAttribute('data-testid');
 const linenOf = (page) => page.getByTestId('book-cover-face').getAttribute('data-linen');
-
-async function enterDesign(page) {
-  if ((await page.getByTestId('design-toggle').getAttribute('aria-checked')) !== 'true') {
-    await page.getByTestId('design-toggle').click();
-    await page.locator('[data-testid=\"design-toggle\"][aria-checked=\"true\"]').waitFor({ timeout: LIMITS.waitMs });
-  }
-  await page.getByTestId('tray').waitFor({ timeout: LIMITS.waitMs });
-  await page.waitForTimeout(SETTLE_MS);
-}
 
 async function assertToolbox(page, label, touch) {
   const tabs = await page.getByTestId('tray').getByRole('tab').evaluateAll((nodes) => nodes.map((n) => n.dataset.testid));
@@ -64,6 +56,8 @@ async function run(page, baseUrl, shot, touch, label, { checkLandscape = false }
   let failure;
   try {
     await enterDesign(page);
+    await page.getByTestId('tray').waitFor({ timeout: LIMITS.waitMs });
+    await page.waitForTimeout(SETTLE_MS);
     const report = await assertToolbox(page, label, touch);
     assertClear(report, label);
     await shot(`${label}-cover-design`);
@@ -116,6 +110,8 @@ async function landscape(phone, shot) {
   await phone.setViewportSize(LANDSCAPE_SIZE);
   await phone.waitForTimeout(LANDSCAPE_SETTLE_MS);
   await enterDesign(phone);
+  await phone.getByTestId('tray').waitFor({ timeout: LIMITS.waitMs });
+  await phone.waitForTimeout(SETTLE_MS);
   assert.equal(await phone.getByTestId('tray').getAttribute('data-variant'), 'side', 'landscape: the toolbox is not the side column');
   const report = await assertToolbox(phone, 'landscape', true);
   assertClear(report, 'landscape');

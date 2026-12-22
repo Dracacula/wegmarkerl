@@ -3,6 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { LIMITS, MOBILE_SIZE, openBook, settled, stableBox, waitForTurnEnd, watchSaves } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
+import { centre, setTheme } from '../../ui-check/helpers.mjs';
 
 const PHONE_MAX_WIDTH = 600;
 /** Below every plate and clear of the edge-tap strips, which turn the page on a phone. */
@@ -16,15 +17,6 @@ const DRAG_MIN_PX = 20;
 const NOTE_TEXT = 'If found, please return to Graz';
 const NOTE_DESIGNS = ['luggage-tag', 'library-card'];
 const SHOT_DIR = process.env.BOOKPLATE_DESIGNS_SHOT_DIR ?? path.join(tmpdir(), 'ui-check-bookplate-designs');
-
-async function setTheme(page, dark) {
-  await page.evaluate((on) => {
-    document.documentElement.classList.toggle('dark', on);
-    if (on) document.documentElement.dataset.theme = 'dark';
-    else delete document.documentElement.dataset.theme;
-  }, dark);
-  await page.waitForTimeout(SETTLE_MS);
-}
 
 const savedPlate = (page) =>
   page.evaluate(async () => {
@@ -66,8 +58,6 @@ function pointer(page, touch, cdp) {
   };
 }
 
-const centre = (box) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
-
 async function press(page, input, locator) {
   const box = await locator.boundingBox();
   assert.ok(box, 'nothing to press');
@@ -77,9 +67,9 @@ async function press(page, input, locator) {
 
 async function shots(page, shot, label) {
   await shot(`${label}-light`);
-  await setTheme(page, true);
+  await setTheme(page, true, SETTLE_MS);
   await shot(`${label}-dark`);
-  await setTheme(page, false);
+  await setTheme(page, false, SETTLE_MS);
 }
 
 async function openInsideCover(page) {

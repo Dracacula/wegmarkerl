@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { assertBookRestored, bookState, LIMITS, openBook, pageBoxes, settled, turn, undoAll, waitForTurnEnd, watchSaves } from './book.mjs';
+import { setTheme } from '../../ui-check/helpers.mjs';
 
 const DESKTOP_MIN_WIDTH = 1024;
 const DRAG_STEPS = 18;
@@ -23,14 +24,6 @@ const pageNodes = (page) =>
 const tripOf = (p) => p.key.split(':')[0];
 const editable = (spread) => spread.length === 2 && spread.every((p) => p.pageId);
 const sameChapter = (a, b) => [...a, ...b].every((p) => tripOf(p) === tripOf(a[0]));
-
-async function setTheme(page, dark) {
-  await page.evaluate((on) => {
-    document.documentElement.classList.toggle('dark', on);
-    if (on) document.documentElement.dataset.theme = 'dark';
-    else delete document.documentElement.dataset.theme;
-  }, dark);
-}
 
 async function centreOf(page, elementId) {
   const box = await page.locator(`[data-element-id="${elementId}"]`).first().boundingBox();

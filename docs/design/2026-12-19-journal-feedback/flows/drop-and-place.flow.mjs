@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { assertBookRestored, bookState, LIMITS, MOBILE_SIZE, openBook, pageBoxes, settled, turn, undoAll, watchSaves } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
+import { enterDesign } from '../../ui-check/helpers.mjs';
 
 const PHONE_MAX_WIDTH = 600;
 const DRAG_STEPS = 14;
@@ -46,14 +47,8 @@ async function selectThenDrag(page, from, to) {
   await dragFromTo(page, from, to);
 }
 
-async function enterDesign(page) {
-  if ((await page.getByTestId('design-toggle').getAttribute('aria-checked')) === 'true') return;
-  await page.getByTestId('design-toggle').click();
-  await page.waitForTimeout(SETTLE_MS);
-}
-
 async function findEditableSpread(page) {
-  await enterDesign(page);
+  await enterDesign(page, SETTLE_MS);
   for (let step = 0; step <= LIMITS.maxTurns; step += 1) {
     const nodes = await spreadNodes(page);
     const candidate = nodes.length === 2 && nodes.every((n) => n.pageId) ? nodes[0].elements.filter((e) => e.uncovered && e.w < nodes[0].w * MAX_ELEMENT_SHARE) : [];
@@ -174,7 +169,7 @@ async function trayAdd(page, shot) {
     if (!(await turn(page, 'next'))) break;
   }
   assert.ok(target, 'no editable page with elements and room for a note on the phone');
-  await enterDesign(page);
+  await enterDesign(page, SETTLE_MS);
   await page.getByTestId('tray-tab-memories').click();
   const before = new Set(target.elements.map((e) => e.id));
   await page.getByTestId('tray-item-note').click();

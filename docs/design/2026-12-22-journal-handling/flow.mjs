@@ -3,6 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { assertBookRestored, bookState, LIMITS, MOBILE_SIZE, movedOnPage, openBook, placeOnPage, settled, stableBox, turn, undoAll, waitForTurnEnd, watchSaves } from '../2026-12-17-journal-book-v2/flows/book.mjs';
+import { centre } from '../ui-check/helpers.mjs';
 
 /** Journal handling (approved 2026-12-22): fixed toolbox height, select before moving, the curl turns, stickies cross the spine, the movable ribbon. */
 const PHONE_MAX_WIDTH = 600;
@@ -104,8 +105,6 @@ function pointer(page, touch, cdp) {
     },
   };
 }
-
-const centre = (box) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
 
 const pagesInView = (page) =>
   page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)').evaluateAll((nodes, layers) =>

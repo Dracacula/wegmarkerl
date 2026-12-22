@@ -3,6 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { LIMITS, MOBILE_SIZE, openBook, settled, stableBox, waitForTurnEnd, watchSaves } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
+import { centre } from '../../ui-check/helpers.mjs';
 
 const SWIPE_PX = 220;
 const PHONE_MAX_WIDTH = 600;
@@ -78,7 +79,6 @@ function pointer(page, touch, cdp) {
   };
 }
 
-const centre = (box) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
 const position = (page) => page.getByTestId('book-position').innerText();
 const sticky = (page) => page.getByTestId('marker-sticky');
 

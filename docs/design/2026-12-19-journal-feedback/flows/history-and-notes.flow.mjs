@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { assertBookRestored, bookState, LIMITS, MOBILE_SIZE, openBook, pageBoxes, settled, turn, watchSaves } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
+import { centre } from '../../ui-check/helpers.mjs';
 
 const PHONE_MAX_WIDTH = 600;
 const SETTLE_MS = 250;
@@ -9,8 +10,6 @@ const UNDO = 'Control+z';
 const REDO = 'Control+Shift+z';
 
 const pause = (ms = STEP_MS) => new Promise((resolve) => setTimeout(resolve, ms));
-const centre = (box) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
-
 async function findNote(page) {
   for (let step = 0; step <= LIMITS.maxTurns; step += 1) {
     const id = await page.evaluate(() => {

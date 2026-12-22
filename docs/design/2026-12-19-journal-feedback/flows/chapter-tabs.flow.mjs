@@ -3,6 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { LIMITS, MOBILE_SIZE, openBook, settled, undoAll, watchSaves } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
+import { setTheme } from '../../ui-check/helpers.mjs';
 
 const PHONE_MAX_WIDTH = 600;
 const SETTLE_MS = 300;
@@ -10,15 +11,6 @@ const MIN_HIT_PX = 44;
 const MAX_TAB_HEIGHT_PX = 92;
 const PICK = { colour: 'oxblood', divider: 'flag' };
 const SHOT_DIR = process.env.CHAPTER_TABS_SHOT_DIR ?? path.join(tmpdir(), 'ui-check-chapter-tabs');
-
-async function setTheme(page, dark) {
-  await page.evaluate((on) => {
-    document.documentElement.classList.toggle('dark', on);
-    if (on) document.documentElement.dataset.theme = 'dark';
-    else delete document.documentElement.dataset.theme;
-  }, dark);
-  await page.waitForTimeout(SETTLE_MS);
-}
 
 const rawBook = (page) =>
   page.evaluate(async () => (await fetch('/api/atlas/journal/book', { credentials: 'include' })).json());
@@ -70,9 +62,9 @@ async function desk(page, baseUrl, shot) {
     assert.ok(tabs.length > 1, 'desk: no fore-edge tabs');
     for (const tab of tabs) assert.ok(tab.height <= MAX_TAB_HEIGHT_PX + 1, `desk: a tab grew to ${tab.height}px`);
     await shot('desk-tabs-light');
-    await setTheme(page, true);
+    await setTheme(page, true, SETTLE_MS);
     await shot('desk-tabs-dark');
-    await setTheme(page, false);
+    await setTheme(page, false, SETTLE_MS);
 
     await page.getByTestId('design-toggle').click();
     await page.locator('[data-testid="design-toggle"][aria-checked="true"]').waitFor({ timeout: LIMITS.waitMs });
@@ -89,9 +81,9 @@ async function desk(page, baseUrl, shot) {
     assert.equal(after.divider, PICK.divider, 'desk: the divider did not change');
     assert.notEqual(after.clip, first.clip, 'desk: the tab shape did not change');
     await shot('desk-tabs-picked-light');
-    await setTheme(page, true);
+    await setTheme(page, true, SETTLE_MS);
     await shot('desk-tabs-picked-dark');
-    await setTheme(page, false);
+    await setTheme(page, false, SETTLE_MS);
 
     await press(page.getByTestId('chapter-tab-colour-brass'), false);
     assert.notEqual((await tabLook(page))[1].bg, after.bg, 'desk: a second colour pick did not apply');

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { LIMITS, openBook, pageBoxes, waitForTurnEnd } from './book.mjs';
+import { setTheme } from '../../ui-check/helpers.mjs';
 
 const DRAG_STEPS = 14;
 const FOLLOW_SETTLE_MS = 350;
@@ -9,14 +10,6 @@ const alphaOf = (color) => {
   const channels = color.match(/[\d.]+/g)?.map(Number) ?? [];
   return channels.length === 4 ? channels[3] : 1;
 };
-
-async function setTheme(page, dark) {
-  await page.evaluate((on) => {
-    document.documentElement.classList.toggle('dark', on);
-    if (on) document.documentElement.dataset.theme = 'dark';
-    else delete document.documentElement.dataset.theme;
-  }, dark);
-}
 
 /** Holds the page at half way and checks that every layer of the leaf is opaque paper. */
 async function holdMidTurn(page, shot, label) {

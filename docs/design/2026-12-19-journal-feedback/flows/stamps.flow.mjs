@@ -3,6 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { assertBookRestored, bookState, LIMITS, MOBILE_SIZE, openBook, settled, turn, undoAll, watchSaves } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
+import { enterDesign } from '../../ui-check/helpers.mjs';
 
 const PHONE_MAX_WIDTH = 600;
 const SETTLE_MS = 300;
@@ -49,14 +50,6 @@ async function findStamp(page, kind) {
     }
   }
   return null;
-}
-
-async function enterDesign(page) {
-  if ((await page.getByTestId('design-toggle').getAttribute('aria-checked')) !== 'true') {
-    await page.getByTestId('design-toggle').click();
-    await page.locator('[data-testid=\"design-toggle\"][aria-checked=\"true\"]').waitFor({ timeout: LIMITS.waitMs });
-  }
-  await page.waitForTimeout(SETTLE_MS);
 }
 
 /** The foil is cut to its design, painted with the brass gradient, and every word sits inside it. */
@@ -138,7 +131,7 @@ async function run(page, baseUrl, shot, touch) {
     await assertOpensAtlas(page, baseUrl, await findStamp(page, 'foil'), touch);
     await openBook(page, baseUrl);
 
-    await enterDesign(page);
+    await enterDesign(page, SETTLE_MS);
     const lockedStamp = await selectStamp(page, 'foil', touch, shot, 'element-tab-locked');
     const lockedDesigns = await optionIds(page, 'stampStyle');
     assert.equal(lockedDesigns[0], 'visa', `the Visa box does not come first: ${lockedDesigns}`);

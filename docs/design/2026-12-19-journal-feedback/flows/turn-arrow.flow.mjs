@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { LIMITS, MOBILE_SIZE, openBook, pageBoxes, turn, waitForTurnEnd } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
+import { centre, setTheme, touchPointer } from '../../ui-check/helpers.mjs';
 
 const PHONE_MAX_WIDTH = 600;
 const CURL_SETTLE_MS = 320;
@@ -10,24 +11,13 @@ const HOVER_PX = 28;
 const SIZE_TOLERANCE_PX = 1.5;
 const TAB_LIMIT = 60;
 const SWIPE_PX = 220;
-const DRAG_STEPS = 10;
-const STEP_MS = 16;
 const SPOT_GRID = 14;
 const TURN_LAYERS = '[data-testid="book-turn"], [data-testid="book-board"], [data-testid="book-fade"]';
 
 const NEXT = 'book-turn-next';
 const PREV = 'book-turn-prev';
-const pause = (ms = STEP_MS) => new Promise((resolve) => setTimeout(resolve, ms));
 const pageKeys = (page) =>
   page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)').evaluateAll((nodes, layers) => nodes.filter((n) => !n.closest(layers)).map((n) => n.dataset.pageKey).join('|'), TURN_LAYERS);
-
-async function setTheme(page, dark) {
-  await page.evaluate((on) => {
-    document.documentElement.classList.toggle('dark', on);
-    if (on) document.documentElement.dataset.theme = 'dark';
-    else delete document.documentElement.dataset.theme;
-  }, dark);
-}
 
 const rightLeaf = async (page) => {
   const box = await page.getByTestId('book-leaf-right').boundingBox();
@@ -87,8 +77,7 @@ async function desktop(page, baseUrl, shot) {
   assert.ok(Math.abs(rest.drawn - REST_PX) <= SIZE_TOLERANCE_PX, `at rest the curl is ${rest.drawn}px, expected ${REST_PX}`);
   await shot('rest');
 
-  const center = (box) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
-  await page.mouse.move(center(rest.box).x, center(rest.box).y, { steps: 4 });
+  await page.mouse.move(centre(rest.box).x, centre(rest.box).y, { steps: 4 });
   const hovered = await curlState(page, NEXT);
   assert.ok(hovered.drawn > rest.drawn && hovered.drawn <= HOVER_PX + SIZE_TOLERANCE_PX, `hover draws the curl ${hovered.drawn}px after ${rest.drawn}px`);
   await shot('hover');
@@ -104,7 +93,7 @@ async function desktop(page, baseUrl, shot) {
   assert.ok(Math.abs(away.box.y - rest.box.y) <= SIZE_TOLERANCE_PX && Math.abs(away.drawn - rest.drawn) <= SIZE_TOLERANCE_PX, 'the curl left its corner when the pointer neared the edge');
 
   const before = await pageKeys(page);
-  await page.mouse.move(center(away.box).x, center(away.box).y);
+  await page.mouse.move(centre(away.box).x, centre(away.box).y);
   await page.mouse.down();
   await page.waitForTimeout(120);
   await shot('pressed');
@@ -148,27 +137,11 @@ async function desktop(page, baseUrl, shot) {
   }
 }
 
-function touchPointer(cdp) {
-  let clock = Date.now() / 1000;
-  const send = (type, x, y) => {
-    clock += STEP_MS / 1000;
-    return cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }], timestamp: clock });
-  };
-  return async (from, to) => {
-    await send('touchStart', from.x, from.y);
-    for (let i = 1; i <= DRAG_STEPS; i += 1) {
-      await pause();
-      await send('touchMove', from.x + ((to.x - from.x) * i) / DRAG_STEPS, from.y + ((to.y - from.y) * i) / DRAG_STEPS);
-    }
-    await send('touchEnd', to.x, to.y);
-  };
-}
-
 async function phone(page, baseUrl) {
   const state = await page.context().storageState();
   const context = await page.context().browser().newContext({ storageState: state, viewport: MOBILE_SIZE, hasTouch: true, isMobile: true, locale: 'en-US' });
   const p = await context.newPage();
-  const swipe = touchPointer(await context.newCDPSession(p));
+  const touch = touchPointer(await context.newCDPSession(p));
   try {
     await openBook(p, baseUrl);
     for (let i = 0; i < LIMITS.maxTurns && (await p.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)').count()) === 0; i += 1) await turn(p, 'next');
@@ -190,7 +163,7 @@ async function phone(page, baseUrl) {
       return null;
     }, SPOT_GRID);
     assert.ok(spot, 'no empty paper to swipe on');
-    await swipe(spot, { x: spot.x - SWIPE_PX, y: spot.y });
+    await touch.drag(spot, { x: spot.x - SWIPE_PX, y: spot.y });
     await waitForTurnEnd(p);
     await p.waitForTimeout(SETTLE_MS);
     assert.notEqual(await pageKeys(p), before, 'a touch swipe did not turn the page');

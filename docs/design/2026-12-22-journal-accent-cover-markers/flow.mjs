@@ -3,6 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { LIMITS, MOBILE_SIZE, openBook, settled, turn, undoAll, watchSaves } from '../2026-12-17-journal-book-v2/flows/book.mjs';
+import { centreOf as centre } from '../ui-check/helpers.mjs';
 
 /** Cover photo fit, accents in the metal of the cover, and markers that stay in place on a phone (approved 2026-12-22, proposals 1a, 2a-2c, 3A). */
 const PHONE_MAX_WIDTH = 600;
@@ -43,11 +44,6 @@ async function fixtures(page) {
     ],
   };
 }
-
-const centre = async (locator) => {
-  const b = await locator.boundingBox();
-  return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
-};
 
 async function drag(page, cdp, locator, by) {
   const from = await centre(locator);

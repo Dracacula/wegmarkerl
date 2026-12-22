@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { LIMITS, openBook, settled, waitForTurnEnd, watchSaves } from './book.mjs';
+import { enterDesign } from '../../ui-check/helpers.mjs';
 
 const BOOK_ENDPOINT = '/api/atlas/journal/book';
 const ME_ENDPOINT = '/api/auth/me';
@@ -38,11 +39,6 @@ async function until(page, what, check) {
     await page.waitForTimeout(POLL_MS);
   }
   assert.fail(`${what} was not saved within ${SAVE_WAIT_MS} ms: ${JSON.stringify(last)}`);
-}
-
-async function enterDesign(page) {
-  await page.getByTestId('design-toggle').click();
-  await page.locator('[data-testid=\"design-toggle\"][aria-checked=\"true\"]').waitFor({ timeout: LIMITS.waitMs });
 }
 
 async function leaveDesign(page) {

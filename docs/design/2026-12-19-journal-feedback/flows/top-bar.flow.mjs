@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { LIMITS, MOBILE_SIZE, openBook, testId } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
+import { setTheme } from '../../ui-check/helpers.mjs';
 
 const PHONE_MAX_WIDTH = 600;
 const SETTLE_MS = 300;
@@ -8,15 +9,6 @@ const APP_HEADER = 'header:not([data-testid="phone-header"])';
 
 const api = (page, path) =>
   page.evaluate(async (url) => (await fetch(url, { credentials: 'include' })).json(), path);
-
-async function setTheme(page, dark) {
-  await page.evaluate((on) => {
-    document.documentElement.classList.toggle('dark', on);
-    if (on) document.documentElement.dataset.theme = 'dark';
-    else delete document.documentElement.dataset.theme;
-  }, dark);
-  await page.waitForTimeout(SETTLE_MS);
-}
 
 async function openOwnChapter(page, baseUrl) {
   const { trips } = await api(page, '/api/atlas/journal');
@@ -59,9 +51,9 @@ async function desktop(page, baseUrl, shot) {
   assert.equal(await testId(page, 'design-undo').evaluate((node) => node.getBoundingClientRect().height), 32, 'undo is not a 32 px pill');
   await page.mouse.move(2, 2);
   await shot('design-light');
-  await setTheme(page, true);
+  await setTheme(page, true, SETTLE_MS);
   await shot('design-dark');
-  await setTheme(page, false);
+  await setTheme(page, false, SETTLE_MS);
 
   await testId(page, 'share-open').click();
   const popover = page.getByTestId('share-popover');

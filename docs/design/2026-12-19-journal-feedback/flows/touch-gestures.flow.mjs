@@ -1,13 +1,11 @@
 import assert from 'node:assert/strict';
 import { assertBookRestored, bookState, LIMITS, MOBILE_SIZE, movedOnPage, openBook, pageBoxes, placeOnPage, settled, stableBox, turn, undoAll, waitForTurnEnd, watchSaves } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
+import { centre, touchPointer } from '../../ui-check/helpers.mjs';
 
 const PHONE_MAX_WIDTH = 600;
-const SWIPE_STEPS = 12;
 const SWIPE_PX = 220;
-const DRAG_STEPS = 10;
 const DRAG_DELTA = { x: 36, y: 48 };
 const DRAG_TOLERANCE_PX = 12;
-const STEP_MS = 16;
 const SETTLE_MS = 250;
 /** The book follows the tray's new height a moment after a tap (`DOUBLE_PRESS_MS`). */
 const RESCALE_WAIT_MS = 700;
@@ -16,32 +14,6 @@ const SPOT_GRID = 14;
 const pageKeys = (page) =>
   page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)').evaluateAll((nodes, layers) => nodes.filter((n) => !n.closest(layers)).map((n) => n.dataset.pageKey).join('|'),
     '[data-testid="book-turn"], [data-testid="book-board"], [data-testid="book-fade"]');
-
-/** Real touch input through the browser's input pipeline, so implicit pointer capture behaves as on a phone. */
-function touchPointer(cdp) {
-  let clock = Date.now() / 1000;
-  /** Event timestamps follow a virtual 60 Hz clock, so release velocity does not depend on how fast the machine delivers CDP calls. */
-  const send = (type, x, y) => {
-    clock += STEP_MS / 1000;
-    return cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }], timestamp: clock });
-  };
-  const pause = () => new Promise((resolve) => setTimeout(resolve, STEP_MS));
-  return {
-    async tap(x, y) {
-      await send('touchStart', x, y);
-      await pause();
-      await send('touchEnd', x, y);
-    },
-    async drag(from, to) {
-      await send('touchStart', from.x, from.y);
-      for (let i = 1; i <= DRAG_STEPS; i += 1) {
-        await pause();
-        await send('touchMove', from.x + ((to.x - from.x) * i) / DRAG_STEPS, from.y + ((to.y - from.y) * i) / DRAG_STEPS);
-      }
-      await send('touchEnd', to.x, to.y);
-    },
-  };
-}
 
 const emptyPaperSpot = (page) =>
   page.evaluate((grid) => {
@@ -69,8 +41,6 @@ async function swipeOnPaper(page, touch) {
   assert.notEqual(await pageKeys(page), before, 'a touch swipe on empty paper did not turn the page');
 }
 
-const centre = (box) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
-
 async function findNote(page) {
   for (let step = 0; step <= LIMITS.maxTurns; step += 1) {
     const id = await page.evaluate(() => {
@@ -95,7 +65,7 @@ async function dragSelected(page, touch) {
   await page.getByTestId('design-toggle').click();
   const note = page.locator(`[data-element-id="${id}"]`).first();
   const start = await stableBox(note);
-  await touch.tap(centre(start).x, centre(start).y);
+  await touch.tap(centre(start));
   await page.getByTestId('item-tag').waitFor({ timeout: LIMITS.waitMs });
   assert.equal(await page.getByTestId('book').evaluate((el) => getComputedStyle(el).touchAction), 'none', 'book touch-action is not none in design mode');
   await page.waitForTimeout(RESCALE_WAIT_MS);

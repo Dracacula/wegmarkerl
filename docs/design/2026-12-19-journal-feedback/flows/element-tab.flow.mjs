@@ -3,6 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { assertBookRestored, bookState, LIMITS, MOBILE_SIZE, openBook, settled, turn, undoAll, watchSaves } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
+import { enterDesign, setTheme } from '../../ui-check/helpers.mjs';
 
 const PHONE_MAX_WIDTH = 600;
 const SETTLE_MS = 300;
@@ -17,15 +18,6 @@ const PREFERRED_TYPES = ['note', 'quote', 'divider', 'photo', 'stamp', 'map'];
 const STYLED_TYPES = [...PREFERRED_TYPES, 'gallery', 'stops', 'stats', 'ticket', 'photo-strip', 'checklist', 'location-pin'];
 const SHOT_DIR = process.env.ELEMENT_TAB_SHOT_DIR ?? path.join(tmpdir(), 'ui-check-element-tab');
 const TURN_LAYERS = '[data-testid="book-turn"], [data-testid="book-board"], [data-testid="book-fade"]';
-
-async function setTheme(page, dark) {
-  await page.evaluate((on) => {
-    document.documentElement.classList.toggle('dark', on);
-    if (on) document.documentElement.dataset.theme = 'dark';
-    else delete document.documentElement.dataset.theme;
-  }, dark);
-  await page.waitForTimeout(SETTLE_MS);
-}
 
 async function candidates(page) {
   return page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)[data-mode="design"]').evaluateAll((pages, layers) =>
@@ -48,14 +40,6 @@ async function findElement(page, types = PREFERRED_TYPES, exclude = null) {
 }
 
 const press = async (page, at, touch) => (touch ? page.touchscreen.tap(at.x, at.y) : page.mouse.click(at.x, at.y));
-
-async function enterDesign(page) {
-  if ((await page.getByTestId('design-toggle').getAttribute('aria-checked')) !== 'true') {
-    await page.getByTestId('design-toggle').click();
-    await page.locator('[data-testid=\"design-toggle\"][aria-checked=\"true\"]').waitFor({ timeout: LIMITS.waitMs });
-  }
-  await page.waitForTimeout(SETTLE_MS);
-}
 
 const fadesTrailing = (mask) => /rgba\(0, 0, 0, 0\) 100%\)$/.test(mask);
 const fadesLeading = (mask) => /^linear-gradient\(to right, rgba\(0, 0, 0, 0\) 0/.test(mask);
@@ -194,7 +178,7 @@ async function run(page, baseUrl, shot, touch) {
   const saves = watchSaves(page);
   let failure;
   try {
-    await enterDesign(page);
+    await enterDesign(page, SETTLE_MS);
     const target = await findElement(page);
     assert.ok(target, 'no uncovered note, quote, divider, photo, stamp or map on screen to select');
     await page.getByTestId('tray-tab-memories').click();
@@ -250,9 +234,9 @@ async function run(page, baseUrl, shot, touch) {
     assert.equal(await element.evaluate((n) => n.outerHTML), designBefore, 'undo did not restore the rendered design');
 
     if (!touch) {
-      await setTheme(page, true);
+      await setTheme(page, true, SETTLE_MS);
       await shot('desk-dark');
-      await setTheme(page, false);
+      await setTheme(page, false, SETTLE_MS);
     }
 
     await page.getByTestId('tray-tab-decor').click();

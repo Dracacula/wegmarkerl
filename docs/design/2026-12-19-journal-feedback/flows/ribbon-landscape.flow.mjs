@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { LIMITS, MOBILE_SIZE, openBook, testId, waitForTurnEnd } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
+import { centre, touchPointer } from '../../ui-check/helpers.mjs';
 
 const PHONE_MAX_WIDTH = 600;
 const LANDSCAPE_SIZE = { width: 844, height: 390 };
@@ -12,40 +13,12 @@ const LANDSCAPE_SHARE = 0.55;
 const HEADER_MAX_PX = 44;
 const SHEET_PX = 280;
 const SWIPE_PX = 200;
-const STEP_MS = 16;
-const SWIPE_STEPS = 10;
 const SETTLE_MS = 300;
 /** The touch context is the flow's own, so ui-check's shooter cannot see it: its screenshots go here. */
 const MIN_TAIL_PX = 24;
 const SHOT_DIR = process.env.RIBBON_SHOT_DIR ?? path.join(tmpdir(), 'ui-check-ribbon-landscape');
 const TURN_LAYERS = '[data-testid="book-turn"], [data-testid="book-board"], [data-testid="book-fade"]';
 const TOLERANCE = 1;
-
-const centre = (box) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
-
-function touchPointer(cdp) {
-  let clock = Date.now() / 1000;
-  const send = (type, x, y) => {
-    clock += STEP_MS / 1000;
-    return cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }], timestamp: clock });
-  };
-  const pause = () => new Promise((resolve) => setTimeout(resolve, STEP_MS));
-  return {
-    async tap({ x, y }) {
-      await send('touchStart', x, y);
-      await pause();
-      await send('touchEnd', x, y);
-    },
-    async swipe(from, dx) {
-      await send('touchStart', from.x, from.y);
-      for (let i = 1; i <= SWIPE_STEPS; i += 1) {
-        await pause();
-        await send('touchMove', from.x + (dx * i) / SWIPE_STEPS, from.y);
-      }
-      await send('touchEnd', from.x + dx, from.y);
-    },
-  };
-}
 
 async function todayTrip(page) {
   const { trips, today } = await page.evaluate(async () => (await fetch('/api/atlas/journal', { credentials: 'include' })).json());
@@ -97,7 +70,7 @@ async function portrait(page, baseUrl, shot, touch, { tripId, dayNumber }) {
   await shot('ribbon-portrait');
 
   const start = await pageKeys(page);
-  await touch.swipe(centre(box), -SWIPE_PX);
+  await touch.drag(centre(box), { x: centre(box).x - SWIPE_PX, y: centre(box).y });
   await waitForTurnEnd(page);
   await page.waitForTimeout(SETTLE_MS);
   assert.notEqual(await pageKeys(page), start, 'a swipe that starts on the ribbon did not turn the page');

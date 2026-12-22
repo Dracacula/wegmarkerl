@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { assertBookRestored, assertOpaque, bookState, LIMITS, openBook, settled, undoAll, waitForTurnEnd, watchSaves } from './book.mjs';
+import { enterDesign, setTheme } from '../../ui-check/helpers.mjs';
 
 const DESKTOP_MIN_WIDTH = 1024;
 const MIN_TRAY_WIDTH_RATIO = 0.9;
@@ -27,14 +28,6 @@ const box = async (page, id) => {
   return b;
 };
 
-async function setTheme(page, dark) {
-  await page.evaluate((on) => {
-    document.documentElement.classList.toggle('dark', on);
-    if (on) document.documentElement.dataset.theme = 'dark';
-    else delete document.documentElement.dataset.theme;
-  }, dark);
-}
-
 /** Turns forward until a page of an editable chapter that is a day page is on screen. */
 async function findDayPage(page) {
   for (let step = 0; step <= LIMITS.maxTurns; step += 1) {
@@ -46,11 +39,6 @@ async function findDayPage(page) {
     await page.waitForTimeout(LIMITS.settleMs);
   }
   return null;
-}
-
-async function enterDesign(page) {
-  await page.getByTestId('design-toggle').click();
-  await page.getByTestId('tray').waitFor({ timeout: LIMITS.waitMs });
 }
 
 async function openTab(page, id) {
@@ -90,6 +78,7 @@ async function desktop(page, shot) {
   await shot('read-quick-add-header');
 
   await enterDesign(page);
+  await page.getByTestId('tray').waitFor({ timeout: LIMITS.waitMs });
   await page.waitForTimeout(SETTLE_MS);
   assert.equal(await page.getByTestId('quick-add-open').count(), 0, 'the quick add is still in the header while designing');
   await shot('design-header-actions');
@@ -177,6 +166,7 @@ async function phone(page, shot) {
   await page.keyboard.press('Escape');
 
   await enterDesign(page);
+  await page.getByTestId('tray').waitFor({ timeout: LIMITS.waitMs });
   const viewport = page.viewportSize();
   const tray = await box(page, 'tray');
   assert.equal(await page.getByTestId('tray').getAttribute('data-variant'), 'sheet');
