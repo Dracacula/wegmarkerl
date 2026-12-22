@@ -13,7 +13,6 @@ interface Props {
   links: ChapterLinks;
   today: string;
   sheet: boolean;
-  /** Only the phone sheet leads to a separate settings sheet; the desk menu holds the settings itself. */
   onOpenSettings?(): void;
 }
 

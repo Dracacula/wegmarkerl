@@ -13,20 +13,15 @@ import { chromeButtonStyle } from './chromeButtonStyle';
 export interface PhoneMenuChapter {
   share: boolean;
   settings: boolean;
-  /** Where the chapter's trip opens; absent when the reader cannot open it. */
   tripHref?: string;
   onOpen(surface: ChapterSurfaceName): void;
 }
 
 interface Props {
   save: SaveState;
-  /** Read mode shows the save row only while it has something to say. */
   design: boolean;
-  /** The save problem and what can be done about it; shown in the status row. */
   failures: ReactNode;
-  /** Share and chapter settings of the chapter in view; absent on the cover and for roles with neither. */
   chapter?: PhoneMenuChapter;
-  /** The app settings menu, opened from its row. */
   settings?(trigger: ReactNode): ReactNode;
 }
 
@@ -54,7 +49,6 @@ function SaveRow({ save, failures, design }: Pick<Props, 'save' | 'failures' | '
   );
 }
 
-/** The phone bar's `…`: save status, the chapter's Share, settings and trip, and the app, in a bottom sheet. A red dot marks a failed save. */
 export function PhoneMenu({ save, design, failures, chapter, settings }: Props) {
   const { t } = useTranslation();
   const button = useRef<HTMLButtonElement>(null);

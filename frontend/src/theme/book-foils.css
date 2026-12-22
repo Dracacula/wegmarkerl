@@ -1,7 +1,3 @@
-/*
- * The metal inside the journal takes the foil of its cover. `render/useBookFoil` puts `data-book-foil` on the document while a
- * book is on screen, so its dialogs and menus follow too. Brass is the default and lives in tokens.css.
- */
 [data-book-foil='silver'] {
   --book-brass:#7F8A91;
   --book-brass-ink:#4F5B63;

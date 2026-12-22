@@ -7,7 +7,6 @@ import { MarkerLayer } from './MarkerLayer';
 
 type Props = Omit<ComponentProps<typeof MarkerLayer>, 'placed'>;
 
-/** The layer over the closed cover, unless told otherwise. */
 export function TestMarkerLayer({ markers, sequence = [{ key: 'cover', kind: 'cover' } as BookLeaf], pageIdOf = (leaf) => leaf.key, today, ...props }: { markers: readonly JournalMarker[]; sequence?: BookLeaf[]; pageIdOf?(leaf: BookLeaf): string | undefined; today?: Parameters<typeof placeMarkers>[3] } & Partial<Props>) {
   return (
     <MarkerLayer

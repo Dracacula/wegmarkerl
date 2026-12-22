@@ -32,7 +32,6 @@ export function Folio({ number }: { number: number }) {
   );
 }
 
-/** Beside a day header it is a flex sibling of the title column, so a long title ends before it; on a page without a header it sits in the header's corner. */
 export function UpcomingMark({ inline = false }: { inline?: boolean }) {
   const { t } = useTranslation();
   return (

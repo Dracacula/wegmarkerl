@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { FOCUS, TOUCH_HIT } from '../config/shell';
 import { chromeButtonStyle } from './chromeButtonStyle';
 
-/** The phone bar's settings button; the settings menu clones its props onto it. */
 export const SettingsTrigger = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement>>(function SettingsTrigger(props, ref) {
   const { t } = useTranslation();
   const label = t('app.settings');

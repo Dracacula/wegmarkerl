@@ -11,7 +11,6 @@ const luminance = (rgb: Rgb): number => {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
 
-/** WCAG contrast of two colours, each `#RRGGBB` or its three channels. */
 export function contrastRatio(a: Rgb | string, b: Rgb | string): number {
   const [hi, lo] = [luminance(rgbOf(a)), luminance(rgbOf(b))].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);

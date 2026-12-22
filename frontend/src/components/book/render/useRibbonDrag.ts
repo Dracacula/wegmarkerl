@@ -8,7 +8,6 @@ interface Options {
   design: boolean;
   selected: boolean;
   x: number | undefined;
-  /** The page that is today. */
   side: LeafSide;
   onSelect(): void;
   onMove(x: number): void;
@@ -17,7 +16,6 @@ interface Options {
 const bookScale = (node: Element) =>
   Number(node.closest<HTMLElement>(`[style*="${BOOK_SCALE_VAR}"]`)?.style.getPropertyValue(BOOK_SCALE_VAR)) || 1;
 
-/** The first press (for a finger: the first tap) selects the ribbon; the next one drags it sideways and reports where it was let go. */
 export function useRibbonDrag({ design, selected, x, side, onSelect, onMove }: Options) {
   const session = useRef<{ pointerId: number; startX: number; scale: number; next?: number } | null>(null);
   const [dragged, setDragged] = useState<number>();
@@ -31,7 +29,6 @@ export function useRibbonDrag({ design, selected, x, side, onSelect, onMove }: O
   };
 
   return {
-    /** The position to draw while a drag runs. */
     x: selected && dragged !== undefined ? dragged : x,
     handlers: design
       ? {

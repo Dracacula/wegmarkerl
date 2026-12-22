@@ -3,9 +3,8 @@ import { DESK_BAR_H } from '../config/shell';
 import { ModeSwitch, UndoRedoButtons } from '../controls/DesignControls';
 import type { BookHistoryApi } from '../state/useBook';
 
-/** Circles are 40 px in 44 px targets, so a 2 px margin on each side keeps neighbouring targets from overlapping. */
+/** The 2 px margin keeps neighbouring 44 px targets from overlapping. */
 const SLOT = 'mx-0.5 inline-flex shrink-0';
-/** The logo is a 44 px target; under 360 px there is no room for it and the menu has the same destination. */
 const LOGO_SLOT = 'mx-1.5 hidden shrink-0 min-[360px]:inline-flex';
 
 interface BarProps {
@@ -31,17 +30,12 @@ interface Props {
   onDesign(on: boolean): void;
   history: BookHistoryApi;
   logo?: ReactNode;
-  /** The page counter that opens the page sheet. */
   counter?: ReactNode;
-  /** Add to today, while reading. */
   quickAdd?: ReactNode;
-  /** The `…` that opens the menu sheet. */
   menu?: ReactNode;
-  /** A save is running: a thin brass line under the bar says so. */
   saving?: boolean;
 }
 
-/** The phone's one top bar: the mark and the Read/Design switch, then what the mode needs. */
 export function PhoneHeader({ design, onDesign, history, logo, counter, quickAdd, menu, saving }: Props) {
   return (
     <PhoneBar saving={saving}>
@@ -72,12 +66,10 @@ export function PhoneHeader({ design, onDesign, history, logo, counter, quickAdd
 interface ViewerProps {
   logo?: ReactNode;
   counter?: ReactNode;
-  /** The app's own control, before settings. */
   end?: ReactNode;
   settings?: ReactNode;
 }
 
-/** The bar for someone who cannot edit: no switch, no Add. */
 export function PhoneViewerHeader({ logo, counter, end, settings }: ViewerProps) {
   return (
     <PhoneBar>

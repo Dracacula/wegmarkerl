@@ -2,7 +2,7 @@ import { useLayoutEffect } from 'react';
 import type { JournalBookCover } from '../domain/bookDocument';
 import { CHAPTER_COLOUR_TOKENS } from '../config/contentsDesigns';
 
-/** The accents inside the book take the metal of its cover (`theme/book-foils.css`). Set on the document, since dialogs and menus lie outside the book. */
+/** Set on the document, since dialogs and menus are portalled outside the book. */
 export function useBookFoil({ foil, linen }: Pick<JournalBookCover, 'foil' | 'linen'>) {
   useLayoutEffect(() => {
     const root = document.documentElement;

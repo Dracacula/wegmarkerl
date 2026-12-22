@@ -47,7 +47,7 @@
   cursor: move;
 }
 
-/* An unselected item takes the whole press: no field, button or tick inside it acts before it is selected. */
+/* An unselected item takes the whole press: nothing inside acts before it is selected. */
 [data-book-page][data-mode='design'] [data-element-id]:not([data-selected]) * {
   pointer-events: none;
 }

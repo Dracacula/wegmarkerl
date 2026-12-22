@@ -52,7 +52,6 @@ const drag = (ptr: typeof finger, dx: number) => {
 };
 
 describe('the today ribbon while designing', () => {
-  /** A swipe swallows clicks until the next task. */
   afterEach(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
   it('a finger swipe over it turns the page and does not select it', () => {

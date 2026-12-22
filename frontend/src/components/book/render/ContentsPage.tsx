@@ -30,10 +30,8 @@ interface ContentsPageProps {
   book: JournalBookDocument;
   /** The server's date; never the browser clock. */
   today: string;
-  /** Which contents page this is; a long book continues the list on the next one. */
   pageIndex: number;
   mode: StageMode;
-  /** Present while designing: the heading, the dedication and the rows take edits. */
   edits?: BookEdits;
   onJump(leafKey: string): void;
 }
@@ -41,7 +39,6 @@ interface ContentsPageProps {
 const MONTH_YEAR: Intl.DateTimeFormatOptions = { month: 'long', year: 'numeric' };
 const CLAMP2 = lineClamp(CONTENTS_STYLE.dedicationLines);
 
-/** Chapters only, in book order; the open chapter folds out its days. Planned ones are written in pencil. */
 export function ContentsPage({ rows, trips, book, today, pageIndex, mode, edits, onJump }: ContentsPageProps) {
   const { t, i18n } = useTranslation();
   const tripById = useMemo(() => new Map(trips.map((trip) => [trip.tripId, trip])), [trips]);
@@ -208,7 +205,7 @@ export function ContentsPage({ rows, trips, book, today, pageIndex, mode, edits,
               <DropdownMenuContent
                 align="end"
                 onCloseAutoFocus={(event) => {
-                  // The fold row may be gone by now; the focus goes to what the person just brought back, never to the body.
+                  // Without a target the menu close drops focus on the body.
                   if (shownAgain.current === null) return;
                   event.preventDefault();
                   const id = shownAgain.current;

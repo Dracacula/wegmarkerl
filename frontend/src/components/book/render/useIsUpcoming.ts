@@ -3,7 +3,6 @@ import { isUpcoming } from '../domain/chapterDocument';
 import { findDay } from '../domain/dayScope';
 import { usePageRender } from './PageRenderContext';
 
-/** An element tied to a day of its own follows that day; any other element follows its page. */
 export function useIsUpcoming(
   trip: JournalTripDto,
   today: string,

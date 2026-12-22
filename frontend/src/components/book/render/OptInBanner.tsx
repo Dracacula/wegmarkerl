@@ -15,7 +15,6 @@ interface Props {
   onChosen(): void;
 }
 
-/** Asks an editor which chapter they work in. It has no close button: choosing is the way to close it. */
 export function OptInBanner({ trip, layout, chooseMembership, onChosen }: Props) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);

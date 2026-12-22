@@ -21,11 +21,8 @@ export interface FrontMatter {
   today: string;
   rows: readonly ContentsRow[];
   onJump(leafKey: string): void;
-  /** Design mode of the book's own faces: set while designing, with the edits it makes. */
   edits?: BookEdits;
-  /** Pressing the cover's label or photo window: opens that tab of the cover toolbox. */
   onCoverTab?(tab: CoverTab): void;
-  /** The decor of the contents page and the bookplate in design mode: what is selected, the tools over a page and an element's own edits. */
   decor?: {
     selectedId?: string;
     overlayFor(pageId: string): ReactNode;
@@ -33,7 +30,6 @@ export interface FrontMatter {
   };
 }
 
-/** Cover, inside cover, contents and padding: the faces that belong to the book, not to a chapter. */
 export function FrontMatterLeaf({ leaf, front }: { leaf: BookLeaf; front: FrontMatter }) {
   if (leaf.kind === 'cover') {
     return (
@@ -68,7 +64,7 @@ export function FrontMatterLeaf({ leaf, front }: { leaf: BookLeaf; front: FrontM
         />
       )}
       {decorPageId && (
-        /* Its own stacking context: item z-indexes never reach the ribbon or the tabs. */
+        /* Own stacking context: item z-indexes never reach the ribbon or the tabs. */
         <div className="pointer-events-none absolute inset-0 isolate [&>*]:pointer-events-auto">
           <ElementLayer
             elements={decor}

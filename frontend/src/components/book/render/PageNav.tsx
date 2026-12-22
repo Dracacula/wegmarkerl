@@ -12,15 +12,11 @@ interface Props {
   onJump(index: number): void;
   title: string;
   subtitle?: string;
-  /** Contents and chapters; absent in the shared viewer. */
   book?: BookRows;
-  /** Page editing; present while designing a page the user may edit. */
   tools?: PageTools | null;
-  /** Counts up each time something outside (the phone's flag strip) asks for the chapter list. */
   chapterListRequest?: number;
 }
 
-/** The phone's page counter and the bottom sheet it opens. */
 export function PageNav({ items, currentKey, onJump, title, subtitle, book, tools, chapterListRequest = 0 }: Props) {
   const { t } = useTranslation();
   const counter = useRef<HTMLButtonElement>(null);

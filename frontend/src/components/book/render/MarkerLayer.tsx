@@ -18,20 +18,14 @@ import type { MarkerTurn } from './useBookTurning';
 
 interface MarkerLayerProps {
   placed: readonly PlacedMarker[];
-  /** The leaf the book is open at; during a turn, the one it comes from. */
   openIndex: number;
   mode: BookMode;
-  /** The leaves on screen: a marker dropped on one anchors there. */
   leaves: { left?: { key: string }; right?: { key: string } };
-  /** The frame is two pages wide with an empty left half. */
   leftVoid: boolean;
   turn: MarkerTurn | null;
-  /** Design mode: markers of the open pages take presses. */
   interactive: boolean;
   selectedId?: string | null;
-  /** The sticky whose text is being written in place, and how the book takes it. */
   editing?: MarkerEditing | null;
-  /** What a press on a marker of a covered page opens, in words. */
   labelOf(entry: PlacedMarker): string;
   onOpen(leafKey: string): void;
 }
@@ -42,15 +36,12 @@ export interface MarkerEditing {
   onTitleChange(title: string): void;
   onBegin(): void;
   onCancel(): boolean;
-  /** Leaving a field: its typing is one finished step. */
   onCommit(): void;
-  /** Focus left the note: it is a plain note again. */
   onClose(): void;
 }
 
 const HIT = `calc(${MARKER_HIT_PX}px / var(${BOOK_SCALE_VAR}, 1))`;
 
-/** Grows the press area to the touch size without growing the marker. */
 function HitPad() {
   return (
     <span
@@ -152,7 +143,6 @@ function MarkerView({ marker, look, interactive, selected, editing }: { marker: 
   );
 }
 
-/** Covered notes lie by page, the nearest on top; whatever belongs to the open pages lies over all covered markers and their press areas. */
 function layerOf(entry: PlacedMarker, look: MarkerLook, openIndex: number, selected: boolean): number {
   const { max } = MARKER_CATALOG;
   if (look.marker.kind !== 'sticky') return look.marker.today && look.open ? BOOK_LAYERS.todayRibbon : look.open ? BOOK_LAYERS.stickies + max : BOOK_LAYERS.markers;
@@ -160,17 +150,11 @@ function layerOf(entry: PlacedMarker, look: MarkerLook, openIndex: number, selec
   return BOOK_LAYERS.stickies + Math.max(0, max - 1 - Math.abs(entry.leafIndex - openIndex));
 }
 
-/** What sticks out at a side edge lies over the chapter tabs at all times; the rest lets a lifted page pass over it. */
 const reachesTabs = ({ sides }: MarkerLook): boolean => sides.includes('left') || sides.includes('right');
 
 const PAGE_BOX: CSSProperties = { top: BOOK_FRAME.margin, width: PAGE_W, height: PAGE_H };
 
-/**
- * Every marker of the book, once, for as long as the book is on screen: a page turn restyles a marker and never makes a new one.
- * On an open page it shows in full, elsewhere only past the page edge. While pages turn, what lies on paper is drawn by the pages
- * (`PageMarkers`) and this layer keeps the overhangs; a marker of the turning sheet gets a second look for the side it lands on.
- * A single page has only one side, so there every marker stays where it is and the paper covers or uncovers it.
- */
+/** A page turn restyles the markers and never remounts them. */
 export function MarkerLayer({ placed, openIndex, mode, leaves, leftVoid, turn, interactive, selectedId, editing, labelOf, onOpen }: MarkerLayerProps) {
   const [tip, setTip] = useState<{ id: string; edge: PeekSide } | null>(null);
   if (tip && turn) setTip(null);
@@ -235,7 +219,6 @@ export function MarkerLayer({ placed, openIndex, mode, leaves, leftVoid, turn, i
   );
 }
 
-/** The markers of one page as part of the paper: drawn while pages turn, so the fold cuts them with the page. */
 export function PageMarkers({ placed, leafKey }: { placed: readonly PlacedMarker[]; leafKey: string }) {
   const own = placed.filter((entry) => entry.leafKey === leafKey).sort((a, b) => Number(a.marker.kind === 'sticky') - Number(b.marker.kind === 'sticky'));
   if (own.length === 0) return null;

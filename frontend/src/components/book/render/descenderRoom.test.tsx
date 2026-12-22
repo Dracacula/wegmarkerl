@@ -21,7 +21,6 @@ const trip = {
 } as unknown as JournalTripDto;
 const page = (kind: 'day' | 'opener') => ({ id: 'p', kind, dayId: 'd1', dayNumber: 1, arrangedBy: 'auto', elements: [] }) as unknown as JournalPageDocV2;
 
-/** The box that cuts a title grows under its last line and takes the same amount back, so g, j and y stay whole and nothing moves. */
 function expectRoom(el: HTMLElement) {
   expect(parseFloat(el.style.paddingBottom)).toBeGreaterThan(0);
   expect(el.style.marginBottom).toBe(`-${el.style.paddingBottom}`);

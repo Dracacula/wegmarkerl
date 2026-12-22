@@ -1,7 +1,6 @@
 import type { CSSProperties } from 'react';
 import { BOOK_FRAME_NODE } from '../selectors';
 
-/** One of the two looks a marker has while its sheet turns: as it lay before, or as it will lie after. */
 export interface MarkerPose {
   clip?: string;
   transform?: string;
@@ -10,7 +9,6 @@ export interface MarkerPose {
 export type MarkerPhase = 'from' | 'to';
 
 export const MARKER_TURN_LAYER = 'data-marker-turn';
-/** Set on a slot whose marker travels with the sheet, to the phase it shows. */
 export const MARKER_TURN_SLOT = 'data-marker-moving';
 export const HIDDEN_POSE: MarkerPose = { opacity: 0 };
 
@@ -22,10 +20,7 @@ const applyPose = (slot: HTMLElement, { clip, transform, opacity }: MarkerPose) 
   slot.style.opacity = opacity === undefined ? '' : String(opacity);
 };
 
-/**
- * Lets the markers of the turning sheet follow it without React rendering a frame. The poses go straight onto the travelling
- * slots: as inherited variables on the layer they would restyle every marker of the book on every frame.
- */
+/** Poses go straight onto the travelling slots: inherited variables on the layer would restyle every marker on every frame. */
 export function markerPoser(sheet: Element): { pose(from: MarkerPose, to: MarkerPose): void; clear(): void } {
   const layer = sheet.closest(BOOK_FRAME_NODE)?.querySelector<HTMLElement>(`[${MARKER_TURN_LAYER}]`);
   const posed = new Set<HTMLElement>();

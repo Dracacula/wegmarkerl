@@ -8,7 +8,6 @@ export interface PooledLeaf {
   node: ReactNode;
 }
 
-/** One DOM node per page near the open one. A turn moves these nodes between the book and the turning sheet; it never builds a page again. */
 export interface LeafHosts {
   of(id: string): HTMLElement;
   park(host: HTMLElement): void;
@@ -51,7 +50,7 @@ export function useLeafHosts(): LeafHosts {
   return ref.current;
 }
 
-/** The place a pooled page is shown at. A page can be shown in one slot only, so the lifted copy of an open page has its own id. */
+/** A pooled page is one DOM node and shows in one slot only, so the lifted copy of an open page has its own id. */
 export function LeafSlot({ hosts, id }: { hosts: LeafHosts; id: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -92,7 +91,7 @@ function Parking({ hosts, leaves }: { hosts: LeafHosts; leaves: readonly PooledL
   );
 }
 
-/** Holds the pages. Render it after every `LeafSlot`. While `frozen`, pages already built keep their last content, so a turn renders none of them. */
+/** Render after every `LeafSlot`. While `frozen`, built pages keep their content, so a turn renders none of them. */
 export function LeafPool({ hosts, leaves, frozen }: { hosts: LeafHosts; leaves: readonly PooledLeaf[]; frozen: boolean }) {
   const last = useRef<ReadonlyMap<string, ReactNode>>(new Map());
   const shown = leaves.map(({ id, node }) => ({ id, node: frozen && last.current.has(id) ? last.current.get(id) : node }));

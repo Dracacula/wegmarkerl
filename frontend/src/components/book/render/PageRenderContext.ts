@@ -6,7 +6,6 @@ export type StageMode = 'read' | 'design' | 'share';
 export type ElementPatcher = (fn: (cur: JournalElement) => JournalElement) => void;
 
 export interface PageRenderContextValue {
-  /** The page's own day is still ahead; elements without a day of their own follow it. */
   upcoming: boolean;
 }
 

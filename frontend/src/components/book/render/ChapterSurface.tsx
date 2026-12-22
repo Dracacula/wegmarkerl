@@ -10,7 +10,6 @@ const PAPER = { background: 'var(--book-pop)', color: 'var(--book-ink)', boxShad
 interface HeadingProps {
   title: string;
   subtitle?: string;
-  /** The title is the dialog's own name inside a sheet. */
   inSheet: boolean;
 }
 
@@ -41,7 +40,6 @@ interface SurfaceProps {
   subtitle?: string;
   testId: string;
   children: ReactNode;
-  /** Lets the surface's content take an Escape press for itself (an open question) instead of closing everything. */
   onEscapeKeyDown?(event: KeyboardEvent): void;
 }
 
@@ -53,11 +51,9 @@ interface PopoverProps extends Omit<SurfaceProps, 'children'> {
   trigger: ReactNode;
   design: boolean;
   tripHref?: string;
-  /** `leaveFor` closes the popover for another surface, which returns focus to the trigger. */
   children(leaveFor: LeaveFor): ReactNode;
 }
 
-/** Hangs from its own header button. Focus stays inside while it is open and returns to the button on close. */
 export function ChapterPopover({ open, onOpenChange, trigger, design, tripHref, title, subtitle, testId, onEscapeKeyDown, children }: PopoverProps) {
   const surface = useSurfaceOffset(design);
   const leaveFor: LeaveFor = (openNext) => {
@@ -101,11 +97,9 @@ interface SheetProps extends SurfaceProps {
   open: boolean;
   onOpenChange(open: boolean): void;
   className?: string;
-  /** Where focus goes when the sheet closes, when the opener is not a Radix trigger. */
   onCloseAutoFocus?(event: Event): void;
 }
 
-/** The phone's form of the same card: a bottom sheet. */
 export function ChapterSheet({ open, onOpenChange, title, subtitle, testId, onEscapeKeyDown, onCloseAutoFocus, className = '', children }: SheetProps) {
   return (
     <DialogRoot open={open} onOpenChange={onOpenChange}>

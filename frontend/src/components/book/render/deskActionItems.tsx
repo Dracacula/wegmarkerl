@@ -12,11 +12,9 @@ interface Inputs {
   chapters: readonly SyncBarEntry[];
   design: boolean;
   history: BookHistoryApi;
-  /** Share and, for a role without Share, the chapter settings button. Without any, Share stays as a quiet placeholder. */
   chapterActions?: readonly DeskAction[];
 }
 
-/** The header group's fixed slots after Atlas and Journal: save status, one mode slot, Share. Only the mode slot changes with the mode. */
 export function deskActionItems({ book, chapters, design, history, chapterActions = [] }: Inputs): DeskAction[] {
   const hasShare = chapterActions.some((action) => action.id === 'share');
   return [

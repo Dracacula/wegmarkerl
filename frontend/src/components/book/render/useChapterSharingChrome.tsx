@@ -20,7 +20,6 @@ import { focusBook } from '../selectors';
 
 interface Inputs {
   book: UseBookResult;
-  /** The leaves in view; only a chapter page carries these controls, so front matter and padding leaves are passed over. */
   leaves: readonly (BookLeaf | undefined)[];
   mode: BookMode;
   design: boolean;
@@ -28,7 +27,6 @@ interface Inputs {
 }
 
 
-/** Share, chapter settings and the editor's opt-in for the chapter in view: on the desk the Share menu (with the settings inside; a role without Share gets a settings button) and a banner, on the phone rows for the menu sheet and bottom sheets. */
 export function useChapterSharingChrome({ book, leaves, mode, design, openFillMode }: Inputs) {
   const { t } = useTranslation();
   const [surface, setSurface] = useState<ChapterSurfaceName | null>(null);

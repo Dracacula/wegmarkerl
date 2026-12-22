@@ -109,7 +109,6 @@ function QuickAddBody({ book }: { book: QuickAddBook }) {
   );
 }
 
-/** One button that opens the notepad, in the desk header or the phone bar. It adds without entering design mode. */
 export function QuickAdd({ book, iconOnly = false, touch = false }: { book: QuickAddBook; iconOnly?: boolean; touch?: boolean }) {
   const { t } = useTranslation();
   if (!book.quickAddTarget) return null;

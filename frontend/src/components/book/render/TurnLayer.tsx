@@ -49,7 +49,6 @@ interface TurnLayerProps {
   grab: 'top' | 'bottom';
   drive: MutableRefObject<TurnDrive>;
   renderLeaf: (leaf: BookLeaf | undefined) => ReactNode;
-  /** The sheet is let go and lands on its own, forward or back. */
   onSettle?: (completes: boolean) => void;
   onDone: (completed: boolean) => void;
 }
@@ -57,10 +56,8 @@ interface TurnLayerProps {
 const PAGE = { w: PAGE_W, h: PAGE_H };
 const FILL: CSSProperties = { position: 'absolute', left: 0, top: 0, width: PAGE_W, height: PAGE_H };
 const flipX = (pts: readonly Point[]): Point[] => pts.map((p) => ({ x: PAGE_W - p.x, y: p.y }));
-/** Mirrors a page about its own upright middle. */
 const FLIP = `matrix(-1,0,0,1,${PAGE_W},0)`;
 const css = (m: Matrix6) => `matrix(${m.map((v) => v.toFixed(5)).join(',')})`;
-/** Longer than the lying part and the flap ever reach from the crease. */
 const WINDOW_REACH = 2 * (PAGE_W + PAGE_H);
 const MOVING: CSSProperties = { transformOrigin: '0 0', willChange: 'transform' };
 const WINDOW: CSSProperties = { ...MOVING, position: 'absolute', left: 0, top: 0, width: WINDOW_REACH, height: WINDOW_REACH, overflow: 'hidden' };
@@ -123,7 +120,6 @@ export function TurnLayer({ from, to, dir, driver, mode, grab, drive, renderLeaf
     };
 
     let held: Point = start;
-    /** `swing` runs 0 at the flat resting sheet to 1 at the flat landed one. */
     const land = (swing: number) => {
       const flat = turnFlatness(swing);
       const relief = turnRelief(swing);
@@ -233,9 +229,9 @@ export function TurnLayer({ from, to, dir, driver, mode, grab, drive, renderLeaf
   const page = (leaf: BookLeaf | undefined) => (
     <div style={{ ...FILL, transform: mirrored ? 'scaleX(-1)' : undefined }}>{renderLeaf(leaf)}</div>
   );
-  /** The paper of a moving side. A picture as the background of the moving element itself is painted again on every frame. */
+  /** A picture background on the moving element itself is painted again on every frame. */
   const sheet = (background: string) => <div aria-hidden="true" style={{ ...FILL, background }} />;
-  /** The same gutter shading the flat leaf carries, so the swap changes nothing. */
+  /** Must match the gutter shading of the flat leaf, or the swap flickers. */
   const gutterShade = (testId: string, side: 'leftShade' | 'rightShade', ref?: Ref<HTMLSpanElement>) => (
     <span ref={ref} data-testid={testId} aria-hidden="true" className="absolute inset-0" style={{ background: BOOK_FRAME_STYLE[side], willChange: ref ? 'opacity' : undefined }} />
   );

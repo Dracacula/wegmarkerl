@@ -8,15 +8,11 @@ import { useYieldingPress } from '../yieldToItem';
 interface Props {
   items: readonly TabItem[];
   onOpen(): void;
-  /** While something is selected its handles and toolbar may reach under the strip. */
   inert?: boolean;
-  /** While designing, the today ribbon on the open page may lie under the strip's press area and goes first. */
   behindRibbon?: boolean;
-  /** The book is closed: its board covers the paper edge the flags start at. */
   underCover?: boolean;
 }
 
-/** The chapter tabs on a phone: one strip of colour flags beside the page. A tap anywhere on it opens the chapter list, which names them. */
 export function PhoneChapterFlags({ items, onOpen, inert = false, behindRibbon = false, underCover = false }: Props) {
   const { t } = useTranslation();
   const press = useYieldingPress();

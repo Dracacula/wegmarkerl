@@ -18,13 +18,11 @@ export interface PageStageProps {
   mode: StageMode;
   shareToken?: string;
   overlay?: ReactNode;
-  /** Design mode: only the selected item stops touch panning, and not while a text field inside it has focus. */
   selectedId?: string;
-  /** Design mode only: the element's own edits (text typed on it, a ticked checklist item). */
   onPatchElement?: (elementId: string, fn: (cur: JournalElement) => JournalElement) => void;
 }
 
-/** One renderer for read, design and share: mode toggles interactivity and placeholders, never geometry. */
+/** Modes toggle interactivity and placeholders, never geometry. */
 export function PageStage({ page, leaf, trip, today, mode, shareToken, overlay, selectedId, onPatchElement }: PageStageProps) {
   const { i18n } = useTranslation();
   const layout = findLayout(page?.layoutId);

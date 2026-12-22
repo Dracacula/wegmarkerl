@@ -11,7 +11,6 @@ interface Props {
   onNavigate?(): void;
 }
 
-/** The way from a chapter to its trip; only offered where the signed-in reader can open that trip. */
 export function OpenTripLink({ href, testId, onNavigate }: Props) {
   const { t } = useTranslation();
   return (

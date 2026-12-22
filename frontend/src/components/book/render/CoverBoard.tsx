@@ -9,7 +9,6 @@ import { markerPoser } from './markerTurn';
 import type { TurnDrive } from './turnDrive';
 import { BOOK_FRAME_NODE } from '../selectors';
 
-/** The board covers its page block plus the margin on every side; its layout box stays the page size. */
 const BOARD_W = PAGE_W + 2 * BOOK_FRAME.margin;
 const BOARD_H = PAGE_H + 2 * BOOK_FRAME.margin;
 
@@ -46,13 +45,11 @@ interface CoverBoardTurnProps {
 }
 
 const FACE: CSSProperties = { position: 'absolute', inset: 0, backfaceVisibility: 'hidden' };
-/** The linen of a face. A picture as the background of the moving element itself is painted again on every frame. */
+/** A picture background on the moving element itself is painted again on every frame. */
 const LINEN: CSSProperties = { position: 'absolute', inset: 0, borderRadius: 'inherit', background: TURN_STYLE.boardFace, boxShadow: BOOK_FRAME_STYLE.edge };
 const SHADE: CSSProperties = { position: 'absolute', inset: 0, borderRadius: 'inherit', background: '#000', opacity: 'var(--sh, 0)', pointerEvents: 'none' };
-/** The inside face ends at the spine, not a board margin past it, and is square there like the open case. */
 const BACK: CSSProperties = { ...FACE, right: BOOK_FRAME.margin, borderRadius: `${BOARD_RADIUS.open} 0 0 ${BOARD_RADIUS.open}`, transformOrigin: `${BOARD_W / 2}px 50%` };
 const backTransform = (depth: number) => `rotateY(180deg) translateZ(${depth}px)`;
-/** The board's swing about the spine, for a page-sized box with its origin in the top left corner; `back` lies on the inside of the board. */
 const onBoard = (deg: number, back: boolean) =>
   `translateY(${PAGE_H / 2}px) perspective(${COVER_BOARD.perspective}px) rotateY(${deg.toFixed(2)}deg)${back ? ` translateX(${PAGE_W / 2}px) rotateY(180deg) translateX(${-PAGE_W / 2}px)` : ''} translateY(${-PAGE_H / 2}px)`;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -88,7 +85,6 @@ export function CoverBoardTurn({ dir, mode, driver, drive, front, back, onSettle
 
     const frameEl = mode === 'spread' ? root.closest<HTMLElement>(BOOK_FRAME_NODE) : null;
     const edges = frameEl ? Array.from(frameEl.querySelectorAll<HTMLElement>('[data-turn-edges]')) : [];
-    /** `openness` runs 0 closed to 1 open; only the open end has a flat spread to hand over to. */
     const land = (openness: number) => {
       const flat = turnFlatness(openness);
       backFace.style.transform = backTransform(Number((COVER_BOARD_PX * (1 - flat)).toFixed(2)));

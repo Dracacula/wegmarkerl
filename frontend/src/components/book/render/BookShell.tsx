@@ -29,33 +29,20 @@ interface BookShellProps {
   canNext: boolean;
   onPrev(): void;
   onNext(): void;
-  /** The cover board is not paper: no gutter shading over it. */
   closed: boolean;
-  /** Fore-edge tabs and the ribbon sit on the book frame. */
   fixtures: ReactNode;
-  /** Ribbons, tabs and sticky notes: they lie over both leaves, under the page curls. */
   markers?: ReactNode;
-  /** A running page turn or fade lies over the leaf whose side it belongs to. */
   leftOverlay?: ReactNode;
   rightOverlay?: ReactNode;
-  /** The cover board is swinging: the left half is empty desk, with no leaf, no case half and no stack. */
   leftVoid?: boolean;
-  /** An element or marker is selected: the page curls give its handles the press. */
   hasSelection?: boolean;
-  /** Pointer handlers that turn the page by dragging a curl, or empty paper by finger. */
   gesture?: HTMLAttributes<HTMLElement>;
-  /** The book is being designed: only the field being typed in selects text. */
   designing?: boolean;
-  /** A drag is turning the page: it must not select text. */
   turning?: boolean;
-  /** Sits under the book and takes its room from it: the design tray. On a landscape phone it docks to the right edge instead. */
   tray?: ReactNode;
-  /** A phone held sideways: the spread is fitted to the height with almost no air around it. */
   landscapePhone?: boolean;
-  /** Room under the page that a fixture hangs into (ribbon tails on a phone), so it stays on the desk. */
   footSpace?: number;
   header?: ReactNode;
-  /** A question for the reader on the desk under the header: the book gives its height up while it shows. */
   banner?: ReactNode;
   leftFlag?: ReactNode;
   rightFlag?: ReactNode;
@@ -72,7 +59,6 @@ function stackShadow(side: 'left' | 'right', steps: number): string {
   }).join(', ');
 }
 
-/** A designed page's flag and slips share one row, so a shrinking book truncates the flag instead of stacking them. */
 function FlagBand({ side, flag, slip }: { side: 'left' | 'right'; flag: ReactNode; slip?: ReactNode }) {
   const flagBox = (
     <div key="flag" className="min-w-0" style={{ [side === 'left' ? 'marginRight' : 'marginLeft']: 'auto' }}>

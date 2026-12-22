@@ -7,7 +7,6 @@ import type { RibbonDrag } from './useRibbonDrag';
 
 interface TodayRibbonControlProps {
   look: MarkerLook;
-  /** The frame shows two pages. */
   spread: boolean;
   label: string;
   selected: boolean;
@@ -15,7 +14,6 @@ interface TodayRibbonControlProps {
   handlers: RibbonDrag['handlers'];
 }
 
-/** While designing, on its own open page: the ribbon the marker layer draws is selected and moved sideways through this. */
 export function TodayRibbonControl({ look, spread, label, selected, onSelect, handlers }: TodayRibbonControlProps) {
   const { t } = useTranslation();
   const { x, y, w, h } = markerExtent(look.marker);

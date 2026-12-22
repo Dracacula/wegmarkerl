@@ -2,7 +2,6 @@ import { Share2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { DESK_BUTTON } from '../config/shell';
 
-/** Share's place in the header on a page with nothing to share: quiet, and it says why. */
 export function ShareUnavailable({ iconOnly }: { iconOnly: boolean }) {
   const { t } = useTranslation();
   return (

@@ -7,7 +7,6 @@ interface TurnCurlProps {
   side: 'prev' | 'next';
   label: string;
   onClick(): void;
-  /** Something above owns the corner: a selected item's handles, or the turning sheet. */
   covered?: boolean;
 }
 
@@ -16,15 +15,12 @@ const CORNER = {
   next: { edge: 'right', angle: '315deg', inner: 'borderTopLeftRadius', outer: 'borderBottomRightRadius', shadowX: '-2px' },
 } as const;
 
-/** In dark mode the paper tones are too close to each other, so the lifted corner takes the pencil tone. */
 const TONES =
   '[--curl-under:var(--book-paper-edge)] [--curl-fold:var(--book-paper-warm)] [[data-theme=dark]_&]:[--curl-under:var(--book-pencil)] [[data-theme=dark]_&]:[--curl-fold:var(--book-paper-edge)]';
 const SIZES = '[--curl:var(--curl-rest)] hover:[--curl:var(--curl-hover)] focus-visible:[--curl:var(--curl-hover)] active:[--curl:var(--curl-hover)]';
 
-/** The paper curl in a page's bottom outer corner: the one place a mouse turns the page from. */
 export function TurnCurl({ side, label, onClick, covered = false }: TurnCurlProps) {
   const { edge, angle, inner, outer, shadowX } = CORNER[side];
-  /** Never over the page number, however far the book shrinks. */
   const size = `min(var(--curl), calc(${PAGE_CHROME.folioInset}px * var(${BOOK_SCALE_VAR}, 1) - ${CURL.folioGapPx}px))`;
   const grow: CSSProperties = { width: size, height: size, transitionDuration: `${CURL.growMs}ms` };
   return (

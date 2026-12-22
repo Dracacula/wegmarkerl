@@ -4,7 +4,6 @@ import { surfaceOffset } from '../domain/surfaceOffset';
 import { LEAF } from '../selectors';
 
 
-/** Measured as the surface opens, so it reflects the layout the reader is looking at. */
 export function useSurfaceOffset(design: boolean) {
   const trigger = useRef<HTMLButtonElement>(null);
   const [offset, setOffset] = useState<number>(SHARE_SURFACE.openFromHeaderGap);

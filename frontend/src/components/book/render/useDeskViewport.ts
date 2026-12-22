@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { FALLBACK_VIEWPORT } from '../config/shell';
 
-/** The desk's own box, so the book is scaled to the room it actually has. */
 export function useDeskViewport() {
   const ref = useRef<HTMLDivElement>(null);
   const [viewport, setViewport] = useState<{ w: number; h: number }>(FALLBACK_VIEWPORT);

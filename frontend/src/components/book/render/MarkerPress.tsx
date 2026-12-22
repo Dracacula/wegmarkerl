@@ -17,7 +17,6 @@ interface TipTarget {
 const screenPx = (px: number) => `${px}px / var(${BOOK_SCALE_VAR}, 1)`;
 const UNSCALE = `scale(calc(1 / var(${BOOK_SCALE_VAR}, 1)))`;
 
-/** The visible stretch of the marker along one page edge, in stage px. */
 function stretch(look: MarkerLook, edge: PeekSide): { centre: number; along: number; depth: number } {
   const { x, y, w, h } = markerExtent(look.marker);
   const upright = edge === 'left' || edge === 'right';
@@ -27,7 +26,6 @@ function stretch(look: MarkerLook, edge: PeekSide): { centre: number; along: num
   return { centre: (start + end) / 2, along: end - start, depth };
 }
 
-/** A tail is widened, but never past the middle between it and the next ribbon. */
 function ribbonWidth(offset: number, neighbours: readonly number[]): number {
   const gaps = neighbours.map((other) => (Math.abs(other - offset) / 100) * PAGE_W).filter((gap) => gap > 0);
   return Math.min(RIBBON.w + 2 * RIBBON.hitPad, ...gaps);
@@ -40,7 +38,7 @@ function pressBox(look: MarkerLook, edge: PeekSide, mode: BookMode, neighbours: 
   const least = screenPx(phone && upright ? MARKER_PRESS.touch : MARKER_PRESS.min);
   const long = look.marker.kind === 'ribbon' ? `${ribbonWidth(look.marker.offset ?? 0, neighbours)}px` : `max(${along}px, ${least})`;
   const min = screenPx(MARKER_PRESS.min);
-  // Beside the page on the desk a press grows inwards only: outside, the chapter tabs are right next to it.
+  // On the desk a press grows inwards only: outside it would cover the chapter tabs.
   const out = upright && !phone ? `${depth}px` : `max(${depth}px, ${phone && edge === 'bottom' ? screenPx(RIBBON.foot) : phone && upright ? screenPx(MARKER_PRESS.sideDesk) : min})`;
   const reach = phone ? screenPx(MARKER_PRESS.inset) : `max(0px, ${min} - ${depth}px)`;
   const room = roomBesideRibbon(todayRibbon, edge);
@@ -52,19 +50,16 @@ function pressBox(look: MarkerLook, edge: PeekSide, mode: BookMode, neighbours: 
 
 interface MarkerPressProps {
   look: MarkerLook;
-  /** Offsets of the ribbons on the page it is seen on, its own included. */
   neighbours: readonly number[];
-  /** The today ribbon when its page is open on this side. */
   todayRibbon?: MarkerLook;
   mode: BookMode;
   label: string;
-  /** A page is turning. The controls stay mounted, so focus is not lost. */
+  /** The controls stay mounted while a page turns, so focus is not lost. */
   disabled: boolean;
   onOpen(): void;
   onTip(edge: PeekSide | null): void;
 }
 
-/** What sticks out of the closed or turned pages opens its own page. One control takes the focus; further sides of the same marker are for the pointer only. */
 export function MarkerPress({ look, neighbours, todayRibbon, mode, label, disabled, onOpen, onTip }: MarkerPressProps) {
   const [main] = [...look.sides].reverse();
   const press = useYieldingPress();
@@ -113,7 +108,6 @@ const TIP_PLACE: Record<PeekSide, (at: number) => { box: CSSProperties; shift: s
   right: (at) => ({ box: { top: at, right: MARKER_TIP.gap }, shift: '0, -50%', origin: 'right' }),
 };
 
-/** Names the page a marker opens, on the page side of it; along the page's top and bottom it keeps clear of the corners. */
 export function MarkerTip({ look, edge, label, left, onDismiss }: TipTarget & { left: number; onDismiss(): void }) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => event.key === 'Escape' && onDismiss();

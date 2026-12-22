@@ -230,25 +230,21 @@ describe('drawJournalMapPlate', () => {
     const bundle = createMockCanvas(420, 300);
     drawJournalMapPlate(bundle.canvas, { dataset, trip, isDark: false });
 
-    // Alternating light forest green fills for AT and SI.
     const greenFills = bundle.fills.filter(
       (f) => f.fillStyle === '#1B5E4B' || f.fillStyle === '#4F9A84'
     );
     expect(greenFills.map((f) => f.fillStyle)).toEqual(['#1B5E4B', '#4F9A84']);
 
-    // Neighbor hairline stroke drawn for DE, while distant AU is culled (only 1 neighbor stroke).
     const neighborStrokes = bundle.strokes.filter(
       (s) => s.strokeStyle === 'rgb(21 34 43 / 0.16)'
     );
     expect(neighborStrokes).toHaveLength(1);
 
-    // Trip country borders drawn with light forest border color.
     const tripBorders = bundle.strokes.filter(
       (s) => s.strokeStyle === '#174F40'
     );
     expect(tripBorders).toHaveLength(2);
 
-    // Route casing + primary ink stroke (cross-border AT->SI renders dashed).
     expect(
       bundle.strokes.some(
         (s) => s.strokeStyle === '#15222B' && s.lineWidth === 1.75
@@ -256,7 +252,6 @@ describe('drawJournalMapPlate', () => {
     ).toBe(true);
     expect(bundle.dashCalls).toContainEqual([5, 5]);
 
-    // Stop circle markers + labels.
     expect(bundle.arcs).toHaveLength(2);
     expect(bundle.fillTexts.map((t) => t.text)).toEqual([
       'Salzburg',
@@ -291,9 +286,7 @@ describe('drawJournalMapPlate', () => {
     const trip = makeTrip({
       stops: [
         { title: 'West Gate', countryCode: 'AT', latitude: 47.7, longitude: 10.2 },
-        // Within ~1px of West Gate -> must be skipped to prevent overlap.
         { title: 'West Gate Cafe', countryCode: 'AT', latitude: 47.701, longitude: 10.201 },
-        // Near eastern edge of the fitted view -> must flip to right-aligned.
         {
           title: 'Easternmost Observatory Point',
           countryCode: 'AT',
@@ -306,7 +299,6 @@ describe('drawJournalMapPlate', () => {
     const bundle = createMockCanvas(360, 240);
     drawJournalMapPlate(bundle.canvas, { dataset, trip, isDark: false });
 
-    // All 3 stop dots are drawn, but the overlapping second label is skipped.
     expect(bundle.arcs).toHaveLength(3);
     expect(bundle.fillTexts).toHaveLength(2);
     expect(bundle.fillTexts[0].text).toBe('West Gate');
@@ -366,8 +358,6 @@ describe('drawJournalMapPlate', () => {
       drawJournalMapPlate(bundle.canvas, { dataset, trip, isDark: false })
     ).not.toThrow();
 
-    // Both stops must project inside the canvas with finite coordinates and short span,
-    // and in-country FJ->FJ segment renders solid (empty dash).
     expect(bundle.arcs).toHaveLength(2);
     expect(bundle.dashCalls).toContainEqual([]);
     for (const arc of bundle.arcs) {
@@ -378,7 +368,6 @@ describe('drawJournalMapPlate', () => {
       expect(arc.y).toBeGreaterThan(0);
       expect(arc.y).toBeLessThan(280);
     }
-    // Every projected polygon vertex must also be finite and stay near the plate.
     for (const pt of [...bundle.moveTos, ...bundle.lineTos]) {
       expect(Number.isFinite(pt.x)).toBe(true);
       expect(Number.isFinite(pt.y)).toBe(true);
@@ -427,7 +416,6 @@ describe('prepareCanvas', () => {
     expect(prepared).not.toBeNull();
     expect(prepared?.width).toBe(400);
     expect(prepared?.height).toBe(280);
-    // 1.5 * 1.75 = 2.625
     expect(bundle.canvas.width).toBe(Math.round(400 * 2.625));
     expect(bundle.canvas.height).toBe(Math.round(280 * 2.625));
     expect(bundle.ctx.setTransform).toHaveBeenLastCalledWith(

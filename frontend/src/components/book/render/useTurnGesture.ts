@@ -8,15 +8,11 @@ import type { TurnDirection } from './TurnLayer';
 import type { TurnDrive } from './turnDrive';
 import { ELEMENT, LEAF, LEFT_LEAF, MARKER, PAPER, RIGHT_LEAF, TEXT_FIELD } from '../selectors';
 
-/** Controls and in-place editors keep their own pointer handling. */
 const CONTROL = 'button, a, input, textarea, select, [contenteditable="true"], [data-no-book-swipe="true"]';
 const PREV_CURL = '[data-testid="book-turn-prev"]';
 const TURN_CURL = `${PREV_CURL}, [data-testid="book-turn-next"]`;
-/** Text that is typed in place; until it has the focus a finger may swipe over it. */
 const EDITABLE_TEXT = '[data-editable-text="true"]';
-/** A photo that opens full size on a tap, or the buttons of a contents row, still give way to a swipe: only a drag turns the page, a tap never does. */
 const SWIPE_THROUGH = '[data-turn-through="true"]';
-/** A control that a mouse or pen may drag past to turn; a finger's press stays with it. */
 const DRAG_TURNS = '[data-drag-turns="true"]';
 
 interface Gesture {
@@ -30,30 +26,24 @@ interface Gesture {
   started: boolean;
   dead: boolean;
   pointerType: PointerKind;
-  /** Gives the page its native selection and drag back. */
   release(): void;
-  /** A grabbed corner turns its own way only. */
   curl?: TurnDirection;
   tap?: { pointerType: PointerKind; box: { left: number; right: number }; outerLeft: boolean; outerRight: boolean };
 }
 
-/** What the design session knows and the DOM does not; design mode itself is read from the page's `data-mode`. */
 export interface GestureContext {
   hasSelection: boolean;
 }
 
 interface Options {
-  /** False while a finger still holds a turning page; a page that lands on its own gives way to a new swipe. */
   enabled: () => boolean;
   canStep: (dir: TurnDirection) => boolean;
   onStart: (dir: TurnDirection, grab: 'top' | 'bottom') => void;
-  /** A touch tap on empty paper at the book's outer edge. */
   onEdgeTap: (dir: TurnDirection) => void;
   context: MutableRefObject<GestureContext>;
   drive: MutableRefObject<TurnDrive>;
 }
 
-/** A mouse or pen press that may become a turn selects no text and drags no image until it is let go, wherever that happens. */
 function holdNativeDrag(onLetGo: () => void): () => void {
   const stop = (event: Event) => event.preventDefault();
   const release = () => {
@@ -73,7 +63,7 @@ function holdNativeDrag(onLetGo: () => void): () => void {
   return release;
 }
 
-/** Pointer handlers for a horizontal drag on a page curl or on the paper. React hears only the start; every move after it is a ref write. */
+/** React hears only the start; every move after it is a ref write (performance invariant). */
 export function useTurnGesture({ enabled, canStep, onStart, onEdgeTap, context, drive }: Options) {
   const gesture = useRef<Gesture | null>(null);
 

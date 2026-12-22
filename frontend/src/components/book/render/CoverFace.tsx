@@ -13,11 +13,8 @@ import { lineClamp } from './lineClamp';
 interface CoverFaceProps {
   book: JournalBookDocument;
   displayName: string;
-  /** Resolved URL of the cover photo; without it a photo front keeps its title and name line and only the window is left out; designing shows the empty window. */
   photoUrl?: string;
-  /** Present while designing: the title and the name line take typing. */
   edits?: BookEdits;
-  /** Pressing the label or the photo window while designing: the toolbox shows that tab. */
   onTab?(tab: CoverTab): void;
 }
 
@@ -38,18 +35,15 @@ const TITLE_STYLE = {
   color: 'transparent',
 } as const;
 
-/** Selected foil lettering keeps its colour on a soft light patch instead of the system blue. */
 const FOIL_SELECTION = 'selection:bg-white/25 selection:[-webkit-text-fill-color:var(--book-foil-flat)]';
 const NAME_STYLE = { ...CLAMP(COVER_FACE.nameMaxLines), fontSize: COVER_FACE.nameSize, letterSpacing: '0.08em' } as const;
 
-/** The outside of the front board: groove, ruled frame, emblem, title, name line and the photo window or label. */
 export function CoverFace({ book, displayName, photoUrl, edits, onTab }: CoverFaceProps) {
   const { t } = useTranslation();
   const { cover } = book;
   const foil = COVER_FOILS[cover.foil as keyof typeof COVER_FOILS] ?? COVER_FOILS.brass;
   const title = cover.title?.trim() || t('book.cover.defaultTitle');
   const nameLine = effectiveNameLine(book, displayName).trim();
-  // Reading never shows an empty plate: without a name the label is just the plain board.
   const front = cover.front === 'label' && !edits && !nameLine ? 'plain' : cover.front;
   const { inset } = COVER_FACE;
 

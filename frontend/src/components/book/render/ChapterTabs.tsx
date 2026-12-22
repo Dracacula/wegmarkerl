@@ -16,13 +16,11 @@ const LABEL_STYLE: CSSProperties = {
 interface ChapterTabsProps {
   items: readonly TabItem[];
   hidden: number;
-  /** The book is closed: the cover's board lies over the paper edge the tabs start at. */
   underCover?: boolean;
   onSelect(item: TabItem): void;
   onMore(): void;
 }
 
-/** Fore-edge index tabs, one per chapter; Contents comes first. */
 export function ChapterTabs({ items, hidden, underCover = false, onSelect, onMore }: ChapterTabsProps) {
   const { t } = useTranslation();
   return (

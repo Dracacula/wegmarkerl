@@ -9,7 +9,6 @@ let observers: Array<{ callback: ResizeObserverCallback; disconnect: ReturnType<
 const resized = (callback: ResizeObserverCallback, width: number) => callback([{ contentRect: { width } } as ResizeObserverEntry], {} as ResizeObserver);
 const rect = (left: number, width: number) => ({ left, right: left + width, width, top: 0, bottom: 0, height: 0, x: left, y: 0, toJSON: () => ({}) }) as DOMRect;
 
-/** Lays the row out by hand: the item widths follow the label, the group their sum, the row the group plus a fixed 300 px (nav and gear). */
 function layOut(switchRight: number) {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
     if (this.dataset.foldItem) return rect(0, Number((this.firstElementChild as HTMLElement).dataset.w));

@@ -6,14 +6,12 @@ import type { StageMode } from './PageRenderContext';
 
 interface Props {
   leaf: BookLeaf;
-  /** Design mode makes the page a place elements can be dropped on: it then needs the document and page it stands for. */
   mode?: StageMode;
   scope?: { tripId: string; pageId: string };
   overlay?: ReactNode;
   children?: ReactNode;
 }
 
-/** Paper for a leaf that holds no chapter page: padding, inside cover and contents (which draw on it). */
 export function BlankPage({ leaf, mode = 'read', scope, overlay, children }: Props) {
   return (
     <div

@@ -25,13 +25,11 @@ const BUTTON_CLASS =
 const PHOTO_CLASS = 'rounded-[3px] object-contain shadow-[var(--book-shadow-pop)]';
 const PHOTO_MAX: CSSProperties = { maxWidth: `min(${LIGHTBOX.maxImageVw}vw, ${LIGHTBOX.maxImagePx}px)`, maxHeight: `${LIGHTBOX.maxImageVh}vh` };
 
-/** The room the original will take, known from the small version's proportions, so nothing jumps when it arrives. */
 const roomFor = (ratio: number): CSSProperties => ({
   width: `min(${LIGHTBOX.maxImageVw}vw, ${LIGHTBOX.maxImagePx}px, ${(LIGHTBOX.maxImageVh * ratio).toFixed(2)}vh)`,
   aspectRatio: ratio,
 });
 
-/** The small version stands in, scaled up, until the original has loaded. */
 function LightboxPhoto({ image, alt }: { image: LightboxImage; alt: string }) {
   const [settled, setSettled] = useState(!image.preview);
   const [room, setRoom] = useState<CSSProperties>();
@@ -46,7 +44,6 @@ function LightboxPhoto({ image, alt }: { image: LightboxImage; alt: string }) {
           style={room ?? PHOTO_MAX}
           draggable={false}
           onLoad={({ currentTarget: { naturalWidth, naturalHeight } }) => {
-            // Smaller than any small version is made: this is the original already, which is never blown up.
             if (naturalHeight > 0 && Math.max(naturalWidth, naturalHeight) >= LIGHTBOX.scaledFromPx) setRoom(roomFor(naturalWidth / naturalHeight));
           }}
         />
@@ -64,7 +61,6 @@ function LightboxPhoto({ image, alt }: { image: LightboxImage; alt: string }) {
   );
 }
 
-/** Radix traps focus and closes on Escape; focus goes back to the photo that opened it. */
 export function Lightbox({ state, onIndexChange, onClose }: LightboxProps) {
   const { t } = useTranslation();
   const originRef = useRef<HTMLElement | undefined>(undefined);

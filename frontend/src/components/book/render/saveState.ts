@@ -13,10 +13,7 @@ export function saveState(book: Pick<UseBookResult, 'chapter'>, chapterIds: read
   return statuses.includes('saving') ? 'saving' : 'saved';
 }
 
-/**
- * What the save status and the sync bar watch: the chapters on screen, and always the book document, whose
- * cover, bookplate and contents edits would otherwise fail without a word.
- */
+/** Always watches the book document: its cover, bookplate and contents edits would otherwise fail silently. */
 export function syncEntries(
   visibleTripIds: readonly string[],
   trips: readonly { tripId: string; title: string }[],

@@ -8,7 +8,6 @@ import { viewFor } from './elements/registry';
 import { TEXT_INPUT } from '../selectors';
 
 export interface ElementLayerProps {
-  /** Already in stacking order. */
   elements: readonly JournalElement[];
   layout?: JournalLayout;
   trip: JournalTripDto;
@@ -21,7 +20,6 @@ export interface ElementLayerProps {
 
 const isTextField = (target: EventTarget) => target instanceof HTMLElement && target.matches(TEXT_INPUT);
 
-/** The elements of a page in page percent, through the one set of element views. Chapter pages and the contents page both draw them here. Reading and sharing skip elements that are only an empty placeholder. */
 export function ElementLayer({ elements, layout, trip, today, mode, shareToken, selectedId, onPatchElement }: ElementLayerProps) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const patcherFor = (elementId: string): ElementPatcher | undefined => (onPatchElement ? (fn) => onPatchElement(elementId, fn) : undefined);

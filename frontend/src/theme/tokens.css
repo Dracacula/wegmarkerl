@@ -52,7 +52,6 @@
 
   /* Travel Journal book tokens */
 
-  /* Fieldbook (journal book): values from docs/design/2026-12-17-journal-book-v2 */
   --book-desk:#E2DAC8;
   --book-desk-ink:#2A2920;
   --book-desk-muted:#675F4E;
@@ -129,7 +128,7 @@
   --book-page-hi:rgb(255 253 246/.28);
   --book-gutter-mid:rgb(42 35 24/.09);
   --book-gutter-deep:rgb(28 24 18/.24);
-  /* SVG feTurbulence (fractalNoise, 0.82, 3 octaves, no saturation; opacity 5 % here, 9 % in dark), drawn once at 2x: as live SVG a phone works the noise out again for every tile it draws. */
+  /* Grain pre-rendered at 2x: live SVG turbulence is slow on phones. */
   --book-grain:url('./textures/book-grain-light.webp') 0 0/140px 140px;
   --book-shadow-photo:0 1px 2px rgb(40 30 10/.16),0 6px 14px -4px rgb(40 30 10/.24);
   --book-shadow-tray:0 -6px 16px -8px rgb(30 22 8/.3);

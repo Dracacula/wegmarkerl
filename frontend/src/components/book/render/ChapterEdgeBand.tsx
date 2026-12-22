@@ -5,7 +5,6 @@ import { CHAPTER_COLOUR_TOKENS } from '../config/contentsDesigns';
 interface Props {
   colour: string;
   divider: string;
-  /** The page's outer (fore) edge. */
   side: 'left' | 'right';
 }
 
@@ -15,7 +14,6 @@ const BAND_LOOK: Record<'solid' | 'double' | 'dashed', (colour: string, side: Pr
   dashed: (colour, side) => ({ [side === 'right' ? 'borderRight' : 'borderLeft']: `${EDGE_BAND.dash}px dashed ${colour}` }),
 };
 
-/** The divider's band along the outer edge of a chapter's opener page. */
 export function ChapterEdgeBand({ colour, divider, side }: Props) {
   const token = CHAPTER_COLOUR_TOKENS[colour];
   return (

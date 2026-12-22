@@ -2,7 +2,6 @@ import { useTranslation } from 'react-i18next';
 import { PAGE_CHROME } from '../config/pageChrome';
 import { FULL_DATE_FORMAT, formatPageDate } from './pageDates';
 
-/** A link opened before the trip starts shows the opener only; this pencil line says when the journal begins. */
 export function BeginsOnNote({ date }: { date: string }) {
   const { t, i18n } = useTranslation();
   const label = formatPageDate(date, i18n.language, FULL_DATE_FORMAT);

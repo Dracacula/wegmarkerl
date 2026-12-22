@@ -10,18 +10,14 @@ export interface StickyPaperProps {
   design?: StickyDesign;
   paper: string;
   ink: string;
-  /** Font of the writing. */
   type: CSSProperties;
-  /** Px per note unit, and the unit the ornament is drawn in. */
   unit?: number;
   detail?: number;
-  /** Absent: no header. An empty string keeps the empty band. */
   title?: ReactNode;
   titleTestId?: string;
   children?: ReactNode;
 }
 
-/** The one drawing of a sticky, for the book marker, the note element and their design pictures. Fills its box. */
 export function StickyPaper({ design, paper, ink, type, unit = 1, detail = unit, title, titleTestId, children }: StickyPaperProps) {
   const spec = stickyDesignSpec(design);
   const u = lengthIn(unit);
@@ -70,7 +66,6 @@ export function StickyHint({ children }: { children: ReactNode }) {
   return <span style={{ opacity: STICKY_SHAPE.hintOpacity }}>{children}</span>;
 }
 
-/** Text that ends with an ellipsis on the last line that fits whole, at any size of the note. */
 export function StickyText({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [lines, setLines] = useState<number>();
@@ -96,7 +91,6 @@ export function StickyText({ children }: { children: ReactNode }) {
   );
 }
 
-/** A sticky design at tile size. */
 export function StickyDesignPicture({ design, paper, ink }: { design: StickyDesign; paper: string; ink: string }) {
   const { side, unit, detail } = STICKY_SHAPE.picture;
   return (

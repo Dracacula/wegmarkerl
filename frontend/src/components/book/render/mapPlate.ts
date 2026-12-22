@@ -184,7 +184,6 @@ function drawCountryPolygons(
     const pHalfSpan = Math.max(0, (pEast - pWest) / 2);
     const baseMid = alignLng(pMid, projector.centerX);
 
-    // Check base copy and +/-360 shifts in case of very wide plates.
     for (const shift of [0, -360, 360]) {
       const copyMid = baseMid + shift;
       const copyWest = copyMid - pHalfSpan;
@@ -199,7 +198,6 @@ function drawCountryPolygons(
   }
 
   if (!drewAny) {
-    // Keep cWest/cEast referenced for clarity; country bbox may be wider than individual polygons.
     void cWest;
     void cEast;
     return false;
@@ -290,13 +288,6 @@ function sampleGreatCircleAligned(
   return pts;
 }
 
-/**
- * Draws a self-contained archival trip map plate:
- * - Fitted trip countries from bundled dataset (antimeridian-safe)
- * - Neighboring country hairlines clipped to view bounds
- * - Route polyline (solid in-country, dashed great-circle arcs cross-border/over-ocean)
- * - Stop circle markers and edge-aware, collision-filtered stop name labels
- */
 export function drawJournalMapPlate(
   canvas: HTMLCanvasElement,
   params: JournalMapPlateParams
@@ -307,11 +298,9 @@ export function drawJournalMapPlate(
   const { ctx, width, height } = prepared;
   const { dataset, trip, isDark, countryNames } = params;
 
-  // Archival paper/sea backdrop.
   ctx.fillStyle = isDark ? '#1B242B' : '#EFECE4';
   ctx.fillRect(0, 0, width, height);
 
-  // Deduplicated trip countries present in the bundled outline dataset.
   const tripCountries: CountryGeometry[] = [];
   const tripCountryCodes = new Set<string>();
   for (const countryRef of trip.countries) {
@@ -380,7 +369,6 @@ export function drawJournalMapPlate(
     includePoint(aligned, stop.latitude);
   }
 
-  // Ensure degenerate single-point bounds still render with sensible framing.
   if (maxX - minX < MIN_DEG_SPAN) {
     const cx = (minX + maxX) / 2;
     minX = cx - MIN_DEG_SPAN / 2;
@@ -423,7 +411,6 @@ export function drawJournalMapPlate(
   ctx.rect(0, 0, width, height);
   ctx.clip();
 
-  // 1. Neighboring countries as faint hairlines.
   const neighborFill = isDark
     ? 'rgba(230, 236, 239, 0.045)'
     : 'rgba(21, 34, 43, 0.035)';
@@ -435,7 +422,6 @@ export function drawJournalMapPlate(
     drawCountryPolygons(ctx, country, projector, neighborFill, neighborStroke, 0.75);
   }
 
-  // 2. Trip countries in alternating Alpine Atlas forest green shades.
   const fills = isDark ? DARK_COUNTRY_FILLS : LIGHT_COUNTRY_FILLS;
   const tripBorder = isDark ? '#6FCBAA' : '#174F40';
   for (let i = 0; i < tripCountries.length; i++) {
@@ -449,7 +435,6 @@ export function drawJournalMapPlate(
     );
   }
 
-  // 3. Project stops once for route, markers, and labels.
   const projectedStops = unwrappedStops.map(({ stop, alignedLng }) => ({
     stop,
     alignedLng,
@@ -461,7 +446,6 @@ export function drawJournalMapPlate(
     : 'rgba(255, 253, 248, 0.92)';
   const inkColor = isDark ? '#E6ECEF' : '#15222B';
 
-  // 4. Route lines: solid in-country segments, dashed great-circle arcs across borders/oceans.
   if (projectedStops.length >= 2) {
     const inCountrySegments: Array<Array<{ x: number; y: number }>> = [];
     const crossBorderSegments: Array<Array<{ x: number; y: number }>> = [];
@@ -525,7 +509,6 @@ export function drawJournalMapPlate(
     strokeSegments(inCountrySegments, false);
   }
 
-  // 5. Stop circle markers.
   const markerFill = isDark ? '#E5A94C' : '#C97A16';
   for (const { pt } of projectedStops) {
     ctx.beginPath();
@@ -537,7 +520,6 @@ export function drawJournalMapPlate(
     ctx.stroke();
   }
 
-  // 6. Edge-aware, collision-filtered stop name labels.
   interface PlacedLabel {
     anchorX: number;
     anchorY: number;
@@ -599,7 +581,6 @@ export function drawJournalMapPlate(
       });
     }
   } else if (countryNames && countryNames.size > 0) {
-    // Fallback country labels when a trip has countries without geocoded stops.
     ctx.font = '600 11px "Plus Jakarta Sans Variable", system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';

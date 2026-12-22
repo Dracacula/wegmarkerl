@@ -2,7 +2,6 @@ import type { Blocker } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Button, Dialog } from '@/components/ui';
 
-/** Leaving while a save is stuck would drop the work; the reader chooses. */
 export function UnsavedDialog({ blocker }: { blocker: Blocker }) {
   const { t } = useTranslation();
   return (

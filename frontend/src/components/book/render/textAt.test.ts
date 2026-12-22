@@ -3,7 +3,6 @@ import { isOnText } from './textAt';
 
 const line = (left: number, top: number, right: number, bottom: number) => ({ left, top, right, bottom }) as DOMRect;
 
-/** jsdom lays nothing out: the caret and the line boxes are given. */
 function lay(html: string, rects: DOMRect[], caret: 'text' | 'element' = 'text') {
   document.body.innerHTML = html;
   const host = document.querySelector('[data-host]')!;

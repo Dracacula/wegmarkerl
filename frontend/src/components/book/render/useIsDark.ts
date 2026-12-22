@@ -4,7 +4,7 @@ function readDark(): boolean {
   return typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
 }
 
-/** The ThemeProvider toggles `dark` on the root; reading it keeps the stage usable without the provider (share viewer, tests). */
+/** Must work without ThemeProvider (share viewer). */
 export function useIsDark(): boolean {
   const [dark, setDark] = useState(readDark);
   useEffect(() => {

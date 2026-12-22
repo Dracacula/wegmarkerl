@@ -13,7 +13,6 @@ import { chromeButtonStyle } from './chromeButtonStyle';
 
 type Membership = ReturnType<typeof useChapterMembership>;
 
-/** What the chapter settings section needs; absent for a role without settings. */
 export interface ShareSettings extends Membership {
   sharing: ChapterSharing;
   fillMode: FillMode;

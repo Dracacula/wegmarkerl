@@ -8,7 +8,6 @@ import { aroundClip } from './markerBox';
 const note = (x: number, y: number, extra: Partial<ShownMarker> = {}): ShownMarker => ({ id: 'n', kind: 'sticky', anchor: {}, x, y, w: 24, rotation: 0, ...extra });
 const clipOf = (marker: ShownMarker, side: LeafSide = 'right', underCover = false) => aroundClip(side, underCover, edgesShownPast(marker, side));
 
-/** What an `inset()` on a page-sized box lets through. */
 const shown = (clip: string, x: number, y: number) => {
   const [top, right, bottom, left] = clip.match(/^inset\((.*)\)$/)![1].split(' ').map(parseFloat);
   return x > left && x < PAGE_W - right && y > top && y < PAGE_H - bottom;

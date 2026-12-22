@@ -8,7 +8,6 @@ interface Props {
   doc: { status: RevisionedStatus; loadLatest(): void; overwrite(): void };
 }
 
-/** A save that did not go through is never silent: a conflict offers the other version or this one, a failure says so. */
 export function SyncNotice({ doc }: Props) {
   const { t } = useTranslation();
   if (doc.status === 'conflict') {

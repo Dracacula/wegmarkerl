@@ -12,7 +12,6 @@ export interface SyncBarEntry {
 
 interface Props {
   book: Pick<UseBookResult, 'chapter'>;
-  /** The chapters whose pages are on screen. */
   chapters: readonly SyncBarEntry[];
   iconOnly?: boolean;
 }
@@ -24,7 +23,6 @@ function failingChapters({ book, chapters }: Pick<Props, 'book' | 'chapters'>) {
   });
 }
 
-/** What went wrong with each chapter that did not save, and what can be done about it. */
 export function SyncFailures({ book, chapters }: Pick<Props, 'book' | 'chapters'>) {
   const failing = failingChapters({ book, chapters });
   return (
@@ -39,7 +37,6 @@ export function SyncFailures({ book, chapters }: Pick<Props, 'book' | 'chapters'
   );
 }
 
-/** The save-problem surface: shown in both modes and at every width, so a rejected save is never silent. */
 export function SyncBar({ book, chapters, iconOnly = false }: Props) {
   const { t } = useTranslation();
   if (failingChapters({ book, chapters }).length === 0) return null;

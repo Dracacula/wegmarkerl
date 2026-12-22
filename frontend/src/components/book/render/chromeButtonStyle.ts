@@ -1,6 +1,5 @@
 interface Options {
   open?: boolean;
-  /** Phone-bar buttons also tint their fill while open. */
   tintOpen?: boolean;
 }
 

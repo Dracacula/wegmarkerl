@@ -1,11 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { DOUBLE_PRESS_MS } from '../config/design';
 
-/**
- * The height the book leaves for the tray. Selecting an item can change the height of a pulled-up sheet, and a book that rescaled at once
- * would slide from under a drag or the second press of a double press, so the old room stays while a pointer is down on
- * the book and until `DOUBLE_PRESS_MS` after the press.
- */
+/** The old room stays while a pointer is down on the book and for `DOUBLE_PRESS_MS` after: rescaling then would break a drag or double press. */
 export function useTrayRoom(height: number) {
   const [room, setRoom] = useState(height);
   const [pressed, setPressed] = useState(false);

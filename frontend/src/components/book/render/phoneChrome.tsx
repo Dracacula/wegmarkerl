@@ -20,7 +20,6 @@ interface Inputs {
   tabs: readonly TabItem[];
   goTo(index: number): void;
   selectTab(item: TabItem): void;
-  /** The chapters whose save state the bar watches. */
   chapters: readonly SyncBarEntry[];
   pageTools: PageTools | null;
   chapter: PhoneMenuChapter | undefined;

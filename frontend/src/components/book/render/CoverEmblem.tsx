@@ -32,7 +32,6 @@ const EMBLEMS: Record<string, ReactNode> = {
   ),
 };
 
-/** Line emblem in the current colour; `none` and unknown names draw nothing. */
 export function CoverEmblem({ name, size }: { name: string; size: number }) {
   const glyph = EMBLEMS[name];
   if (!glyph) return null;

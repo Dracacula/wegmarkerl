@@ -1,6 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 
-/** The rendered height of a node that comes and goes (the tray), so the book can leave room for it. */
 export function useBoxHeight(active: boolean) {
   const ref = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState(0);

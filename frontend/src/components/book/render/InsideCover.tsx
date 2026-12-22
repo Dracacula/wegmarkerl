@@ -13,7 +13,6 @@ const ENDPAPER_BG = `${DOTS} 0 0/${ENDPAPER.grid}px ${ENDPAPER.grid}px, ${DOTS} 
 const KRAFT_TAG =
   'inline-flex items-center gap-[7px] rounded-[2px] bg-[var(--book-kraft)] px-2.5 pt-1 pb-0.5 text-sm font-bold leading-[1.3] text-[var(--book-ink)] shadow-[0_1px_2px_rgb(40_30_10/.3)] -rotate-[1.5deg]';
 
-/** The patterned endpaper with the chosen bookplate design; the plate follows the cover's name line until it is overwritten. */
 export function InsideCover({ book, displayName, edits }: { book: JournalBookDocument; displayName: string; edits?: BookEdits }) {
   const { t } = useTranslation();
   const name = effectiveBookplateName(book, displayName).trim();
