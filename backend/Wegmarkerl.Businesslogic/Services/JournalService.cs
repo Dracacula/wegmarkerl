@@ -222,10 +222,7 @@ public sealed class JournalService(
         return await ToChapterDtoAsync(chapter, canEdit: true, null, cancellationToken);
     }
 
-    /// <summary>
-    /// A client that still holds an image deleted meanwhile (an "overwrite" after a conflict) loses those placements, exactly as the delete cleanup does.
-    /// Ids that exist on no attachment row are the deleted ones; ids of another trip's attachments still reach the validator and are rejected.
-    /// </summary>
+    // Drop only ids with no attachment row (deleted meanwhile); foreign ids must still reach the validator.
     private async Task<string?> DropDeletedImageReferencesAsync(string? documentJson, CancellationToken cancellationToken)
     {
         var document = JournalDocumentJson.TryDeserialize(documentJson);
@@ -350,7 +347,7 @@ public sealed class JournalService(
 
         if (sharedChapter is not null && wasEnabled)
         {
-            // User rule: switching off never overwrites a personal chapter; only members without one get a copy.
+            // Switching off never overwrites a personal chapter.
             var withPersonal = chapters
                 .Where(c => c.OwnerUserId.HasValue)
                 .Select(c => c.OwnerUserId!.Value)

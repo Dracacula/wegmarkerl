@@ -130,7 +130,7 @@ public sealed class TripAuthorizationService(
             var resolved = await JournalShareResolver.ResolveAsync(db, trip, share, today, cancellationToken);
             journalAllowedImageIds = resolved?.AllowedImageIds;
 
-            // A hidden journal image is indistinguishable from one that does not exist.
+            // 404, not 403: a hidden journal image must not reveal that it exists.
             if (journalAllowedImageIds is null || !journalAllowedImageIds.Contains(attachment.Id))
             {
                 throw new NotFoundException("Attachment not found.");

@@ -83,7 +83,6 @@ public sealed class WeatherService(
         return weather;
     }
 
-    /// <summary>Whether a provider is selected and usable. The background capture does nothing otherwise.</summary>
     public async Task<bool> IsProviderConfiguredAsync(CancellationToken cancellationToken = default)
     {
         var settings = await settingsStore.GetAsync(cancellationToken);
@@ -96,8 +95,7 @@ public sealed class WeatherService(
         return provider is not null && !(provider.RequiresApiKey && string.IsNullOrWhiteSpace(settings.WeatherApiKey));
     }
 
-    /// <summary>Fetches a day's weather for the background capture; there is no user, so no authorization applies.</summary>
-    /// <returns>True when a snapshot was written.</returns>
+    // No authorization: for the background capture only, never for a user request.
     public async Task<bool> CaptureDayAsync(Guid dayId, CancellationToken cancellationToken = default)
     {
         var day = await db.TripDays

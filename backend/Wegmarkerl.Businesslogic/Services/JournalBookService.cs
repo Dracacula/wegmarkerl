@@ -9,7 +9,6 @@ using Wegmarkerl.Entities.Enums;
 
 namespace Wegmarkerl.Businesslogic.Services;
 
-/// <summary>The per-user book document: cover, bookplate and contents of one user's journal.</summary>
 public sealed class JournalBookService(
     IWegmarkerlDbContext db,
     ITripAuthorizationService auth,
@@ -105,7 +104,7 @@ public sealed class JournalBookService(
         return ToStoredDto(row);
     }
 
-    /// <summary>A client that still holds a photo deleted meanwhile (an "overwrite" after a conflict) loses it, as the delete cleanup does. Ids that exist on no attachment row are the deleted ones; other trips' photos still reach the validator.</summary>
+    // Drop only ids with no attachment row (deleted meanwhile); foreign ids must still reach the validator.
     private async Task<string?> DropDeletedPhotosAsync(string? documentJson, CancellationToken cancellationToken)
     {
         var document = JournalBookDocumentJson.TryDeserialize(documentJson);
@@ -146,7 +145,7 @@ public sealed class JournalBookService(
             : new JournalBookConflictException(ConflictMessage, await ToDtoAsync(latest, userId, cancellationToken));
     }
 
-    /// <summary>Photos the user can no longer read are dropped from what is returned (so the next save never fails on them); the stored row is left alone. A v1 row is returned upgraded.</summary>
+    // Unreadable photos are filtered from the response only; the stored row stays untouched.
     private async Task<JournalBookDto> ToDtoAsync(JournalBook row, Guid userId, CancellationToken cancellationToken)
     {
         var doc = JournalBookDocumentJson.TryDeserialize(row.DocumentJson);

@@ -7,10 +7,6 @@ using Wegmarkerl.Entities.Enums;
 
 namespace Wegmarkerl.Businesslogic.Services;
 
-/// <summary>
-/// The single path from a share link to what it may show of a chapter, used by the share payload and by attachment
-/// access alike. The chapter is auto-filled in memory (never persisted), then filtered by <see cref="JournalShareDocument"/>.
-/// </summary>
 internal static class JournalShareResolver
 {
     public static IQueryable<Trip> IncludeShareGraph(this IQueryable<Trip> trips) =>
@@ -23,8 +19,6 @@ internal static class JournalShareResolver
                 .ThenInclude(d => d.Weather)
             .Include(t => t.Attachments);
 
-    /// <param name="trip">Loaded with days, their stops and legs, and attachments.</param>
-    /// <returns>Null when the link's chapter no longer exists, or a link without a chapter whose creator is no longer an Owner.</returns>
     public static async Task<ResolvedJournalShare?> ResolveAsync(
         IWegmarkerlDbContext db,
         Trip trip,
@@ -45,8 +39,8 @@ internal static class JournalShareResolver
         }
         else
         {
-            // A link without a chapter is an Owner's. Only an Owner can create one, but a non-Owner's pinned link also
-            // loses its chapter id when that chapter is deleted with its user, so it serves only while its creator is an Owner.
+            // Only an Owner creates chapterless links, but a non-Owner's link loses its chapter id when that chapter is deleted
+            // with its user, so it serves only while its creator is an Owner.
             var creatorIsOwner = await db.TripMembers
                 .AsNoTracking()
                 .AnyAsync(m => m.TripId == trip.Id && m.UserId == share.CreatedByUserId && m.Role == TripRole.Owner, cancellationToken);
@@ -61,7 +55,7 @@ internal static class JournalShareResolver
                 .FirstOrDefaultAsync(c => c.TripId == trip.Id && c.OwnerUserId == ownerUserId, cancellationToken);
         }
 
-        // On a shared chapter the cover and markers are the link creator's own; another Owner never agreed to publish theirs.
+        // Never publish another Owner's cover or markers: on a shared chapter use the link creator's own.
         var bookOwner = chapter?.OwnerUserId ?? share.CreatedByUserId;
 
         var context = JournalDayFactBuilder.Build(JournalDayFactBuilder.FromTrip(trip, today)).Context;
@@ -98,7 +92,6 @@ internal static class JournalShareResolver
         return new ResolvedJournalShare(context, view, cover, allowed);
     }
 
-    /// <summary>Each image with the day that owns it (through the day, one of its stops or one of its legs); trip-level images have none.</summary>
     private static List<(Guid Id, Guid? DayId)> TripImages(Trip trip, IReadOnlyList<JournalAutoFillDayFact> days)
     {
         var dayByImageId = new Dictionary<Guid, Guid>();

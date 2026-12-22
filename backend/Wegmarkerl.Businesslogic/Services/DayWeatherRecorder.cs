@@ -8,13 +8,11 @@ using Wegmarkerl.Entities.DTOs;
 
 namespace Wegmarkerl.Businesslogic.Services;
 
-/// <summary>Writes a trip day's weather snapshot when the capture rules allow it. Both capture paths go through here.</summary>
 public sealed class DayWeatherRecorder(
     IWegmarkerlDbContext db,
     TimeProvider timeProvider,
     ILogger<DayWeatherRecorder> logger)
 {
-    /// <returns>True when a snapshot was written.</returns>
     public async Task<bool> RecordAsync(
         Guid dayId,
         DateOnly? dayDate,

@@ -9,10 +9,6 @@ using Wegmarkerl.Entities.Enums;
 
 namespace Wegmarkerl.Businesslogic.Services;
 
-/// <summary>
-/// Keeps a snapshot of the weather on every trip day that is happening now, so the journal can show it later even if
-/// nobody opened the day while it was current. It uses the weather cache and the configured provider only.
-/// </summary>
 public sealed class DayWeatherCaptureService(
     IServiceScopeFactory scopeFactory,
     TimeProvider timeProvider,
@@ -20,10 +16,7 @@ public sealed class DayWeatherCaptureService(
 {
     public static readonly TimeSpan DayWeatherCaptureInterval = TimeSpan.FromHours(3);
 
-    /// <summary>
-    /// Must stay below <see cref="DayWeatherCaptureInterval"/>: a run stamps its captures after the tick that started it,
-    /// so against the full interval every second tick would find them "not stale yet".
-    /// </summary>
+    // Must stay below DayWeatherCaptureInterval: captures are stamped after the tick, so every second tick would skip them.
     public static readonly TimeSpan DayWeatherStaleAfter = TimeSpan.FromMinutes(150);
     public const int MaxDayWeatherCapturesPerRun = 20;
 
@@ -53,7 +46,6 @@ public sealed class DayWeatherCaptureService(
         }
     }
 
-    /// <returns>The number of day snapshots written in this pass.</returns>
     public async Task<int> RunOnceAsync(CancellationToken cancellationToken = default)
     {
         using var scope = scopeFactory.CreateScope();
@@ -75,7 +67,7 @@ public sealed class DayWeatherCaptureService(
             .Select(d => new { d.Id, d.Weather })
             .ToListAsync(cancellationToken);
 
-        // SQLite cannot order or compare DateTimeOffset in SQL, so staleness is decided in memory.
+        // SQLite cannot order or compare DateTimeOffset in SQL.
         var due = candidates
             .Where(c => DayWeatherCaptureRules.IsDueForCapture(c.Weather, today, now, DayWeatherStaleAfter))
             .OrderBy(c => c.Weather?.CapturedAt ?? DateTimeOffset.MinValue)

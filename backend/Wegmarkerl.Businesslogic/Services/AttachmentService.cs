@@ -370,10 +370,7 @@ public sealed class AttachmentService(
         }
     }
 
-    /// <summary>
-    /// A journal row changed by someone else since it was read is dropped from the tracker so the cleanup re-reads and reapplies it; a row already deleted is simply gone.
-    /// Any other conflicting row is not ours to resolve.
-    /// </summary>
+    // Only a journal row changed or deleted since it was read may be detached and retried; other conflicts must surface.
     private static bool DetachConflictingRows(DbUpdateConcurrencyException exception)
     {
         if (exception.Entries.Any(e => e.Entity is not (JournalChapter or JournalBook or Attachment)))
@@ -389,7 +386,7 @@ public sealed class AttachmentService(
         return true;
     }
 
-    /// <summary>A chapter that still placed a deleted image would fail validation on every later save, so the placements go in the same save.</summary>
+    // Must be in the same save as the delete: a chapter still placing a deleted image fails validation on every later save.
     private async Task RemoveFromJournalChaptersAsync(
         Guid tripId,
         List<Attachment> attachments,
@@ -423,7 +420,7 @@ public sealed class AttachmentService(
         }
     }
 
-    /// <summary>A book still holding a deleted image would answer every later save with 400, so every user's book is cleaned in the same save and its revision bumped; an open client then gets a 409 with the cleaned document.</summary>
+    // Must be in the same save as the delete and bump the revision: a book still holding the image rejects every later save.
     private async Task RemoveFromJournalBooksAsync(List<Attachment> attachments, CancellationToken cancellationToken)
     {
         var imageIds = attachments.Where(a => a.Kind == AttachmentKind.Image).Select(a => a.Id).ToHashSet();
@@ -432,7 +429,7 @@ public sealed class AttachmentService(
             return;
         }
 
-        // One query per id: a list-of-substrings predicate does not translate. The tracked rows are shared, so a book is found once.
+        // One query per id: a list-of-substrings predicate does not translate.
         var books = new Dictionary<Guid, JournalBook>();
         foreach (var id in imageIds.Select(i => i.ToString().ToLowerInvariant()))
         {

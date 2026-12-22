@@ -279,7 +279,6 @@ public sealed class JournalReadService(
         bool isUpcoming,
         bool isActive)
     {
-        // Photos of days that have not arrived stay hidden; days and stops of the plan are always listed.
         var startedDayIds = dayMetas
             .Where(m => isTripOver || isUpcoming || (m.ResolvedDate.HasValue && m.ResolvedDate.Value <= today))
             .Select(m => m.Day.Id)
