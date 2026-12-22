@@ -19,6 +19,8 @@ const PERSIST_TOLERANCE_PCT = 0.6;
 const RIBBON_SHIFT_PX = 90;
 const RIBBON_MIN_MOVE_PX = 40;
 const SWIPE_PX = 220;
+/** In page widths. A full turn is two, so this completes at any speed; a shorter drag turns only as a flick, which a busy computer is too slow for. */
+const PAST_HALF_TURN = 1.4;
 const SPOT_GRID = 14;
 const SPINE_OVERHANG = 0.5;
 const STICKY = { id: 'flow-handling-sticky', kind: 'sticky', y: 40, w: 24, rotation: 0, tint: 'butter', text: 'Meet at the ferry' };
@@ -235,7 +237,8 @@ async function dragTurns(page, input, what) {
   await page.mouse.click(spot.x, spot.y);
   await page.waitForTimeout(RESCALE_WAIT_MS);
   assert.equal(await pageKeys(page), keys, `${what}: a click on paper turned the page`);
-  await input.drag(spot, { x: spot.x - SWIPE_PX, y: spot.y });
+  const { width } = await stableBox(page.getByTestId('book-leaf-right'));
+  await input.drag(spot, { x: spot.x - width * PAST_HALF_TURN, y: spot.y });
   await waitForTurnEnd(page);
   await page.waitForTimeout(RESCALE_WAIT_MS);
   assert.notEqual(await pageKeys(page), keys, `${what}: a mouse drag on paper did not turn the page`);
