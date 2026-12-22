@@ -1,12 +1,7 @@
 import { createContext, useContext } from 'react';
+import type { LightboxImage } from '../domain/photoImage';
 
-export interface LightboxImage {
-  /** The original: loaded only when the photo is opened large. */
-  url: string;
-  /** The version on the page, shown until the original is there. */
-  preview?: string;
-  label: string;
-}
+export type { LightboxImage };
 
 export interface BookActions {
   /** `origin` is the control that opened it, so focus can return there on close. */
