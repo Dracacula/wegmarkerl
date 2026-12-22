@@ -863,6 +863,7 @@
         "plate": "Schild",
         "none": "Ohne",
         "replace": "Ersetzen",
+        "fit": "Einpassen",
         "photoTile": "Titelfoto",
         "noPhoto": "Noch kein Foto"
       },
@@ -922,6 +923,7 @@
       "listsItself": "Listet sich selbst"
     },
     "ribbon": {
+      "asCover": "Wie der Einband",
       "tab": "Heute-Lesezeichen",
       "today": "Heute",
       "tip": {
@@ -1055,6 +1057,7 @@
       "place": "Foto einsetzen",
       "uploading": "Wird hochgeladen …",
       "done": "Fertig",
+      "coverNote": "Das Fenster im Einband ist immer 4:3. Hier verschiebst und vergrößerst du nur.",
       "galleryNote": "Das Layout der Galerie gibt die Form jeder Kachel vor. Hier verschiebst und vergrößerst du nur.",
       "position": "Foto {{number}} von {{total}}",
       "previous": "Vorheriges Foto",

@@ -30,6 +30,7 @@ public static class JournalBookAttachmentReferences
         if (document.Cover?.PhotoAttachmentId is { } coverPhoto && isRemoved(coverPhoto))
         {
             document.Cover.PhotoAttachmentId = null;
+            document.Cover.PhotoFit = null;
             changed = true;
         }
 

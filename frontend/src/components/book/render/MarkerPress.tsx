@@ -2,7 +2,7 @@ import { useEffect, type CSSProperties, type FocusEvent, type MouseEvent } from 
 import { MARKER_PRESS, MARKER_TIP } from '../config/markers';
 import { BOOK_FRAME, BOOK_LAYERS, BOOK_SCALE_VAR, FOCUS, RIBBON } from '../config/shell';
 import { PAGE_H, PAGE_W } from '../config/stage';
-import { markerExtent, type MarkerLook, type PeekSide } from '../domain/markerLooks';
+import { markerExtent, roomBesideRibbon, type MarkerLook, type PeekSide } from '../domain/markerLooks';
 import type { BookMode } from '../domain/stageScale';
 import { useYieldingPress } from '../yieldToItem';
 
@@ -31,7 +31,7 @@ function ribbonWidth(offset: number, neighbours: readonly number[]): number {
   return Math.min(RIBBON.w + 2 * RIBBON.hitPad, ...gaps);
 }
 
-function pressBox(look: MarkerLook, edge: PeekSide, mode: BookMode, neighbours: readonly number[]): CSSProperties {
+function pressBox(look: MarkerLook, edge: PeekSide, mode: BookMode, neighbours: readonly number[], todayRibbon?: MarkerLook): CSSProperties {
   const { centre, along, depth } = stretch(look, edge);
   const phone = mode === 'single';
   const upright = edge === 'left' || edge === 'right';
@@ -40,7 +40,9 @@ function pressBox(look: MarkerLook, edge: PeekSide, mode: BookMode, neighbours: 
   const min = screenPx(MARKER_PRESS.min);
   // Beside the page on the desk a press grows inwards only: outside, the chapter tabs are right next to it.
   const out = upright && !phone ? `${depth}px` : `max(${depth}px, ${phone && edge === 'bottom' ? screenPx(RIBBON.foot) : phone && upright ? screenPx(MARKER_PRESS.sideDesk) : min})`;
-  const inside = !upright ? '0px' : phone ? screenPx(MARKER_PRESS.inset) : `max(0px, ${min} - ${depth}px)`;
+  const reach = phone ? screenPx(MARKER_PRESS.inset) : `max(0px, ${min} - ${depth}px)`;
+  const room = roomBesideRibbon(todayRibbon, edge);
+  const inside = !upright ? '0px' : Number.isFinite(room) ? `min(${reach}, ${room}px)` : reach;
   const across = `calc(${out} + ${inside})`;
   const start = edge === 'top' || edge === 'left' ? `calc(-1 * ${out})` : `calc(${edge === 'right' ? PAGE_W : PAGE_H}px - ${inside})`;
   return upright ? { left: start, width: across, top: centre, height: long, transform: 'translateY(-50%)' } : { top: start, height: across, left: centre, width: long, transform: 'translateX(-50%)' };
@@ -48,8 +50,10 @@ function pressBox(look: MarkerLook, edge: PeekSide, mode: BookMode, neighbours: 
 
 interface MarkerPressProps {
   look: MarkerLook;
-  /** Offsets of the ribbons on the same side, its own included. */
+  /** Offsets of the ribbons on the page it is seen on, its own included. */
   neighbours: readonly number[];
+  /** The today ribbon when its page is open on this side. */
+  todayRibbon?: MarkerLook;
   mode: BookMode;
   label: string;
   /** A page is turning. The controls stay mounted, so focus is not lost. */
@@ -59,7 +63,7 @@ interface MarkerPressProps {
 }
 
 /** What sticks out of the closed or turned pages opens its own page. One control takes the focus; further sides of the same marker are for the pointer only. */
-export function MarkerPress({ look, neighbours, mode, label, disabled, onOpen, onTip }: MarkerPressProps) {
+export function MarkerPress({ look, neighbours, todayRibbon, mode, label, disabled, onOpen, onTip }: MarkerPressProps) {
   const [main] = [...look.sides].reverse();
   const press = useYieldingPress();
   const open = (event: MouseEvent<HTMLButtonElement>) => {
@@ -92,7 +96,7 @@ export function MarkerPress({ look, neighbours, mode, label, disabled, onOpen, o
             onFocus={(event: FocusEvent<HTMLButtonElement>) => event.currentTarget.matches(':focus-visible') && show()}
             onBlur={hide}
             className={`absolute border-0 bg-transparent p-0 ${FOCUS}`}
-            style={{ ...pressBox(look, edge, mode, neighbours), pointerEvents: disabled ? 'none' : 'auto', cursor: 'pointer', touchAction: 'pan-y' }}
+            style={{ ...pressBox(look, edge, mode, neighbours, todayRibbon), pointerEvents: disabled ? 'none' : 'auto', cursor: 'pointer', touchAction: 'pan-y' }}
           />
         );
       })}

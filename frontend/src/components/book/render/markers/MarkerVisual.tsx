@@ -6,20 +6,25 @@ import { CHAPTER_COLOUR_TOKENS, CHAPTER_INK_TOKENS } from '../../config/contents
 import type { JournalMarker } from '../../domain/bookMarkers';
 import { MARKER_CATALOG, TAB_COLOURS } from '../../domain/catalog';
 import type { MarkerEdge } from '../../domain/markerGeometry';
-import { DEFAULT_RIBBON_COLOUR, type ShownMarker } from '../../domain/markerLooks';
+import type { ShownMarker } from '../../domain/markerLooks';
 import { StickyHint, StickyPaper, StickyText } from '../StickyPaper';
 
 const colourOf = (id: string | undefined): string => CHAPTER_COLOUR_TOKENS[id ?? ''] ?? CHAPTER_COLOUR_TOKENS[TAB_COLOURS[0]];
 const inkOf = (id: string | undefined): string => CHAPTER_INK_TOKENS[id ?? ''] ?? CHAPTER_INK_TOKENS[TAB_COLOURS[0]];
 
+/** A page ribbon in brass stays brass. On the today ribbon brass is the metal of the cover, whatever that is. */
+function ribbonPaint({ today, colour }: ShownMarker): string {
+  if (colour && colour !== 'brass') return colourOf(colour);
+  return today ? 'var(--book-ribbon)' : 'var(--book-ribbon-brass)';
+}
+
 /** The shadow sits on a wrapper: the clip would cut it off. */
 export function RibbonVisual({ marker }: { marker: ShownMarker }) {
   const { shadow, clip, stitch } = RIBBON_STYLE;
-  const brass = (marker.colour ?? DEFAULT_RIBBON_COLOUR) === DEFAULT_RIBBON_COLOUR;
   const line = (place: CSSProperties) => <span className="absolute inset-x-0" style={{ ...place, height: stitch.h, background: stitch.colour }} />;
   return (
     <span aria-hidden="true" data-ribbon-colour={marker.colour} className="absolute inset-0" style={{ filter: shadow, ...(marker.today && { insetInline: (MARKER_SIZES.ribbon.along - RIBBON.w) / 2 }) }}>
-      <span className="absolute inset-0" style={{ background: brass ? 'var(--book-ribbon)' : colourOf(marker.colour), clipPath: marker.today ? clip.today : clip.page }}>
+      <span className="absolute inset-0" style={{ background: ribbonPaint(marker), clipPath: marker.today ? clip.today : clip.page }}>
         {marker.today && (
           <>
             {line({ top: stitch.head })}

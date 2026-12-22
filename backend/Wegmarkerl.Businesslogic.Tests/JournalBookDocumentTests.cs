@@ -148,6 +148,35 @@ public sealed class JournalBookDocumentTests
         Assert.False(Check(doc).IsValid);
     }
 
+    [Theory]
+    [InlineData(0, 1, 1, true)]
+    [InlineData(0.25, 0.75, 3, true)]
+    [InlineData(-0.01, 0.5, 1, false)]
+    [InlineData(0.5, 1.01, 1, false)]
+    [InlineData(0.5, 0.5, 0.99, false)]
+    [InlineData(0.5, 0.5, 3.01, false)]
+    public void BookDoc_CoverPhotoFit_IsAcceptedOnlyInsideItsLimits(double x, double y, double zoom, bool valid)
+    {
+        var photoId = Guid.NewGuid();
+        var doc = JournalBookDocument.CreateDefault();
+        doc.Cover.PhotoAttachmentId = photoId;
+        doc.Cover.PhotoFit = new JournalPhotoFitDoc { X = x, Y = y, Zoom = zoom };
+
+        Assert.Equal(valid, Check(doc, new HashSet<Guid> { photoId }).IsValid);
+    }
+
+    [Fact]
+    public void BookDoc_CoverPhotoFit_IsStoredAndAbsentByDefault()
+    {
+        var doc = JournalBookDocument.CreateDefault();
+        Assert.DoesNotContain("photoFit", JournalBookDocumentJson.Serialize(doc));
+
+        doc.Cover.PhotoFit = new JournalPhotoFitDoc { X = 0.2, Y = 0.8, Zoom = 1.5 };
+        var fit = Check(doc).Document!.Cover.PhotoFit!;
+
+        Assert.Equal((0.2, 0.8, 1.5), (fit.X, fit.Y, fit.Zoom));
+    }
+
     [Fact]
     public void BookDoc_CoverPhoto_MustBeInReadableSet()
     {
@@ -662,12 +691,14 @@ public sealed class JournalBookDocumentTests
         var kept = Guid.NewGuid();
         var doc = JournalBookDocument.CreateDefault();
         doc.Cover.PhotoAttachmentId = gone;
+        doc.Cover.PhotoFit = new JournalPhotoFitDoc { X = 0.2, Y = 0.5, Zoom = 2 };
         doc.Contents.Decor.AddRange([Photo("p1", gone), Photo("p2", kept), Sticker("s1")]);
         doc.Bookplate.Decor.AddRange([Photo("p3", gone), Sticker("s2")]);
 
         Assert.True(JournalBookAttachmentReferences.RemovePhotos(doc, id => id == gone));
 
         Assert.Null(doc.Cover.PhotoAttachmentId);
+        Assert.Null(doc.Cover.PhotoFit);
         Assert.Equal(["p2", "s1"], doc.Contents.Decor.Select(e => e.Id));
         Assert.Equal(["s2"], doc.Bookplate.Decor.Select(e => e.Id));
         Assert.False(JournalBookAttachmentReferences.RemovePhotos(doc, id => id == gone));

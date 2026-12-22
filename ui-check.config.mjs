@@ -39,6 +39,7 @@ export default {
     'docs/design/2026-12-22-journal-handling/flow.mjs',
     'docs/design/2026-12-22-journal-markers-through-book/flow.mjs',
     'docs/design/2026-12-22-journal-photo-fit/flow.mjs',
+    'docs/design/2026-12-22-journal-accent-cover-markers/flow.mjs',
   ],
   ignoreRequests: [{ url: /\/api\/auth\/me$/, status: 401 }],
 };

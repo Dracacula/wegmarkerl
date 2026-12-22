@@ -169,6 +169,7 @@ const PAGE_BOX: CSSProperties = { top: BOOK_FRAME.margin, width: PAGE_W, height:
  * Every marker of the book, once, for as long as the book is on screen: a page turn restyles a marker and never makes a new one.
  * On an open page it shows in full, elsewhere only past the page edge. While pages turn, what lies on paper is drawn by the pages
  * (`PageMarkers`) and this layer keeps the overhangs; a marker of the turning sheet gets a second look for the side it lands on.
+ * A single page has only one side, so there every marker stays where it is and the paper covers or uncovers it.
  */
 export function MarkerLayer({ placed, openIndex, mode, leaves, leftVoid, turn, interactive, selectedId, editing, labelOf, onOpen }: MarkerLayerProps) {
   const [tip, setTip] = useState<{ id: string; edge: PeekSide } | null>(null);
@@ -176,11 +177,13 @@ export function MarkerLayer({ placed, openIndex, mode, leaves, leftVoid, turn, i
   const dismissTip = useCallback(() => setTip(null), []);
   const twoWide = mode === 'spread' && (openIndex > 0 || leftVoid);
   const leftOf = (side: LeafSide) => BOOK_FRAME.margin + (side === 'right' && twoWide ? PAGE_W : 0);
-  const moves = turn ? movingBetween(openIndex, turn.to) : () => false;
+  const moves = turn && mode === 'spread' ? movingBetween(openIndex, turn.to) : () => false;
   const entries = placed.map((entry) => ({ entry, look: lookAt(entry, openIndex, mode), moving: moves(entry) }));
   const inPageOrder = [...entries].sort((a, b) => a.entry.leafIndex - b.entry.leafIndex);
   const tipped = tip && entries.find(({ entry }) => entry.marker.id === tip.id);
-  const ribbonsAt = (side: LeafSide) => entries.filter(({ look }) => look.side === side && look.marker.kind === 'ribbon').map(({ look }) => look.marker.offset ?? 0);
+  const ribbonsAt = (side: LeafSide) => entries.filter(({ look }) => (mode === 'single' || look.side === side) && look.marker.kind === 'ribbon').map(({ look }) => look.marker.offset ?? 0);
+
+  const todayOpen = entries.find(({ look }) => look.open && look.marker.today)?.look;
 
   const clipOf = (look: MarkerLook, at: number) => {
     if (!look.open || turn) return aroundClip(look.side, at === 0 && !look.open, edgesShownPast(look.marker, look.side));
@@ -223,7 +226,7 @@ export function MarkerLayer({ placed, openIndex, mode, leaves, leftVoid, turn, i
           !look.open &&
           look.sides.length > 0 && (
             <div key={entry.marker.id} className="pointer-events-none absolute" style={{ ...PAGE_BOX, left: leftOf(look.side), zIndex: layerOf(entry, look, openIndex, false) }}>
-              <MarkerPress look={look} neighbours={ribbonsAt(look.side)} mode={mode} label={labelOf(entry)} disabled={turn !== null} onOpen={() => onOpen(entry.leafKey)} onTip={(edge) => setTip(edge && { id: entry.marker.id, edge })} />
+              <MarkerPress look={look} neighbours={ribbonsAt(look.side)} todayRibbon={mode === 'single' || todayOpen?.side === look.side ? todayOpen : undefined} mode={mode} label={labelOf(entry)} disabled={turn !== null} onOpen={() => onOpen(entry.leafKey)} onTip={(edge) => setTip(edge && { id: entry.marker.id, edge })} />
             </div>
           )
       )}

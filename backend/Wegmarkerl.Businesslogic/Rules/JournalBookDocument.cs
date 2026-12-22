@@ -42,6 +42,9 @@ public sealed class JournalBookCoverDoc
     public string LabelPaper { get; set; } = string.Empty;
     public string WindowShape { get; set; } = string.Empty;
     public Guid? PhotoAttachmentId { get; set; }
+
+    /// <summary>How the photo sits in the cover window; null shows its centre.</summary>
+    public JournalPhotoFitDoc? PhotoFit { get; set; }
 }
 
 public sealed class JournalBookplateDoc
@@ -275,6 +278,11 @@ public static class JournalBookDocumentValidator
         if (cover.PhotoAttachmentId is { } photoId && !readableImageIds.Contains(photoId))
         {
             return "Cover photo must be an image attachment on a trip you can read.";
+        }
+
+        if (cover.PhotoFit is not null && !JournalPhotoFits.IsValid(cover.PhotoFit))
+        {
+            return "Cover photo fit is out of range.";
         }
 
         return null;

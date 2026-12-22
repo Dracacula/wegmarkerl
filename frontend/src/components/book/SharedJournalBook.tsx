@@ -29,6 +29,7 @@ import { PageNav } from './render/PageNav';
 import { PhoneViewerHeader } from './render/PhoneHeader';
 import { SettingsTrigger } from './render/SettingsTrigger';
 import { pagerState } from './render/pagerState';
+import { useBookFoil } from './render/useBookFoil';
 import { useBookTurning } from './render/useBookTurning';
 
 export interface SharedJournalBookProps {
@@ -68,6 +69,7 @@ export function SharedJournalBook({ journal, shareToken, appHeader, app }: Share
   const pages = useMemo(() => parseChapterDocument(journal.documentJson).pages, [journal.documentJson]);
   const sequence = useMemo(() => buildShareSequence(journal.tripId, pages, journal.days, journal.today), [journal.tripId, journal.days, journal.today, pages]);
   const book = useMemo(() => shareBookDocument(journal.cover, journal.title), [journal.cover, journal.title]);
+  useBookFoil(book.cover);
   const coverPhotoId = book.cover.photoAttachmentId;
   const markers = useMemo(() => sharedMarkers(journal.markers, journal.tripId), [journal.markers, journal.tripId]);
 

@@ -4,6 +4,7 @@ import { COVER_FACE, COVER_FOILS, COVER_STYLE, type CoverTab } from '../config/f
 import { effectiveNameLine, type JournalBookDocument } from '../domain/bookDocument';
 import { DESCENDER_ROOM } from '../config/pageType';
 import { BOOK_LIMITS } from '../config/stage';
+import { fitImageStyle } from '../domain/photoFit';
 import type { BookEdits } from '../edit/useBookEdits';
 import { EditableText } from '../edit/EditableText';
 import { CoverEmblem } from './CoverEmblem';
@@ -121,7 +122,9 @@ export function CoverFace({ book, displayName, photoUrl, edits, onTab }: CoverFa
             style={{ width: COVER_FACE.windowW, aspectRatio: COVER_FACE.windowRatio, marginBottom: COVER_FACE.windowBottom, boxShadow: COVER_STYLE.windowShadow }}
           >
             {photoUrl ? (
-              <img src={photoUrl} alt={t('book.cover.photoAlt')} className="block h-full w-full object-cover" draggable={false} />
+              <span className="absolute inset-0 overflow-hidden">
+                <img src={photoUrl} alt={t('book.cover.photoAlt')} className="block h-full w-full object-cover" style={fitImageStyle(cover.photoFit)} draggable={false} />
+              </span>
             ) : (
               <button
                 type="button"

@@ -1,3 +1,4 @@
+using Wegmarkerl.Entities.DTOs;
 using Wegmarkerl.Businesslogic.Rules;
 using Wegmarkerl.Entities.Enums;
 using Xunit;
@@ -427,6 +428,21 @@ public sealed class JournalShareDocumentTests
         Assert.Equal(photo, cover.PhotoAttachmentId);
         Assert.Equal("Our book", cover.Title);
         Assert.Equal("forest", cover.Linen);
+        Assert.Null(cover.PhotoFit);
+    }
+
+    [Fact]
+    public void BuildCover_CropGoesOnlyWithAPhotoThatIsShown()
+    {
+        var photo = Guid.NewGuid();
+        var fitted = Book(photo);
+        fitted.Cover.PhotoFit = new JournalPhotoFitDoc { X = 0.1, Y = 0.9, Zoom = 2 };
+        var plain = Book(photo, front: "plain");
+        plain.Cover.PhotoFit = fitted.Cover.PhotoFit;
+
+        Assert.Equal(new SharedPhotoFitDto(0.1, 0.9, 2), JournalShareDocument.BuildCover(fitted, new HashSet<Guid> { photo }).PhotoFit);
+        Assert.Null(JournalShareDocument.BuildCover(fitted, new HashSet<Guid>()).PhotoFit);
+        Assert.Null(JournalShareDocument.BuildCover(plain, new HashSet<Guid> { photo }).PhotoFit);
     }
 
     [Fact]

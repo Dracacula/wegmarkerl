@@ -1,0 +1,49 @@
+/*
+ * The metal inside the journal takes the foil of its cover. `render/useBookFoil` puts `data-book-foil` on the document while a
+ * book is on screen, so its dialogs and menus follow too. Brass is the default and lives in tokens.css.
+ */
+[data-book-foil='silver'] {
+  --book-brass:#7F8A91;
+  --book-brass-ink:#4F5B63;
+  --book-brass-soft:rgb(141 150 156/.14);
+  --book-thread:#6F7A81;
+  --book-foil-hi:#FFFFFF;
+  --book-foil-mid:#C4CBD0;
+  --book-foil-lo:#8D969C;
+  --book-foil-flat:#C9D0D4;
+  --book-foil-frame:#4F5B63;
+  --book-foil-text:#15222B;
+  --book-on-brass:#15222B;
+  --book-ribbon:linear-gradient(90deg,#6F7A81,#C4CBD0 45%,#7F8A91);
+  --book-pin:radial-gradient(circle at 34% 28%,#FFFFFF,#C4CBD0 52%,#4F5B63);
+}
+
+[data-theme='dark'][data-book-foil='silver'] {
+  --book-brass:#C4CBD0;
+  --book-brass-ink:#DDE2E5;
+  --book-brass-soft:rgb(196 203 208/.16);
+  --book-thread:#DDE2E5;
+  --book-ribbon:linear-gradient(90deg,#4F5B63,#8D969C 45%,#6F7A81);
+  --book-ep-dot:rgb(196 203 208/.28);
+}
+
+/* No metal: ink for lines and pins, cloth for the ribbon. A scratch foil has to be a foil, so stamps take the silver one. */
+[data-book-foil='blind'] {
+  --book-brass:var(--book-ink-3);
+  --book-brass-ink:var(--book-ink-2);
+  --book-brass-soft:var(--book-rule);
+  --book-thread:var(--book-ink-3);
+  --book-foil-hi:#FFFFFF;
+  --book-foil-mid:#C4CBD0;
+  --book-foil-lo:#8D969C;
+  --book-foil-flat:#C9D0D4;
+  --book-foil-frame:#4F5B63;
+  --book-foil-text:#15222B;
+  --book-on-brass:var(--book-paper);
+  --book-ribbon:var(--book-cloth);
+  --book-pin:var(--book-ink-3);
+}
+
+[data-theme='dark'][data-book-foil='blind'] {
+  --book-ep-dot:var(--book-rule-strong);
+}

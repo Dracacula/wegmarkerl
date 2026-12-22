@@ -11,10 +11,9 @@ import type { BookMode } from './stageScale';
 
 /** Not a valid stored id, so no saved marker can ever share it. */
 export const TODAY_RIBBON_ID = 'today\0ribbon';
-export const DEFAULT_RIBBON_COLOUR = 'brass';
 
 export interface ShownMarker extends JournalMarker {
-  /** The book's own ribbon on the page of today. */
+  /** The book's own ribbon on the page of today. Without a colour it is of the metal of the cover. */
   today?: boolean;
   /** How far a ribbon hangs below the page, in stage px. */
   tail?: number;
@@ -33,7 +32,7 @@ export type PeekSide = 'top' | 'right' | 'bottom' | 'left';
 /** A placed marker as it is seen while the book is open at one leaf. */
 export interface MarkerLook {
   marker: ShownMarker;
-  /** The side of the spine its sheet lies on. */
+  /** The side of the spine its sheet lies on; on a single page the side its page has in the book. */
   side: LeafSide;
   /** Its page is on screen; otherwise only what sticks out past the page shows. */
   open: boolean;
@@ -107,7 +106,7 @@ export function placeMarkers(
   if (today && todayIndex >= 0) {
     const side = pageSide(todayIndex);
     const left = (shownRibbonPct(today.x, side) / 100) * PAGE_W + (side === 'left' ? PAGE_W : 0);
-    const marker: ShownMarker = { id: TODAY_RIBBON_ID, kind: 'ribbon', anchor: {}, edge: 'top', offset: ((left + RIBBON.w / 2) / PAGE_W) * 100, colour: today.colour ?? DEFAULT_RIBBON_COLOUR, today: true };
+    const marker: ShownMarker = { id: TODAY_RIBBON_ID, kind: 'ribbon', anchor: {}, edge: 'top', offset: ((left + RIBBON.w / 2) / PAGE_W) * 100, colour: today.colour, today: true };
     placed.push({ marker, leafKey: today.leafKey, leafIndex: todayIndex, rank: markers.length });
   }
 
@@ -173,17 +172,33 @@ function sidesPast({ x, y, w, h }: StageBox, side: LeafSide, around = 0): PeekSi
 /** The page edges a marker shows past, its shadow included. */
 export const edgesShownPast = (marker: ShownMarker, side: LeafSide): PeekSide[] => sidesPast(markerExtent(marker), side, MARKER_SHADOW_REACH);
 
-export function lookAt({ marker, leafIndex }: PlacedMarker, openIndex: number, mode: BookMode): MarkerLook {
+/** A single page has no other side for a turned sheet to lie on: a marker keeps its own place, and at the spine of the closed cover nothing sticks out. */
+function lookAtSingle({ marker, leafIndex }: PlacedMarker, openIndex: number): MarkerLook {
+  const side = pageSide(leafIndex);
+  const sides = sidesPast(markerExtent(marker), side).filter((edge) => openIndex !== 0 || edge !== 'left');
+  return { marker, side, open: leafIndex === openIndex, mirrored: false, sides };
+}
+
+export function lookAt(entry: PlacedMarker, openIndex: number, mode: BookMode): MarkerLook {
+  if (mode === 'single') return lookAtSingle(entry, openIndex);
+  const { marker, leafIndex } = entry;
   const read = sheetsRead(openIndex);
   const side: LeafSide = sheetOf(leafIndex) < read ? 'left' : 'right';
-  const open = mode === 'single' ? leafIndex === openIndex : side === 'left' ? leafIndex === 2 * read - 1 : leafIndex === 2 * read;
+  const open = side === 'left' ? leafIndex === 2 * read - 1 : leafIndex === 2 * read;
   const mirrored = pageSide(leafIndex) !== side;
   const seen = mirrored ? mirror(marker) : marker;
   return { marker: seen, side, open, mirrored, sides: sidesPast(markerExtent(seen), side) };
 }
 
-/** Whether a marker's sheet changes sides when the book goes from one leaf to another. */
+/** Whether a marker's sheet changes sides when an open spread goes from one leaf to another. */
 export function movingBetween(from: number, to: number): (entry: PlacedMarker) => boolean {
   const [low, high] = [sheetsRead(from), sheetsRead(to)].sort((a, b) => a - b);
   return ({ leafIndex }) => sheetOf(leafIndex) >= low && sheetOf(leafIndex) < high;
+}
+
+/** How far a press area at a side edge may reach into the page, in stage px: up to the press area of the open today ribbon, which lies below it. */
+export function roomBesideRibbon(ribbon: MarkerLook | undefined, edge: PeekSide): number {
+  if (!ribbon) return Infinity;
+  const { x, w } = markerExtent(ribbon.marker);
+  return Math.max(0, edge === 'right' ? PAGE_W - x - w - RIBBON.hitPad : x - RIBBON.hitPad);
 }

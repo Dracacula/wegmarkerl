@@ -343,6 +343,7 @@ export interface SharedJournalCoverDto {
   emblem: string;
   front: string;
   photoAttachmentId: string | null;
+  photoFit?: { x: number; y: number; zoom: number } | null;
 }
 
 export interface SharedTripDto {

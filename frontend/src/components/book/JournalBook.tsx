@@ -63,6 +63,7 @@ import type { BookAppChrome } from './render/BookAppChrome';
 import { phoneChrome } from './render/phoneChrome';
 import { pagerState } from './render/pagerState';
 import { useBookLayout } from './render/useBookLayout';
+import { useBookFoil } from './render/useBookFoil';
 import { useBookTurning } from './render/useBookTurning';
 import { UnsavedDialog } from './render/UnsavedDialog';
 import { useChapterSharingChrome } from './render/useChapterSharingChrome';
@@ -131,9 +132,10 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
       ? [{ tripId: leaf.tripId, pageId: chapter(leaf.tripId)!.doc.pages[leaf.pageIndex].id }]
       : []
   );
-  const edits = useBookEdits({ ...bookState, pickPhoto: photos.open });
+  const edits = useBookEdits({ ...bookState, pickPhoto: photos.open, fitPhoto: photos.fit, displayName });
   useHistoryShortcuts({ history: bookState.history, paused: lightboxOpen });
   const trayVariant = trayDock === 'side' ? 'side' : mode === 'spread' ? 'desk' : 'sheet';
+  useBookFoil(book.doc.cover);
   const contentsTab = useContentsTab({
     active: [view.left, view.right].some((leaf) => leaf?.kind === 'contents'),
     contents: book.doc.contents,
@@ -169,7 +171,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
     onHoldEdge: (dir) => step(dir === 'next' ? 1 : -1),
     visible,
     trayVariant,
-    ribbon: { colour: book.doc.ribbon?.colour, shown: todayOpen, edits, stepped: steppedToday },
+    ribbon: { colour: book.doc.ribbon?.colour, foil: book.doc.cover.foil, shown: todayOpen, edits, stepped: steppedToday },
     pickPhoto: photos.open,
     openFit: photos.fit,
     pageTabs: [bookplateTab, contentsTab, chapterTab].filter((tab) => tab !== undefined),

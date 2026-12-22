@@ -7,14 +7,16 @@ import type { AttachmentDto, JournalImageDto, JournalTripDto } from '@/lib/types
 import { TRAY } from '../config/tray';
 import type { PhotoElement } from '../domain/chapterTypes';
 import type { PlacedPhoto } from '../domain/placedPhoto';
+import type { CoverSubject } from './CoverWindowStage';
 
 export interface PhotoPickRequest {
   tripId: string;
   /** Photos of the page's day when it has any, else every photo of the trip. */
   dayId?: string | null;
   dayNumber?: number | null;
-  /** The element the photo goes into: the fit step follows the choice. Without it the choice is final. */
-  into?: { element: PhotoElement; presets: boolean };
+  /** The element or the cover the photo goes into: the fit step follows the choice. Without it the choice is final. */
+  into?: { element: PhotoElement; presets: boolean } | { cover: CoverSubject };
+  /** `box` is set for an element only: the cover window has one place. */
   onPick(attachmentId: string, placed?: PlacedPhoto): void;
 }
 

@@ -189,6 +189,12 @@ describe('SharedJournalBook', () => {
     expect(within(window).getByRole('img')).toHaveAttribute('src', `/api/shares/${TOKEN}/attachments/att-1?size=page`);
   });
 
+  it('the cover photo shows the crop and the book the foil its owner chose', () => {
+    open(journal({ cover: cover({ foil: 'silver', photoAttachmentId: 'att-1', photoFit: { x: 0.5, y: 0.5, zoom: 2 } }) }));
+    expect(within(screen.getByTestId('book-cover-window')).getByRole('img')).toHaveStyle({ width: '200%' });
+    expect(document.documentElement.dataset.bookFoil).toBe('silver');
+  });
+
   it('a missing cover falls back to the catalog defaults and the trip title', () => {
     open(journal({ cover: null }));
     expect(screen.getByTestId('book-cover-title')).toHaveTextContent('Lisbon');

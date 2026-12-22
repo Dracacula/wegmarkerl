@@ -345,7 +345,11 @@ public sealed record SharedJournalCoverDto(
     string Foil,
     string Emblem,
     string Front,
-    Guid? PhotoAttachmentId);
+    Guid? PhotoAttachmentId,
+    SharedPhotoFitDto? PhotoFit = null);
+
+/// <summary>The share of the hidden part of a photo that lies left of (X) and above (Y) its frame, and the zoom.</summary>
+public sealed record SharedPhotoFitDto(double X, double Y, double Zoom);
 
 public sealed record SharedTripDto(
     Guid TripId,

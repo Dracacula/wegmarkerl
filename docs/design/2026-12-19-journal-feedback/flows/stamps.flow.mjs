@@ -9,6 +9,8 @@ const SETTLE_MS = 300;
 const FIT_SLACK = 0.5;
 const SHOT_DIR = process.env.STAMPS_SHOT_DIR ?? path.join(tmpdir(), 'ui-check-stamps');
 const TURN_LAYERS = '[data-testid="book-turn"], [data-testid="book-board"], [data-testid="book-fade"]';
+/** The scratch foil is of the metal of the cover; a blind cover has none, so its stamps take silver. */
+const FOIL_INK = { brass: 'rgb(53, 38, 10)', silver: 'rgb(21, 34, 43)', blind: 'rgb(21, 34, 43)' };
 const OUTLINE_TAG = { visa: 'rect', round: 'circle', rectangle: 'rect', oval: 'ellipse', diamond: 'polygon', 'wax-seal': 'path' };
 
 const press = async (page, at, touch) => (touch ? page.touchscreen.tap(at.x, at.y) : page.mouse.click(at.x, at.y));
@@ -79,9 +81,10 @@ async function assertFoil(page, code, design, label) {
   );
   assert.equal(report.tag, OUTLINE_TAG[design], `${label}: the foil is not cut to the ${design} silhouette (got <${report.tag}>)`);
   assert.match(report.fill, /^url\(#/, `${label}: the foil is not painted with the gradient`);
-  assert.equal(new Set(report.stops).size, 3, `${label}: the brass gradient lost its stops: ${report.stops}`);
+  assert.equal(new Set(report.stops).size, 3, `${label}: the foil gradient lost its stops: ${report.stops}`);
   assert.equal(report.frameOpacity, '0.55', `${label}: hairline frame is not at 55 %`);
-  assert.equal(report.ink, 'rgb(53, 38, 10)', `${label}: foil text is not #35260A (${report.ink})`);
+  const foil = await page.evaluate(() => document.documentElement.dataset.bookFoil);
+  assert.equal(report.ink, FOIL_INK[foil], `${label}: the text on a ${foil} foil is ${report.ink}`);
   assert.match(report.text, /Unlock/, `${label}: no unlock text`);
   assert.match(report.text, /OPEN ATLAS/, `${label}: no open-atlas text`);
   assert.deepEqual(report.outside, [], `${label}: words stick out of the ${design} foil`);

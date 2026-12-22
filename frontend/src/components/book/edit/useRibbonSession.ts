@@ -2,13 +2,14 @@ import { createElement, useEffect, useRef, useState } from 'react';
 import { Ribbon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { TRAY_PAGE_TABS } from '../config/tray';
-import { DEFAULT_RIBBON_COLOUR } from '../domain/markerLooks';
 import { TabColourSwatches } from './TabColourSwatches';
 import type { TrayPageTab } from './Tray';
 import type { BookEdits } from './useBookEdits';
 
 export interface RibbonTarget {
+  /** The colour that was picked; brass or none is the metal of the cover. */
   colour: string | undefined;
+  foil: string;
   /** Today's page is on screen: only there the ribbon is selected and moved. */
   shown: boolean;
   edits: BookEdits;
@@ -28,7 +29,7 @@ const HEADING: Record<string, 1 | -1> = { ArrowLeft: -1, ArrowRight: 1 };
 const ARROWS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
 
 /** The today ribbon while designing: selection, keyboard nudges and the saved sideways position. */
-export function useRibbonSession({ design, blocked, onSelected, colour, edits, stepped }: Options) {
+export function useRibbonSession({ design, blocked, onSelected, colour, foil, edits, stepped }: Options) {
   const { t } = useTranslation();
   const [leadRequest, setLeadRequest] = useState(0);
   const [wanted, setWanted] = useState(false);
@@ -67,7 +68,8 @@ export function useRibbonSession({ design, blocked, onSelected, colour, edits, s
     return ARROWS.includes(event.key);
   };
 
-  const shownColour = colour ?? DEFAULT_RIBBON_COLOUR;
+  const own = colour !== undefined && colour !== 'brass';
+  const cover = { color: foil === 'blind' ? 'var(--book-cloth)' : 'var(--book-brass)', label: t('book.ribbon.asCover') };
   const tabs: TrayPageTab[] = selected
     ? [
         {
@@ -75,8 +77,8 @@ export function useRibbonSession({ design, blocked, onSelected, colour, edits, s
           pageId: TRAY_PAGE_TABS.ribbon,
           lead: { request: leadRequest },
           label: t('book.ribbon.tab'),
-          icon: createElement(Ribbon, { 'aria-hidden': true, width: 15, height: 15, style: { color: `var(--book-tab-${shownColour})` } }),
-          render: ({ touch, wrap }) => createElement(TabColourSwatches, { value: shownColour, onPick: (next: string) => edits.ribbon.set({ colour: next }), touch, wrap }),
+          icon: createElement(Ribbon, { 'aria-hidden': true, width: 15, height: 15, style: { color: own ? `var(--book-tab-${colour})` : cover.color } }),
+          render: ({ touch, wrap }) => createElement(TabColourSwatches, { value: colour ?? 'brass', brass: cover, onPick: (next: string) => edits.ribbon.set({ colour: next }), touch, wrap }),
         },
       ]
     : [];

@@ -4,8 +4,10 @@ import type { JournalMarker } from '../domain/bookMarkers';
 import type { JournalBookContents, JournalBookCover, JournalBookDocument, JournalBookRibbon } from '../domain/bookDocument';
 import { withMarker, withRibbon, withMarkerPatch, withMarkerRaised, withMarkerText, withMarkerTitle, withoutMarker, withBookplateDesign, withBookplateName, withBookplateNote, withChapterEntry, withChapterTab, withContentsLook, withContentsText, withCover, withCoverText } from '../domain/bookEdits';
 import { BOOK_SCOPE_ID } from '../domain/bookScope';
+import { photoImage } from '../domain/photoImage';
 import type { UseBookResult } from '../state/useBook';
 import type { PhotoPickRequest } from './PhotoPickerDialog';
+import type { PhotoFitRequest } from './usePhotoPicker';
 
 export interface BookEdits {
   cover: {
@@ -15,6 +17,8 @@ export interface BookEdits {
     set(patch: Partial<JournalBookCover>): void;
     /** Asks which photo, from any of the user's trips, and puts it in the cover window. */
     pickPhoto(): void;
+    /** Moves and zooms the photo in the cover window. */
+    fitPhoto(): void;
   };
   bookplate: {
     setName(text: string): void;
@@ -68,12 +72,15 @@ export interface BookEdits {
 /** Every cover, bookplate and contents change goes through the book document, so it is saved with it and undone with it. */
 interface Options extends Pick<UseBookResult, 'book' | 'history'> {
   pickPhoto(request: PhotoPickRequest): void;
+  fitPhoto(request: PhotoFitRequest): void;
+  /** The name the cover shows while none is written on it. */
+  displayName: string;
 }
 
-export function useBookEdits({ book, history, pickPhoto }: Options): BookEdits {
+export function useBookEdits({ book, history, pickPhoto, fitPhoto, displayName }: Options): BookEdits {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const live = useRef({ book, history, pickPhoto });
-  live.current = { book, history, pickPhoto };
+  const live = useRef({ book, history, pickPhoto, fitPhoto, displayName });
+  live.current = { book, history, pickPhoto, fitPhoto, displayName };
   const mark = useRef<{ doc: JournalBookDocument; depth: number } | null>(null);
 
   useEffect(
@@ -84,6 +91,7 @@ export function useBookEdits({ book, history, pickPhoto }: Options): BookEdits {
   );
 
   return useMemo<BookEdits>(() => {
+    const coverSubject = () => ({ book: live.current.book.doc, displayName: live.current.displayName });
     const settle = () => {
       if (!timer.current) return;
       clearTimeout(timer.current);
@@ -126,8 +134,17 @@ export function useBookEdits({ book, history, pickPhoto }: Options): BookEdits {
         pickPhoto: () =>
           live.current.pickPhoto({
             tripId: BOOK_SCOPE_ID,
-            onPick: (photoAttachmentId) => apply('cover', (doc) => withCover(doc, { front: 'photo', photoAttachmentId })),
+            into: { cover: coverSubject() },
+            onPick: (photoAttachmentId, placed) => apply('cover', (doc) => withCover(doc, { front: 'photo', photoAttachmentId, photoFit: placed?.fit })),
           }),
+        fitPhoto: () => {
+          const { photoAttachmentId: id, photoFit: fit } = live.current.book.doc.cover;
+          if (!id) return;
+          live.current.fitPhoto({
+            subject: { items: [{ id, src: photoImage(id, '', 'page').preview, label: '', fit }], index: 0, cover: coverSubject() },
+            onDone: ({ fits }) => apply('cover', (doc) => withCover(doc, { front: 'photo', photoFit: fits[id] })),
+          });
+        },
       },
       bookplate: {
         setName: (text) => type((doc) => withBookplateName(doc, text)),

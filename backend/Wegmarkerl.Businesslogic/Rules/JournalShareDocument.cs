@@ -130,7 +130,8 @@ public static class JournalShareDocument
             OrDefault(cover.Foil, JournalCatalog.DefaultFoil),
             OrDefault(cover.Emblem, JournalCatalog.DefaultEmblem),
             front,
-            photoId);
+            photoId,
+            photoId is not null && cover.PhotoFit is { } fit ? new SharedPhotoFitDto(fit.X, fit.Y, fit.Zoom) : null);
     }
 
     private static List<SharedJournalMarkerDto> ShareableMarkers(

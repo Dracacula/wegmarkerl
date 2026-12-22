@@ -863,6 +863,7 @@
         "plate": "Plate",
         "none": "None",
         "replace": "Replace",
+        "fit": "Fit",
         "photoTile": "Cover photo",
         "noPhoto": "No photo yet"
       },
@@ -922,6 +923,7 @@
       "listsItself": "Lists itself"
     },
     "ribbon": {
+      "asCover": "As the cover",
       "tab": "Today ribbon",
       "today": "Today",
       "tip": {
@@ -1055,6 +1057,7 @@
       "place": "Place photo",
       "uploading": "Uploading…",
       "done": "Done",
+      "coverNote": "The window on the cover is always 4:3. Here you only move and zoom.",
       "galleryNote": "The gallery layout sets the shape of each tile. Here you only move and zoom.",
       "position": "Photo {{number}} of {{total}}",
       "previous": "Previous photo",

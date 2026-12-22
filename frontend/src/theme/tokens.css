@@ -96,6 +96,7 @@
   --book-foil-text:#35260A;
   --book-foil-shadow:rgb(40 30 10/.35);
   --book-ribbon:linear-gradient(90deg,#8E6A22,#C9A14E 45%,#9F7A2C);
+  --book-ribbon-brass:linear-gradient(90deg,#8E6A22,#C9A14E 45%,#9F7A2C);
   --book-green:#1B5E4B;
   --book-green-ink:#174F40;
   --book-green-soft:rgb(27 94 75/.10);
@@ -261,6 +262,7 @@
   --book-foil-text:#35260A;
   --book-foil-shadow:rgb(40 30 10/.35);
   --book-ribbon:linear-gradient(90deg,#7C5C1C,#B8923F 45%,#8C6A24);
+  --book-ribbon-brass:linear-gradient(90deg,#7C5C1C,#B8923F 45%,#8C6A24);
   --book-green:#3F9C80;
   --book-green-ink:#7FCBB0;
   --book-green-soft:rgb(95 180 150/.14);

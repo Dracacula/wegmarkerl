@@ -347,6 +347,11 @@ describe('JournalBook', () => {
       expect(document.querySelector('[data-testid="today-ribbon-band"] [data-ribbon-colour="navy"]')).not.toBeNull();
       expect(stripLeft()).toBe(start);
       expect(selected()).toBe(true);
+      const asCover = screen.getByRole('button', { name: 'As the cover' });
+      expect(asCover).toHaveAttribute('aria-pressed', 'false');
+      fireEvent.click(asCover);
+      expect(asCover).toHaveAttribute('aria-pressed', 'true');
+      expect(document.querySelector('[data-testid="today-ribbon-band"] [data-ribbon-colour] > span')!.getAttribute('style')).toContain('var(--book-ribbon)');
     });
 
     it('gives its selection up to an element and takes it from one', async () => {

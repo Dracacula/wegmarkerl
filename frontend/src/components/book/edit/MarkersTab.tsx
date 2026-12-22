@@ -19,7 +19,7 @@ function Glyph({ kind }: { kind: JournalMarkerKind }) {
   const size = MARKER_GLYPH[kind];
   const shape =
     kind === 'ribbon'
-      ? { background: 'var(--book-ribbon)', clipPath: 'polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%)' }
+      ? { background: 'var(--book-ribbon-brass)', clipPath: 'polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%)' }
       : kind === 'tab'
         ? { background: 'var(--book-tab-navy)', borderRadius: '0 5px 5px 0' }
         : { background: 'var(--book-sticky-butter)', transform: `rotate(${MARKER_GLYPH.sticky.tilt}deg)`, boxShadow: '0 1px 2px rgb(40 30 10/.35)' };

@@ -506,11 +506,64 @@ describe('the cover toolbox', () => {
     fireEvent.click(screen.getByTestId('cover-photo-tile'));
     expect(screen.queryByTestId('photo-upload')).toBeNull();
     fireEvent.click(await screen.findByTestId('photo-choice-img-1'));
+    await screen.findByTestId('photo-fit-dialog');
+    expect(screen.queryByTestId('fit-shape-square')).toBeNull();
+    fireEvent.change(screen.getByTestId('fit-zoom'), { target: { value: '2' } });
+    fireEvent.click(screen.getByTestId('fit-done'));
 
     await waitFor(() => expect(face()).toHaveAttribute('data-front', 'photo'));
     expect(screen.getByTestId('book-cover-window').querySelector('img')).toHaveAttribute('src', expect.stringContaining('img-1'));
     await waitFor(() => expect(mocks.saveBook).toHaveBeenCalled(), { timeout: 4000 });
-    expect(savedBook(mocks.saveBook.mock.calls.length - 1).cover).toMatchObject({ front: 'photo', photoAttachmentId: 'img-1' });
+    expect(savedBook(mocks.saveBook.mock.calls.length - 1).cover).toMatchObject({ front: 'photo', photoAttachmentId: 'img-1', photoFit: { x: 0.5, y: 0.5, zoom: 2 } });
+  });
+
+  it('Fit opens the step for the photo on the cover, keeps its crop until it is changed and is one undo step', async () => {
+    const stored = { x: 0.2, y: 0.5, zoom: 1.5 };
+    await mounted(bookWith((d) => { d.cover.front = 'photo'; d.cover.photoAttachmentId = 'img-1'; d.cover.photoFit = stored; }));
+    await enterDesign();
+    fireEvent.click(tab('photo'));
+    const shown = () => (screen.getByTestId('book-cover-window').querySelector('img') as HTMLImageElement).style.width;
+    expect(shown()).toBe('150%');
+    expect(screen.getByTestId('cover-photo-tile').querySelector('img')).toHaveStyle({ width: '150%' });
+
+    fireEvent.click(screen.getByTestId('cover-photo-fit'));
+    await screen.findByTestId('photo-fit-dialog');
+    expect(screen.getByTestId('fit-zoom')).toHaveValue('1.5');
+    expect(screen.queryByText('Back')).toBeNull();
+    fireEvent.click(screen.getByTestId('fit-reset'));
+    fireEvent.click(screen.getByTestId('fit-done'));
+    await waitFor(() => expect(shown()).toBe(''));
+    fireEvent.click(screen.getByTestId('design-undo'));
+    expect(shown()).toBe('150%');
+  });
+
+  it('closing the step leaves the cover as it was, and a new photo does not inherit the old crop', async () => {
+    await mounted(bookWith((d) => { d.cover.front = 'photo'; d.cover.photoAttachmentId = 'img-0'; d.cover.photoFit = { x: 0, y: 0, zoom: 3 }; }));
+    await enterDesign();
+    fireEvent.click(tab('photo'));
+    const image = () => screen.getByTestId('book-cover-window').querySelector('img') as HTMLImageElement;
+    const replace = async () => {
+      fireEvent.click(screen.getByTestId('cover-photo-replace'));
+      fireEvent.click(await screen.findByTestId('photo-choice-img-1'));
+      await screen.findByTestId('photo-fit-dialog');
+    };
+    await replace();
+    fireEvent.click(within(screen.getByTestId('photo-fit-dialog')).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByTestId('photo-fit-dialog')).toBeNull());
+    expect(image().src).toContain('img-0');
+    expect(image().style.width).toBe('300%');
+
+    await replace();
+    fireEvent.click(screen.getByTestId('fit-done'));
+    await waitFor(() => expect(image().src).toContain('img-1'));
+    expect(image().style.width).toBe('');
+  });
+
+  it('without a photo there is nothing to fit', async () => {
+    await mounted();
+    await enterDesign();
+    fireEvent.click(tab('photo'));
+    expect(screen.queryByTestId('cover-photo-fit')).toBeNull();
   });
 
   it('with a photo the tile switches back to it, Replace asks for another and None makes the cover plain', async () => {
@@ -695,6 +748,7 @@ describe('the contents flag and the photo window in design mode', () => {
     expect(screen.queryByTestId('book-cover-label')).toBeNull();
     fireEvent.click(within(window).getByRole('button', { name: 'Choose a cover photo' }));
     fireEvent.click(await screen.findByTestId('photo-choice-img-1'));
+    fireEvent.click(await screen.findByTestId('fit-done'));
     await waitFor(() => expect(screen.getByTestId('book-cover-window').querySelector('img')).not.toBeNull());
 
     fireEvent.click(screen.getByTestId('read-toggle'));

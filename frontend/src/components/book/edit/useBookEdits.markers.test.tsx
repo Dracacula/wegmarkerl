@@ -19,7 +19,7 @@ function setup(markers: JournalMarker[] = []) {
   const history = new BookHistory(host, () => {});
   history.rebase('book', doc);
   const book = { getDoc: () => doc, update: (fn: (d: JournalBookDocument) => JournalBookDocument) => void (doc = fn(doc)) };
-  const { result } = renderHook(() => useBookEdits({ book: book as unknown as UseBookResult['book'], history: history as unknown as UseBookResult['history'], pickPhoto: () => {} }));
+  const { result } = renderHook(() => useBookEdits({ book: book as unknown as UseBookResult['book'], history: history as unknown as UseBookResult['history'], pickPhoto: () => {}, fitPhoto: () => {}, displayName: '' }));
   return { edits: result.current, history, get markers() { return doc.markers; } };
 }
 

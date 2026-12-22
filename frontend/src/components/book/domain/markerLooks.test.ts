@@ -3,7 +3,7 @@ import { RIBBON } from '../config/shell';
 import { PAGE_W } from '../config/stage';
 import type { JournalMarker } from './bookMarkers';
 import type { BookLeaf } from './bookSequence';
-import { TODAY_RIBBON_ID, lookAt, movingBetween, placeMarkers, ribbonLanes, settledOffset, sheetsRead } from './markerLooks';
+import { TODAY_RIBBON_ID, lookAt, movingBetween, placeMarkers, ribbonLanes, settledOffset, sheetsRead, roomBesideRibbon } from './markerLooks';
 
 const TRIP = '00000000-0000-4000-8000-0000000000a1';
 /** cover | bookplate, contents | p3, p4 | p5, p6 */
@@ -57,6 +57,20 @@ describe('lookAt', () => {
     expect(lookAt(marker, 4, 'single').open).toBe(true);
   });
 
+  it('on a single page every marker keeps its own place and face, wherever the book is open', () => {
+    const placed = placeMarkers([sticky('p4'), sticky('p3', { x: -8 }), ribbon('r', 'p5', 70)], sequence, pageIdOf, undefined, 'single');
+    for (const entry of placed)
+      for (const open of [1, 2, 3, 4, 5, 6]) expect(lookAt(entry, open, 'single')).toMatchObject({ marker: entry.marker, mirrored: false, side: entry.leafIndex % 2 === 1 ? 'left' : 'right' });
+    expect(lookAt(placed[1], 6, 'single').sides).toEqual(['left']);
+    expect(lookAt(placed[2], 1, 'single').sides).toEqual(['top', 'bottom']);
+  });
+
+  it('on the closed cover of a single page nothing sticks out at the spine', () => {
+    const [left, right] = placeMarkers([sticky('p3', { x: -8 }), sticky('p4')], sequence, pageIdOf, undefined, 'single');
+    expect(lookAt(left, 0, 'single').sides).toEqual([]);
+    expect(lookAt(right, 0, 'single').sides).toEqual(['right']);
+  });
+
   it('a ribbon sticks out at the top and the bottom wherever the book is open', () => {
     const [marker] = place([ribbon('r', 'p4', 30)]);
     for (const at of [0, 1, 5]) expect(lookAt(marker, at, 'spread').sides).toEqual(['top', 'bottom']);
@@ -68,9 +82,9 @@ describe('placeMarkers', () => {
     expect(place([sticky('deleted')])).toEqual([]);
   });
 
-  it('adds the today ribbon to its page with its colour, brass when none is saved', () => {
+  it('adds the today ribbon to its page with its colour, none while nobody picked one', () => {
     const [plain] = place([], { leafKey: 'p5' });
-    expect(plain).toMatchObject({ leafKey: 'p5', marker: { id: TODAY_RIBBON_ID, colour: 'brass', today: true, tail: RIBBON.drop } });
+    expect(plain).toMatchObject({ leafKey: 'p5', marker: { id: TODAY_RIBBON_ID, colour: undefined, today: true, tail: RIBBON.drop } });
     expect(place([], { leafKey: 'p5', colour: 'navy' })[0].marker.colour).toBe('navy');
     expect(place([], { leafKey: 'gone' })).toEqual([]);
   });
@@ -136,5 +150,19 @@ describe('movingBetween', () => {
     expect(moving(5, 3)).toEqual(['p4', 'p5']);
     expect(moving(1, 5)).toEqual(['p3', 'p4', 'p5']);
     expect(moving(3, 4)).toEqual([]);
+  });
+});
+
+describe('roomBesideRibbon', () => {
+  const today = (x: number) => lookAt(place([], { leafKey: 'p5', x })[0], 5, 'single');
+  it('ends press areas where the one of the today ribbon starts, on the side it is near', () => {
+    const near = roomBesideRibbon(today(95), 'right');
+    expect(near).toBeGreaterThanOrEqual(0);
+    expect(near).toBeLessThan(24);
+    expect(roomBesideRibbon(today(95), 'left')).toBeGreaterThan(300);
+    expect(roomBesideRibbon(today(3), 'left')).toBeLessThan(24);
+  });
+  it('sets no limit on a page without the ribbon', () => {
+    expect(roomBesideRibbon(undefined, 'right')).toBe(Infinity);
   });
 });

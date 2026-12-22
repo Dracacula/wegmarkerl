@@ -133,7 +133,7 @@ export function useDesignSession({ book, markers, onHoldEdge, visible, trayVaria
           history.commit('pending');
           update(ref.tripId, (doc) => {
             const current = pageOf(doc, ref)?.elements.find((e) => e.id === ref.elementId);
-            return current?.type === 'photo' ? commitElement(doc, ref.pageId, withPlacedPhoto(current, attachmentId, placed ?? { box: current })) : doc;
+            return current?.type === 'photo' ? commitElement(doc, ref.pageId, withPlacedPhoto(current, attachmentId, placed ?? {})) : doc;
           });
           history.commit('replace');
         },

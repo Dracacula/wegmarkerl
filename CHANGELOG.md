@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Photos in the journal can be fitted into their frame: after picking or uploading one, a "Fit photo" step moves and zooms it (drag, pinch, slider, mouse wheel or keys) and sets portrait, landscape or square and small, medium or large. The original is never cut, and "Fit photo" in the toolbox changes the fit later. In a gallery each photo can be moved and zoomed.
+- The photo on the journal's cover gets the "Fit photo" step too: after picking one you move and zoom it in the cover's window, and "Fit" beside "Replace" opens it again. Share links show the same crop.
 - Sticky notes come in six designs (plain, taped, lined, folded, pinned, torn), for the notes stuck on the book and for page notes in the sticky style. Every note has a Header switch: off, the text starts at the top with no band and no title.
 - Sticky notes can lie across the middle of the journal book and move from one page to the other. They always lie on top, also over the chapter tabs.
 - The journal's today ribbon is a shortcut: its ends stick out above and below the book on every page and on the closed cover, and a press opens today's page ("Today: Day 3"). On that page the whole band shows, and while designing it can be moved sideways and take a colour; the book remembers both.
@@ -86,6 +87,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A journal note you wrote before the journal book existed (the old single note per trip) no longer shows up on share links after it moves into your book. It stays private until you edit that note's text in the book; spill pages made only of it are left out too.
 
 ### Changed
+- The metal inside the journal follows the foil of its cover: knobs, pins, threads, lines, the scratch foil of locked stamps and the today ribbon are silver in a book with silver foil, and ink and cloth in one with blind embossing. Tabs and page ribbons you set to brass stay brass; the today ribbon goes by the cover unless you give it another colour.
+- On a phone, ribbons, chapter tabs and sticky notes stay in their place while pages turn: they no longer jump to the other side or slide along.
 - The app loads much faster, above all on a phone: scripts, styles and the map outlines are sent compressed, the map library loads only where there is a map, and trip, share and admin pages load on demand.
 - Journal pages load small versions of photos; the original loads when a photo is opened large, with the small one showing until it is there. The server makes the small versions on first view, also for photos already uploaded, and keeps them in a `derived` folder beside the uploads.
 - Turning a journal page takes much less work, so it runs smoothly on phones (measured on a real one), and a page's map is there from the first frame.

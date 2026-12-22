@@ -24,7 +24,7 @@ export const COVER_FACE = {
 export const COVER_FOILS = {
   brass: {
     fill: 'linear-gradient(176deg,#F6E6B4,#D2AC57 55%,#B08A36)',
-    flat: 'var(--book-foil-flat)',
+    flat: '#DDBE72',
     lift: 'drop-shadow(0 1px 0 rgb(0 0 0/.42))',
   },
   silver: {

@@ -1,4 +1,5 @@
-import { PAGE_MARGIN_PCT, PAGE_RATIO } from './stage';
+import { COVER_FACE } from './frontMatter';
+import { PAGE_MARGIN_PCT, PAGE_RATIO, PAGE_W } from './stage';
 
 const TEXT_W = 100 - 2 * PAGE_MARGIN_PCT;
 
@@ -43,5 +44,8 @@ export const PHOTO_FIT = {
   ratioTolerance: 0.02,
   tileFallbackRatio: 4 / 3,
   stagePaddingPx: 56,
+  /** The cover window: its share of the step's width there, and its width as page percent. */
+  coverWindowShare: 0.7,
+  coverWindowPct: (COVER_FACE.windowW / PAGE_W) * 100,
   cutOffOpacity: 0.3,
 } as const;

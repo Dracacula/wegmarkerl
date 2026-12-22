@@ -75,6 +75,14 @@ describe('book document', () => {
     doc.bookplate.nameOverride = 'Ex libris';
     expect(parseBookDocument(serializeBookDocument(doc))).toEqual(doc);
   });
+
+  it('keeps the crop of the cover photo, held to its limits, and none without a photo', () => {
+    const coverOf = (cover: object) => parseBookDocument(JSON.stringify({ cover })).cover;
+    expect(coverOf({ photoAttachmentId: TRIP, photoFit: { x: 0.2, y: 0.8, zoom: 2 } }).photoFit).toEqual({ x: 0.2, y: 0.8, zoom: 2 });
+    expect(coverOf({ photoAttachmentId: TRIP, photoFit: { x: 0.2, y: 0.8, zoom: 9 } }).photoFit?.zoom ?? 1).toBeLessThanOrEqual(3);
+    expect(coverOf({ photoAttachmentId: TRIP, photoFit: 'left' })).not.toHaveProperty('photoFit');
+    expect(coverOf({ photoFit: { x: 0.2, y: 0.8, zoom: 2 } })).not.toHaveProperty('photoFit');
+  });
 });
 
 describe('name resolution', () => {

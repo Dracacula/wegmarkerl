@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { ImagePlus, X } from 'lucide-react';
+import { Crop, ImagePlus, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { COVER_TINT } from '../config/elementTint';
 import { COVER_FOILS, COVER_STYLE, COVER_TABS, COVER_TOOLBOX, coverLinenColor, type CoverTab } from '../config/frontMatter';
@@ -8,9 +8,10 @@ import { BOOK_LIMITS } from '../config/stage';
 import { TRAY } from '../config/tray';
 import type { JournalBookCover } from '../domain/bookDocument';
 import { COVER_OPTIONS } from '../domain/catalog';
+import { fitImageStyle } from '../domain/photoFit';
 import { CoverEmblem } from '../render/CoverEmblem';
 import { EditableText } from './EditableText';
-import { ChipControl, CONTROL_RING, ControlGroup, OptionRow, SwatchControl } from './TrayControls';
+import { ActionControl, ChipControl, CONTROL_RING, ControlGroup, OptionRow, SwatchControl } from './TrayControls';
 import { COVER_TAB_ICONS } from './trayIcons';
 import { TrayFrame, type TrayTab, type TrayVariant } from './TrayFrame';
 import type { BookEdits } from './useBookEdits';
@@ -66,8 +67,8 @@ function EmblemDie({ emblem }: { emblem: string }) {
         width: COVER_TOOLBOX.dieDotPx,
         height: COVER_TOOLBOX.dieDotPx,
         background: none ? 'none' : 'var(--book-pin)',
-        color: none ? 'var(--book-ink-3)' : '#35260A',
-        boxShadow: none ? 'inset 0 0 0 1.5px var(--book-pencil)' : 'inset 0 1px 0 rgb(255 255 255/.45), 0 0 0 1px #7A5514',
+        color: none ? 'var(--book-ink-3)' : 'var(--book-on-brass)',
+        boxShadow: none ? 'inset 0 0 0 1.5px var(--book-pencil)' : 'inset 0 1px 0 rgb(255 255 255/.45), 0 0 0 1px var(--book-foil-frame)',
       }}
     >
       {none ? <X width={COVER_TOOLBOX.emblemPx - 2} height={COVER_TOOLBOX.emblemPx - 2} /> : <CoverEmblem name={emblem} size={COVER_TOOLBOX.emblemPx} />}
@@ -172,10 +173,22 @@ export function CoverToolbox({ cover, displayName, photoUrl, edits, variant, req
               boxShadow: on ? `0 0 0 2px var(--book-tray), 0 0 0 3.5px ${TINT.accent}` : CONTROL_RING,
             }}
           >
-            {photoUrl ? <img src={photoUrl} alt="" className="block h-full w-full object-cover" draggable={false} /> : <ImagePlus aria-hidden="true" width={22} height={22} strokeWidth={1.5} />}
+            {photoUrl ? (
+              <span className="absolute inset-0 overflow-hidden rounded-[inherit]">
+                <img src={photoUrl} alt="" className="block h-full w-full object-cover" style={fitImageStyle(cover.photoFit)} draggable={false} />
+              </span>
+            ) : (
+              <ImagePlus aria-hidden="true" width={22} height={22} strokeWidth={1.5} />
+            )}
             <span aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ boxShadow: COVER_STYLE.windowInset }} />
           </button>
           <ChipControl {...control('cover-photo-replace', t('book.cover.toolbox.replace'), false, touch, () => edits.cover.pickPhoto())} />
+          {photoUrl && (
+            <ActionControl testId="cover-photo-fit" label={t('book.photoFit.title')} touch={touch} onPick={edits.cover.fitPhoto}>
+              <Crop aria-hidden="true" width={14} height={14} />
+              {t('book.cover.toolbox.fit')}
+            </ActionControl>
+          )}
         </ControlGroup>
         <ControlGroup title={t('book.cover.toolbox.shape')} wrap={wrap} className="flex">
           {noneChip(touch)}

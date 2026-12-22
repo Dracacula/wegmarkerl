@@ -40,6 +40,18 @@ describe('the marker layer', () => {
     expect(landing).toEqual(['n-p2', 'n-p3']);
   });
 
+  it('on a single page nothing travels, mirrors or fades while a page turns', () => {
+    const one = { mode: 'single' as const, interactive: false };
+    const styles = () => nodes().map((node) => [node.getAttribute('style'), node.closest('[data-marker-slot]')!.getAttribute('data-marker-side'), node.closest<HTMLElement>('[data-marker-slot]')!.style.left, node.textContent]);
+    const { rerender } = render(<TestMarkerLayer markers={markers} sequence={sequence} {...one} openIndex={2} leaves={{ right: sequence[2] }} />);
+    const before = styles();
+    rerender(<TestMarkerLayer markers={markers} sequence={sequence} {...one} openIndex={2} leaves={{ right: sequence[2] }} turn={{ to: 3, pivot: 'right' }} />);
+    expect(styles()).toEqual(before);
+    expect(document.querySelector('[data-marker-slot="to"], [data-marker-moving]')).toBeNull();
+    rerender(<TestMarkerLayer markers={markers} sequence={sequence} {...one} openIndex={3} leaves={{ right: sequence[3] }} />);
+    expect(styles()).toEqual(before);
+  });
+
   it('what sticks out of a covered page opens that page, in Read and in Design', () => {
     for (const interactive of [false, true]) {
       const onOpen = vi.fn();

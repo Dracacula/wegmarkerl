@@ -91,7 +91,7 @@ export function useTraySession({ book, design, variant, selected, focus, visible
 
   const choosePhoto = (ref: PageRef, page: JournalPageDocV2, element: JournalElement) => {
     const frame = element as PhotoElement;
-    pickPhoto(photoRequest(ref, page, frame, (attachmentId, placed) => commitAdd(ref, withPlacedPhoto(frame, attachmentId, placed ?? { box: frame }))));
+    pickPhoto(photoRequest(ref, page, frame, (attachmentId, placed) => commitAdd(ref, withPlacedPhoto(frame, attachmentId, placed ?? {}))));
   };
 
   const addByTap = (type: JournalElementType, opts?: TrayAddOptions) => {

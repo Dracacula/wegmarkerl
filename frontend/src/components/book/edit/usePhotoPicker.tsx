@@ -52,12 +52,11 @@ export function usePhotoPicker({ trips, uploadPhoto }: Options) {
   };
 
   const fitInto = (current: PhotoPickRequest, src: string, label: string, idOf: () => string | undefined) => {
-    const { element, presets } = current.into!;
     setFitting({
-      subject: { items: [{ id: ITEM, src, label }], index: 0, element, presets },
+      subject: { items: [{ id: ITEM, src, label }], index: 0, ...current.into },
       onDone: ({ fits, box }) => {
         const id = idOf();
-        if (!id || !box) return;
+        if (!id) return;
         close();
         current.onPick(id, { box, fit: fits[ITEM] });
       },

@@ -3,6 +3,7 @@ import { BOOK_DECOR_TYPES } from './bookScope';
 import { sanitizeMarkers, type JournalMarker } from './bookMarkers';
 import { BOOKPLATE_OPTIONS, CONTENTS_OPTIONS, COVER_OPTIONS, DIVIDERS, TAB_COLOURS } from './catalog';
 import { sanitizeElementList, type JournalElement } from './chapterDocument';
+import { parsePhotoFit, type PhotoFit } from './photoFit';
 
 export const BOOK_SCHEMA_VERSION = 3;
 
@@ -17,6 +18,7 @@ export interface JournalBookCover {
   labelPaper: string;
   windowShape: string;
   photoAttachmentId?: string | null;
+  photoFit?: PhotoFit;
 }
 
 export interface JournalBookplate {
@@ -126,6 +128,7 @@ export function parseBookDocument(json: string | null | undefined): JournalBookD
   const title = text(cover.title, BOOK_LIMITS.textChars);
   const nameLine = text(cover.nameLine, BOOK_LIMITS.textChars);
   const photo = typeof cover.photoAttachmentId === 'string' ? cover.photoAttachmentId : undefined;
+  const photoFit = photo ? parsePhotoFit(cover.photoFit) : undefined;
   const days = CONTENTS_OPTIONS.days.find((d) => d === contents.days) as JournalBookContents['days'] | undefined;
   const nameOverride = text(bookplate.nameOverride, BOOK_LIMITS.textChars);
   const note = text(bookplate.note, BOOK_LIMITS.textChars);
@@ -163,6 +166,7 @@ export function parseBookDocument(json: string | null | undefined): JournalBookD
       labelPaper: option(cover.labelPaper, COVER_OPTIONS.labelPapers, fallback.cover.labelPaper),
       windowShape: option(cover.windowShape, COVER_OPTIONS.windowShapes, fallback.cover.windowShape),
       ...(photo ? { photoAttachmentId: photo } : {}),
+      ...(photoFit ? { photoFit } : {}),
     },
     bookplate: {
       ...(nameOverride !== undefined ? { nameOverride } : {}),

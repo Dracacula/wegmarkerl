@@ -29,7 +29,7 @@ import {
   type Matrix6,
   type Point,
 } from '../domain/turnGeometry';
-import { HIDDEN_POSE, markerPoser, type MarkerPose } from './markerTurn';
+import { HIDDEN_POSE, markerPoser } from './markerTurn';
 import type { TurnDrive } from './turnDrive';
 
 export interface SpreadView {
@@ -136,13 +136,6 @@ export function TurnLayer({ from, to, dir, driver, mode, grab, drive, renderLeaf
     };
     const progress = () => Math.min(1, Math.max(0, (start.x - held.x) / (start.x - end.x)));
     const markers = markerPoser(root);
-    /** `flat` rides on the part still lying, `lifted` on the part turned over. A single page has no far side to land on: there the marker fades in at its new edge. */
-    const poseMarkers = (flat: MarkerPose, lifted: MarkerPose) => {
-      if (!single) return markers.pose(flat, lifted);
-      const turned = progress();
-      if (reverse) markers.pose({ opacity: 1 - turned }, flat);
-      else markers.pose(flat, { opacity: turned });
-    };
     const strip = (el: HTMLElement, at: Point, angle: number, length: number) => {
       el.style.transform = `translate(${at.x}px,${at.y}px) rotate(${angle}rad) scaleX(${length / TURN_STYLE.stripUnit})`;
     };
@@ -163,14 +156,14 @@ export function TurnLayer({ from, to, dir, driver, mode, grab, drive, renderLeaf
       const d = Math.hypot(dx, dy);
       if (d < 0.5) {
         cut(FLAT_FOLD(PAGE), false);
-        poseMarkers({}, HIDDEN_POSE);
+        markers.pose({}, HIDDEN_POSE);
         return;
       }
       const fold = foldLine(held, rest);
       const lying = frontClip(fold, PAGE, MARKER_FOLD_BLEED);
       const raised = backClip(fold, PAGE, MARKER_FOLD_BLEED);
       const over = `matrix(${backMatrix(fold).join(',')}) ${FLIP}`;
-      poseMarkers(
+      markers.pose(
         lying.length < 3 ? HIDDEN_POSE : { clip: polygon(mirrored ? flipX(lying) : lying) },
         raised.length < 3 ? HIDDEN_POSE : { clip: polygon(mirrored ? raised : flipX(raised)), transform: mirrored ? `${FLIP} ${over} ${FLIP}` : over }
       );
