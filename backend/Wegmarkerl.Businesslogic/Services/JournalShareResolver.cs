@@ -71,8 +71,8 @@ internal static class JournalShareResolver
             .Where(d => shownDayIds.Contains(d.Id))
             .SelectMany(d => d.Stops)
             .Select(s => s.CountryCode)
-            .Where(c => !string.IsNullOrWhiteSpace(c))
-            .Select(c => c!.Trim().ToUpperInvariant())
+            .Select(CountryCode.Normalize)
+            .OfType<string>()
             .ToHashSet(StringComparer.Ordinal);
         var book = JournalBookDocumentJson.TryDeserialize(await db.JournalBooks
             .AsNoTracking()

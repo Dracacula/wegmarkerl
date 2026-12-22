@@ -21,16 +21,11 @@ public static class JournalStampRules
         var codes = new List<string>();
         foreach (var stop in stops)
         {
-            var code = stop.CountryCode?.Trim();
-            if (code is { Length: 2 } &&
-                char.IsAsciiLetter(code[0]) && char.IsAsciiLetter(code[1]) &&
-                AtlasRules.IsStopUnlocked(tripStart, tripEnd, stop.ResolvedDate, today))
+            if (CountryCode.TryParse(stop.CountryCode, out var code)
+                && AtlasRules.IsStopUnlocked(tripStart, tripEnd, stop.ResolvedDate, today)
+                && !codes.Contains(code))
             {
-                var normalized = code.ToUpperInvariant();
-                if (!codes.Contains(normalized))
-                {
-                    codes.Add(normalized);
-                }
+                codes.Add(code);
             }
         }
 
@@ -81,5 +76,5 @@ public static class JournalStampRules
             .Where(p => p?.Elements is not null)
             .SelectMany(p => p.Elements)
             .Where(e => e?.Type == "stamp")
-            .Select(e => (e.Id, e.CountryCode?.Trim().ToUpperInvariant()));
+            .Select(e => (e.Id, CountryCode.Normalize(e.CountryCode)));
 }

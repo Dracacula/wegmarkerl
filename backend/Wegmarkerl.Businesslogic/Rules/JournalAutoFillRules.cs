@@ -371,8 +371,8 @@ public static class JournalAutoFillRules
 
     private static string? FirstUnlockedCountry(JournalAutoFillContext context) =>
         context.UnlockedCountryCodes
-            .Select(c => c?.Trim().ToUpperInvariant())
-            .FirstOrDefault(c => c is { Length: 2 } && char.IsAsciiLetter(c[0]) && char.IsAsciiLetter(c[1]));
+            .Select(c => CountryCode.TryParse(c, out var code) ? code : null)
+            .FirstOrDefault(c => c is not null);
 
     private static JournalElementDoc Stamp(string countryCode) => new()
     {

@@ -516,7 +516,7 @@ public sealed class AtlasService(
 
             foreach (var stop in orderedStops)
             {
-                var normalizedCode = NormalizeOptionalCode(stop.CountryCode);
+                var normalizedCode = CountryCode.Normalize(stop.CountryCode);
                 dayMetaByDayId.TryGetValue(stop.DayId, out var stopDayMeta);
                 stops.Add(new JournalStopDto(
                     stop.StopId,
@@ -769,9 +769,6 @@ public sealed class AtlasService(
         AttachmentOwnerType OwnerType,
         Guid OwnerId,
         DateTimeOffset CreatedAt);
-
-    private static string? NormalizeOptionalCode(string? rawCode) =>
-        string.IsNullOrWhiteSpace(rawCode) ? null : rawCode.Trim().ToUpperInvariant();
 
     private sealed record AtlasStopRow(
         Guid TripId,

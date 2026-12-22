@@ -507,9 +507,7 @@ public sealed class ShareProjectionService(
 
             foreach (var stop in orderedStops)
             {
-                var normalizedCode = string.IsNullOrWhiteSpace(stop.CountryCode)
-                    ? null
-                    : stop.CountryCode.Trim().ToUpperInvariant();
+                var normalizedCode = CountryCode.Normalize(stop.CountryCode);
 
                 string? categoryName = stop.CategoryId.HasValue && categoryNameById.TryGetValue(stop.CategoryId.Value, out var name)
                     ? name

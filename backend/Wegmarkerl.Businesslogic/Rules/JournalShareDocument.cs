@@ -44,13 +44,13 @@ public static class JournalShareDocument
         doc.RemovedDayKeys = doc.RemovedDayKeys.Where(k => IsShown(k, shownDayIds)).ToList();
 
         var shownCountries = (shownCountryCodes ?? new HashSet<string>())
-            .Select(c => c.Trim().ToUpperInvariant())
+            .Select(CountryCode.Normalize)
             .ToHashSet(StringComparer.Ordinal);
         foreach (var page in doc.Pages)
         {
             page.Elements.RemoveAll(e => e.Type == "stamp"
                 && e.CountryCode is { } code
-                && !shownCountries.Contains(code.Trim().ToUpperInvariant()));
+                && !shownCountries.Contains(CountryCode.Normalize(code)));
         }
 
         if (!includeTickets)

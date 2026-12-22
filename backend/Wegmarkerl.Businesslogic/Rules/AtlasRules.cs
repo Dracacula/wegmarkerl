@@ -119,7 +119,7 @@ public static class AtlasRules
         var normalizedScratches = new Dictionary<string, AtlasScratchFact>(StringComparer.Ordinal);
         foreach (var (key, fact) in scratches)
         {
-            var code = NormalizeCode(string.IsNullOrWhiteSpace(fact.CountryCode) ? key : fact.CountryCode);
+            var code = CountryCode.Normalize(string.IsNullOrWhiteSpace(fact.CountryCode) ? key : fact.CountryCode);
             if (code is not null)
             {
                 normalizedScratches[code] = fact;
@@ -134,7 +134,7 @@ public static class AtlasRules
                 continue;
             }
 
-            var code = NormalizeCode(stop.CountryCode);
+            var code = CountryCode.Normalize(stop.CountryCode);
             if (code is null)
             {
                 continue;
@@ -232,16 +232,6 @@ public static class AtlasRules
         }
 
         return new AtlasEvaluation(countries, scratchedCount, underFoilCount, plannedCount);
-    }
-
-    private static string? NormalizeCode(string? rawCode)
-    {
-        if (string.IsNullOrWhiteSpace(rawCode))
-        {
-            return null;
-        }
-
-        return rawCode.Trim().ToUpperInvariant();
     }
 
     private static int CompareFirstVisit(AtlasTripStopFact left, AtlasTripStopFact right)

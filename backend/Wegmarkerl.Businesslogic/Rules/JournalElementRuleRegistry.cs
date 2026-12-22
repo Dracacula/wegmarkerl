@@ -76,12 +76,11 @@ public static class JournalElementRuleRegistry
         string countryKey = LegacyStampKey;
         if (element.CountryCode is not null)
         {
-            var code = element.CountryCode.Trim();
-            if (code.Length != 2 || !char.IsAsciiLetter(code[0]) || !char.IsAsciiLetter(code[1]))
+            if (!CountryCode.TryParse(element.CountryCode, out var code))
             {
                 return $"Stamp element '{element.Id}' has an invalid countryCode.";
             }
-            countryKey = code.ToUpperInvariant();
+            countryKey = code;
 
             if (!IsGrandfatheredStamp(element.Id, countryKey, context) && !context.UnlockedCountryCodes.Contains(countryKey))
             {
