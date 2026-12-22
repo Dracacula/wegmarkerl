@@ -24,6 +24,56 @@ public sealed class JournalDocumentValidatorTests
         if (!valid) Assert.Contains("stampStyle", result.Error!, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Theory]
+    [InlineData(0.5, 0.5, 1, true)]
+    [InlineData(0, 1, 3, true)]
+    [InlineData(-0.01, 0.5, 1, false)]
+    [InlineData(0.5, 1.01, 1, false)]
+    [InlineData(0.5, 0.5, 0.99, false)]
+    [InlineData(0.5, 0.5, 3.01, false)]
+    public void PhotoFit_IsAcceptedOnlyInsideItsLimits(double x, double y, double zoom, bool valid)
+    {
+        var imgId = Guid.NewGuid();
+        var fit = new JournalPhotoFitDoc { X = x, Y = y, Zoom = zoom };
+
+        var single = CreateValidDocument(imgId);
+        single.Pages[0].Elements.Single(e => e.Type == "photo").Fit = fit;
+        Assert.Equal(valid, Check(JournalDocumentJson.Serialize(single), new HashSet<Guid> { imgId }).IsValid);
+
+        var gallery = CreateValidDocument();
+        gallery.Pages[0].Elements.Single(e => e.Type == "gallery").Fits = new() { [imgId.ToString()] = fit };
+        Assert.Equal(valid, Check(JournalDocumentJson.Serialize(gallery), new HashSet<Guid>()).IsValid);
+    }
+
+    [Fact]
+    public void GalleryFits_NeedAttachmentIdsAndStayBounded()
+    {
+        var doc = CreateValidDocument();
+        var gallery = doc.Pages[0].Elements.Single(e => e.Type == "gallery");
+        var fit = new JournalPhotoFitDoc { X = 0.5, Y = 0.5, Zoom = 2 };
+
+        gallery.Fits = new() { ["not-an-id"] = fit };
+        Assert.False(Check(JournalDocumentJson.Serialize(doc), new HashSet<Guid>()).IsValid);
+
+        gallery.Fits = Enumerable.Range(0, JournalPhotoFits.MaxPerGallery).ToDictionary(_ => Guid.NewGuid().ToString(), _ => fit);
+        Assert.True(Check(JournalDocumentJson.Serialize(doc), new HashSet<Guid>()).IsValid);
+
+        gallery.Fits[Guid.NewGuid().ToString()] = fit;
+        Assert.False(Check(JournalDocumentJson.Serialize(doc), new HashSet<Guid>()).IsValid);
+    }
+
+    [Fact]
+    public void PhotoFit_SurvivesTheServersOwnCopy()
+    {
+        var imgId = Guid.NewGuid();
+        var doc = CreateValidDocument(imgId);
+        doc.Pages[0].Elements.Single(e => e.Type == "photo").Fit = new JournalPhotoFitDoc { X = 0.2, Y = 0.8, Zoom = 1.5 };
+
+        var fit = JournalDocumentJson.Clone(doc).Pages[0].Elements.Single(e => e.Type == "photo").Fit!;
+
+        Assert.Equal((0.2, 0.8, 1.5), (fit.X, fit.Y, fit.Zoom));
+    }
+
     private static JournalDocument CreateValidDocument(Guid? tripImageId = null)
     {
         var dayId = Guid.NewGuid().ToString();

@@ -1200,6 +1200,10 @@ public sealed class BackupService(
                     continue;
                 }
 
+                element.Fits = JournalPhotoFits.Remap(
+                    element.Fits,
+                    id => attachmentMap.TryGetValue(id, out var newId) && importedImageIds.Contains(newId) ? newId : null);
+
                 if (element.Type is "stops" or "gallery")
                 {
                     if (element.DayId is not null && Guid.TryParse(element.DayId, out var oldElemDayId))

@@ -171,6 +171,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
     trayVariant,
     ribbon: { colour: book.doc.ribbon?.colour, shown: todayOpen, edits, stepped: steppedToday },
     pickPhoto: photos.open,
+    openFit: photos.fit,
     pageTabs: [bookplateTab, contentsTab, chapterTab].filter((tab) => tab !== undefined),
   });
   const ribbonDrag = useRibbonDrag({ design: design.design, selected: design.ribbon.selected, x: book.doc.ribbon?.x, side: todaySide, onSelect: design.ribbon.select, onMove: design.ribbon.move });
@@ -201,11 +202,14 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
   gestureContext.current = { hasSelection: design.selectedId !== undefined || design.markerId !== null };
 
   const commitHistory = history.commit;
+  const fitPhoto = useRef(design.fitPhoto);
+  fitPhoto.current = design.fitPhoto;
   const actions = useMemo<BookActions>(
     () => ({
       openLightbox: (images, imageIndex, origin) => setLightbox({ images, index: imageIndex, origin }),
       openCountry: (code) => onNavigateToAtlas(code),
       commitEdit: commitHistory,
+      fitPhoto: (attachmentId) => fitPhoto.current(attachmentId),
     }),
     [onNavigateToAtlas, commitHistory]
   );

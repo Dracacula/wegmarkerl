@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-lang="en" data-motion="full">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Journal photo fit: design sheet</title>
+<style>
+@font-face{font-family:'Fraunces Variable';font-weight:100 900;src:local('Fraunces Variable'),url(../../../frontend/node_modules/@fontsource-variable/fraunces/files/fraunces-latin-wght-normal.woff2) format('woff2')}
+@font-face{font-family:'Plus Jakarta Sans Variable';font-weight:200 800;src:local('Plus Jakarta Sans Variable'),url(../../../frontend/node_modules/@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2) format('woff2')}
+@font-face{font-family:'Instrument Sans Variable';font-weight:400 700;src:local('Instrument Sans Variable'),url(../../../frontend/node_modules/@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2) format('woff2')}
+@font-face{font-family:'Kalam';font-weight:400;src:local('Kalam'),url(../../../frontend/node_modules/@fontsource/kalam/files/kalam-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Barlow Semi Condensed';font-weight:500;src:local('Barlow Semi Condensed Medium'),url(../../../frontend/node_modules/@fontsource/barlow-semi-condensed/files/barlow-semi-condensed-latin-500-normal.woff2) format('woff2')}
+
+/* Tokens copied from frontend/src/theme/tokens.css. Nothing in these two blocks is new. */
+:root{
+--surface:#FFFFFF;--surface-elevated:#FFFFFF;--surface-hover:rgb(21 34 43/.05);
+--ink-primary:#15222B;--ink-secondary:#3C505C;--ink-muted:#5A6B78;--ink-inverse:#FFFFFF;
+--route-primary:#1B5E4B;--danger-soft:rgb(184 59 46/.10);--danger-ink:#9E2A1E;--walk-accent-soft:rgb(201 122 22/.12);--warning-ink:#8A4F07;
+--border-subtle:rgb(21 34 43/.08);--border-strong:rgb(21 34 43/.16);
+--elevation-card:0 0 0 1px rgb(21 34 43/.07),0 1px 2px -1px rgb(21 34 43/.08),0 2px 4px rgb(21 34 43/.04);
+--elevation-drawer:0 0 0 1px rgb(21 34 43/.08),0 24px 48px -12px rgb(21 34 43/.22);
+--book-desk:#E2DAC8;--book-desk-ink:#2A2920;--book-desk-muted:#675F4E;--book-desk-line:rgb(60 48 20/.16);
+--book-linen:#1B5E4B;--book-paper:#FAF7F0;--book-paper-warm:#F3EDE0;--book-print:#FFFEFA;--book-print-ink:#3A3A36;
+--book-ink:#15222B;--book-ink-2:#3C505C;--book-ink-3:#5A6B78;--book-pencil:#8D979C;
+--book-brass:#B5873A;--book-brass-ink:#7A5514;--book-brass-soft:rgb(181 135 58/.14);
+--book-green:#1B5E4B;--book-green-ink:#174F40;--book-green-soft:rgb(27 94 75/.10);--book-on-green:#FFFFFF;
+--book-tray:#FBF8F1;--book-pop:#FFFDF8;--book-rule:rgb(21 34 43/.09);--book-rule-strong:rgb(21 34 43/.2);--book-tape:rgb(224 198 142/.74);
+--book-focus:#1B5E4B;--book-gutter-deep:rgb(28 24 18/.24);
+--book-shadow-photo:0 1px 2px rgb(40 30 10/.16),0 6px 14px -4px rgb(40 30 10/.24);
+--book-shadow-tray:0 -6px 16px -8px rgb(30 22 8/.3);
+--book-shadow-pop:0 0 0 1px rgb(60 48 20/.10),0 4px 10px -2px rgb(40 30 10/.12),0 16px 32px -8px rgb(40 30 10/.24);
+--radius-inner:4px;--radius-control:8px;--radius-card:12px;--radius-drawer:16px;
+--font-sans:'Plus Jakarta Sans Variable','Instrument Sans Variable',ui-sans-serif,system-ui,sans-serif;
+--font-serif:'Fraunces Variable',Georgia,'Times New Roman',serif;
+--font-numeric:'Barlow Semi Condensed',var(--font-sans);
+--font-hand:'Kalam','Segoe Print','Bradley Hand',cursive;
+--font-label:'Instrument Sans Variable',ui-sans-serif,system-ui,sans-serif;
+--ease-out:cubic-bezier(.23,1,.32,1);--dur-press:120ms;--dur-pop:160ms;--dur-exit:140ms;
+}
+[data-theme=dark]{
+--surface:#151E25;--surface-elevated:#1B262F;--surface-hover:rgb(255 255 255/.05);
+--ink-primary:#E6ECEF;--ink-secondary:#AFC0CA;--ink-muted:#8396A3;--ink-inverse:#0E1419;
+--route-primary:#3DAE8B;--danger-soft:rgb(232 110 97/.16);--danger-ink:#F79489;--walk-accent-soft:rgb(229 169 76/.16);--warning-ink:#F2C478;
+--border-subtle:rgb(255 255 255/.08);--border-strong:rgb(255 255 255/.16);
+--elevation-card:0 0 0 1px rgb(255 255 255/.08);--elevation-drawer:0 0 0 1px rgb(255 255 255/.12),0 24px 48px rgb(0 0 0/.6);
+--book-desk:#101816;--book-desk-ink:#E9E4D6;--book-desk-muted:#9AA29B;--book-desk-line:rgb(255 244 214/.13);
+--book-linen:#143C31;--book-paper:#25221A;--book-paper-warm:#2E2A20;--book-print:#E9E5DA;--book-print-ink:#3A3A36;
+--book-ink:#EEE9DC;--book-ink-2:#CFC8B6;--book-ink-3:#A8A08C;--book-pencil:#857D6B;
+--book-brass:#D4A44C;--book-brass-ink:#E3BE74;--book-brass-soft:rgb(212 164 76/.16);
+--book-green:#3F9C80;--book-green-ink:#7FCBB0;--book-green-soft:rgb(95 180 150/.14);--book-on-green:#06201A;
+--book-tray:#201E17;--book-pop:#2B2820;--book-rule:rgb(255 244 214/.10);--book-rule-strong:rgb(255 244 214/.22);--book-tape:rgb(214 184 122/.42);
+--book-focus:#7FCBB0;--book-gutter-deep:rgb(0 0 0/.55);
+--book-shadow-photo:0 1px 3px rgb(0 0 0/.4),0 8px 16px -4px rgb(0 0 0/.5);
+--book-shadow-tray:0 -6px 16px -8px rgb(0 0 0/.5);
+--book-shadow-pop:0 0 0 1px rgb(255 244 214/.11),0 16px 32px -8px rgb(0 0 0/.6);
+}
+
+/* Sheet */
+*{box-sizing:border-box}
+body{margin:0;background:var(--book-desk);color:var(--book-desk-ink);font:14px/1.5 var(--font-sans);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+.wrap{max-width:1400px;margin:0 auto;padding:0 20px 64px}
+.bar{position:sticky;top:0;z-index:50;background:var(--book-desk);border-bottom:1px solid var(--book-desk-line)}
+.bar-in{max-width:1400px;margin:0 auto;padding:8px 20px;display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
+.bar h1{font:600 18px/1.2 var(--font-serif);letter-spacing:-.01em;margin:0;margin-inline-end:auto}
+.jump{display:flex;gap:2px}
+.jump a{display:grid;place-items:center;width:28px;height:32px;border-radius:var(--radius-control);font:600 13px var(--font-label);color:var(--book-desk-muted);text-decoration:none}
+.lead{margin:20px 0 0;max-width:76ch;color:var(--book-desk-muted)}
+.lead b{color:var(--book-desk-ink);font-weight:600}
+.seg{display:inline-flex;gap:2px;padding:3px;border-radius:10px;background:var(--book-rule);max-width:100%;overflow-x:auto}
+.seg button{height:32px;padding:0 12px;border:0;border-radius:var(--radius-control);background:none;font-weight:600;color:var(--book-ink-3);white-space:nowrap;flex:none}
+.bar .seg button,.tools .seg button{color:var(--book-desk-muted)}
+.seg button[aria-pressed=true]{background:var(--book-pop);color:var(--book-ink);box-shadow:0 1px 2px rgb(40 30 10/.16)}
+.tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;margin-top:16px}
+.tools label{font:600 12px var(--font-label);color:var(--book-desk-muted);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.panel{background:var(--book-tray);color:var(--book-ink);border-radius:var(--radius-card);box-shadow:var(--book-shadow-pop);padding:20px;margin-top:20px;container-type:inline-size}
+.panel>header{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.key{display:grid;place-items:center;width:28px;height:28px;flex:none;border-radius:var(--radius-control);background:var(--book-green);color:var(--book-on-green);font:700 14px var(--font-label)}
+h2{font:600 20px/1.2 var(--font-serif);letter-spacing:-.01em;margin:0;text-wrap:balance}
+h3{font:600 14px/1.3 var(--font-sans);margin:0 0 6px}
+.cap{margin:8px 0 0;max-width:92ch;font-size:13px;color:var(--book-ink-2);text-wrap:pretty}
+.cap b{color:var(--book-ink)}
+.rec{font:600 12px var(--font-label);padding:3px 8px;border-radius:999px;background:var(--book-green-soft);color:var(--book-green-ink)}
+.new{font:600 11px var(--font-label);padding:1px 6px;border-radius:999px;background:var(--book-brass-soft);color:var(--book-brass-ink);margin-inline-end:4px}
+code{font:500 12px var(--font-numeric);background:var(--book-rule);padding:1px 4px;border-radius:3px}
+.devs{display:grid;grid-template-columns:390px minmax(0,1fr);gap:20px;align-items:start;margin-top:14px}
+@container (max-width:900px){.devs{grid-template-columns:minmax(0,1fr)}}
+.dl{font:600 12px var(--font-label);color:var(--book-ink-3);margin:0 0 6px}
+.scaler{position:relative;width:100%;border-radius:var(--radius-control);overflow:hidden;box-shadow:0 0 0 1px var(--book-rule-strong)}
+.dev{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;display:flex;flex-direction:column;background:var(--book-desk);color:var(--book-desk-ink);font:14px/1.5 var(--font-sans)}
+.ph{width:390px;height:844px}.dk{width:1280px;height:800px}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:8px 32px;margin-top:12px}
+.legend ul{margin:0;padding:0;list-style:none}
+.legend li{padding:5px 0;border-bottom:1px solid var(--book-rule);font-size:13px;color:var(--book-ink-2)}
+.legend li b{color:var(--book-ink)}
+
+/* Book stand-in (existing look, simplified) */
+.tb{flex:none;height:52px;display:flex;align-items:center;gap:8px;padding:0 12px;border-bottom:1px solid var(--book-desk-line)}
+.dk .tb{height:56px;padding:0 20px}
+.tb b{font:600 15px var(--font-sans);margin-inline-end:auto}
+.ibtn{display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:var(--radius-control);background:none;color:var(--book-desk-muted)}
+.bkw{flex:1;min-height:0;display:grid;place-items:center}
+.dk .bkw{padding:16px}
+.bk{display:flex;width:100%;height:100%}
+.dk .bk{width:auto;aspect-ratio:984/664;border-radius:5px;box-shadow:0 0 0 3px var(--book-linen),0 10px 18px -8px rgb(16 12 4/.5)}
+.pg{flex:1;min-width:0;background:var(--book-paper);color:var(--book-ink);padding:7% 8%;overflow:hidden;position:relative}
+.dk .pg+.pg{box-shadow:inset 14px 0 16px -12px var(--book-gutter-deep)}
+.pdate{font:600 11.5px var(--font-label);color:var(--book-ink-3)}
+.ptitle{font:600 22px/1.2 var(--font-serif);letter-spacing:-.01em;margin:2px 0 10px}
+.ptxt{font:400 14px/1.5 var(--font-hand);color:var(--book-ink-2);margin:0 0 8px}
+.phh{height:120px;margin-bottom:12px;border:1.5px dashed var(--book-rule-strong);display:grid;place-items:center;font:400 13px var(--font-hand);color:var(--book-ink-3)}
+
+/* Photo element: same construction as PhotoView.tsx */
+.fbox{position:relative;flex:none;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;outline:0}
+.fbox.mv{cursor:grabbing}
+.fbox:focus-visible{outline:2px solid var(--book-focus);outline-offset:2px}
+.fit[data-mode=page] .fbox:focus-visible{outline-offset:8px}
+.fbox.sw{animation:sw var(--dur-pop) var(--ease-out)}
+@keyframes sw{from{opacity:.4}}
+.frame{position:absolute;inset:0;z-index:1;display:flex;flex-direction:column}
+.frame[data-frame=polaroid]{border-radius:2px;border:1px solid var(--book-rule);background:var(--book-print);box-shadow:var(--book-shadow-photo);padding:calc(1.3*var(--ju)) calc(1.3*var(--ju)) calc(2.4*var(--ju))}
+.frame[data-frame=taped]{border-radius:2px;box-shadow:var(--book-shadow-photo)}
+.frame[data-frame=deckle]{border:1px solid var(--book-rule-strong);background:var(--book-print);padding:calc(1.6*var(--ju));clip-path:polygon(1% 0%,6% 1.2%,14% .2%,23% 1.4%,34% .3%,46% 1.3%,58% .2%,70% 1.4%,82% .3%,93% 1.2%,99% .2%,100% 12%,98.8% 26%,99.8% 42%,98.9% 58%,100% 76%,99% 98%,90% 99.6%,78% 98.5%,65% 99.8%,52% 98.7%,40% 99.7%,28% 98.6%,16% 99.8%,6% 98.8%,.8% 99.6%,0% 84%,1.1% 68%,.2% 52%,1.2% 36%,.1% 20%,1% 8%)}
+.frame[data-frame=clean] .open{border-radius:calc(.8*var(--ju))}
+.open{flex:1;min-height:0;overflow:hidden;position:relative;background:var(--book-paper-warm)}
+.pic,.ghost{position:absolute;left:0;top:0;display:block;will-change:transform}
+.ghost{opacity:0;transition:opacity var(--dur-exit)}
+.fbox.mv .ghost{opacity:.3}
+.capt{display:none;padding:calc(.9*var(--ju)) calc(.4*var(--ju)) 0;text-align:center;font:400 calc(2.9*var(--ju))/1.3 var(--font-hand);color:var(--book-print-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[data-frame=polaroid] .capt,[data-frame=deckle] .capt{display:block}
+.tape{display:none;position:absolute;left:50%;top:0;z-index:2;width:36%;height:11%;transform:translate(-50%,-50%) rotate(-2deg);background:var(--book-tape)}
+[data-frame=taped] .tape{display:block}
+.selb{display:none;position:absolute;inset:-6px;z-index:3;border:1.5px dashed var(--book-brass);pointer-events:none}
+.fit[data-mode=page] .selb{display:block}
+.selb b{position:absolute;width:16px;height:16px;border-radius:2px;background:var(--book-pop);border:1.5px solid var(--book-brass)}
+.selb b:nth-child(1){left:-9px;top:-9px}.selb b:nth-child(2){right:-9px;top:-9px}.selb b:nth-child(3){left:-9px;bottom:-9px}.selb b:nth-child(4){right:-9px;bottom:-9px}
+.fit[data-mode=page]{margin:12px 0 18px}
+.fit[data-mode=fill]{position:absolute;inset:0}
+.fit[data-lock] .fbox{pointer-events:none}
+
+/* Dialog chrome: components/ui/dialog.tsx and button.tsx */
+.ov{position:absolute;inset:0;background:rgb(0 0 0/.45)}
+.dlg{position:absolute;left:0;right:0;bottom:0;max-height:92%;display:flex;flex-direction:column;background:var(--surface-elevated);color:var(--ink-primary);border-radius:var(--radius-drawer) var(--radius-drawer) 0 0;box-shadow:var(--elevation-drawer)}
+.dk .dlg{left:50%;top:50%;right:auto;bottom:auto;width:640px;max-height:90%;transform:translate(-50%,-50%);border-radius:var(--radius-drawer)}
+.dh{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:6px 16px;border-bottom:1px solid var(--border-subtle)}
+.dt{font:600 18px/1.375 var(--font-sans)}
+.x{display:grid;place-items:center;width:44px;height:44px;margin-inline-end:-6px;border:0;border-radius:var(--radius-control);background:none;color:var(--ink-muted)}
+.db{flex:1;min-height:0;overflow-y:auto;padding:16px}
+.df{flex:none;display:flex;justify-content:flex-end;gap:8px;padding:12px 16px;border-top:1px solid var(--border-subtle)}
+.dk .dh,.dk .df{padding-inline:24px}.dk .db{padding:24px}.dk .x{width:36px;height:36px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 14px;border:1px solid transparent;border-radius:var(--radius-control);font:600 14px var(--font-sans);white-space:nowrap;transition:transform var(--dur-press) var(--ease-out)}
+.dk .btn{height:36px}
+.btn.sm{height:36px;padding:0 10px;font:500 13px var(--font-sans)}.dk .btn.sm{height:32px}
+.btn.sec{background:var(--surface);color:var(--ink-primary);box-shadow:var(--elevation-card)}
+.btn.pri{background:var(--route-primary);color:var(--ink-inverse)}
+.btn:active{transform:scale(.97)}.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn:focus-visible,.x:focus-visible,.ot:focus-visible,.chip:focus-visible,.gt:focus-visible{outline:2px solid var(--book-focus);outline-offset:2px}
+.go .sp,.go .l2{display:none}
+[data-st=up] .go .sp,[data-st=up] .go .l2{display:inline-flex}[data-st=up] .go .l1{display:none}
+.spin{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* The journal surface inside the dialog: paper stage above, toolbox controls below */
+.jb{border-radius:var(--radius-card);overflow:hidden;box-shadow:0 0 0 1px var(--border-subtle)}
+.stg{height:248px;display:grid;place-items:center;overflow:hidden;background:var(--book-paper)}
+.tr{background:var(--book-tray);color:var(--book-ink);border-top:1px solid var(--book-rule);padding:12px;display:flex;flex-direction:column;gap:12px}
+.two{display:flex;gap:16px}.two .col{display:flex;flex-direction:column;gap:12px}
+.dk .jb{display:flex}.dk .stg{flex:1;height:auto;min-height:372px}.dk .tr{width:262px;flex:none;border-top:0;border-inline-start:1px solid var(--book-rule);padding:16px}
+.dk .two{flex-direction:column;gap:12px}
+
+/* Toolbox controls: edit/TrayControls.tsx (ControlGroup, PictureTile, action chip) */
+.grp{display:flex;flex-direction:column;gap:6px;flex:none;min-width:0}
+.gl{display:flex;align-items:center;gap:4px;font:500 11px/11px var(--font-sans);color:var(--book-ink-3);white-space:nowrap}
+.gl b{font-weight:600;color:var(--book-ink-2)}.gl b.n{font:500 12px/11px var(--font-numeric)}
+.tl{display:flex;gap:8px}
+.ot{display:grid;place-items:center;align-content:center;gap:4px;flex:none;width:66px;height:60px;padding:0 2px;border:0;border-radius:8px;font:500 11px/1.1 var(--font-sans);color:var(--book-ink-2);background:var(--book-pop);box-shadow:0 0 0 1px var(--book-rule-strong);transition:transform var(--dur-press) var(--ease-out)}
+.ot:active{transform:scale(.97)}
+.ot[aria-pressed=true]{color:var(--book-ink);box-shadow:0 0 0 1.5px var(--book-green)}
+.ot .p{width:30px;height:24px;display:grid;place-items:center}
+.ot span{max-width:100%;overflow:hidden;white-space:nowrap}
+.shp{display:block;border:1.5px solid currentColor;border-radius:2px}
+.shp.portrait{width:15px;height:20px}.shp.landscape{width:22px;height:16.5px}.shp.square{width:18px;height:18px}
+.mp{display:block;width:17px;height:24px;padding:2px;background:var(--book-paper);box-shadow:0 0 0 1px var(--book-rule-strong)}
+.mp i{display:block;max-height:100%;aspect-ratio:var(--ar);background:var(--book-brass)}
+.chip{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;min-height:28px;padding:4px 9px;border:0;border-radius:6px;font:500 12px/1.33 var(--font-sans);color:var(--book-ink);background:var(--book-pop);box-shadow:0 0 0 1px var(--book-rule-strong)}
+.chip.sq{width:44px;height:44px;padding:0}.dk .chip.sq{width:32px;height:32px}
+.ph .chip.rs::after{content:"";position:absolute;inset:-8px 0}
+.zr{display:flex;align-items:center;gap:8px}
+.zg .gl{min-height:28px}.zg .rs{margin-inline-start:auto}
+.pvw{display:flex;flex-direction:column;gap:6px;min-width:0}
+.dk .pvw{flex-direction:row;align-items:center;gap:12px}
+.pv{flex:none;width:84px;height:118px;padding:9px 8px;overflow:hidden;background:var(--book-paper);box-shadow:0 0 0 1px var(--book-rule-strong)}
+.dk .pv{width:60px;height:84px;padding:6px}
+.pv u{display:block;width:55%;height:3px;margin-bottom:4px;background:var(--book-ink-3);border-radius:1px}
+.pvb{background:var(--book-brass-soft);outline:1.5px dashed var(--book-brass);outline-offset:-1.5px}
+.pvl{height:100px;margin-top:5px;opacity:.5;background:repeating-linear-gradient(var(--book-pencil) 0 1.5px,transparent 1.5px 6px)}
+.pvt{font:500 11px/1.35 var(--font-sans);color:var(--book-ink-2)}
+
+/* new: zoom slider. No slider exists in components/ui. Built from existing values only. */
+.rg{flex:1;min-width:0;height:44px;margin:0;background:none;-webkit-appearance:none;appearance:none;cursor:pointer}
+.dk .rg{height:32px}
+.rg::-webkit-slider-runnable-track{height:4px;border-radius:999px;background:linear-gradient(90deg,var(--book-green) var(--f,0%),var(--book-rule-strong) var(--f,0%))}
+.rg::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-8px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px var(--book-rule-strong),0 1px 2px rgb(0 0 0/.25)}
+.rg::-moz-range-track{height:4px;border-radius:999px;background:var(--book-rule-strong)}
+.rg::-moz-range-progress{height:4px;border-radius:999px;background:var(--book-green)}
+.rg::-moz-range-thumb{width:20px;height:20px;border:0;border-radius:50%;background:#fff;box-shadow:0 0 0 1px var(--book-rule-strong),0 1px 2px rgb(0 0 0/.25)}
+.rg:focus-visible{outline:2px solid var(--book-focus);outline-offset:2px;border-radius:8px}
+
+/* One status line: hint, uploading, failed, too small. Same slot, so nothing jumps. */
+.stat{min-height:56px;margin-top:12px;font:400 13px/1.4 var(--font-sans);color:var(--ink-muted)}
+.dk .stat{min-height:40px}
+.stat>*{display:none;align-items:center;gap:8px}
+.stat .ic{flex:none}
+.ic{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.s-fail,.s-warn{padding:8px 12px;border-radius:var(--radius-control)}
+.s-fail{background:var(--danger-soft);color:var(--danger-ink)}.s-fail .btn{margin-inline-start:auto}
+.s-warn{background:var(--walk-accent-soft);color:var(--warning-ink)}
+[data-st=ready]:not([data-warn]) .s-hint,[data-st=up] .s-up,[data-st=fail] .s-fail,[data-st=ready][data-warn] .s-warn{display:flex}
+.ph .hd,.dk .hp{display:none!important}
+.stat.float{display:none;position:absolute;z-index:5;left:12px;right:12px;bottom:162px;min-height:0;margin:0;padding:8px 12px;border-radius:var(--radius-control);background:var(--book-pop);color:var(--book-ink-2);box-shadow:var(--book-shadow-pop)}
+.dk .stat.float{left:auto;right:20px;width:420px}
+[data-st=up] .float,[data-st=fail] .float,[data-warn] .float{display:block}
+.float .s-fail,.float .s-warn{padding:0;background:none}
+
+/* B: toolbox tray */
+.tray{flex:none;height:150px;display:flex;flex-direction:column;background:var(--book-tray);color:var(--book-ink);box-shadow:var(--book-shadow-tray);position:relative;z-index:4}
+.tt{flex:none;height:40px;display:flex;align-items:center;gap:16px;padding:0 12px;border-bottom:1px solid var(--book-rule)}
+.dk .tt{padding:0 20px}
+.tt .seg{padding:2px}.tt .seg button{height:30px}
+.tt .s-hint{font-size:12px;color:var(--book-ink-3)}
+.trow{flex:1;min-height:0;display:flex;align-items:center;gap:28px;padding:0 12px;overflow-x:auto;scrollbar-width:none}
+.ph .trow{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
+.dk .trow{padding:0 20px}
+.trow .zg{width:250px}.trow .zr{min-height:60px}
+
+/* c: gallery */
+.gm{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start;margin-top:14px}
+.gpaper{flex:none;width:320px;max-width:100%;padding:22px 26px;background:var(--book-paper);box-shadow:0 0 0 1px var(--book-rule)}
+.gal{display:grid;gap:4px;height:204px;margin-top:8px}
+.gal[data-l=grid]{grid-template:1fr 1fr/1fr 1fr}
+.gal[data-l=collage]{grid-template:1fr 1fr 1fr/3fr 2fr}
+.gal[data-l=collage] .gt:first-child{grid-row:1/4}
+.gal[data-l=film]{grid-template:1fr/repeat(4,1fr);height:104px;gap:6px;padding:10px 8px;background:var(--book-print-ink)}
+.gt{position:relative;min-width:0;min-height:0;cursor:pointer}
+.gt[aria-pressed=true]{outline:1.5px dashed var(--book-brass);outline-offset:2px;z-index:1}
+.gm .dlg{position:relative;inset:auto;width:390px;max-width:100%;max-height:none;border-radius:var(--radius-drawer)}
+.gm .stg{height:220px}
+.step{display:flex;align-items:center;gap:8px;font:500 12px var(--font-sans);color:var(--book-ink-2)}
+.step span{flex:1;text-align:center}
+.gnote{margin:0;font:400 12px/1.4 var(--font-sans);color:var(--book-ink-3)}
+.entry{display:inline-flex;align-items:center;gap:28px;margin-top:10px;padding:12px 16px;max-width:100%;overflow-x:auto;background:var(--book-tray);border-radius:var(--radius-control);box-shadow:0 0 0 1px var(--book-rule-strong)}
+
+html[data-motion=reduced] *{transition:none!important;animation:none!important}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<svg hidden>
+<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></symbol>
+<symbol id="i-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+<symbol id="i-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+<symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+<symbol id="i-zin" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3M11 8v6M8 11h6"/></symbol>
+<symbol id="i-zout" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3M8 11h6"/></symbol>
+<symbol id="i-loader" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></symbol>
+<symbol id="i-tri" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></symbol>
+<symbol id="i-crop" viewBox="0 0 24 24"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></symbol>
+</g>
+<!-- Stand-in photo, 4:3. Its colours are not design values. -->
+<symbol id="pic" viewBox="0 0 400 300" preserveAspectRatio="none">
+<rect width="400" height="300" fill="#BFD9E6"/><rect width="400" height="110" fill="#9CC3DA"/>
+<circle cx="86" cy="60" r="20" fill="#F7E3A0"/>
+<path d="M0 150 60 92l40 34 52-66 60 70 44-40 64 62 80-50v98H0z" fill="#7C97A8"/>
+<path d="M131 86l21-26 20 23-13-4-8 9-9-9z" fill="#F4F7F7"/>
+<path d="M0 172 70 140l70 30 90-44 80 36 90-30v80H0z" fill="#3F6B57"/>
+<rect y="178" width="400" height="122" fill="#5E94A8"/>
+<path d="M40 214h70M150 232h90M250 206h60M70 268h110" stroke="#DCEBF0" stroke-width="2" opacity=".5"/>
+<path d="M230 300c30-40 90-56 170-52v52z" fill="#C9B88E"/>
+<rect x="300" y="216" width="46" height="30" fill="#EDE3CF"/><path d="M294 218l29-22 29 22z" fill="#B4472F"/><rect x="318" y="228" width="10" height="18" fill="#5B4632"/>
+<path d="M248 262h60v6h-60z" fill="#7A5B3A"/><path d="M120 246h44l-8 12h-28z" fill="#B4472F"/><path d="M366 246l12-40 12 40z" fill="#2F5545"/>
+</symbol>
+</svg>
+
+<div class="bar"><div class="bar-in">
+  <h1>Journal photo fit</h1>
+  <nav class="jump" aria-label="Panels"><a href="#a">a</a><a href="#b">b</a><a href="#c">c</a><a href="#d">d</a><a href="#legend">i</a><a href="#choices">?</a></nav>
+  <div class="seg" data-g="theme"><button data-v="light">Light</button><button data-v="dark">Dark</button></div>
+  <div class="seg" data-g="lang"><button data-v="en">EN</button><button data-v="de">DE</button></div>
+  <div class="seg" data-g="motion"><button data-v="full">Motion</button><button data-v="reduced">Reduced</button></div>
+</div></div>
+
+<div class="wrap">
+<p class="lead"><b>Design sheet, 22 December 2026.</b> A "Fit photo" step after every upload or pick, reopened later from the photo's toolbox. Two proposals, each at phone 390 by 844 and desktop 1280 by 800. Both are live: drag the photo, pinch or use the slider, change shape and size, use arrow keys. The switches below apply to both.</p>
+<div class="tools">
+  <label>Frame <span class="seg" data-g="frame"><button data-v="polaroid">Polaroid</button><button data-v="taped">Taped</button><button data-v="clean">Clean</button><button data-v="deckle">Deckle</button></span></label>
+  <label>State <span class="seg" data-g="st"><button data-v="ready">Ready</button><button data-v="up">Uploading</button><button data-v="fail">Upload failed</button><button data-v="small">Photo too small</button></span></label>
+</div>
+
+<section class="panel" id="a">
+<header><span class="key">a</span><h2>A. A second step in the photo dialog</h2><span class="rec">Recommended</span></header>
+<p class="cap"><b>Why:</b> on a phone the photo is large enough to move with a finger, and a drag can never be mistaken for moving the element or turning the page. Pick or upload, then this step opens with the photo behind its real frame opening. "Place photo" has the focus, so one tap still places it as today. The page preview shows where it lands and how much room it takes. Desktop uses dialog size <code>lg</code> 640 (the picker is <code>md</code> 520 today).</p>
+<div class="devs">
+  <div><p class="dl">Phone 390 by 844, bottom sheet</p><div class="scaler" data-w="390" data-h="844" data-m="A" data-d="ph"></div></div>
+  <div><p class="dl">Desktop 1280 by 800, dialog</p><div class="scaler" data-w="1280" data-h="800" data-m="A" data-d="dk"></div></div>
+</div>
+</section>
+
+<section class="panel" id="b">
+<header><span class="key">b</span><h2>B. In place, on the page</h2></header>
+<p class="cap">The photo goes onto the page at once. A new "Fit" tab in its toolbox turns on fit mode: a drag inside the frame moves the picture, the toolbox holds zoom, shape and size. <b>For:</b> you see the real page, no dialog. <b>Against:</b> on a phone a medium photo is only 167 px wide, a drag in fit mode looks the same as moving the element, and the toolbox row has to scroll sideways to reach Size. The corner handles are drawn but not live here.</p>
+<div class="devs">
+  <div><p class="dl">Phone 390 by 844</p><div class="scaler" data-w="390" data-h="844" data-m="B" data-d="ph"></div></div>
+  <div><p class="dl">Desktop 1280 by 800</p><div class="scaler" data-w="1280" data-h="800" data-m="B" data-d="dk"></div></div>
+</div>
+</section>
+
+<section class="panel" id="c">
+<header><span class="key">c</span><h2>Gallery tiles: move and zoom only</h2></header>
+<p class="cap">A gallery fills itself from the day's photos and its layout fixes every tile shape. Tapping a tile in design mode opens the same step as A without Shape and Size. Each tile keeps its own fit, also when the layout changes. Click a tile, then drag in the stage.</p>
+<div class="gm" data-mock="G" data-st="ready">
+  <div>
+    <div class="seg" data-g="layout"><button data-v="grid">Grid</button><button data-v="collage">Collage</button><button data-v="film">Filmstrip</button></div>
+    <div class="gpaper" style="margin-top:10px"><div class="pdate">Wednesday, 14 May</div><div class="gal" id="gal"></div></div>
+  </div>
+  <div class="dlg" id="gdlg"></div>
+</div>
+</section>
+
+<section class="panel" id="d">
+<header><span class="key">d</span><h2>Rules and states</h2></header>
+<div class="legend">
+<div><ul>
+<li><b>Nothing is cut.</b> Only three numbers are saved with the photo: centre x, centre y (0 to 1) and zoom (1 to 3), plus shape and size. The file stays whole, the large view shows all of it, and the fit can be changed any time.</li>
+<li><b>Old photos</b> have no fit and look exactly as today: centred, filling the frame. Reset returns to that.</li>
+<li><b>Sizes are page columns:</b> a third, half or the full text width, so photos line up next to each other. Shapes are 3:4, 4:3 and 1:1. The handles on the page still resize freely. Then no size tile is selected.</li>
+<li><b>Uploading:</b> the step opens at once with the photo from the device, the upload runs behind it. "Place photo" unlocks when it is done.</li>
+<li><b>Upload failed:</b> the fit is kept, "Try again" sits in the status line, "Back" returns to the picker.</li>
+</ul></div>
+<div><ul>
+<li><b>Photo too small:</b> a warning, never a block. It shows when the visible part has under 400, 600 or 1200 source pixels across for small, medium or large. It also appears when zooming in too far.</li>
+<li><b>Touch:</b> one finger moves, two fingers zoom. Only the photo captures the touch, the sheet still scrolls elsewhere.</li>
+<li><b>Keyboard:</b> Tab to the photo. Arrows move by 2 %, with Shift by 10 %. <code>+</code> and <code>-</code> zoom, <code>0</code> resets. The slider is a native range. Esc closes as in every dialog.</li>
+<li><b>Reduced motion:</b> no fade of the cut-off part, no cross-fade on a shape change, a still spinner. Sheet and dialog use the app's existing reduced behaviour.</li>
+<li><b>German:</b> tiles say Hoch, Quer, Quadrat and Klein, Mittel, Groß so they fit the 66 px tile. Longer texts wrap in the status line.</li>
+</ul></div>
+</div>
+<h3 style="margin-top:16px">Reopening later: one chip in the photo's toolbox</h3>
+<div class="entry"><div class="grp"><span class="gl">Frame <b>Polaroid</b></span><div class="tl"><button class="ot" aria-pressed="true"><span class="p"><i class="shp square"></i></span><span>Polaroid</span></button><button class="ot"><span class="p"><i class="shp square"></i></span><span>Taped</span></button><button class="ot"><span class="p"><i class="shp square"></i></span><span>Clean</span></button><button class="ot"><span class="p"><i class="shp square"></i></span><span>Deckle</span></button></div></div><button class="chip"><svg class="ic" width="14" height="14"><use href="#i-crop"/></svg>Fit photo</button></div>
+</section>
+
+<section class="panel" id="legend">
+<header><span class="key" style="background:var(--book-brass);color:#35260A">i</span><h2>Values used</h2></header>
+<div class="legend">
+<div><h3 style="margin-top:8px">Reused from the app</h3><ul>
+<li><b>Dialog:</b> <code>ui/dialog</code>, bottom sheet on phone, radius 16, header 56, title 18 px 600, close 44 and 36, body padding 16 and 24, footer with top border</li>
+<li><b>Buttons:</b> <code>ui/button</code> primary and secondary, 40 px on touch, 36 px on desktop, radius 8, press scale 0.97</li>
+<li><b>Toolbox:</b> option tile 66 by 60 with a 30 by 24 picture, radius 8, 1 px ring, 1.5 px green ring when chosen. Group label 11 px with bold value. Action chip 12 px, radius 6. Tray 150 px, tabs 40 px, group gap 28</li>
+<li><b>Photo:</b> the four frames as in <code>PhotoView</code>: paddings 1.3, 2.4 and 1.6 page units, photo shadow, tape, deckle edge, Kalam caption</li>
+<li><b>Selection:</b> 1.5 px dashed brass, 16 px handles. Focus ring 2 px, offset 2</li>
+<li><b>Colour:</b> app tokens for the dialog, book tokens only on the paper stage and its controls. Warning and danger use the existing soft and ink pairs</li>
+<li><b>Type:</b> Plus Jakarta Sans (controls), Fraunces (page title), Kalam (caption), Barlow Semi Condensed (numbers)</li>
+<li><b>Icons:</b> lucide: x, rotate-ccw, zoom-in, zoom-out, loader-circle, triangle-alert, circle-alert, crop, chevrons</li>
+<li><b>Motion:</b> 120 ms press, 140 ms fade, 160 ms cross-fade, ease out. Spacing in steps of 4</li>
+</ul></div>
+<div><h3 style="margin-top:8px">New, with the reason</h3><ul>
+<li><span class="new">new</span><b>Zoom slider.</b> There is no slider in <code>components/ui</code>. Track 4 px, fill book green, thumb 20 px white with the switch thumb's shadow, 44 px touch height. Zoom is continuous. The two buttons alone are too coarse.</li>
+<li><span class="new">new</span><b>Cut-off part at 30 % opacity</b> while moving. It shows what lies outside the frame. No token covers this.</li>
+<li><span class="new">new</span><b>Size steps</b> 1/3, 1/2 and 1/1 of the text width, shapes 3:4, 4:3, 1:1, zoom 1 to 3.</li>
+<li><span class="new">new</span><b>Sharpness limits</b> 400, 600 and 1200 source pixels. To be confirmed against the real page width.</li>
+<li><span class="new">new</span><b>Stage height</b> 248 on phone, 372 on desktop. <b>Page preview</b> 84 by 118 and 60 by 84, page ratio 1 to 1.41.</li>
+<li><span class="new">new</span><b>"Fit photo" chip</b> (existing chip style, crop icon) and, in B only, a "Fit" toolbox tab.</li>
+<li>Stand-in photo, page text and the top bar are placeholders, not design values.</li>
+</ul></div>
+</div>
+</section>
+
+<section class="panel" id="choices">
+<header><span class="key" style="background:var(--book-brass);color:#35260A">?</span><h2>Your choices</h2></header>
+<div class="legend"><div><ul>
+<li><b>1.</b> A (dialog step, recommended) or B (in place)?</li>
+<li><b>2.</b> Should the step open after every pick, or only after an upload, with picks placed directly and fitted later from the toolbox? Recommended: every pick, since one tap on "Place photo" skips it.</li>
+<li><b>3.</b> Are three sizes tied to page columns right, with free resizing by the handles kept? Or fixed sizes only?</li>
+</ul></div></div>
+</section>
+</div>
+
+<script>
+const $$=(s,r=document)=>[...r.querySelectorAll(s)],H=document.documentElement,cl=(v,a,b)=>Math.min(b,Math.max(a,v));
+const AR={portrait:3/4,landscape:4/3,square:1},FRAC={s:1/3,m:1/2,l:1},NEED={s:400,m:600,l:1200};
+const G={frame:'polaroid',st:'ready'};
+const P={A:{shape:'landscape',size:'m',z:1,cx:.5,cy:.5},B:{shape:'landscape',size:'m',z:1,cx:.5,cy:.5},
+ G:{sel:1,layout:'grid',tiles:[{z:1,cx:.5,cy:.5,fl:''},{z:1.7,cx:.8,cy:.74,fl:'hue-rotate(-18deg)'},{z:1.3,cx:.22,cy:.25,fl:'sepia(.45)'},{z:1,cx:.35,cy:.6,fl:'saturate(.6) brightness(1.06)'}]}};
+const TX={en:{title:'Fit photo',hintTouch:'Drag the photo to move it. Pinch or use the slider to zoom.',hintMouse:'Drag the photo to move it. Zoom with the slider or, after a click, the scroll wheel. Arrow keys move, + and - zoom, 0 resets.',hintB:'Drag inside the frame to move the photo.',up:'Uploading. You can already fit the photo.',fail:'The photo could not be uploaded. Your fit is kept.',retry:'Try again',warn:'Too few pixels for this size, it will look blurry. Choose a smaller size or zoom out.',back:'Back',place:'Place photo',uploading:'Uploading…',shape:'Shape',size:'Size',zoom:'Zoom',portrait:'Portrait',landscape:'Landscape',square:'Square',s:'Small',m:'Medium',l:'Large',reset:'Reset',done:'Done',frame:'Frame',fitTab:'Fit',galNote:'The gallery layout sets the shape of each tile. Here you only move and zoom.',of:'Photo {n} of 4',w_s:'A third of the page width',w_m:'Half the page width',w_l:'Full page width',share:'about {n} % of the page',here:'Photo here',day:'Wednesday, 14 May',ttl:'Around the lake',txt:'First boat across at seven. The water was flat as glass and the hut by the jetty still had its shutters closed.'},
+de:{title:'Foto einpassen',hintTouch:'Zieh das Foto an die richtige Stelle. Mit zwei Fingern oder dem Regler vergrößerst du es.',hintMouse:'Zieh das Foto an die richtige Stelle. Vergrößere es mit dem Regler oder, nach einem Klick, mit dem Mausrad. Pfeiltasten verschieben, + und - ändern die Größe, 0 setzt zurück.',hintB:'Zieh im Rahmen, um das Foto zu verschieben.',up:'Wird hochgeladen. Du kannst das Foto schon einpassen.',fail:'Das Foto konnte nicht hochgeladen werden. Dein Ausschnitt bleibt erhalten.',retry:'Noch einmal',warn:'Zu wenige Pixel für diese Größe, das Foto wird unscharf. Wähl eine kleinere Größe oder verkleinere den Ausschnitt.',back:'Zurück',place:'Foto einsetzen',uploading:'Wird hochgeladen …',shape:'Format',size:'Größe',zoom:'Zoom',portrait:'Hoch',landscape:'Quer',square:'Quadrat',s:'Klein',m:'Mittel',l:'Groß',reset:'Zurücksetzen',done:'Fertig',frame:'Rahmen',fitTab:'Ausschnitt',galNote:'Das Layout der Galerie gibt die Form jeder Kachel vor. Hier verschiebst und vergrößerst du nur.',of:'Foto {n} von 4',w_s:'Ein Drittel der Seitenbreite',w_m:'Halbe Seitenbreite',w_l:'Ganze Seitenbreite',share:'etwa {n} % der Seite',here:'Hier kommt ein Foto hin',day:'Mittwoch, 14. Mai',ttl:'Rund um den See',txt:'Um sieben mit dem ersten Boot hinüber. Das Wasser war spiegelglatt, und an der Hütte am Steg waren die Läden noch zu.'}};
+const t=k=>TX[H.dataset.lang][k],T=k=>`<span data-t="${k}"></span>`,ic=(n,s=16,c='')=>`<svg class="ic ${c}" width="${s}" height="${s}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const svg=c=>`<svg class="${c}" aria-hidden="true"><use href="#pic" width="100%" height="100%"/></svg>`;
+const fit=(p,mode,a='')=>`<div class="fit" data-p="${p}" data-mode="${mode}" ${a}><div class="fbox" tabindex="${a.includes('lock')?-1:0}" role="group" aria-label="Photo in its frame. Arrow keys move, plus and minus zoom, 0 resets.">${svg('ghost')}<div class="frame"><i class="tape"></i><div class="open">${svg('pic')}</div><div class="capt">${T('ttl')}</div></div><i class="selb"><b></b><b></b><b></b><b></b></i></div></div>`;
+const grp=(k,ids,pic)=>`<div class="grp" role="group"><span class="gl">${T(k)} <b data-v="${k}"></b></span><div class="tl">${ids.map(i=>`<button class="ot" data-set="${k}:${i}"><span class="p">${pic(i)}</span>${T(i)}</button>`).join('')}</div></div>`;
+const shapeG=()=>grp('shape',['portrait','landscape','square'],i=>`<i class="shp ${i}"></i>`);
+const sizeG=()=>grp('size',['s','m','l'],i=>`<i class="mp"><i style="width:${Math.round(FRAC[i]*100)}%"></i></i>`);
+const rs=()=>`<button class="chip rs" data-reset>${ic('reset',14)}${T('reset')}</button>`;
+const zoomG=r=>`<div class="grp zg" role="group"><span class="gl">${T('zoom')} <b class="n" data-v="z"></b>${r?rs():''}</span><div class="zr"><button class="chip sq" data-zs="-1" aria-label="Zoom out">${ic('zout')}</button><input class="rg" type="range" min="1" max="3" step="0.01" data-z aria-label="Zoom"><button class="chip sq" data-zs="1" aria-label="Zoom in">${ic('zin')}</button></div></div>`;
+const stat=c=>`<div class="stat ${c||''}"><span class="s-hint hp">${T('hintTouch')}</span><span class="s-hint hd">${T('hintMouse')}</span><span class="s-up">${ic('loader',16,'spin')}${T('up')}</span><span class="s-fail" role="alert">${ic('alert')}${T('fail')}<button class="btn sec sm" data-retry>${T('retry')}</button></span><span class="s-warn">${ic('tri')}${T('warn')}</span></div>`;
+const page=inner=>`<div class="pg"><div class="pgc"><div class="pdate">${T('day')}</div><div class="ptitle">${T('ttl')}</div>${inner}<p class="ptxt">${T('txt')}</p><p class="ptxt">${T('txt')}</p></div></div>`;
+const shell=(d,inner,tray='')=>`<div class="tb"><button class="ibtn" aria-label="Back">${ic('back',18)}</button><b>Lake trip</b><button class="btn pri sm">${T('done')}</button></div><div class="bkw"><div class="bk">${page(inner)}${d==='dk'?page(''):''}</div></div>${tray}`;
+const foot=()=>`<div class="df"><button class="btn sec">${T('back')}</button><button class="btn pri go">${ic('loader',16,'sp spin')}<span class="l1">${T('place')}</span><span class="l2">${T('uploading')}</span></button></div>`;
+const MOCK={
+A:d=>`<div class="dev ${d}" data-mock="A">${shell(d,`<div class="phh">${T('here')}</div>`)}<div class="ov"></div><div class="dlg" role="dialog" aria-label="Fit photo"><div class="dh"><b class="dt">${T('title')}</b><button class="x" aria-label="Close">${ic('x')}</button></div><div class="db"><div class="jb"><div class="stg">${fit('A','stage')}</div><div class="tr">${zoomG(1)}<div class="two"><div class="col">${shapeG()}${sizeG()}</div><div class="pvw"><div class="pv"><u></u><div class="pvb"></div><div class="pvl"></div></div><span class="pvt"></span></div></div></div></div>${stat()}</div>${foot()}</div></div>`,
+B:d=>`<div class="dev ${d}" data-mock="B">${shell(d,fit('B','page'),`<div class="tray"><div class="tt"><div class="seg"><button aria-pressed="false">${T('frame')}</button><button aria-pressed="true">${T('fitTab')}</button></div><span class="s-hint hd">${T('hintB')}</span></div><div class="trow">${zoomG(0)}${shapeG()}${sizeG()}${rs()}</div></div>`)}${stat('float')}</div>`};
+$$('.scaler').forEach(s=>s.innerHTML=MOCK[s.dataset.m](s.dataset.d));
+document.getElementById('gal').innerHTML=[0,1,2,3].map(i=>`<div class="gt" role="button" tabindex="0" data-i="${i}" aria-label="Photo ${i+1}">${fit('G','fill',`data-i="${i}" data-lock`)}</div>`).join('');
+document.getElementById('gdlg').innerHTML=`<div class="dh"><b class="dt">${T('title')}</b><button class="x" aria-label="Close">${ic('x')}</button></div><div class="db"><div class="jb"><div class="stg">${fit('G','stage','data-i="sel"')}</div><div class="tr">${zoomG(1)}<div class="step"><button class="chip sq" data-step="-1" aria-label="Previous photo">${ic('left')}</button><span data-v="of"></span><button class="chip sq" data-step="1" aria-label="Next photo">${ic('right')}</button></div><p class="gnote">${T('galNote')}</p></div></div></div><div class="df"><button class="btn pri">${T('done')}</button></div>`;
+
+const S=v=>v.dataset.p==='G'?P.G.tiles[v.dataset.i==='sel'?P.G.sel:+v.dataset.i]:P[v.dataset.p];
+function lay(v){
+  const s=S(v),m=v.dataset.mode,fb=v.firstElementChild,fr=fb.querySelector('.frame'),op=fb.querySelector('.open'),par=v.parentElement;
+  let ar=AR[s.shape]||1,f=FRAC[s.size]||.25,frame=s.shape?G.frame:'clean',bw,bh;
+  if(m==='fill'){bw=par.clientWidth;bh=par.clientHeight}
+  else if(m==='page'){bw=Math.round(par.clientWidth*f);bh=Math.round(bw/ar)}
+  else{if(!s.shape){const g=document.querySelector(`.gt[data-i="${P.G.sel}"] .fit`)._g;ar=g.W/g.H}
+    bw=Math.min(par.clientWidth-56,(par.clientHeight-56)*ar);bh=bw/ar}
+  fb.style.width=bw+'px';fb.style.height=bh+'px';fb.style.setProperty('--ju',bw/(84*f)+'px');fr.dataset.frame=frame;
+  const W=op.clientWidth,Hh=op.clientHeight;let w=W,h=W*3/4;if(h<Hh){h=Hh;w=Hh*4/3}w*=s.z;h*=s.z;
+  const mx=W/2/w,my=Hh/2/h;s.cx=cl(s.cx,mx,1-mx);s.cy=cl(s.cy,my,1-my);
+  const l=W/2-s.cx*w,tp=Hh/2-s.cy*h,ox=op.offsetLeft+fr.clientLeft,oy=op.offsetTop+fr.clientTop;
+  const put=(e,x,y)=>{e.style.width=w+'px';e.style.height=h+'px';e.style.transform=`translate(${x}px,${y}px)`;e.style.filter=s.fl||''};
+  put(op.firstElementChild,l,tp);put(fb.firstElementChild,l+ox,tp+oy);
+  v._g={W,H:Hh,w,h,warn:(G.st==='small'?640:1600)*W/w<(NEED[s.size]||400)};
+}
+function draw(){
+  document.getElementById('gal').dataset.l=P.G.layout;
+  $$('.fit').forEach(lay);
+  $$('[data-mock]').forEach(m=>{
+    const k=m.dataset.mock,s=k==='G'?P.G.tiles[P.G.sel]:P[k],main=m.querySelector('.fit:not([data-mode=fill])');
+    m.dataset.st=G.st==='small'?'ready':G.st;m.toggleAttribute('data-warn',main._g.warn);
+    $$('[data-set]',m).forEach(b=>{const[a,v]=b.dataset.set.split(':');b.setAttribute('aria-pressed',s[a]===v)});
+    $$('[data-z]',m).forEach(i=>{i.value=s.z;i.style.setProperty('--f',(s.z-1)*50+'%')});
+    $$('[data-v=z]',m).forEach(e=>e.textContent=s.z.toFixed(1)+'×');
+    $$('.go',m).forEach(b=>b.disabled=G.st==='up'||G.st==='fail');
+    if(k==='G'){$$('[data-v=of]',m).forEach(e=>e.textContent=t('of').replace('{n}',P.G.sel+1));$$('.gt',m).forEach(g=>g.setAttribute('aria-pressed',+g.dataset.i===P.G.sel));return}
+    const ar=AR[s.shape],f=FRAC[s.size];m.style.setProperty('--ar',ar);
+    $$('[data-v=shape]',m).forEach(e=>e.textContent=t(s.shape));$$('[data-v=size]',m).forEach(e=>e.textContent=t(s.size));
+    $$('.pvb',m).forEach(e=>{e.style.width=f*100+'%';e.style.aspectRatio=ar});
+    $$('.pvt',m).forEach(e=>e.textContent=t('w_'+s.size)+', '+t('share').replace('{n}',Math.round(84*f*84*f/ar/141)));
+  });
+  const cur={theme:H.dataset.theme,lang:H.dataset.lang,motion:H.dataset.motion,frame:G.frame,st:G.st,layout:P.G.layout};
+  $$('.seg[data-g] button').forEach(b=>b.setAttribute('aria-pressed',cur[b.parentElement.dataset.g]===b.dataset.v));
+}
+const lang=()=>$$('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));
+const stOf=e=>{const k=e.closest('[data-mock]').dataset.mock;return k==='G'?P.G.tiles[P.G.sel]:P[k]};
+const flash=e=>$$(`[data-mock="${e.closest('[data-mock]').dataset.mock}"] .fit:not([data-lock]) .fbox`).forEach(f=>{f.classList.remove('sw');void f.offsetWidth;f.classList.add('sw')});
+const ACT={theme:v=>H.dataset.theme=v,lang:v=>{H.dataset.lang=v;lang()},motion:v=>H.dataset.motion=v,frame:v=>G.frame=v,st:v=>G.st=v,layout:v=>P.G.layout=v};
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button,.gt');if(!b)return;let x;
+  if(b.parentElement.dataset.g)ACT[b.parentElement.dataset.g](b.dataset.v);
+  else if(b.dataset.set){const[a,v]=b.dataset.set.split(':');stOf(b)[a]=v;draw();flash(b)}
+  else if(b.dataset.zs){x=stOf(b);x.z=cl(x.z+b.dataset.zs*.25,1,3)}
+  else if('reset'in b.dataset){x=stOf(b);x.z=1;x.cx=x.cy=.5}
+  else if('retry'in b.dataset){G.st='up';setTimeout(()=>{G.st='ready';draw()},1400)}
+  else if(b.dataset.step)P.G.sel=(P.G.sel+ +b.dataset.step+4)%4;
+  else if(b.classList.contains('gt'))P.G.sel=+b.dataset.i;
+  else return;
+  draw();
+});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList.contains('gt')){P.G.sel=+e.target.dataset.i;draw()}});
+document.addEventListener('input',e=>{if('z'in e.target.dataset){stOf(e.target).z=+e.target.value;draw()}});
+
+$$('.fit:not([data-lock])').forEach(v=>{
+  const fb=v.firstElementChild,pts=new Map();let d0,z0;
+  const dist=()=>{const[a,b]=[...pts.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])||1};
+  fb.addEventListener('pointerdown',e=>{e.preventDefault();fb.setPointerCapture(e.pointerId);fb.focus({preventScroll:true});pts.set(e.pointerId,[e.clientX,e.clientY]);fb.classList.add('mv');if(pts.size===2){d0=dist();z0=S(v).z}});
+  fb.addEventListener('pointermove',e=>{
+    const p=pts.get(e.pointerId);if(!p)return;
+    const s=S(v),g=v._g,k=fb.getBoundingClientRect().width/fb.offsetWidth||1;
+    s.cx-=(e.clientX-p[0])/k/pts.size/g.w;s.cy-=(e.clientY-p[1])/k/pts.size/g.h;p[0]=e.clientX;p[1]=e.clientY;
+    if(pts.size===2)s.z=cl(z0*dist()/d0,1,3);
+    draw();
+  });
+  const up=e=>{pts.delete(e.pointerId);if(!pts.size)fb.classList.remove('mv')};
+  fb.addEventListener('pointerup',up);fb.addEventListener('pointercancel',up);
+  fb.addEventListener('wheel',e=>{if(!e.ctrlKey&&document.activeElement!==fb)return;e.preventDefault();const s=S(v);s.z=cl(s.z*(e.deltaY<0?1.06:1/1.06),1,3);draw()},{passive:false});
+  fb.addEventListener('keydown',e=>{
+    const s=S(v),g=v._g,st=e.shiftKey?.1:.02,k=e.key;
+    if(k==='ArrowLeft')s.cx+=st*g.W/g.w;else if(k==='ArrowRight')s.cx-=st*g.W/g.w;
+    else if(k==='ArrowUp')s.cy+=st*g.H/g.h;else if(k==='ArrowDown')s.cy-=st*g.H/g.h;
+    else if(k==='+'||k==='=')s.z=cl(s.z+.1,1,3);else if(k==='-')s.z=cl(s.z-.1,1,3);
+    else if(k==='0'){s.z=1;s.cx=s.cy=.5}else return;
+    e.preventDefault();draw();
+  });
+});
+$$('.scaler').forEach(s=>{s.style.maxWidth=s.dataset.w+'px';new ResizeObserver(es=>{const k=Math.min(1,es[0].contentRect.width/s.dataset.w);s.firstElementChild.style.transform=`scale(${k})`;s.style.height=s.dataset.h*k+'px'}).observe(s)});
+lang();draw();
+addEventListener('resize',draw);document.fonts&&document.fonts.ready.then(draw);
+</script>
+</body>
+</html>

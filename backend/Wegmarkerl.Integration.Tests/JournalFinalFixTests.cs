@@ -413,7 +413,7 @@ public sealed class JournalFinalFixTests
     }
 
     [Fact]
-    public async Task TripZipRoundTrip_RemapsPhotoStripAttachmentIds()
+    public async Task TripZipRoundTrip_RemapsPhotoStripAttachmentIdsAndGalleryFits()
     {
         using var factory = new WegmarkerlWebApplicationFactory();
         using var owner = factory.CreateCookieClient();
@@ -422,7 +422,11 @@ public sealed class JournalFinalFixTests
         var stopId = await CreateStopAsync(owner, trip);
         var first = await UploadImageAsync(owner, trip.Id, stopId, "first");
         var second = await UploadImageAsync(owner, trip.Id, stopId, "second");
-        await PlaceAsync(owner, trip.Id, await ActiveChapterAsync(owner, trip.Id), Strip("strip-1", first.Id, second.Id));
+        await PlaceAsync(owner, trip.Id, await ActiveChapterAsync(owner, trip.Id), Strip("strip-1", first.Id, second.Id), new JournalElementDoc
+        {
+            Id = "gallery-fit", Type = "gallery", X = 10, Y = 60, W = 60, H = 25, ZIndex = 7, Scope = "all",
+            Fits = new() { [first.Id.ToString()] = new JournalPhotoFitDoc { X = 0.25, Y = 0.5, Zoom = 2 } }
+        });
 
         var zip = await (await owner.GetAsync($"/api/trips/{trip.Id}/export")).Content.ReadAsByteArrayAsync();
         using var form = new MultipartFormDataContent();
@@ -438,6 +442,9 @@ public sealed class JournalFinalFixTests
         var strip = doc.Pages.SelectMany(p => p.Elements).Single(e => e.Type == "photo-strip");
         Assert.Equal(2, strip.AttachmentIds!.Count);
         Assert.All(strip.AttachmentIds, id => Assert.Contains(id, newIds));
+        var fit = Assert.Single(doc.Pages.SelectMany(p => p.Elements).Single(e => e.Id == "gallery-fit").Fits!);
+        Assert.Contains(fit.Key, newIds);
+        Assert.Equal((0.25, 2), (fit.Value.X, fit.Value.Zoom));
     }
 
     [Fact]

@@ -75,7 +75,7 @@ export function PictureTile({ picture, ...control }: ControlProps & { picture: R
       style={{ width: TRAY.option.tileW, height: TRAY.option.tileH, fontFamily: TRAY_SANS, color: on ? 'var(--book-ink)' : 'var(--book-ink-2)', background: 'var(--book-pop)', boxShadow: on ? `0 0 0 1.5px ${tint.accent}` : CONTROL_RING }}
     >
       {picture}
-      <span className="line-clamp-1 max-w-full px-0.5 text-center [overflow-wrap:anywhere]">{label}</span>
+      <span className="line-clamp-1 max-w-full px-0.5 pb-px text-center [overflow-wrap:anywhere]">{label}</span>
     </button>
   );
 }

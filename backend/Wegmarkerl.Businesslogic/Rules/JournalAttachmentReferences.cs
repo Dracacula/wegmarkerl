@@ -49,6 +49,11 @@ public static class JournalAttachmentReferences
                     page.Elements.RemoveAt(i);
                     changed = true;
                 }
+                else if (element.Type == "gallery" && element.Fits is { } fits && fits.Keys.Any(raw => IsDeleted(raw, deletedIds)))
+                {
+                    element.Fits = JournalPhotoFits.Remap(fits, id => deletedIds.Contains(id) ? null : id);
+                    changed = true;
+                }
                 else if (element.Type == "photo-strip" && element.AttachmentIds is { Count: > 0 } ids)
                 {
                     var kept = ids.Where(raw => !IsDeleted(raw, deletedIds)).ToList();

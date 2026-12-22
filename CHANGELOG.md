@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Photos in the journal can be fitted into their frame: after picking or uploading one, a "Fit photo" step moves and zooms it (drag, pinch, slider, mouse wheel or keys) and sets portrait, landscape or square and small, medium or large. The original is never cut, and "Fit photo" in the toolbox changes the fit later. In a gallery each photo can be moved and zoomed.
 - Sticky notes come in six designs (plain, taped, lined, folded, pinned, torn), for the notes stuck on the book and for page notes in the sticky style. Every note has a Header switch: off, the text starts at the top with no band and no title.
 - Sticky notes can lie across the middle of the journal book and move from one page to the other. They always lie on top, also over the chapter tabs.
 - The journal's today ribbon is a shortcut: its ends stick out above and below the book on every page and on the closed cover, and a press opens today's page ("Today: Day 3"). On that page the whole band shows, and while designing it can be moved sideways and take a colour; the book remembers both.

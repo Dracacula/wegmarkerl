@@ -15,6 +15,8 @@ export interface BookActions {
   openCountry?(code: string): void;
   /** Typing in an element ended: what was typed becomes one undo step. Absent on a share link. */
   commitEdit?(label: string): void;
+  /** Opens the fit step for a photo of the selected gallery. Absent on a share link. */
+  fitPhoto?(attachmentId: string): void;
 }
 
 export const BookActionsContext = createContext<BookActions | null>(null);

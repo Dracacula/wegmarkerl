@@ -38,6 +38,30 @@ public sealed class JournalShareDocumentTests
     private static JournalDocument Doc(params JournalPageDoc[] pages) => new() { Pages = [.. pages] };
 
     [Fact]
+    public void Build_DropsGalleryFitsOfPhotosTheLinkDoesNotShow()
+    {
+        var past = Guid.NewGuid();
+        var future = Guid.NewGuid();
+        var shown = Guid.NewGuid();
+        var hidden = Guid.NewGuid();
+        var gallery = AllGallery();
+        gallery.Fits = new()
+        {
+            [shown.ToString()] = new JournalPhotoFitDoc { X = 0.1, Y = 0.5, Zoom = 2 },
+            [hidden.ToString()] = new JournalPhotoFitDoc { X = 0.9, Y = 0.5, Zoom = 2 },
+        };
+
+        var view = JournalShareDocument.Build(
+            Doc(Opener(), DayPage(past, gallery)),
+            [Day(past, 1, new DateOnly(2026, 7, 1)), Day(future, 2, new DateOnly(2026, 7, 5))],
+            [(shown, past), (hidden, future)],
+            Today);
+
+        Assert.Equal([shown.ToString()], view.Document.Pages.SelectMany(p => p.Elements).Single().Fits!.Keys);
+        Assert.DoesNotContain(hidden.ToString(), JournalDocumentJson.Serialize(view.Document));
+    }
+
+    [Fact]
     public void Build_NeverCarriesTheRetiredStamps()
     {
         var day = Guid.NewGuid();

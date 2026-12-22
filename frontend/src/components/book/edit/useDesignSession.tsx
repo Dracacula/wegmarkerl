@@ -22,7 +22,12 @@ import { useRibbonSession, type RibbonTarget } from './useRibbonSession';
 import { useMarkerSession } from './useMarkerSession';
 import type { UseBookResult } from '../state/useBook';
 import { DesignLayer } from './DesignLayer';
+import { FIT_TILE_ATTR } from '../config/photoFit';
+import { galleryPhotos } from '../domain/galleryPhotos';
+import { photoImage } from '../domain/photoImage';
+import { withGalleryFits, withPlacedPhoto } from '../domain/placedPhoto';
 import type { PhotoPickRequest } from './PhotoPickerDialog';
+import type { PhotoFitRequest } from './usePhotoPicker';
 import type { TrayVariant } from './TrayFrame';
 import type { TrayPageTab } from './Tray';
 import { useTraySession, type PageRef } from './useTraySession';
@@ -41,6 +46,7 @@ interface Options {
   visible: readonly PageRef[];
   trayVariant: TrayVariant;
   pickPhoto(request: PhotoPickRequest): void;
+  openFit(request: PhotoFitRequest): void;
   /** The tabs the pages on screen add to the toolbox. */
   pageTabs?: readonly TrayPageTab[];
   ribbon: RibbonTarget;
@@ -60,8 +66,14 @@ type PointerHandlers = Pick<
   'onPointerDown' | 'onPointerMove' | 'onPointerUp' | 'onPointerCancel' | 'onLostPointerCapture'
 >;
 
+/** The tile's shape as the page draws it, so no layout has to be described twice. */
+function tileRatioOf(elementId: string, photoId: string): number | undefined {
+  const tile = document.querySelector<HTMLElement>(`[data-element-id="${CSS.escape(elementId)}"] [${FIT_TILE_ATTR}="${CSS.escape(photoId)}"]`);
+  return tile?.offsetWidth && tile.offsetHeight ? tile.offsetWidth / tile.offsetHeight : undefined;
+}
+
 /** Design mode for the book: selection, the tag's actions, keyboard nudges and the drag controller, kept out of `JournalBook`. */
-export function useDesignSession({ book, markers, onHoldEdge, visible, trayVariant, pickPhoto, pageTabs, ribbon }: Options) {
+export function useDesignSession({ book, markers, onHoldEdge, visible, trayVariant, pickPhoto, openFit, pageTabs, ribbon }: Options) {
   const { chapter, history, sequence } = book;
   const [design, setDesign] = useState(false);
   const [selected, setSelected] = useState<ElementRef | null>(null);
@@ -116,11 +128,12 @@ export function useDesignSession({ book, markers, onHoldEdge, visible, trayVaria
         tripId: ref.tripId,
         dayId: page?.dayId,
         dayNumber: page?.dayNumber,
-        onPick: (attachmentId) => {
+        into: { element, presets: false },
+        onPick: (attachmentId, placed) => {
           history.commit('pending');
           update(ref.tripId, (doc) => {
             const current = pageOf(doc, ref)?.elements.find((e) => e.id === ref.elementId);
-            return current?.type === 'photo' ? commitElement(doc, ref.pageId, { ...current, attachmentId }) : doc;
+            return current?.type === 'photo' ? commitElement(doc, ref.pageId, withPlacedPhoto(current, attachmentId, placed ?? { box: current })) : doc;
           });
           history.commit('replace');
         },
@@ -136,6 +149,38 @@ export function useDesignSession({ book, markers, onHoldEdge, visible, trayVaria
       edit('delete', (doc, ref) => commitPageElements(doc, ref.pageId, (pageOf(doc, ref)?.elements ?? []).filter((e) => e.id !== ref.elementId)));
       setSelected(null);
     },
+  };
+
+  /** Reopens the fit step for the selected photo, or for one photo of the selected gallery. */
+  const fitPhoto = (photoId?: string) => {
+    if (!selected || !element) return;
+    const ref = selected;
+    const write = (change: (current: JournalElement) => JournalElement) => {
+      history.commit('pending');
+      update(ref.tripId, (doc) => {
+        const current = pageOf(doc, ref)?.elements.find((e) => e.id === ref.elementId);
+        return current ? commitElement(doc, ref.pageId, change(current)) : doc;
+      });
+      history.commit('fit');
+    };
+    if (element.type === 'photo') {
+      openFit({
+        subject: { items: [{ id: element.attachmentId, src: photoImage(element.attachmentId, '', 'page').preview, label: element.caption ?? '', fit: element.fit }], index: 0, element },
+        onDone: ({ fits, box }) => write((current) => (current.type === 'photo' && box ? withPlacedPhoto(current, current.attachmentId, { box, fit: fits[current.attachmentId] }) : current)),
+      });
+      return;
+    }
+    const trip = book.trips.find((candidate) => candidate.tripId === ref.tripId);
+    if (element.type !== 'gallery' || !trip) return;
+    const photos = galleryPhotos(trip, element);
+    if (photos.length === 0) return;
+    openFit({
+      subject: {
+        items: photos.map(({ id, label }) => ({ id, src: photoImage(id, '', 'page').preview, label, fit: element.fits?.[id], tileRatio: tileRatioOf(element.id, id) })),
+        index: Math.max(0, photos.findIndex((photo) => photo.id === photoId)),
+      },
+      onDone: ({ fits }) => write((current) => (current.type === 'gallery' ? withGalleryFits(current, fits) : current)),
+    });
   };
 
   const moveTo = (toPageId: string) => {
@@ -177,7 +222,7 @@ export function useDesignSession({ book, markers, onHoldEdge, visible, trayVaria
   });
   const allTabs = [...ribbonSession.tabs, ...markerSession.tabs, ...(pageTabs ?? [])];
 
-  const tray = useTraySession({ book, design, variant: trayVariant, selected, focus, visible, select: setSelected, pickPhoto, layoutsRequest, element, elementRequest, setOption: actions.setOption, pageTabs: allTabs });
+  const tray = useTraySession({ book, design, variant: trayVariant, selected, focus, visible, select: setSelected, pickPhoto, layoutsRequest, element, elementRequest, setOption: actions.setOption, fitPhoto: () => fitPhoto(), pageTabs: allTabs });
 
   /** Pressing an element on the page also opens its tab in the tray. */
   const selectOnPage = (ref: ElementRef | null) => {
@@ -315,5 +360,5 @@ export function useDesignSession({ book, markers, onHoldEdge, visible, trayVaria
     },
   });
 
-  return { design, setMode, showLayouts, selectedId: selected?.elementId, markerId: markerSession.markerId, editing: markerSession.editing, ribbon: ribbonSession, element, handleKey, overlayFor, moveDialog, pointerHandlers, tray: tray.node };
+  return { design, setMode, showLayouts, selectedId: selected?.elementId, markerId: markerSession.markerId, editing: markerSession.editing, ribbon: ribbonSession, element, fitPhoto, handleKey, overlayFor, moveDialog, pointerHandlers, tray: tray.node };
 }

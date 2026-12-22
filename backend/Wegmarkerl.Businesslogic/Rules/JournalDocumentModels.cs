@@ -141,6 +141,14 @@ public sealed class JournalChecklistItemDoc
     public bool Checked { get; set; }
 }
 
+/// <summary>How a photo sits in its frame: the share of the hidden part that lies left of (X) and above (Y) the frame, and the zoom.</summary>
+public sealed class JournalPhotoFitDoc
+{
+    public double X { get; set; }
+    public double Y { get; set; }
+    public double Zoom { get; set; }
+}
+
 public sealed class JournalElementDoc
 {
     public string Id { get; set; } = string.Empty;
@@ -187,6 +195,13 @@ public sealed class JournalElementDoc
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Caption { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public JournalPhotoFitDoc? Fit { get; set; }
+
+    /// <summary>Gallery only: the fit of each photo by attachment id.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string, JournalPhotoFitDoc>? Fits { get; set; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Frame { get; set; }

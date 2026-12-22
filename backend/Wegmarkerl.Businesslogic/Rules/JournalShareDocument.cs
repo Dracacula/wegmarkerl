@@ -83,6 +83,11 @@ public static class JournalShareDocument
             }
         }
 
+        foreach (var element in doc.Pages.SelectMany(p => p.Elements))
+        {
+            element.Fits = JournalPhotoFits.Remap(element.Fits, id => allowed.Contains(id) ? id : null);
+        }
+
         return new JournalShareView(
             doc,
             allowed,

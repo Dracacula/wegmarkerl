@@ -372,6 +372,7 @@ describe('photos from the tray', () => {
     expect(await screen.findByTestId('photo-choice-att-2')).toBeInTheDocument();
     expect(screen.queryByTestId('photo-choice-att-3')).toBeNull();
     fireEvent.click(screen.getByTestId('photo-choice-att-2'));
+    fireEvent.click(await screen.findByTestId('fit-done'));
     await waitFor(() => expect(elementNodes()).toHaveLength(4));
     expect(screen.queryByTestId('photo-choice-att-2')).toBeNull();
     const added = elementNodes().find((id) => !['photo-1', 'note-1', 'sticker-1'].includes(id))!;
@@ -385,8 +386,11 @@ describe('photos from the tray', () => {
     fireEvent.pointerDown(node, { pointerId: 1, pointerType: 'mouse', clientX: 200, clientY: 200, button: 0 });
     fireEvent.pointerUp(node, { pointerId: 1, pointerType: 'mouse', clientX: 200, clientY: 200 });
     fireEvent.click(await screen.findByTestId('item-replace-photo'));
+    const before = node.getAttribute('style');
     fireEvent.click(await screen.findByTestId('photo-choice-att-2'));
+    fireEvent.click(await screen.findByTestId('fit-done'));
     await waitFor(() => expect(photoSrc('photo-1')).toContain('att-2'));
+    expect(screen.getByTestId('book-element-photo-1').getAttribute('style')).toBe(before);
     expect(elementNodes()).toHaveLength(3);
     fireEvent.click(screen.getByTestId('design-undo'));
     await waitFor(() => expect(photoSrc('photo-1')).toContain('att-1'));

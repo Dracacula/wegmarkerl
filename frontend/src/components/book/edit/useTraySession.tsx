@@ -2,10 +2,11 @@ import { useRef } from 'react';
 import type { JournalTripDto } from '@/lib/types';
 import { BOOK_LEVEL_TRIP, isBookScope } from '../domain/bookScope';
 import { applyLayout } from '../domain/catalog';
-import type { JournalDocumentV2, JournalElement, JournalElementType, JournalPageDocV2 } from '../domain/chapterDocument';
+import type { JournalDocumentV2, JournalElement, JournalElementType, JournalPageDocV2, PhotoElement } from '../domain/chapterDocument';
 import { addElementToPage, buildTrayElement, placeElementAt, trayItemStatus, trayOptionsFrom, type TrayAddOptions } from '../domain/trayItems';
 import { place } from '../state/quickAdd';
 import type { UseBookResult } from '../state/useBook';
+import { withPlacedPhoto } from '../domain/placedPhoto';
 import type { PhotoPickRequest } from './PhotoPickerDialog';
 import { Tray, type TrayPageTab } from './Tray';
 import type { TrayVariant } from './TrayFrame';
@@ -33,6 +34,7 @@ interface Options {
   element?: JournalElement;
   elementRequest: number;
   setOption(field: string, id: string): void;
+  fitPhoto(): void;
   /** The tabs the pages on screen add to the toolbox. */
   pageTabs?: readonly TrayPageTab[];
 }
@@ -59,7 +61,7 @@ export function resolveTrayTarget(
 }
 
 /** Adding to the book from the tray: by tap, by drag (through the drag controller) and by layout. Every add is one history step. */
-export function useTraySession({ book, design, variant, selected, focus, visible, select, pickPhoto, layoutsRequest, element, elementRequest, setOption, pageTabs }: Options) {
+export function useTraySession({ book, design, variant, selected, focus, visible, select, pickPhoto, layoutsRequest, element, elementRequest, setOption, fitPhoto, pageTabs }: Options) {
   const { chapter, history, trips } = book;
   const target = design ? resolveTrayTarget(book, selected, focus, visible) : null;
 
@@ -79,19 +81,25 @@ export function useTraySession({ book, design, variant, selected, focus, visible
     select({ ...ref, elementId: element.id });
   };
 
-  const photoRequest = (ref: PageRef, page: JournalPageDocV2, onPick: (attachmentId: string) => void): PhotoPickRequest => ({
+  const photoRequest = (ref: PageRef, page: JournalPageDocV2, element: PhotoElement, onPick: PhotoPickRequest['onPick']): PhotoPickRequest => ({
     tripId: ref.tripId,
     dayId: page.dayId,
     dayNumber: page.dayNumber,
+    into: { element, presets: element.slotId === undefined },
     onPick,
   });
+
+  const choosePhoto = (ref: PageRef, page: JournalPageDocV2, element: JournalElement) => {
+    const frame = element as PhotoElement;
+    pickPhoto(photoRequest(ref, page, frame, (attachmentId, placed) => commitAdd(ref, withPlacedPhoto(frame, attachmentId, placed ?? { box: frame }))));
+  };
 
   const addByTap = (type: JournalElementType, opts?: TrayAddOptions) => {
     if (!target) return;
     const ctx = contextOf(target.tripId, target.pageId);
     if (!ctx || trayItemStatus(type, opts, ctx).disabled) return;
-    if (type === 'photo' && !opts?.attachmentId) {
-      pickPhoto(photoRequest(target, ctx.page, (attachmentId) => addByTap('photo', { attachmentId })));
+    if (type === 'photo') {
+      choosePhoto(target, ctx.page, place(ctx.page, buildTrayElement('photo', { attachmentId: '' }, ctx), 'photo'));
       return;
     }
     commitAdd(target, place(ctx.page, buildTrayElement(type, opts, ctx), type));
@@ -120,12 +128,7 @@ export function useTraySession({ book, design, variant, selected, focus, visible
       if (!ctx || trayItemStatus(type as JournalElementType, opts, ctx).disabled) return;
       const ref = { tripId, pageId: toPageId };
       if (type === 'photo') {
-        pickPhoto(
-          photoRequest(ref, ctx.page, (attachmentId) => {
-            const fresh = contextOf(tripId, toPageId);
-            if (fresh) commitAdd(ref, placeElementAt(buildTrayElement('photo', { attachmentId }, fresh), box));
-          })
-        );
+        choosePhoto(ref, ctx.page, placeElementAt(buildTrayElement('photo', { attachmentId: '' }, ctx), box));
         return;
       }
       commitAdd(ref, placeElementAt(buildTrayElement(type as JournalElementType, opts, ctx), box));
@@ -140,6 +143,6 @@ export function useTraySession({ book, design, variant, selected, focus, visible
   const shown = ctx ?? lastCtx.current;
   return {
     dragSource,
-    node: design && shown ? <Tray page={shown.page} chapter={shown.doc} trip={shown.trip} variant={variant} idle={!ctx} layoutsRequest={layoutsRequest} element={element} elementRequest={elementRequest} onOption={setOption} pageTabs={pageTabs} onAdd={addByTap} onApplyLayout={applyLayoutToPage} /> : null,
+    node: design && shown ? <Tray page={shown.page} chapter={shown.doc} trip={shown.trip} variant={variant} idle={!ctx} layoutsRequest={layoutsRequest} element={element} elementRequest={elementRequest} onOption={setOption} onFit={fitPhoto} pageTabs={pageTabs} onAdd={addByTap} onApplyLayout={applyLayoutToPage} /> : null,
   };
 }

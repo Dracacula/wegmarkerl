@@ -14,6 +14,7 @@ import type {
   TicketModeId,
   WeatherConditionId,
 } from '@/components/book/config/elementStyles';
+import type { PhotoFit } from './photoFit';
 
 export const JOURNAL_SCHEMA_VERSION = 2;
 export const FILL_MODES = ['autopilot', 'assist', 'manual'] as const;
@@ -125,6 +126,8 @@ export interface GalleryElement extends JournalElementBase {
   dayId?: string | null;
   dayNumber?: number | null;
   layout?: GalleryLayout;
+  /** By attachment id. */
+  fits?: Record<string, PhotoFit>;
 }
 
 export interface PhotoElement extends JournalElementBase {
@@ -133,6 +136,7 @@ export interface PhotoElement extends JournalElementBase {
   caption?: string;
   showCaption?: boolean;
   frame?: PhotoFrame;
+  fit?: PhotoFit;
 }
 
 /** Paper shape of a sticky, on a note element and on a sticky marker; absent means plain. */

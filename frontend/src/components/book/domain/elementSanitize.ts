@@ -1,3 +1,4 @@
+import { parsePhotoFit, parsePhotoFits } from './photoFit';
 import {
   ARCHIVAL_INK_IDS,
   NOTE_FONT_FAMILY_IDS,
@@ -232,13 +233,15 @@ export function normalizeElement(
         typeof obj.layout === 'string' && VALID_GALLERY_LAYOUTS.has(obj.layout)
           ? (obj.layout as GalleryLayout)
           : 'grid';
-      return { ...base, type: 'gallery', scope, dayId, dayNumber, layout };
+      const fits = parsePhotoFits(obj.fits);
+      return { ...base, type: 'gallery', scope, dayId, dayNumber, layout, ...(fits ? { fits } : {}) };
     }
     case 'photo': {
       const attachmentId =
         typeof obj.attachmentId === 'string' ? obj.attachmentId.trim() : '';
       if (!attachmentId || attachmentId.length > 80) return null;
       const caption = clampString(obj.caption, ELEMENT_LIMITS.captionChars);
+      const fit = parsePhotoFit(obj.fit);
       const showCaption = obj.showCaption === false ? false : true;
       const frame: PhotoFrame =
         typeof obj.frame === 'string' && VALID_PHOTO_FRAMES.has(obj.frame)
@@ -251,6 +254,7 @@ export function normalizeElement(
         ...(caption ? { caption } : {}),
         ...(showCaption ? {} : { showCaption: false }),
         frame,
+        ...(fit ? { fit } : {}),
       };
     }
     case 'note': {

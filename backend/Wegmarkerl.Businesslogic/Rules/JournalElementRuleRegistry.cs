@@ -137,6 +137,11 @@ public static class JournalElementRuleRegistry
         {
             return $"Gallery element '{element.Id}' has an invalid layout '{element.Layout}'.";
         }
+        if (element.Fits is { } fits &&
+            (fits.Count > JournalPhotoFits.MaxPerGallery || fits.Any(f => !Guid.TryParse(f.Key, out Guid _) || !JournalPhotoFits.IsValid(f.Value))))
+        {
+            return $"Gallery element '{element.Id}' has invalid photo fits.";
+        }
         return null;
     }
 
@@ -174,6 +179,10 @@ public static class JournalElementRuleRegistry
         if (string.IsNullOrWhiteSpace(element.Frame) || !JournalDocumentValidator.AllowedPhotoFrames.Contains(element.Frame))
         {
             return $"Photo element '{element.Id}' has an invalid frame '{element.Frame}'.";
+        }
+        if (element.Fit is not null && !JournalPhotoFits.IsValid(element.Fit))
+        {
+            return $"Photo element '{element.Id}' has an invalid fit.";
         }
         if (IsInvalidText(element.Caption, JournalDocumentValidator.MaxCaptionLength))
         {

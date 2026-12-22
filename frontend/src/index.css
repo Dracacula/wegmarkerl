@@ -262,3 +262,54 @@
     outline-offset: var(--book-hover-offset);
   }
 }
+
+/* Zoom slider of the journal's fit step: `--fill` is the share left of the thumb. */
+.book-zoom-slider {
+  height: 2.75rem;
+  margin: 0;
+  appearance: none;
+  background: none;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+.book-zoom-slider:focus-visible {
+  outline: 2px solid var(--book-focus);
+  outline-offset: 2px;
+}
+.book-zoom-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--book-green) var(--fill, 0%), var(--book-rule-strong) var(--fill, 0%));
+}
+.book-zoom-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: -8px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--book-rule-strong), 0 1px 2px rgb(0 0 0 / 0.25);
+}
+.book-zoom-slider::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--book-rule-strong);
+}
+.book-zoom-slider::-moz-range-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--book-green);
+}
+.book-zoom-slider::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--book-rule-strong), 0 1px 2px rgb(0 0 0 / 0.25);
+}
+@media (min-width: 640px) and (pointer: fine) {
+  .book-zoom-slider {
+    height: 2rem;
+  }
+}

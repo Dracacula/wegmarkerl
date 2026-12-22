@@ -5,13 +5,17 @@ import { Button, Dialog } from '@/components/ui';
 import { api } from '@/lib/api';
 import type { AttachmentDto, JournalImageDto, JournalTripDto } from '@/lib/types';
 import { TRAY } from '../config/tray';
+import type { PhotoElement } from '../domain/chapterTypes';
+import type { PlacedPhoto } from '../domain/placedPhoto';
 
 export interface PhotoPickRequest {
   tripId: string;
   /** Photos of the page's day when it has any, else every photo of the trip. */
   dayId?: string | null;
   dayNumber?: number | null;
-  onPick(attachmentId: string): void;
+  /** The element the photo goes into: the fit step follows the choice. Without it the choice is final. */
+  into?: { element: PhotoElement; presets: boolean };
+  onPick(attachmentId: string, placed?: PlacedPhoto): void;
 }
 
 interface Props {
@@ -23,11 +27,13 @@ interface Props {
   /** The photos are those of every trip: there is no trip to upload to. */
   fromAllTrips?: boolean;
   uploadPhoto(tripId: string, file: File): Promise<AttachmentDto>;
+  /** Takes over an image file instead of the dialog's own upload. */
+  onFile?(file: File): void;
   onClose(): void;
 }
 
 /** The memories photo picking of the tray and of the tag's Replace: this day's photos, or a new upload. */
-export function PhotoPickerDialog({ request, trip, photos, ofDay, fromAllTrips = false, uploadPhoto, onClose }: Props) {
+export function PhotoPickerDialog({ request, trip, photos, ofDay, fromAllTrips = false, uploadPhoto, onFile, onClose }: Props) {
   const { t } = useTranslation();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -36,6 +42,7 @@ export function PhotoPickerDialog({ request, trip, photos, ofDay, fromAllTrips =
 
   const upload = async (file: File | undefined) => {
     if (!file || !request) return;
+    if (onFile && file.type.startsWith('image/')) return onFile(file);
     setBusy(true);
     setFailedFor(null);
     try {

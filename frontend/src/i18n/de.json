@@ -1018,6 +1018,48 @@
       "modeLabel": "Modus",
       "replacePhoto": "Foto ersetzen"
     },
+    "photoFit": {
+      "title": "Foto einpassen",
+      "close": "Schließen",
+      "stage": "Foto im Rahmen. Pfeiltasten verschieben es, Plus und Minus zoomen, 0 setzt zurück.",
+      "zoom": "Zoom",
+      "zoomIn": "Vergrößern",
+      "zoomOut": "Verkleinern",
+      "reset": "Zurücksetzen",
+      "shape": "Format",
+      "size": "Größe",
+      "shapes": {
+        "portrait": "Hoch",
+        "landscape": "Quer",
+        "square": "Quadrat"
+      },
+      "sizes": {
+        "small": "Klein",
+        "medium": "Mittel",
+        "large": "Groß"
+      },
+      "sizeHint": {
+        "small": "Ein Drittel der Seitenbreite",
+        "medium": "Halbe Seitenbreite",
+        "large": "Ganze Seitenbreite"
+      },
+      "share": "etwa {{percent}} % der Seite",
+      "hintTouch": "Zieh das Foto an die richtige Stelle. Mit zwei Fingern oder dem Regler vergrößerst du es.",
+      "hintMouse": "Zieh das Foto an die richtige Stelle. Vergrößere es mit dem Regler oder, nach einem Klick, mit dem Mausrad. Pfeiltasten verschieben, + und - ändern die Größe, 0 setzt zurück.",
+      "uploadHint": "Wird hochgeladen. Du kannst das Foto schon einpassen.",
+      "failed": "Das Foto konnte nicht hochgeladen werden. Dein Ausschnitt bleibt erhalten.",
+      "retry": "Noch einmal",
+      "blurry": "Zu wenige Pixel für diese Größe, das Foto wird unscharf. Wähl eine kleinere Größe oder verkleinere den Ausschnitt.",
+      "blurryTile": "Zu wenige Pixel bei diesem Zoom, das Foto wird unscharf. Zoom etwas heraus.",
+      "back": "Zurück",
+      "place": "Foto einsetzen",
+      "uploading": "Wird hochgeladen …",
+      "done": "Fertig",
+      "galleryNote": "Das Layout der Galerie gibt die Form jeder Kachel vor. Hier verschiebst und vergrößerst du nur.",
+      "position": "Foto {{number}} von {{total}}",
+      "previous": "Vorheriges Foto",
+      "next": "Nächstes Foto"
+    },
     "tray": {
       "label": "Ablage",
       "tabs": "Bereiche der Ablage",

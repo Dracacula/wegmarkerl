@@ -44,6 +44,7 @@ export interface TrayProps {
   /** Counts up whenever an element is picked on the page, which opens its tab. Adding from the tray does not. */
   elementRequest?: number;
   onOption?(field: string, id: string): void;
+  onFit?(): void;
   pageTabs?: readonly TrayPageTab[];
   onAdd(type: JournalElementType, opts?: TrayAddOptions): void;
   onApplyLayout(layoutId: string): void;
@@ -88,7 +89,9 @@ function TypeIcon({ type }: { type: JournalElementType }) {
   return <Icon aria-hidden="true" width={TRAY.tile.iconPx} height={TRAY.tile.iconPx} strokeWidth={1.5} />;
 }
 
-export function Tray({ page, chapter, trip, variant, idle = false, layoutsRequest = 0, element, elementRequest = 0, onOption, pageTabs = NO_PAGE_TABS, onAdd, onApplyLayout }: TrayProps) {
+const FITTABLE: ReadonlySet<JournalElementType> = new Set(['photo', 'gallery']);
+
+export function Tray({ page, chapter, trip, variant, idle = false, layoutsRequest = 0, element, elementRequest = 0, onOption, onFit, pageTabs = NO_PAGE_TABS, onAdd, onApplyLayout }: TrayProps) {
   const { t, i18n } = useTranslation();
   const groups = isBookScope(trip.tripId) ? BOOK_TRAY_GROUPS : TRAY_GROUPS;
   const [pickedTab, setTab] = useState<TrayGroupId>('layouts');
@@ -210,7 +213,7 @@ export function Tray({ page, chapter, trip, variant, idle = false, layoutsReques
         pageTab ? (
           pageTab.render({ touch, wrap })
         ) : onElement ? (
-          <ElementOptions element={elementTab.element} groups={elementTab.groups} tint={elementTab.tint} onOption={onOption!} touch={touch} wrap={wrap} />
+          <ElementOptions element={elementTab.element} groups={elementTab.groups} tint={elementTab.tint} onOption={onOption!} onFit={FITTABLE.has(elementTab.element.type) ? onFit : undefined} touch={touch} wrap={wrap} />
         ) : tab === 'layouts' ? (
           <LayoutPicker currentLayoutId={page.layoutId} suggested={suggested} disabled={idle} touchAction={touchAction} onApply={onApplyLayout} />
         ) : (

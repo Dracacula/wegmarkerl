@@ -1018,6 +1018,48 @@
       "modeLabel": "Mode",
       "replacePhoto": "Replace photo"
     },
+    "photoFit": {
+      "title": "Fit photo",
+      "close": "Close",
+      "stage": "Photo in its frame. Arrow keys move it, plus and minus zoom, 0 resets.",
+      "zoom": "Zoom",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "reset": "Reset",
+      "shape": "Shape",
+      "size": "Size",
+      "shapes": {
+        "portrait": "Portrait",
+        "landscape": "Landscape",
+        "square": "Square"
+      },
+      "sizes": {
+        "small": "Small",
+        "medium": "Medium",
+        "large": "Large"
+      },
+      "sizeHint": {
+        "small": "A third of the page width",
+        "medium": "Half the page width",
+        "large": "Full page width"
+      },
+      "share": "about {{percent}}% of the page",
+      "hintTouch": "Drag the photo to move it. Pinch or use the slider to zoom.",
+      "hintMouse": "Drag the photo to move it. Zoom with the slider or, after a click, the scroll wheel. Arrow keys move, + and - zoom, 0 resets.",
+      "uploadHint": "Uploading. You can already fit the photo.",
+      "failed": "The photo could not be uploaded. Your fit is kept.",
+      "retry": "Try again",
+      "blurry": "Too few pixels for this size, it will look blurry. Choose a smaller size or zoom out.",
+      "blurryTile": "Too few pixels at this zoom, it will look blurry. Zoom out a little.",
+      "back": "Back",
+      "place": "Place photo",
+      "uploading": "Uploading…",
+      "done": "Done",
+      "galleryNote": "The gallery layout sets the shape of each tile. Here you only move and zoom.",
+      "position": "Photo {{number}} of {{total}}",
+      "previous": "Previous photo",
+      "next": "Next photo"
+    },
     "tray": {
       "label": "Tray",
       "tabs": "Tray sections",

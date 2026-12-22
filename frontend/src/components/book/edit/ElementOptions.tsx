@@ -1,3 +1,4 @@
+import { Crop } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { currentChoice, presentationOf, type OptionChoice, type OptionGroup } from '../config/itemOptions';
 import type { ElementTint } from '../config/elementTint';
@@ -7,7 +8,7 @@ import { TRAY } from '../config/tray';
 import type { JournalElement, NoteElement, StickyDesign } from '../domain/chapterTypes';
 import { StickyDesignPicture } from '../render/StickyPaper';
 import { hasStylePreview, StylePreview } from './stylePreviews';
-import { ChipControl, ControlGroup, OptionRow, PictureTile, SwatchControl, SwitchOption } from './TrayControls';
+import { ActionControl, ChipControl, ControlGroup, OptionRow, PictureTile, SwatchControl, SwitchOption } from './TrayControls';
 import { TRAY_TYPE_ICONS } from './trayIcons';
 
 export interface ElementOptionsProps {
@@ -15,6 +16,8 @@ export interface ElementOptionsProps {
   groups: readonly OptionGroup[];
   tint: ElementTint;
   onOption(field: string, id: string): void;
+  /** Opens the fit step; absent for elements without a photo. */
+  onFit?(): void;
   /** Touch sizing: every control reaches `TRAY.option.touchPx`. */
   touch?: boolean;
   /** Controls wrap onto further rows instead of scrolling sideways. */
@@ -84,7 +87,7 @@ function Chip(props: ControlProps) {
 const CONTROL = { tile: Tile, swatch: Swatch, chip: Chip } as const;
 
 /** What the old style popover held, laid out for the toolbox: picture tiles first, then swatches and chips under small labels. */
-export function ElementOptions({ element, groups, tint, onOption, touch = false, wrap = false }: ElementOptionsProps) {
+export function ElementOptions({ element, groups, tint, onOption, onFit, touch = false, wrap = false }: ElementOptionsProps) {
   const { t } = useTranslation();
   const tiles = groups.filter((g) => presentationOf(g) === 'tile');
   const rest = groups.filter((g) => presentationOf(g) !== 'tile');
@@ -115,6 +118,14 @@ export function ElementOptions({ element, groups, tint, onOption, touch = false,
           {controls(g)}
         </ControlGroup>
       ))}
+      {onFit && (
+        <ControlGroup title="" wrap={wrap} className="flex">
+          <ActionControl testId="option-fit-photo" label={t('book.photoFit.title')} touch={touch} onPick={onFit}>
+            <Crop aria-hidden="true" width={14} height={14} />
+            {t('book.photoFit.title')}
+          </ActionControl>
+        </ControlGroup>
+      )}
     </>
   );
   if (!row) return body;
