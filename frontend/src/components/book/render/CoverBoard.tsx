@@ -8,6 +8,7 @@ import type { TurnDriver } from './TurnLayer';
 import { markerPoser } from './markerTurn';
 import type { TurnDrive } from './turnDrive';
 import { BOOK_FRAME_NODE } from '../selectors';
+import { clamp } from '../domain/values';
 
 const BOARD_W = PAGE_W + 2 * BOOK_FRAME.margin;
 const BOARD_H = PAGE_H + 2 * BOOK_FRAME.margin;
@@ -52,7 +53,6 @@ const BACK: CSSProperties = { ...FACE, right: BOOK_FRAME.margin, borderRadius: `
 const backTransform = (depth: number) => `rotateY(180deg) translateZ(${depth}px)`;
 const onBoard = (deg: number, back: boolean) =>
   `translateY(${PAGE_H / 2}px) perspective(${COVER_BOARD.perspective}px) rotateY(${deg.toFixed(2)}deg)${back ? ` translateX(${PAGE_W / 2}px) rotateY(180deg) translateX(${-PAGE_W / 2}px)` : ''} translateY(${-PAGE_H / 2}px)`;
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 export function CoverBoardTurn({ dir, mode, driver, drive, front, back, onSettle, onDone }: CoverBoardTurnProps) {
   const rootRef = useRef<HTMLDivElement>(null);
