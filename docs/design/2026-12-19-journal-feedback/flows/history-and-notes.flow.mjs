@@ -14,7 +14,7 @@ const centre = (box) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 }
 async function findNote(page) {
   for (let step = 0; step <= LIMITS.maxTurns; step += 1) {
     const id = await page.evaluate(() => {
-      for (const paper of document.querySelectorAll('[data-testid="book-page"]')) {
+      for (const paper of document.querySelectorAll('[data-testid="book-page"]:not([data-testid="book-parked"] *)')) {
         if (!paper.dataset.pageId) continue;
         for (const el of paper.querySelectorAll('[data-element-type="note"]')) {
           const r = el.getBoundingClientRect();
@@ -30,8 +30,8 @@ async function findNote(page) {
   return null;
 }
 
-const present = (page, id) => page.locator(`[data-element-id="${id}"]`).count();
-const noteText = (page, id) => page.locator(`[data-element-id="${id}"]`).first().innerText();
+const present = (page, id) => page.locator(`[data-element-id="${id}"]:not([data-testid="book-parked"] *)`).count();
+const noteText = (page, id) => page.locator(`[data-element-id="${id}"]:not([data-testid="book-parked"] *)`).first().innerText();
 
 async function expectCount(page, id, expected, what) {
   const deadline = Date.now() + LIMITS.waitMs;
@@ -41,7 +41,7 @@ async function expectCount(page, id, expected, what) {
 
 async function designShortcuts(page, id) {
   await page.getByTestId('design-toggle').click();
-  const note = page.locator(`[data-element-id="${id}"]`).first();
+  const note = page.locator(`[data-element-id="${id}"]:not([data-testid="book-parked"] *)`).first();
   const box = await note.boundingBox();
   await page.mouse.click(centre(box).x, centre(box).y);
   await page.getByTestId('item-tag').waitFor({ timeout: LIMITS.waitMs });
@@ -59,7 +59,7 @@ async function designShortcuts(page, id) {
 }
 
 async function readModeEdit(page, id, saves) {
-  const note = page.locator(`[data-element-id="${id}"]`).first();
+  const note = page.locator(`[data-element-id="${id}"]:not([data-testid="book-parked"] *)`).first();
   const original = await noteText(page, id);
   const box = await note.boundingBox();
   await page.mouse.dblclick(centre(box).x, centre(box).y);
@@ -87,7 +87,7 @@ async function readModeEdit(page, id, saves) {
 }
 
 async function touchEdit(page, id) {
-  const note = page.locator(`[data-element-id="${id}"]`).first();
+  const note = page.locator(`[data-element-id="${id}"]:not([data-testid="book-parked"] *)`).first();
   const box = await note.boundingBox();
   const { x, y } = centre(box);
   await page.touchscreen.tap(x, y);

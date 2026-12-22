@@ -47,8 +47,8 @@ export interface GestureContext {
 }
 
 interface Options {
-  /** False while a turn is already running. */
-  enabled: boolean;
+  /** False while a finger still holds a turning page; a page that lands on its own gives way to a new swipe. */
+  enabled: () => boolean;
   canStep: (dir: TurnDirection) => boolean;
   onStart: (dir: TurnDirection, grab: 'top' | 'bottom') => void;
   /** A touch tap on empty paper at the book's outer edge. */
@@ -97,7 +97,7 @@ export function useTurnGesture({ enabled, canStep, onStart, onEdgeTap, context, 
   };
 
   const onPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
-    if (!enabled || event.button > 0 || !(event.target instanceof Element)) return;
+    if (!(enabled() || drive.current.release) || event.button > 0 || !(event.target instanceof Element)) return;
     const target = itemUnderControl(event.target, event.clientX, event.clientY) ?? event.target;
     const active = document.activeElement;
     const pointerType = event.pointerType === 'touch' || event.pointerType === 'pen' ? event.pointerType : 'mouse';
@@ -161,7 +161,7 @@ export function useTurnGesture({ enabled, canStep, onStart, onEdgeTap, context, 
     }
     const dx = event.clientX - g.x0;
     const dy = event.clientY - g.y0;
-    if (Math.abs(dx) <= TURN_START_PX || Math.abs(dx) <= Math.abs(dy) * TURN_HORIZONTAL_RATIO) return;
+    if (Math.abs(dx) <= TURN_START_PX || Math.abs(dx) <= Math.abs(dy) * TURN_HORIZONTAL_RATIO || !enabled()) return;
     const dir: TurnDirection = dx < 0 ? 'next' : 'prev';
     if ((g.curl && g.curl !== dir) || !canStep(dir)) {
       g.dead = true;

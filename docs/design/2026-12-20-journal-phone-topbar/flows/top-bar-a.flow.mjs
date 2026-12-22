@@ -57,7 +57,7 @@ const targets = (page) =>
 async function assertBar(page, order, label, width) {
   const bar = await page.getByTestId('phone-header').boundingBox();
   assert.equal(await page.getByTestId('phone-header').count(), 1, `${label}: more than one phone bar`);
-  assert.equal(await page.locator('header:not([data-testid="phone-header"])').count(), 0, `${label}: an app header shows above the bar`);
+  assert.equal(await page.locator('header:not([data-testid="phone-header"]):not([data-testid="book-parked"] *)').count(), 0, `${label}: an app header shows above the bar`);
   assert.ok(Math.abs(bar.height - BAR_HEIGHT) <= SLACK && bar.y <= SLACK, `${label}: the bar is ${bar.height} px high at y ${bar.y}, not ${BAR_HEIGHT} px at the top`);
   const items = await targets(page);
   const expected = width < NARROW_LOGO_MIN ? order.filter((id) => id !== 'app-logo') : order;
@@ -105,7 +105,7 @@ async function english(page, baseUrl) {
   const bar = await assertBar(page, READ_ORDER, 'read', MOBILE_SIZE.width);
   assert.equal(await page.getByTestId('phone-header').locator('small, b, h1, h2').count(), 0, 'the bar carries a title');
   assert.equal(await testId(page, 'phone-menu').getAttribute('aria-label'), 'Menu', 'the menu button is not named Menu');
-  const pageTop = await page.getByTestId('book-page').first().boundingBox();
+  const pageTop = await page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)').first().boundingBox();
   assert.ok(bar.y + bar.height <= BOOK_TOP_MAX, `the bar ends at ${bar.y + bar.height} px, past ${BOOK_TOP_MAX}`);
   console.log(`book top: bar bottom ${bar.y + bar.height} px, first page y ${Math.round(pageTop.y)} px`);
   await page.mouse.move(2, 2);

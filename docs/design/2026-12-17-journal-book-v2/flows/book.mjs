@@ -36,7 +36,7 @@ export async function waitForTurnEnd(page) {
 
 /** Every visible page with its box and, per element, its box relative to the page. */
 export async function pageBoxes(page) {
-  return page.locator('[data-testid="book-page"]').evaluateAll((pages, layers) =>
+  return page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)').evaluateAll((pages, layers) =>
     pages.filter((node) => !node.closest(layers)).map((node) => {
       const rect = node.getBoundingClientRect();
       const elements = [...node.querySelectorAll('[data-element-id]')].map((el) => {
@@ -195,7 +195,7 @@ const STABLE_WAIT_MS = 5000;
 export async function placeOnPage(locator) {
   await stableBox(locator);
   return locator.evaluate((el) => {
-    const paper = el.closest('[data-testid="book-page"]').getBoundingClientRect();
+    const paper = el.closest('[data-testid="book-page"]:not([data-testid="book-parked"] *)').getBoundingClientRect();
     const r = el.getBoundingClientRect();
     return { x: (r.x - paper.x) / paper.width, y: (r.y - paper.y) / paper.height, pageW: paper.width, pageH: paper.height };
   });

@@ -19,7 +19,7 @@ const EMPTY_PAGE = /Empty, pick a layout|Leer, wähle ein Layout/;
 const LAYERS = '[data-testid="book-turn"], [data-testid="book-board"], [data-testid="book-fade"]';
 
 const pagesInView = (page) =>
-  page.locator('[data-testid="book-page"]').evaluateAll((nodes, layers) =>
+  page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)').evaluateAll((nodes, layers) =>
     nodes
       .filter((n) => !n.closest(layers))
       .map((n) => {
@@ -373,7 +373,7 @@ async function phone(page, shot) {
   await jumpToRail(page, Math.min(2, count - 1));
 
   const header = await page.getByTestId('phone-header').boundingBox();
-  const book = await page.locator('[data-testid="book-page"]').first().boundingBox();
+  const book = await page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)').first().boundingBox();
   assert.ok(header && book, 'a phone chrome part is missing');
   assert.ok(book.y >= header.y + header.height - 1, 'the page lies under the header');
   assert.equal(await page.getByTestId('page-strip').count(), 0, 'the page strip is still drawn');

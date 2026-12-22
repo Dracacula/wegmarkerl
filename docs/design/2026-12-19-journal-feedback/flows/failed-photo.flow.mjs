@@ -10,7 +10,7 @@ const originalOf = (url) => url.split('?')[0];
 
 /** The photo groups (gallery, strip) on the visible pages: element id and the image URLs a reader can open. */
 const visibleGroups = (page) =>
-  page.locator('[data-testid="book-page"] [data-element-id]').evaluateAll(
+  page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *) [data-element-id]').evaluateAll(
     (nodes, { layers, trigger }) =>
       nodes
         .filter((node) => !node.closest(layers))
@@ -44,7 +44,7 @@ export default async ({ page, baseUrl, viewport, shot }) => {
   const again = await turnToGroup(page, ({ id }) => id === group.id);
   assert.ok(again, 'the photo group is gone after the reload');
 
-  const element = page.locator(`[data-testid="book-page"] [data-element-id="${group.id}"]`).first();
+  const element = page.locator(`[data-testid="book-page"]:not([data-testid="book-parked"] *) [data-element-id="${group.id}"]`).first();
   await element.locator(MISSING).first().waitFor({ timeout: LIMITS.waitMs });
   assert.equal(await element.locator(`${TRIGGER} ${MISSING}`).count(), 0, 'the failed photo is still a button');
   assert.equal(await element.locator(TRIGGER).count(), readable.length, 'a readable photo lost its button');

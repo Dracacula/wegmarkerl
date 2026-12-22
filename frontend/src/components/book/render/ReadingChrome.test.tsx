@@ -94,7 +94,7 @@ async function mounted(tripId?: string) {
   await screen.findByTestId('book');
 }
 
-const LAYERS = '[data-testid="book-turn"], [data-testid="book-board"], [data-testid="book-fade"]';
+const LAYERS = '[data-testid="book-parked"], [data-testid="book-turn"], [data-testid="book-board"], [data-testid="book-fade"]';
 const pageKeys = () => screen.getAllByTestId('book-page').filter((el) => !el.closest(LAYERS)).map((el) => el.getAttribute('data-page-key'));
 const afterFade = () => new Promise((resolve) => setTimeout(resolve, REDUCED_FADE_MS + 60));
 const settled = (expected: unknown[]) => waitFor(() => expect(pageKeys()).toEqual(expected));

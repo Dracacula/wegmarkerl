@@ -123,7 +123,7 @@ async function mounted() {
   await screen.findByTestId('book-element-photo-1');
 }
 
-const photoEl = () => screen.getByTestId('book-element-photo-1');
+const photoEl = () => screen.getAllByTestId('book-element-photo-1').find((el) => !el.closest('[data-testid="book-parked"]'))!;
 const tap = (el: Element, pointerType = 'mouse') => {
   fireEvent.pointerDown(el, { pointerId: 1, pointerType, clientX: 200, clientY: 200, button: 0 });
   fireEvent.pointerUp(el, { pointerId: 1, pointerType, clientX: 200, clientY: 200 });

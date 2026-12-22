@@ -55,7 +55,7 @@ function setup({ enabled = true, selected = null as string | null } = {}) {
       spine: { sideOf: () => 'right', place: (box) => ({ box: clampSticky(box, 'left') }) },
     });
     latest.cancel = drag.cancel;
-    const turn = useTurnGesture({ enabled: true, canStep: () => true, onStart: calls.onTurnStart, onEdgeTap: vi.fn(), drive, context: { current: { hasSelection: selectedId !== null } } });
+    const turn = useTurnGesture({ enabled: () => true, canStep: () => true, onStart: calls.onTurnStart, onEdgeTap: vi.fn(), drive, context: { current: { hasSelection: selectedId !== null } } });
     const { cancel: _cancel, ...handlers } = drag;
     return (
       <section

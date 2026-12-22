@@ -108,7 +108,7 @@ function pointer(page, touch, cdp) {
 const centre = (box) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
 
 const pagesInView = (page) =>
-  page.locator('[data-testid="book-page"]').evaluateAll((nodes, layers) =>
+  page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)').evaluateAll((nodes, layers) =>
     nodes.filter((n) => !n.closest(layers)).map((n) => ({ key: n.dataset.pageKey, pageId: n.dataset.pageId ?? null, tripId: n.dataset.tripId ?? null })), TURN_LAYERS);
 const pageKeys = async (page) => (await pagesInView(page)).map((p) => p.key).join('|');
 
@@ -123,7 +123,7 @@ async function turnTo(page, predicate, what) {
 
 const emptyPaperSpot = (page) =>
   page.evaluate(([grid, layers]) => {
-    const papers = [...document.querySelectorAll('[data-testid="book-page"]')].filter((n) => !n.closest(layers));
+    const papers = [...document.querySelectorAll('[data-testid="book-page"]:not([data-testid="book-parked"] *)')].filter((n) => !n.closest(layers));
     const paper = papers[papers.length - 1];
     const r = paper.getBoundingClientRect();
     const rects = [];
@@ -148,7 +148,7 @@ const emptyPaperSpot = (page) =>
 /** An item nothing covers; a note is avoided because a press on a selected one starts writing. */
 const movableElement = (page) =>
   page.evaluate((layers) => {
-    for (const paper of document.querySelectorAll('[data-testid="book-page"]')) {
+    for (const paper of document.querySelectorAll('[data-testid="book-page"]:not([data-testid="book-parked"] *)')) {
       if (paper.closest(layers) || !paper.dataset.pageId) continue;
       const width = paper.getBoundingClientRect().width;
       for (const el of paper.querySelectorAll('[data-element-id]')) {
@@ -214,7 +214,7 @@ async function chapterTabsKeepTheirSize(page, label) {
 /** A line of running text on the last page on screen, outside any control. */
 const textLine = (page) =>
   page.evaluate((layers) => {
-    const papers = [...document.querySelectorAll('[data-testid="book-page"]')].filter((n) => !n.closest(layers));
+    const papers = [...document.querySelectorAll('[data-testid="book-page"]:not([data-testid="book-parked"] *)')].filter((n) => !n.closest(layers));
     for (const paper of papers.reverse()) {
       const walker = document.createTreeWalker(paper, NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -397,7 +397,7 @@ async function stickyAndRibbon(page, baseUrl, input, label, shot, saves, touch) 
     assert.ok(saved.x < 0 && saved.x >= -saved.w * SPINE_OVERHANG - PERSIST_TOLERANCE_PCT, `${label}: the sticky does not reach back over the spine (x ${saved.x}, w ${saved.w})`);
     await reopen(page, landing.pageId);
     const box = await stableBox(stickyNode(page));
-    const home = await stableBox(page.locator(`[data-testid="book-page"][data-page-id="${landing.pageId}"]`));
+    const home = await stableBox(page.locator(`[data-testid="book-page"]:not([data-testid="book-parked"] *)[data-page-id="${landing.pageId}"]`));
     const x = ((box.x - home.x) / home.width) * 100;
     assert.ok(Math.abs(x - saved.x) <= PERSIST_TOLERANCE_PCT, `${label}: the sticky is at ${x.toFixed(1)} after a reload, saved ${saved.x}`);
     await setDesign(page, true);
@@ -440,7 +440,7 @@ async function ribbonOnToday(page, baseUrl, input, label, shot, saves, touch) {
   const today = await todayTrip(page);
   assert.ok(today, `${label}: demo precondition: no chapter covers today`);
   await openBook(page, baseUrl, `/journal/${today.tripId}`);
-  await page.getByTestId('book-page').first().waitFor({ timeout: LIMITS.waitMs });
+  await page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)').first().waitFor({ timeout: LIMITS.waitMs });
   await page.waitForTimeout(RESCALE_WAIT_MS);
   assert.equal(await page.getByTestId('today-ribbon-label').count(), 0, `${label}: the ribbon's band is drawn on a page that is not today`);
   assert.equal(await page.getByTestId('today-ribbon').count(), 1, `${label}: the ribbon's tail does not show on another page`);
@@ -460,7 +460,7 @@ async function ribbonOnToday(page, baseUrl, input, label, shot, saves, touch) {
   /** The page under the ribbon: its id and the ribbon's place on it. */
   const place = async () => {
     const at = await handle();
-    for (const node of await page.locator('[data-testid="book-page"]').all()) {
+    for (const node of await page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)').all()) {
       const box = await node.boundingBox();
       if (box && at.x >= box.x && at.x <= box.x + box.width) return { pageId: await node.getAttribute('data-page-id'), share: (at.x - box.x) / box.width };
     }

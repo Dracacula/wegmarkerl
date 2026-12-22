@@ -89,7 +89,7 @@ async function openInsideCover(page) {
   await page.getByTestId('book-endpaper').waitFor({ timeout: LIMITS.waitMs });
 }
 
-const stickersOnPlate = (page) => page.locator('[data-testid="book-page"]:has([data-testid="book-endpaper"]) [data-element-type="sticker"]');
+const stickersOnPlate = (page) => page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *):has([data-testid="book-endpaper"]) [data-element-type="sticker"]');
 
 async function typeNote(page, text) {
   const note = page.getByTestId('book-bookplate-note');
@@ -125,7 +125,7 @@ async function run(page, baseUrl, shot, touch, cdp, label) {
       assert.equal(await page.getByTestId(`bookplate-design-${design}`).getAttribute('aria-pressed'), 'true');
       assert.equal(await page.getByTestId('book-bookplate-note').count(), 1, `${label}: ${design} offers no note field`);
       const box = await plate.boundingBox();
-      const page_ = await page.locator('[data-testid="book-page"]:has([data-testid="book-endpaper"])').boundingBox();
+      const page_ = await page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *):has([data-testid="book-endpaper"])').boundingBox();
       assert.ok(box.x >= page_.x - 1 && box.x + box.width <= page_.x + page_.width + 1, `${label}: ${design} runs past the page sides`);
       await shots(page, shot, `${label}-${design}-empty`);
     }

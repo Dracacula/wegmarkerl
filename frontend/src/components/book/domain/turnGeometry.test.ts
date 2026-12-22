@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backClip, coverSlideOffset, backMatrix, clampCorner, foldLine, frontClip, shouldComplete, turnFlatness, turnRelief, type Point } from './turnGeometry';
+import { FLAT_FOLD, backClip, coverSlideOffset, backMatrix, clampCorner, foldLine, foldWindow, followShare, frontClip, shouldComplete, turnFlatness, turnRelief, type Point } from './turnGeometry';
 
 const PAGE = { w: 492, h: 664 };
 const area = (poly: readonly Point[]) =>
@@ -72,5 +72,45 @@ describe('the end of a turn', () => {
   it('stays in range beyond the ends', () => {
     expect(turnFlatness(1.2)).toBe(1);
     expect(turnRelief(-0.2)).toBe(0);
+  });
+});
+
+describe('foldWindow', () => {
+  const at = (m: readonly number[], p: Point): Point => ({ x: m[0] * p.x + m[2] * p.y + m[4], y: m[1] * p.x + m[3] * p.y + m[5] });
+  const page = { w: 492, h: 664 };
+  const corners: Point[] = [{ x: 0, y: 0 }, { x: 492, y: 0 }, { x: 492, y: 664 }, { x: 0, y: 664 }];
+  const reach = 2 * (page.w + page.h);
+  const inside = (p: Point) => p.x >= -1e-6 && p.x <= reach + 1e-6 && p.y >= -1e-6 && p.y <= reach + 1e-6;
+
+  it.each([{ x: 100, y: 600 }, { x: -480, y: 640 }, { x: 300, y: 40 }, { x: 490, y: 663 }])('shows exactly the lying part of the page for a corner held at %o', (held) => {
+    const fold = foldLine(held, { x: 492, y: held.y < 300 ? 0 : 664 });
+    const { toSheet, fromSheet } = foldWindow(fold, reach);
+    for (const p of [{ x: 0, y: 0 }, { x: 200, y: 300 }]) {
+      const back = at(toSheet, at(fromSheet, p));
+      expect(back.x).toBeCloseTo(p.x, 6);
+      expect(back.y).toBeCloseTo(p.y, 6);
+    }
+    for (const p of frontClip(fold, page)) expect(inside(at(fromSheet, p))).toBe(true);
+    for (const p of backClip(fold, page).filter((q) => corners.some((c) => c.x === q.x && c.y === q.y))) expect(inside(at(fromSheet, p))).toBe(false);
+  });
+
+  it('holds the lifted part, turned over, on the same side as the part still lying', () => {
+    const fold = foldLine({ x: 60, y: 620 }, { x: 492, y: 664 });
+    const { fromSheet } = foldWindow(fold, reach);
+    for (const p of backClip(fold, page)) expect(inside(at(fromSheet, at(backMatrix(fold), p)))).toBe(true);
+  });
+
+  it('shows the whole page while nothing is lifted', () => {
+    const { fromSheet } = foldWindow(FLAT_FOLD(page), reach);
+    for (const p of corners) expect(inside(at(fromSheet, p))).toBe(true);
+  });
+});
+
+describe('followShare', () => {
+  it('closes the same gap in the same time at any refresh rate', () => {
+    expect(1 - (1 - followShare(1000 / 120)) ** 2).toBeCloseTo(followShare(1000 / 60), 9);
+  });
+  it('stays within two frames of the finger at 60 Hz', () => {
+    expect(1 - (1 - followShare(1000 / 60)) ** 2).toBeGreaterThan(0.8);
   });
 });

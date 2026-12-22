@@ -28,7 +28,7 @@ async function setTheme(page, dark) {
 }
 
 async function candidates(page) {
-  return page.locator('[data-testid="book-page"][data-mode="design"]').evaluateAll((pages, layers) =>
+  return page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)[data-mode="design"]').evaluateAll((pages, layers) =>
     pages.filter((p) => !p.closest(layers)).flatMap((p) =>
       [...p.querySelectorAll('[data-element-id]')].map((e) => {
         const b = e.getBoundingClientRect();
@@ -80,7 +80,7 @@ async function assertTabRowFade(page, shot, name) {
 async function pagePlacement(page, id) {
   return page.locator(`[data-element-id="${id}"]`).first().evaluate((el) => {
     const b = el.getBoundingClientRect();
-    const p = el.closest('[data-testid="book-page"]').getBoundingClientRect();
+    const p = el.closest('[data-testid="book-page"]:not([data-testid="book-parked"] *)').getBoundingClientRect();
     return { topFraction: (b.top - p.top) / p.height };
   });
 }

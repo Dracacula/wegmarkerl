@@ -20,12 +20,12 @@ beforeAll(() => {
   Object.defineProperty(globalThis, 'PointerEvent', { configurable: true, writable: true, value: TestPointerEvent });
 });
 
-function setup(context: { design: boolean; hasSelection: boolean } = { design: false, hasSelection: false }) {
+function setup(context: { design: boolean; hasSelection: boolean } = { design: false, hasSelection: false }, enabled: () => boolean = () => true) {
   const onStart = vi.fn();
   const onEdgeTap = vi.fn();
   const drive = { current: newTurnDrive() };
   function Harness() {
-    const gesture = useTurnGesture({ enabled: true, canStep: () => true, onStart, onEdgeTap, drive, context: { current: { hasSelection: context.hasSelection } } });
+    const gesture = useTurnGesture({ enabled, canStep: () => true, onStart, onEdgeTap, drive, context: { current: { hasSelection: context.hasSelection } } });
     return (
       <section data-testid="book" {...gesture}>
         <div data-testid="book-leaf-right">
@@ -295,5 +295,31 @@ describe('useTurnGesture turn intent', () => {
       tapAt(390);
       expect(onEdgeTap).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('useTurnGesture while the last page lands', () => {
+  it('a swipe that begins before the let-go page knows where it lands starts as soon as it does', () => {
+    let free = false;
+    const { onStart, drive } = setup(undefined, () => free);
+    drive.current.release = { vx: 1, cancelled: false };
+    const book = screen.getByTestId('book');
+    fireEvent.pointerDown(screen.getByTestId('paper-child'), { ...touch, clientX: 300, clientY: 400 });
+    fireEvent.pointerMove(book, { ...touch, clientX: 250, clientY: 400 });
+    expect(onStart).not.toHaveBeenCalled();
+    expect(drive.current.release).not.toBeNull();
+    free = true;
+    fireEvent.pointerMove(book, { ...touch, clientX: 240, clientY: 400 });
+    expect(onStart).toHaveBeenCalledWith('next', expect.any(String));
+  });
+
+  it('a second finger on a page still held does nothing', () => {
+    let free = false;
+    const { onStart } = setup(undefined, () => free);
+    const book = screen.getByTestId('book');
+    fireEvent.pointerDown(screen.getByTestId('paper-child'), { ...touch, clientX: 300, clientY: 400 });
+    free = true;
+    fireEvent.pointerMove(book, { ...touch, clientX: 240, clientY: 400 });
+    expect(onStart).not.toHaveBeenCalled();
   });
 });

@@ -11,7 +11,7 @@ const QUICK_NOTE = 'Tray flow note';
 const LAYERS = '[data-testid="book-turn"], [data-testid="book-board"], [data-testid="book-fade"]';
 
 const pagesInView = (page) =>
-  page.locator('[data-testid="book-page"]').evaluateAll((nodes, layers) =>
+  page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)').evaluateAll((nodes, layers) =>
     nodes
       .filter((n) => !n.closest(layers))
       .map((n) => {

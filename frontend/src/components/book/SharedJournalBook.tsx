@@ -74,7 +74,7 @@ export function SharedJournalBook({ journal, shareToken, appHeader, app }: Share
   const length = sequence.length;
   const keyedIndex = leafIndexOf(sequence, leafKey);
   const index = normalizeIndex(keyedIndex >= 0 ? keyedIndex : 0, mode, length);
-  const { turning, markerTurn, restIndex, shownIndex, goTo, step, gesture, overlays } = useBookTurning({ sequence, mode, index, setLeafKey, paused: lightbox !== null });
+  const { turning, markerTurn, restIndex, shownIndex, goTo, step, gesture, overlays, paper: pooledPaper, pool } = useBookTurning({ sequence, mode, index, setLeafKey, paused: lightbox !== null });
 
   const actions = useMemo<BookActions>(
     () => ({ openLightbox: (images, imageIndex, origin) => setLightbox({ images, index: imageIndex, origin }) }),
@@ -106,15 +106,13 @@ export function SharedJournalBook({ journal, shareToken, appHeader, app }: Share
   const { view, pageText, stack } = pagerState(t, sequence, shownIndex, mode);
   const pageIdOf = (leaf: BookLeaf) => (leaf.tripId === journal.tripId && leaf.pageIndex !== undefined ? pages[leaf.pageIndex]?.id : undefined);
   const placed = placeMarkers(markers, sequence, pageIdOf, undefined, mode);
-  const paper = (leaf: BookLeaf | undefined) =>
-    turning && leaf ? (
+  const paper = (leaf: BookLeaf | undefined, lifted?: boolean) =>
+    leaf ? (
       <>
-        {renderLeaf(leaf)}
-        <PageMarkers placed={placed} leafKey={leaf.key} />
+        {pooledPaper(leaf, lifted)}
+        {turning && <PageMarkers placed={placed} leafKey={leaf.key} />}
       </>
-    ) : (
-      renderLeaf(leaf)
-    );
+    ) : null;
   const { leftVoid, leftOverlay, rightOverlay } = overlays(paper);
 
   const stripItems = chapterStrip(sequence, journal.tripId, (leaf) => {
@@ -158,7 +156,7 @@ export function SharedJournalBook({ journal, shareToken, appHeader, app }: Share
           turning={turning}
           leftOverlay={leftOverlay}
           rightOverlay={rightOverlay}
-          fixtures={null}
+          fixtures={pool(renderLeaf, true)}
           footSpace={footSpace({ mode, landscapePhone: false, markers: placed.length })}
           markers={
             <MarkerLayer

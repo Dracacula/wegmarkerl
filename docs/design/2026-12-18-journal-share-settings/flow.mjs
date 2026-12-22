@@ -53,7 +53,7 @@ async function openChapter(page, baseUrl) {
   const { trip, today } = await chapterOf(page);
   await page.goto(`${baseUrl}/journal/${trip.tripId}`);
   await testId(page, 'book').waitFor({ timeout: LIMITS.waitMs });
-  await page.getByTestId('book-page').first().waitFor({ timeout: LIMITS.waitMs });
+  await page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)').first().waitFor({ timeout: LIMITS.waitMs });
   await page.waitForTimeout(LIMITS.settleMs);
   return { trip, today };
 }

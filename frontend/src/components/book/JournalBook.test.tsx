@@ -152,7 +152,7 @@ function mount(initialTripId?: string) {
   );
 }
 
-const LAYERS = '[data-testid="book-turn"], [data-testid="book-board"], [data-testid="book-fade"]';
+const LAYERS = '[data-testid="book-parked"], [data-testid="book-turn"], [data-testid="book-board"], [data-testid="book-fade"]';
 const pageKeys = () =>
   screen
     .getAllByTestId('book-page')
@@ -526,17 +526,72 @@ describe('JournalBook', () => {
       await waitFor(() => expect(screen.queryByTestId('book-turn')).toBeNull());
     });
 
-    it('keys and tabs are ignored while a turn runs', async () => {
+    it('builds the pages beside the open one ahead of time and turns to that very page', async () => {
+      setViewport(true);
+      await mounted(TRIP_A);
+      const key = `${TRIP_A}:a-d1`;
+      const parked = await waitFor(() => {
+        const page = within(screen.getByTestId('book-parked')).getAllByTestId('book-page').find((el) => el.dataset.pageKey === key);
+        expect(page).toBeDefined();
+        return page!;
+      });
+      fireEvent.keyDown(window, { key: 'ArrowRight' });
+      await waitFor(() => expect(screen.queryByTestId('book-turn')).toBeNull());
+      expect(screen.getAllByTestId('book-page').filter((el) => !el.closest(LAYERS))[0]).toBe(parked);
+    });
+
+    it('a second step during a turn lands the running one and turns on from there', async () => {
       setViewport(true);
       await mounted(TRIP_A);
       fireEvent.keyDown(window, { key: 'ArrowRight' });
-      expect(screen.getByTestId('book-turn')).toBeInTheDocument();
+      fireEvent.keyDown(window, { key: 'ArrowRight' });
+      expect(screen.getAllByTestId('book-turn')).toHaveLength(1);
+      expect(pageKeys()).toEqual([`${TRIP_A}:a-d1`, `padding-${TRIP_B}`]);
+      await waitFor(() => expect(screen.queryByTestId('book-turn')).toBeNull());
+      expect(pageKeys()[0]).toContain(TRIP_B);
+    });
+
+    it('a step back during a turn ends on the page it started from', async () => {
+      setViewport(true);
+      await mounted(TRIP_A);
       fireEvent.keyDown(window, { key: 'ArrowRight' });
       fireEvent.keyDown(window, { key: 'ArrowLeft' });
-      const tab = screen.getAllByTestId('chapter-tab').find((el) => el.textContent?.includes('Trip B'))!;
-      fireEvent.click(tab);
+      await waitFor(() => expect(screen.queryByTestId('book-turn')).toBeNull());
+      expect(pageKeys()).toEqual([`${TRIP_A}:a-op`, `${TRIP_A}:a-d0`]);
+    });
+
+    it('a held arrow key turns one page at a time', async () => {
+      setViewport(true);
+      await mounted(TRIP_A);
+      fireEvent.keyDown(window, { key: 'ArrowRight' });
+      fireEvent.keyDown(window, { key: 'ArrowRight', repeat: true });
       await settled(pageKeys, [`${TRIP_A}:a-d1`, `padding-${TRIP_B}`]);
       expect(screen.queryByTestId('book-turn')).toBeNull();
+    });
+
+    it('a new swipe takes over while the last page is still landing, a second finger on a held page does not', async () => {
+      setViewport(true);
+      await mounted(TRIP_A);
+      const book = screen.getByTestId('book');
+      const swipe = (id: number, up: boolean) => {
+        fireEvent.pointerDown(paper(), { pointerId: id, pointerType: 'touch', clientX: 400, clientY: 300, button: 0 });
+        fireEvent.pointerMove(book, { pointerId: id, clientX: 300, clientY: 300 });
+        if (up) fireEvent.pointerUp(book, { pointerId: id, clientX: 300, clientY: 300 });
+      };
+      swipe(1, false);
+      await screen.findByTestId('book-turn');
+      swipe(2, true);
+      expect(pageKeys()).toEqual([`${TRIP_A}:a-op`, `${TRIP_A}:a-d0`]);
+      fireEvent.pointerCancel(book, { pointerId: 1 });
+      await waitFor(() => expect(screen.queryByTestId('book-turn')).toBeNull());
+
+      fireEvent.keyDown(window, { key: 'ArrowRight' });
+      swipe(3, false);
+      await waitFor(() => expect(pageKeys()).toEqual([`${TRIP_A}:a-d1`, `padding-${TRIP_B}`]));
+      expect(screen.getByTestId('book-turn')).toHaveAttribute('data-turn-driver', 'pointer');
+      fireEvent.pointerCancel(book, { pointerId: 3 });
+      await waitFor(() => expect(screen.queryByTestId('book-turn')).toBeNull());
+      expect(pageKeys()).toEqual([`${TRIP_A}:a-d1`, `padding-${TRIP_B}`]);
     });
 
     it('a cancelled pointer falls back to the same spread', async () => {

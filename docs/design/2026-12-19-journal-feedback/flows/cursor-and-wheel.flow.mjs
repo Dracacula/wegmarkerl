@@ -15,7 +15,7 @@ async function expectCursor(locator, expected, what) {
 
 async function toDayPage(page) {
   for (let step = 0; step <= LIMITS.maxTurns; step += 1) {
-    if (await page.locator('[data-testid="book-page"][data-page-id]').count()) return;
+    if (await page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)[data-page-id]').count()) return;
     if (!(await turn(page, 'next'))) break;
   }
   assert.fail('no day page reached');

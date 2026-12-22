@@ -111,7 +111,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
   const lightboxOpen = lightbox !== null;
   const designKey = useRef<(event: KeyboardEvent) => boolean>(() => false);
   const gestureContext = useRef({ hasSelection: false });
-  const { turning, markerTurn, restIndex, shownIndex, goTo, step, gesture: turnHandlers, overlays } = useBookTurning({
+  const { turning, markerTurn, restIndex, shownIndex, goTo, step, gesture: turnHandlers, overlays, paper: pooledPaper, pool } = useBookTurning({
     sequence,
     mode,
     index,
@@ -369,15 +369,13 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
   };
   const placed = placeMarkers(book.doc.markers, sequence, pageIdOf, todayLeaf && { leafKey: todayLeaf.key, x: ribbonDrag.x, colour: book.doc.ribbon?.colour }, mode);
   placedRef.current = placed;
-  const paper = (leaf: BookLeaf | undefined) =>
-    turning && leaf ? (
+  const paper = (leaf: BookLeaf | undefined, lifted?: boolean) =>
+    leaf ? (
       <>
-        {withEdgeBand(leaf)}
-        <PageMarkers placed={placed} leafKey={leaf.key} />
+        {pooledPaper(leaf, lifted)}
+        {turning && <PageMarkers placed={placed} leafKey={leaf.key} />}
       </>
-    ) : (
-      withEdgeBand(leaf)
-    );
+    ) : null;
   const { leftVoid, leftOverlay, rightOverlay } = overlays(paper);
   const flagOf = (leaf: BookLeaf | undefined) => pages.flag(leaf) ?? (design.design && leaf?.kind === 'contents' ? <ContentsFlag /> : undefined);
   const todayLabel = todayNumber == null ? t('book.ribbon.tip.today') : t('book.ribbon.tip.todayDay', { day: todayNumber });
@@ -456,6 +454,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
                   {todayLabel}
                 </span>
               )}
+              {pool(withEdgeBand, !design.design)}
             </>
           }
         />

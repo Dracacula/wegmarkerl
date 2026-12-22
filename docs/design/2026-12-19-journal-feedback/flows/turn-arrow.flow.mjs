@@ -19,7 +19,7 @@ const NEXT = 'book-turn-next';
 const PREV = 'book-turn-prev';
 const pause = (ms = STEP_MS) => new Promise((resolve) => setTimeout(resolve, ms));
 const pageKeys = (page) =>
-  page.locator('[data-testid="book-page"]').evaluateAll((nodes, layers) => nodes.filter((n) => !n.closest(layers)).map((n) => n.dataset.pageKey).join('|'), TURN_LAYERS);
+  page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)').evaluateAll((nodes, layers) => nodes.filter((n) => !n.closest(layers)).map((n) => n.dataset.pageKey).join('|'), TURN_LAYERS);
 
 async function setTheme(page, dark) {
   await page.evaluate((on) => {
@@ -130,7 +130,7 @@ async function desktop(page, baseUrl, shot) {
   await page.getByTestId('design-toggle').click();
   try {
     const spot = await page.evaluate(() => {
-      for (const el of document.querySelectorAll('[data-testid="book-page"] [data-element-id]')) {
+      for (const el of document.querySelectorAll('[data-testid="book-page"]:not([data-testid="book-parked"] *) [data-element-id]')) {
         const r = el.getBoundingClientRect();
         const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
         if (hit?.closest('[data-element-id]') === el && r.width > 20) return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
@@ -171,13 +171,13 @@ async function phone(page, baseUrl) {
   const swipe = touchPointer(await context.newCDPSession(p));
   try {
     await openBook(p, baseUrl);
-    for (let i = 0; i < LIMITS.maxTurns && (await p.getByTestId('book-page').count()) === 0; i += 1) await turn(p, 'next');
+    for (let i = 0; i < LIMITS.maxTurns && (await p.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)').count()) === 0; i += 1) await turn(p, 'next');
     await pageBoxes(p);
     await p.getByTestId('book-turn-next').waitFor({ timeout: LIMITS.waitMs });
     assert.equal(await p.getByTestId('book-turn-prev').count(), 1, 'the previous page curl is missing on a touch device');
     const before = await pageKeys(p);
     const spot = await p.evaluate((grid) => {
-      const paper = document.querySelector('[data-testid="book-page"]');
+      const paper = document.querySelector('[data-testid="book-page"]:not([data-testid="book-parked"] *)');
       const r = paper.getBoundingClientRect();
       for (let gy = 1; gy < grid; gy += 1) {
         for (let gx = grid - 2; gx > 1; gx -= 1) {

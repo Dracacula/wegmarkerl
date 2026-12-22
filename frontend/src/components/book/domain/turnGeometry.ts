@@ -1,4 +1,4 @@
-import { FLICK_VELOCITY, TURN_FLATTEN_WINDOW } from '../config/motion';
+import { FLICK_VELOCITY, FOLLOW_MS, TURN_FLATTEN_WINDOW } from '../config/motion';
 
 export interface Point {
   x: number;
@@ -77,6 +77,27 @@ export function backMatrix(fold: FoldLine): Matrix6 {
   const k = 2 * (m.x * n.x + m.y * n.y);
   return [1 - 2 * n.x * n.x, -2 * n.x * n.y, -2 * n.x * n.y, 1 - 2 * n.y * n.y, k * n.x, k * n.y];
 }
+
+/** The crease of a sheet that has not lifted: at the free edge, with the whole page on the lying side. */
+export const FLAT_FOLD = (page: PageSize): FoldLine => ({ a: { x: page.w, y: 1 }, b: { x: page.w, y: -1 } });
+
+/**
+ * A square window of side `reach` with one edge on the crease, over the side where the sheet lies. The part still lying and the
+ * lifted part turned over both show through it, so the fold is cut by moving a clipping box and never repaints the page.
+ */
+export function foldWindow(fold: FoldLine, reach: number): { toSheet: Matrix6; fromSheet: Matrix6 } {
+  const { n, m } = frame(fold);
+  const u = { x: -n.x, y: -n.y };
+  const t = { x: -u.y, y: u.x };
+  const o = { x: m.x - (t.x * reach) / 2, y: m.y - (t.y * reach) / 2 };
+  return {
+    toSheet: [u.x, u.y, t.x, t.y, o.x, o.y],
+    fromSheet: [u.x, t.x, u.y, t.y, -(u.x * o.x + u.y * o.y), -(t.x * o.x + t.y * o.y)],
+  };
+}
+
+/** Share of the gap to the finger that a frame of `ms` closes, the same pace at 60 and 120 Hz. */
+export const followShare = (ms: number) => 1 - Math.exp(-ms / FOLLOW_MS);
 
 const smoothstep = (t: number) => {
   const k = Math.min(1, Math.max(0, t));

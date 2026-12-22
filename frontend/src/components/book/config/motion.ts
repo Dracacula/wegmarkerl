@@ -6,8 +6,11 @@ export const HOLD_EDGE_PX = 26;
 export const EDGE_TAP_PX = 40;
 export const HOLD_TURN_MS = 620;
 export const SETTLE_DRAG_MS = [160, 420] as const;
-export const SETTLE_AUTO_MS = 620;
-export const FOLLOW_EASE = 0.34;
+export const SETTLE_AUTO_MS = 420;
+/** Time constant with which the held corner closes in on the finger. */
+export const FOLLOW_MS = 18;
+/** A page has to rest this long before its neighbours are built ahead of the next turn. */
+export const WARM_DELAY_MS = 120;
 export const REDUCED_FADE_MS = 180;
 export const COVER_BOARD_PX = 7;
 
@@ -43,11 +46,12 @@ export const TURN_STYLE = {
   paperFront: 'var(--book-grain), var(--book-paper)',
   castLength: 70,
   strip: 3000,
+  /** The shading strips are this wide and scaled to size, so a frame never changes a layout width. */
+  stripUnit: 100,
   cast: 'linear-gradient(90deg, rgb(20 16 8/.4), rgb(20 16 8/.12) 35%, transparent)',
   shade: 'linear-gradient(90deg, rgb(20 16 8/.3), rgb(20 16 8/.12) 9%, rgb(20 16 8/.03) 36%, rgb(20 16 8/.08))',
   backTint: 'rgb(120 96 50/.07)',
-  backFilter: (relief: number) =>
-    `drop-shadow(0 0 1px rgb(20 16 8/${(0.55 * relief).toFixed(3)})) drop-shadow(-3px 8px 12px rgb(20 16 8/${(0.34 * relief).toFixed(3)}))`,
+  backShadow: '0 0 1px rgb(20 16 8/.55), -3px 8px 12px rgb(20 16 8/.34)',
   boardFace:
     'var(--book-weave), linear-gradient(155deg, rgb(255 255 255/.09), transparent 42%, rgb(0 0 0/.22)), var(--book-linen)',
   boardShadow: 'linear-gradient(90deg, rgb(20 16 8/.55), rgb(20 16 8/.2))',

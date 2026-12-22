@@ -115,7 +115,7 @@ const enterDesign = async () => {
   await waitFor(() => expect(screen.getAllByTestId('book-page')[0]).toHaveAttribute('data-mode', 'design'));
 };
 
-const LAYERS = '[data-testid="book-turn"], [data-testid="book-board"], [data-testid="book-fade"]';
+const LAYERS = '[data-testid="book-parked"], [data-testid="book-turn"], [data-testid="book-board"], [data-testid="book-fade"]';
 const pageKeys = () => screen.getAllByTestId('book-page').filter((el) => !el.closest(LAYERS)).map((n) => n.getAttribute('data-page-key')!.replace(`${TRIP}:`, ''));
 const settled = (expected: unknown[]) => waitFor(() => expect(pageKeys()).toEqual(expected));
 const flagOf = (pageId: string) => document.querySelector<HTMLElement>(`[data-testid="page-flag"][data-page-id="${pageId}"]`)!;

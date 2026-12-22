@@ -15,7 +15,7 @@ const press = async (page, at, touch) => (touch ? page.touchscreen.tap(at.x, at.
 
 /** Stamps of one kind on the pages in view; `design` reads the foil or ink attribute. */
 async function stampsOnScreen(page, kind) {
-  return page.locator('[data-testid="book-page"]').evaluateAll(
+  return page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)').evaluateAll(
     (pages, { kind, layers }) =>
       pages
         .filter((p) => !p.closest(layers))
@@ -61,7 +61,7 @@ async function enterDesign(page) {
 async function assertFoil(page, code, design, label) {
   const report = await page.evaluate(
     ({ code, tag }) => {
-      const svg = document.querySelector(`[data-testid="book-stamp-foil-${code}"]`);
+      const svg = document.querySelector(`[data-testid="book-stamp-foil-${code}"]:not([data-testid="book-parked"] *)`);
       const outline = svg.querySelector('g[filter] > *');
       const stops = [...svg.querySelectorAll('linearGradient stop')].map((s) => getComputedStyle(s).stopColor);
       const frame = svg.querySelector('g[fill="none"]');
@@ -90,7 +90,7 @@ async function assertFoil(page, code, design, label) {
 const atlasUrl = (code) => new RegExp(`/atlas\\?focus=${code}$`);
 
 async function assertOpensAtlas(page, baseUrl, stamp, touch) {
-  const button = () => page.locator(`[data-testid="book-stamp-foil-${stamp.code}"]`).locator('xpath=ancestor::button[1]');
+  const button = () => page.locator(`[data-testid="book-stamp-foil-${stamp.code}"]:not([data-testid="book-parked"] *)`).locator('xpath=ancestor::button[1]');
   assert.equal(await button().count(), 1, 'the locked stamp is not one button in read mode');
   assert.match(await button().getAttribute('aria-label'), /Unlock .+ on the Atlas/, 'the foil button does not say it unlocks the country');
   await press(page, stamp, touch);
@@ -99,7 +99,7 @@ async function assertOpensAtlas(page, baseUrl, stamp, touch) {
   await page.goBack();
   await openBook(page, baseUrl);
   const again = await findStamp(page, 'foil');
-  await page.locator(`[data-testid="book-stamp-foil-${again.code}"]`).locator('xpath=ancestor::button[1]').focus();
+  await page.locator(`[data-testid="book-stamp-foil-${again.code}"]:not([data-testid="book-parked"] *)`).locator('xpath=ancestor::button[1]').focus();
   await page.keyboard.press('Enter');
   await page.waitForURL(atlasUrl(again.code), { timeout: LIMITS.waitMs });
 }
@@ -109,7 +109,7 @@ const optionIds = (page, field) => page.locator(`[data-testid="tray-panel"] [dat
 async function selectStamp(page, kind, touch, shot, name) {
   const stamp = await findStamp(page, kind);
   assert.ok(stamp, `no ${kind} stamp on any page`);
-  const box = await page.locator(`[data-element-id="${stamp.elementId}"]`).first().boundingBox();
+  const box = await page.locator(`[data-element-id="${stamp.elementId}"]:not([data-testid="book-parked"] *)`).first().boundingBox();
   await press(page, { x: box.x + box.width / 2, y: box.y + box.height / 2 }, touch);
   await page.getByTestId('tray-tab-element').waitFor({ timeout: LIMITS.waitMs });
   await page.waitForTimeout(SETTLE_MS);
@@ -168,7 +168,7 @@ async function run(page, baseUrl, shot, touch) {
     if ((await tile.count()) === 0) {
       console.log('stamps flow: every trip country already has a stamp, adding one is not covered');
     } else {
-      const stampCount = () => page.locator('[data-testid="book-page"][data-mode="design"] [data-element-type="stamp"]').count();
+      const stampCount = () => page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)[data-mode="design"] [data-element-type="stamp"]').count();
       const countBefore = await stampCount();
       await tile.click();
       await page.waitForTimeout(SETTLE_MS);

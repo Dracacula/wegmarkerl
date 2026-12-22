@@ -86,4 +86,19 @@ describe('the last frame of a turn equals the flat page', () => {
     expect(opacity('edges')).toBe(1);
     expect(screen.getByTestId('board-back').style.transform).toContain('translateZ(0px)');
   });
+
+  it('peel: every frame only moves and fades layers, nothing on the pages is painted again', () => {
+    render(
+      <TurnLayer from={{}} to={{}} dir="next" driver="auto" mode="spread" grab="bottom" drive={{ current: newTurnDrive() }} renderLeaf={() => null} onDone={() => {}} />
+    );
+    const PAINTS = ['clip-path', 'filter', 'width', 'height', 'left', 'top', 'box-shadow', 'background'];
+    const nodes = Array.from(screen.getByTestId('book-turn').querySelectorAll<HTMLElement>('*'));
+    const painted = () => nodes.map((node) => PAINTS.map((name) => node.style.getPropertyValue(name)).join('|'));
+    tick(0);
+    tick(150);
+    const [before, transform] = [painted(), screen.getByTestId('turn-back').style.transform];
+    tick(250);
+    expect(screen.getByTestId('turn-back').style.transform).not.toBe(transform);
+    expect(painted()).toEqual(before);
+  });
 });

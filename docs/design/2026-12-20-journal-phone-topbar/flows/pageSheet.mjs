@@ -57,6 +57,6 @@ export async function openOwnChapter(page, baseUrl) {
   const trip = trips.find((candidate) => candidate.activeChapter && candidate.role === 'Owner');
   assert.ok(trip, 'demo precondition: no owned trip with a chapter');
   await openBook(page, baseUrl, `/journal/${trip.tripId}`);
-  await page.getByTestId('book-page').first().waitFor({ timeout: LIMITS.waitMs });
+  await page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)').first().waitFor({ timeout: LIMITS.waitMs });
   await page.waitForTimeout(LIMITS.settleMs);
 }

@@ -21,7 +21,7 @@ async function setTheme(page, dark) {
 /** Holds the page at half way and checks that every layer of the leaf is opaque paper. */
 async function holdMidTurn(page, shot, label) {
   const mode = await page.locator('[data-testid="book"]').getAttribute('data-book-mode');
-  const pages = await page.locator('[data-testid="book-page"]').evaluateAll((nodes) =>
+  const pages = await page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)').evaluateAll((nodes) =>
     nodes
       .filter((node) => !node.closest('[data-testid="book-turn"]'))
       .map((node) => {
@@ -54,7 +54,7 @@ async function holdMidTurn(page, shot, label) {
       back: paint('turn-back'),
       front: paint('turn-front'),
       under: paint('turn-under'),
-      backHoldsPage: Boolean(back?.querySelector('[data-testid="book-page"]')),
+      backHoldsPage: Boolean(back?.querySelector('[data-testid="book-page"]:not([data-testid="book-parked"] *)')),
     };
   });
   assert.equal(alphaOf(layers.back), 1, `${label}: the back face is see-through (${layers.back})`);

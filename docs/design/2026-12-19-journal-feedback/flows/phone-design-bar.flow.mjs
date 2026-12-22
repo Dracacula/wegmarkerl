@@ -6,7 +6,7 @@ const PHONE_MAX_WIDTH = 600;
 const MIN_HIT_PX = 44;
 const SETTLE_MS = 300;
 const TURN_SETTLE_MS = 1000;
-const APP_HEADER = 'header:not([data-testid="phone-header"])';
+const APP_HEADER = 'header:not([data-testid="phone-header"]):not([data-testid="book-parked"] *)';
 const BAR_CONTROLS = ['read-toggle', 'design-toggle', 'design-undo', 'design-redo', 'phone-menu'];
 const PAGE_MENU_ITEMS = ['page-change-layout', 'page-duplicate', 'page-move-earlier', 'page-move-later', 'page-delete'];
 
@@ -15,7 +15,7 @@ async function openOwnChapter(page, baseUrl) {
   const trip = trips.find((candidate) => candidate.activeChapter && candidate.role === 'Owner');
   assert.ok(trip, 'demo precondition: no owned trip with a chapter');
   await openBook(page, baseUrl, `/journal/${trip.tripId}`);
-  await page.getByTestId('book-page').first().waitFor({ timeout: LIMITS.waitMs });
+  await page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)').first().waitFor({ timeout: LIMITS.waitMs });
   await page.waitForTimeout(SETTLE_MS);
 }
 

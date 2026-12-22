@@ -79,7 +79,7 @@ async function openContents(page, desktop) {
 
 async function turnToDayPage(page) {
   for (let step = 0; step <= LIMITS.maxTurns; step += 1) {
-    const found = await page.locator('[data-testid="book-page"][data-page-kind="day"][data-page-id]').count();
+    const found = await page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)[data-page-kind="day"][data-page-id]').count();
     if (found > 0) return;
     await page.keyboard.press('ArrowRight');
     await waitForTurnEnd(page);

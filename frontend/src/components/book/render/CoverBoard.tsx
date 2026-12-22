@@ -40,6 +40,7 @@ interface CoverBoardTurnProps {
   drive: MutableRefObject<TurnDrive>;
   front: ReactNode;
   back: ReactNode;
+  onSettle?: (completes: boolean) => void;
   onDone: (completed: boolean) => void;
 }
 
@@ -59,7 +60,7 @@ const onBoard = (deg: number, back: boolean) =>
   `translateY(${PAGE_H / 2}px) perspective(${COVER_BOARD.perspective}px) rotateY(${deg.toFixed(2)}deg)${back ? ` translateX(${PAGE_W / 2}px) rotateY(180deg) translateX(${-PAGE_W / 2}px)` : ''} translateY(${-PAGE_H / 2}px)`;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
-export function CoverBoardTurn({ dir, mode, driver, drive, front, back, onDone }: CoverBoardTurnProps) {
+export function CoverBoardTurn({ dir, mode, driver, drive, front, back, onSettle, onDone }: CoverBoardTurnProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const boardRef = useRef<HTMLDivElement>(null);
   const castRef = useRef<HTMLDivElement>(null);
@@ -68,6 +69,8 @@ export function CoverBoardTurn({ dir, mode, driver, drive, front, back, onDone }
   const edgeRef = useRef<HTMLElement>(null);
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
+  const settleRef = useRef(onSettle);
+  settleRef.current = onSettle;
 
   useLayoutEffect(() => {
     const root = rootRef.current;
@@ -130,6 +133,7 @@ export function CoverBoardTurn({ dir, mode, driver, drive, front, back, onDone }
       const to = complete ? end : start;
       const ms = driver === 'auto' ? COVER_BOARD.autoMs : Math.max(COVER_BOARD.minDragMs, Math.abs(to - angle) * COVER_BOARD.dragMsPerDeg);
       settling = { from: angle, to, ms, t0: null, complete };
+      settleRef.current?.(complete);
     };
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);

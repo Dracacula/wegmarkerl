@@ -14,7 +14,7 @@ const MIN_RAIL_PAGES = 4;
 
 const pageKeys = (page) =>
   page
-    .locator('[data-testid="book-page"]')
+    .locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)')
     .evaluateAll((nodes) => nodes.filter((n) => !n.closest('[data-testid="book-turn"], [data-testid="book-board"], [data-testid="book-fade"]')).map((n) => n.dataset.pageKey).join('|'));
 
 const shooter = (page) => async (name) => {

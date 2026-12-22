@@ -14,7 +14,7 @@ const RESCALE_WAIT_MS = 700;
 const SPOT_GRID = 14;
 
 const pageKeys = (page) =>
-  page.locator('[data-testid="book-page"]').evaluateAll((nodes, layers) => nodes.filter((n) => !n.closest(layers)).map((n) => n.dataset.pageKey).join('|'),
+  page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)').evaluateAll((nodes, layers) => nodes.filter((n) => !n.closest(layers)).map((n) => n.dataset.pageKey).join('|'),
     '[data-testid="book-turn"], [data-testid="book-board"], [data-testid="book-fade"]');
 
 /** Real touch input through the browser's input pipeline, so implicit pointer capture behaves as on a phone. */
@@ -45,7 +45,7 @@ function touchPointer(cdp) {
 
 const emptyPaperSpot = (page) =>
   page.evaluate((grid) => {
-    const paper = document.querySelector('[data-testid="book-page"]');
+    const paper = document.querySelector('[data-testid="book-page"]:not([data-testid="book-parked"] *)');
     const r = paper.getBoundingClientRect();
     for (let gy = 1; gy < grid; gy += 1) {
       for (let gx = grid - 2; gx > 1; gx -= 1) {
@@ -59,7 +59,7 @@ const emptyPaperSpot = (page) =>
   }, SPOT_GRID);
 
 async function swipeOnPaper(page, touch) {
-  for (let step = 0; step <= LIMITS.maxTurns && !(await page.getByTestId('book-page').count()); step += 1) await turn(page, 'next');
+  for (let step = 0; step <= LIMITS.maxTurns && !(await page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)').count()); step += 1) await turn(page, 'next');
   const before = await pageKeys(page);
   const spot = await emptyPaperSpot(page);
   assert.ok(spot, 'no empty paper to swipe on');
@@ -74,7 +74,7 @@ const centre = (box) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 }
 async function findNote(page) {
   for (let step = 0; step <= LIMITS.maxTurns; step += 1) {
     const id = await page.evaluate(() => {
-      const paper = document.querySelector('[data-testid="book-page"]');
+      const paper = document.querySelector('[data-testid="book-page"]:not([data-testid="book-parked"] *)');
       if (!paper?.dataset.pageId) return null;
       for (const el of paper.querySelectorAll('[data-element-type="note"]')) {
         const r = el.getBoundingClientRect();

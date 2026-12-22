@@ -230,7 +230,7 @@ async function persist({ page, baseUrl, viewport, shot }) {
   assert.equal(await page.getByTestId('book-cover-title').textContent(), LONG_TITLE.slice(0, TITLE_MAX), 'the title did not survive a reload');
   await openContents(page, desktop);
   assert.equal((await page.getByTestId('book-contents').locator('h3').textContent()).trim(), NEW_HEADING, 'the contents heading did not survive a reload');
-  assert.equal(await page.locator('[data-testid="book-page"][data-page-kind="contents"] [data-element-type="sticker"]').count(), 1, 'the contents decor is not drawn in read mode');
+  assert.equal(await page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)[data-page-kind="contents"] [data-element-type="sticker"]').count(), 1, 'the contents decor is not drawn in read mode');
   await shot('contents-read-decor');
 
   // Hide a chapter, see it struck through, then show it again.
@@ -265,7 +265,7 @@ async function persist({ page, baseUrl, viewport, shot }) {
     await page.keyboard.press('ArrowRight');
     await waitForTurnEnd(page);
   }
-  const sticker = page.locator('[data-testid="book-page"][data-page-kind="contents"] [data-element-type="sticker"]').first();
+  const sticker = page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)[data-page-kind="contents"] [data-element-type="sticker"]').first();
   await sticker.click();
   await page.keyboard.press('Delete');
   await typeInto(page, 'contents-heading', '');

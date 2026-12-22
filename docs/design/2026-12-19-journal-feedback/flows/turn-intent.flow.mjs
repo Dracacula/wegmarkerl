@@ -19,7 +19,7 @@ const CONTROL_CLEARANCE_PX = 24;
 const TURN_LAYERS = '[data-testid="book-turn"], [data-testid="book-board"], [data-testid="book-fade"]';
 
 const pageKeys = (page) =>
-  page.locator('[data-testid="book-page"]').evaluateAll((nodes, layers) => nodes.filter((n) => !n.closest(layers)).map((n) => n.dataset.pageKey).join('|'), TURN_LAYERS);
+  page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)').evaluateAll((nodes, layers) => nodes.filter((n) => !n.closest(layers)).map((n) => n.dataset.pageKey).join('|'), TURN_LAYERS);
 
 const pause = (ms = STEP_MS) => new Promise((resolve) => setTimeout(resolve, ms));
 const centre = (box) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
@@ -80,7 +80,7 @@ function touchInput(page, cdp) {
 
 const emptyPaperSpot = (page) =>
   page.evaluate((grid) => {
-    const paper = document.querySelector('[data-testid="book-page"]');
+    const paper = document.querySelector('[data-testid="book-page"]:not([data-testid="book-parked"] *)');
     const r = paper.getBoundingClientRect();
     for (let gy = 1; gy < grid; gy += 1) {
       for (let gx = grid - 2; gx > 1; gx -= 1) {
@@ -95,7 +95,7 @@ const emptyPaperSpot = (page) =>
 
 const outerEdgeSpot = (page, inset) =>
   page.evaluate(([px, clearance]) => {
-    const papers = [...document.querySelectorAll('[data-testid="book-page"]')].filter((n) => !n.closest('[data-testid="book-turn"], [data-testid="book-board"], [data-testid="book-fade"]'));
+    const papers = [...document.querySelectorAll('[data-testid="book-page"]:not([data-testid="book-parked"] *)')].filter((n) => !n.closest('[data-testid="book-turn"], [data-testid="book-board"], [data-testid="book-fade"]'));
     const paper = papers[papers.length - 1];
     const r = paper.getBoundingClientRect();
     const x = r.right - px;
@@ -112,7 +112,7 @@ const outerEdgeSpot = (page, inset) =>
 async function findNote(page) {
   for (let step = 0; step <= LIMITS.maxTurns; step += 1) {
     const id = await page.evaluate(() => {
-      for (const paper of document.querySelectorAll('[data-testid="book-page"]')) {
+      for (const paper of document.querySelectorAll('[data-testid="book-page"]:not([data-testid="book-parked"] *)')) {
         if (!paper.dataset.pageId) continue;
         for (const el of paper.querySelectorAll('[data-element-type="note"]')) {
           const r = el.getBoundingClientRect();

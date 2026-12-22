@@ -14,7 +14,7 @@ async function setTheme(page, dark) {
 }
 
 const kinds = (page) =>
-  page.locator('[data-testid="book-page"]').evaluateAll((nodes) =>
+  page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)').evaluateAll((nodes) =>
     nodes.filter((n) => !n.closest('[data-testid="book-board"],[data-testid="book-turn"]')).map((n) => n.dataset.pageKind),
   );
 
@@ -70,7 +70,7 @@ async function openerFacingFirstPage(page) {
     await tabs.nth(i).click();
     await waitForTurnEnd(page);
     const boxes = await pageBoxes(page);
-    const [left, right] = await page.locator('[data-testid="book-page"]').evaluateAll((nodes) =>
+    const [left, right] = await page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)').evaluateAll((nodes) =>
       nodes.map((n) => ({ kind: n.dataset.pageKind, key: n.dataset.pageKey })),
     );
     if (left?.kind === 'opener' && right && boxes.length === 2) return right.kind;

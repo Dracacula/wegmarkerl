@@ -83,7 +83,7 @@ const sticky = (page) => page.getByTestId('marker-sticky');
 
 async function showMarkerPage(page, anchorPageId) {
   for (let turns = 0; turns <= MAX_TURNS; turns += 1) {
-    if ((await page.getByTestId('sticky-paper').count()) > 0 && (await page.evaluate((id) => !!document.querySelector(`[data-testid="book-page"][data-page-id="${id}"]`), anchorPageId))) return;
+    if ((await page.getByTestId('sticky-paper').count()) > 0 && (await page.evaluate((id) => !!document.querySelector(`[data-testid="book-page"]:not([data-testid="book-parked"] *)[data-page-id="${id}"]`), anchorPageId))) return;
     await page.keyboard.press('ArrowRight');
     await waitForTurnEnd(page);
     await page.waitForTimeout(SETTLE_MS);

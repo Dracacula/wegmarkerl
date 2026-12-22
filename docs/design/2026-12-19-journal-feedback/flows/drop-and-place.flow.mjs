@@ -16,7 +16,7 @@ const TURN_LAYERS = '[data-testid="book-turn"], [data-testid="book-board"], [dat
 const pause = (ms = STEP_MS) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const spreadNodes = (page) =>
-  page.locator('[data-testid="book-page"]').evaluateAll((nodes, layers) =>
+  page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)').evaluateAll((nodes, layers) =>
     nodes.filter((n) => !n.closest(layers)).map((n) => {
       const r = n.getBoundingClientRect();
       const elements = [...n.querySelectorAll('[data-element-id]')].map((e) => {

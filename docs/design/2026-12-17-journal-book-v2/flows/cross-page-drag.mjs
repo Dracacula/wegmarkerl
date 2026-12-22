@@ -11,7 +11,7 @@ const SWIPE_PX = 140;
 const SWIPE_GRID = 14;
 
 const pageNodes = (page) =>
-  page.locator('[data-testid="book-page"]').evaluateAll((nodes, layers) =>
+  page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)').evaluateAll((nodes, layers) =>
     nodes
       .filter((n) => !n.closest(layers))
       .map((n) => {
@@ -131,7 +131,7 @@ async function desktop(page, shot) {
 async function swipeLeft(page, shot) {
   const before = (await pageNodes(page))[0].key;
   const spot = await page.evaluate(({ grid }) => {
-    const paper = document.querySelector('[data-testid="book-page"]');
+    const paper = document.querySelector('[data-testid="book-page"]:not([data-testid="book-parked"] *)');
     const r = paper.getBoundingClientRect();
     for (let gy = 1; gy < grid; gy += 1) {
       for (let gx = grid - 2; gx > 1; gx -= 1) {

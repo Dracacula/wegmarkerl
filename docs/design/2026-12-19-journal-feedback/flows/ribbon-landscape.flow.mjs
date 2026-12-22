@@ -57,8 +57,8 @@ async function todayTrip(page) {
 }
 
 const pageKeys = (page) =>
-  page.locator('[data-testid="book-page"]').evaluateAll((nodes, layers) => nodes.filter((n) => !n.closest(layers)).map((n) => n.dataset.pageKey).join('|'), TURN_LAYERS);
-const visiblePage = (page) => page.locator('[data-testid="book-page"]:not([data-testid="book-turn"] *)').first();
+  page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)').evaluateAll((nodes, layers) => nodes.filter((n) => !n.closest(layers)).map((n) => n.dataset.pageKey).join('|'), TURN_LAYERS);
+const visiblePage = (page) => page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *):not([data-testid="book-turn"] *)').first();
 
 /** The ribbon's band lies on today's page only, its tail shows on the way there. */
 async function turnToToday(page, dayNumber) {
@@ -91,7 +91,7 @@ async function assertRibbonGeometry(page) {
 
 async function portrait(page, baseUrl, shot, touch, { tripId, dayNumber }) {
   await openBook(page, baseUrl, `/journal/${tripId}`);
-  await page.getByTestId('book-page').first().waitFor({ timeout: LIMITS.waitMs });
+  await page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)').first().waitFor({ timeout: LIMITS.waitMs });
   await page.waitForTimeout(SETTLE_MS);
   const box = await assertRibbonGeometry(page);
   await shot('ribbon-portrait');
@@ -119,7 +119,7 @@ async function landscape(page, shot) {
   await testId(page, 'design-toggle').waitFor({ timeout: LIMITS.waitMs });
   await page.waitForTimeout(SETTLE_MS);
   assert.equal(await page.getByTestId('book').getAttribute('data-book-mode'), 'spread', 'the landscape phone does not show a spread');
-  assert.equal(await page.locator('[data-testid="book-page"]:not([data-testid="book-turn"] *)').count() >= 2, true, 'the landscape book shows fewer than two pages');
+  assert.equal(await page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *):not([data-testid="book-turn"] *)').count() >= 2, true, 'the landscape book shows fewer than two pages');
   const frame = await page.getByTestId('book-frame').boundingBox();
   assert.ok(frame.width >= LANDSCAPE_SHARE * LANDSCAPE_SIZE.width - TOLERANCE, `the landscape book is ${Math.round(frame.width)} px wide, under ${LANDSCAPE_SHARE * 100} % of ${LANDSCAPE_SIZE.width}`);
   assert.ok(frame.y + frame.height <= LANDSCAPE_SIZE.height + TOLERANCE, 'the landscape book is clipped at the bottom');
@@ -159,7 +159,7 @@ async function landscape(page, shot) {
 async function desktop(page, baseUrl, shot) {
   const { tripId, dayNumber } = await todayTrip(page);
   await openBook(page, baseUrl, `/journal/${tripId}`);
-  await page.getByTestId('book-page').first().waitFor({ timeout: LIMITS.waitMs });
+  await page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)').first().waitFor({ timeout: LIMITS.waitMs });
   await page.waitForTimeout(SETTLE_MS);
   await turnToToday(page, dayNumber);
   const band = await page.getByTestId('today-ribbon-band').boundingBox();

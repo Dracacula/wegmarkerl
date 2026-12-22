@@ -65,10 +65,10 @@ export default async function ({ page, baseUrl, viewport, shot }) {
 
     await page.keyboard.press('ArrowRight');
     await waitForTurnEnd(page);
-    await page.waitForFunction(() => document.querySelectorAll('[data-testid="book-page"]').length === 2, null, { timeout: LIMITS.waitMs });
+    await page.waitForFunction(() => document.querySelectorAll('[data-testid="book-page"]:not([data-testid="book-parked"] *)').length === 2, null, { timeout: LIMITS.waitMs });
     const spread = await pageBoxes(page);
     for (const box of spread) assertPageRatio(box, 'shared desktop');
-    const kinds = await page.locator('[data-testid="book-page"]').evaluateAll((nodes) => nodes.map((node) => node.dataset.pageKind));
+    const kinds = await page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)').evaluateAll((nodes) => nodes.map((node) => node.dataset.pageKind));
     assert.deepEqual(kinds, ['opener', 'day'], 'the first spread is not the opener facing the first day');
     await assertReadOnly(page, 'spread');
     await shot('shared-desktop-spread');
