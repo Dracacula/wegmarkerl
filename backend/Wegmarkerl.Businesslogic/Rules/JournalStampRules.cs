@@ -4,13 +4,6 @@ public sealed record JournalStopFact(string? CountryCode, DateOnly? ResolvedDate
 
 public static class JournalStampRules
 {
-    public static IReadOnlySet<string> UnlockedCountryCodes(
-        DateOnly? tripStart,
-        DateOnly? tripEnd,
-        IEnumerable<JournalStopFact> stops,
-        DateOnly today) =>
-        new HashSet<string>(UnlockedCountryCodesInOrder(tripStart, tripEnd, stops, today), StringComparer.Ordinal);
-
     /// <summary>Distinct unlocked country codes in the order the stops are given; pass stops in itinerary order (day order, then stop order).</summary>
     public static IReadOnlyList<string> UnlockedCountryCodesInOrder(
         DateOnly? tripStart,

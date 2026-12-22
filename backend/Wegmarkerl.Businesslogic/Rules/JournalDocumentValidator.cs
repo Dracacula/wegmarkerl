@@ -24,7 +24,6 @@ public static class JournalDocumentValidator
     public const double MinFontScale = 0.65;
     public const double MaxFontScale = 1.85;
     public const double MinElementSize = 2.0;
-    public const double MaxElementSize = 110.0;
     public const double MaxElementWidth = 196.0;
     public const double MaxElementHeight = 110.0;
     public const double MinVisibleFraction = 0.12;
@@ -446,7 +445,7 @@ public static class JournalDocumentValidator
             return $"Element '{element.Id}' has an unknown type '{element.Type}'.";
         }
 
-        if (rule.Uniqueness == ElementUniquenessScope.PerDay)
+        if (rule.OnePerDay)
         {
             var dayKey = Guid.TryParse(element.DayId, out var dayId) ? dayId.ToString() : element.DayId;
             if (!context.SeenDayScoped.Add((element.Type, dayKey)))

@@ -1,13 +1,5 @@
 namespace Wegmarkerl.Businesslogic.Rules;
 
-public enum ElementUniquenessScope
-{
-    None,
-    /// <summary>At most one element per dayId, and at most one without a dayId (the chapter-wide one).</summary>
-    PerDay,
-    PerCountry
-}
-
 public sealed class JournalValidationContext(
     IReadOnlySet<Guid> tripImageAttachmentIds,
     IReadOnlySet<string> unlockedCountryCodes,
@@ -22,7 +14,7 @@ public sealed class JournalValidationContext(
 
 public sealed record JournalElementRuleDescriptor(
     string Type,
-    ElementUniquenessScope Uniqueness,
+    bool OnePerDay,
     Func<JournalElementDoc, JournalValidationContext, string?> Validate);
 
 public static class JournalElementRuleRegistry
@@ -38,21 +30,21 @@ public static class JournalElementRuleRegistry
     {
         var list = new JournalElementRuleDescriptor[]
         {
-            new("map", ElementUniquenessScope.PerDay, ValidateMap),
-            new("stamp", ElementUniquenessScope.PerCountry, ValidateStamp),
-            new("stops", ElementUniquenessScope.None, ValidateStops),
-            new("gallery", ElementUniquenessScope.None, ValidateGallery),
-            new("photo", ElementUniquenessScope.None, ValidatePhoto),
-            new("note", ElementUniquenessScope.None, ValidateNote),
-            new("sticker", ElementUniquenessScope.None, ValidateSticker),
-            new("stats", ElementUniquenessScope.None, ValidateStats),
-            new("quote", ElementUniquenessScope.None, ValidateQuote),
-            new("ticket", ElementUniquenessScope.None, ValidateTicket),
-            new("weather", ElementUniquenessScope.None, ValidateWeather),
-            new("checklist", ElementUniquenessScope.None, ValidateChecklist),
-            new("location-pin", ElementUniquenessScope.None, ValidateLocationPin),
-            new("divider", ElementUniquenessScope.None, ValidateDivider),
-            new("photo-strip", ElementUniquenessScope.None, ValidatePhotoStrip)
+            new("map", OnePerDay: true, ValidateMap),
+            new("stamp", OnePerDay: false, ValidateStamp),
+            new("stops", OnePerDay: false, ValidateStops),
+            new("gallery", OnePerDay: false, ValidateGallery),
+            new("photo", OnePerDay: false, ValidatePhoto),
+            new("note", OnePerDay: false, ValidateNote),
+            new("sticker", OnePerDay: false, ValidateSticker),
+            new("stats", OnePerDay: false, ValidateStats),
+            new("quote", OnePerDay: false, ValidateQuote),
+            new("ticket", OnePerDay: false, ValidateTicket),
+            new("weather", OnePerDay: false, ValidateWeather),
+            new("checklist", OnePerDay: false, ValidateChecklist),
+            new("location-pin", OnePerDay: false, ValidateLocationPin),
+            new("divider", OnePerDay: false, ValidateDivider),
+            new("photo-strip", OnePerDay: false, ValidatePhotoStrip)
         };
 
         return list.ToDictionary(rule => rule.Type, StringComparer.Ordinal);
