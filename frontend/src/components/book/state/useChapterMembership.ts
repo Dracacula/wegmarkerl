@@ -9,7 +9,7 @@ import type { UseBookResult } from './useBook';
 
 export type MembershipOutcome = 'ok' | 'unsaved' | 'failed';
 
-/** Changing sharing or membership swaps the chapter the book shows, so what is pending is saved first and the new chapter goes straight into the book. */
+/** Pending edits must be flushed before the change swaps the chapter. */
 export function useChapterMembership(chapterOf: UseBookResult['chapter']) {
   const queryClient = useQueryClient();
 

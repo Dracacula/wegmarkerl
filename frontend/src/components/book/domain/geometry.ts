@@ -46,7 +46,6 @@ function clampPositionOnly(x: number, y: number, w: number, h: number): Point2D 
   return { x: round3(clampReachable(x, w)), y: round3(clampReachable(y, h)) };
 }
 
-/** Index of the page whose area holds the box's centre, or -1. `pages` are the visible pages in frame units; a page that is not on screen can never own an element. */
 export function pageUnderCentre(topLeft: Point2D, size: { w: number; h: number }, pages: readonly ElementRect[]): number {
   if (pages.length === 0) return -1;
   const cx = topLeft.x + ((size.w / 100) * pages[0].w) / 2;
@@ -54,17 +53,14 @@ export function pageUnderCentre(topLeft: Point2D, size: { w: number; h: number }
   return pages.findIndex((p) => cx >= p.x && cx < p.x + p.w && cy >= p.y && cy < p.y + p.h);
 }
 
-/** A frame point as a percentage of the page; negative or above 100 when it lies outside it. */
 export function toPageSpace(point: Point2D, page: ElementRect): Point2D {
   return { x: round3(((point.x - page.x) / page.w) * 100), y: round3(((point.y - page.y) / page.h) * 100) };
 }
 
-/** Moves never resize: only the position is pulled back to where the server accepts it. */
 export function clampMove(rect: ElementRect): ElementRect {
   return { ...rect, ...clampPositionOnly(rect.x, rect.y, rect.w, rect.h) };
 }
 
-/** Resize clamp: per-type size bounds, then the server's reachability rule for the position. */
 export function clampElementToPage(rect: ElementRect, type?: JournalElementType): ElementRect {
   const bounds = getBounds(type);
   const w = round3(clamp(rect.w, bounds.minW, bounds.maxW));
@@ -77,7 +73,6 @@ export function applyDrag<T extends JournalElement>(el: T, dxPct: number, dyPct:
   return { ...el, ...clampMove({ x: el.x + dxPct, y: el.y + dyPct, w: el.w, h: el.h }) };
 }
 
-/** Corners scale around the opposite corner; proportional types keep their ratio, notes also scale their font. */
 export function applyCornerResize<T extends JournalElement>(
   el: T,
   handle: CornerHandle,
@@ -128,7 +123,6 @@ export function applyCornerResize<T extends JournalElement>(
   return next;
 }
 
-/** Edge handles change the box only; the font scale stays. */
 export function applyNoteEdgeResize(
   el: NoteElement,
   handle: EdgeHandle,

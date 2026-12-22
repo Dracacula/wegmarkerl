@@ -5,10 +5,7 @@ import type { JournalDocumentV2 } from './chapterTypes';
 import { commitPageElements } from './reparent';
 import { topZ } from './values';
 
-/**
- * Whether a carried element may land on a page of another document. Only the book and a chapter exchange anything, and only generic decor:
- * trip-bound elements (map, stops, stamp, a trip's photos) never enter the book, and the book's photos never enter a chapter.
- */
+/** Trip-bound elements and a trip's photos never enter the book; the book's photos never enter a chapter. */
 export function mayLandIn(type: string, fromScope: string, toScope: string): boolean {
   if (fromScope === toScope) return true;
   const exactlyOneIsBook = (fromScope === BOOK_SCOPE_ID) !== (toScope === BOOK_SCOPE_ID);
@@ -20,7 +17,6 @@ export interface CrossMove {
   to: JournalDocumentV2;
 }
 
-/** Takes the element off its page and puts it on a page of the other document in one step; null when the target page cannot hold it, so nothing is lost. */
 export function moveElementAcross(
   from: JournalDocumentV2,
   fromPageId: string,

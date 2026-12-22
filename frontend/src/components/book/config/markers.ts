@@ -1,18 +1,14 @@
 import { TAB_STYLE } from './shell';
 
-/** Stage px. A ribbon runs the full page height (`RIBBON`). `along` runs parallel to the anchor edge, `depth` across it; `overhang` is how much of the depth lies past the page edge and stays under the catalog's overhang cap. */
 export const MARKER_SIZES = {
   ribbon: { along: 11 },
   tab: { along: 74, depth: 40, overhang: 16 },
 } as const;
 
-/** A new sticky note starts 120 px wide, as a share of the page width. */
 export const STICKY_DEFAULT_W_PCT = 24;
 
-/** Touch and pointer target of a marker, in screen px; the hit area grows, the visual stays. */
 export const MARKER_HIT_PX = 44;
 
-/** One arrow press moves a marker by this much (page %, or % of the edge for edge markers). */
 export const MARKER_NUDGE_PCT = 1;
 export const MARKER_NUDGE_COMMIT_MS = 400;
 
@@ -31,9 +27,7 @@ export const MARKER_STYLE = {
   rotateLift: 2.2,
 } as const;
 
-/** Stage px around a marker that its shadow, tape or pin can still reach. */
 export const MARKER_SHADOW_REACH = 16;
 
-/** An overhang is a shortcut to its page. Screen px: at least `min` across; on a phone it reaches `inset` into the page, to `touch` in all. */
 export const MARKER_PRESS = { min: 24, touch: 44, inset: 24, sideDesk: 20 } as const;
 export const MARKER_TIP = { maxWidth: 240, lines: 2, gap: 8, font: '600 12px/1.3 var(--font-label)' } as const;

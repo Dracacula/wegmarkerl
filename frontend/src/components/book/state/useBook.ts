@@ -42,9 +42,7 @@ export interface BookHistoryApi {
   canUndo: boolean;
   canRedo: boolean;
   commit(label: string): void;
-  /** Number of undo steps right now. */
   readonly depth: number;
-  /** Puts the book document back as it was at `depth` without leaving an undo step. */
   rewind(depth: number, doc: JournalBookDocument): void;
 }
 
@@ -55,11 +53,9 @@ export interface UseBookResult {
   today: string;
   sequence: BookLeaf[];
   book: RevisionedDoc<JournalBookDocument>;
-  /** A trip's chapter, or the decor pages of the book for `BOOK_SCOPE_ID`. */
   chapter(tripId: string): RevisionedDoc<JournalDocumentV2> | undefined;
   history: BookHistoryApi;
   uploadPhoto(tripId: string, file: File): Promise<AttachmentDto>;
-  /** Where `quickAdd` would put something right now; null when no chapter can take it. */
   quickAddTarget: QuickAddTarget | null;
   quickAdd<K extends keyof QuickAddPayloads>(
     kind: K,
@@ -67,7 +63,6 @@ export interface UseBookResult {
   ): QuickAddResult | null;
 }
 
-// The sequence only needs page structure, so elements stay out of the per-edit JSON.
 const structureCache = new WeakMap<JournalDocumentV2, string>();
 function structureJson(doc: JournalDocumentV2): string {
   let json = structureCache.get(doc);

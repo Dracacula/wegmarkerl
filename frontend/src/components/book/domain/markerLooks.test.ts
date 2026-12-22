@@ -7,7 +7,6 @@ import { TODAY_RIBBON_ID, lookAt, movingBetween, placeMarkers, settledOffset, sh
 import { ribbonLanes } from './ribbonPlacement';
 
 const TRIP = '00000000-0000-4000-8000-0000000000a1';
-/** cover | bookplate, contents | p3, p4 | p5, p6 */
 const sequence = [
   { key: 'cover', kind: 'cover' },
   { key: 'bookplate', kind: 'inside-cover' },

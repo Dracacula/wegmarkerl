@@ -40,13 +40,11 @@ export interface JournalBookContents {
   heading?: string | null;
   dedication?: string | null;
   design: string;
-  /** Absent or null leaves the choice to the renderer. */
   days?: 'none' | 'current' | 'all' | null;
   chapters: Record<string, JournalBookChapterEntry>;
   decor: JournalElement[];
 }
 
-/** The today ribbon: `x` is its rest place, percent of the page width from the spine, negative on the left page. */
 export interface JournalBookRibbon {
   x?: number;
   colour?: string;

@@ -43,7 +43,6 @@ function sameBox(a: ElementRect, b: ElementRect): boolean {
   );
 }
 
-/** An element whose box changed is free (§5.4) unless it still equals its slot rect. */
 function releaseSlotIfMoved(
   page: JournalPageDocV2,
   el: JournalElement,
@@ -64,7 +63,7 @@ function mapPage(
   return { ...doc, pages: doc.pages.map((p) => (p.id === pageId ? edit(p) : p)) };
 }
 
-/** Every user edit (geometry, z-order, text) lands here so the page leaves auto-arrangement and, on a page without a layout, content stays out of the header band. */
+/** Every user edit must land here: it ends auto-arrangement and applies the header band rule. */
 export function commitPageElements(
   doc: JournalDocumentV2,
   pageId: string,
@@ -132,7 +131,6 @@ export function reparent(
   };
 }
 
-/** A null target (spine gap, outside the book, cancelled hold-turn) or one that cannot take the element returns it to its origin page. */
 export function resolveDrop(
   doc: JournalDocumentV2,
   carry: Carry,

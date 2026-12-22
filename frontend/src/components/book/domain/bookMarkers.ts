@@ -34,9 +34,7 @@ const MAX_ID_CHARS = 64;
 export const MAX_TAB_TEXT_CHARS = 80;
 const MAX_OFFSET = 100;
 
-/** The longest text a marker of this kind keeps; a ribbon has none. */
 export const markerTextMax = (kind: JournalMarkerKind): number => (kind === 'sticky' ? MARKER_CATALOG.stickyTextMax : kind === 'tab' ? MAX_TAB_TEXT_CHARS : 0);
-/** Ribbons hang from the top; one saved on a side edge keeps to that side of the page. */
 const RIBBON_SIDE_OFFSET: Partial<Record<string, number>> = { left: 6, right: 94 };
 
 function id(raw: unknown): string | undefined {
@@ -116,7 +114,6 @@ export function sanitizeMarkers(raw: unknown): JournalMarker[] {
   return markers;
 }
 
-/** Share links carry markers already filtered to the one chapter; they get the book's rules all the same. */
 export function sharedMarkers(dtos: readonly SharedJournalMarkerDto[], tripId: string): JournalMarker[] {
   return sanitizeMarkers(
     dtos.map(({ pageId, ...rest }) => ({

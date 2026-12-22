@@ -54,7 +54,6 @@ function candidatesOf(
   return out;
 }
 
-/** Today's page (the active trip first), else the latest past day in book order. */
 function pickTarget(candidates: readonly Candidate[], today: string): Candidate | undefined {
   const onToday = candidates.filter((c) => c.date === today);
   if (onToday.length > 0) return onToday.find((c) => c.active) ?? onToday[0];
@@ -76,7 +75,6 @@ function build(page: JournalPageDocV2, request: QuickAddRequest): JournalElement
   });
 }
 
-/** The first layout slot that accepts the element and lies on bare paper, else the free spot the element was built with. Shared with the tray. */
 export function place(page: JournalPageDocV2, element: JournalElement, kind: string): JournalElement {
   const slot = firstFreeSlot(page, kind);
   if (slot && isFreePaper(page, slot)) return { ...element, x: slot.x, y: slot.y, w: slot.w, h: slot.h, rotation: 0, slotId: slot.id };
@@ -90,7 +88,6 @@ interface TargetInput {
   tripId?: string;
 }
 
-/** The day page a quick add would land on, with what the notepad shows about it. */
 export interface QuickAddTarget {
   tripId: string;
   pageId: string;

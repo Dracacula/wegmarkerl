@@ -10,7 +10,6 @@ export type Input = {
   dx: number;
   dy: number;
   pointers: number;
-  /** What a press on a handle does; defaults to resize. */
   handle?: 'resize' | 'rotate';
 };
 
@@ -20,7 +19,6 @@ function startsTurn(dx: number, dy: number): boolean {
   return Math.abs(dx) > TURN_START_PX && Math.abs(dx) > Math.abs(dy) * TURN_HORIZONTAL_RATIO;
 }
 
-/** A selected item moves. An unselected one takes the selection: from a mouse or pen however far it moves, from a finger only by a tap, so a swipe over it turns the page like one on paper. */
 export function decide(input: Input): Decision {
   const { target, dx, dy, pointers } = input;
   if (pointers >= 2) return target === 'selected-item' ? 'pinch' : 'none';

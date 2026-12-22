@@ -5,7 +5,6 @@ import { resolveChapterTabs } from './chapterTabs';
 import { spreadAt, type BookLeaf } from './bookSequence';
 import type { BookMode } from './stageScale';
 
-/** In a spread the view is named by its left leaf; the cover stands alone at 0. */
 export function normalizeIndex(index: number, mode: BookMode, length: number): number {
   const last = Math.max(0, length - 1);
   const clamped = Math.min(Math.max(0, index), last);
@@ -25,7 +24,6 @@ export function canStep(index: number, direction: 1 | -1, mode: BookMode, length
   return stepIndex(current, direction, mode, length) !== current;
 }
 
-/** The opener (or, for a chapter without pages, its single leaf) of a trip. */
 export function chapterOpenerIndex(seq: readonly BookLeaf[], tripId: string): number {
   return seq.findIndex((leaf) => leaf.tripId === tripId && leaf.kind !== 'padding');
 }
@@ -34,7 +32,6 @@ export function contentsIndex(seq: readonly BookLeaf[]): number {
   return seq.findIndex((leaf) => leaf.kind === 'contents');
 }
 
-/** Tells whether a leaf is a day page of the server's today. */
 export function todayMatcher(
   trips: readonly JournalTripDto[],
   dayIdOf: (leaf: BookLeaf) => string | undefined,
@@ -49,7 +46,6 @@ export function todayMatcher(
   };
 }
 
-/** The first day page whose date is the server's today. */
 export function todayLeafIndex(
   seq: readonly BookLeaf[],
   trips: readonly JournalTripDto[],
@@ -80,7 +76,6 @@ export function pageLabel(seq: readonly BookLeaf[], index: number, mode: BookMod
   return { kind: (left ?? right)?.kind === 'cover' ? 'cover' : 'insideCover', numbers };
 }
 
-/** Stack steps on each side: thicker where more leaves lie. */
 export function stackSteps(before: number, after: number): { left: number; right: number } {
   const total = before + after;
   if (total === 0) return { left: 0, right: 0 };
@@ -94,7 +89,6 @@ export interface TabItem {
   tripId?: string;
   label: string;
   active: boolean;
-  /** Chapters only: the resolved tab colour id and divider id. */
   colour?: string;
   divider?: string;
 }
@@ -126,7 +120,6 @@ export function buildTabItems(
   return [{ key: 'contents', kind: 'contents', label: contentsLabel, active: contentsActive }, ...chapters];
 }
 
-/** Contents always stays; with many chapters the window around the open one remains. */
 export function visibleTabs(items: readonly TabItem[]): { shown: TabItem[]; hidden: number } {
   if (items.length <= TABS.maxVisible) return { shown: [...items], hidden: 0 };
   const [contents, ...chapters] = items;

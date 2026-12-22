@@ -42,8 +42,6 @@ export const ELEMENT_LIMITS = {
 
 export const CONTENTS_ROWS_PER_PAGE = 12;
 
-/** One legacy `cqw` at the fixed stage width, so type sized in those units keeps its proportions. */
 export const STAGE_UNIT_PX = PAGE_W / 100;
 
-/** Day header width: arrived days stop short of the weather slot beside it, upcoming days leave room for the pencil mark. */
 export const PAGE_HEADER_W = { arrived: 300, upcoming: 412 } as const;

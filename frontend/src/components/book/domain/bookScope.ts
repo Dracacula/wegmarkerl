@@ -3,12 +3,10 @@ import { BOOK_LIMITS } from '../config/stage';
 import type { JournalBookDocument } from './bookDocument';
 import type { JournalElement, JournalDocumentV2, JournalPageDocV2 } from './chapterTypes';
 
-/** The book document takes the place of a trip in the design engine: contents and bookplate decor are edited like two pages of a chapter. */
 export const BOOK_SCOPE_ID = 'book';
 export const CONTENTS_PAGE_ID = 'contents';
 export const BOOKPLATE_PAGE_ID = 'bookplate';
 
-/** What the book document's decor holds, and what may travel between it and a chapter (never a trip's own photo, map or stamp). */
 export const BOOK_DECOR_TYPES: readonly string[] = ['photo', 'sticker'];
 export const CROSS_DOCUMENT_TYPES: readonly string[] = ['sticker'];
 
@@ -18,7 +16,7 @@ const views = new WeakMap<JournalElement[], JournalDocumentV2>();
 
 const decorPage = (id: string, elements: JournalElement[]): JournalPageDocV2 => ({ id, kind: 'custom', arrangedBy: 'user', elements });
 
-/** The book's decor as a two-page chapter document (contents, bookplate), stable while neither decor list changes. */
+/** Must stay the same object while neither decor list changes: history compares by reference. */
 export function bookDecorDocument(book: JournalBookDocument): JournalDocumentV2 {
   const contents = book.contents.decor;
   const bookplate = book.bookplate.decor;
@@ -43,7 +41,6 @@ export function withBookDecorDocument(book: JournalBookDocument, doc: JournalDoc
   };
 }
 
-/** The trip handed to element views that sit on a book page: decor never reads it. */
 export const BOOK_LEVEL_TRIP: JournalTripDto = {
   tripId: BOOK_SCOPE_ID,
   title: '',

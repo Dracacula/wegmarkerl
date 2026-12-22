@@ -2,24 +2,18 @@ import { useEffect } from 'react';
 import { useBlocker } from 'react-router-dom';
 import { isFailed, type RevisionedStatus } from './revisionedDocumentController';
 
-/** A conflict or a failed save means local edits exist that the server never took. */
 export function hasUnsavedWork(statuses: readonly (RevisionedStatus | undefined)[]): boolean {
   return statuses.some(isFailed);
 }
 
-/**
- * Work the tab must not lose: a conflict or failed save, and also an edit still in its debounce or in flight.
- * Leaving the page in-app flushes a pending edit, so only a closing tab needs this wider test.
- */
 export function hasPendingWork(docs: readonly ({ status: RevisionedStatus; unsaved: boolean } | undefined)[]): boolean {
   return docs.some((doc) => doc !== undefined && (doc.unsaved || isFailed(doc.status)));
 }
 
-/** Blocks in-app navigation (a data router is required) while `active`, and closing the tab while `warnOnUnload`. */
 export function useUnsavedGuard(active: boolean, warnOnUnload: boolean = active) {
   const blocker = useBlocker(active);
 
-  // A dialog still open when the work gets saved has nothing left to warn about: the reader stays, unblocked.
+  // Reset a blocker that no longer has a reason.
   useEffect(() => {
     if (!active && blocker.state === 'blocked') blocker.reset();
   }, [active, blocker]);

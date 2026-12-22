@@ -187,7 +187,6 @@ describe('prompted PWA update flow', () => {
     await flush();
     expect(updateCheck).toHaveBeenCalledTimes(1);
 
-    // New service worker enters waiting state -> must NOT auto-reload
     capturedOptions?.onNeedRefresh?.();
     expect(getPwaUpdateSnapshot().needRefresh).toBe(true);
     expect(listener).toHaveBeenCalledTimes(1);

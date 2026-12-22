@@ -11,11 +11,10 @@ export function canAddPage(doc: JournalDocumentV2): boolean {
   return doc.pages.length < CHAPTER_LIMITS.pages;
 }
 
-/** The server keeps these in trip-day order; a custom or hand-placed page stays with the page before it. */
+/** The server keeps these in trip-day order. */
 const isMovableDayPage = (page: JournalPageDocV2, order: ReadonlyMap<string, number>): boolean =>
   page.kind === 'day' && page.manuallyPositioned !== true && page.dayId != null && order.has(page.dayId);
 
-/** Returns the same document when the page limit refuses the new page or the anchor page is unknown. */
 export function addPage(
   doc: JournalDocumentV2,
   afterPageId: string,
@@ -41,7 +40,6 @@ export function removedDays<D extends PageOpsDay>(doc: JournalDocumentV2, days: 
   return days.filter((day) => doc.removedDayKeys.includes(day.dayId));
 }
 
-/** An empty `auto` day page that the server fills on its next read: nothing is filled here. */
 export function restoreDayPage(doc: JournalDocumentV2, dayKey: string, days: readonly PageOpsDay[]): JournalDocumentV2 {
   const day = days.find((candidate) => candidate.dayId === dayKey);
   if (!day || !doc.removedDayKeys.includes(dayKey)) return doc;
@@ -62,12 +60,11 @@ export function restoreDayPage(doc: JournalDocumentV2, dayKey: string, days: rea
   return { ...doc, ...withoutKeys, pages: [...doc.pages.slice(0, at), restored, ...doc.pages.slice(at)] };
 }
 
-/** Existing pages keep their arrangement; the mode only steers what the server does next. */
 export function setFillMode(doc: JournalDocumentV2, mode: FillMode): JournalDocumentV2 {
   return doc.fillMode === mode ? doc : { ...doc, fillMode: mode };
 }
 
-/** The chapter keeps one map per day and one stamp per country; a copy would lose them on save. */
+/** Saving drops a second map per day and stamp per country. */
 const SINGLE_USE_TYPES: readonly JournalElementType[] = ['map', 'stamp'];
 
 export function isSingleUseElement(type: JournalElementType): boolean {

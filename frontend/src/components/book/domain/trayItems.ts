@@ -7,7 +7,6 @@ import { clampMove } from './geometry';
 import { commitPageElements } from './reparent';
 import { ELEMENT_DEFAULTS } from '../config/elementStyles';
 
-/** What distinguishes two tray items of one type: the country of a stamp, the pack entry of a sticker. */
 export interface TrayAddOptions {
   countryCode?: string;
   stickerId?: StickerId;
@@ -49,7 +48,6 @@ function allElements(doc: JournalDocumentV2): JournalElement[] {
   return doc.pages.flatMap((page) => page.elements);
 }
 
-/** Map once per chapter, stamp once per country and only for a country the trip has reached, and no more than a page holds. */
 export function trayItemStatus(type: JournalElementType, opts: TrayAddOptions | undefined, { doc, page, trip }: TrayContext): TrayItemStatus {
   if (page.elements.length >= CHAPTER_LIMITS.elementsPerPage) return { disabled: true, reason: { key: 'book.tray.reason.pageFull' } };
   if (type === 'map' && allElements(doc).some((el) => el.type === 'map')) {
@@ -104,12 +102,10 @@ function overridesFor(type: JournalElementType, opts: TrayAddOptions | undefined
   }
 }
 
-/** The element a tray item becomes on this page, still without a place. */
 export function buildTrayElement(type: JournalElementType, opts: TrayAddOptions | undefined, ctx: TrayContext): JournalElement {
   return createDefaultElement(type, ctx.page, overridesFor(type, opts, ctx) as never);
 }
 
-/** Drops the element where the pointer let go; a dropped item is free, never bound to a layout slot. */
 export function placeElementAt(element: JournalElement, box: { x: number; y: number }): JournalElement {
   const { slotId: _slot, ...free } = element;
   return { ...free, ...clampMove({ x: box.x, y: box.y, w: element.w, h: element.h }) } as JournalElement;
@@ -121,7 +117,6 @@ export function addElementToPage(doc: JournalDocumentV2, pageId: string, element
   return commitPageElements(doc, pageId, [...page.elements, element]);
 }
 
-/** Layouts the Assist mode suggests for a day page, from what the trip holds for that day. */
 export function suggestedLayoutIds({ page, trip }: Pick<TrayContext, 'page' | 'trip'>): string[] {
   const day = findDay(trip, page.dayId, page.dayNumber);
   const photos = imagesForScope(trip, 'day', page.dayId, page.dayNumber).length;

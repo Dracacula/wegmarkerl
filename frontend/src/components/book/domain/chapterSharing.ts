@@ -9,7 +9,6 @@ export interface SharingFacts {
   onChapterPage: boolean;
 }
 
-/** `explain`: joined the shared chapter. `choose`: has not chosen yet, and the server lets only a personal chapter be shared. */
 export type ShareAccess = 'none' | 'create' | 'explain' | 'choose';
 export type ShareSurfaceAccess = Exclude<ShareAccess, 'none'>;
 
@@ -18,7 +17,6 @@ export interface ChapterSharing {
   settings: { sharedSwitch: boolean; membershipChoice: boolean; fillRow: boolean };
   hasSettings: boolean;
   optIn: boolean;
-  /** Which chapter an editor works in; an editor who has not chosen works in a personal one. */
   membership: 'shared' | 'personal';
 }
 

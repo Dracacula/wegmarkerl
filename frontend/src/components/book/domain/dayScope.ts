@@ -18,7 +18,6 @@ export function findDay(
   );
 }
 
-/** A day page also owns the Outbound day (on the first regular day) and the Return day (on the last). */
 function effectiveDayIds(
   trip: JournalTripDto,
   dayId: string | null | undefined,
@@ -76,7 +75,6 @@ export function imagesForScope(
   );
 }
 
-/** The trip as one day's map should draw it: that day's route and stops; countries narrow to the day's own when it has stops. */
 export function tripForDay(trip: JournalTripDto, dayId: string | null | undefined): JournalTripDto {
   if (!dayId) return trip;
   const stops = stopsForScope(trip, 'day', dayId);

@@ -9,17 +9,14 @@ export type { LeafSide };
 
 export interface AddTarget {
   anchor: JournalMarkerAnchor;
-  /** Which leaf of the frame it is; the fore edge is the left edge of the left leaf and the right edge of the right leaf. */
   side: LeafSide;
   leafKey: string;
 }
 
-/** The leaf a stored marker is drawn on; markers sharing a leaf are stepped apart whatever their anchor. */
 export type MarkerLeafOf = (marker: JournalMarker) => string | undefined;
 
 export const markersFull = (markers: readonly JournalMarker[]): boolean => markers.length >= MARKER_CATALOG.max;
 
-/** The anchor a marker of this kind can have on a leaf, or none: a ribbon or sticky needs a page, a tab may hang on a chapter that has none yet. */
 function anchorFor(kind: JournalMarkerKind, leaf: BookLeaf, pageIdOf: (leaf: BookLeaf) => string | undefined): JournalMarkerAnchor | undefined {
   const front = frontMatterOf(leaf);
   if (front) return { frontMatter: front };
@@ -35,7 +32,6 @@ const SIDE_ORDER: Record<JournalMarkerKind, readonly LeafSide[]> = {
   tab: ['left', 'right'],
 };
 
-/** The page a tap adds to: the right leaf of the frame, else the left one; a tab prefers the left, since the chapter tabs fill the right fore edge. */
 export function addTargetFor(
   kind: JournalMarkerKind,
   view: { left?: BookLeaf; right?: BookLeaf },
@@ -49,7 +45,6 @@ export function addTargetFor(
   return undefined;
 }
 
-/** The first of the kind's start spots (then one step on, and so on) that no marker of the page holds; the start spot again when all are taken. */
 function freeSpot(candidates: readonly number[], taken: readonly number[], gap: number): number {
   return candidates.find((c) => taken.every((t) => Math.abs(t - c) >= gap)) ?? candidates[0];
 }
@@ -82,13 +77,11 @@ function stickyMarker(target: AddTarget, onLeaf: readonly JournalMarker[], id: s
   return { id, kind: 'sticky', anchor: target.anchor, text: '', tint, rotation, w, x, y: freeSpot(rows, taken, step * 0.75) };
 }
 
-/** A marker for the tap path: on the fore edge of the target, stepped off any marker already there. */
 export function newMarker(kind: JournalMarkerKind, target: AddTarget, existing: readonly JournalMarker[], id: string, leafOf: MarkerLeafOf): JournalMarker {
   const onLeaf = existing.filter((m) => leafOf(m) === target.leafKey);
   return kind === 'sticky' ? stickyMarker(target, onLeaf, id) : edgeMarker(kind, target, onLeaf, id);
 }
 
-/** A marker for the drag path: an edge marker snaps to the edge nearest the drop point (page %), a sticky is centred on it. */
 export function newMarkerAt(kind: JournalMarkerKind, anchor: JournalMarkerAnchor, point: { x: number; y: number }, id: string, spineSide?: LeafSide): JournalMarker {
   if (kind === 'sticky') {
     const { tint, rotation, w } = NEW_MARKER.sticky;

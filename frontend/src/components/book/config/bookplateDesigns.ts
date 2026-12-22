@@ -1,4 +1,3 @@
-/** Where a bookplate design sits on the endpaper, in stage px; the page is 492 × 664. */
 interface PlateBox {
   left: number;
   top: number;
@@ -23,7 +22,6 @@ export const LUGGAGE_TAG_STYLE = {
   box: { left: 120, top: 180, width: 252 } satisfies PlateBox,
   height: 318,
   rotationDeg: 4,
-  /** The chamfered top corners, as a clip path over the tag's box. */
   clip: 'polygon(22% 0, 78% 0, 100% 14%, 100% 100%, 0 100%, 0 14%)',
   padTop: 66,
   padSide: 24,
@@ -36,7 +34,6 @@ export const LUGGAGE_TAG_STYLE = {
   ruleOpacity: 0.4,
   noteSize: 17,
   noteMaxLines: 3,
-  /** The brass thread runs from the page top to the eyelet. */
   thread: { width: 1.6, bend: 0.35, curve: { startDx: -10, startY: 0.55, endDx: 8, endY: 0.7 } },
 } as const;
 
@@ -53,12 +50,11 @@ export const LIBRARY_CARD_STYLE = {
   lines: 4,
   nameMaxLines: 2,
   lineWidth: 1.5,
-  /** Soft rule edges: hard gradient stops alias into dashes once the card is rotated. */
+  /** Hard gradient stops alias into dashes once the card is rotated. */
   edgeBlur: 0.75,
   nameSize: 30,
   noteSize: 21,
   noteMaxLines: 2,
 } as const;
 
-/** Names are a hand-written line clipped to a few lines, whichever design they sit on. */
 export const PLATE_NAME_FONT = 'var(--font-hand)';

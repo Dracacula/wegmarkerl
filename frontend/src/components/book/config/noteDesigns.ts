@@ -112,5 +112,4 @@ export function resolveNoteDesign(designId: string | undefined): NoteDesignSpec 
   return NOTE_DESIGNS.find((item) => item.id === designId) ?? NOTE_DESIGNS[0];
 }
 
-/** Note body type in stage units (see `STAGE_UNIT_PX`); the font scale multiplies the base. */
 export const NOTE_TYPE = { baseFontUnits: 2.6, lineHeight: 1.65 } as const;

@@ -31,7 +31,6 @@ export const ELEMENT_SIZE_BOUNDS: Record<JournalElementType, ElementSizeBounds> 
   'photo-strip': { minW: 14, minH: 24, maxW: 60, maxH: 88 },
 };
 
-/** Types whose corner resize keeps the aspect ratio. */
 export const PROPORTIONAL_CORNER_TYPES: ReadonlySet<JournalElementType> = new Set([
   'photo',
   'sticker',

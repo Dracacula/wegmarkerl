@@ -21,7 +21,6 @@ interface ChapterControllerOptions {
   onChange: () => void;
 }
 
-/** One document controller per trip chapter, kept in step with the journal query. */
 export function useChapterControllers({ trips, tripsRef, todayRef, history, onChange }: ChapterControllerOptions) {
   const queryClient = useQueryClient();
   const chapters = useRef(new Map<string, RevisionedDocumentController<JournalDocumentV2>>()).current;
@@ -32,7 +31,7 @@ export function useChapterControllers({ trips, tripsRef, todayRef, history, onCh
     async (tripId: string, chapterId: string, json: string, expectedRevision: number) => {
       await queryClient.cancelQueries({ queryKey: JOURNAL_QUERY_KEY });
       const saved = await api.atlas.saveJournalChapter(tripId, { chapterId, expectedRevision, documentJson: json });
-      // A chapter that was swapped out meanwhile keeps its save but must not replace the trip's new chapter in the cache.
+      // A swapped-out chapter must not replace the trip's new chapter in the cache.
       queryClient.setQueryData<JournalResponseDto>(JOURNAL_QUERY_KEY, (current) =>
         current
           ? { ...current, trips: current.trips.map((t) => (t.tripId === tripId && t.activeChapter?.id === chapterId ? { ...t, activeChapter: saved } : t)) }
@@ -43,18 +42,17 @@ export function useChapterControllers({ trips, tripsRef, todayRef, history, onCh
     [queryClient]
   );
 
-  /** The header band rule with each day page's current upcoming state (a day without a date or unknown is upcoming, as in the sequence). */
   const normalizeBands = (tripId: string, doc: JournalDocumentV2): JournalDocumentV2 => {
     const dates = new Map(tripsRef.current.find((t) => t.tripId === tripId)?.days?.map((d) => [d.dayId, d.date] as const));
     return clearHeaderBands(doc, (page) => isUpcoming(dates.get(page.dayId ?? '') ?? null, todayRef.current));
   };
 
-  // The registry is an idempotent cache keyed by trip: creating an entry during render has no side effects beyond it.
+  // Creating during render is safe only while this stays idempotent.
   const ensureChapter = (trip: JournalTripDto): RevisionedDocumentController<JournalDocumentV2> | undefined => {
     const chapter = trip.activeChapter;
     if (!chapter) return undefined;
     let controller = chapters.get(trip.tripId);
-    // Sharing on or off, or joining, swaps the trip's chapter for another one whose revision is unrelated.
+    // A swapped chapter's revision is unrelated to the previous one.
     if (controller && chapterIds.get(trip.tripId) !== chapter.id) {
       swappedOut.push(controller);
       chapters.delete(trip.tripId);

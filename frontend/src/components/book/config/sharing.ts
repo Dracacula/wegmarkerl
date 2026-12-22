@@ -1,14 +1,12 @@
 export const SHARE_LINKS = {
   copiedMs: 2000,
   labelMaxChars: 200,
-  /** The list scrolls inside the popover from this many links on. */
   scrollFrom: 5,
   expiryEndOfDay: 'T23:59:59Z',
 } as const;
 
 export const SHARE_SURFACE = {
   popoverWidth: 360,
-  /** Gap kept between the top of a page and a popover that opens in design mode, so the page flags stay clickable. */
   designPageGap: 10,
   openFromHeaderGap: 6,
 } as const;

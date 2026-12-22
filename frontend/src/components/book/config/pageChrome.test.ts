@@ -4,7 +4,6 @@ import { PAGE_CHROME } from './pageChrome';
 import { LAYOUTS } from '../domain/catalog';
 import { TAPE } from './elementStyles';
 
-// Slots below this share of the page sit beside the header (the weather slot w1, a full-bleed photo) and may overlap it on purpose.
 const BESIDE_HEADER_MAX_PCT = 10;
 
 describe('day page header chrome', () => {
@@ -19,7 +18,6 @@ describe('day page header chrome', () => {
         expect((slot.y / 100) * PAGE_H, `${layout.id}/${slot.id}`).toBeGreaterThanOrEqual(headerBottom);
       }
     }
-    // photo-note, two-photos, photo-grid, map-stops, diary, ticket-note and day-mix are covered; big-photo (y 5), day-mix w1 (y 3) and the internal opener/contents are not.
     expect(checked).toContain('ticket-note.v1/t1');
     expect(checked).toContain('day-mix.v1/p1');
     expect(checked).not.toContain('big-photo.v1/p1');

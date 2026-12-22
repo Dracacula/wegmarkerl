@@ -17,17 +17,15 @@ export interface RevisionedSaveResult {
 
 export interface RevisionedDocumentOptions<T> {
   key: string;
-  /** Server revision the `json` belongs to. */
   revision: number;
   json: string;
   readOnly?: boolean;
   parse(json: string): T;
   serialize(doc: T): string;
-  /** Applied to the result of every local update, so an invariant holds for every edit path. Must return the same object when nothing changes. */
+  /** Must return the same object when nothing changes. */
   normalize?(doc: T): T;
   save(json: string, expectedRevision: number): Promise<RevisionedSaveResult>;
   debounceMs?: number;
-  /** Called when the doc is replaced from outside the local edits (server adoption or loadLatest). */
   onReplaced?(doc: T): void;
 }
 
@@ -35,13 +33,11 @@ export interface RevisionedDocView<T> {
   doc: T;
   update(fn: (d: T) => T, o?: { immediate?: boolean }): void;
   status: RevisionedStatus;
-  /** An edit is waiting for its debounce, or a save is in flight: closing the tab now would lose it. */
   unsaved: boolean;
   conflict?: RevisionedConflict;
   loadLatest(): void;
   overwrite(): void;
   flush(): Promise<void>;
-  /** Live document, current even before the next render. */
   getDoc(): T;
 }
 
@@ -51,7 +47,6 @@ function latestOf(err: unknown): RevisionedConflict | null {
   return latest ? { latestJson: latest.documentJson, latestRevision: latest.revision } : null;
 }
 
-/** Framework-free so a registry can hold one per trip. A save is in flight at most once per document. */
 export class RevisionedDocumentController<T> {
   private opts: RevisionedDocumentOptions<T>;
   private doc: T;
@@ -139,7 +134,7 @@ export class RevisionedDocumentController<T> {
     void this.persist();
   };
 
-  /** Adopts a newer server copy, but never over unsaved local edits: those surface as a 409 on save. */
+  /** Never adopts over unsaved local edits: those surface as a 409 on save. */
   syncServer(json: string, revision: number): void {
     if (revision <= this.serverRevision) return;
     if (this.dirty || this.pending || this.conflict) return;

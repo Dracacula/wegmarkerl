@@ -12,13 +12,10 @@ import type { BookMode } from './stageScale';
 export const TODAY_RIBBON_ID = 'today\0ribbon';
 
 export interface ShownMarker extends JournalMarker {
-  /** The book's own ribbon on the page of today. Without a colour it is of the metal of the cover. */
   today?: boolean;
-  /** How far a ribbon hangs below the page, in stage px. */
   tail?: number;
 }
 
-/** A marker with the leaf it belongs to. Nothing here depends on where the book is open. */
 export interface PlacedMarker {
   marker: ShownMarker;
   leafKey: string;
@@ -28,14 +25,10 @@ export interface PlacedMarker {
 
 export type PeekSide = MarkerEdge;
 
-/** A placed marker as it is seen while the book is open at one leaf. */
 export interface MarkerLook {
   marker: ShownMarker;
-  /** The side of the spine its sheet lies on; on a single page the side its page has in the book. */
   side: LeafSide;
-  /** Its page is on screen; otherwise only what sticks out past the page shows. */
   open: boolean;
-  /** Its page lies face down: the blank back shows. */
   mirrored: boolean;
   sides: PeekSide[];
 }
@@ -49,13 +42,11 @@ export interface TodayRibbon {
 const pageSide = (leafIndex: number): LeafSide => (leafIndex % 2 === 1 ? 'left' : 'right');
 const sheetOf = (leafIndex: number): number => Math.floor(leafIndex / 2);
 
-/** How many sheets lie on the left while this leaf is on screen. */
 export const sheetsRead = (leafIndex: number): number => Math.ceil(leafIndex / 2);
 
 const mirrorPct = (pct: number, side: LeafSide): number => (side === 'right' ? pct : 100 - pct);
 const spineDistance = ({ marker, leafIndex }: PlacedMarker): number => (mirrorPct(marker.offset ?? 50, pageSide(leafIndex)) / 100) * PAGE_W;
 
-/** Every marker of the book on its leaf, with the today ribbon among the ribbons. A marker whose page is gone is left out. */
 export function placeMarkers(
   markers: readonly JournalMarker[],
   sequence: readonly BookLeaf[],
@@ -87,10 +78,6 @@ export function placeMarkers(
   });
 }
 
-/**
- * Where a ribbon that is placed or moved comes to rest among the others: `offset` (page %) or the nearest free place.
- * `heading` is a step by key: it goes on past a neighbour that way, or stays when there is no room.
- */
 export function settledOffset(ribbon: { id: string; offset: number; leafIndex: number }, placed: readonly PlacedMarker[], mode: BookMode, heading?: { from: number; dir: 1 | -1 }): number {
   const side = pageSide(ribbon.leafIndex);
   const lane = (pct: number) => (mirrorPct(pct, side) / 100) * PAGE_W;
@@ -111,7 +98,6 @@ function mirror(marker: ShownMarker): ShownMarker {
   return { ...blank, edge: MIRRORED_EDGE[edge], offset: along ? 100 - (marker.offset ?? 50) : marker.offset };
 }
 
-/** The upright box around the marker on its page, in stage px. */
 export function markerExtent(marker: ShownMarker): StageBox {
   if (marker.kind !== 'sticky') return edgeBox(marker.kind, marker.edge as MarkerEdge, marker.offset ?? 50, marker.tail);
   const w = ((marker.w ?? 0) / 100) * PAGE_W;
@@ -134,10 +120,8 @@ function sidesPast({ x, y, w, h }: StageBox, side: LeafSide, around = 0): PeekSi
   return past.filter(([, is]) => is).map(([edge]) => edge);
 }
 
-/** The page edges a marker shows past, its shadow included. */
 export const edgesShownPast = (marker: ShownMarker, side: LeafSide): PeekSide[] => sidesPast(markerExtent(marker), side, MARKER_SHADOW_REACH);
 
-/** A single page has no other side for a turned sheet to lie on: a marker keeps its own place, and at the spine of the closed cover nothing sticks out. */
 function lookAtSingle({ marker, leafIndex }: PlacedMarker, openIndex: number): MarkerLook {
   const side = pageSide(leafIndex);
   const sides = sidesPast(markerExtent(marker), side).filter((edge) => openIndex !== 0 || edge !== 'left');
@@ -155,13 +139,11 @@ export function lookAt(entry: PlacedMarker, openIndex: number, mode: BookMode): 
   return { marker: seen, side, open, mirrored, sides: sidesPast(markerExtent(seen), side) };
 }
 
-/** Whether a marker's sheet changes sides when an open spread goes from one leaf to another. */
 export function movingBetween(from: number, to: number): (entry: PlacedMarker) => boolean {
   const [low, high] = [sheetsRead(from), sheetsRead(to)].sort((a, b) => a - b);
   return ({ leafIndex }) => sheetOf(leafIndex) >= low && sheetOf(leafIndex) < high;
 }
 
-/** How far a press area at a side edge may reach into the page, in stage px: up to the press area of the open today ribbon, which lies below it. */
 export function roomBesideRibbon(ribbon: MarkerLook | undefined, edge: PeekSide): number {
   if (!ribbon) return Infinity;
   const { x, w } = markerExtent(ribbon.marker);

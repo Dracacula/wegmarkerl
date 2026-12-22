@@ -34,7 +34,7 @@ import { createClientId } from './elementDefaults';
 import { stickyDesignOf } from './catalog';
 import { clamp, finite, idString, oneOf, trimmedOrNull } from './values';
 
-/** The server rejects an element with less than MIN_VISIBLE_FRACTION of its size on the page; this is the nearest position it accepts. */
+/** The server rejects an element with less than MIN_VISIBLE_FRACTION of its size on the page. */
 export function clampReachable(pos: number, size: number): number {
   const required = Math.min(size, 100) * MIN_VISIBLE_FRACTION;
   return clamp(pos, required - size, 100 - required);

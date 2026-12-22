@@ -59,7 +59,6 @@ function snapAxis(
   return { lo: lo + best, size };
 }
 
-/** Without `resize` the whole box moves to the nearest guide; with it only the named edges move and the box grows or shrinks. */
 export function snapBox(
   box: ElementRect,
   guides: readonly Guide[],

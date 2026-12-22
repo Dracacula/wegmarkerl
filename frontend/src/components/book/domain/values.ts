@@ -23,5 +23,4 @@ export function trimmedOrNull(raw: unknown): string | null {
   return trimmed || null;
 }
 
-/** An over-long id is rejected, not cut: a cut id would point at something else. */
 export const idString = (raw: unknown, max: number): string | null => (typeof raw === 'string' && raw.length <= max ? trimmedOrNull(raw) : null);

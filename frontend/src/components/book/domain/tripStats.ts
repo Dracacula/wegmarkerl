@@ -18,7 +18,6 @@ function haversineMeters(lat1: number, lon1: number, lat2: number, lon2: number)
   return 2 * EARTH_RADIUS_M * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-/** Distance is the straight lines between located stops, in itinerary order. */
 export function computeTripStats(trip: JournalTripDto): TripStats {
   let distanceMeters = 0;
 

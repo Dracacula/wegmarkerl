@@ -76,7 +76,6 @@ describe('buildBookSequence', () => {
       expect(i % 2).toBe(1);
       expect(seq[i + 1]).toMatchObject({ kind: 'day', tripId: l.tripId });
     }
-    // contents ends on a right page, so the first chapter needs none; chapter 1 has 3 leaves, so the second does
     expect(seq.map((l) => l.kind)).toEqual([
       'cover', 'inside-cover', 'contents',
       'opener', 'day', 'day', 'padding',

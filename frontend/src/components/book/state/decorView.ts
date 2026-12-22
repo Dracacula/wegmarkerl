@@ -5,7 +5,6 @@ import type { RevisionedDoc } from './useRevisionedDocument';
 
 const views = new WeakMap<object, RevisionedDoc<JournalDocumentV2>>();
 
-/** The book document seen as the two-page chapter the design engine works on; its edits are book edits, saved and undone with the book. */
 export function bookDecorView(book: RevisionedDoc<JournalBookDocument>): RevisionedDoc<JournalDocumentV2> {
   let view = views.get(book);
   if (!view) {

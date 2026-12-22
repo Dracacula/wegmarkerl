@@ -134,7 +134,6 @@ export function findOpenSlotOnPage(
   return at(k);
 }
 
-/** Whether a box lies on bare paper of the page; boxes that merely touch do not collide. */
 export function isFreePaper(page: JournalPageDocV2, box: RectBox): boolean {
   return !page.elements.some((el) => rectsOverlap(box, el, 0));
 }

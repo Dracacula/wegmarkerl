@@ -19,7 +19,6 @@ function onWheel(event: WheelEvent) {
   event.preventDefault();
 }
 
-/** Returns a ref callback: a vertical wheel scrolls an x-only overflow strip sideways. */
 export function useWheelScrollX() {
   const current = useRef<HTMLElement | null>(null);
   return useCallback((node: HTMLElement | null) => {

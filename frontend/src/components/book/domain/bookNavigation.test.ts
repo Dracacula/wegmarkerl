@@ -20,7 +20,6 @@ function leaf(key: string, kind: BookLeaf['kind'], number: number | null, tripId
   return { key, kind, number, tripId, upcoming: false };
 }
 
-// 0 cover, 1 inside, 2 contents | 3 padding, 4 A opener, 5 A day | 6 padding, 7 B opener
 const SEQ: BookLeaf[] = [
   leaf('cover', 'cover', null),
   leaf('inside', 'inside-cover', null),

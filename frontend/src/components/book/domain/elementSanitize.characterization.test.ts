@@ -22,7 +22,6 @@ const ids = (options: readonly { id: string }[]) => options.map((o) => o.id);
 const long = 'x'.repeat(20000);
 const GARBAGE: unknown[] = [undefined, null, 0, -1, 1.5, 1e9, NaN, true, false, '', '   ', ' padded ', 'nope', 'toString', '__proto__', long, [], {}, [1, 'a'], { a: 1 }];
 
-/** Every key some element type reads, with the values it accepts. */
 const FIELDS: Record<string, readonly unknown[]> = {
   id: ['a', ' a ', 'b'],
   x: [10, -500, 500],

@@ -124,7 +124,6 @@ export interface GalleryElement extends JournalElementBase {
   dayId?: string | null;
   dayNumber?: number | null;
   layout?: GalleryLayout;
-  /** By attachment id. */
   fits?: Record<string, PhotoFit>;
 }
 
@@ -137,7 +136,6 @@ export interface PhotoElement extends JournalElementBase {
   fit?: PhotoFit;
 }
 
-/** Paper shape of a sticky, on a note element and on a sticky marker; absent means plain. */
 export type StickyDesign = 'plain' | 'taped' | 'lined' | 'folded' | 'pinned' | 'torn';
 
 export interface NoteElement extends JournalElementBase {

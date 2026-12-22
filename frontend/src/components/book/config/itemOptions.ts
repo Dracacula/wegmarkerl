@@ -22,23 +22,19 @@ export interface OptionChoice {
   id: string;
   labelKey: string;
   swatch?: string;
-  /** A chip shows its label in this font. */
   fontFamily?: string;
 }
 
-/** What a group may depend on beyond the element itself. */
 export interface OptionContext {
   trip?: JournalTripDto;
 }
 
-/** One style control of an element type: the element field it writes and the choices that already exist in config. */
 export interface OptionGroup {
   field: string;
   titleKey: string;
   choices: readonly OptionChoice[];
   fallback(el: JournalElement): string;
   applies?(el: JournalElement, ctx: OptionContext): boolean;
-  /** An on/off field: its choices are `off` and `on`, and the element stores a boolean. */
   toggle?: boolean;
 }
 
@@ -91,7 +87,6 @@ export const ITEM_OPTIONS: Partial<Record<JournalElementType, readonly OptionGro
 
 export type OptionPresentation = 'swatch' | 'tile' | 'chip' | 'switch';
 
-/** Groups that pick a look rather than a value get picture tiles. */
 const TILE_FIELDS: ReadonlySet<string> = new Set(['style', 'variant', 'frame', 'layout', 'mode', 'stampStyle', 'stripStyle', 'stickyDesign']);
 
 export function presentationOf(g: OptionGroup): OptionPresentation {

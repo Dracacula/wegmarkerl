@@ -11,7 +11,6 @@ import {
 
 export const BOOK_HISTORY_KEY = 'book';
 
-/** Only the documents an edit touched; `book` is present when the book document was among them. */
 export interface HistoryEntry {
   label: string;
   chapters: Record<string, JournalDocumentV2>;
@@ -24,7 +23,6 @@ export interface HistoryHost {
   restore(entry: HistoryEntry): void;
 }
 
-/** One undo stack per reading session. It covers chapters and the book (cover, contents) alike. */
 export class BookHistory {
   private stack: HistoryStack<HistoryEntry> = createHistoryStack(SYNC_CONFIG.historyMaxDepth);
   private baselineChapters = new Map<string, JournalDocumentV2>();
@@ -47,7 +45,6 @@ export class BookHistory {
     return this.stack.past.length;
   }
 
-  /** Puts the book back as it was at `depth`, leaving no undo step for what happened since. */
   rewind = (depth: number, doc: JournalBookDocument): void => {
     if (this.stack.past.length > depth) this.stack = { ...this.stack, past: this.stack.past.slice(0, depth) };
     this.host.restore({ label: 'rewind', chapters: {}, book: doc });
@@ -55,7 +52,6 @@ export class BookHistory {
     this.onChange();
   };
 
-  /** Marks `doc` as the state the next commit compares against. Entries that touch it are dropped when `drop`. */
   rebase(key: string, doc: JournalDocumentV2 | JournalBookDocument, drop = false): void {
     if (key === BOOK_HISTORY_KEY) this.baselineBook = doc as JournalBookDocument;
     else this.baselineChapters.set(key, doc as JournalDocumentV2);

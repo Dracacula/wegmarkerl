@@ -17,7 +17,6 @@ import { snapBox, type Guide, type ResizeEdges } from './snapGuides';
 
 const DEG = Math.PI / 180;
 
-/** Pointer deltas arrive in screen px; `scale` is screen px per stage px. The delta is turned back through the item's rotation so handles follow the item. */
 export function resizeByHandle(
   el: JournalElement,
   handle: CornerHandle | EdgeHandle,
@@ -51,7 +50,6 @@ export function rotateByPointer(el: JournalElement, startAngleRad: number, nowAn
   return { ...el, rotation: snapRotation(normalizeAngle(el.rotation + (nowAngleRad - startAngleRad) / DEG), disableSnap) };
 }
 
-/** Two fingers: scale around the item's centre, follow the fingers' centre and twist; rotation stays raw until `settlePinch`. */
 export function pinchElement(el: JournalElement, starts: readonly [Point2D, Point2D], nows: readonly [Point2D, Point2D], scale: number): JournalElement {
   const d = computePinchTwistDelta(starts[0], starts[1], nows[0], nows[1]);
   const size = clampElementToPage({ x: el.x, y: el.y, w: el.w * d.scaleRatio, h: el.h * d.scaleRatio }, el.type);

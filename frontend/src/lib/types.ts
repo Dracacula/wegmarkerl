@@ -42,7 +42,6 @@ export interface AuthMeDto {
   atlasWaiting: number;
 }
 
-/** A Google area and the deepest zoom Google has imagery for inside it. */
 export interface MaxZoomRect {
   maxZoom: number;
   north: number;
@@ -104,7 +103,6 @@ export interface AdminSettingsDto {
   googleMapType: GoogleMapType;
   googleApiKeyConfigured: boolean;
   tileMaxZoom: number;
-  /** Only on a save's response: "quota" when Google's quota was used up during the key check. */
   googleKeyWarning?: string | null;
 }
 
@@ -404,7 +402,6 @@ export interface InviteDto {
   createdAt?: string | null;
 }
 
-/** Pending invitation by email, as seen by the trip Owner (no account details). */
 export interface TripEmailInvitationDto {
   id: string;
   email: string;
@@ -412,7 +409,6 @@ export interface TripEmailInvitationDto {
   createdAt: string;
 }
 
-/** Pending invitation addressed to the signed-in user's email. */
 export interface MyTripInvitationDto {
   id: string;
   tripId: string;
@@ -714,7 +710,6 @@ export interface JournalCountryDto {
 }
 
 export interface JournalDayWeatherDto {
-  /** Weather element condition id (sunny, cloudy, rain, ...). */
   condition: string;
   tempMinC: number;
   tempMaxC: number;

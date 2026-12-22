@@ -8,7 +8,7 @@ import {
 export type { RevisionedConflict, RevisionedStatus } from './revisionedDocumentController';
 
 export function useRevisionedDocument<T>(opts: RevisionedDocumentOptions<T>): RevisionedDocView<T> {
-  // A new key is a different document: the old one flushes on cleanup and a fresh controller takes over.
+  // Deps are the key alone on purpose.
   const controller = useMemo(() => new RevisionedDocumentController(opts), [opts.key]);
 
   useEffect(() => {

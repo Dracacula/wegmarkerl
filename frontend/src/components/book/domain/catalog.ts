@@ -83,7 +83,6 @@ export function findLayout(id: string | null | undefined): JournalLayout | undef
   return id ? LAYOUT_BY_ID.get(id) : undefined;
 }
 
-/** The opener's title box: the title slot, run down to the slot beneath it so a two-line title keeps its dates and countries. Every opener uses it, also a migrated one without a layoutId. */
 export function openerHeaderBox(): Pick<LayoutSlot, 'x' | 'y' | 'w' | 'h'> {
   const slots = findLayout(OPENER_LAYOUT_ID)?.slots ?? [];
   const title = slots.find((s) => s.id === OPENER_TITLE_SLOT);
@@ -93,7 +92,6 @@ export function openerHeaderBox(): Pick<LayoutSlot, 'x' | 'y' | 'w' | 'h'> {
   return { x: title.x, y: title.y, w: title.w, h: bottom - title.y };
 }
 
-/** First slot of the page's layout that accepts `kind` and that no element holds via `slotId`. */
 export function firstFreeSlot(page: JournalPageDocV2, kind: string): LayoutSlot | undefined {
   const layout = findLayout(page.layoutId);
   if (!layout) return undefined;
@@ -103,7 +101,6 @@ export function firstFreeSlot(page: JournalPageDocV2, kind: string): LayoutSlot 
 
 type Placed = Pick<JournalElement, 'id' | 'type' | 'x' | 'y' | 'zIndex'>;
 
-/** Reading order (y, x, zIndex), stable; each slot in order takes the first unassigned element it accepts. */
 export function assignElementsToSlots(
   layout: JournalLayout,
   elements: readonly Placed[]
@@ -146,7 +143,6 @@ export function chooseAutopilotLayout(
 
 const SUGGESTION_COUNT = 3;
 
-/** The autopilot choice first, then up to two further distinct matching layouts. */
 export function suggestLayouts(
   photoCount: number,
   hasStops: boolean,
@@ -155,7 +151,6 @@ export function suggestLayouts(
   return [...new Set(matchingRules(photoCount, hasStops, hasTicket))].slice(0, SUGGESTION_COUNT);
 }
 
-/** Moves assigned elements into their slot rects; leftovers keep their geometry. Nothing is deleted. */
 export function applyLayout(page: JournalPageDocV2, layoutId: string): JournalPageDocV2 {
   const layout = findLayout(layoutId);
   if (!layout) return page;

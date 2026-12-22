@@ -17,24 +17,20 @@ export interface FoilText {
   y: number;
   size: number;
   spacing: number;
-  /** Widest the line may get before it is shrunk to fit. */
   maxWidth: number;
 }
 
 export interface FoilLayout {
   name: FoilText;
-  /** Baseline of the first line; further lines follow at `lineHeight`. */
   unlock: FoilText & { lines: 1 | 2; lineHeight: number };
   press: FoilText;
 }
 
-/** Everything the ink stamp and the locked foil of one design share: the box they are drawn in, its outline, the hairline frame inside it and where the foil's words sit. */
 export interface StampSilhouette {
   viewBox: { w: number; h: number };
   outline: StampShape;
   inner: StampShape;
   rules: readonly StampRule[];
-  /** Extra hairlines only the foil draws. */
   foilExtras: readonly StampShape[];
   foil: FoilLayout;
 }

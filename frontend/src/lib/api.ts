@@ -94,7 +94,6 @@ export function onUnauthorized(listener: () => void): () => void {
   };
 }
 
-/** Extra problem fields some errors carry, e.g. a refused Google key: { code, field, api } or 409 journal conflict. */
 export interface ApiErrorExtras {
   code?: string;
   field?: string;
@@ -191,7 +190,6 @@ async function request<T>(
   return res.json() as Promise<T>;
 }
 
-/** `thumb` is 640 px on its long edge, for a photo among others; `page` 1280 px, for one that fills a journal page. */
 export type PhotoSize = 'thumb' | 'page';
 
 export const api = {
@@ -508,7 +506,6 @@ export const api = {
         body: form,
       });
     },
-    /** Without a size: the original. */
     url: (attachmentId: string, shareToken?: string, size?: PhotoSize) => {
       const path = shareToken
         ? `/api/shares/${encodeURIComponent(shareToken)}/attachments/${attachmentId}`
@@ -523,7 +520,6 @@ export const api = {
   },
 
   members: {
-    /** Creates (or updates) a pending invitation; the person must accept it. */
     add: (tripId: string, body: { email: string; role: 'Editor' | 'Viewer' }) =>
       request<TripEmailInvitationDto>(`/api/trips/${tripId}/members`, {
         method: 'POST',

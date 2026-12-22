@@ -33,20 +33,15 @@ export interface ContentsRow {
   tripId: string;
   leafKey: string;
   number: number | null;
-  /** Display-title override; the caller falls back to the trip title. */
   titleOverride: string | null;
   hidden: boolean;
-  /** Every day of the chapter is still ahead (written in pencil). */
   planned: boolean;
-  /** All days of the chapter, listed or not. */
   dayCount: number;
-  /** The days the Days setting lists under this chapter. */
   days: ContentsDayRow[];
 }
 
 const FRONT_MATTER_LEAVES = 2;
 
-/** The dedication line counts only with words in it, in the book and on the page alike. */
 export const hasDedication = (book: JournalBookDocument): boolean => Boolean(book.contents.dedication?.trim());
 
 type LeafDraft = Omit<BookLeaf, 'number'>;
@@ -73,7 +68,6 @@ function chapterLeaves(tripId: string, pages: readonly JournalPageDocV2[], days:
   });
 }
 
-/** `trips` must arrive in server order. */
 export function buildBookSequence(
   trips: readonly JournalTripDto[],
   book: JournalBookDocument,
@@ -97,7 +91,6 @@ export function buildBookSequence(
   ];
 
   for (const trip of ordered) {
-    // Odd indexes are left-hand pages (the cover alone is index 0): the opener sits left, facing its first day.
     if (drafts.length % 2 === 0) {
       drafts.push({ key: `padding-${trip.tripId}`, kind: 'padding', upcoming: false });
     }
@@ -110,7 +103,6 @@ export function buildBookSequence(
   }));
 }
 
-/** A share link holds one chapter: the cover, then the chapter itself, its opener on the left facing the first day. */
 export function buildShareSequence(
   tripId: string,
   pages: readonly JournalPageDocV2[],
@@ -121,7 +113,6 @@ export function buildShareSequence(
   return drafts.map((leaf, index) => ({ ...leaf, number: index === 0 ? null : index }));
 }
 
-/** Cover alone, then (left, right) pairs; in single mode each leaf is its own view, shown as `right`. */
 export function spreadAt(
   seq: readonly BookLeaf[],
   index: number,
@@ -133,7 +124,6 @@ export function spreadAt(
   return { left: seq[leftIndex], right: seq[leftIndex + 1] };
 }
 
-/** The rows of one contents page: the listed chapters are cut into pages (`listedPerPage`), a hidden one rides along on the page of the chapter before it. */
 export function contentsPageRows(rows: readonly ContentsRow[], pageIndex: number, dedication: boolean): ContentsRow[] {
   const paging = { hasDedication: dedication, anyHidden: rows.some((row) => row.hidden) };
   let listed = 0;
@@ -143,7 +133,6 @@ export function contentsPageRows(rows: readonly ContentsRow[], pageIndex: number
   });
 }
 
-/** Index of a leaf; a contents page that no longer exists (its last chapter was hidden) resolves to the last contents page. */
 export function leafIndexOf(seq: readonly BookLeaf[], key: string | null): number {
   if (!key) return -1;
   const found = seq.findIndex((leaf) => leaf.key === key);
@@ -151,7 +140,6 @@ export function leafIndexOf(seq: readonly BookLeaf[], key: string | null): numbe
   return seq.reduce((last, leaf, index) => (leaf.kind === 'contents' ? index : last), -1);
 }
 
-/** Chapters the contents list: every chapter in the sequence that is not hidden. */
 export function listedChapterCount(seq: readonly BookLeaf[], book: JournalBookDocument): number {
   const trips = new Set(seq.flatMap((leaf) => (leaf.tripId && leaf.kind !== 'padding' ? [leaf.tripId] : [])));
   return [...trips].filter((tripId) => book.contents.chapters[tripId]?.hidden !== true).length;

@@ -13,7 +13,6 @@ interface Band {
 const pxX = (px: number) => (px / PAGE_W) * 100;
 const pxY = (px: number) => (px / PAGE_H) * 100;
 
-/** The header's box in page percent, or null where the page has none. An upcoming day's header is wider: it holds the pencil mark. */
 function bandOf(page: JournalPageDocV2, upcoming: boolean): Band | null {
   if (page.kind === 'day') {
     return {
@@ -41,10 +40,7 @@ function clearElement(element: JournalElement, band: Band): JournalElement {
     : { ...element, y: band.bottom, h: Math.min(element.h, 100 - band.bottom) };
 }
 
-/**
- * The invariant: on a day or opener page without a layout, content blocks never start inside the header band.
- * Idempotent, so it runs when a chapter is parsed and whenever the user edits geometry. Where the page is not known to be upcoming, the narrower arrived header applies.
- */
+/** Invariant: on a day or opener page without a layout, content never starts inside the header band. Must stay idempotent: it runs on parse and on every geometry edit. */
 export function clearHeaderBand(page: JournalPageDocV2, upcoming = false): JournalPageDocV2 {
   const band = page.layoutId ? null : bandOf(page, upcoming);
   if (!band) return page;
@@ -52,7 +48,6 @@ export function clearHeaderBand(page: JournalPageDocV2, upcoming = false): Journ
   return elements.some((element, i) => element !== page.elements[i]) ? { ...page, elements } : page;
 }
 
-/** The rule for every page of a chapter, each day page by its own upcoming state; the same object comes back when nothing moves. */
 export function clearHeaderBands(
   doc: JournalDocumentV2,
   upcomingOf: (page: JournalPageDocV2) => boolean,

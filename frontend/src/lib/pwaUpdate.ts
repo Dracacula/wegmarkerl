@@ -1,12 +1,7 @@
-/**
- * The service worker uses `registerType: 'prompt'`: a new worker waits until the user
- * confirms via `applyPwaUpdate()`, so a reload never destroys unsaved form edits.
- */
+/** `registerType: 'prompt'` on purpose: auto-update would reload over unsaved forms. */
 
 export const UPDATE_CHECK_INTERVAL_MS = 30 * 60 * 1000;
-/** Avoid hammering the server when visibility/online events fire in quick succession. */
 export const MIN_CHECK_GAP_MS = 60 * 1000;
-/** Safety cap while awaiting a newly-installing service worker during manual checks. */
 export const INSTALLING_WAIT_TIMEOUT_MS = 8_000;
 
 export interface InstallingWorkerLike {
@@ -151,10 +146,6 @@ function waitForInstallingWorker(
   });
 }
 
-/**
- * Trigger an explicit service-worker update check (e.g. tapping the version label in Settings).
- * Re-surfaces the update prompt if a new worker is already waiting or finishes installing.
- */
 export async function checkForPwaUpdate(): Promise<PwaCheckResult> {
   if (!activeEnv.isOnline()) {
     return 'offline';

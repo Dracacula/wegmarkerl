@@ -4,7 +4,6 @@ import { PAGE_MARGIN_PCT } from '../config/stage';
 import type { ElementRect, Point2D } from './geometry';
 import { clamp } from './values';
 
-/** How a photo sits in its frame. `x` and `y` are the share of the hidden part that lies left of and above the frame, so no value can leave a gap. */
 export interface PhotoFit {
   x: number;
   y: number;
@@ -37,7 +36,6 @@ export function parsePhotoFits(raw: unknown): Record<string, PhotoFit> | undefin
   return fits.length > 0 ? Object.fromEntries(fits.slice(-PHOTO_FIT.maxPerGallery)) : undefined;
 }
 
-/** The whole picture relative to its frame, in the frame's units. `ratio` is the photo's width over its height. */
 export function pictureIn(frame: Size, ratio: number, fit: PhotoFit): Size & { left: number; top: number } {
   const w = Math.max(frame.w, frame.h * ratio) * fit.zoom;
   const h = Math.max(frame.h, frame.w / ratio) * fit.zoom;
@@ -52,7 +50,6 @@ export function panFit(frame: Size, ratio: number, fit: PhotoFit, dx: number, dy
   return { ...fit, x: shareFor(p.left + dx, p.w - frame.w, fit.x), y: shareFor(p.top + dy, p.h - frame.h, fit.y) };
 }
 
-/** Zooms around a point of the frame, its centre by default. */
 export function zoomFit(frame: Size, ratio: number, fit: PhotoFit, zoom: number, at: Point2D = { x: frame.w / 2, y: frame.h / 2 }): PhotoFit {
   const next = { ...fit, zoom: clamp(zoom, PHOTO_FIT.minZoom, PHOTO_FIT.maxZoom) };
   const before = pictureIn(frame, ratio, fit);
@@ -65,7 +62,6 @@ export function zoomFit(frame: Size, ratio: number, fit: PhotoFit, zoom: number,
   };
 }
 
-/** For an `object-fit: cover` image that fills its frame. The image box grows by the zoom and both it and the picture in it shift by the same share, so the photo's own size need not be known. */
 export function fitImageStyle(fit: PhotoFit | undefined): CSSProperties | undefined {
   if (!fit) return undefined;
   const shift = (share: number) => `${round((-share * (fit.zoom - 1) * 100) / fit.zoom)}%`;
@@ -78,7 +74,6 @@ export function fitImageStyle(fit: PhotoFit | undefined): CSSProperties | undefi
   };
 }
 
-/** Width over height of a box given in page percent, as it looks on the page. */
 export const boxRatio = ({ w, h }: Size): number => (w * PHOTO_FIT.pageRatio) / h;
 
 export function boxFor(shape: FitShape, size: FitSize): Size {
@@ -88,7 +83,6 @@ export function boxFor(shape: FitShape, size: FitSize): Size {
 
 const withRatio = (w: number, ratio: number): Size => ({ w: Math.round(w * 1000) / 1000, h: Math.round(((w * PHOTO_FIT.pageRatio) / ratio) * 1000) / 1000 });
 
-/** The other half of a preset changed: a box sized by hand keeps its own shape or width for the part not picked. */
 export function resizeBox(box: Size, change: { shape: FitShape } | { size: FitSize }): Size {
   if ('shape' in change) return withRatio(box.w, FIT_SHAPES.find((s) => s.id === change.shape)!.ratio);
   return withRatio(PHOTO_FIT.textWidthPct * FIT_SIZES.find((s) => s.id === change.size)!.share, boxRatio(box));
@@ -113,7 +107,6 @@ export function placeBox(from: ElementRect, size: Size): ElementRect {
   return { x: along(from.x, from.w, size.w), y: along(from.y, from.h, size.h), ...size };
 }
 
-/** `photo` is the size of the file at hand, `widthPct` the width on the page. */
 export function isBlurry(photo: Size, frameRatio: number, fit: PhotoFit, widthPct: number): boolean {
   const shown = photo.w * Math.min(1, PHOTO_FIT.pageImagePx / Math.max(photo.w, photo.h));
   const visible = shown / pictureIn({ w: 1, h: 1 / frameRatio }, photo.w / photo.h, fit).w;
