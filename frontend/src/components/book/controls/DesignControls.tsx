@@ -7,7 +7,6 @@ import type { BookHistoryApi } from '../state/useBook';
 
 type Mode = 'read' | 'design';
 
-/** Read | Design, as the app's segmented control: labelled on the desk, icon-only in a rounded track on the phone. */
 export function ModeSwitch({ design, onChange, touch = false }: { design: boolean; onChange(design: boolean): void; touch?: boolean }) {
   const { t } = useTranslation();
   const iconSize = touch ? 18 : 15;
@@ -42,7 +41,6 @@ export function ModeSwitch({ design, onChange, touch = false }: { design: boolea
 const DESK_ICON_BUTTON = `grid size-8 place-items-center rounded-full border-0 p-0 text-[var(--book-ink)] disabled:opacity-40 ${FOCUS}`;
 const DESK_RING = '0 0 0 1px var(--book-rule-strong)';
 
-/** Undo and redo while designing: the header's 32 px icon buttons, or the phone bar's 40 px circles that go flat when there is nothing to do. */
 export function UndoRedoButtons({ history, touch = false }: { history: BookHistoryApi; touch?: boolean }) {
   const { t } = useTranslation();
   const button = (testId: string, label: string, title: string, enabled: boolean, onClick: () => void, Icon: typeof Undo2) => (

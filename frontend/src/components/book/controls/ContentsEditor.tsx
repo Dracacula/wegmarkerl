@@ -15,7 +15,6 @@ interface HeaderProps {
   edits: BookEdits;
 }
 
-/** The heading and the dedication line, typed straight on the page. An empty dedication is a slim dotted tap target under the heading that takes no room, so the list lies exactly as it does when reading. */
 export function ContentsHeader({ heading, dedication, fallbackHeading, edits }: HeaderProps) {
   const { t } = useTranslation();
   return (
@@ -75,7 +74,6 @@ interface ActionsProps {
   onShow(): void;
 }
 
-/** Rename and hide sit on the row; a hidden chapter keeps only its way back. */
 export function RowActions({ hidden, shown, onRename, onHide, onShow }: ActionsProps) {
   const { t } = useTranslation();
   const reveal = hidden || shown ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100';

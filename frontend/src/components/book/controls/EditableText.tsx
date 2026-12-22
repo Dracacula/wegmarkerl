@@ -5,27 +5,19 @@ import { PIN, THREAD_BG } from '../config/thread';
 
 interface Props {
   value: string;
-  /** Shown while the field is empty and not being typed in: what the book writes by itself. */
   fallback: string;
   max: number;
   label: string;
-  /** What an empty field asks for, shown faintly until something is typed. */
   placeholder?: string;
-  /** How faint the placeholder is, when not the default. */
   hintOpacity?: number;
   as?: ElementType;
   testId?: string;
   className?: string;
   style?: CSSProperties;
-  /** Starts focused with the whole text selected: a rename that was asked for. */
   autoFocus?: boolean;
-  /** Every keystroke, already cut to `max`. */
   onChange(text: string): void;
-  /** Focus arrived: the point Escape returns to. */
   onBegin?(): void;
-  /** Escape: the text goes back to what it was at focus; false when the book could not go back, so the field shows the book as it is. */
   onCancel?(): boolean;
-  /** Leaving the field: the edit is finished. */
   onCommit?(): void;
 }
 
@@ -52,7 +44,6 @@ function caretToEnd(node: HTMLElement) {
   selection?.addRange(range);
 }
 
-/** Inline plain-text editing: one line, a paste keeps only its text, and the length stops at `max`. */
 export function EditableText({ value, fallback, max, label, placeholder, hintOpacity, as: Tag = 'span', testId, className, style, autoFocus, onChange, onBegin, onCancel, onCommit }: Props) {
   const ref = useRef<HTMLElement>(null);
   const [focused, setFocused] = useState(false);
@@ -60,7 +51,7 @@ export function EditableText({ value, fallback, max, label, placeholder, hintOpa
   const current = useRef({ value, fallback });
   current.current = { value, fallback };
   const atFocus = useRef('');
-  /** What this field last reported itself, so only changes from elsewhere (undo, redo, a reload) rewrite the text. */
+  /** Only changes from elsewhere may rewrite the text, or the caret jumps. */
   const reported = useRef<string | null>(null);
 
   useLayoutEffect(() => {
@@ -141,7 +132,6 @@ export function EditableText({ value, fallback, max, label, placeholder, hintOpa
           atFocus.current = event.currentTarget.textContent ?? '';
           reported.current = value;
           onBegin?.();
-          // What the book writes by itself is selected, so typing replaces it and leaving untouched keeps it.
           if (value === '' || autoFocus) selectAll(event.currentTarget);
         }}
         onBlur={() => {

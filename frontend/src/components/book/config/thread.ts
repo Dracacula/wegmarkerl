@@ -1,7 +1,6 @@
 import type { CSSProperties } from 'react';
 import { DESIGN } from './design';
 
-/** The stitched outline and brass pin of a selection, shared by the item thread and the frames around typed text. */
 const { strokePx, dashPx, gapPx } = DESIGN.thread;
 const stitch = (dir: '90deg' | '0deg') => `repeating-linear-gradient(${dir}, var(--book-thread) 0 ${dashPx}px, transparent ${dashPx}px ${dashPx + gapPx}px)`;
 export const THREAD_BG = [
