@@ -80,10 +80,6 @@ export function pageLabel(seq: readonly BookLeaf[], index: number, mode: BookMod
   return { kind: (left ?? right)?.kind === 'cover' ? 'cover' : 'insideCover', numbers };
 }
 
-export function totalPages(seq: readonly BookLeaf[]): number {
-  return seq.reduce((max, leaf) => Math.max(max, leaf.number ?? 0), 0);
-}
-
 /** Stack steps on each side: thicker where more leaves lie. */
 export function stackSteps(before: number, after: number): { left: number; right: number } {
   const total = before + after;
@@ -155,18 +151,4 @@ export function chapterStrip(seq: readonly BookLeaf[], tripId: string, dayNumber
       ? [{ key: leaf.key, kind: leaf.kind, dayNumber: leaf.kind === 'day' ? dayNumberOf(leaf) : null, page: leaf.number, upcoming: leaf.upcoming, index }]
       : []
   );
-}
-
-export interface DayPosition {
-  day: number;
-  total: number;
-  today: boolean;
-}
-
-/** "Day N of M" for a day page: M is the last numbered day of the trip. */
-export function dayPosition(trip: JournalTripDto, dayId: string | null | undefined, today: string): DayPosition | null {
-  const days = trip.days ?? [];
-  const current = dayId ? days.find((day) => day.dayId === dayId) : undefined;
-  if (!current || current.dayNumber == null) return null;
-  return { day: current.dayNumber, total: Math.max(...days.map((day) => day.dayNumber ?? 0)), today: today !== '' && current.date === today };
 }

@@ -44,16 +44,11 @@ export const BOOK_FRAME = {
 export const BOARD_RADIUS = {
   open: `${BOOK_FRAME.radius}px`,
   single: `${BOOK_FRAME.spineRadius}px ${BOOK_FRAME.radius}px ${BOOK_FRAME.radius}px ${BOOK_FRAME.spineRadius}px`,
-  singleBack: `${BOOK_FRAME.radius}px ${BOOK_FRAME.spineRadius}px ${BOOK_FRAME.spineRadius}px ${BOOK_FRAME.radius}px`,
 } as const;
 
 export const DESK_BAR_H = 56;
 /** A 32 px control reaches a 44 px touch target through this ::before extension (32 + 2 × 6). */
 export const TOUCH_HIT = "relative before:absolute before:-inset-1.5 before:content-['']";
-/** Neighbours with TOUCH_HIT need this gap, or their extended targets overlap. */
-export const TOUCH_GAP = 'gap-3';
-/** Segments already 44 px wide only extend up and down. */
-export const TOUCH_HIT_Y = "relative before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-['']";
 /** A phone-bar button: a 40 px circle inside a 44 px touch target. */
 export const PHONE_CIRCLE = "relative inline-flex h-10 min-w-10 shrink-0 items-center justify-center rounded-full border-0 p-0 before:absolute before:-inset-0.5 before:content-['']";
 /** A desk-header button shares the app's control radius, as on the trip page. */
@@ -64,8 +59,6 @@ export const DESK_STATUS_SLOT = { wide: 'min-w-[5.5rem]', folded: 'min-w-[2.25re
 export const DESK_MODE_SLOT = { wide: 'min-w-32', folded: 'min-w-[4.5rem]' } as const;
 /** The flag on a page's top edge keeps this size on screen however far the book is scaled down. */
 export const PAGE_FLAG = { h: 32, overlap: 2, inset: 16, designTopSpace: 14, slipGap: 8 } as const;
-
-export const STRIP_GAP = 8;
 
 /**
  * Stacking inside the book, bottom to top. Paper and page items lie below all of these, in their page's own context (`isolate`);

@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Clock, Cloud, CloudLightning, CloudRain, CloudSnow, CloudSun, Sun, Wind } from 'lucide-react';
 import { ELEMENT_LIMITS } from '../../config/stage';
-import type { WeatherCondition, WeatherElement } from '../../domain/chapterDocument';
+import type { WeatherConditionKind, WeatherElement } from '../../domain/chapterDocument';
 import { formatPageDate, SHORT_DAY_FORMAT } from '../pageDates';
 import { useIsUpcoming } from '../useIsUpcoming';
 import { canEditInPlace, patcherFor, type ElementViewProps } from './viewTypes';
@@ -28,7 +28,7 @@ export function WeatherView(props: ElementViewProps<WeatherElement>) {
   const upcoming = useIsUpcoming(trip, today);
   const editable = canEditInPlace(props);
   const patch = patcherFor<WeatherElement>('weather', onPatch);
-  const condition: WeatherCondition = element.condition ?? 'partly-cloudy';
+  const condition: WeatherConditionKind = element.condition ?? 'partly-cloudy';
   const Icon = CONDITION_ICONS[condition];
   const unit = element.unit ?? 'C';
   const high = typeof element.tempHighC === 'number' ? formatTemp(element.tempHighC, unit) : null;

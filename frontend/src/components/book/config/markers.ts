@@ -16,8 +16,6 @@ export const MARKER_HIT_PX = 44;
 export const MARKER_NUDGE_PCT = 1;
 export const MARKER_NUDGE_COMMIT_MS = 400;
 
-export const MARKER_FADE_MS = 140;
-
 export const MARKER_STYLE = {
   tabFont: TAB_STYLE.font,
   tabLines: 3,

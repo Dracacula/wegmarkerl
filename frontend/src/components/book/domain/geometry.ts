@@ -1,8 +1,7 @@
-import { ELEMENT_LIMITS, PAGE_H, PAGE_W } from '../config/stage';
+import { ELEMENT_LIMITS } from '../config/stage';
 import {
   DEFAULT_SIZE_BOUNDS,
   ELEMENT_SIZE_BOUNDS,
-  NOTE_METRICS,
   PROPORTIONAL_CORNER_TYPES,
   ROTATION_SNAP_ANGLES,
   ROTATION_SNAP_THRESHOLD_DEG,
@@ -157,35 +156,6 @@ export function applyNoteEdgeResize(
   return { ...el, x: pos.x, y: pos.y, w, h };
 }
 
-/** One ruled note line as a page-height percentage. */
-export function getNoteRuledLineHeightPct(fontScale: number): number {
-  const scale = clamp(fontScale, ELEMENT_LIMITS.fontScaleMin, ELEMENT_LIMITS.fontScaleMax);
-  return NOTE_METRICS.baseFontCqw * NOTE_METRICS.lineHeight * scale * (PAGE_W / PAGE_H);
-}
-
-/** Grows in whole ruled lines up to the bottom margin and never shrinks below the current height. */
-export function computeNoteAutoGrowHeight(
-  el: NoteElement,
-  contentHeightPx: number,
-  pageHeightPx: number,
-): number {
-  if (
-    !Number.isFinite(contentHeightPx) ||
-    !Number.isFinite(pageHeightPx) ||
-    pageHeightPx <= 0 ||
-    contentHeightPx <= 0
-  ) {
-    return el.h;
-  }
-  const requiredPct = (contentHeightPx / pageHeightPx) * 100;
-  if (requiredPct <= el.h + 1e-4) return el.h;
-
-  const lineStepPct = getNoteRuledLineHeightPct(el.fontScale);
-  const grownH = el.h + Math.ceil((requiredPct - el.h) / lineStepPct) * lineStepPct;
-  const maxAllowedH = Math.max(el.h, NOTE_METRICS.bottomMarginPct - el.y);
-  return round3(Math.min(grownH, maxAllowedH));
-}
-
 export function normalizeAngle(deg: number): number {
   if (!Number.isFinite(deg)) return 0;
   let wrapped = ((((deg + 180) % 360) + 360) % 360) - 180;
@@ -200,10 +170,6 @@ export function snapRotation(deg: number, disableSnap = false): number {
     if (Math.abs(wrapped - target) <= ROTATION_SNAP_THRESHOLD_DEG) return target;
   }
   return wrapped;
-}
-
-export function nudgeRotation(deg: number, delta: number): number {
-  return normalizeAngle(deg + delta);
 }
 
 export function computePinchTwistDelta(
@@ -257,22 +223,10 @@ function reorderElements(
   return elements.map((el) => ({ ...el, zIndex: zIndexById.get(el.id) ?? el.zIndex }));
 }
 
-export function normalizeZIndices(elements: readonly JournalElement[]): JournalElement[] {
-  return reorderElements(elements, '', (idx) => idx);
-}
-
 export function bringForward(elements: readonly JournalElement[], elementId: string): JournalElement[] {
   return reorderElements(elements, elementId, (idx) => idx + 1);
 }
 
 export function sendBackward(elements: readonly JournalElement[], elementId: string): JournalElement[] {
   return reorderElements(elements, elementId, (idx) => idx - 1);
-}
-
-export function bringToFront(elements: readonly JournalElement[], elementId: string): JournalElement[] {
-  return reorderElements(elements, elementId, (_idx, len) => len - 1);
-}
-
-export function sendToBack(elements: readonly JournalElement[], elementId: string): JournalElement[] {
-  return reorderElements(elements, elementId, () => 0);
 }

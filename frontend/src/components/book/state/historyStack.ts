@@ -16,14 +16,6 @@ export function createHistoryStack<T>(
   };
 }
 
-export function canUndoHistory<T>(stack: HistoryStack<T>): boolean {
-  return stack.past.length > 0;
-}
-
-export function canRedoHistory<T>(stack: HistoryStack<T>): boolean {
-  return stack.future.length > 0;
-}
-
 export function pushHistoryState<T>(
   stack: HistoryStack<T>,
   previousState: T

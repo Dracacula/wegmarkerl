@@ -39,10 +39,3 @@ export const PROPORTIONAL_CORNER_TYPES: ReadonlySet<JournalElementType> = new Se
   'map',
   'note',
 ]);
-
-/** Note type metrics: font size in legacy cqw units, line height factor, and the lowest edge a growing note may reach (page %). */
-export const NOTE_METRICS = {
-  baseFontCqw: 2.65,
-  lineHeight: 1.65,
-  bottomMarginPct: 94,
-} as const;

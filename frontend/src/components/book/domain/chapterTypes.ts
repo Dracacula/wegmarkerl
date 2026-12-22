@@ -57,7 +57,6 @@ export const STICKER_COLOR_VARIANT_IDS = [
 
 export type StickerColorVariant = (typeof STICKER_COLOR_VARIANT_IDS)[number];
 export type PhotoFrame = PhotoFrameId;
-export type PhotoFrameStyle = PhotoFrameId;
 export type NoteVariant = NoteDesignId;
 export type StickyColor = NotePaperTintId;
 export type NoteFontFamily = NoteFontFamilyId;
@@ -68,7 +67,6 @@ export type GalleryLayout = GalleryLayoutId;
 export type StopsLayout = StopsLayoutId;
 export type TicketMode = TicketModeId;
 export type WeatherConditionKind = WeatherConditionId;
-export type WeatherCondition = WeatherConditionId;
 export type StatsStyle = StatsStyleId;
 export type QuoteStyle = QuoteStyleId;
 export type LocationPinStyle = LocationPinStyleId;

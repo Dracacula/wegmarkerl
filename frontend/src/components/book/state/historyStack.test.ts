@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
-  canRedoHistory,
-  canUndoHistory,
   createHistoryStack,
   pushHistoryState,
   redoHistoryState,
   undoHistoryState,
 } from './historyStack';
+
+const canUndoHistory = (stack: { past: readonly unknown[] }) => stack.past.length > 0;
+const canRedoHistory = (stack: { future: readonly unknown[] }) => stack.future.length > 0;
 
 describe('historyStack pure undo/redo engine', () => {
   it('starts empty with undo and redo disabled', () => {

@@ -64,14 +64,6 @@ export function foldHiddenRows<T extends { hidden: boolean }>(rows: readonly T[]
 }
 
 /**
- * How much of an open chapter's days fit below its row on one contents page. Derived from the stage
- * geometry only, so the contents never grow a page or scroll with what is open.
- */
-export function foldOutFit(options: { pageIndex: number; chapterRows: number; hasDedication: boolean; days: number }): DayFoldOut {
-  return foldOutDays({ ...options, days: [options.days] })[0];
-}
-
-/**
  * Every chapter's share of the day rows that fit one contents page, in page order: each takes the room the earlier ones left.
  * `perChapter` caps one chapter, so a long chapter does not leave the next ones without days.
  */

@@ -4,16 +4,12 @@ import {
   applyDrag,
   applyNoteEdgeResize,
   bringForward,
-  bringToFront,
   clampElementToPage,
-  computeNoteAutoGrowHeight,
   computePinchTwistDelta,
   pageUnderCentre,
   toPageSpace,
   sendBackward,
-  sendToBack,
   snapRotation,
-  getNoteRuledLineHeightPct,
 } from './geometry';
 import type { NoteElement } from './chapterTypes';
 import { note } from './fixtures.testutil';
@@ -63,24 +59,6 @@ describe('resize', () => {
   });
 });
 
-describe('computeNoteAutoGrowHeight', () => {
-  it('never shrinks and ignores invalid measurements', () => {
-    expect(computeNoteAutoGrowHeight(n(), 10, 664)).toBe(20);
-    expect(computeNoteAutoGrowHeight(n(), NaN, 664)).toBe(20);
-    expect(computeNoteAutoGrowHeight(n(), 100, 0)).toBe(20);
-  });
-  it('grows in whole ruled lines when text overflows', () => {
-    const step = getNoteRuledLineHeightPct(1);
-    const grown = computeNoteAutoGrowHeight(n(), 0.3 * 664, 664);
-    expect(grown).toBeGreaterThan(20);
-    expect((grown - 20) / step).toBeCloseTo(Math.round((grown - 20) / step), 2);
-  });
-  it('stops at the bottom margin', () => {
-    expect(computeNoteAutoGrowHeight(n({ y: 80 }), 5 * 664, 664)).toBeLessThanOrEqual(20);
-    expect(computeNoteAutoGrowHeight(n({ y: 50 }), 5 * 664, 664)).toBeCloseTo(44, 3);
-  });
-});
-
 describe('pinch/twist', () => {
   it('reports scale and rotation', () => {
     const d = computePinchTwistDelta({ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 20 });
@@ -95,8 +73,6 @@ describe('z-order', () => {
   it('moves one step or to the ends', () => {
     expect(order(bringForward(els, 'a'))).toEqual(['b', 'a', 'c']);
     expect(order(sendBackward(els, 'c'))).toEqual(['a', 'c', 'b']);
-    expect(order(bringToFront(els, 'a'))).toEqual(['b', 'c', 'a']);
-    expect(order(sendToBack(els, 'c'))).toEqual(['c', 'a', 'b']);
   });
 });
 
