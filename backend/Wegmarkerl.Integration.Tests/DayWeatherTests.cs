@@ -25,7 +25,6 @@ public sealed class DayWeatherTests
 {
     private static readonly DateTimeOffset July1 = new(2026, 7, 1, 10, 0, 0, TimeSpan.Zero);
 
-    /// <summary>Runs a hook once, just before the next SaveChanges, to land a competing write between a request's read and its write.</summary>
     private sealed class RaceInterceptor : SaveChangesInterceptor
     {
         private Func<Task>? _beforeNextSave;
@@ -318,12 +317,10 @@ public sealed class DayWeatherTests
         Assert.All(Rows(), r => Assert.Equal(today, r.Date));
         Assert.All(Rows(), r => Assert.Equal(July1, r.CapturedAt));
 
-        // The rest follow on the next pass; days that are still fresh are not asked for again.
         Assert.Equal(5, await service.RunOnceAsync());
         var all = Rows();
         Assert.Equal(cap + 5, all.Count);
 
-        // Only Day-kind days dated today with a located stop are ever captured.
         using (var scope = app.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<WegmarkerlDbContext>();
@@ -349,7 +346,6 @@ public sealed class DayWeatherTests
         await SeedBulkDaysAsync(app, me.Id, new DateOnly(2026, 7, 1), 3);
         var service = app.Services.GetRequiredService<DayWeatherCaptureService>();
         var fallback = new FakeWeatherProvider("open-meteo", false, new FakeWeatherState());
-        // The provider answers 30 s into the run, so the snapshots are stamped after the tick that started it.
         baseFactory.FakeWeather.CustomFactory = request =>
         {
             clock.CurrentUtc = July1.AddSeconds(30);
@@ -358,7 +354,6 @@ public sealed class DayWeatherTests
 
         Assert.Equal(3, await service.RunOnceAsync());
 
-        // The next tick comes exactly one period after the first one, i.e. just under one period after the stamps.
         clock.CurrentUtc = July1.Add(DayWeatherCaptureService.DayWeatherCaptureInterval);
         Assert.Equal(3, await service.RunOnceAsync());
     }
@@ -484,7 +479,6 @@ public sealed class DayWeatherTests
         using var baseFactory = new WegmarkerlWebApplicationFactory();
         var (client, _, trip, _, app) = await SeedTripAsync(baseFactory, July1.AddDays(1), "tray-none@weather.test");
         using var _app = app;
-        // Day 3 is upcoming; a stored snapshot for it must still not leave the server.
         using (var scope = app.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<WegmarkerlDbContext>();

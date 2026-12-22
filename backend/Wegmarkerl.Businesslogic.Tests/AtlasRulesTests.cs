@@ -38,22 +38,18 @@ public sealed class AtlasRulesTests
         Assert.Equal(end, AtlasRules.EffectiveStart(null, end));
         Assert.Null(AtlasRules.EffectiveStart(null, null));
 
-        // Trip starts on departure day (today >= effectiveStart).
         Assert.True(AtlasRules.IsTripStarted(start, end, Today));
         Assert.False(AtlasRules.IsTripStarted(new DateOnly(2026, 6, 16), end, Today));
         Assert.False(AtlasRules.IsTripStarted(null, null, Today));
 
-        // Stop unlock prefers stopDate, then startDate, then endDate.
         Assert.Equal(day3, AtlasRules.UnlockDate(start, end, day3));
         Assert.Equal(start, AtlasRules.UnlockDate(start, end, null));
         Assert.Equal(end, AtlasRules.UnlockDate(null, end, null));
         Assert.Null(AtlasRules.UnlockDate(null, null, null));
 
-        // Day 1 stop unlocks today; Day 3 stop stays locked until Day 3.
         Assert.True(AtlasRules.IsStopUnlocked(start, end, start, Today));
         Assert.False(AtlasRules.IsStopUnlocked(start, end, day3, Today));
         Assert.True(AtlasRules.IsStopUnlocked(start, end, day3, day3));
-        // Undated trip never unlocks even if a stray stopDate exists.
         Assert.False(AtlasRules.IsStopUnlocked(null, null, Today, Today));
     }
 
@@ -95,11 +91,8 @@ public sealed class AtlasRulesTests
 
         var stops = new[]
         {
-            // Day 1 (yesterday): Austria -> unlocked (UnderFoil)
             new AtlasTripStopFact(tripId, "Alps to Sea", start, end, "AT", new DateOnly(2026, 6, 14)),
-            // Day 2 (today): Slovenia -> unlocks today (UnderFoil)
             new AtlasTripStopFact(tripId, "Alps to Sea", start, end, "SI", Today),
-            // Day 5 (future): Italy -> still Planned with AvailableOn = Day 5
             new AtlasTripStopFact(tripId, "Alps to Sea", start, end, "IT", new DateOnly(2026, 6, 18))
         };
 

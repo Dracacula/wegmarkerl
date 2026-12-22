@@ -129,8 +129,8 @@ public sealed class ShareScopeRulesTests
             Token = "journal-tok",
             ScopeType = ShareScopeType.Journal,
             IncludeJournal = true,
-            IncludePrivateNotes = true, // must still be ignored for Journal scope
-            IncludeTickets = true,      // must still be ignored for Journal scope
+            IncludePrivateNotes = true,
+            IncludeTickets = true,
             JournalChapterId = null
         };
 

@@ -16,7 +16,6 @@ public sealed class ImageMetadataStripperOrientationTests
         return [0xFF, marker, (byte)(length >> 8), (byte)length, .. payload];
     }
 
-    /// <summary>An EXIF block with a camera name, a rotation and a secret after the directory.</summary>
     private static byte[] Exif(ushort orientation, bool littleEndian, ushort type = 3, uint directoryAt = 8)
     {
         var tiff = new byte[8 + 2 + 24 + 4];

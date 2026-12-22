@@ -17,7 +17,6 @@ using static Wegmarkerl.Integration.Tests.TestFiles;
 
 namespace Wegmarkerl.Integration.Tests;
 
-/// <summary>Final-review fixes for the journal: link resolution, shared-journal switch, attachment cleanup.</summary>
 public sealed class JournalFinalFixTests
 {
     private static async Task<JournalChapterDto> ActiveChapterAsync(HttpClient client, Guid tripId)
@@ -126,7 +125,6 @@ public sealed class JournalFinalFixTests
         Assert.Contains("BOB_PERSONAL", bobRaw);
         Assert.DoesNotContain("ALICE_PERSONAL", bobRaw);
 
-        // Shared mode on: both links serve the shared chapter, which starts from the enabling Owner's personal one.
         await SetSharedAsync(alice, trip.Id, true);
         var aliceShared = (await SharedRawAsync(anon, aliceLink))!;
         var bobShared = (await SharedRawAsync(anon, bobLink))!;
@@ -134,7 +132,6 @@ public sealed class JournalFinalFixTests
         Assert.Contains("ALICE_PERSONAL", bobShared);
         Assert.DoesNotContain("BOB_PERSONAL", bobShared);
 
-        // Shared mode off again: back to each creator's own personal chapter.
         await SetSharedAsync(alice, trip.Id, false);
         Assert.Contains("BOB_PERSONAL", (await SharedRawAsync(anon, bobLink))!);
         Assert.DoesNotContain("ALICE_PERSONAL", (await SharedRawAsync(anon, bobLink))!);
@@ -249,7 +246,6 @@ public sealed class JournalFinalFixTests
         Assert.Contains("VERSION_ONE", shared.DocumentJson);
         var sharedWork = await WriteNoteAsync(owner, trip.Id, shared, "SHARED_WORK");
 
-        // Off never overwrites: the personal chapter comes back exactly as it was.
         var backToPersonal = (await SetSharedAsync(owner, trip.Id, false)).ActiveChapter;
         Assert.Equal(personal.Id, backToPersonal.Id);
         Assert.Equal(personal.Revision, backToPersonal.Revision);
@@ -261,7 +257,6 @@ public sealed class JournalFinalFixTests
         Assert.Equal(personalEdit.Revision, offAgain.Revision);
         Assert.Contains("VERSION_TWO_PERSONAL", offAgain.DocumentJson);
 
-        // On again resumes the kept shared chapter; the personal chapter is never copied over it.
         var sharedAgain = (await SetSharedAsync(owner, trip.Id, true)).ActiveChapter;
         Assert.Equal(shared.Id, sharedAgain.Id);
         Assert.Contains("SHARED_WORK", sharedAgain.DocumentJson);
@@ -504,7 +499,6 @@ public sealed class JournalFinalFixTests
         Assert.Equal(JournalDocumentValidator.CurrentSchemaVersion, stored.SchemaVersion);
     }
 
-    /// <summary>Bumps every chapter about to be written once, as a concurrent chapter save would between the read and the write.</summary>
     private sealed class ChapterRaceInterceptor : SaveChangesInterceptor
     {
         public int Bumps;

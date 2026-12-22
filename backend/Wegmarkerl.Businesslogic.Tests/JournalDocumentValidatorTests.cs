@@ -188,7 +188,6 @@ public sealed class JournalDocumentValidatorTests
         wrongVersion.Version = 3;
         Assert.False(Check(JournalDocumentJson.Serialize(wrongVersion), emptySet).IsValid);
 
-        // Oversized (> 512 KB) payload.
         var huge = "{\"version\":2,\"generatedDayKeys\":[],\"pages\":[],\"pad\":\"" + new string('a', 525_000) + "\"}";
         Assert.False(Check(huge, emptySet).IsValid);
     }
@@ -316,18 +315,15 @@ public sealed class JournalDocumentValidatorTests
     public void Validate_EnforcesReachablePageBoundsAndAllowsSlightEdgeOverlap()
     {
         var doc = CreateValidDocument();
-        // Slightly overhanging top/left edge (w=20, x=-10 -> 50% visible >= 12% required).
         doc.Pages[0].Elements[5].X = -10;
         doc.Pages[0].Elements[5].Y = -2;
         doc.Pages[0].Elements[5].W = 20;
         doc.Pages[0].Elements[5].H = 10;
         Assert.True(Check(JournalDocumentJson.Serialize(doc), new HashSet<Guid>()).IsValid);
 
-        // Completely off-page (x=99, w=20 -> only 5% visible < 12% required).
         doc.Pages[0].Elements[5].X = 99;
         Assert.False(Check(JournalDocumentJson.Serialize(doc), new HashSet<Guid>()).IsValid);
 
-        // Rotation out of range.
         doc.Pages[0].Elements[5].X = 10;
         doc.Pages[0].Elements[5].Rotation = 181;
         Assert.False(Check(JournalDocumentJson.Serialize(doc), new HashSet<Guid>()).IsValid);
@@ -339,7 +335,6 @@ public sealed class JournalDocumentValidatorTests
         var allowedImageId = Guid.NewGuid();
         var foreignImageId = Guid.NewGuid();
 
-        // Foreign attachmentId rejected.
         var foreignPhotoDoc = CreateValidDocument(foreignImageId);
         var foreignRes = Check(
             JournalDocumentJson.Serialize(foreignPhotoDoc),
@@ -347,7 +342,6 @@ public sealed class JournalDocumentValidatorTests
         Assert.False(foreignRes.IsValid);
         Assert.Contains("attachment", foreignRes.Error!, StringComparison.OrdinalIgnoreCase);
 
-        // FontScale out of bounds [0.65, 1.85].
         var badScaleLow = CreateValidDocument();
         badScaleLow.Pages[0].Elements.Single(e => e.Type == "note").FontScale = 0.64;
         Assert.False(Check(JournalDocumentJson.Serialize(badScaleLow), new HashSet<Guid>()).IsValid);
@@ -356,17 +350,14 @@ public sealed class JournalDocumentValidatorTests
         badScaleHigh.Pages[0].Elements.Single(e => e.Type == "note").FontScale = 1.86;
         Assert.False(Check(JournalDocumentJson.Serialize(badScaleHigh), new HashSet<Guid>()).IsValid);
 
-        // Note text > 4,000 chars.
         var longNote = CreateValidDocument();
         longNote.Pages[0].Elements.Single(e => e.Type == "note").Text = new string('x', 4001);
         Assert.False(Check(JournalDocumentJson.Serialize(longNote), new HashSet<Guid>()).IsValid);
 
-        // Unsupported stickerId.
         var badSticker = CreateValidDocument();
         badSticker.Pages[0].Elements.Single(e => e.Type == "sticker").StickerId = "not-a-real-sticker";
         Assert.False(Check(JournalDocumentJson.Serialize(badSticker), new HashSet<Guid>()).IsValid);
 
-        // Unknown element type.
         var unknownType = CreateValidDocument();
         unknownType.Pages[0].Elements.Add(new JournalElementDoc
         {
@@ -387,7 +378,6 @@ public sealed class JournalDocumentValidatorTests
     {
         var imgId = Guid.NewGuid();
         var doc = CreateValidDocument(imgId);
-        // Spread-crossing wide panoramic photo on left page extending onto right page.
         var photo = doc.Pages[0].Elements.Single(e => e.Type == "photo");
         photo.X = 60;
         photo.W = 120;
@@ -405,16 +395,13 @@ public sealed class JournalDocumentValidatorTests
         var ok = Check(JournalDocumentJson.Serialize(doc), new HashSet<Guid> { imgId });
         Assert.True(ok.IsValid, ok.Error);
 
-        // Reject invalid note variant.
         note.Variant = "neon";
         Assert.False(Check(JournalDocumentJson.Serialize(doc), new HashSet<Guid> { imgId }).IsValid);
 
-        // Reject invalid sticky color.
         note.Variant = "sticky";
         note.StickyColor = "purple";
         Assert.False(Check(JournalDocumentJson.Serialize(doc), new HashSet<Guid> { imgId }).IsValid);
 
-        // Reject width > 196.
         note.StickyColor = "sky";
         photo.W = 200;
         Assert.False(Check(JournalDocumentJson.Serialize(doc), new HashSet<Guid> { imgId }).IsValid);
@@ -527,11 +514,9 @@ public sealed class JournalDocumentValidatorTests
         var valid = Check(JournalDocumentJson.Serialize(doc), new HashSet<Guid>());
         Assert.True(valid.IsValid, valid.Error);
 
-        // Invalid weather condition rejected.
         doc.Pages[0].Elements[3].Condition = "volcano";
         Assert.False(Check(JournalDocumentJson.Serialize(doc), new HashSet<Guid>()).IsValid);
 
-        // Invalid ticket mode rejected.
         doc.Pages[0].Elements[3].Condition = "sunny";
         doc.Pages[0].Elements[2].Mode = "rocket";
         Assert.False(Check(JournalDocumentJson.Serialize(doc), new HashSet<Guid>()).IsValid);

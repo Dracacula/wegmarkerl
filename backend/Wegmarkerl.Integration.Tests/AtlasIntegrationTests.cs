@@ -358,11 +358,9 @@ public sealed class AtlasIntegrationTests
         Assert.Equal(current.Id, atlas.Routes[1].TripId);
         Assert.Equal("DE", Assert.Single(atlas.Routes[1].Stops).CountryCode);
 
-        // /api/auth/me reflects atlasWaiting == 2 (AT from past trip + DE from active trip).
         var meBefore = (await (await client.GetAsync("/api/auth/me")).Content.ReadFromJsonAsync<UserMeDto>(JsonOptions))!;
         Assert.Equal(2, meBefore.AtlasWaiting);
 
-        // Reveal AT -> atlasWaiting drops to 1.
         var revealResp = await client.PostAsync("/api/atlas/countries/AT/reveal", null);
         Assert.Equal(HttpStatusCode.NoContent, revealResp.StatusCode);
 
@@ -848,7 +846,6 @@ public sealed class AtlasIntegrationTests
         await CreateStopAsync(aliceClient, emptyOverTrip.Id, emptyOverTrip.Days[0].Id, "Idea", null, null);
         await CreateStopAsync(aliceClient, emptyOverTrip.Id, emptyOverTrip.Days[0].Id, "Open Ocean", 0.0, 0.0);
 
-        // Current (started yesterday, ends today) includes its unlocked stops; future and undated trips never appear in routes.
         var currentTrip = await CreateTripWithDayAsync(aliceClient, "Current", new DateOnly(2026, 6, 14), new DateOnly(2026, 6, 15));
         await CreateStopAsync(aliceClient, currentTrip.Id, currentTrip.Days[0].Id, "Berlin", 52.52, 13.405);
 

@@ -125,7 +125,6 @@ public sealed class PhotoRenditionTests : IDisposable
         Assert.Empty(StoredRenditions());
     }
 
-    /// <summary>The red corner starts at the top left of the stored pixels; each rotation flag moves it.</summary>
     [Theory]
     [InlineData(2, false, true, false)]
     [InlineData(3, false, true, true)]

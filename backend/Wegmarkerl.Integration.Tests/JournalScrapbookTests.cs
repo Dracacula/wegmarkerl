@@ -37,18 +37,16 @@ public sealed class JournalScrapbookTests
     public async Task AdventCalendarUnlock_StaggersMultiCountryTripByStopDate()
     {
         using var baseFactory = new WegmarkerlWebApplicationFactory();
-        // Day 1 of the trip: 2026-07-01
         var (app, clock) = CreateApp(baseFactory, new DateTimeOffset(2026, 7, 1, 10, 0, 0, TimeSpan.Zero));
         using var _app = app;
         var client = CreateCookieClient(app);
         await RegisterAsync(client, "advent@scrapbook.test", "Advent", TestSetup.Token);
 
-        // 4-day trip: Day 1 (Jul 1) in Austria, Day 4 (Jul 4) in Italy.
         var trip = await CreateTripAsync(client, "Alps to Venice", new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 4));
         Assert.Equal(4, trip.Days.Count);
 
-        await CreateStopAsync(client, trip.Id, trip.Days[0].Id, "Vienna", 48.2082, 16.3738); // AT on Jul 1
-        await CreateStopAsync(client, trip.Id, trip.Days[3].Id, "Venice", 45.4408, 12.3155); // IT on Jul 4
+        await CreateStopAsync(client, trip.Id, trip.Days[0].Id, "Vienna", 48.2082, 16.3738);
+        await CreateStopAsync(client, trip.Id, trip.Days[3].Id, "Venice", 45.4408, 12.3155);
 
         var day1Atlas = (await (await client.GetAsync("/api/atlas")).Content.ReadFromJsonAsync<AtlasResponseDto>(JsonOptions))!;
         Assert.Equal(1, day1Atlas.UnderFoilCount);
@@ -62,11 +60,9 @@ public sealed class JournalScrapbookTests
         Assert.Equal(AtlasCountryState.Planned, it.State);
         Assert.Equal(new DateOnly(2026, 7, 4), it.AvailableOn);
 
-        // Route on Day 1 only includes unlocked Vienna stop, not Day 4 Venice.
         var routeDay1 = Assert.Single(day1Atlas.Routes);
         Assert.Equal("AT", Assert.Single(routeDay1.Stops).CountryCode);
 
-        // Advance clock to Day 4 (2026-07-04): Italy unlocks!
         clock.CurrentUtc = new DateTimeOffset(2026, 7, 4, 10, 0, 0, TimeSpan.Zero);
         var day4Atlas = (await (await client.GetAsync("/api/atlas")).Content.ReadFromJsonAsync<AtlasResponseDto>(JsonOptions))!;
         Assert.Equal(2, day4Atlas.UnderFoilCount);
@@ -79,7 +75,6 @@ public sealed class JournalScrapbookTests
     public async Task ActiveTripJournal_AutoFillsIdempotently_PreservesDeletions_AndAppendsNewDays()
     {
         using var baseFactory = new WegmarkerlWebApplicationFactory();
-        // Start on Day 1 (2026-07-01)
         var (app, clock) = CreateApp(baseFactory, new DateTimeOffset(2026, 7, 1, 10, 0, 0, TimeSpan.Zero));
         using var _app = app;
         var client = CreateCookieClient(app);
@@ -90,7 +85,6 @@ public sealed class JournalScrapbookTests
         await CreateStopAsync(client, trip.Id, trip.Days[1].Id, "Bratislava", 48.1486, 17.1077);
         await CreateStopAsync(client, trip.Id, trip.Days[2].Id, "Budapest", 47.4979, 19.0402);
 
-        // Day 1 fetch: every trip day is listed (only Day 1 has arrived), with the plan's stops, and the book holds a draft page per day.
         var journalDay1 = (await (await client.GetAsync("/api/atlas/journal")).Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions))!;
         var jt1 = Assert.Single(journalDay1.Trips);
         Assert.True(jt1.IsActive);
@@ -108,7 +102,6 @@ public sealed class JournalScrapbookTests
         var stamp = Assert.Single(doc1.Pages[0].Elements, e => e.Type == "stamp");
         Assert.Equal("AT", stamp.CountryCode);
 
-        // User deletes the stamp element and edits the note, then saves. Arranging a page marks it as the user's.
         doc1.Pages[0].Elements.RemoveAll(e => e.Type == "stamp");
         doc1.Pages[0].ArrangedBy = JournalArrangedBy.User;
         doc1.Pages.SelectMany(p => p.Elements).First(e => e.Type == "note").Text = "Day 1 coffee by the canal";
@@ -119,13 +112,11 @@ public sealed class JournalScrapbookTests
         var savedChapter = (await saveResp.Content.ReadFromJsonAsync<JournalChapterDto>(JsonOptions))!;
         Assert.Equal(2, savedChapter.Revision);
 
-        // Reload on Day 1: stamp must NOT be re-added!
         var reloadDay1 = (await (await client.GetAsync("/api/atlas/journal")).Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions))!;
         var docReload1 = JournalDocumentJson.TryDeserialize(reloadDay1.Trips[0].ActiveChapter!.DocumentJson)!;
         Assert.DoesNotContain(docReload1.Pages.SelectMany(p => p.Elements), e => e.Type == "stamp");
         Assert.Equal("Day 1 coffee by the canal", JournalAutoFillRules.ExtractPrimaryNoteText(docReload1));
 
-        // Advance clock to Day 2 (2026-07-02): no page is added or duplicated; Day 1 deletion still preserved.
         clock.CurrentUtc = new DateTimeOffset(2026, 7, 2, 10, 0, 0, TimeSpan.Zero);
         var journalDay2 = (await (await client.GetAsync("/api/atlas/journal")).Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions))!;
         var jt2 = Assert.Single(journalDay2.Trips);
@@ -212,8 +203,8 @@ public sealed class JournalScrapbookTests
         await RegisterAsync(client, "stamps@scrapbook.test", "Stamper", TestSetup.Token);
 
         var trip = await CreateTripAsync(client, "Alps to Venice", new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 4));
-        await CreateStopAsync(client, trip.Id, trip.Days[0].Id, "Vienna", 48.2082, 16.3738); // AT unlocked Jul 1
-        await CreateStopAsync(client, trip.Id, trip.Days[3].Id, "Venice", 45.4408, 12.3155); // IT unlocked Jul 4
+        await CreateStopAsync(client, trip.Id, trip.Days[0].Id, "Vienna", 48.2082, 16.3738);
+        await CreateStopAsync(client, trip.Id, trip.Days[3].Id, "Venice", 45.4408, 12.3155);
 
         async Task<JournalChapterDto> LoadChapterAsync()
         {
@@ -252,7 +243,6 @@ public sealed class JournalScrapbookTests
         doc.Pages[0].Elements.Add(StampFor("stamp-it", "IT"));
         Assert.Equal(HttpStatusCode.OK, (await SaveAsync(chapter, doc)).StatusCode);
 
-        // Rolling the clock back locks Italy again; the stored stamp must survive a re-save.
         clock.CurrentUtc = new DateTimeOffset(2026, 7, 1, 10, 0, 0, TimeSpan.Zero);
         chapter = await LoadChapterAsync();
         doc = JournalDocumentJson.TryDeserialize(chapter.DocumentJson)!;
@@ -345,7 +335,6 @@ public sealed class JournalScrapbookTests
         chapter = (await saved.Content.ReadFromJsonAsync<JournalChapterDto>(JsonOptions))!;
         withStamp = JournalDocumentJson.TryDeserialize(chapter.DocumentJson)!;
 
-        // The country locks again (clock rolled back); the stored stamp stays valid while it is on the page.
         clock.CurrentUtc = new DateTimeOffset(2026, 6, 30, 10, 0, 0, TimeSpan.Zero);
         chapter = await LoadChapterAsync();
         var deleted = JournalDocumentJson.TryDeserialize(chapter.DocumentJson)!;
@@ -365,7 +354,6 @@ public sealed class JournalScrapbookTests
         JournalDocument Undo,
         string Day1Key);
 
-    /// <summary>A day page that holds a stamp for AT is saved while AT is unlocked, then deleted and saved while AT is locked again.</summary>
     private static async Task<DeletedStampBook> DeleteStampPageWhileLockedAsync(
         WebApplicationFactory<Program> app, MutableTimeProvider clock, string email, bool legacyStamp)
     {
@@ -550,7 +538,6 @@ public sealed class JournalScrapbookTests
         await TestMembers.AddViaInvitationAsync(ownerClient, editorClient, trip.Id, editor.Email, TripRole.Editor);
         await TestMembers.AddViaInvitationAsync(ownerClient, viewerClient, trip.Id, viewer.Email, TripRole.Viewer);
 
-        // Owner initializes personal chapter and writes a note before enabling shared journal.
         var ownerJournal1 = (await (await ownerClient.GetAsync("/api/atlas/journal")).Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions))!;
         var ownerPersonal = ownerJournal1.Trips[0].ActiveChapter!;
         var ownerDoc = JournalDocumentJson.TryDeserialize(ownerPersonal.DocumentJson)!;
@@ -560,7 +547,6 @@ public sealed class JournalScrapbookTests
             new SaveJournalChapterRequest(ownerPersonal.Id, ownerPersonal.Revision, JournalDocumentJson.Serialize(ownerDoc)));
         Assert.Equal(HttpStatusCode.OK, saveOwnerPersonal.StatusCode);
 
-        // Owner enables SharedJournalEnabled -> promotes Owner's content into shared chapter.
         var enableResp = await ownerClient.PatchAsJsonAsync(
             $"/api/trips/{trip.Id}/journal/settings",
             new UpdateJournalSettingsRequest(true));
@@ -570,7 +556,6 @@ public sealed class JournalScrapbookTests
         Assert.True(enabledState.ActiveChapter.IsShared);
         Assert.Contains("Owner initial memory", enabledState.ActiveChapter.DocumentJson);
 
-        // Viewer cannot opt into shared journal (403) and cannot edit the shared chapter (403).
         var viewerOptIn = await viewerClient.PutAsJsonAsync(
             $"/api/trips/{trip.Id}/journal/membership",
             new UpdateJournalMembershipRequest(true));
@@ -581,7 +566,6 @@ public sealed class JournalScrapbookTests
             new SaveJournalChapterRequest(enabledState.ActiveChapter.Id, enabledState.ActiveChapter.Revision, enabledState.ActiveChapter.DocumentJson));
         Assert.Equal(HttpStatusCode.Forbidden, viewerEditShared.StatusCode);
 
-        // Editor opts into shared journal and co-edits.
         var editorOptInResp = await editorClient.PutAsJsonAsync(
             $"/api/trips/{trip.Id}/journal/membership",
             new UpdateJournalMembershipRequest(true));
@@ -600,7 +584,6 @@ public sealed class JournalScrapbookTests
         var afterEditorSave = (await editorSaveResp.Content.ReadFromJsonAsync<JournalChapterDto>(JsonOptions))!;
         Assert.Equal(editorSharedState.ActiveChapter.Revision + 1, afterEditorSave.Revision);
 
-        // Owner tries to save with stale revision -> 409 Conflict returning latest chapter!
         var staleSaveResp = await ownerClient.PutAsJsonAsync(
             $"/api/trips/{trip.Id}/journal/chapter",
             new SaveJournalChapterRequest(enabledState.ActiveChapter.Id, enabledState.ActiveChapter.Revision, enabledState.ActiveChapter.DocumentJson));
@@ -609,7 +592,6 @@ public sealed class JournalScrapbookTests
         Assert.Equal(afterEditorSave.Revision, conflict.LatestChapter.Revision);
         Assert.Contains("Co-edited by Editor", conflict.LatestChapter.DocumentJson);
 
-        // Editor opts out -> gets independent personal chapter without affecting shared chapter.
         var optOutResp = await editorClient.PutAsJsonAsync(
             $"/api/trips/{trip.Id}/journal/membership",
             new UpdateJournalMembershipRequest(false));
@@ -625,7 +607,6 @@ public sealed class JournalScrapbookTests
             new SaveJournalChapterRequest(personalState.ActiveChapter.Id, personalState.ActiveChapter.Revision, JournalDocumentJson.Serialize(personalDoc)));
         Assert.Equal(HttpStatusCode.OK, savePersonalResp.StatusCode);
 
-        // Shared chapter still holds "Co-edited by Editor" and not Editor's private note.
         var ownerReload = (await (await ownerClient.GetAsync("/api/atlas/journal")).Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions))!;
         Assert.Contains("Co-edited by Editor", ownerReload.Trips[0].ActiveChapter!.DocumentJson);
         Assert.DoesNotContain("Editor private scrapbook", ownerReload.Trips[0].ActiveChapter!.DocumentJson);
@@ -635,7 +616,6 @@ public sealed class JournalScrapbookTests
     public async Task PublicJournalShareLinks_EnforceScopingRevocationMemberRemovalAndDemotion()
     {
         using var baseFactory = new WegmarkerlWebApplicationFactory();
-        // Active 3-day trip: today is Day 1 (2026-09-01), Day 3 is in the future (2026-09-03).
         var (app, _) = CreateApp(baseFactory, new DateTimeOffset(2026, 9, 1, 12, 0, 0, TimeSpan.Zero));
         using var _app = app;
 
@@ -672,7 +652,6 @@ public sealed class JournalScrapbookTests
             25.2797)).Stop;
 
         var day1Photo = await UploadFileAsync(ownerClient, trip.Id, AttachmentOwnerType.Stop, stop1.Id, AttachmentKind.Image, "Tallinn Photo", "tallinn.png", "image/png", MinimalPngBytes);
-        // Two photos: a day with a ticket and a single photo gets the ticket layout, which has no photo slot.
         var day1SecondPhoto = await UploadFileAsync(ownerClient, trip.Id, AttachmentOwnerType.Stop, stop1.Id, AttachmentKind.Image, "Tallinn Harbour", "harbour.png", "image/png", MinimalPngBytes);
         var day3Photo = await UploadFileAsync(ownerClient, trip.Id, AttachmentOwnerType.Stop, stop3.Id, AttachmentKind.Image, "Future Photo", "vilnius.png", "image/png", MinimalPngBytes);
         var tripPhotoReferenced = await UploadFileAsync(ownerClient, trip.Id, AttachmentOwnerType.Trip, trip.Id, AttachmentKind.Image, "Referenced Cover", "cover.png", "image/png", MinimalPngBytes);
@@ -683,7 +662,6 @@ public sealed class JournalScrapbookTests
         await TestMembers.AddViaInvitationAsync(ownerClient, editor2Client, trip.Id, editor2.Email, TripRole.Editor);
         await TestMembers.AddViaInvitationAsync(ownerClient, viewerClient, trip.Id, viewer.Email, TripRole.Viewer);
 
-        // 1. Owner creates a Journal share BEFORE any JournalChapter row exists in DB.
         var ownerJournalShareResp = await ownerClient.PostAsJsonAsync(
             $"/api/trips/{trip.Id}/journal/shares",
             new CreateJournalShareRequest("Family Journal"));
@@ -694,7 +672,6 @@ public sealed class JournalScrapbookTests
         Assert.Null(ownerJournalShare.JournalChapterId);
         Assert.Equal("Alice Owner", ownerJournalShare.CreatedByDisplayName);
 
-        // Anonymous GET renders in-memory auto-fill WITHOUT writing to DB, filters Day 3 out, and leaks zero private notes/tickets/emails.
         var anonOwnerResp = await anonClient.GetAsync($"/api/shares/{ownerJournalShare.Token}");
         Assert.Equal(HttpStatusCode.OK, anonOwnerResp.StatusCode);
         var anonOwnerRaw = await anonOwnerResp.Content.ReadAsStringAsync();
@@ -715,33 +692,26 @@ public sealed class JournalScrapbookTests
         Assert.Contains(anonOwnerDto.Journal.Images, i => i.Id == day1SecondPhoto.Id);
         Assert.DoesNotContain(anonOwnerDto.Journal.Images, i => i.Id == day3Photo.Id);
 
-        // Verify anonymous GET did NOT create any JournalChapter row in DB!
         using (var scope = app.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<WegmarkerlDbContext>();
             Assert.Equal(0, await db.JournalChapters.CountAsync(c => c.TripId == trip.Id));
         }
 
-        // Owner journal link serves what a shown page holds. A hidden image, a ticket and an image no shown page
-        // references all answer 404, so a link never confirms they exist.
         Assert.Equal(HttpStatusCode.OK, (await anonClient.GetAsync($"/api/shares/{ownerJournalShare.Token}/attachments/{day1Photo.Id}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await anonClient.GetAsync($"/api/shares/{ownerJournalShare.Token}/attachments/{tripPhotoUnreferenced.Id}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await anonClient.GetAsync($"/api/shares/{ownerJournalShare.Token}/attachments/{day3Photo.Id}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await anonClient.GetAsync($"/api/shares/{ownerJournalShare.Token}/attachments/{ticketPdf.Id}")).StatusCode);
 
-        // 2. Viewer is forbidden from listing/creating/revoking journal shares.
         Assert.Equal(HttpStatusCode.Forbidden, (await viewerClient.GetAsync($"/api/trips/{trip.Id}/journal/shares")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await viewerClient.PostAsJsonAsync($"/api/trips/{trip.Id}/journal/shares", new CreateJournalShareRequest("Viewer Try"))).StatusCode);
 
-        // 3. Owner enables SharedJournalEnabled -> Editor cannot share until opting out!
         Assert.Equal(HttpStatusCode.OK, (await ownerClient.PatchAsJsonAsync($"/api/trips/{trip.Id}/journal/settings", new UpdateJournalSettingsRequest(true))).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await editorClient.PostAsJsonAsync($"/api/trips/{trip.Id}/journal/shares", new CreateJournalShareRequest("Before Opt Out"))).StatusCode);
 
-        // Editor opts in -> still forbidden from creating a personal journal share.
         Assert.Equal(HttpStatusCode.OK, (await editorClient.PutAsJsonAsync($"/api/trips/{trip.Id}/journal/membership", new UpdateJournalMembershipRequest(true))).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await editorClient.PostAsJsonAsync($"/api/trips/{trip.Id}/journal/shares", new CreateJournalShareRequest("While Opted In"))).StatusCode);
 
-        // Editor opts out -> edits personal chapter with ONLY a photo element for tripPhotoReferenced (removing galleries and day photos).
         var editorPersonalState = (await (await editorClient.PutAsJsonAsync(
             $"/api/trips/{trip.Id}/journal/membership",
             new UpdateJournalMembershipRequest(false))).Content.ReadFromJsonAsync<JournalChapterStateDto>(JsonOptions))!;
@@ -769,7 +739,6 @@ public sealed class JournalScrapbookTests
             $"/api/trips/{trip.Id}/journal/chapter",
             new SaveJournalChapterRequest(editorPersonalState.ActiveChapter.Id, editorPersonalState.ActiveChapter.Revision, JournalDocumentJson.Serialize(editorDoc)))).StatusCode);
 
-        // Editor creates personal journal share link.
         var editorShareResp = await editorClient.PostAsJsonAsync(
             $"/api/trips/{trip.Id}/journal/shares",
             new CreateJournalShareRequest("Bob's Scrapbook"));
@@ -778,8 +747,6 @@ public sealed class JournalScrapbookTests
         Assert.Equal(editorPersonalState.ActiveChapter.Id, editorShare.JournalChapterId);
         Assert.Equal("Bob Editor", editorShare.CreatedByDisplayName);
 
-        // Scoped-image enforcement on Editor's personal link:
-        // Referenced photo -> 200; Unreferenced Day 1 photo (gallery removed!), unreferenced trip photo, future photo, ticket -> 404!
         var editorSharedDto = (await (await anonClient.GetAsync($"/api/shares/{editorShare.Token}")).Content.ReadFromJsonAsync<SharedTripDto>(JsonOptions))!;
         Assert.Single(editorSharedDto.Journal!.Images);
         Assert.Equal(tripPhotoReferenced.Id, editorSharedDto.Journal.Images[0].Id);
@@ -790,19 +757,15 @@ public sealed class JournalScrapbookTests
         Assert.Equal(HttpStatusCode.NotFound, (await anonClient.GetAsync($"/api/shares/{editorShare.Token}/attachments/{day3Photo.Id}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await anonClient.GetAsync($"/api/shares/{editorShare.Token}/attachments/{ticketPdf.Id}")).StatusCode);
 
-        // Owner sees BOTH Owner's link and Editor's personal link in GET /api/trips/{id}/shares with CreatedByDisplayName!
         var allShares = (await (await ownerClient.GetAsync($"/api/trips/{trip.Id}/shares")).Content.ReadFromJsonAsync<List<ShareLinkDto>>(JsonOptions))!;
         Assert.Contains(allShares, s => s.Id == ownerJournalShare.Id && s.CreatedByDisplayName == "Alice Owner");
         Assert.Contains(allShares, s => s.Id == editorShare.Id && s.CreatedByDisplayName == "Bob Editor");
 
-        // Editor cannot revoke Owner's link (403).
         Assert.Equal(HttpStatusCode.Forbidden, (await editorClient.DeleteAsync($"/api/trips/{trip.Id}/journal/shares/{ownerJournalShare.Id}")).StatusCode);
 
-        // Owner revokes Editor's link -> immediately returns 404 (token cache poisoned).
         Assert.Equal(HttpStatusCode.NoContent, (await ownerClient.DeleteAsync($"/api/trips/{trip.Id}/shares/{editorShare.Id}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await anonClient.GetAsync($"/api/shares/{editorShare.Token}")).StatusCode);
 
-        // 4. Demoting Editor -> Viewer auto-revokes Editor's active personal journal share immediately!
         var editorShare2 = (await (await editorClient.PostAsJsonAsync(
             $"/api/trips/{trip.Id}/journal/shares",
             new CreateJournalShareRequest("Bob's Second Link"))).Content.ReadFromJsonAsync<ShareLinkDto>(JsonOptions))!;
@@ -814,7 +777,6 @@ public sealed class JournalScrapbookTests
         Assert.Equal(HttpStatusCode.OK, demoteResp.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await anonClient.GetAsync($"/api/shares/{editorShare2.Token}")).StatusCode);
 
-        // 5. Removing Editor2 auto-revokes Editor2's active personal journal share immediately!
         Assert.Equal(HttpStatusCode.OK, (await editor2Client.PutAsJsonAsync($"/api/trips/{trip.Id}/journal/membership", new UpdateJournalMembershipRequest(false))).StatusCode);
         var editor2Share = (await (await editor2Client.PostAsJsonAsync(
             $"/api/trips/{trip.Id}/journal/shares",
@@ -840,7 +802,6 @@ public sealed class JournalScrapbookTests
         var trip = await CreateTripAsync(ownerClient, "Kyoto Autumn", new DateOnly(2026, 8, 1), new DateOnly(2026, 8, 3));
         var stop = (await CreateStopAsync(ownerClient, trip.Id, trip.Days[0].Id, "Fushimi Inari", 34.9671, 135.7727)).Stop;
 
-        // Owner writes a scrapbook note in their journal chapter.
         var journal = (await (await ownerClient.GetAsync("/api/atlas/journal")).Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions))!;
         var ch = journal.Trips[0].ActiveChapter!;
         var doc = JournalDocumentJson.TryDeserialize(ch.DocumentJson)!;
@@ -849,7 +810,6 @@ public sealed class JournalScrapbookTests
             $"/api/trips/{trip.Id}/journal/chapter",
             new SaveJournalChapterRequest(ch.Id, ch.Revision, JournalDocumentJson.Serialize(doc)))).StatusCode);
 
-        // Days / Stops scopes reject IncludeJournal = true (400).
         Assert.Equal(HttpStatusCode.BadRequest, (await ownerClient.PostAsJsonAsync(
             $"/api/trips/{trip.Id}/shares",
             new CreateShareLinkRequest("Bad Days", ShareScopeType.Days, [trip.Days[0].Id], null, IncludeJournal: true))).StatusCode);
@@ -857,7 +817,6 @@ public sealed class JournalScrapbookTests
             $"/api/trips/{trip.Id}/shares",
             new CreateShareLinkRequest("Bad Stops", ShareScopeType.Stops, null, [stop.Id], IncludeJournal: true))).StatusCode);
 
-        // Legacy FullTrip share (IncludeJournal = false) NEVER exposes journal.
         var legacyShare = (await (await ownerClient.PostAsJsonAsync(
             $"/api/trips/{trip.Id}/shares",
             new CreateShareLinkRequest("Legacy Link", ShareScopeType.FullTrip))).Content.ReadFromJsonAsync<ShareLinkDto>(JsonOptions))!;
@@ -868,7 +827,6 @@ public sealed class JournalScrapbookTests
         var legacyDto = JsonSerializer.Deserialize<SharedTripDto>(legacyRaw, JsonOptions)!;
         Assert.Null(legacyDto.Journal);
 
-        // FullTrip + IncludeJournal = true serves both itinerary and journal.
         var comboShare = (await (await ownerClient.PostAsJsonAsync(
             $"/api/trips/{trip.Id}/shares",
             new CreateShareLinkRequest("Full + Journal", ShareScopeType.FullTrip, IncludeJournal: true))).Content.ReadFromJsonAsync<ShareLinkDto>(JsonOptions))!;
@@ -904,7 +862,6 @@ public sealed class JournalScrapbookTests
         await TestMembers.AddViaInvitationAsync(ownerClient, editorClient, trip.Id, editor.Email, TripRole.Editor);
         await TestMembers.AddViaInvitationAsync(ownerClient, viewerClient, trip.Id, viewer.Email, TripRole.Viewer);
 
-        // Owner enables shared journal and saves a chapter referencing photo + day1 + day2.
         var ownerSharedState = (await (await ownerClient.PatchAsJsonAsync(
             $"/api/trips/{trip.Id}/journal/settings",
             new UpdateJournalSettingsRequest(true))).Content.ReadFromJsonAsync<JournalChapterStateDto>(JsonOptions))!;
@@ -928,7 +885,6 @@ public sealed class JournalScrapbookTests
             $"/api/trips/{trip.Id}/journal/chapter",
             new SaveJournalChapterRequest(ownerSharedState.ActiveChapter.Id, ownerSharedState.ActiveChapter.Revision, JournalDocumentJson.Serialize(ownerDoc)))).StatusCode);
 
-        // Opted-out Editor and Viewer each save their own personal chapters.
         var editorPersonal = (await (await editorClient.PutAsJsonAsync(
             $"/api/trips/{trip.Id}/journal/membership",
             new UpdateJournalMembershipRequest(false))).Content.ReadFromJsonAsync<JournalChapterStateDto>(JsonOptions))!.ActiveChapter;
@@ -945,21 +901,18 @@ public sealed class JournalScrapbookTests
             $"/api/trips/{trip.Id}/journal/chapter",
             new SaveJournalChapterRequest(viewerChapter.Id, viewerChapter.Revision, JournalDocumentJson.Serialize(viewerDoc)))).StatusCode);
 
-        // 1. Viewer export contains ONLY Viewer's chapter, never Owner/shared or Editor chapter.
         var viewerZip = await (await viewerClient.GetAsync($"/api/trips/{trip.Id}/export")).Content.ReadAsByteArrayAsync();
         var viewerTripJson = ReadZipEntryText(viewerZip, "trip.json");
         Assert.Contains("VIEWER_PERSONAL_ONLY_TEXT", viewerTripJson);
         Assert.DoesNotContain("OWNER_SHARED_SCRAPBOOK_SECRET", viewerTripJson);
         Assert.DoesNotContain("EDITOR_PERSONAL_ONLY_TEXT", viewerTripJson);
 
-        // 2. Opted-out Editor export contains ONLY Editor's chapter, never Owner/shared or Viewer chapter.
         var editorZip = await (await editorClient.GetAsync($"/api/trips/{trip.Id}/export")).Content.ReadAsByteArrayAsync();
         var editorTripJson = ReadZipEntryText(editorZip, "trip.json");
         Assert.Contains("EDITOR_PERSONAL_ONLY_TEXT", editorTripJson);
         Assert.DoesNotContain("OWNER_SHARED_SCRAPBOOK_SECRET", editorTripJson);
         Assert.DoesNotContain("VIEWER_PERSONAL_ONLY_TEXT", editorTripJson);
 
-        // 3. Owner export -> import round-trip remaps DayId, GeneratedDayKeys, and AttachmentId and resets SharedJournalEnabled = false.
         var ownerZip = await (await ownerClient.GetAsync($"/api/trips/{trip.Id}/export")).Content.ReadAsByteArrayAsync();
         var importedTrip = await ImportTripZipAsync(ownerClient, ownerZip);
         Assert.NotEqual(trip.Id, importedTrip.Id);
@@ -987,7 +940,6 @@ public sealed class JournalScrapbookTests
         Assert.Equal(newPhotoId.ToString(), remappedPhotoElem.AttachmentId);
         Assert.Equal("Yellow tram", remappedPhotoElem.Caption);
 
-        // 4. Admin disaster backup contains SharedJournalEnabled, UseSharedJournal, and ALL JournalChapter rows.
         var disasterZip = await (await ownerClient.GetAsync("/api/admin/backup")).Content.ReadAsByteArrayAsync();
         var backupJson = ReadZipEntryText(disasterZip, "backup.json");
         Assert.Contains("OWNER_SHARED_SCRAPBOOK_SECRET", backupJson);
@@ -997,7 +949,6 @@ public sealed class JournalScrapbookTests
         Assert.Contains("\"useSharedJournal\": false", backupJson);
         Assert.Contains("\"journalChapters\"", backupJson);
 
-        // 5. Legacy ZIP without journalChapter still imports cleanly.
         var legacyZipBytes = StripJournalChapterFromZip(ownerZip);
         var legacyImported = await ImportTripZipAsync(ownerClient, legacyZipBytes);
         Assert.NotEqual(trip.Id, legacyImported.Id);
@@ -1111,7 +1062,6 @@ public sealed class JournalScrapbookTests
             Assert.DoesNotContain(hidden.ToString(), shared.DocumentJson, StringComparison.Ordinal);
         }
 
-        // The next day arrives: its page, stop and country join the link, nothing is persisted by the read itself.
         clock.CurrentUtc = new DateTimeOffset(2026, 9, 2, 12, 0, 0, TimeSpan.Zero);
         var nextDay = await GetSharedJournalAsync(anon, share.Token);
         Assert.Equal(["EE", "LV"], nextDay.Countries.Select(c => c.Code).ToArray());
@@ -1323,7 +1273,6 @@ public sealed class JournalScrapbookTests
         var anon = CreateCookieClient(app);
         await RegisterAsync(client, "stamp@share.test", "Sharer", TestSetup.Token);
 
-        // An earlier trip already unlocked Italy in the user's Atlas.
         var earlier = await CreateTripAsync(client, "Venice 2024", new DateOnly(2024, 5, 1), new DateOnly(2024, 5, 2));
         await CreateStopAsync(client, earlier.Id, earlier.Days[0].Id, "Venice", 45.4408, 12.3155);
 
@@ -1332,7 +1281,6 @@ public sealed class JournalScrapbookTests
             : await CreateTripAsync(client, "Italy Next Month", new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 3));
         await CreateStopAsync(client, upcoming.Id, upcoming.Days[0].Id, "Rome", 41.9028, 12.4964);
 
-        // The member read stamps the opener with the Atlas-unlocked country and stores it.
         var journal = await GetJournalAsync(client);
         var stored = journal.Trips.Single(t => t.TripId == upcoming.Id).ActiveChapter!.DocumentJson;
         Assert.Contains("\"countryCode\":\"IT\"", stored, StringComparison.Ordinal);
@@ -1436,7 +1384,6 @@ public sealed class JournalScrapbookTests
         Assert.Contains(opener.Elements, e => e.Type == "note" && e.LegacyNote == true);
         await SaveChapterDocumentAsync(client, trip.Id, doc =>
         {
-            // The client echoes the marker it was given; only the server decides that an edit clears it.
             var note = doc.Pages[0].Elements.Single(e => e.Type == "note");
             note.Text = "Rewritten for sharing";
         });
@@ -1571,7 +1518,6 @@ public sealed class JournalScrapbookTests
         var share = await CreateJournalShareAsync(client, trip.Id);
         Assert.DoesNotContain("SYNCED_LEGACY_TEXT", (await GetSharedJournalAsync(anon, share.Token)).DocumentJson, StringComparison.Ordinal);
 
-        // The person rewrites it in the book, then the legacy note is saved again: the overwrite is legacy text again.
         await SaveChapterDocumentAsync(client, trip.Id, doc =>
             doc.Pages.SelectMany(p => p.Elements).Single(e => e.Type == "note" && e.LegacyNote == true).Text = "Book text");
         Assert.Empty(LegacyNotes((await ReadChapterAsync(client, trip.Id)).Doc));
@@ -1741,7 +1687,6 @@ public sealed class JournalScrapbookTests
     public async Task GetJournal_ReturnsServerLocalToday()
     {
         using var baseFactory = new WegmarkerlWebApplicationFactory();
-        // 20:00 UTC on Jun 15 is already 06:00 on Jun 16 at UTC+10.
         var zone = TimeZoneInfo.CreateCustomTimeZone("test+10", TimeSpan.FromHours(10), "test+10", "test+10");
         var (app, _) = CreateApp(baseFactory, new DateTimeOffset(2026, 6, 15, 20, 0, 0, TimeSpan.Zero), zone);
         using var _app = app;
