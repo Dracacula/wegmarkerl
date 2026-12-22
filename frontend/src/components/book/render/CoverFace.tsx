@@ -2,6 +2,7 @@ import { ImagePlus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { COVER_FACE, COVER_FOILS, COVER_STYLE, type CoverTab } from '../config/frontMatter';
 import { effectiveNameLine, type JournalBookDocument } from '../domain/bookDocument';
+import { DESCENDER_ROOM } from '../config/pageType';
 import { BOOK_LIMITS } from '../config/stage';
 import type { BookEdits } from '../edit/useBookEdits';
 import { EditableText } from '../edit/EditableText';
@@ -23,6 +24,7 @@ const CLAMP = (lines: number) =>
 
 const TITLE_STYLE = {
   ...CLAMP(COVER_FACE.titleMaxLines),
+  ...DESCENDER_ROOM,
   marginTop: COVER_FACE.titleGap,
   fontFamily: 'var(--font-serif)',
   fontSize: COVER_FACE.titleSize,

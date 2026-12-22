@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { DESCENDER_ROOM } from '../config/pageType';
 import { STICKY_SHAPE, stickyBandFill, stickyDesignSpec, type StickyLength } from '../config/stickyDesigns';
 import type { StickyDesign } from '../domain/chapterTypes';
 
@@ -50,7 +51,7 @@ export function StickyPaper({ design, paper, ink, type, unit = 1, detail = unit,
               textOverflow: 'ellipsis',
             }}
           >
-            <div data-testid={titleTestId} className="truncate" style={{ minHeight: `${STICKY_SHAPE.lineHeight}em` }}>
+            <div data-testid={titleTestId} className="truncate" style={{ minHeight: `${STICKY_SHAPE.lineHeight}em`, ...DESCENDER_ROOM }}>
               {title}
             </div>
           </div>

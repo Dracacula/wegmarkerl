@@ -22,7 +22,8 @@ export const PAGE_CHROME = {
 export const OPENER_TITLE = {
   size: 46,
   lines: 2,
-  datesGap: 6,
+  lineHeight: 1.04,
+  datesGap: 4,
   datesSize: 14,
   datesLine: 16,
   countriesSize: 15,

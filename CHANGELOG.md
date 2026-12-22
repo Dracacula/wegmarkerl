@@ -53,6 +53,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Tap-to-check PWA updates on the Settings version label with `Cache-Control: no-cache` on `/sw.js`, `/index.html`, and `/manifest.webmanifest`
 
 ### Fixed
+- Letters like g, j and y are no longer cut off at the bottom in the journal's cover title, page titles, dates and sticky note titles.
 - Sticky notes and marker tabs no longer show a strip of the chapter tab beside them: chapter tabs now start at the paper edge like the notes do, and go under the cover of the closed journal instead of lying on it.
 - Phone photos taken upright no longer lie on their side after an upload or a trip import. Location and all other metadata are still removed. Photos uploaded before need to be uploaded again or rotated.
 - The journal's chapter tabs keep their size whichever chapter is open.

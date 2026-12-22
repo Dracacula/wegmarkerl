@@ -11,3 +11,6 @@ export function pageTypeJu(authoredJu: number): number {
 
 /** CSS font-size for the stage: use for every text on a page that is set below the knee. */
 export const pageType = (authoredJu: number): string => `calc(${pageTypeJu(authoredJu)} * var(--ju))`;
+
+/** For a box that cuts long text: g, j and y of its last line reach below a tight line. The negative margin takes the room back, so nothing moves. More room, or a line height under 1.04 on several lines, lets the tips of the first hidden line show. */
+export const DESCENDER_ROOM = { paddingBottom: '0.095em', marginBottom: '-0.095em' } as const;

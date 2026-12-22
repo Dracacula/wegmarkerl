@@ -3,13 +3,14 @@ import { Clock } from 'lucide-react';
 import { formatVisitDateRange, getCountryName } from '@/components/atlas/atlasMath';
 import type { JournalTripDto } from '@/lib/types';
 import { OPENER_TITLE, PAGE_CHROME } from '../config/pageChrome';
+import { DESCENDER_ROOM } from '../config/pageType';
 import { PAGE_HEADER_W, PAGE_W } from '../config/stage';
 import { openerHeaderBox } from '../domain/catalog';
 import type { JournalPageDocV2 } from '../domain/chapterDocument';
 import { findDay } from '../domain/dayScope';
 import { formatPageDate, LONG_DAY_FORMAT } from './pageDates';
 
-const ELLIPSIS = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } as const;
+const ELLIPSIS = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', ...DESCENDER_ROOM } as const;
 
 export function Folio({ number }: { number: number }) {
   const onRight = number % 2 === 1;
@@ -95,7 +96,7 @@ function DayHeader({
           {title || dateLabel}
         </h3>
         {title && dateLabel && (
-          <span className="block truncate italic text-[var(--book-ink-3)]" style={{ fontSize: 13.5, lineHeight: '16px' }}>
+          <span className="block truncate italic text-[var(--book-ink-3)]" style={{ fontSize: 13.5, lineHeight: '16px', ...DESCENDER_ROOM }}>
             {dateLabel}
           </span>
         )}
@@ -124,11 +125,12 @@ function OpenerHeader({ trip, locale }: { trip: JournalTripDto; locale: string }
         className="overflow-hidden font-medium [overflow-wrap:anywhere]"
         style={{
           fontSize: OPENER_TITLE.size,
-          lineHeight: 1,
+          lineHeight: OPENER_TITLE.lineHeight,
           letterSpacing: '-0.025em',
           display: '-webkit-box',
           WebkitBoxOrient: 'vertical',
           WebkitLineClamp: OPENER_TITLE.lines,
+          ...DESCENDER_ROOM,
         }}
       >
         {trip.title}
@@ -142,7 +144,7 @@ function OpenerHeader({ trip, locale }: { trip: JournalTripDto; locale: string }
         </span>
       )}
       {countries && (
-        <span className="block truncate italic text-[var(--book-ink-3)]" style={{ fontSize: OPENER_TITLE.countriesSize, lineHeight: `${OPENER_TITLE.countriesLine}px` }}>
+        <span className="block truncate italic text-[var(--book-ink-3)]" style={{ fontSize: OPENER_TITLE.countriesSize, lineHeight: `${OPENER_TITLE.countriesLine}px`, ...DESCENDER_ROOM }}>
           {countries}
         </span>
       )}
