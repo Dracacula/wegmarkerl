@@ -12,6 +12,7 @@ public sealed class CountryCodeTests
     [InlineData("deu", "DEU", false)]
     [InlineData("d1", "D1", false)]
     [InlineData("äö", "ÄÖ", false)]
+    [InlineData("\u017Fe", "SE", false)]
     public void NormalizesAndValidates(string? raw, string? normalized, bool valid)
     {
         Assert.Equal(normalized, CountryCode.Normalize(raw));

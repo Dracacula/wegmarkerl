@@ -169,6 +169,7 @@ public static class JournalShareDocument
         return kept;
     }
 
+    // Only a page emptied by dropping its private note goes; one that was already empty stays.
     private static void DropLegacyNotes(List<JournalPageDoc> pages)
     {
         pages.RemoveAll(page =>

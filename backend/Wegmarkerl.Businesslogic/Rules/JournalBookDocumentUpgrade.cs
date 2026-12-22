@@ -11,6 +11,7 @@ public static class JournalBookDocumentUpgrade
             return raw;
         }
 
+        // Copied through the serializer so that no newly added field gets lost.
         var doc = JsonSerializer.Deserialize<JournalBookDocument>(
             JsonSerializer.Serialize(raw, JournalDocumentJson.SerializerOptions),
             JournalDocumentJson.SerializerOptions)!;

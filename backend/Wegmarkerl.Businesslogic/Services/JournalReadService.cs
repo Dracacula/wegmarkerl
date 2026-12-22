@@ -292,6 +292,7 @@ public sealed class JournalReadService(
             var rawDayId = JournalDayAttachmentRules.DayOf(
                 img.OwnerType, img.OwnerId, dayMetaByDayId.ContainsKey, stopDayByStopId, legDayByLegId);
 
+            // Photos of days that have not arrived stay hidden.
             if (isActive && rawDayId.HasValue && !startedDayIds.Contains(rawDayId.Value))
             {
                 continue;

@@ -8,6 +8,7 @@ public sealed record JournalAttachmentRef(
     Guid OwnerId,
     DateTimeOffset CreatedAt);
 
+// Leaves out the booking reference on purpose: these values are written into journal tickets.
 public sealed record JournalLegSource(
     Guid Id,
     TravelMode Mode,
