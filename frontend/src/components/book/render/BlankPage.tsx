@@ -18,6 +18,7 @@ export function BlankPage({ leaf, mode = 'read', scope, overlay, children }: Pro
   return (
     <div
       data-testid="book-page"
+      data-book-page=""
       data-page-number={leaf.number ?? undefined}
       data-page-key={leaf.key}
       data-page-id={scope?.pageId}

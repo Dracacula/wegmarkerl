@@ -211,7 +211,7 @@ export function MarkerLayer({ placed, openIndex, mode, leaves, leftVoid, turn, i
   };
 
   return (
-    <div data-testid="marker-layer" {...{ [MARKER_TURN_LAYER]: '' }} className="pointer-events-none absolute inset-0">
+    <div data-testid="marker-layer" data-book-markers="" {...{ [MARKER_TURN_LAYER]: '' }} className="pointer-events-none absolute inset-0">
       {(['left', 'right'] as const).map(
         (side) => leaves[side] && <div key={side} data-marker-leaf={side} data-marker-leaf-key={leaves[side].key} className="pointer-events-none absolute" style={{ ...PAGE_BOX, left: leftOf(side) }} />
       )}

@@ -1,0 +1,126 @@
+:root {
+  --book-hover-line: 1px;
+  --book-hover-offset: 3px;
+}
+
+:is([data-book-root], [data-book-tray]) {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+[data-book-root] :is([data-book-page], [data-book-cover-face], [data-book-endpaper]) {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+[data-book-root] :is(img, svg, canvas, [data-book-folio], [data-element-type='map'], [data-element-type='stamp'], [data-element-type='sticker']) {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+[data-book-root] img {
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+}
+
+[data-book-root][data-design] * {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+:is([data-book-root], [data-book-tray]) :is(input, textarea, [contenteditable]:not([contenteditable='false'])),
+:is([data-book-root], [data-book-tray]) [contenteditable]:not([contenteditable='false']) * {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+[data-book-root]:is([data-carrying='true'], [data-turning='true']) * {
+  -webkit-user-select: none !important;
+  user-select: none !important;
+}
+
+[data-book-page][data-mode='design'] [data-element-id] {
+  cursor: default;
+}
+
+[data-book-page][data-mode='design'] [data-element-id][data-selected] {
+  cursor: move;
+}
+
+/* An unselected item takes the whole press: no field, button or tick inside it acts before it is selected. */
+[data-book-page][data-mode='design'] [data-element-id]:not([data-selected]) * {
+  pointer-events: none;
+}
+
+/* !important: a marker sets its cursor inline. */
+[data-book-root]:not([data-carrying='true']) [data-book-markers] [data-marker-id][role='button'] {
+  cursor: default !important;
+}
+
+[data-book-root]:not([data-carrying='true']) [data-book-markers] [data-marker-id][role='button'][data-selected] {
+  cursor: move !important;
+}
+
+[data-book-root][data-carrying='true'],
+[data-book-root][data-carrying='true'] * {
+  cursor: grabbing !important;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-book-page][data-mode='design'] [data-element-id]:not([data-selected]):hover,
+  [data-book-markers] [data-marker-id][role='button']:not([data-selected]):hover,
+  [data-today-ribbon]:not([aria-pressed='true']):hover > [data-ribbon-hover] {
+    outline: var(--book-hover-line) solid var(--book-brass);
+    outline-offset: var(--book-hover-offset);
+  }
+}
+
+.book-zoom-slider {
+  height: 2.75rem;
+  margin: 0;
+  appearance: none;
+  background: none;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+.book-zoom-slider:focus-visible {
+  outline: 2px solid var(--book-focus);
+  outline-offset: 2px;
+}
+.book-zoom-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--book-green) var(--fill, 0%), var(--book-rule-strong) var(--fill, 0%));
+}
+.book-zoom-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: -8px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--book-rule-strong), 0 1px 2px rgb(0 0 0 / 0.25);
+}
+.book-zoom-slider::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--book-rule-strong);
+}
+.book-zoom-slider::-moz-range-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--book-green);
+}
+.book-zoom-slider::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--book-rule-strong), 0 1px 2px rgb(0 0 0 / 0.25);
+}
+@media (min-width: 640px) and (pointer: fine) {
+  .book-zoom-slider {
+    height: 2rem;
+  }
+}

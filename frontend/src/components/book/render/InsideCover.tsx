@@ -23,7 +23,7 @@ export function InsideCover({ book, displayName, edits }: { book: JournalBookDoc
   const note = book.bookplate.note ?? '';
   const Design = design.Render;
   return (
-    <div data-testid="book-endpaper" className="absolute inset-0" style={{ background: ENDPAPER_BG }}>
+    <div data-testid="book-endpaper" data-book-endpaper="" className="absolute inset-0" style={{ background: ENDPAPER_BG }}>
       <div className="absolute" style={design.box}>
         <div data-testid="book-bookplate" data-design={designId}>
           <Design

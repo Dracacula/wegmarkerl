@@ -37,6 +37,7 @@ export function PageStage({ page, leaf, trip, today, mode, shareToken, overlay, 
   return (
     <div
       data-testid="book-page"
+      data-book-page=""
       data-page-number={leaf.number ?? undefined}
       data-page-key={leaf.key}
       data-page-id={page?.id}

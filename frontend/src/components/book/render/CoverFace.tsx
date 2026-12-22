@@ -8,6 +8,7 @@ import { fitImageStyle } from '../domain/photoFit';
 import type { BookEdits } from '../state/editingApi';
 import { EditableText } from '../controls/EditableText';
 import { CoverEmblem } from './CoverEmblem';
+import { lineClamp } from './lineClamp';
 
 interface CoverFaceProps {
   book: JournalBookDocument;
@@ -20,8 +21,7 @@ interface CoverFaceProps {
   onTab?(tab: CoverTab): void;
 }
 
-const CLAMP = (lines: number) =>
-  ({ display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: lines, overflow: 'hidden', overflowWrap: 'anywhere' }) as const;
+const CLAMP = (lines: number) => ({ ...lineClamp(lines), overflowWrap: 'anywhere' }) as const;
 
 const TITLE_STYLE = {
   ...CLAMP(COVER_FACE.titleMaxLines),
@@ -54,7 +54,7 @@ export function CoverFace({ book, displayName, photoUrl, edits, onTab }: CoverFa
   const { inset } = COVER_FACE;
 
   return (
-    <div data-testid="book-cover-face" data-front={front} data-linen={cover.linen} data-foil={cover.foil} className="absolute inset-0">
+    <div data-testid="book-cover-face" data-book-cover-face="" data-front={front} data-linen={cover.linen} data-foil={cover.foil} className="absolute inset-0">
       <span
         aria-hidden="true"
         className="absolute"

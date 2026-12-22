@@ -9,6 +9,7 @@ import { openerHeaderBox } from '../domain/catalog';
 import type { JournalPageDocV2 } from '../domain/chapterDocument';
 import { findDay } from '../domain/dayScope';
 import { formatPageDate, LONG_DAY_FORMAT } from './pageDates';
+import { lineClamp } from './lineClamp';
 
 const ELLIPSIS = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', ...DESCENDER_ROOM } as const;
 
@@ -17,6 +18,7 @@ export function Folio({ number }: { number: number }) {
   return (
     <span
       data-testid="book-folio"
+      data-book-folio=""
       className="absolute font-numeric text-[var(--book-ink-3)]"
       style={{
         bottom: PAGE_CHROME.folioBottom,
@@ -127,9 +129,7 @@ function OpenerHeader({ trip, locale }: { trip: JournalTripDto; locale: string }
           fontSize: OPENER_TITLE.size,
           lineHeight: OPENER_TITLE.lineHeight,
           letterSpacing: '-0.025em',
-          display: '-webkit-box',
-          WebkitBoxOrient: 'vertical',
-          WebkitLineClamp: OPENER_TITLE.lines,
+          ...lineClamp(OPENER_TITLE.lines),
           ...DESCENDER_ROOM,
         }}
       >

@@ -155,6 +155,7 @@ export function BookShell(props: BookShellProps) {
     <section
       ref={ref}
       data-testid="book"
+      data-book-root=""
       lang={i18n.language}
       data-book-mode={mode}
       data-turning={turning ? 'true' : undefined}
@@ -271,7 +272,7 @@ export function BookShell(props: BookShellProps) {
   return (
     <div className="flex min-h-0 min-w-0 flex-1">
       {shell}
-      <div data-testid="tray-dock" className="relative z-[5] shrink-0" style={{ width: LANDSCAPE_PHONE.trayW }}>
+      <div data-testid="tray-dock" data-book-tray="" className="relative z-[5] shrink-0" style={{ width: LANDSCAPE_PHONE.trayW }}>
         {tray}
       </div>
     </div>
