@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import i18n from '@/i18n';
 import { api } from '@/lib/api';
 import { JOURNAL_QUERY_KEY } from '@/lib/atlasCache';
-import type { AttachmentDto, JournalBookDto, JournalResponseDto, JournalTripDto } from '@/lib/types';
+import type { AttachmentDto, JournalBookDto, JournalTripDto } from '@/lib/types';
 import {
   parseBookDocument,
   serializeBookDocument,
@@ -11,20 +11,12 @@ import {
 } from '../domain/bookDocument';
 import { BOOK_SCOPE_ID } from '../domain/bookScope';
 import { buildBookSequence, type BookLeaf } from '../domain/bookSequence';
-import { clearHeaderBands } from '../domain/headerBand';
-import {
-  isUpcoming,
-  parseChapterDocument,
-  serializeChapterDocument,
-  type JournalDocumentV2,
-} from '../domain/chapterDocument';
+import type { JournalDocumentV2 } from '../domain/chapterDocument';
 import { BOOK_HISTORY_KEY, BookHistory } from './bookHistory';
 import { bookDecorView } from './decorView';
 import { applyQuickAdd, findQuickAddTarget, planQuickAdd, type QuickAddRequest, type QuickAddTarget } from './quickAdd';
-import {
-  RevisionedDocumentController,
-  type RevisionedDocView,
-} from './revisionedDocumentController';
+import type { RevisionedDocView } from './revisionedDocumentController';
+import { useChapterControllers } from './useChapterControllers';
 import { useRevisionedDocument, type RevisionedDoc } from './useRevisionedDocument';
 
 export type { RevisionedDoc };
@@ -112,9 +104,6 @@ export function useBook(): UseBookResult {
   const todayRef = useRef(today);
   todayRef.current = today;
 
-  const chapters = useRef(new Map<string, RevisionedDocumentController<JournalDocumentV2>>()).current;
-  const chapterIds = useRef(new Map<string, string>()).current;
-  const swappedOut = useRef<RevisionedDocumentController<JournalDocumentV2>[]>([]).current;
   const bookRef = useRef<RevisionedDocView<JournalBookDocument> | null>(null);
   const historyRef = useRef<BookHistory | null>(null);
 
@@ -124,10 +113,10 @@ export function useBook(): UseBookResult {
   if (!historyRef.current) {
     historyRef.current = new BookHistory(
       {
-        chapterDocs: () => new Map([...chapters].map(([id, c]) => [id, c.getDoc()])),
+        chapterDocs: () => controllers.docs(),
         bookDoc: () => bookRef.current!.getDoc(),
         restore: (entry) => {
-          for (const [id, doc] of Object.entries(entry.chapters)) chapters.get(id)?.update(() => doc);
+          for (const [id, doc] of Object.entries(entry.chapters)) controllers.chapters.get(id)?.update(() => doc);
           if (entry.book) {
             const restored = entry.book;
             bookRef.current!.update(() => restored);
@@ -164,80 +153,8 @@ export function useBook(): UseBookResult {
     history.rebase(BOOK_HISTORY_KEY, book.getDoc());
   }
 
-  const saveChapter = useCallback(
-    async (tripId: string, chapterId: string, json: string, expectedRevision: number) => {
-      await queryClient.cancelQueries({ queryKey: JOURNAL_QUERY_KEY });
-      const saved = await api.atlas.saveJournalChapter(tripId, { chapterId, expectedRevision, documentJson: json });
-      // A chapter that was swapped out meanwhile keeps its save but must not replace the trip's new chapter in the cache.
-      queryClient.setQueryData<JournalResponseDto>(JOURNAL_QUERY_KEY, (current) =>
-        current
-          ? { ...current, trips: current.trips.map((t) => (t.tripId === tripId && t.activeChapter?.id === chapterId ? { ...t, activeChapter: saved } : t)) }
-          : current
-      );
-      return { revision: saved.revision, json: saved.documentJson };
-    },
-    [queryClient]
-  );
-
-  /** The header band rule with each day page's current upcoming state (a day without a date or unknown is upcoming, as in the sequence). */
-  const normalizeBands = (tripId: string, doc: JournalDocumentV2): JournalDocumentV2 => {
-    const dates = new Map(tripsRef.current.find((t) => t.tripId === tripId)?.days?.map((d) => [d.dayId, d.date] as const));
-    return clearHeaderBands(doc, (page) => isUpcoming(dates.get(page.dayId ?? '') ?? null, todayRef.current));
-  };
-
-  // The registry is an idempotent cache keyed by trip: creating an entry during render has no side effects beyond it.
-  const ensureChapter = (trip: JournalTripDto): RevisionedDocumentController<JournalDocumentV2> | undefined => {
-    const chapter = trip.activeChapter;
-    if (!chapter) return undefined;
-    let controller = chapters.get(trip.tripId);
-    // Sharing on or off, or joining, swaps the trip's chapter for another one whose revision is unrelated.
-    if (controller && chapterIds.get(trip.tripId) !== chapter.id) {
-      swappedOut.push(controller);
-      chapters.delete(trip.tripId);
-      controller = undefined;
-    }
-    if (!controller) {
-      controller = new RevisionedDocumentController<JournalDocumentV2>({
-        key: trip.tripId,
-        revision: chapter.revision,
-        json: chapter.documentJson,
-        readOnly: !chapter.canEdit,
-        parse: (json) => normalizeBands(trip.tripId, parseChapterDocument(json)),
-        normalize: (doc) => normalizeBands(trip.tripId, doc),
-        serialize: serializeChapterDocument,
-        save: (json, expectedRevision) => saveChapter(trip.tripId, chapter.id, json, expectedRevision),
-        onReplaced: (doc) => history.rebase(trip.tripId, doc, true),
-      });
-      controller.subscribe(bump);
-      history.rebase(trip.tripId, controller.getDoc());
-      chapters.set(trip.tripId, controller);
-      chapterIds.set(trip.tripId, chapter.id);
-    }
-    return controller;
-  };
-  for (const trip of trips) ensureChapter(trip);
-
-  // Detaching saves an unsaved edit, so it runs after the commit and not while rendering.
-  useEffect(() => {
-    for (const controller of swappedOut.splice(0)) controller.detach();
-  }, [trips, swappedOut]);
-
-  useEffect(() => {
-    for (const trip of trips) {
-      const chapter = trip.activeChapter;
-      const controller = chapters.get(trip.tripId);
-      if (!chapter || !controller) continue;
-      controller.configure({ readOnly: !chapter.canEdit });
-      controller.syncServer(chapter.documentJson, chapter.revision);
-    }
-  }, [trips, chapters]);
-
-  useEffect(
-    () => () => {
-      for (const controller of chapters.values()) controller.detach();
-    },
-    [chapters]
-  );
+  const controllers = useChapterControllers({ trips, tripsRef, todayRef, history, onChange: bump });
+  const { chapters } = controllers;
 
   const chapter = useCallback(
     (tripId: string): RevisionedDoc<JournalDocumentV2> | undefined =>
@@ -272,8 +189,8 @@ export function useBook(): UseBookResult {
   );
 
   const quickAddTarget = useMemo(
-    () => findQuickAddTarget({ trips, docs: new Map([...chapters].map(([id, c]) => [id, c.getDoc()])), today }),
-    [trips, today, chapters, storeVersion]
+    () => findQuickAddTarget({ trips, docs: controllers.docs(), today }),
+    [trips, today, controllers.docs, storeVersion]
   );
 
   const quickAdd = useCallback(
@@ -282,7 +199,7 @@ export function useBook(): UseBookResult {
       payload: QuickAddPayloads[K] & { tripId?: string }
     ): QuickAddResult | null => {
       const { tripId, ...fields } = payload;
-      const docs = new Map([...chapters].map(([id, c]) => [id, c.getDoc()]));
+      const docs = controllers.docs();
       const plan = planQuickAdd({
         trips: tripsRef.current,
         docs,
@@ -296,7 +213,7 @@ export function useBook(): UseBookResult {
       history.commit('quickAdd');
       return { tripId: plan.tripId, pageId: plan.pageId, elementId: plan.element.id };
     },
-    [chapters, history]
+    [chapters, controllers.docs, history]
   );
 
   const historyApi = useMemo<BookHistoryApi>(
