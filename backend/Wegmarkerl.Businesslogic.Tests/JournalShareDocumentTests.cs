@@ -481,6 +481,20 @@ public sealed class JournalShareDocumentTests
     }
 
     [Fact]
+    public void Markers_CarryStickyDesignHeaderAndTitle()
+    {
+        var marker = StickyOn(SharedTrip, "opener");
+        marker.Design = "torn";
+        marker.Header = true;
+        marker.Title = "Packing";
+
+        var view = JournalShareDocument.Build(Doc(Opener()), [], [], Today, tripId: SharedTrip, bookMarkers: [marker]);
+
+        var shared = Assert.Single(view.Markers);
+        Assert.Equal(("torn", true, "Packing"), (shared.Design, shared.Header, shared.Title));
+    }
+
+    [Fact]
     public void Markers_OnHiddenOrUpcomingPages_AreDropped_SoTheirTextNeverLeaves()
     {
         var past = Guid.NewGuid();

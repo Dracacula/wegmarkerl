@@ -34,6 +34,7 @@ public static class JournalCatalog
     public static IReadOnlySet<string> MarkerEdges => Data.Value.MarkerEdges;
     public static IReadOnlySet<string> MarkerFrontMatter => Data.Value.MarkerFrontMatter;
     public static IReadOnlySet<string> StickyTints => Data.Value.StickyTints;
+    public static IReadOnlySet<string> StickyDesigns => Data.Value.StickyDesigns;
     public static JournalMarkerLimits Markers => Data.Value.MarkerLimits;
 
     /// <summary>The first listed option of each cover list is the default of a new book.</summary>
@@ -152,7 +153,10 @@ public static class JournalCatalog
                 file.Markers.Sticky.MinW,
                 file.Markers.Sticky.MaxW,
                 file.Markers.Sticky.MinRotation,
-                file.Markers.Sticky.MaxRotation));
+                file.Markers.Sticky.MaxRotation,
+                file.Markers.StickyTitleMax,
+                file.Markers.SpineOverhangFraction),
+            file.Markers.StickyDesigns.ToFrozenSet(StringComparer.Ordinal));
     }
 
     private sealed record CatalogData(
@@ -177,7 +181,8 @@ public static class JournalCatalog
         IReadOnlySet<string> MarkerEdges,
         IReadOnlySet<string> MarkerFrontMatter,
         IReadOnlySet<string> StickyTints,
-        JournalMarkerLimits MarkerLimits);
+        JournalMarkerLimits MarkerLimits,
+        IReadOnlySet<string> StickyDesigns);
 
     private sealed record CoverDefaults(string Linen, string Foil, string Emblem, string Front, string LabelShape, string LabelPaper, string WindowShape);
 
@@ -217,7 +222,10 @@ public static class JournalCatalog
         int StickyTextMax,
         double MaxOverhangFraction,
         StageFile Stage,
-        StickyFile Sticky);
+        StickyFile Sticky,
+        List<string> StickyDesigns,
+        int StickyTitleMax,
+        double SpineOverhangFraction);
 
     private sealed record StageFile(double W, double H);
 
@@ -236,7 +244,9 @@ public sealed record JournalMarkerLimits(
     double MinW,
     double MaxW,
     double MinRotation,
-    double MaxRotation);
+    double MaxRotation,
+    int StickyTitleMax,
+    double SpineOverhangFraction);
 
 public static class JournalMarkerKinds
 {

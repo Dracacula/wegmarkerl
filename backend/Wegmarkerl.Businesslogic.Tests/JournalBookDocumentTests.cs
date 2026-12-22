@@ -417,10 +417,10 @@ public sealed class JournalBookDocumentTests
     [InlineData("right")]
     [InlineData("top")]
     [InlineData("bottom")]
-    public void Sticky_OverhangUpTo45PercentOfItsWidthIsAccepted_BeyondIsRejected(string edge)
+    public void Sticky_OverhangUpToHalfSideways_And45PercentUpAndDown_IsAccepted_BeyondIsRejected(string edge)
     {
         var w = 20.0;
-        var side = JournalCatalog.Markers.MaxOverhangFraction;
+        var side = edge is "left" or "right" ? 0.5 : 0.45;
         var h = w * JournalCatalog.Markers.StageW / JournalCatalog.Markers.StageH;
         JournalMarkerDoc At(double overhangFactor) => edge switch
         {
@@ -519,6 +519,109 @@ public sealed class JournalBookDocumentTests
         var tab80 = Tab(); tab80.Text = new string('t', 80);
         Assert.True(Check(Marked(tab80)).IsValid);
     }
+
+    [Theory]
+    [InlineData("plain")]
+    [InlineData("taped")]
+    [InlineData("lined")]
+    [InlineData("folded")]
+    [InlineData("pinned")]
+    [InlineData("torn")]
+    public void Sticky_AcceptsEveryDesignWithHeaderAndTitle_AndRoundTripsThem(string design)
+    {
+        var sticky = Sticky();
+        sticky.Design = design;
+        sticky.Header = true;
+        sticky.Title = new string('t', 80);
+
+        var result = Check(Marked(sticky));
+
+        Assert.True(result.IsValid, result.Error);
+        var stored = Assert.Single(result.Document!.Markers);
+        Assert.Equal((design, true, sticky.Title), (stored.Design, stored.Header, stored.Title));
+    }
+
+    [Fact]
+    public void Sticky_RejectsUnknownDesign_AndTitleTooLongOrWithNul()
+    {
+        var design = Sticky(); design.Design = "glitter";
+        var empty = Sticky(); empty.Design = "";
+        var longTitle = Sticky(); longTitle.Title = new string('t', 81);
+        var nul = Sticky(); nul.Title = "a\0b";
+
+        foreach (var bad in new[] { design, empty, nul, longTitle })
+        {
+            var json = JournalBookDocumentJson.Serialize(Marked(bad));
+            Assert.False(JournalBookDocumentValidator.Validate(json, NoPhotos).IsValid, json);
+        }
+    }
+
+    [Theory]
+    [InlineData("design")]
+    [InlineData("header")]
+    [InlineData("title")]
+    public void RibbonAndTab_RejectStickyOnlyFields(string field)
+    {
+        foreach (var marker in new[] { Ribbon(), Tab() })
+        {
+            if (field == "design") marker.Design = "plain";
+            if (field == "header") marker.Header = false;
+            if (field == "title") marker.Title = "x";
+
+            Assert.False(Check(Marked(marker)).IsValid, $"{marker.Kind}/{field}");
+        }
+    }
+
+    [Theory]
+    [InlineData(-100, true)]
+    [InlineData(0, true)]
+    [InlineData(100, true)]
+    [InlineData(-100.1, false)]
+    [InlineData(100.1, false)]
+    public void BookRibbon_XRunsFromMinus100To100(double x, bool valid)
+    {
+        var doc = JournalBookDocument.CreateDefault();
+        doc.Ribbon = new JournalBookRibbonDoc { X = x };
+
+        var result = Check(doc);
+
+        Assert.Equal(valid, result.IsValid);
+        if (valid)
+        {
+            Assert.Equal(x, result.Document!.Ribbon!.X);
+        }
+    }
+
+    [Theory]
+    [InlineData("{}", false)]
+    [InlineData("{\"x\":null}", false)]
+    [InlineData("{\"x\":1e999}", false)]
+    [InlineData("null", true)]
+    public void BookRibbon_NeedsAFiniteX_OrIsAbsent(string ribbon, bool valid)
+    {
+        var json = JournalBookDocumentJson.Serialize(JournalBookDocument.CreateDefault());
+        json = json[..^1] + $",\"ribbon\":{ribbon}}}";
+
+        Assert.Equal(valid, JournalBookDocumentValidator.Validate(json, NoPhotos).IsValid);
+    }
+
+    [Fact]
+    public void Book_WithoutTheNewFields_RoundTripsUnchanged()
+    {
+        var doc = Marked(Sticky(), Ribbon(), Tab());
+        var json = JournalBookDocumentJson.Serialize(doc);
+
+        var result = JournalBookDocumentValidator.Validate(json, NoPhotos);
+
+        Assert.True(result.IsValid, result.Error);
+        Assert.Equal(json, JournalBookDocumentJson.Serialize(result.Document!));
+        foreach (var name in new[] { "\"ribbon\":{", "\"design\":\"plain\"", "\"header\"", "\"title\":\"" })
+        {
+            Assert.DoesNotContain(name, JsonMarkers(json));
+        }
+    }
+
+    private static string JsonMarkers(string json) => json[json.IndexOf("\"markers\"", StringComparison.Ordinal)..];
 
     [Fact]
     public void ReferencedPhotoIds_IncludesBookplateDecorPhotos()

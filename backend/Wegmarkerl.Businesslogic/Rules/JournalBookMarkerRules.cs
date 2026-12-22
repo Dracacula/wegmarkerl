@@ -104,6 +104,11 @@ public static class JournalBookMarkerRules
             return "position, size, rotation and tint belong to sticky notes only.";
         }
 
+        if (marker.Design is not null || marker.Header is not null || marker.Title is not null)
+        {
+            return "design, header and title belong to sticky notes only.";
+        }
+
         if (marker.Kind == JournalMarkerKinds.Ribbon && marker.Text is not null)
         {
             return "a ribbon has no text.";
@@ -144,6 +149,16 @@ public static class JournalBookMarkerRules
             return $"unsupported tint '{marker.Tint}'.";
         }
 
+        if (marker.Design is not null && !JournalCatalog.StickyDesigns.Contains(marker.Design))
+        {
+            return $"unsupported design '{marker.Design}'.";
+        }
+
+        if (marker.Title is not null && (marker.Title.Length > limits.StickyTitleMax || marker.Title.Contains('\0')))
+        {
+            return $"title must be at most {limits.StickyTitleMax} characters.";
+        }
+
         if (marker.X is not { } x || marker.Y is not { } y || marker.W is not { } w || marker.Rotation is not { } rotation
             || !double.IsFinite(x) || !double.IsFinite(y) || !double.IsFinite(w) || !double.IsFinite(rotation))
         {
@@ -162,11 +177,11 @@ public static class JournalBookMarkerRules
 
         // Stickies are square in stage pixels, so their height in page % follows from the stage aspect.
         var h = w * limits.StageW / limits.StageH;
-        var overhangW = limits.MaxOverhangFraction * w + Epsilon;
+        var overhangW = limits.SpineOverhangFraction * w + Epsilon;
         var overhangH = limits.MaxOverhangFraction * h + Epsilon;
         if (x < -overhangW || x + w > 100 + overhangW || y < -overhangH || y + h > 100 + overhangH)
         {
-            return $"may overhang a page edge by at most {limits.MaxOverhangFraction:P0} of its width.";
+            return $"may overhang a page edge by at most {limits.SpineOverhangFraction:P0} of its width sideways and {limits.MaxOverhangFraction:P0} of its height.";
         }
 
         return null;

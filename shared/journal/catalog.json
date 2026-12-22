@@ -75,8 +75,11 @@
     "frontMatter": ["cover", "bookplate", "contents"],
     "stickyTints": ["butter", "rose", "sage", "sky"],
     "max": 60,
+    "stickyDesigns": ["plain", "taped", "lined", "folded", "pinned", "torn"],
     "stickyTextMax": 280,
+    "stickyTitleMax": 80,
     "maxOverhangFraction": 0.45,
+    "spineOverhangFraction": 0.5,
     "stage": { "w": 492, "h": 664 },
     "sticky": { "minW": 12, "maxW": 40, "minRotation": -15, "maxRotation": 15 }
   },

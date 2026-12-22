@@ -36,6 +36,7 @@ public static class JournalBookDocumentUpgrade
         }
 
         doc.Markers = [];
+        doc.Ribbon = null;
         return doc;
     }
 }

@@ -74,6 +74,15 @@ public sealed class JournalCatalogTests
     }
 
     [Fact]
+    public void Catalog_StickyOptionsMatchTheDesign()
+    {
+        Assert.Equal(["folded", "lined", "pinned", "plain", "taped", "torn"], JournalCatalog.StickyDesigns.Order());
+        Assert.Equal(80, JournalCatalog.Markers.StickyTitleMax);
+        Assert.Equal(0.5, JournalCatalog.Markers.SpineOverhangFraction);
+        Assert.Equal(0.45, JournalCatalog.Markers.MaxOverhangFraction);
+    }
+
+    [Fact]
     public void FindLayout_UnknownId_ReturnsNull()
     {
         Assert.Null(JournalCatalog.FindLayout("nope.v9"));

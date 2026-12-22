@@ -209,6 +209,10 @@ public static class JournalElementRuleRegistry
         {
             return $"Note element '{element.Id}' has an invalid stickyColor '{element.StickyColor}'.";
         }
+        if (element.StickyDesign is not null && !JournalCatalog.StickyDesigns.Contains(element.StickyDesign))
+        {
+            return $"Note element '{element.Id}' has an invalid stickyDesign '{element.StickyDesign}'.";
+        }
         if (element.FontFamily is not null && !JournalDocumentValidator.AllowedNoteFontFamilies.Contains(element.FontFamily))
         {
             return $"Note element '{element.Id}' has an invalid fontFamily '{element.FontFamily}'.";

@@ -10,6 +10,7 @@ public sealed class JournalBookDocument
     public JournalBookplateDoc Bookplate { get; set; } = new();
     public JournalBookContentsDoc Contents { get; set; } = new();
     public List<JournalMarkerDoc> Markers { get; set; } = [];
+    public JournalBookRibbonDoc? Ribbon { get; set; }
 
     /// <summary>Option defaults come from the shared catalog; text stays null so the client shows its localized default.</summary>
     public static JournalBookDocument CreateDefault() => new()
@@ -85,6 +86,15 @@ public sealed class JournalMarkerDoc
     public double? W { get; set; }
     public double? Rotation { get; set; }
     public string? Tint { get; set; }
+    public string? Design { get; set; }
+    public bool? Header { get; set; }
+    public string? Title { get; set; }
+}
+
+/// <summary>Where the book's one ribbon rests: percent of the page width from the spine, negative on the left page.</summary>
+public sealed class JournalBookRibbonDoc
+{
+    public double? X { get; set; }
 }
 
 /// <summary>Exactly one of a chapter (with an optional page) or a front-matter leaf.</summary>
@@ -130,6 +140,7 @@ public static class JournalBookDocumentValidator
     public const int MaxDedicationLength = 160;
     public const int MaxChapterEntries = 500;
     public const int MaxDecorElements = 40;
+    public const double MaxRibbonOffsetFromSpine = 100;
 
     private static readonly IReadOnlySet<string> DecorTypes =
         new HashSet<string>(StringComparer.Ordinal) { "photo", "sticker" };
@@ -174,7 +185,8 @@ public static class JournalBookDocumentValidator
         var error = ValidateCover(doc.Cover, readableImageIds)
             ?? ValidateBookplate(doc.Bookplate, readableImageIds)
             ?? ValidateContents(doc.Contents, readableImageIds)
-            ?? JournalBookMarkerRules.Validate(doc.Markers);
+            ?? JournalBookMarkerRules.Validate(doc.Markers)
+            ?? ValidateRibbon(doc.Ribbon);
         return error is null ? new JournalBookValidationResult(true, null, doc) : Fail(error);
     }
 
@@ -189,6 +201,11 @@ public static class JournalBookDocumentValidator
 
         return JournalBookAttachmentReferences.PhotoIds(doc);
     }
+
+    private static string? ValidateRibbon(JournalBookRibbonDoc? ribbon) =>
+        ribbon is null || ribbon.X is { } x && double.IsFinite(x) && Math.Abs(x) <= MaxRibbonOffsetFromSpine
+            ? null
+            : $"Ribbon x must be a number from -{MaxRibbonOffsetFromSpine} to {MaxRibbonOffsetFromSpine}.";
 
     private static string? ValidateCover(JournalBookCoverDoc cover, IReadOnlySet<Guid> readableImageIds)
     {

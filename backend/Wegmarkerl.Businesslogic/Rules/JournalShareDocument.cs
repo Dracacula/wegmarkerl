@@ -139,7 +139,7 @@ public static class JournalShareDocument
                 && Guid.TryParse(chapter, out var id) && id == tripId
                 && (anchor.PageId is null || keptPageIds.Contains(anchor.PageId)))
             .Select(m => new SharedJournalMarkerDto(
-                m.Id, m.Kind, m.Anchor!.PageId, m.Edge, m.Offset, m.Colour, m.Text, m.X, m.Y, m.W, m.Rotation, m.Tint))
+                m.Id, m.Kind, m.Anchor!.PageId, m.Edge, m.Offset, m.Colour, m.Text, m.X, m.Y, m.W, m.Rotation, m.Tint, m.Design, m.Header, m.Title))
             .ToList();
     }
 

@@ -371,6 +371,29 @@ public sealed class JournalDocumentValidatorTests
     }
 
     [Fact]
+    public void Validate_NoteStickyDesign_AcceptsCatalogIds_RejectsOthers_AndStaysAbsentWhenUnset()
+    {
+        var imgId = Guid.NewGuid();
+        var images = new HashSet<Guid> { imgId };
+        var doc = CreateValidDocument(imgId);
+        var note = doc.Pages[0].Elements.Single(e => e.Type == "note");
+        note.Variant = "sticky";
+
+        var without = JournalDocumentJson.Serialize(doc);
+        var unchanged = Check(without, images);
+        Assert.True(unchanged.IsValid, unchanged.Error);
+        Assert.DoesNotContain("stickyDesign", JournalDocumentJson.Serialize(unchanged.Document!));
+
+        note.StickyDesign = "pinned";
+        var ok = Check(JournalDocumentJson.Serialize(doc), images);
+        Assert.True(ok.IsValid, ok.Error);
+        Assert.Equal("pinned", ok.Document!.Pages[0].Elements.Single(e => e.Type == "note").StickyDesign);
+
+        note.StickyDesign = "glitter";
+        Assert.False(Check(JournalDocumentJson.Serialize(doc), images).IsValid);
+    }
+
+    [Fact]
     public void Validate_SupportsKeepsakeWidgets_StatsQuoteTicketWeather_AndRejectsInvalidValues()
     {
         var doc = new JournalDocument

@@ -332,7 +332,10 @@ public sealed record SharedJournalMarkerDto(
     double? Y,
     double? W,
     double? Rotation,
-    string? Tint);
+    string? Tint,
+    string? Design,
+    bool? Header,
+    string? Title);
 
 /// <summary>Title and name line are null when the owner never wrote them; the client shows its localized default.</summary>
 public sealed record SharedJournalCoverDto(
