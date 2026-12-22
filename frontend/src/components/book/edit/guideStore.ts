@@ -19,7 +19,6 @@ export class GuideStore {
 
   getSnapshot = () => this.state;
 
-  /** Guides that coincide (page centre and an item centred on it) are drawn once. */
   set(pageId: string | null, all: readonly Guide[]) {
     const seen = new Set<string>();
     const hits = all.filter((g) => {

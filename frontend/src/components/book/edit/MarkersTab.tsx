@@ -8,9 +8,7 @@ import { TrayTile } from './TrayTile';
 export const MARKERS_TAB_TILES = MARKER_KIND_ORDER;
 
 interface Props extends TrayPanelContext {
-  /** The book is at its marker limit. */
   full: boolean;
-  /** A page on screen can take a marker of this kind. */
   canAdd(kind: JournalMarkerKind): boolean;
   onAdd(kind: JournalMarkerKind): void;
 }
@@ -26,7 +24,6 @@ function Glyph({ kind }: { kind: JournalMarkerKind }) {
   return <span aria-hidden="true" style={{ display: 'block', width: size.w, height: size.h, ...shape }} />;
 }
 
-/** The toolbox's Markers tab: three kinds to tap in or drag onto a page. */
 export function MarkersTab({ wrap, full, canAdd, onAdd }: Props) {
   const { t } = useTranslation();
   const reason = full ? t('book.markers.tray.full', { max: MARKER_CATALOG.max }) : undefined;

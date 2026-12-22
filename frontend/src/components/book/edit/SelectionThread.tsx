@@ -24,7 +24,6 @@ function Hit() {
   return <span aria-hidden="true" className="absolute" style={{ inset: -DESIGN.pin.hitSlopPx }} />;
 }
 
-/** The selected item's stitched outline with four brass corner pins and a rotate knob; notes also get edge handles. */
 export function SelectionThread({ element }: { element: JournalElement }) {
   const { t } = useTranslation();
   const handle = (id: HandleId) => ({ 'data-handle': id }) as const;

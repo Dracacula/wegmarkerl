@@ -6,7 +6,6 @@ import { STAMP_DESIGN_IDS, type StampDesignId } from '../config/stampDesigns';
 import type { JournalElementType } from '../domain/chapterTypes';
 import { StampStyleSvg } from '../render/elements/StampGraphics';
 
-/** One picture of a style tile: a box, an optional inner box, a glyph or an icon. Plain CSS in `--book-*` tokens, so it follows dark mode and never loads anything. */
 interface Drawing {
   box?: CSSProperties;
   inner?: CSSProperties;
@@ -93,7 +92,6 @@ export function hasStylePreview({ type, field, choice }: StylePreviewProps): boo
   return key in DRAWINGS || key in SVG_PREVIEWS;
 }
 
-/** The small picture of a style choice, or null when the registry has none (the tile then shows the type icon). */
 export function StylePreview(props: StylePreviewProps): ReactNode {
   const key = `${props.type}.${props.field}.${props.choice}`;
   if (key in SVG_PREVIEWS) return frameOf(SVG_PREVIEWS[key]);

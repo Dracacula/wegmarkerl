@@ -24,7 +24,6 @@ export function edgeFadeMask({ start, end }: EdgeCuts, px: number, axis: FadeAxi
   return `linear-gradient(to ${axis === 'x' ? 'right' : 'bottom'}, ${from}, ${to})`;
 }
 
-/** A callback ref and the mask style for one scrolling row or column: the edge that has more content beyond it fades out. */
 export function useEdgeFade(px: number = TRAY.edgeFadePx, axis: FadeAxis = 'x') {
   const [cuts, setCuts] = useState<EdgeCuts>(NONE);
   const [node, setNode] = useState<HTMLElement | null>(null);

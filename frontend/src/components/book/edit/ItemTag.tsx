@@ -10,9 +10,7 @@ export interface ItemActions {
   backward(): void;
   /** Absent for a map or stamp: the chapter keeps one of each, so a copy would be dropped on save. */
   duplicate?(): void;
-  /** Absent where the document has only one page to be on. */
   moveToPage?(): void;
-  /** Photos only: pick another photo for the same frame. */
   replacePhoto?(): void;
   remove(): void;
   setOption(field: string, id: string): void;
@@ -39,7 +37,6 @@ function TagButton({ label, danger, pressed, testId, onClick, children }: { labe
   );
 }
 
-/** A paper tag hung above the item, below it when the item starts in the top third of the page. Icons only: the action names are aria-labels and tooltips. */
 export function ItemTag({ element, actions }: { element: JournalElement; actions: ItemActions }) {
   const { t } = useTranslation();
   const { tag } = DESIGN;

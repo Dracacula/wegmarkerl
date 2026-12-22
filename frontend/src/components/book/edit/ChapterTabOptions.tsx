@@ -13,7 +13,6 @@ interface Props extends TrayPanelContext {
   edits: BookEdits;
 }
 
-/** A chapter's tab in the toolbox: its colour and divider style. Each pick is one undo step. */
 export function ChapterTabOptions({ tripId, look, edits, touch, wrap }: Props) {
   const { t } = useTranslation();
   return (

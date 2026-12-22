@@ -22,26 +22,20 @@ interface Options {
   design: boolean;
   variant: TrayVariant;
   selected: ElementRef | null;
-  /** The page last pressed in design mode. */
   focus: PageRef | null;
-  /** Pages on screen, left to right. */
   visible: readonly PageRef[];
   select(ref: ElementRef | null): void;
   pickPhoto(request: PhotoPickRequest): void;
-  /** Counts up whenever the Layouts tab is asked for. */
   layoutsRequest: number;
-  /** The selected element and its style writer, for the tray's element tab. */
   element?: JournalElement;
   elementRequest: number;
   setOption(field: string, id: string): void;
   fitPhoto(): void;
-  /** The tabs the pages on screen add to the toolbox. */
   pageTabs?: readonly TrayPageTab[];
 }
 
 const PROBE_PAGE: JournalPageDocV2 = { id: '', kind: 'custom', arrangedBy: 'auto', elements: [] };
 
-/** The page the tray works on: the selection's, else the one pressed last, else the day page on screen (the right one first). */
 export function resolveTrayTarget(
   book: Pick<UseBookResult, 'trips' | 'chapter'>,
   selected: ElementRef | null,
@@ -60,7 +54,6 @@ export function resolveTrayTarget(
   return [...onScreen].reverse().find(isDay) ?? onScreen[onScreen.length - 1] ?? null;
 }
 
-/** Adding to the book from the tray: by tap, by drag (through the drag controller) and by layout. Every add is one history step. */
 export function useTraySession({ book, design, variant, selected, focus, visible, select, pickPhoto, layoutsRequest, element, elementRequest, setOption, fitPhoto, pageTabs }: Options) {
   const { chapter, history, trips } = book;
   const target = design ? resolveTrayTarget(book, selected, focus, visible) : null;

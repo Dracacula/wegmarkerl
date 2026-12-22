@@ -15,7 +15,6 @@ export function edgeZone(x: number, y: number, bounds: EdgeBounds, edgePx = HOLD
   return null;
 }
 
-/** Hold at the book's outer edge for HOLD_TURN_MS and `onFire` runs once; it re-arms only after the pointer leaves the zone. */
 export function createHoldEdge(onFire: (dir: EdgeDir) => void, holdMs = HOLD_TURN_MS) {
   let current: { dir: EdgeDir; timer: ReturnType<typeof setTimeout> } | null = null;
 

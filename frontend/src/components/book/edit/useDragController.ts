@@ -23,13 +23,10 @@ export interface ElementRef {
 }
 
 export interface DropResult {
-  /** The document the item comes from. */
   tripId: string;
   elementId: string;
   fromPageId: string;
-  /** Null when the drop found no page that may take the item: it goes back to its origin. */
   toPageId: string | null;
-  /** The document of `toPageId`; another one than `tripId` only for an element that may cross. */
   toTripId: string | null;
   box: ElementRect;
   originBox: ElementRect;
@@ -43,9 +40,7 @@ export interface TrayDrop {
   box: ElementRect;
 }
 
-/** A tray item is the drag source: the controller carries it and reports where it landed; a drop on no page of the chapter reports nothing. */
 export interface TrayDragSource {
-  /** The element the item would become, which sizes the carried card; null while the item cannot be added. */
   probe(type: string, value: string | undefined, tripId: string): JournalElement | null;
   onDrop(drop: TrayDrop): void;
 }
@@ -81,7 +76,6 @@ interface Session {
   section: HTMLElement;
   downTarget: Element;
   startEl?: JournalElement;
-  /** The document as it was when a handle edit began, so Escape can put it back exactly. */
   startDoc?: JournalDocumentV2;
   scale: number;
   center: Point2D;
@@ -111,7 +105,6 @@ const newSession = (event: ReactPointerEvent<HTMLElement>, at: Point2D) => ({
   grab: { x: 0, y: 0 },
 });
 
-/** Pointer state machine of design mode: select, carry across pages, resize, rotate, pinch. The geometry lives in `domain/handleEdit` and `edit/carry`. */
 export function useDragController(opts: DragControllerOptions) {
   const optsRef = useRef(opts);
   optsRef.current = opts;
@@ -134,7 +127,6 @@ export function useDragController(opts: DragControllerOptions) {
     optsRef.current.guides.clear();
   }, [hold]);
 
-  /** Drops whatever is in flight without a commit: a carried item simply stays where it was. */
   const cancel = useCallback((): boolean => {
     const s = session.current;
     if (!s || s.phase === 'pending') return false;

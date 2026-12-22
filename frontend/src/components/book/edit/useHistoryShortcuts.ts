@@ -16,7 +16,6 @@ interface Options {
   paused?: boolean;
 }
 
-/** Ctrl/Cmd+Z undoes, Ctrl/Cmd+Shift+Z and Ctrl+Y redo; text fields keep their native undo. */
 export function useHistoryShortcuts({ history, paused = false }: Options): void {
   const latest = useRef(history);
   latest.current = history;

@@ -17,14 +17,10 @@ import { TrayFrame, type TrayPanelContext, type TrayTab, type TrayVariant } from
 import { TRAY_GROUP_ICONS, TRAY_TYPE_ICONS } from './trayIcons';
 import { ELEMENT_TAB, useTrayTabs } from './useTrayTabs';
 
-/** A tab for what a page on screen is (the contents page's or the bookplate's look). The one of the page the tray works on opens first. */
 export interface TrayPageTab {
   id: string;
-  /** The book page it belongs to. */
   pageId: string;
-  /** Opened only by the user: page changes and a changing tab list never switch to it. */
   passive?: boolean;
-  /** Leads the tabs while it exists, like an element's tab. It opens when `request` counts up (a press on the page), not when it appears. */
   lead?: { request: number };
   label: string;
   icon: ReactNode;
@@ -36,13 +32,9 @@ export interface TrayProps {
   chapter: JournalDocumentV2;
   trip: JournalTripDto;
   variant: TrayVariant;
-  /** No page is on screen to add to (a cover or contents leaf): the tray keeps its place and its height, and every item is off. */
   idle?: boolean;
-  /** Counts up whenever the Layouts tab is asked for. */
   layoutsRequest?: number;
-  /** The selected element: with style options it gets its own first tab. */
   element?: JournalElement;
-  /** Counts up whenever an element is picked on the page, which opens its tab. Adding from the tray does not. */
   elementRequest?: number;
   onOption?(field: string, id: string): void;
   onFit?(): void;

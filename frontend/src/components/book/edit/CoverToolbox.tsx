@@ -16,7 +16,6 @@ import { COVER_TAB_ICONS } from './trayIcons';
 import { TrayFrame, type TrayTab, type TrayVariant } from './TrayFrame';
 import type { BookEdits } from '../state/editingApi';
 
-/** Asks the toolbox for a tab: each request counts up, so asking for the tab already shown still counts. */
 export interface CoverTabRequest {
   tab: CoverTab;
   seq: number;
@@ -25,7 +24,6 @@ export interface CoverTabRequest {
 interface Props {
   cover: JournalBookCover;
   displayName: string;
-  /** Resolved URL of the cover photo, when there is one. */
   photoUrl?: string;
   edits: BookEdits;
   variant: TrayVariant;
@@ -76,7 +74,6 @@ function EmblemDie({ emblem }: { emblem: string }) {
   );
 }
 
-/** The cover's materials, label and photo in the toolbox's place: every pick is a book edit and one undo step. */
 export function CoverToolbox({ cover, displayName, photoUrl, edits, variant, request }: Props) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<CoverTab>(COVER_TABS[0]);

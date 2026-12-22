@@ -7,7 +7,6 @@ import type { TrayVariant } from './TrayFrame';
 import type { BookEdits } from '../state/editingApi';
 
 interface Options {
-  /** Designing, with the closed cover on screen: the toolbox takes the tray's place. */
   active: boolean;
   cover: JournalBookCover;
   displayName: string;
@@ -15,7 +14,6 @@ interface Options {
   variant: TrayVariant;
 }
 
-/** The cover's toolbox and the way to ask it for a tab, as pressing the label or the photo window does. */
 export function useCoverToolbox({ active, cover, displayName, edits, variant }: Options) {
   const [request, setRequest] = useState<CoverTabRequest>({ tab: COVER_TABS[0], seq: 0 });
   const requestTab = useCallback((tab: CoverTab) => setRequest((current) => ({ tab, seq: current.seq + 1 })), []);

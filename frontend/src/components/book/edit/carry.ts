@@ -79,7 +79,6 @@ export function carriedClone(node: HTMLElement, el: JournalElement): HTMLElement
   return holder;
 }
 
-/** A tray item has no page node to copy: it is carried as a dashed paper card the size of the element it will become. */
 export function trayGhost(label: string, el: JournalElement): HTMLElement {
   const holder = document.createElement('div');
   holder.dataset.testid = CARRIED_CLONE_ID;
@@ -115,10 +114,8 @@ export function trayGhost(label: string, el: JournalElement): HTMLElement {
 
 export interface LocateInput {
   section: HTMLElement;
-  /** Whether a page of this document may take the item. */
   accepts(pageTripId: string): boolean;
   element: JournalElement;
-  /** Pointer offset inside the item, in frame units. */
   grab: Point2D;
   x: number;
   y: number;
@@ -128,12 +125,10 @@ export interface LocateInput {
 export interface Landing {
   target: (DropTarget & { tripId: string }) | null;
   hits: Guide[];
-  /** Where the clone's top-left is drawn, in frame units. */
   at: Point2D;
   pageId: string | null;
 }
 
-/** Where a carried item would land for this pointer: the page under it, if its document may take the item, snapped; or nowhere. */
 export function locate({ section, accepts, element, grab, x, y, pageDoc }: LocateInput): Landing {
   const space = frameSpace(section);
   const pointer = space.point(x, y);

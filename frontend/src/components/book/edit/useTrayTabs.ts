@@ -10,14 +10,12 @@ interface Options<G extends { id: TrayGroupId }> {
   groups: readonly G[];
   page: JournalPageDocV2;
   chapter: JournalDocumentV2;
-  /** The selected element, when it has a tab of its own. */
   elementTabId: string | null;
   elementRequest: number;
   layoutsRequest: number;
   pageTabs: readonly TrayPageTab[];
 }
 
-/** Which tab of the tray is open: the element's, a page's own, or one of the groups. */
 export function useTrayTabs<G extends { id: TrayGroupId }>({ groups, page, chapter, elementTabId, elementRequest, layoutsRequest, pageTabs }: Options<G>) {
   const [pickedTab, setTab] = useState<TrayGroupId>('layouts');
   const tab = groups.some((g) => g.id === pickedTab) ? pickedTab : groups[0].id;

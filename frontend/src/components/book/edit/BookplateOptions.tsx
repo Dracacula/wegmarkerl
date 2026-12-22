@@ -12,7 +12,6 @@ interface Props extends TrayPanelContext {
   edits: BookEdits;
 }
 
-/** The bookplate's look in the toolbox: which plate it is. Each pick is one undo step. */
 export function BookplateOptions({ bookplate, edits, touch, wrap }: Props) {
   const { t } = useTranslation();
   const current = bookplateDesignIdOf(bookplate.design);

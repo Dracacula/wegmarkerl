@@ -7,7 +7,6 @@ interface Props {
   children: ReactNode;
 }
 
-/** The paper tab above a page in design mode; what it says is up to the page. */
 export function PageFlagFrame({ testId, data, children }: Props) {
   return (
     <div

@@ -23,7 +23,6 @@ interface Upload {
   attachmentId?: string;
 }
 
-/** One photo dialog for everything that needs a photo of the trip, and the fit step after it. */
 export function usePhotoPicker({ trips, uploadPhoto }: Options) {
   const [request, setRequest] = useState<PhotoPickRequest | null>(null);
   const [fitting, setFitting] = useState<PhotoFitRequest | null>(null);
@@ -38,7 +37,6 @@ export function usePhotoPicker({ trips, uploadPhoto }: Options) {
   const trip = request ? trips.find((t) => t.tripId === request.tripId) : undefined;
   const dayPhotos = trip && request?.dayId ? imagesForScope(trip, 'day', request.dayId, request.dayNumber) : [];
   const ofDay = dayPhotos.length > 0;
-  // The book's own pages (cover, contents) take a photo from any of the user's trips, and upload to none of them.
   const fromAllTrips = request !== null && isBookScope(request.tripId);
   const photos = fromAllTrips ? [...new Map(trips.flatMap((t) => t.images).map((image) => [image.id, image])).values()] : ofDay ? dayPhotos : (trip?.images ?? []);
 

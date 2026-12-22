@@ -2,7 +2,6 @@ import { ListOrdered } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { PageFlagFrame } from './PageFlagFrame';
 
-/** The contents page lists itself: its tab names the page and carries no menu, because nothing here can be moved or deleted. */
 export function ContentsFlag() {
   const { t } = useTranslation();
   return (

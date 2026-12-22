@@ -7,12 +7,10 @@ import type { TrayPanelContext } from './TrayFrame';
 
 interface Props extends TrayPanelContext {
   value: string | undefined;
-  /** What brass stands for where it follows the cover. */
   brass?: { color: string; label: string };
   onPick(colour: string): void;
 }
 
-/** The book's tab colours as swatches, for ribbons and marker tabs. */
 export function TabColourSwatches({ value, brass, onPick, touch, wrap }: Props) {
   const { t } = useTranslation();
   return (

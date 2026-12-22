@@ -19,18 +19,14 @@ export interface FitItem {
   src: string;
   label: string;
   fit?: PhotoFit;
-  /** Width over height of a gallery tile, which its layout sets. */
   tileRatio?: number;
 }
 
 export interface PhotoFitSubject {
   items: readonly FitItem[];
   index: number;
-  /** The element the photo goes into. Absent for gallery tiles, whose layout sets their shape and size. */
   element?: PhotoElement;
-  /** The photo goes into the window of this cover, which has one shape and size. */
   cover?: CoverSubject;
-  /** The place is the app's own choice, so shape and size start from the photo instead of the element. */
   presets?: boolean;
 }
 
@@ -45,7 +41,6 @@ interface Props {
   subject: PhotoFitSubject | null;
   upload?: UploadStatus;
   onRetry?(): void;
-  /** Returns to the photo choice; absent when the step was opened for a photo already on the page. */
   onBack?(): void;
   onDone(result: PhotoFitResult): void;
   onClose(): void;
@@ -120,7 +115,6 @@ function FitStep({ subject, upload, onRetry, onBack, onDone }: Omit<Props, 'subj
   );
 }
 
-/** Moves and zooms a photo inside its frame and picks the frame's shape and size. Nothing is cut: the file stays whole. */
 export function PhotoFitDialog({ subject, onClose, ...step }: Props) {
   const { t } = useTranslation();
   return (

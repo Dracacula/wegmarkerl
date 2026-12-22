@@ -16,21 +16,15 @@ export interface MarkerDragOptions {
   selectedId: string | null;
   select(id: string | null): void;
   patch(id: string, patch: Partial<JournalMarker>): void;
-  /** Called once when a press turns into a drag: it flushes pending history and remembers the start. */
   begin(): void;
   commit(label: string): void;
-  /** A drag began: the carried note goes on top. */
   raise?(id: string): void;
-  /** The spine under a sticky: which side of the book a leaf is, and where a box relative to it lands. */
   spine?: {
     sideOf(leafKey: string): LeafSide;
     place(box: StickyBox, leafKey: string): { box: StickyBox; anchor?: JournalMarkerAnchor };
   };
-  /** Puts the document back to where `begin` found it. */
   cancelEdit(): void;
-  /** A press on a marker that neither moved nor dragged a handle. */
   onTap?(id: string, wasSelected: boolean): void;
-  /** A tray tile was dragged and released over a leaf: where, in percent of that leaf (outside 0..100 when it is just past the edge). */
   onTileDrop?(kind: string, leafKey: string, point: { x: number; y: number }): void;
 }
 
@@ -40,7 +34,6 @@ interface Session {
   pointerId: number;
   pointer: Input['pointer'];
   id: string;
-  /** Selected before this press: only then may it move. */
   wasSelected: boolean;
   section: HTMLElement;
   handle?: 'resize' | 'rotate';
@@ -49,7 +42,6 @@ interface Session {
   leafKey: string;
   leaf: DOMRect;
   centre: { x: number; y: number };
-  /** Edge markers: the edge and offset the slide is measured from, and the pointer position (page %) at that moment. */
   base: { edge: MarkerEdge; offset: number; pointer: { x: number; y: number } };
   phase: Phase;
 }
@@ -70,7 +62,6 @@ const LEAF = '[data-marker-leaf]';
 
 const pct = (e: { clientX: number; clientY: number }, leaf: DOMRect) => ({ x: ((e.clientX - leaf.left) / leaf.width) * 100, y: ((e.clientY - leaf.top) / leaf.height) * 100 });
 
-/** Pointer handling for ribbons, tabs and sticky notes in design mode. Only a finger that swipes over an unselected marker reaches the page turn. */
 export function useMarkerDrag(options: MarkerDragOptions) {
   const opts = useRef(options);
   opts.current = options;
@@ -261,7 +252,6 @@ export function useMarkerDrag(options: MarkerDragOptions) {
     [finish],
   );
 
-  /** Escape mid-drag: true when a drag was running and has been undone. */
   const cancel = useCallback((): boolean => {
     if (tile.current) {
       const carrying = tile.current.ghost !== undefined;

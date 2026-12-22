@@ -53,18 +53,15 @@ interface Props {
   zoom: number;
   onZoom(zoom: number): void;
   onReset(): void;
-  /** Where the photo lands on the page; absent where the place sets shape and size. */
   box?: ElementRect;
   frameRatio: number;
   onResize(change: { shape: FitShape } | { size: FitSize }): void;
   index: number;
   total: number;
   onStep(by: number): void;
-  /** The photo goes into a cover's window. */
   cover: boolean;
 }
 
-/** Zoom, then the frame's shape and size, or the way through a gallery's photos. */
 export function FitPanel({ zoom, onZoom, onReset, box, frameRatio, onResize, index, total, onStep, cover }: Props) {
   const { t } = useTranslation();
   const preset = box ? presetOf(box) : {};

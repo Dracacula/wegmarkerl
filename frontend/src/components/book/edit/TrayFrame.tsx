@@ -11,15 +11,12 @@ export type TrayVariant = 'desk' | 'sheet' | 'side';
 export interface TrayTab {
   id: string;
   label: string;
-  /** Names the tab to assistive tech and as its tooltip, where the visible text is shorter. */
   description?: string;
   icon?: ReactNode;
 }
 
 export interface TrayPanelContext {
-  /** Sheet or side column: controls reach the touch size. */
   touch: boolean;
-  /** Controls wrap onto further rows instead of scrolling sideways. */
   wrap: boolean;
 }
 
@@ -28,15 +25,12 @@ interface TrayFrameProps {
   tabs: readonly TrayTab[];
   active: string;
   onSelect(id: string): void;
-  /** Names the region. */
   label: string;
-  /** Counts up whenever the toolbox is asked to open fully. */
   expandRequest?: number;
   rootAttrs?: Record<`data-${string}`, string>;
   children(context: TrayPanelContext): ReactNode;
 }
 
-/** Scrolls a row just far enough that `item` is clear of its faded edges. */
 function reveal(row: HTMLElement, item: Element) {
   const box = item.getBoundingClientRect();
   const { left, right } = row.getBoundingClientRect();
@@ -46,7 +40,6 @@ function reveal(row: HTMLElement, item: Element) {
   else if (cutEnd > 0) row.scrollLeft += cutEnd;
 }
 
-/** The toolbox's chrome: the desk tray, the phone sheet or the side column, with a tab row and one panel. What the tabs hold is the caller's. */
 export function TrayFrame({ variant, tabs, active, onSelect, label, expandRequest = 0, rootAttrs, children }: TrayFrameProps) {
   const { t } = useTranslation();
   const tabsWheel = useWheelScrollX();

@@ -7,20 +7,14 @@ export interface TrayTileProps {
   label: string;
   icon: ReactNode;
   disabled?: boolean;
-  /** Why the tile is off: it becomes the tooltip and the description. */
   reason?: string;
-  /** The side sheet scrolls down, so a tile must leave vertical pans to it. */
   touchAction: 'pan-x' | 'pan-y';
-  /** Data attributes that make the tile a drag source. */
   drag?: Record<string, string | undefined>;
-  /** Set on tiles that are a choice: the chosen one is marked. */
   pressed?: boolean;
-  /** A short flag over the thumbnail. */
   badge?: string;
   onPick(): void;
 }
 
-/** The toolbox's one tile: tap picks it, a drag carries it. A disabled one stays in the tray with its reason as the tooltip and cannot be picked up. */
 export function TrayTile({ testId, label, icon, disabled = false, reason, touchAction, drag, pressed, badge, onPick }: TrayTileProps) {
   return (
     <button

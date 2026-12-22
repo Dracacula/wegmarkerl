@@ -9,12 +9,10 @@ import type { BookEdits } from '../state/editingApi';
 
 interface Props extends TrayPanelContext {
   contents: JournalBookContents;
-  /** Chapters listed on the contents, for the days the book shows while it follows the auto rule. */
   listedChapters: number;
   edits: BookEdits;
 }
 
-/** The contents page's look in the toolbox: its design and how many days it lists. Each pick is one undo step. */
 export function ContentsOptions({ contents, listedChapters, edits, touch, wrap }: Props) {
   const { t } = useTranslation();
   const days = resolveContentsDays(contents.days, listedChapters);

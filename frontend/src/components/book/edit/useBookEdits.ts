@@ -10,11 +10,9 @@ import type { PhotoPickRequest } from './PhotoPickerDialog';
 import { useCoalescedCommit } from './useCoalescedCommit';
 import type { PhotoFitRequest } from './usePhotoPicker';
 
-/** Every cover, bookplate and contents change goes through the book document, so it is saved with it and undone with it. */
 interface Options extends Pick<UseBookResult, 'book' | 'history'> {
   pickPhoto(request: PhotoPickRequest): void;
   fitPhoto(request: PhotoFitRequest): void;
-  /** The name the cover shows while none is written on it. */
   displayName: string;
 }
 
@@ -32,7 +30,6 @@ export function useBookEdits({ book, history, pickPhoto, fitPhoto, displayName }
       live.current.history.commit('pending');
       mark.current = { doc: live.current.book.getDoc(), depth: live.current.history.depth };
     };
-    /** False when the history moved under the field (a toolbar undo): nothing is rewound, the field shows the book as it is. */
     const cancel = () => {
       typing.drop();
       const start = mark.current;
@@ -47,7 +44,6 @@ export function useBookEdits({ book, history, pickPhoto, fitPhoto, displayName }
       live.current.book.update(fn);
       live.current.history.commit(label);
     };
-    /** Keystrokes of one field run together until a pause. */
     const type = (fn: (doc: JournalBookDocument) => JournalBookDocument) => {
       typing.touch();
       live.current.book.update(fn);

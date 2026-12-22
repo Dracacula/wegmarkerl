@@ -16,11 +16,8 @@ export interface ElementOptionsProps {
   groups: readonly OptionGroup[];
   tint: ElementTint;
   onOption(field: string, id: string): void;
-  /** Opens the fit step; absent for elements without a photo. */
   onFit?(): void;
-  /** Touch sizing: every control reaches `TRAY.option.touchPx`. */
   touch?: boolean;
-  /** Controls wrap onto further rows instead of scrolling sideways. */
   wrap?: boolean;
 }
 
@@ -44,7 +41,6 @@ const pick = ({ group, choice, on, touch, tint, onOption }: ControlProps, label:
   onPick: () => onOption(group.field, choice.id),
 });
 
-/** A sticky design is pictured on the note's own paper. */
 function StickyPicture({ element, design }: { element: JournalElement; design: StickyDesign }) {
   const note = element as NoteElement;
   const paper = resolveNotePaperTint(note.stickyColor ?? resolveNoteDesign(note.variant).defaultTint);
@@ -86,7 +82,6 @@ function Chip(props: ControlProps) {
 
 const CONTROL = { tile: Tile, swatch: Swatch, chip: Chip } as const;
 
-/** What the old style popover held, laid out for the toolbox: picture tiles first, then swatches and chips under small labels. */
 export function ElementOptions({ element, groups, tint, onOption, onFit, touch = false, wrap = false }: ElementOptionsProps) {
   const { t } = useTranslation();
   const tiles = groups.filter((g) => presentationOf(g) === 'tile');

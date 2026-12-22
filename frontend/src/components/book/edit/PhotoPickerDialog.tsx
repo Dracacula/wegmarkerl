@@ -12,12 +12,9 @@ import { FOCUS } from '../config/shell';
 
 export interface PhotoPickRequest {
   tripId: string;
-  /** Photos of the page's day when it has any, else every photo of the trip. */
   dayId?: string | null;
   dayNumber?: number | null;
-  /** The element or the cover the photo goes into: the fit step follows the choice. Without it the choice is final. */
   into?: { element: PhotoElement; presets: boolean } | { cover: CoverSubject };
-  /** `box` is set for an element only: the cover window has one place. */
   onPick(attachmentId: string, placed?: PlacedPhoto): void;
 }
 
@@ -25,17 +22,13 @@ interface Props {
   request: PhotoPickRequest | null;
   trip: JournalTripDto | undefined;
   photos: readonly JournalImageDto[];
-  /** True when `photos` are the day's own. */
   ofDay: boolean;
-  /** The photos are those of every trip: there is no trip to upload to. */
   fromAllTrips?: boolean;
   uploadPhoto(tripId: string, file: File): Promise<AttachmentDto>;
-  /** Takes over an image file instead of the dialog's own upload. */
   onFile?(file: File): void;
   onClose(): void;
 }
 
-/** The memories photo picking of the tray and of the tag's Replace: this day's photos, or a new upload. */
 export function PhotoPickerDialog({ request, trip, photos, ofDay, fromAllTrips = false, uploadPhoto, onFile, onClose }: Props) {
   const { t } = useTranslation();
   const input = useRef<HTMLInputElement>(null);

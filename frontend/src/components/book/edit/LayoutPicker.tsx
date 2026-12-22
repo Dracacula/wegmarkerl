@@ -19,7 +19,6 @@ interface ThumbnailProps {
   layout: JournalLayout;
   width?: number;
   height?: number;
-  /** Slots drawn as brass outlines instead of filled (the Assist card). */
   outlined?: boolean;
 }
 
@@ -52,13 +51,11 @@ export function LayoutThumbnail({ layout, width = TRAY.layout.pageW, height = TR
 interface Props {
   currentLayoutId: string | null | undefined;
   suggested: readonly string[];
-  /** The tray has no page to apply to (a cover or contents leaf is on screen). */
   disabled?: boolean;
   touchAction: 'pan-x' | 'pan-y';
   onApply(layoutId: string): void;
 }
 
-/** Every layout a page can take, as a thumbnail of its slots. */
 export function LayoutPicker({ currentLayoutId, suggested, disabled, touchAction, onApply }: Props) {
   const { t } = useTranslation();
   const shown = LAYOUTS.filter((layout) => !layout.internal);

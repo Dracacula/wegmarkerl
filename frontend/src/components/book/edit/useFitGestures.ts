@@ -5,18 +5,14 @@ import type { Point2D } from '../domain/geometry';
 import { centreFit, panFit, zoomFit, type PhotoFit, type Size } from '../domain/photoFit';
 
 interface Options {
-  /** The part of the frame the photo shows through: every distance is measured against it. */
   openingRef: RefObject<HTMLDivElement | null>;
   boxRef: RefObject<HTMLDivElement | null>;
-  /** The photo's width over its height. */
   ratio: number;
-  /** Shape of the opening while it has no size yet. */
   openingRatio: number;
   fit: PhotoFit;
   onFit(fit: PhotoFit): void;
 }
 
-/** One finger or the mouse moves the photo, two fingers zoom it; arrows, plus, minus and 0 do the same from the keyboard. */
 export function useFitGestures({ openingRef, boxRef, ratio, openingRatio, fit, onFit }: Options) {
   const pointers = useRef(new Map<number, Point2D>());
   const [moving, setMoving] = useState(false);

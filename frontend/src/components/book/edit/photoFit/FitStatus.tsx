@@ -11,7 +11,6 @@ interface Props {
   onRetry?(): void;
 }
 
-/** The line under the step: the upload's state first, then a warning about sharpness, else how to move the photo. */
 export function FitStatus({ upload, blurry, box, onRetry }: Props) {
   const { t } = useTranslation();
   return (

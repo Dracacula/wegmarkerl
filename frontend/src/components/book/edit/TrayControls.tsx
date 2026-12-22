@@ -12,7 +12,6 @@ interface ControlProps {
   label: string;
   on: boolean;
   tint: ElementTint;
-  /** Touch sizing: the control reaches `TRAY.option.touchPx`. */
   touch: boolean;
   testId: string;
   presentation?: string;
@@ -28,7 +27,6 @@ const buttonProps = ({ label, on, testId, presentation, onPick }: ControlProps) 
   onClick: onPick,
 });
 
-/** A pick of what is already on does nothing, so it adds no undo step. */
 export const choice = (on: boolean, onPick: () => void) => ({
   on,
   onPick: () => {
@@ -36,7 +34,6 @@ export const choice = (on: boolean, onPick: () => void) => ({
   },
 });
 
-/** A round colour sample, ringed in the tint while on. */
 export function SwatchControl({ color, ...control }: ControlProps & { color: string }) {
   const { label, on, tint, touch } = control;
   const hit = touch ? TRAY.option.touchPx : TRAY.option.swatchPx + 6;
@@ -56,7 +53,6 @@ export function SwatchControl({ color, ...control }: ControlProps & { color: str
   );
 }
 
-/** A text chip, tinted while on. `children` replace the label's text (a picture beside it, say); the label stays the name. */
 export function ChipControl({ fontFamily, children, ...control }: ControlProps & { fontFamily?: string; children?: ReactNode }) {
   const { label, on, tint, touch } = control;
   const style: CSSProperties = {
@@ -74,7 +70,6 @@ export function ChipControl({ fontFamily, children, ...control }: ControlProps &
   );
 }
 
-/** A choice shown as a picture over its name. */
 export function PictureTile({ picture, ...control }: ControlProps & { picture: ReactNode }) {
   const { label, on, tint } = control;
   return (
@@ -89,7 +84,6 @@ export function PictureTile({ picture, ...control }: ControlProps & { picture: R
   );
 }
 
-/** The app's switch, with a touch-sized press area around it. */
 export function SwitchOption({ label, on, touch, testId, onChange }: { label: string; on: boolean; touch: boolean; testId: string; onChange(on: boolean): void }) {
   return (
     <label className="grid flex-none cursor-pointer place-items-center" style={{ minWidth: touch ? TRAY.option.touchPx : undefined, minHeight: touch ? TRAY.option.touchPx : undefined }}>
@@ -98,7 +92,6 @@ export function SwitchOption({ label, on, touch, testId, onChange }: { label: st
   );
 }
 
-/** A plain action (not a choice): no pressed state. */
 export function ActionControl({ label, touch, testId, disabled, onPick, children }: { label: string; touch: boolean; testId: string; disabled?: boolean; onPick(): void; children?: ReactNode }) {
   return (
     <button
@@ -118,7 +111,6 @@ export function ActionControl({ label, touch, testId, disabled, onPick, children
 
 const GROUP_LAYOUT = { chips: 'flex gap-1.5', tiles: 'flex gap-2', swatches: 'flex' } as const;
 
-/** Controls under a small caption, optionally naming the current choice. Every group's controls sit in a box of one height, so groups line up. */
 export function ControlGroup({ title, value, layout, wrap = false, children }: { title: string; value?: string; layout?: keyof typeof GROUP_LAYOUT; wrap?: boolean; children: ReactNode }) {
   const className = layout ? `${GROUP_LAYOUT[layout]} ${wrap ? 'flex-wrap' : ''}` : 'flex';
   return (
@@ -142,7 +134,6 @@ function OptionRow({ children }: { children: ReactNode }) {
   );
 }
 
-/** A tray panel's groups. In the desk tray they lie in one row that the panel scrolls sideways. */
 export function OptionPanel({ touch, wrap, children }: TrayPanelContext & { children: ReactNode }) {
   return !touch && !wrap ? <OptionRow>{children}</OptionRow> : <>{children}</>;
 }

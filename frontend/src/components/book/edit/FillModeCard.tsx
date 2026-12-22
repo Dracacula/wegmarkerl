@@ -12,7 +12,6 @@ interface Props {
   chapterTitle: string;
   mode: FillMode;
   counts: { auto: number; user: number };
-  /** Where focus goes when the card closes; the default is the control that opened it. */
   returnFocusTo?: RefObject<HTMLElement | null>;
   onSelect(mode: FillMode): void;
   onClose(): void;

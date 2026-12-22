@@ -11,7 +11,6 @@ export interface CoverSubject {
   displayName: string;
 }
 
-/** The cover window from the board's top left corner, in stage px. */
 const WINDOW = (() => {
   const { margin } = BOOK_FRAME;
   const { inset, windowW, windowRatio, windowBottom } = COVER_FACE;
@@ -19,7 +18,6 @@ const WINDOW = (() => {
   return { left: inset.left + (boardW - inset.left - inset.right - windowW) / 2, top: boardH - inset.bottom - windowBottom - windowW / windowRatio };
 })();
 
-/** The book's own cover behind the fit step's photo, laid so that its window is exactly the box it is put in. */
 export function CoverWindowStage({ cover: { book, displayName } }: { cover: CoverSubject }) {
   const ref = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0);

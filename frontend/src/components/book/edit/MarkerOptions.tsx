@@ -20,7 +20,6 @@ interface Props extends TrayPanelContext {
 const { minRotation, maxRotation } = MARKER_CATALOG.sticky;
 const ICON = { width: 15, height: 15, 'aria-hidden': true } as const;
 
-/** A selected marker in the toolbox: its colour or paper, rotation, label, and delete. Each pick is one undo step; the label is typed. */
 export function MarkerOptions({ marker, edits, touch, wrap }: Props) {
   const { t } = useTranslation();
   const { set, remove, setText } = edits.markers;

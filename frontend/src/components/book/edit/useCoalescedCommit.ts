@@ -4,7 +4,6 @@ interface History {
   commit(label: string): void;
 }
 
-/** Turns a run of edits into one undo step, committed once none follows for `ms`. */
 export function useCoalescedCommit(history: History, label: string, ms: number) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const live = useRef({ history, label, ms });

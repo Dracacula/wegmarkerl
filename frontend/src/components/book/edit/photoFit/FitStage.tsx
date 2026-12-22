@@ -16,7 +16,6 @@ interface Props extends Pick<ReturnType<typeof useFitGestures>, 'moving' | 'open
   openingRef: RefObject<HTMLDivElement | null>;
   item: FitItem;
   fit: PhotoFit;
-  /** The photo's own size, once it has loaded. */
   photo?: Size;
   ratio: number;
   frameRatio: number;
@@ -26,7 +25,6 @@ interface Props extends Pick<ReturnType<typeof useFitGestures>, 'moving' | 'open
   onPhoto(size: Size): void;
 }
 
-/** The photo in its frame, moved and zoomed by hand; what the frame cuts off shows faintly around it while moving. */
 export function FitStage({ boxRef, openingRef, item, fit, photo, ratio, frameRatio, box, element, cover, moving, opening, handlers, onPhoto }: Props) {
   const { t } = useTranslation();
   const cutOff = (): CSSProperties => {
