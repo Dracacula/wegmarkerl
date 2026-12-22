@@ -7,6 +7,8 @@ import type { BookMode } from '../domain/stageScale';
 import { CoverBoardTurn } from './CoverBoard';
 import { FadeLayer } from './FadeLayer';
 import { LeafPool, LeafSlot, useLeafHosts } from './LeafPool';
+import { PageMarkers } from './MarkerLayer';
+import type { PlacedMarker } from '../domain/markerLooks';
 import { TurnLayer, type SpreadView, type TurnDirection, type TurnDriver } from './TurnLayer';
 import { newTurnDrive, type TurnDrive } from './turnDrive';
 import { useTurnGesture, type GestureContext } from './useTurnGesture';
@@ -15,15 +17,11 @@ import { EDITABLE_TARGET } from '../selectors';
 const NEXT_KEYS = ['ArrowRight', 'PageDown'];
 const PREV_KEYS = ['ArrowLeft', 'PageUp'];
 
-/** What the marker layer needs to know of a running turn. */
 export interface MarkerTurn {
-  /** The leaf the book will be open at. */
   to: number;
-  /** The side the turning sheet is drawn on. */
   pivot: 'left' | 'right';
 }
 
-/** A page as the pool holds it: the open page has a second copy, which is the one that lifts. */
 interface LeafUse {
   leaf: BookLeaf;
   copy: boolean;
@@ -36,7 +34,6 @@ interface ActiveTurn {
   dir: TurnDirection;
   driver: TurnDriver;
   grab: 'top' | 'bottom';
-  /** The cover swings as a stiff board; every other turn peels. */
   board: boolean;
 }
 
@@ -45,22 +42,17 @@ interface Options {
   mode: BookMode;
   index: number;
   setLeafKey(key: string | null): void;
-  /** A dialog is open over the book: neither a swipe nor a key turns the page. */
   paused: boolean;
-  /** Runs before the arrow keys; true means the key was taken. */
   onKey?(event: KeyboardEvent): boolean;
-  /** Design state the swipe must respect; a read-only book has none. */
   gestureContext?: MutableRefObject<GestureContext>;
 }
 
-/** Page turning shared by the owner's book and a share link: requests, the cover board, the peel, the reduced-motion fade, swipes and arrow keys. */
 export function useBookTurning({ sequence, mode, index, setLeafKey, paused, onKey, gestureContext }: Options) {
   const length = sequence.length;
   const reducedMotion = useMediaQuery(REDUCED_MOTION_QUERY, false);
   const drive = useRef<TurnDrive>(newTurnDrive());
   const readOnlyContext = useRef<GestureContext>({ hasSelection: false });
   const [turning, setTurning] = useState<ActiveTurn | null>(null);
-  /** Where the running turn will land once it is let go; null while a finger still holds the page. */
   const running = useRef<{ id: number; landsOn: number | null } | null>(null);
   const turnCount = useRef(0);
   const [fadeFrom, setFadeFrom] = useState<SpreadView | null>(null);
@@ -165,7 +157,6 @@ export function useBookTurning({ sequence, mode, index, setLeafKey, paused, onKe
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [paused]);
 
-  /** While the cover board swings, the pages it opens to, or closes over, lie behind it. */
   const shownIndex = turning?.board && turning.to !== 0 ? turning.to : index;
 
   const hosts = useLeafHosts();
@@ -197,7 +188,7 @@ export function useBookTurning({ sequence, mode, index, setLeafKey, paused, onKe
     return [...new Map(uses.map((use) => [poolId(use), use])).values()];
   };
 
-  /** `warm` builds the pages around the open one ahead of time; designing leaves it off, since there every edit would render them all. */
+  /** Warming while designing would render the neighbour pages on every edit. */
   const pool = (renderLeaf: (leaf: BookLeaf) => ReactNode, warm: boolean) => (
     <LeafPool hosts={hosts} leaves={usedLeaves(warm).map((use) => ({ id: poolId(use), node: renderLeaf(use.leaf) }))} frozen={turning !== null} />
   );
@@ -245,5 +236,30 @@ export function useBookTurning({ sequence, mode, index, setLeafKey, paused, onKe
 
   const markerTurn: MarkerTurn | null = turning && { to: turning.to, pivot: turning.board || mode === 'single' || turning.dir === 'next' ? 'right' : 'left' };
 
-  return { turning: turning !== null, markerTurn, restIndex: index, shownIndex, goTo, step, gesture, overlays, paper, pool };
+  const shellProps = (view: SpreadView, placed: readonly PlacedMarker[]) => {
+    const paperWithMarkers = (leaf: BookLeaf | undefined, lifted?: boolean) =>
+      leaf ? (
+        <>
+          {paper(leaf, lifted)}
+          {turning !== null && <PageMarkers placed={placed} leafKey={leaf.key} />}
+        </>
+      ) : null;
+    const { leftVoid, leftOverlay, rightOverlay } = overlays(paperWithMarkers);
+    return {
+      left: leftVoid ? null : paperWithMarkers(view.left),
+      leftVoid,
+      right: paperWithMarkers(view.right),
+      canPrev: canStep(index, -1, mode, length),
+      canNext: canStep(index, 1, mode, length),
+      onPrev: () => step(-1),
+      onNext: () => step(1),
+      closed: view.right?.kind === 'cover',
+      turning: turning !== null,
+      leftOverlay,
+      rightOverlay,
+      gesture,
+    };
+  };
+
+  return { turning: turning !== null, markerTurn, restIndex: index, shownIndex, goTo, step, shellProps, pool };
 }

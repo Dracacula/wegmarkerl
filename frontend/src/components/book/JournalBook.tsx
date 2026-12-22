@@ -2,33 +2,31 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { useTranslation } from 'react-i18next';
 import { useOptionalAuth } from '@/app/AuthContext';
 import { api } from '@/lib/api';
-import { coverLinenColor } from './config/frontMatter';
-import { LANDSCAPE_PHONE, RIBBON } from './config/shell';
+import { LANDSCAPE_PHONE } from './config/shell';
 import { footSpace } from './domain/bookLayout';
 import {
   buildTabItems,
-  canStep,
   chapterOpenerIndex,
   chapterTitle,
   contentsIndex,
   daysUntilStart,
   normalizeIndex,
-  todayLeafIndex,
   visibleTabs,
   type TabItem,
 } from './domain/bookNavigation';
-import { BOOK_SCOPE_ID, BOOKPLATE_PAGE_ID, CONTENTS_PAGE_ID } from './domain/bookScope';
-import { contentsRows, leafIndexOf, listedChapterCount, type BookLeaf } from './domain/bookSequence';
+import { BOOK_SCOPE_ID } from './domain/bookScope';
+import { contentsRows, leafIndexOf, type BookLeaf } from './domain/bookSequence';
 import { patchPageElement } from './domain/patchElement';
 import { resolveChapterTabs } from './domain/chapterTabs';
+import type { JournalDocumentV2, JournalElement } from './domain/chapterDocument';
+import { visiblePages } from './domain/visiblePages';
 import { ModeSwitch } from './controls/DesignControls';
 import { usePageManagement } from './edit/usePageManagement';
 import { usePhotoPicker } from './edit/usePhotoPicker';
 import { ContentsFlag } from './edit/ContentsFlag';
 import { useBookEdits } from './edit/useBookEdits';
-import { useBookplateTab } from './edit/useBookplateTab';
-import { useChapterTab } from './edit/useChapterTab';
-import { useContentsTab } from './edit/useContentsTab';
+import { useBookPageTabs } from './edit/useBookPageTabs';
+import { useTodayRibbon } from './edit/useTodayRibbon';
 import { useCoverToolbox } from './edit/useCoverToolbox';
 import { useDesignSession } from './edit/useDesignSession';
 import { useHistoryShortcuts } from './edit/useHistoryShortcuts';
@@ -37,24 +35,18 @@ import { hasPendingWork, hasUnsavedWork, useUnsavedGuard } from './state/useUnsa
 import { FailedImagesProvider } from './render/FailedImages';
 import { BookActionsContext, type BookActions } from './render/BookActionsContext';
 import { BookShell } from './render/BookShell';
-import { MarkerLayer, PageMarkers } from './render/MarkerLayer';
-import type { JournalMarker } from './domain/bookMarkers';
-import { lookAt, placeMarkers, settledOffset, type PlacedMarker } from './domain/markerLooks';
-import { anchorLeafKey } from './domain/markerPlacement';
-import { ribbonXAt } from './domain/ribbonPlacement';
-import { MARKER_NUDGE_PCT } from './config/markers';
-import { PAGE_W } from './config/stage';
-import { pageSideOf } from './domain/spine';
+import { MarkerLayer } from './render/MarkerLayer';
+import { placeMarkers, type PlacedMarker } from './domain/markerLooks';
 import { markerLabel } from './render/markerLabel';
 import { useRibbonDrag } from './render/useRibbonDrag';
 import { ChapterEdgeBand } from './render/ChapterEdgeBand';
 import { PhoneChapterFlags } from './render/PhoneChapterFlags';
 import { ChapterTabs } from './render/ChapterTabs';
-import { TodayRibbonControl } from './render/TodayRibbon';
 import { FrontMatterLeaf, type FrontMatter } from './render/FrontMatterLeaf';
 import { UpcomingSlip } from './render/UpcomingSlip';
 import { upcomingSlips, type SlipSpec } from './domain/upcomingSlips';
-import { Lightbox, type LightboxState } from './render/Lightbox';
+import { LinenScope } from './render/LinenScope';
+import { useLightbox } from './render/useLightbox';
 import { PageStage } from './render/PageStage';
 import { DeskActions } from './render/DeskActions';
 import { deskActionItems } from './render/deskActionItems';
@@ -68,22 +60,19 @@ import { useBookTurning } from './render/useBookTurning';
 import { UnsavedDialog } from './render/UnsavedDialog';
 import { useChapterSharingChrome } from './render/useChapterSharingChrome';
 
-/** The app header sizes itself from these tokens; a phone held sideways gives that height to the book. */
 const LANDSCAPE_HEADER_VARS = { '--header-height': `${LANDSCAPE_PHONE.headerH}px`, '--mobile-header-height': `${LANDSCAPE_PHONE.headerH}px` } as CSSProperties;
 
 export interface BookHeaderChrome {
   center?: ReactNode;
   actions?: ReactNode;
-  /** The book is being designed: the header drops what only reading needs (logo on the phone, Atlas and Journal nav). */
   design?: boolean;
 }
 
 export interface JournalBookProps {
   initialTripId?: string;
   onNavigateToAtlas(code?: string): void;
-  /** The header it draws must be `relative`: the switch is centred on it. Not called on the portrait phone once the book is up: its own bar is the only one there. */
+  /** The header it draws must be `relative`: the switch is centred on it. */
   renderHeader?(chrome: BookHeaderChrome): ReactNode;
-  /** The app's mark and settings, which the phone bar and its menu carry. */
   app?: BookAppChrome;
 }
 
@@ -96,7 +85,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
   const { mode, trayDock, landscapePhone } = useBookLayout();
 
   const [leafKey, setLeafKey] = useState<string | null>(null);
-  const [lightbox, setLightbox] = useState<LightboxState | null>(null);
+  const lightbox = useLightbox();
   const [chapterListRequest, setChapterListRequest] = useState(0);
   const lastChapterId = useRef<string | undefined>(undefined);
   useEffect(() => setLeafKey(null), [initialTripId]);
@@ -109,74 +98,41 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
   const keyedIndex = leafIndexOf(sequence, leafKey);
   const index = normalizeIndex(keyedIndex >= 0 ? keyedIndex : startIndex, mode, length);
 
-  const lightboxOpen = lightbox !== null;
   const designKey = useRef<(event: KeyboardEvent) => boolean>(() => false);
   const gestureContext = useRef({ hasSelection: false });
-  const { turning, markerTurn, restIndex, shownIndex, goTo, step, gesture: turnHandlers, overlays, paper: pooledPaper, pool } = useBookTurning({
+  const { turning, markerTurn, restIndex, shownIndex, goTo, step, shellProps, pool } = useBookTurning({
     sequence,
     mode,
     index,
     setLeafKey,
-    paused: lightboxOpen,
+    paused: lightbox.isOpen,
     onKey: (event) => designKey.current(event),
     gestureContext,
   });
   const { view, shown, pageText, stack } = pagerState(t, sequence, shownIndex, mode);
   const photos = usePhotoPicker({ trips, uploadPhoto: bookState.uploadPhoto });
-  const visible = [view.left, view.right].flatMap((leaf) =>
-    leaf?.kind === 'contents' && (leaf.pageIndex ?? 0) === 0
-      ? [{ tripId: BOOK_SCOPE_ID, pageId: CONTENTS_PAGE_ID }]
-      : leaf?.kind === 'inside-cover'
-      ? [{ tripId: BOOK_SCOPE_ID, pageId: BOOKPLATE_PAGE_ID }]
-      : leaf?.tripId && leaf.pageIndex !== undefined && chapter(leaf.tripId)?.doc.pages[leaf.pageIndex]
-      ? [{ tripId: leaf.tripId, pageId: chapter(leaf.tripId)!.doc.pages[leaf.pageIndex].id }]
-      : []
-  );
+  const visible = visiblePages(view, chapter);
   const edits = useBookEdits({ ...bookState, pickPhoto: photos.open, fitPhoto: photos.fit, displayName });
-  useHistoryShortcuts({ history: bookState.history, paused: lightboxOpen });
+  useHistoryShortcuts({ history: bookState.history, paused: lightbox.isOpen });
   const trayVariant = trayDock === 'side' ? 'side' : mode === 'spread' ? 'desk' : 'sheet';
   useBookFoil(book.doc.cover);
-  const contentsTab = useContentsTab({
-    active: [view.left, view.right].some((leaf) => leaf?.kind === 'contents'),
-    contents: book.doc.contents,
-    listedChapters: listedChapterCount(sequence, book.doc),
-    edits,
-  });
-  const bookplateTab = useBookplateTab({ active: [view.left, view.right].some((leaf) => leaf?.kind === 'inside-cover'), bookplate: book.doc.bookplate, edits });
   const chapterLooks = resolveChapterTabs(book.doc, trips.map((trip) => trip.tripId));
-  const chapterLeaf = [view.right, view.left].find((leaf) => leaf?.tripId && leaf.kind !== 'padding');
-  const chapterTab = useChapterTab({ tripId: chapterLeaf?.tripId, look: chapterLeaf?.tripId ? chapterLooks.get(chapterLeaf.tripId) : undefined, edits });
+  const pageTabs = useBookPageTabs({ view, doc: book.doc, looks: chapterLooks, sequence, edits });
   const pageIdOf = (leaf: BookLeaf) => (leaf.tripId && leaf.pageIndex !== undefined ? chapter(leaf.tripId)?.doc.pages[leaf.pageIndex]?.id : undefined);
   const dayIdOf = (leaf: BookLeaf) => (leaf.tripId && leaf.pageIndex !== undefined ? chapter(leaf.tripId)?.doc.pages[leaf.pageIndex]?.dayId ?? undefined : undefined);
-  const todayLeaf = sequence[todayLeafIndex(sequence, trips, dayIdOf, today)] as BookLeaf | undefined;
-  const todaySide = todayLeaf ? pageSideOf(todayLeaf.key, sequence) : 'right';
-  const todayOpen = todayLeaf !== undefined && [view.left, view.right].includes(todayLeaf);
-  const placedRef = useRef<readonly PlacedMarker[]>([]);
-  const settleRibbon = (marker: JournalMarker, dir?: 1 | -1): JournalMarker => {
-    const leafKey = marker.kind === 'ribbon' ? anchorLeafKey(marker, sequence, pageIdOf) : undefined;
-    if (leafKey === undefined) return marker;
-    const from = placedRef.current.find((entry) => entry.marker.id === marker.id)?.marker.offset ?? marker.offset ?? 50;
-    const offset = dir ? from + dir * MARKER_NUDGE_PCT : (marker.offset ?? 50);
-    return { ...marker, offset: settledOffset({ id: marker.id, offset, leafIndex: leafIndexOf(sequence, leafKey) }, placedRef.current, mode, dir && { from, dir }) };
-  };
-  const steppedToday = (dir: 1 | -1): number => {
-    const own = placedRef.current.find((entry) => entry.marker.today);
-    const from = own?.marker.offset ?? 50;
-    const step = (RIBBON.nudgePx / PAGE_W) * 100;
-    return own ? ribbonXAt(settledOffset({ id: own.marker.id, offset: from + dir * step, leafIndex: own.leafIndex }, placedRef.current, mode, { from, dir }), todaySide) : 0;
-  };
+  const todayRibbon = useTodayRibbon({ sequence, trips, today, view, mode, pageIdOf, dayIdOf });
   const design = useDesignSession({
     book: bookState,
-    markers: { list: book.doc.markers, edits, view: { left: view.left, right: view.right }, pageIdOf, settle: settleRibbon },
+    markers: { list: book.doc.markers, edits, view: { left: view.left, right: view.right }, pageIdOf, settle: todayRibbon.settle },
     onHoldEdge: (dir) => step(dir === 'next' ? 1 : -1),
     visible,
     trayVariant,
-    ribbon: { colour: book.doc.ribbon?.colour, foil: book.doc.cover.foil, shown: todayOpen, edits, stepped: steppedToday },
+    ribbon: { colour: book.doc.ribbon?.colour, foil: book.doc.cover.foil, shown: todayRibbon.open, edits, stepped: todayRibbon.stepped },
     pickPhoto: photos.open,
     openFit: photos.fit,
-    pageTabs: [bookplateTab, contentsTab, chapterTab].filter((tab) => tab !== undefined),
+    pageTabs,
   });
-  const ribbonDrag = useRibbonDrag({ design: design.design, selected: design.ribbon.selected, x: book.doc.ribbon?.x, side: todaySide, onSelect: design.ribbon.select, onMove: design.ribbon.move });
+  const ribbonDrag = useRibbonDrag({ design: design.design, selected: design.ribbon.selected, x: book.doc.ribbon?.x, side: todayRibbon.side, onSelect: design.ribbon.select, onMove: design.ribbon.move });
   const onCover = design.design && view.right?.kind === 'cover';
   const coverToolbox = useCoverToolbox({ active: onCover, cover: book.doc.cover, displayName, edits, variant: trayVariant });
   const reveal = useCallback((key: string) => goTo(sequence.findIndex((leaf) => leaf.key === key)), [goTo, sequence]);
@@ -208,12 +164,12 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
   fitPhoto.current = design.fitPhoto;
   const actions = useMemo<BookActions>(
     () => ({
-      openLightbox: (images, imageIndex, origin) => setLightbox({ images, index: imageIndex, origin }),
+      openLightbox: lightbox.open,
       openCountry: (code) => onNavigateToAtlas(code),
       commitEdit: commitHistory,
       fitPhoto: (attachmentId) => fitPhoto.current(attachmentId),
     }),
-    [onNavigateToAtlas, commitHistory]
+    [onNavigateToAtlas, commitHistory, lightbox.open]
   );
 
   if (isLoading) {
@@ -243,6 +199,10 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
 
   const tripById = new Map(trips.map((trip) => [trip.tripId, trip]));
 
+  const patchElementIn = (target: ReturnType<typeof chapter>, indexIn: (doc: JournalDocumentV2) => number) =>
+    (elementId: string, fn: (element: JournalElement) => JournalElement) =>
+      target?.update((current) => patchPageElement(current, indexIn(current), elementId, fn));
+
   const renderLeaf = (leaf: BookLeaf | undefined) => {
     if (!leaf) return null;
     const trip = leaf.tripId ? tripById.get(leaf.tripId) : undefined;
@@ -266,11 +226,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
             </>
           ) : undefined
         }
-        onPatchElement={
-          canEdit && doc
-            ? (elementId, fn) => doc.update((current) => patchPageElement(current, pageIndex, elementId, fn))
-            : undefined
-        }
+        onPatchElement={canEdit && doc ? patchElementIn(doc, () => pageIndex) : undefined}
       />
     );
   };
@@ -282,10 +238,8 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
   const { shown: tabItems, hidden } = visibleTabs(tabs);
 
   const selectTab = (item: TabItem) => goTo(item.kind === 'contents' ? contentsIndex(sequence) : chapterOpenerIndex(sequence, item.tripId!));
-  const todayDayId = todayLeaf && dayIdOf(todayLeaf);
-  const todayNumber = trips.flatMap((trip) => trip.days ?? []).find((day) => day.dayId === todayDayId)?.dayNumber;
   if (activeTripId) lastChapterId.current = activeTripId;
-  const openTripId = todayLeaf?.tripId ?? lastChapterId.current;
+  const openTripId = todayRibbon.leaf?.tripId ?? lastChapterId.current;
   const coverPhotoId = book.doc.cover.photoAttachmentId;
   const front: FrontMatter = {
     book: book.doc,
@@ -301,14 +255,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
       selectedId: design.selectedId,
       overlayFor: (pageId) => design.overlayFor(chapter(BOOK_SCOPE_ID)?.doc.pages.find((p) => p.id === pageId) ?? null, BOOK_SCOPE_ID),
       onPatchElement: (pageId, elementId, fn) =>
-        chapter(BOOK_SCOPE_ID)?.update((current) =>
-          patchPageElement(
-            current,
-            current.pages.findIndex((p) => p.id === pageId),
-            elementId,
-            fn
-          )
-        ),
+        patchElementIn(chapter(BOOK_SCOPE_ID), (current) => current.pages.findIndex((p) => p.id === pageId))(elementId, fn),
     },
   };
 
@@ -360,7 +307,6 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
       : {}),
   };
 
-  /** The turning sheet draws its pages through this too, so the band does not pop in after the turn. */
   const withEdgeBand = (leaf: BookLeaf | undefined) => {
     const side = leaf && leafIndexOf(sequence, leaf.key) % 2 === 1 ? 'left' : 'right';
     const look = mode === 'spread' && leaf?.kind === 'opener' && leaf.tripId ? chapterLooks.get(leaf.tripId) : undefined;
@@ -373,20 +319,11 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
       </>
     );
   };
-  const placed = placeMarkers(book.doc.markers, sequence, pageIdOf, todayLeaf && { leafKey: todayLeaf.key, x: ribbonDrag.x, colour: book.doc.ribbon?.colour }, mode);
-  placedRef.current = placed;
-  const paper = (leaf: BookLeaf | undefined, lifted?: boolean) =>
-    leaf ? (
-      <>
-        {pooledPaper(leaf, lifted)}
-        {turning && <PageMarkers placed={placed} leafKey={leaf.key} />}
-      </>
-    ) : null;
-  const { leftVoid, leftOverlay, rightOverlay } = overlays(paper);
+  const placed = placeMarkers(book.doc.markers, sequence, pageIdOf, todayRibbon.leaf && { leafKey: todayRibbon.leaf.key, x: ribbonDrag.x, colour: book.doc.ribbon?.colour }, mode);
+  todayRibbon.track(placed);
+  const shell = shellProps(view, placed);
   const flagOf = (leaf: BookLeaf | undefined) => pages.flag(leaf) ?? (design.design && leaf?.kind === 'contents' ? <ContentsFlag /> : undefined);
-  const todayLabel = todayNumber == null ? t('book.ribbon.tip.today') : t('book.ribbon.tip.todayDay', { day: todayNumber });
-  const labelOf = (entry: PlacedMarker) => markerLabel(t, entry, sequence[entry.leafIndex], todayLabel);
-  const todayMark = todayOpen && !turning ? placed.find((entry) => entry.marker.today) : undefined;
+  const labelOf = (entry: PlacedMarker) => markerLabel(t, entry, sequence[entry.leafIndex], todayRibbon.label);
   return (
     <>
       {mode === 'single' ? null : landscapePhone ? (
@@ -399,41 +336,31 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
       <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
     <FailedImagesProvider>
     <BookActionsContext.Provider value={actions}>
-      <div className="contents" style={{ '--book-linen': coverLinenColor(book.doc.cover.linen) } as CSSProperties}>
+      <LinenScope linen={book.doc.cover.linen}>
         <BookShell
           mode={mode}
-          left={leftVoid ? null : paper(view.left)}
-          leftVoid={leftVoid}
-          right={paper(view.right)}
+          {...shell}
           stack={stack}
           header={phone.header}
           banner={sharingChrome.banner}
           leftFlag={mode === 'spread' ? flagOf(view.left) : undefined}
           rightFlag={mode === 'spread' ? flagOf(view.right) : undefined}
           pageLabel={pageText}
-          canPrev={canStep(index, -1, mode, length)}
-          canNext={canStep(index, 1, mode, length)}
-          onPrev={() => step(-1)}
-          onNext={() => step(1)}
-          closed={view.right?.kind === 'cover'}
           leftSlip={slipNodes(slips.left)}
           rightSlip={slipNodes(slips.right)}
-          gesture={design.pointerHandlers(turnHandlers)}
+          gesture={design.pointerHandlers(shell.gesture)}
           hasSelection={design.selectedId !== undefined || design.markerId !== null}
           tray={onCover ? coverToolbox.node : design.tray}
           landscapePhone={landscapePhone}
           footSpace={footSpace({ mode, landscapePhone, markers: placed.length })}
-          turning={turning}
           designing={design.design}
-          leftOverlay={leftOverlay}
-          rightOverlay={rightOverlay}
           markers={
             <MarkerLayer
               placed={placed}
               openIndex={restIndex}
               mode={mode}
               leaves={view}
-              leftVoid={leftVoid}
+              leftVoid={shell.leftVoid}
               turn={markerTurn}
               interactive={design.design}
               selectedId={design.markerId}
@@ -444,7 +371,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
           }
           fixtures={
             <>
-              {mode === 'single' && tabItems.length > 1 && <PhoneChapterFlags items={tabItems} inert={design.selectedId !== undefined || design.markerId !== null || design.ribbon.selected} behindRibbon={design.design && todayOpen} underCover={restIndex === 0} onOpen={() => setChapterListRequest((n) => n + 1)} />}
+              {mode === 'single' && tabItems.length > 1 && <PhoneChapterFlags items={tabItems} inert={design.selectedId !== undefined || design.markerId !== null || design.ribbon.selected} behindRibbon={design.design && todayRibbon.open} underCover={restIndex === 0} onOpen={() => setChapterListRequest((n) => n + 1)} />}
               {mode === 'spread' && <ChapterTabs items={tabItems} hidden={hidden} underCover={restIndex === 0} onSelect={selectTab} onMore={() => goTo(contentsIndex(sequence))} />}
               {design.design && !turning && mode === 'spread' && (
                 <>
@@ -452,24 +379,13 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
                   {pages.addButton(view.right, 'foreEdge')}
                 </>
               )}
-              {todayMark && design.design && (
-                <TodayRibbonControl look={lookAt(todayMark, restIndex, mode)} spread={mode === 'spread'} label={todayLabel} selected={design.ribbon.selected} onSelect={design.ribbon.select} handlers={ribbonDrag.handlers} />
-              )}
-              {todayMark && !design.design && (
-                <span data-testid="today-ribbon-label" className="sr-only">
-                  {todayLabel}
-                </span>
-              )}
+              {todayRibbon.control({ design: design.design, turning, placed, restIndex, selected: design.ribbon.selected, onSelect: design.ribbon.select, handlers: ribbonDrag.handlers })}
               {pool(withEdgeBand, !design.design)}
             </>
           }
         />
-      </div>
-      <Lightbox
-        state={lightbox}
-        onIndexChange={(next) => setLightbox((cur) => (cur ? { ...cur, index: next } : cur))}
-        onClose={() => setLightbox(null)}
-      />
+      </LinenScope>
+      {lightbox.node}
       {design.moveDialog(tripById)}
       {pages.dialogs}
       {sharingChrome.sheets}

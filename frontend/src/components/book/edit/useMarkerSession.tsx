@@ -13,6 +13,7 @@ import { anchorLeafKey } from '../domain/markerPlacement';
 import type { MarkerEditing } from '../render/MarkerLayer';
 import { MarkerOptions } from './MarkerOptions';
 import { MarkersTab } from './MarkersTab';
+import { tabIcon } from './pageTabs';
 import type { TrayPageTab } from './Tray';
 import type { BookEdits } from '../state/editingApi';
 import { useMarkerDrag } from './useMarkerDrag';
@@ -25,13 +26,10 @@ interface Options {
   list: readonly JournalMarker[];
   edits: BookEdits;
   history: UseBookResult['history'];
-  /** The leaves on screen: a tap adds to the right one, else the left. */
   view: { left?: BookLeaf; right?: BookLeaf };
   sequence: readonly BookLeaf[];
   pageIdOf(leaf: BookLeaf): string | undefined;
-  /** A ribbon at the nearest place free of other ribbons; with `dir`, the next one that way. Other markers stay as they are. */
   settle(marker: JournalMarker, dir?: 1 | -1): JournalMarker;
-  /** A marker was selected: whatever else was selected is let go. */
   onSelected(): void;
 }
 
@@ -39,12 +37,10 @@ const ARROW_DELTA: Record<string, [number, number]> = { ArrowLeft: [-1, 0], Arro
 
 const FOCUSED_CONTROL = 'button, a[href], [role="button"], [role="tab"]';
 
-/** Enter belongs to a focused button or tab, unless that is the marker itself. */
 const enterIsTaken = (target: EventTarget | null) => target instanceof Element && !!target.closest(FOCUSED_CONTROL) && !target.closest(MARKER);
 
 const KIND_ICON = { ribbon: Ribbon, tab: Bookmark, sticky: StickyNote } as const;
 
-/** The book's markers while designing: selection, drag, tap and drop adds, the Markers tab, the selected marker's tab, in-place sticky text and keys. */
 export function useMarkerSession({ design, list, edits, history, view, sequence, pageIdOf, settle, onSelected }: Options) {
   const { t } = useTranslation();
   const [markerId, setMarkerId] = useState<string | null>(null);
@@ -186,7 +182,7 @@ export function useMarkerSession({ design, list, edits, history, view, sequence,
       pageId: TRAY_PAGE_TABS.markers,
       passive: true,
       label: t('book.markers.tray.tab'),
-      icon: <Bookmark aria-hidden="true" width={15} height={15} />,
+      icon: tabIcon(Bookmark),
       render: ({ touch, wrap }) => <MarkersTab touch={touch} wrap={wrap} full={full} canAdd={canAddTo} onAdd={addByTap} />,
     },
   ];
@@ -196,7 +192,7 @@ export function useMarkerSession({ design, list, edits, history, view, sequence,
       pageId: TRAY_PAGE_TABS.marker,
       lead: { request: leadRequest },
       label: t(`book.markers.name.${marker.kind}`),
-      icon: <Icon aria-hidden="true" width={15} height={15} style={{ color: marker.kind === 'sticky' ? `var(--book-sticky-${marker.tint ?? MARKER_CATALOG.stickyTints[0]})` : `var(--book-tab-${marker.colour ?? 'brass'})` }} />,
+      icon: tabIcon(Icon, { color: marker.kind === 'sticky' ? `var(--book-sticky-${marker.tint ?? MARKER_CATALOG.stickyTints[0]})` : `var(--book-tab-${marker.colour ?? 'brass'})` }),
       render: ({ touch, wrap }) => <MarkerOptions marker={marker} edits={edits} touch={touch} wrap={wrap} />,
     });
   }
