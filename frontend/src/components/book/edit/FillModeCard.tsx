@@ -6,6 +6,7 @@ import { CHROME_TITLE, FOCUS } from '../config/shell';
 import { findLayout } from '../domain/catalog';
 import type { FillMode } from '../domain/chapterTypes';
 import { LayoutThumbnail } from './LayoutPicker';
+import { radioArrowTarget } from '../render/radioArrowTarget';
 
 interface Props {
   open: boolean;
@@ -22,10 +23,8 @@ export function FillModeCard({ open, chapterTitle, mode, counts, returnFocusTo, 
   const group = useRef<HTMLDivElement>(null);
 
   const move = (event: KeyboardEvent, from: number) => {
-    const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0;
-    if (step === 0) return;
-    event.preventDefault();
-    const next = FILL_MODE_OPTIONS[(from + step + FILL_MODE_OPTIONS.length) % FILL_MODE_OPTIONS.length];
+    const next = radioArrowTarget(event, FILL_MODE_OPTIONS, from);
+    if (!next) return;
     onSelect(next.id);
     group.current?.querySelector<HTMLElement>(`[data-testid="fill-mode-${next.id}"]`)?.focus();
   };
