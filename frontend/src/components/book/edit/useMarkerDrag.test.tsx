@@ -118,14 +118,36 @@ describe('useMarkerDrag taps and tiles', () => {
     expect(calls.tap).toHaveBeenCalledWith('s1', true);
   });
 
-  it.each([
-    ['mouse', mouse],
-    ['finger', finger],
-  ])('a %s drag on an unselected marker selects it and leaves it in place', (_name, ptr) => {
+  it('a finger swipe over an unselected marker turns the page and does not select it', () => {
     const { calls, latest } = setup();
-    press(stickyNode(), 250, 300, ptr);
-    move(300, 310, ptr);
-    release(300, 310, ptr);
+    press(stickyNode(), 250, 300, finger);
+    move(200, 305, finger);
+    release(150, 305, finger);
+    expect(calls.onTurnStart).toHaveBeenCalledTimes(1);
+    expect(calls.select).not.toHaveBeenCalled();
+    expect(calls.tap).not.toHaveBeenCalled();
+    expect(calls.begin).not.toHaveBeenCalled();
+    expect(stickyX(latest)).toBe(sticky.x);
+  });
+
+  it('a finger that wanders up or down from a marker selects nothing; a tap selects it once', () => {
+    const { calls } = setup();
+    press(stickyNode(), 250, 300, finger);
+    move(252, 340, finger);
+    release(252, 340, finger);
+    expect(calls.select).not.toHaveBeenCalled();
+    expect(calls.tap).not.toHaveBeenCalled();
+    press(stickyNode(), 250, 300, finger);
+    release(251, 301, finger);
+    expect(calls.select).toHaveBeenCalledExactlyOnceWith('s1');
+    expect(calls.tap).toHaveBeenCalledExactlyOnceWith('s1', false);
+  });
+
+  it('a mouse drag on an unselected marker selects it and leaves it in place', () => {
+    const { calls, latest } = setup();
+    press(stickyNode(), 250, 300);
+    move(300, 310);
+    release(300, 310);
     expect(calls.select).toHaveBeenCalledWith('s1');
     expect(calls.begin).not.toHaveBeenCalled();
     expect(calls.commit).not.toHaveBeenCalled();

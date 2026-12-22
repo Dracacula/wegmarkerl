@@ -359,7 +359,7 @@ export function useDragController(opts: DragControllerOptions) {
       });
       if (decision === 'turn') {
         session.current = null;
-        if (s.target === 'paper' && optsRef.current.selected) optsRef.current.select(null);
+        if (optsRef.current.selected) optsRef.current.select(null);
         return;
       }
       const began = decision === 'drag' ? beginDrag(s) : decision === 'resize' || decision === 'rotate' ? beginHandle(s, decision) : true;
@@ -369,8 +369,8 @@ export function useDragController(opts: DragControllerOptions) {
         return;
       }
       if (s.phase === 'pending') {
-        // Without capture, a release outside the book would leave the press open.
-        if (s.target === 'item' && Math.hypot(s.last.x - s.start.x, s.last.y - s.start.y) >= DRAG_START_PX) event.currentTarget.setPointerCapture?.(event.pointerId);
+        // Without capture, a release outside the book would leave the press open. A finger is captured by what it touched.
+        if (s.target === 'item' && s.pointer !== 'touch' && Math.hypot(s.last.x - s.start.x, s.last.y - s.start.y) >= DRAG_START_PX) event.currentTarget.setPointerCapture?.(event.pointerId);
         return;
       }
       event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -400,7 +400,7 @@ export function useDragController(opts: DragControllerOptions) {
     if (s.phase === 'pending') {
       session.current = null;
       if (s.target === 'paper') select(null);
-      else if (s.ref && s.target !== 'handle') select(s.ref);
+      else if (s.ref && s.target !== 'handle' && decide({ pointer: s.pointer, target: s.target, dx: s.last.x - s.start.x, dy: s.last.y - s.start.y, pointers: 1 }) === 'select') select(s.ref);
     } else if (s.phase === 'drag' && s.tray) {
       const { tripId, type, value } = s.tray;
       const drop = landing(s);

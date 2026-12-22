@@ -20,7 +20,7 @@ function startsTurn(dx: number, dy: number): boolean {
   return Math.abs(dx) > TURN_START_PX && Math.abs(dx) > Math.abs(dy) * TURN_HORIZONTAL_RATIO;
 }
 
-/** An unselected item only takes the selection, whatever the pointer does; a selected one moves. Only empty paper turns. */
+/** A selected item moves. An unselected one takes the selection: from a mouse or pen however far it moves, from a finger only by a tap, so a swipe over it turns the page like one on paper. */
 export function decide(input: Input): Decision {
   const { target, dx, dy, pointers } = input;
   if (pointers >= 2) return target === 'selected-item' ? 'pinch' : 'none';
@@ -37,7 +37,8 @@ export function decide(input: Input): Decision {
     case 'selected-item':
       return dragging ? 'drag' : 'select';
     case 'item':
-      return 'select';
+      if (input.pointer !== 'touch' || Math.hypot(dx, dy) <= TURN_START_PX) return 'select';
+      return startsTurn(dx, dy) ? 'turn' : 'none';
   }
 }
 

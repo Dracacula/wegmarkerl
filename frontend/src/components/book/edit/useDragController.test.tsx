@@ -143,7 +143,33 @@ describe('useDragController', () => {
     expect(onCommit.mock.calls[0][0].box.x).not.toBe(el.x);
   });
 
-  it.each(['mouse', 'touch', 'pen'] as const)('%s: moving during the press on an unselected element only selects it', (pointerType) => {
+  it('a finger swipe over an unselected element selects nothing and moves nothing; a tap selects it', () => {
+    const { onCommit, select, opts } = setup({ selected: null });
+    const t = { pointerId: 1, pointerType: 'touch' };
+    const press = (x: number, y: number) => {
+      fireEvent.pointerDown(screen.getByTestId('el'), { ...t, clientX: 100, clientY: 100, button: 0 });
+      fireEvent.pointerMove(screen.getByTestId('book'), { ...t, clientX: x, clientY: y });
+      fireEvent.pointerUp(screen.getByTestId('book'), { ...t, clientX: x, clientY: y });
+    };
+    press(40, 102);
+    press(102, 160);
+    expect(select).not.toHaveBeenCalled();
+    expect(onCommit).not.toHaveBeenCalled();
+    expect(opts.update).not.toHaveBeenCalled();
+    press(102, 101);
+    expect(select).toHaveBeenCalledExactlyOnceWith({ tripId: TRIP, pageId: 'L', elementId: 'e1' });
+  });
+
+  it('a finger swipe over another element lets go of the selected one', () => {
+    const { select } = setup({ selected: { tripId: TRIP, pageId: 'L', elementId: 'other' } });
+    const t = { pointerId: 1, pointerType: 'touch' };
+    fireEvent.pointerDown(screen.getByTestId('el'), { ...t, clientX: 100, clientY: 100, button: 0 });
+    fireEvent.pointerMove(screen.getByTestId('book'), { ...t, clientX: 40, clientY: 102 });
+    fireEvent.pointerUp(screen.getByTestId('book'), { ...t, clientX: 40, clientY: 102 });
+    expect(select).toHaveBeenCalledExactlyOnceWith(null);
+  });
+
+  it.each(['mouse', 'pen'] as const)('%s: moving during the press on an unselected element only selects it', (pointerType) => {
     const { onCommit, select, opts } = setup({ selected: null });
     const t = { pointerId: 1, pointerType };
     fireEvent.pointerDown(screen.getByTestId('el'), { ...t, clientX: 100, clientY: 100, button: 0 });

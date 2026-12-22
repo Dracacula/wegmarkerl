@@ -17,7 +17,7 @@ interface Options {
 const bookScale = (node: Element) =>
   Number(node.closest<HTMLElement>(`[style*="${BOOK_SCALE_VAR}"]`)?.style.getPropertyValue(BOOK_SCALE_VAR)) || 1;
 
-/** The first press selects the ribbon; the next one drags it sideways and reports where it was let go. */
+/** The first press (for a finger: the first tap) selects the ribbon; the next one drags it sideways and reports where it was let go. */
 export function useRibbonDrag({ design, selected, x, side, onSelect, onMove }: Options) {
   const session = useRef<{ pointerId: number; startX: number; scale: number; next?: number } | null>(null);
   const [dragged, setDragged] = useState<number>();
@@ -36,6 +36,8 @@ export function useRibbonDrag({ design, selected, x, side, onSelect, onMove }: O
     handlers: design
       ? {
           onPointerDown: (event: ReactPointerEvent<HTMLElement>) => {
+            // A finger may be on its way to a page turn; its tap selects through the click.
+            if (event.pointerType === 'touch' && !selected) return;
             event.stopPropagation();
             if (event.button !== 0) return;
             event.preventDefault();

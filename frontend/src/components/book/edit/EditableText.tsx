@@ -122,7 +122,7 @@ export function EditableText({ value, fallback, max, label, placeholder, hintOpa
   };
 
   return (
-    <div className="relative block w-full" data-no-book-swipe="true">
+    <div className="relative block w-full" data-editable-text="true" data-no-book-swipe="true">
       <Tag
         ref={ref}
         contentEditable

@@ -25,6 +25,7 @@ export function TodayRibbonControl({ look, spread, label, selected, onSelect, ha
       type="button"
       data-today-ribbon=""
       data-testid="today-ribbon"
+      data-turn-through="true"
       aria-label={`${t('book.markers.name.ribbon')}: ${label}`}
       aria-pressed={selected}
       onClick={onSelect}

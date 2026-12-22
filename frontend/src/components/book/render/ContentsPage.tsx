@@ -108,6 +108,7 @@ export function ContentsPage({ rows, trips, book, today, pageIndex, mode, edits,
       <li
         key={entry.leafKey}
         data-testid="contents-row"
+        data-turn-through="true"
         data-open={entry.open ? 'true' : undefined}
         data-planned={entry.planned && !entry.hidden ? 'true' : undefined}
         data-hidden={entry.hidden ? 'true' : undefined}

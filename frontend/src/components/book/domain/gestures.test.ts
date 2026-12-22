@@ -4,12 +4,18 @@ import { decide, keyAction, type Input } from './gestures';
 const input = (extra: Partial<Input>): Input => ({ pointer: 'mouse', target: 'item', dx: 0, dy: 0, pointers: 1, ...extra });
 
 describe('decide', () => {
-  it('a press on an unselected item only selects, however far it moves, with any pointer', () => {
-    for (const pointer of ['mouse', 'touch', 'pen'] as const) {
+  it('a mouse or pen press on an unselected item only selects, however far it moves', () => {
+    for (const pointer of ['mouse', 'pen'] as const) {
       expect(decide(input({ pointer }))).toBe('select');
       expect(decide(input({ pointer, dx: 5 }))).toBe('select');
       expect(decide(input({ pointer, dx: 40, dy: 3 }))).toBe('select');
     }
+  });
+  it('a finger on an unselected item: a tap selects, a swipe turns, any other move does nothing', () => {
+    expect(decide(input({ pointer: 'touch' }))).toBe('select');
+    expect(decide(input({ pointer: 'touch', dx: 5, dy: -5 }))).toBe('select');
+    expect(decide(input({ pointer: 'touch', dx: 40, dy: 3 }))).toBe('turn');
+    expect(decide(input({ pointer: 'touch', dx: 4, dy: 40 }))).toBe('none');
   });
   it('touch swipe on paper → turn; mostly vertical or short → none', () => {
     expect(decide(input({ pointer: 'touch', target: 'paper', dx: 30, dy: 4 }))).toBe('turn');

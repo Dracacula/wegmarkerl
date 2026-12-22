@@ -33,11 +33,14 @@ function setup(context: { design: boolean; hasSelection: boolean } = { design: f
             <div data-testid="paper-child" />
             <div data-testid="el" data-element-id="e1" />
             <div data-testid="marker" data-marker-id="m1" />
+            <div data-testid="idle-text" data-editable-text="true" data-no-book-swipe="true"><span contentEditable suppressContentEditableWarning /></div>
             <textarea data-testid="note-text" />
             <button data-testid="photo" data-turn-through="true" />
+            <ul><li data-turn-through="true"><button data-testid="contents-chapter" /></li></ul>
             <button data-testid="stamp" data-drag-turns="true" />
           </div>
         </div>
+        <div data-marker-leaf="right"><div data-testid="marker-outside" data-marker-id="m2" /></div>
         <button data-testid="book-turn-next" data-turn-through="true" />
         <button data-testid="book-turn-prev" data-turn-through="true" />
         <button data-testid="flags" data-turn-through="true" data-yields-to-items="true" />
@@ -82,10 +85,24 @@ describe('useTurnGesture turn intent', () => {
     fireEvent.pointerMove(screen.getByTestId('book'), { ...ptr, clientX: 250, clientY: 402 });
   };
 
-  it('design mode: a swipe from an element never turns', () => {
+  it.each(['el', 'marker', 'marker-outside', 'idle-text'])('design mode: a finger swipe that starts on %s turns the page', (target) => {
     const { onStart } = setup({ design: true, hasSelection: false });
-    swipe('el');
+    swipe(target);
+    expect(onStart).toHaveBeenCalledWith('next', expect.any(String));
+  });
+  it.each(['el', 'marker', 'idle-text'])('design mode: with a selection a finger on %s does not turn', (target) => {
+    const { onStart } = setup({ design: true, hasSelection: true });
+    swipe(target);
     expect(onStart).not.toHaveBeenCalled();
+  });
+  it.each([true, false])('a swipe that starts on a button of a contents row turns, a tap on it does not (designing: %s)', (design) => {
+    const { onStart, onEdgeTap } = setup({ design, hasSelection: false });
+    fireEvent.pointerDown(screen.getByTestId('contents-chapter'), { ...finger, clientX: 5, clientY: 400 });
+    fireEvent.pointerUp(screen.getByTestId('book'), { ...finger, clientX: 5, clientY: 400 });
+    expect(onStart).not.toHaveBeenCalled();
+    expect(onEdgeTap).not.toHaveBeenCalled();
+    swipe('contents-chapter');
+    expect(onStart).toHaveBeenCalledWith('next', expect.any(String));
   });
   it('design mode: a swipe on empty paper turns when nothing is selected', () => {
     const { onStart } = setup({ design: true, hasSelection: false });
@@ -97,13 +114,10 @@ describe('useTurnGesture turn intent', () => {
     swipe('paper-child');
     expect(onStart).not.toHaveBeenCalled();
   });
-  it.each([
-    ['design', true],
-    ['read', false],
-  ])('%s mode: a swipe from a marker never turns, with a mouse or a finger', (_mode, design) => {
-    const { onStart } = setup({ design, hasSelection: false });
+  it('design mode: a mouse drag on a marker or an idle text field does not turn', () => {
+    const { onStart } = setup({ design: true, hasSelection: false });
     swipe('marker', mouse);
-    swipe('marker');
+    swipe('idle-text', mouse);
     expect(onStart).not.toHaveBeenCalled();
   });
   it('a swipe never turns while text is being edited', () => {
@@ -240,11 +254,11 @@ describe('useTurnGesture turn intent', () => {
       swipe('flags', { pointerId: 7, pointerType: 'touch', button: 0 });
       expect(onStart).toHaveBeenCalledWith('next', expect.any(String));
     });
-    it('design mode: a swipe over an item leaves the press to the item', () => {
+    it('design mode: a swipe that starts over an item turns too', () => {
       const { onStart } = setup({ design: true, hasSelection: false });
       over('flags', 'el');
       swipe('flags', { pointerId: 7, pointerType: 'touch', button: 0 });
-      expect(onStart).not.toHaveBeenCalled();
+      expect(onStart).toHaveBeenCalledWith('next', expect.any(String));
     });
   });
 

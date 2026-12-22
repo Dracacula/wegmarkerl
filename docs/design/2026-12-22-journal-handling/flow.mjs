@@ -308,7 +308,9 @@ async function designHandling(page, input, label, shot, touch) {
   const keys = await pageKeys(page);
   const placed = await placeOnPage(item);
   const from = centre(await stableBox(item));
-  await input.drag(from, { x: from.x + ITEM_DRAG.x, y: from.y + ITEM_DRAG.y });
+  // A finger selects by a tap only: its swipes turn the page.
+  if (touch) await input.tap(from);
+  else await input.drag(from, { x: from.x + ITEM_DRAG.x, y: from.y + ITEM_DRAG.y });
   const unmoved = movedOnPage(placed, await placeOnPage(item));
   assert.ok(Math.abs(unmoved.x) <= STILL_PX && Math.abs(unmoved.y) <= STILL_PX, `${label}: dragging an unselected item moved it by ${JSON.stringify(unmoved)}`);
   await page.getByTestId('item-tag').waitFor({ timeout: LIMITS.waitMs });
@@ -471,7 +473,16 @@ async function ribbonOnToday(page, baseUrl, input, label, shot, saves, touch) {
   // Away from the nearer edge, so there is room to move.
   const dir = touch ? -1 : rest.share < 0.5 ? 1 : -1;
   let at = await handle();
-  await input.drag(at, { x: at.x + dir * RIBBON_SHIFT_PX, y: at.y });
+  if (touch) {
+    await input.drag(at, { x: at.x - page.viewportSize().width * PAST_HALF_TURN, y: at.y });
+    await waitForTurnEnd(page);
+    await page.waitForTimeout(RESCALE_WAIT_MS);
+    assert.notEqual(await pageKeys(page), keys, `${label}: a swipe over the ribbon did not turn the page`);
+    assert.ok(await turn(page, 'prev'), `${label}: could not turn back to today`);
+    assert.equal(await page.locator('button[data-today-ribbon]').getAttribute('aria-pressed'), 'false', `${label}: a swipe selected the ribbon`);
+    at = await handle();
+    await input.tap(at);
+  } else await input.drag(at, { x: at.x + dir * RIBBON_SHIFT_PX, y: at.y });
   assert.equal(await page.locator('button[data-today-ribbon]').getAttribute('aria-pressed'), 'true', `${label}: a press did not select the ribbon`);
   assert.ok(Math.abs((await place()).share - rest.share) < 0.005, `${label}: dragging an unselected ribbon moved it`);
   at = await handle();

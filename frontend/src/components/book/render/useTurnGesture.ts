@@ -14,7 +14,9 @@ const PREV_CURL = '[data-testid="book-turn-prev"]';
 const TURN_CURL = `${PREV_CURL}, [data-testid="book-turn-next"]`;
 const ELEMENT = '[data-element-id]';
 const MARKER = '[data-marker-id]';
-/** A photo that opens full size on a tap still gives way to a swipe: only a drag turns the page, a tap never does. */
+/** Text that is typed in place; until it has the focus a finger may swipe over it. */
+const EDITABLE_TEXT = '[data-editable-text="true"]';
+/** A photo that opens full size on a tap, or the buttons of a contents row, still give way to a swipe: only a drag turns the page, a tap never does. */
 const SWIPE_THROUGH = '[data-turn-through="true"]';
 /** A control that a mouse or pen may drag past to turn; a finger's press stays with it. */
 const DRAG_TURNS = '[data-drag-turns="true"]';
@@ -90,8 +92,9 @@ export function useTurnGesture({ enabled, canStep, onStart, onEdgeTap, context, 
 
   const classify = (target: Element, fine: boolean): PressTarget => {
     if (target.closest(TURN_CURL)) return 'turn-curl';
+    if (target.closest(EDITABLE_TEXT)) return 'idle-text';
     const control = target.closest(CONTROL);
-    if (control && !control.matches(fine ? `${SWIPE_THROUGH}, ${DRAG_TURNS}` : SWIPE_THROUGH)) return 'control';
+    if (control && !control.closest(fine ? `${SWIPE_THROUGH}, ${DRAG_TURNS}` : SWIPE_THROUGH)) return 'control';
     if (target.closest(MARKER)) return 'marker';
     return target.closest(ELEMENT) ? 'element' : 'empty-paper';
   };
@@ -112,7 +115,7 @@ export function useTurnGesture({ enabled, canStep, onStart, onEdgeTap, context, 
       pointerType,
       onText: fine && mode === 'read' && isOnText(target, event.clientX, event.clientY),
     });
-    const paper = target.closest(PAPER) ?? (target.closest(SWIPE_THROUGH) ? (target.closest(LEAF) ?? event.currentTarget.querySelector(RIGHT_LEAF))?.querySelector(PAPER) : null);
+    const paper = target.closest(PAPER) ?? (target.closest(`${SWIPE_THROUGH}, ${MARKER}, ${EDITABLE_TEXT}`) ? (target.closest(LEAF) ?? event.currentTarget.querySelector(RIGHT_LEAF))?.querySelector(PAPER) : null);
     if (intent !== 'turn' || !paper) return;
     const box = paper.getBoundingClientRect();
     const leaf = paper.closest(LEAF);

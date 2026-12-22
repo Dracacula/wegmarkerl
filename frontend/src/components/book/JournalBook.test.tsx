@@ -682,16 +682,16 @@ describe('JournalBook', () => {
       await waitFor(() => expect(screen.queryByTestId('book-turn')).toBeNull());
     });
 
-    it('in design mode a drag on a placed element, and any drag on an opted-out editor, does not turn the page', async () => {
+    it('in design mode a mouse drag on a placed element, and any drag on an opted-out editor, does not turn the page', async () => {
       setViewport(true);
       await mounted(TRIP_A);
       const element = document.querySelector('[data-element-id]')!;
       const elementPaper = element.closest('[data-testid="book-page"]')!;
       elementPaper.setAttribute('data-mode', 'design');
       const book = screen.getByTestId('book');
-      fireEvent.pointerDown(element, { pointerId: 2, pointerType: 'touch', clientX: 400, clientY: 300, button: 0 });
-      fireEvent.pointerMove(book, { pointerId: 2, clientX: 300, clientY: 300 });
-      fireEvent.pointerMove(book, { pointerId: 2, clientX: 100, clientY: 300 });
+      fireEvent.pointerDown(element, { pointerId: 2, pointerType: 'mouse', clientX: 400, clientY: 300, button: 0 });
+      fireEvent.pointerMove(book, { pointerId: 2, pointerType: 'mouse', clientX: 300, clientY: 300 });
+      fireEvent.pointerMove(book, { pointerId: 2, pointerType: 'mouse', clientX: 100, clientY: 300 });
       expect(screen.queryByTestId('book-turn')).toBeNull();
       fireEvent.pointerUp(book, { pointerId: 2 });
 

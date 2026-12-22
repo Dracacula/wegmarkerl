@@ -72,7 +72,7 @@ const IGNORED = 'input, textarea, select, button, a, [contenteditable="true"], [
 const pointerType = (e: ReactPointerEvent): Input['pointer'] => (e.pointerType === 'touch' ? 'touch' : e.pointerType === 'pen' ? 'pen' : 'mouse');
 const pct = (e: { clientX: number; clientY: number }, leaf: DOMRect) => ({ x: ((e.clientX - leaf.left) / leaf.width) * 100, y: ((e.clientY - leaf.top) / leaf.height) * 100 });
 
-/** Pointer handling for ribbons, tabs and sticky notes in design mode. A press on a marker never reaches the page turn. */
+/** Pointer handling for ribbons, tabs and sticky notes in design mode. Only a finger that swipes over an unselected marker reaches the page turn. */
 export function useMarkerDrag(options: MarkerDragOptions) {
   const opts = useRef(options);
   opts.current = options;
@@ -132,6 +132,8 @@ export function useMarkerDrag(options: MarkerDragOptions) {
       base: { edge: (marker.edge as MarkerEdge) ?? 'top', offset: marker.offset ?? 50, pointer: pct(e, leaf) },
       phase: 'pending',
     };
+    // A finger may be on its way to a page turn: it selects when it is lifted without having moved.
+    if (session.current.pointer === 'touch' && !session.current.wasSelected) return;
     // Without this a mouse drag over the page also starts a text selection, which steals the pointer capture.
     e.preventDefault();
     if (o.selectedId !== marker.id) o.select(marker.id);
@@ -168,6 +170,11 @@ export function useMarkerDrag(options: MarkerDragOptions) {
     const dy = e.clientY - s.start.y;
     if (s.phase === 'pending') {
       const decision = decide({ pointer: s.pointer, target: s.handle ? 'handle' : s.wasSelected ? 'selected-item' : 'item', dx, dy, pointers: 1, handle: s.handle });
+      if (decision === 'turn') {
+        session.current = null;
+        if (o.selectedId !== null) o.select(null);
+        return;
+      }
       if (decision !== 'drag' && decision !== 'resize' && decision !== 'rotate') return;
       s.phase = decision;
       window.getSelection()?.removeAllRanges();
@@ -232,7 +239,11 @@ export function useMarkerDrag(options: MarkerDragOptions) {
       if (tile.current?.pointerId === e.pointerId) return dropTile(tile.current, e);
       const s = session.current;
       if (s?.pointerId !== e.pointerId) return;
-      if (s.phase === 'pending' && !s.handle) opts.current.onTap?.(s.id, s.wasSelected);
+      if (s.phase === 'pending' && !s.handle) {
+        const tapped = s.wasSelected || decide({ pointer: s.pointer, target: 'item', dx: e.clientX - s.start.x, dy: e.clientY - s.start.y, pointers: 1 }) === 'select';
+        if (tapped && opts.current.selectedId !== s.id) opts.current.select(s.id);
+        if (tapped) opts.current.onTap?.(s.id, s.wasSelected);
+      }
       finish(true);
     },
     [finish, dropTile],

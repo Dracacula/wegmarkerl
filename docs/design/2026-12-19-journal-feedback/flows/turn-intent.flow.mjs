@@ -152,9 +152,18 @@ async function run(page, input) {
   const start = await stableBox(note);
   const placed = await placeOnPage(note);
 
-  // Design mode: a drag on an unselected element only selects it, the next one moves it, and neither turns.
+  // Design mode: a mouse drag on an unselected element only selects it. A finger swipe over it turns the page and selects nothing, its tap selects.
   const first = centre(start);
-  await input.drag(first, { x: first.x + DRAG_DELTA.x, y: first.y + DRAG_DELTA.y });
+  if (input.kind === 'touch') {
+    await input.drag(first, { x: first.x - SWIPE_PX, y: first.y });
+    await waitForTurnEnd(page);
+    await page.waitForTimeout(SETTLE_MS);
+    assert.notEqual(await pageKeys(page), keys, `${label}: a swipe over an unselected element did not turn the page`);
+    assert.equal(await page.getByTestId('item-tag').count(), 0, `${label}: a swipe selected an element`);
+    assert.ok(await turn(page, 'prev'), `${label}: could not turn back`);
+    assert.equal(await pageKeys(page), keys, `${label}: turning back shows another page`);
+    await input.tap(first.x, first.y);
+  } else await input.drag(first, { x: first.x + DRAG_DELTA.x, y: first.y + DRAG_DELTA.y });
   await page.waitForTimeout(RESCALE_WAIT_MS);
   const unmoved = movedOnPage(placed, await placeOnPage(note));
   assert.ok(Math.abs(unmoved.x) <= STILL_PX && Math.abs(unmoved.y) <= STILL_PX, `${label}: dragging an unselected note moved it by ${JSON.stringify(unmoved)}`);

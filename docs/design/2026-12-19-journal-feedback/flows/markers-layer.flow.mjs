@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { LIMITS, MOBILE_SIZE, openBook, settled, stableBox, waitForTurnEnd, watchSaves } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
 
+const SWIPE_PX = 220;
 const PHONE_MAX_WIDTH = 600;
 const SETTLE_MS = 300;
 const STEP_MS = 16;
@@ -149,6 +150,18 @@ async function run(page, baseUrl, shot, touch, cdp, label) {
     const hit = await sticky(page).locator('span[aria-hidden="true"]').last().boundingBox();
     assert.ok(hit.width >= MIN_HIT_PX - TOLERANCE_PX && hit.height >= MIN_HIT_PX - TOLERANCE_PX, `${label}: the sticky's press area is ${hit.width}x${hit.height}`);
 
+    if (touch) {
+      const from = centre(before.box);
+      await input.drag(from, { x: from.x - SWIPE_PX, y: from.y });
+      await waitForTurnEnd(page);
+      await page.waitForTimeout(SETTLE_MS);
+      assert.notEqual(await position(page), counter, `${label}: a swipe over the sticky did not turn the page`);
+      assert.equal(await page.locator('[data-marker-id][data-selected]').count(), 0, `${label}: a swipe selected a marker`);
+      await page.keyboard.press('ArrowLeft');
+      await waitForTurnEnd(page);
+      await page.waitForTimeout(SETTLE_MS);
+      assert.equal(await position(page), counter, `${label}: turning back shows another page`);
+    }
     await input.tap(centre(before.box));
     await page.waitForTimeout(SETTLE_MS);
     assert.equal(await sticky(page).getAttribute('data-selected'), 'true', `${label}: a press did not select the sticky`);
