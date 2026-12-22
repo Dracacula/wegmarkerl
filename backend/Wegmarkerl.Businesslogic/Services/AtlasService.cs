@@ -15,8 +15,7 @@ public sealed class AtlasService(
     CountryLookup countryLookup,
     ITripAuthorizationService auth,
     TimeProvider timeProvider,
-    JournalService journalService,
-    JournalReadService journalReads)
+    JournalService journalService)
 {
     public const int MaxStrokesUtf8Bytes = 32_768;
     public const int MaxJournalNoteLength = 2000;
@@ -269,11 +268,6 @@ public sealed class AtlasService(
             }
         }
     }
-
-    public Task<JournalResponseDto> GetJournalAsync(
-        Guid userId,
-        CancellationToken cancellationToken = default) =>
-        journalReads.GetJournalAsync(userId, cancellationToken);
 
     public async Task SaveJournalNoteAsync(
         Guid tripId,

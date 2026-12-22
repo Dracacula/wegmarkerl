@@ -15,7 +15,6 @@ public sealed class ShareProjectionService(
     ITripAuthorizationService auth,
     ITokenGenerator tokenGenerator,
     ShareTokenCache shareTokens,
-    JournalShareLinkService journalShareLinks,
     TimeProvider timeProvider)
 {
 
@@ -168,28 +167,6 @@ public sealed class ShareProjectionService(
 
         await ShareLinkRevoker.RevokeAsync(db, shareTokens, link, cancellationToken);
     }
-
-    public Task<IReadOnlyList<ShareLinkDto>> ListJournalSharesAsync(
-        Guid tripId,
-        Guid actingUserId,
-        string? baseOrigin = null,
-        CancellationToken cancellationToken = default) =>
-        journalShareLinks.ListAsync(tripId, actingUserId, baseOrigin, cancellationToken);
-
-    public Task<ShareLinkDto> CreateJournalShareAsync(
-        Guid tripId,
-        Guid actingUserId,
-        CreateJournalShareRequest? request,
-        string? baseOrigin = null,
-        CancellationToken cancellationToken = default) =>
-        journalShareLinks.CreateAsync(tripId, actingUserId, request, baseOrigin, cancellationToken);
-
-    public Task RevokeJournalShareAsync(
-        Guid tripId,
-        Guid shareId,
-        Guid actingUserId,
-        CancellationToken cancellationToken = default) =>
-        journalShareLinks.RevokeAsync(tripId, shareId, actingUserId, cancellationToken);
 
     public async Task<SharedTripDto> GetSharedTripAsync(string token, CancellationToken cancellationToken = default)
     {

@@ -598,7 +598,7 @@ public sealed class JournalIntegrationTests
     private static AtlasService CreateAtlasService(WegmarkerlDbContext db, TripAuthorizationService auth, TimeProvider clock)
     {
         var journal = new JournalService(db, auth, clock);
-        return new AtlasService(db, new CountryLookup(), auth, clock, journal, new JournalReadService(db, clock, journal));
+        return new AtlasService(db, new CountryLookup(), auth, clock, journal);
     }
 
     private sealed class ConcurrentDeleteDuringUpdateInterceptor : SaveChangesInterceptor

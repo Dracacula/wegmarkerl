@@ -12,6 +12,7 @@ namespace Wegmarkerl.API.Controllers;
 [Authorize]
 public sealed class AtlasController(
     AtlasService atlasService,
+    JournalReadService journalReadService,
     JournalService journalService,
     JournalBookService journalBookService) : ControllerBase
 {
@@ -40,7 +41,7 @@ public sealed class AtlasController(
 
     [HttpGet("journal")]
     public async Task<IActionResult> GetJournal(CancellationToken ct) =>
-        Ok(await atlasService.GetJournalAsync(SessionAuthHelper.GetRequiredUserId(User), ct));
+        Ok(await journalReadService.GetJournalAsync(SessionAuthHelper.GetRequiredUserId(User), ct));
 
     [HttpGet("journal/book")]
     public async Task<IActionResult> GetJournalBook(CancellationToken ct) =>

@@ -19,6 +19,7 @@ namespace Wegmarkerl.API.Controllers;
 public sealed class AttachmentsAndSharesController(
     AttachmentService attachments,
     ShareProjectionService shares,
+    JournalShareLinkService journalShares,
     IConfiguration config) : ControllerBase
 {
     [Authorize]
@@ -147,7 +148,7 @@ public sealed class AttachmentsAndSharesController(
     [Authorize]
     [HttpGet("trips/{tripId:guid}/journal/shares")]
     public async Task<IActionResult> ListJournalShares(Guid tripId, CancellationToken ct) =>
-        Ok(await shares.ListJournalSharesAsync(tripId, SessionAuthHelper.GetRequiredUserId(User), ResolvePublicOrigin(), ct));
+        Ok(await journalShares.ListAsync(tripId, SessionAuthHelper.GetRequiredUserId(User), ResolvePublicOrigin(), ct));
 
     [Authorize]
     [HttpPost("trips/{tripId:guid}/journal/shares")]
@@ -156,7 +157,7 @@ public sealed class AttachmentsAndSharesController(
         [FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)] CreateJournalShareRequest? request,
         CancellationToken ct)
     {
-        var share = await shares.CreateJournalShareAsync(
+        var share = await journalShares.CreateAsync(
             tripId,
             SessionAuthHelper.GetRequiredUserId(User),
             request,
@@ -169,7 +170,7 @@ public sealed class AttachmentsAndSharesController(
     [HttpDelete("trips/{tripId:guid}/journal/shares/{shareId:guid}")]
     public async Task<IActionResult> RevokeJournalShare(Guid tripId, Guid shareId, CancellationToken ct)
     {
-        await shares.RevokeJournalShareAsync(tripId, shareId, SessionAuthHelper.GetRequiredUserId(User), ct);
+        await journalShares.RevokeAsync(tripId, shareId, SessionAuthHelper.GetRequiredUserId(User), ct);
         return NoContent();
     }
 
