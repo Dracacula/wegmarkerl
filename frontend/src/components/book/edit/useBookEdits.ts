@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { TEXT_EDIT } from '../config/frontMatter';
 import type { JournalBookDocument } from '../domain/bookDocument';
 import { withMarker, withRibbon, withMarkerPatch, withMarkerRaised, withMarkerText, withMarkerTitle, withoutMarker, withBookplateDesign, withBookplateName, withBookplateNote, withChapterEntry, withChapterTab, withContentsLook, withContentsText, withCover, withCoverText } from '../domain/bookEdits';
@@ -7,6 +7,7 @@ import { photoImage } from '../domain/photoImage';
 import type { BookEdits } from '../state/editingApi';
 import type { UseBookResult } from '../state/useBook';
 import type { PhotoPickRequest } from './PhotoPickerDialog';
+import { useCoalescedCommit } from './useCoalescedCommit';
 import type { PhotoFitRequest } from './usePhotoPicker';
 
 /** Every cover, bookplate and contents change goes through the book document, so it is saved with it and undone with it. */
@@ -18,26 +19,14 @@ interface Options extends Pick<UseBookResult, 'book' | 'history'> {
 }
 
 export function useBookEdits({ book, history, pickPhoto, fitPhoto, displayName }: Options): BookEdits {
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const typing = useCoalescedCommit(history, 'text', TEXT_EDIT.commitMs);
   const live = useRef({ book, history, pickPhoto, fitPhoto, displayName });
   live.current = { book, history, pickPhoto, fitPhoto, displayName };
   const mark = useRef<{ doc: JournalBookDocument; depth: number } | null>(null);
 
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-    },
-    []
-  );
-
   return useMemo<BookEdits>(() => {
     const coverSubject = () => ({ book: live.current.book.doc, displayName: live.current.displayName });
-    const settle = () => {
-      if (!timer.current) return;
-      clearTimeout(timer.current);
-      timer.current = null;
-      live.current.history.commit('text');
-    };
+    const settle = typing.flush;
     const begin = () => {
       settle();
       live.current.history.commit('pending');
@@ -45,8 +34,7 @@ export function useBookEdits({ book, history, pickPhoto, fitPhoto, displayName }
     };
     /** False when the history moved under the field (a toolbar undo): nothing is rewound, the field shows the book as it is. */
     const cancel = () => {
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = null;
+      typing.drop();
       const start = mark.current;
       mark.current = null;
       if (!start || live.current.history.depth < start.depth) return false;
@@ -61,10 +49,8 @@ export function useBookEdits({ book, history, pickPhoto, fitPhoto, displayName }
     };
     /** Keystrokes of one field run together until a pause. */
     const type = (fn: (doc: JournalBookDocument) => JournalBookDocument) => {
-      if (timer.current) clearTimeout(timer.current);
-      else live.current.history.commit('pending');
+      typing.touch();
       live.current.book.update(fn);
-      timer.current = setTimeout(settle, TEXT_EDIT.commitMs);
     };
     return {
       cover: {
@@ -119,5 +105,5 @@ export function useBookEdits({ book, history, pickPhoto, fitPhoto, displayName }
       cancel,
       field: { onBegin: begin, onCancel: cancel, onCommit: settle },
     };
-  }, []);
+  }, [typing]);
 }

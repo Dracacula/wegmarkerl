@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from 'react';
 import { PHOTO_FIT } from '../config/photoFit';
+import { ARROW_DELTA } from '../domain/arrows';
 import type { Point2D } from '../domain/geometry';
 import { centreFit, panFit, zoomFit, type PhotoFit, type Size } from '../domain/photoFit';
 
@@ -14,8 +15,6 @@ interface Options {
   fit: PhotoFit;
   onFit(fit: PhotoFit): void;
 }
-
-const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
 /** One finger or the mouse moves the photo, two fingers zoom it; arrows, plus, minus and 0 do the same from the keyboard. */
 export function useFitGestures({ openingRef, boxRef, ratio, openingRatio, fit, onFit }: Options) {
@@ -85,7 +84,7 @@ export function useFitGestures({ openingRef, boxRef, ratio, openingRatio, fit, o
       onLostPointerCapture: release,
       onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
         if (event.ctrlKey || event.metaKey || event.altKey) return;
-        const arrow = ARROWS[event.key];
+        const arrow = ARROW_DELTA[event.key];
         if (arrow) {
           const size = opening();
           const share = event.shiftKey ? PHOTO_FIT.nudgeLarge : PHOTO_FIT.nudge;
