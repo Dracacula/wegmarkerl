@@ -137,7 +137,7 @@ describe('the marker layer', () => {
     const onOpen = vi.fn();
     const Page = ({ mode }: { mode: string }) => (
       <>
-        <div data-testid="book-page" data-mode={mode}><i data-element-id="photo" /></div>
+        <div data-testid="book-page" data-book-page="" data-mode={mode}><i data-element-id="photo" /></div>
         <TestMarkerLayer markers={[note('p6')]} sequence={sequence} {...at(1)} interactive onOpen={onOpen} />
       </>
     );

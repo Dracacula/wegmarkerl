@@ -1,8 +1,8 @@
-export const BOOK_ROOT = '[data-testid="book"]';
-export const BOOK_FRAME_NODE = '[data-testid="book-frame"]';
-export const PAGE = '[data-testid="book-page"]';
+export const BOOK_ROOT = '[data-book-root]';
+export const BOOK_FRAME_NODE = '[data-book-frame]';
+export const PAGE = '[data-book-page]';
 export const DESIGN_PAGE = `${PAGE}[data-mode="design"]`;
-export const PAPER = `${PAGE}, [data-testid="book-cover"]`;
+export const PAPER = `${PAGE}, [data-book-cover]`;
 export const LEFT_LEAF = '[data-testid="book-leaf-left"]';
 export const RIGHT_LEAF = '[data-testid="book-leaf-right"]';
 export const LEAF = `${LEFT_LEAF}, ${RIGHT_LEAF}`;

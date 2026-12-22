@@ -44,7 +44,7 @@ describe('the last frame of a turn equals the flat page', () => {
 
   it('cover: no depth, page shading and page edges fully in', () => {
     render(
-      <div data-testid="book-frame">
+      <div data-testid="book-frame" data-book-frame="">
         <div data-turn-edges="" data-testid="edges" style={{ opacity: 0 }} />
         <CoverBoardTurn dir="open" mode="spread" driver="auto" drive={{ current: newTurnDrive() }} front={null} back={null} onDone={() => {}} />
       </div>
@@ -79,7 +79,7 @@ describe('the last frame of a turn equals the flat page', () => {
 
   it('closing starts from the flat page', () => {
     render(
-      <div data-testid="book-frame">
+      <div data-testid="book-frame" data-book-frame="">
         <div data-turn-edges="" data-testid="edges" />
         <CoverBoardTurn dir="close" mode="spread" driver="auto" drive={{ current: newTurnDrive() }} front={null} back={null} onDone={() => {}} />
       </div>

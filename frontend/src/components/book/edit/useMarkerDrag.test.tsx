@@ -59,7 +59,7 @@ function setup({ enabled = true, selected = null as string | null } = {}) {
     const { cancel: _cancel, ...handlers } = drag;
     return (
       <section
-        data-testid="book"
+        data-testid="book" data-book-root=""
         onPointerDown={(e) => {
           handlers.onPointerDown(e);
           turn.onPointerDown(e);
@@ -76,7 +76,7 @@ function setup({ enabled = true, selected = null as string | null } = {}) {
         onLostPointerCapture={handlers.onLostPointerCapture}
       >
         <div data-testid="book-leaf-right">
-          <div data-testid="book-page" data-mode="design" />
+          <div data-testid="book-page" data-book-page="" data-mode="design" />
         </div>
         <button type="button" data-testid="tile" data-marker-tile="sticky">
           Sticky note

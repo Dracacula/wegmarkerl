@@ -3,7 +3,7 @@ import { HIDDEN_POSE, markerPoser } from './markerTurn';
 
 const build = () => {
   document.body.innerHTML = `
-    <div data-testid="book-frame">
+    <div data-testid="book-frame" data-book-frame="">
       <div id="sheet"></div>
       <div data-marker-turn>
         <div id="still"></div>

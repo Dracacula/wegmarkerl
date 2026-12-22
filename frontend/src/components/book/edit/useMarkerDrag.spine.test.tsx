@@ -53,7 +53,7 @@ function setup() {
       },
     });
     return (
-      <section data-testid="book" {...handlers}>
+      <section data-testid="book" data-book-root="" {...handlers}>
         <TestMarkerLayer markers={markers} sequence={sequence} pageIdOf={pageIdOf} openIndex={1} leaves={{ left: sequence[1], right: sequence[2] }} selectedId="s1" />
       </section>
     );

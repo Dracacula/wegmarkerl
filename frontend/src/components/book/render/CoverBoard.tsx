@@ -17,6 +17,7 @@ export function CoverBoard({ children }: { children?: ReactNode }) {
   return (
     <div
       data-testid="book-cover"
+      data-book-cover=""
       className="relative"
       style={{
         width: BOARD_W,

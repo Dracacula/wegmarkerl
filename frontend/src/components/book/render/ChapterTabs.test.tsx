@@ -135,7 +135,7 @@ describe('phone chapter flags', () => {
       const onOpen = vi.fn();
       render(
         <>
-          <div data-testid="book-page" data-mode={mode} data-page-id="p1">
+          <div data-testid="book-page" data-book-page="" data-mode={mode} data-page-id="p1">
             <div data-testid="item" data-element-id="e1" />
           </div>
           <PhoneChapterFlags items={items} onOpen={onOpen} inert={inert} />

@@ -174,6 +174,7 @@ export function BookShell(props: BookShellProps) {
           >
             <div
               data-testid="book-frame"
+              data-book-frame=""
               className="relative flex"
               style={{
                 width: frameW,

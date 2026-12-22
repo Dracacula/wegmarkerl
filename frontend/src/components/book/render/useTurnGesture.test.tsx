@@ -27,9 +27,9 @@ function setup(context: { design: boolean; hasSelection: boolean } = { design: f
   function Harness() {
     const gesture = useTurnGesture({ enabled, canStep: () => true, onStart, onEdgeTap, drive, context: { current: { hasSelection: context.hasSelection } } });
     return (
-      <section data-testid="book" {...gesture}>
+      <section data-testid="book" data-book-root="" {...gesture}>
         <div data-testid="book-leaf-right">
-          <div data-testid="book-page" data-mode={context.design ? 'design' : 'read'}>
+          <div data-testid="book-page" data-book-page="" data-mode={context.design ? 'design' : 'read'}>
             <div data-testid="paper-child" />
             <div data-testid="el" data-element-id="e1" />
             <div data-testid="marker" data-marker-id="m1" />

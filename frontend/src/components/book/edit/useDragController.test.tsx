@@ -31,10 +31,10 @@ function Harness({ opts }: { opts: DragControllerOptions }) {
   const { cancel, ...handlers } = useDragController(opts);
   (globalThis as { __drag?: { cancel: typeof cancel } }).__drag = { cancel };
   return (
-    <section data-testid="book" {...handlers}>
-      <div data-testid="book-frame">
+    <section data-testid="book" data-book-root="" {...handlers}>
+      <div data-testid="book-frame" data-book-frame="">
         {['L', 'R'].map((id) => (
-          <div key={id} data-testid="book-page" data-mode="design" data-trip-id={TRIP} data-page-id={id}>
+          <div key={id} data-testid="book-page" data-book-page="" data-mode="design" data-trip-id={TRIP} data-page-id={id}>
             {id === 'L' && <div data-element-id="e1" data-testid="el" />}
             {id === 'L' && <span data-handle="se" data-testid="handle" />}
           </div>

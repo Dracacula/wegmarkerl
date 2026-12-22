@@ -32,9 +32,9 @@ function setup(selected: boolean) {
     const drag = useRibbonDrag({ design: true, selected, x: 50, side: 'right', onSelect: calls.select, onMove: calls.move });
     const gesture = useTurnGesture({ enabled: () => true, canStep: () => true, onStart: calls.turn, onEdgeTap: vi.fn(), drive, context: { current: { hasSelection: false } } });
     return (
-      <section data-testid="book" {...gesture}>
+      <section data-testid="book" data-book-root="" {...gesture}>
         <div data-testid="book-leaf-right">
-          <div data-testid="book-page" data-mode="design" />
+          <div data-testid="book-page" data-book-page="" data-mode="design" />
         </div>
         <TodayRibbonControl look={look} spread={false} label="Today" selected={selected} onSelect={calls.select} handlers={drag.handlers} />
       </section>
