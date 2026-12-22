@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { JournalChapterDto, JournalChapterStateDto, JournalResponseDto, JournalTripDto } from '@/lib/types';
-import { JOURNAL_QUERY_KEY } from './useBook';
+import { JOURNAL_QUERY_KEY } from '@/lib/atlasCache';
 import { useChapterMembership } from './useChapterMembership';
 
 const mocks = vi.hoisted(() => ({ settings: vi.fn(), membership: vi.fn(), journal: vi.fn() }));

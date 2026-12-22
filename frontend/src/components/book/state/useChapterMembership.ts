@@ -3,7 +3,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import type { JournalChapterStateDto, JournalResponseDto } from '@/lib/types';
 import { shareLinksKey } from '../config/sharing';
-import { JOURNAL_QUERY_KEY, type UseBookResult } from './useBook';
+import { JOURNAL_QUERY_KEY } from '@/lib/atlasCache';
+import type { UseBookResult } from './useBook';
 
 export type MembershipOutcome = 'ok' | 'unsaved' | 'failed';
 

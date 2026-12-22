@@ -10,7 +10,8 @@ import { SYNC_CONFIG } from '../config/sync';
 import { PAGE_CHROME } from '../config/pageChrome';
 import { PAGE_H } from '../config/stage';
 import { commitElement } from '../domain/reparent';
-import { JOURNAL_QUERY_KEY, useBook } from './useBook';
+import { JOURNAL_QUERY_KEY } from '@/lib/atlasCache';
+import { useBook } from './useBook';
 
 const mocks = vi.hoisted(() => ({
   journal: vi.fn(),

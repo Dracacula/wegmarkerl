@@ -8,7 +8,8 @@ import { createClientId, type JournalDocumentV2, type JournalPageDocV2 } from '.
 import type { FillMode } from '../domain/chapterTypes';
 import { addPage, arrangePageAgain, canAddPage, canArrangeAgain, deletePage, duplicatePage, movePage, removedDays, restoreDayPage, setFillMode } from '../domain/pageOps';
 import { suggestedLayoutIds } from '../domain/trayItems';
-import { JOURNAL_QUERY_KEY, type UseBookResult } from '../state/useBook';
+import { JOURNAL_QUERY_KEY } from '@/lib/atlasCache';
+import type { UseBookResult } from '../state/useBook';
 import { FillModeCard } from './FillModeCard';
 import { PageAddButton, type AddPlacement, type RestorableDay } from './PageAddButtons';
 import { DeletePageDialog, PageFlagMenu, type PageActions, type PageFlagData, type PageTools } from './PageFlagMenu';

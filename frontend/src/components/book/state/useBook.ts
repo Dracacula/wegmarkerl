@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import i18n from '@/i18n';
 import { api } from '@/lib/api';
+import { JOURNAL_QUERY_KEY } from '@/lib/atlasCache';
 import type { AttachmentDto, JournalBookDto, JournalResponseDto, JournalTripDto } from '@/lib/types';
 import {
   parseBookDocument,
@@ -28,7 +29,6 @@ import { useRevisionedDocument, type RevisionedDoc } from './useRevisionedDocume
 
 export type { RevisionedDoc };
 
-export const JOURNAL_QUERY_KEY = ['atlas', 'journal'] as const;
 export const BOOK_QUERY_KEY = ['atlas', 'book'] as const;
 
 const EMPTY_TRIPS: readonly JournalTripDto[] = [];

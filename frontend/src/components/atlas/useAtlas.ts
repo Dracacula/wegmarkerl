@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/lib/api';
+import { JOURNAL_QUERY_KEY } from '@/lib/atlasCache';
 import { useOptionalAuth } from '@/app/AuthContext';
 import { useToast } from '@/components/ui';
 import type {
@@ -298,7 +299,7 @@ export function useAtlas({ reducedMotion }: UseAtlasOptions): UseAtlasResult {
       });
       setAtlasWaitingRef.current?.(nextUnderFoil);
 
-      queryClient.setQueryData<JournalResponseDto>(['atlas', 'journal'], (current) => {
+      queryClient.setQueryData<JournalResponseDto>(JOURNAL_QUERY_KEY, (current) => {
         if (!current) return current;
         let updated = false;
         const nextTrips = current.trips.map((trip) => {
@@ -398,7 +399,7 @@ export function useAtlas({ reducedMotion }: UseAtlasOptions): UseAtlasResult {
         .reveal(code)
         .then(() => {
           revealingCodesRef.current.delete(code);
-          void queryClient.invalidateQueries({ queryKey: ['atlas', 'journal'] });
+          void queryClient.invalidateQueries({ queryKey: JOURNAL_QUERY_KEY });
         })
         .catch(() => {
           revealingCodesRef.current.delete(code);
@@ -475,7 +476,7 @@ export function useAtlas({ reducedMotion }: UseAtlasOptions): UseAtlasResult {
           if (typeof restoredUnderFoil === 'number') {
             setAtlasWaitingRef.current?.(restoredUnderFoil);
           }
-          void queryClient.invalidateQueries({ queryKey: ['atlas', 'journal'] });
+          void queryClient.invalidateQueries({ queryKey: JOURNAL_QUERY_KEY });
           pushToast({
             title: t('atlas.revealError'),
             tone: 'danger',
