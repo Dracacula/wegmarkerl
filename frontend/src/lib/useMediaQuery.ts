@@ -18,3 +18,9 @@ export function useMediaQuery(query: string, serverFallback = false): boolean {
   );
   return useSyncExternalStore(subscribe, getSnapshot, () => serverFallback);
 }
+
+export const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
+
+export function usePrefersReducedMotion(): boolean {
+  return useMediaQuery(REDUCED_MOTION_QUERY);
+}

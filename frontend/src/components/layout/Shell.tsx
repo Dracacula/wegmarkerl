@@ -4,22 +4,19 @@ import { BookOpen, Compass, Globe2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useOptionalAuth } from '@/app/AuthContext';
 
+import { isAtlasPath, isJournalPath, journalPath } from '@/lib/routes';
 import { LAST_NON_ATLAS_PATH_KEY } from '@/lib/sessionKeys';
 
 export { LAST_NON_ATLAS_PATH_KEY };
 
 function isAtlasOrJournalPath(pathname: string): boolean {
-  return (
-    pathname === '/atlas' ||
-    pathname.startsWith('/atlas/') ||
-    pathname === '/journal' ||
-    pathname.startsWith('/journal/')
-  );
+  return isAtlasPath(pathname) || isJournalPath(pathname);
 }
 
-function saveLastNonAtlasPath(path: string): void {
+function rememberNonAtlasPath(pathname: string, search: string): void {
+  if (isAtlasOrJournalPath(pathname)) return;
   try {
-    window.sessionStorage.setItem(LAST_NON_ATLAS_PATH_KEY, path);
+    window.sessionStorage.setItem(LAST_NON_ATLAS_PATH_KEY, `${pathname}${search}`);
   } catch {
     // Ignore storage access failures.
   }
@@ -49,7 +46,6 @@ export function BrandMark({
 }: {
   to?: string;
   compactOnMobile?: boolean;
-  /** Just the mark, as a 44 px touch target around a 32 px square, for the phone bar. */
   markOnly?: boolean;
 }) {
   const { t } = useTranslation();
@@ -90,15 +86,11 @@ function AtlasHeaderNav({ waitingCount }: { waitingCount: number }) {
 
   const isAtlasActive = location.pathname === '/atlas' || location.pathname === '/atlas/';
   const isJournalActive =
-    location.pathname === '/journal' ||
-    location.pathname.startsWith('/journal/') ||
-    location.pathname.startsWith('/atlas/journal');
+    isJournalPath(location.pathname) || location.pathname.startsWith('/atlas/journal');
   const hasWaiting = waitingCount > 0;
 
   useEffect(() => {
-    if (!isAtlasOrJournalPath(location.pathname)) {
-      saveLastNonAtlasPath(`${location.pathname}${location.search}`);
-    }
+    rememberNonAtlasPath(location.pathname, location.search);
   }, [location.pathname, location.search]);
 
   const atlasAccessibleLabel = hasWaiting
@@ -114,9 +106,7 @@ function AtlasHeaderNav({ waitingCount }: { waitingCount: number }) {
       navigate(getLastNonAtlasPath());
       return;
     }
-    if (!isAtlasOrJournalPath(location.pathname)) {
-      saveLastNonAtlasPath(`${location.pathname}${location.search}`);
-    }
+    rememberNonAtlasPath(location.pathname, location.search);
     navigate('/atlas');
   };
 
@@ -125,15 +115,9 @@ function AtlasHeaderNav({ waitingCount }: { waitingCount: number }) {
       navigate(getLastNonAtlasPath());
       return;
     }
-    if (!isAtlasOrJournalPath(location.pathname)) {
-      saveLastNonAtlasPath(`${location.pathname}${location.search}`);
-    }
+    rememberNonAtlasPath(location.pathname, location.search);
     const tripMatch = /^\/trips\/([^/?#]+)/.exec(location.pathname);
-    if (tripMatch && tripMatch[1]) {
-      navigate(`/journal/${encodeURIComponent(tripMatch[1])}`);
-      return;
-    }
-    navigate('/journal');
+    navigate(journalPath(tripMatch?.[1]));
   };
 
   const baseBtnClass =

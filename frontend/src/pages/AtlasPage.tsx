@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { AlertCircle, Globe2 } from 'lucide-react';
@@ -6,6 +6,8 @@ import { AppHeader, BrandMark } from '@/components/layout/Shell';
 import { SettingsMenu } from '@/components/layout/SettingsMenu';
 import { Button, Skeleton } from '@/components/ui';
 import { getAppLocale } from '@/i18n';
+import { journalPath } from '@/lib/routes';
+import { usePrefersReducedMotion } from '@/lib/useMediaQuery';
 import {
   AtlasMap,
   type AtlasMapHandle,
@@ -14,32 +16,6 @@ import {
 import { AtlasOverlays } from '@/components/atlas/AtlasOverlays';
 import { ScratchCoin } from '@/components/atlas/ScratchCoin';
 import { useAtlas } from '@/components/atlas/useAtlas';
-
-function usePrefersReducedMotion(): boolean {
-  const [reduced, setReduced] = useState<boolean>(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-      return false;
-    }
-    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  });
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-      return;
-    }
-    const mql = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const onChange = (event: MediaQueryListEvent) => setReduced(event.matches);
-    setReduced(mql.matches);
-    if (typeof mql.addEventListener === 'function') {
-      mql.addEventListener('change', onChange);
-      return () => mql.removeEventListener('change', onChange);
-    }
-    mql.addListener(onChange);
-    return () => mql.removeListener(onChange);
-  }, []);
-
-  return reduced;
-}
 
 export function AtlasPage() {
   const { t, i18n } = useTranslation();
@@ -74,30 +50,16 @@ export function AtlasPage() {
   const [viewport, setViewport] = useState<AtlasViewportSnapshot | null>(null);
   const [usingFallbackStyle, setUsingFallbackStyle] = useState(false);
 
-  const focusParam = searchParams.get('focus');
-  const [pendingFocusCountry, setPendingFocusCountry] = useState<string | null>(
-    focusParam ? focusParam.toUpperCase() : null
-  );
-
-  useEffect(() => {
-    if (focusParam) {
-      setPendingFocusCountry(focusParam.toUpperCase());
-    }
-  }, [focusParam]);
+  const focusCountry = searchParams.get('focus')?.toUpperCase() || null;
 
   const handleOpenJournal = useCallback(
     (targetTripId?: string) => {
-      if (targetTripId) {
-        navigate(`/journal/${encodeURIComponent(targetTripId)}`);
-      } else {
-        navigate('/journal');
-      }
+      navigate(journalPath(targetTripId));
     },
     [navigate]
   );
 
   const handleFocusCountryHandled = useCallback(() => {
-    setPendingFocusCountry(null);
     if (searchParams.has('focus')) {
       const next = new URLSearchParams(searchParams);
       next.delete('focus');
@@ -214,7 +176,7 @@ export function AtlasPage() {
               locale={locale}
               rubHintText={t('atlas.rubToScratch')}
               reducedMotion={reducedMotion}
-              focusCountryCode={pendingFocusCountry}
+              focusCountryCode={focusCountry}
               onFocusCountryHandled={handleFocusCountryHandled}
               onViewportChange={setViewport}
               onCountryClick={handleFlyToCountry}

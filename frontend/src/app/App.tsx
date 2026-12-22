@@ -14,6 +14,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { RefreshCw, X } from 'lucide-react';
 import { queryClient } from '@/lib/queryClient';
+import { journalPath } from '@/lib/routes';
 import { safeReturnUrl } from '@/lib/safeUrl';
 import {
   applyPwaUpdate,
@@ -111,10 +112,7 @@ function LegacyInviteRedirect() {
 function LegacyJournalRedirect() {
   const { tripId } = useParams<{ tripId?: string }>();
   return (
-    <Navigate
-      to={tripId ? `/journal/${encodeURIComponent(tripId)}` : '/journal'}
-      replace
-    />
+    <Navigate to={journalPath(tripId)} replace />
   );
 }
 
@@ -240,8 +238,8 @@ function PwaUpdateBanner() {
   );
 }
 
-// A data router: `useBlocker` (the journal's unsaved-work guard) needs one. Every route still lives in `AppRoutes`.
-// Its own error boundary would show router defaults for render and lazy-chunk errors, so the app's boundary sits inside the route.
+// `useBlocker` (unsaved-work guard) needs a data router. Keep ErrorBoundary inside the route: the router's own
+// boundary would otherwise catch render and lazy-chunk errors.
 export const appRouteObjects: RouteObject[] = [
   {
     path: '*',
