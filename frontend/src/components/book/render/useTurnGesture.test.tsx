@@ -1,24 +1,11 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import '../pointerEvent.testutil';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { newTurnDrive } from './turnDrive';
 import { useTurnGesture } from './useTurnGesture';
 
 const text = vi.hoisted(() => ({ isOnText: vi.fn(() => false) }));
 vi.mock('./textAt', () => text);
-
-beforeAll(() => {
-  if (typeof globalThis.PointerEvent !== 'undefined') return;
-  class TestPointerEvent extends MouseEvent {
-    readonly pointerId: number;
-    readonly pointerType: string;
-    constructor(type: string, params: PointerEventInit = {}) {
-      super(type, params);
-      this.pointerId = params.pointerId ?? 0;
-      this.pointerType = params.pointerType ?? 'mouse';
-    }
-  }
-  Object.defineProperty(globalThis, 'PointerEvent', { configurable: true, writable: true, value: TestPointerEvent });
-});
 
 function setup(context: { design: boolean; hasSelection: boolean } = { design: false, hasSelection: false }, enabled: () => boolean = () => true) {
   const onStart = vi.fn();

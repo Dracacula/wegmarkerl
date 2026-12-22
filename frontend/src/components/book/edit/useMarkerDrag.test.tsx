@@ -1,4 +1,5 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import '../pointerEvent.testutil';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { useRef, useState } from 'react';
 import '../../../i18n';
@@ -9,20 +10,6 @@ import { TestMarkerLayer } from '../render/markerLayer.testutil';
 import { newTurnDrive } from '../render/turnDrive';
 import { useTurnGesture } from '../render/useTurnGesture';
 import { useMarkerDrag } from './useMarkerDrag';
-
-beforeAll(() => {
-  if (typeof globalThis.PointerEvent !== 'undefined') return;
-  class TestPointerEvent extends MouseEvent {
-    readonly pointerId: number;
-    readonly pointerType: string;
-    constructor(type: string, params: PointerEventInit = {}) {
-      super(type, params);
-      this.pointerId = params.pointerId ?? 0;
-      this.pointerType = params.pointerType ?? 'mouse';
-    }
-  }
-  Object.defineProperty(globalThis, 'PointerEvent', { configurable: true, writable: true, value: TestPointerEvent });
-});
 
 const LEAF = { left: 0, top: 0, right: 492, bottom: 664, width: 492, height: 664, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
 const { maxOverhangFraction: CAP } = MARKER_CATALOG;

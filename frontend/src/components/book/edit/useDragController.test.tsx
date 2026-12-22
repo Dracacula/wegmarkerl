@@ -1,4 +1,5 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import '../pointerEvent.testutil';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { PAGE_H, PAGE_W } from '../config/stage';
 import { HOLD_EDGE_PX, HOLD_TURN_MS } from '../config/motion';
@@ -6,20 +7,6 @@ import type { JournalDocumentV2, JournalElement, JournalPageDocV2 } from '../dom
 import { resolveDrop } from '../domain/reparent';
 import { GuideStore } from './guideStore';
 import { useDragController, type DragControllerOptions, type DropResult, type TrayDrop } from './useDragController';
-
-beforeAll(() => {
-  if (typeof globalThis.PointerEvent !== 'undefined') return;
-  class TestPointerEvent extends MouseEvent {
-    readonly pointerId: number;
-    readonly pointerType: string;
-    constructor(type: string, params: PointerEventInit = {}) {
-      super(type, params);
-      this.pointerId = params.pointerId ?? 0;
-      this.pointerType = params.pointerType ?? 'mouse';
-    }
-  }
-  Object.defineProperty(globalThis, 'PointerEvent', { configurable: true, writable: true, value: TestPointerEvent });
-});
 
 const el = { id: 'e1', type: 'quote', text: 'q', x: 10, y: 10, w: 30, h: 20, rotation: 0, zIndex: 1 } as JournalElement;
 const pageDoc = (id: string, elements: JournalElement[]) => ({ id, kind: 'custom', arrangedBy: 'auto', elements }) as JournalPageDocV2;

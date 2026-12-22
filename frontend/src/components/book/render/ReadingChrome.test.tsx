@@ -1,14 +1,12 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import '../pointerEvent.testutil';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { setAppLocale } from '@/i18n';
-import type { JournalBookDto, JournalChapterDto, JournalResponseDto, JournalTripDto } from '@/lib/types';
+import type { JournalBookDto, JournalResponseDto } from '@/lib/types';
 import { REDUCED_FADE_MS } from '../config/motion';
 import { defaultBookDocument } from '../domain/bookDocument';
 import type { JournalElement, JournalPageDocV2 } from '../domain/chapterDocument';
-import { JournalBook } from '../JournalBook';
-import { headerHost } from './headerHost.testutil';
+import { datedTrip, renderJournalBook, stubViewport } from '../bookHarness.testutil';
 
 const mocks = vi.hoisted(() => ({ journal: vi.fn(), book: vi.fn() }));
 
@@ -19,20 +17,7 @@ vi.mock('@/lib/api', async (importOriginal) => {
 vi.mock('@/components/atlas/countriesData', () => ({ loadCountriesData: () => new Promise(() => {}), loadedCountriesData: () => null }));
 vi.mock('./mapPlate', () => ({ drawJournalMapPlate: vi.fn() }));
 
-beforeAll(() => {
-  setAppLocale('en');
-  if (typeof globalThis.PointerEvent !== 'undefined') return;
-  class TestPointerEvent extends MouseEvent {
-    readonly pointerId: number;
-    readonly pointerType: string;
-    constructor(type: string, params: PointerEventInit = {}) {
-      super(type, params);
-      this.pointerId = params.pointerId ?? 0;
-      this.pointerType = params.pointerType ?? 'mouse';
-    }
-  }
-  Object.defineProperty(globalThis, 'PointerEvent', { configurable: true, writable: true, value: TestPointerEvent });
-});
+beforeAll(() => setAppLocale('en'));
 
 const TODAY = '2026-06-15';
 const TRIP_A = '00000000-0000-4000-8000-0000000000a1';
@@ -46,27 +31,11 @@ const photo = { id: 'photo-1', type: 'photo', attachmentId: 'att-1', frame: 'cle
 const pageDoc = (id: string, kind: JournalPageDocV2['kind'], dayId?: string, dayNumber?: number, elements: JournalElement[] = []) =>
   ({ id, kind, ...(dayId ? { dayId, dayNumber } : {}), arrangedBy: 'auto', elements }) as JournalPageDocV2;
 
-function chapter(tripId: string, pages: JournalPageDocV2[]): JournalChapterDto {
-  return {
-    id: `ch-${tripId}`, tripId, isShared: false, ownerUserId: null, schemaVersion: 2,
-    documentJson: JSON.stringify({ version: 2, fillMode: 'autopilot', generatedDayKeys: [], removedDayKeys: [], pages }),
-    revision: 1, canEdit: true, updatedByUserId: null, updatedByDisplayName: null, createdAt: '', updatedAt: '',
-  };
-}
-
-function trip(tripId: string, title: string, days: Array<[string, string]>, pages: JournalPageDocV2[]) {
-  return {
-    tripId, title, startDate: days[0][1], endDate: null, countries: [], stops: [], note: '', imageAttachmentIds: [], images: [], canUploadPhotos: true,
-    days: days.map(([dayId, date], i) => ({ dayId, dayNumber: i + 1, kind: 'Day', date, title: `Day ${i + 1}`, isUpcoming: false })),
-    activeChapter: chapter(tripId, pages),
-  } as unknown as JournalTripDto;
-}
-
 function journal(today = TODAY): JournalResponseDto {
   return {
     trips: [
-      trip(TRIP_A, 'Trip A', [[DAY_A0, '2026-06-14'], [DAY_A1, TODAY]], [pageDoc('a-op', 'opener'), pageDoc('a-d0', 'day', DAY_A0, 1, [photo]), pageDoc('a-d1', 'day', DAY_A1, 2)]),
-      trip(TRIP_B, 'Trip B', [[DAY_B0, '2026-09-01']], [pageDoc('b-op', 'opener'), pageDoc('b-d0', 'day', DAY_B0, 1)]),
+      datedTrip(TRIP_A, 'Trip A', [[DAY_A0, '2026-06-14'], [DAY_A1, TODAY]], [pageDoc('a-op', 'opener'), pageDoc('a-d0', 'day', DAY_A0, 1, [photo]), pageDoc('a-d1', 'day', DAY_A1, 2)]),
+      datedTrip(TRIP_B, 'Trip B', [[DAY_B0, '2026-09-01']], [pageDoc('b-op', 'opener'), pageDoc('b-d0', 'day', DAY_B0, 1)]),
     ],
     scratchedCount: 0, underFoilCount: 0, today,
   };
@@ -74,23 +43,8 @@ function journal(today = TODAY): JournalResponseDto {
 
 const bookDto: JournalBookDto = { documentJson: JSON.stringify(defaultBookDocument()), revision: 1, updatedAt: null };
 
-function setViewport(desktop: boolean) {
-  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
-    matches: query.includes('min-width: 1024px') ? desktop : query.includes('prefers-reduced-motion'),
-    media: query,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-  })) as unknown as typeof window.matchMedia;
-}
-
 async function mounted(tripId?: string) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const router = createMemoryRouter([{ path: '*', element: <JournalBook initialTripId={tripId} onNavigateToAtlas={vi.fn()} renderHeader={headerHost} /> }]);
-  render(
-    <QueryClientProvider client={client}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>
-  );
+  renderJournalBook({ initialTripId: tripId });
   await screen.findByTestId('book');
 }
 
@@ -113,7 +67,7 @@ describe('reading chrome', () => {
 
   describe('today ribbon', () => {
     it('is a shortcut to the page of the server date from any other page, and none on that page', async () => {
-      setViewport(true);
+      stubViewport({ desktop: true, reducedMotion: true });
       await mounted(TRIP_A);
       const shortcut = screen.getByRole('button', { name: 'Today: Day 2' });
       const band = screen.getByTestId('today-ribbon-band');
@@ -126,7 +80,7 @@ describe('reading chrome', () => {
 
     it.each(['2026-07-01', '2031-01-01', '2000-01-01'])('is absent from a book without a page for %s', async (today) => {
       mocks.journal.mockResolvedValue(journal(today));
-      setViewport(true);
+      stubViewport({ desktop: true, reducedMotion: true });
       await mounted(TRIP_A);
       fireEvent.keyDown(window, { key: 'ArrowRight' });
       await settled([`${TRIP_A}:a-d1`, `padding-${TRIP_B}`]);
@@ -136,7 +90,7 @@ describe('reading chrome', () => {
 
   describe('page counter and sheet', () => {
     it('counts the page in its chapter, marks it in the rail and outlines upcoming pages; tapping jumps and closes', async () => {
-      setViewport(false);
+      stubViewport({ desktop: false, reducedMotion: true });
       await mounted(TRIP_B);
       expect(screen.getByTestId('page-counter')).toHaveTextContent('1/2');
       const items = within(openSheet()).getAllByTestId('page-rail-item');
@@ -153,7 +107,7 @@ describe('reading chrome', () => {
     });
 
     it('lists the opener, then the pages; a day without a number takes its page number and a custom page names itself', async () => {
-      const odd = trip(TRIP_A, 'Trip A', [[DAY_A0, '2026-06-14'], [DAY_A1, TODAY]], [
+      const odd = datedTrip(TRIP_A, 'Trip A', [[DAY_A0, '2026-06-14'], [DAY_A1, TODAY]], [
         pageDoc('a-op', 'opener'),
         pageDoc('a-d0', 'day', DAY_A0, 1),
         pageDoc('a-c', 'custom'),
@@ -161,7 +115,7 @@ describe('reading chrome', () => {
       ]);
       odd.days![1].dayNumber = null as unknown as number;
       mocks.journal.mockResolvedValue({ ...journal(), trips: [odd] });
-      setViewport(false);
+      stubViewport({ desktop: false, reducedMotion: true });
       await mounted(TRIP_A);
       const items = within(openSheet()).getAllByTestId('page-rail-item');
       expect(items.map((item) => item.getAttribute('aria-label'))).toEqual(['Chapter opener', 'Day 1', 'Custom page 4', 'Page 5']);
@@ -169,26 +123,26 @@ describe('reading chrome', () => {
     });
 
     it('lists only the pages of the chapter on screen', async () => {
-      setViewport(false);
+      stubViewport({ desktop: false, reducedMotion: true });
       await mounted(TRIP_A);
       expect(within(openSheet()).getAllByTestId('page-rail-item')).toHaveLength(3);
     });
 
     it('is not drawn on a desktop spread', async () => {
-      setViewport(true);
+      stubViewport({ desktop: true, reducedMotion: true });
       await mounted(TRIP_A);
       expect(screen.queryByTestId('page-counter')).toBeNull();
     });
 
     it('the bar under the book is gone; the sheet carries Contents and Chapters', async () => {
-      setViewport(false);
+      stubViewport({ desktop: false, reducedMotion: true });
       await mounted(TRIP_A);
       expect(screen.queryByTestId('phone-bar')).toBeNull();
       expect(screen.queryByTestId('page-strip')).toBeNull();
     });
 
     it('Contents jumps to the contents page', async () => {
-      setViewport(false);
+      stubViewport({ desktop: false, reducedMotion: true });
       await mounted(TRIP_A);
       openSheet();
       fireEvent.click(screen.getByTestId('page-sheet-contents'));
@@ -197,7 +151,7 @@ describe('reading chrome', () => {
     });
 
     it('Chapters lists the chapters and opens the one chosen', async () => {
-      setViewport(false);
+      stubViewport({ desktop: false, reducedMotion: true });
       await mounted(TRIP_A);
       openSheet();
       fireEvent.click(screen.getByTestId('page-sheet-chapters'));
@@ -209,14 +163,14 @@ describe('reading chrome', () => {
     });
 
     it('holds the quick add for today in the phone header, and the desk bar no longer does', async () => {
-      setViewport(false);
+      stubViewport({ desktop: false, reducedMotion: true });
       await mounted(TRIP_A);
       expect(within(screen.getByTestId('phone-header')).getByTestId('quick-add-open')).toBeInTheDocument();
       expect(screen.getAllByTestId('quick-add-open')).toHaveLength(1);
     });
 
     it('shows the quick add as an icon-only paper button', async () => {
-      setViewport(false);
+      stubViewport({ desktop: false, reducedMotion: true });
       await mounted(TRIP_A);
       const add = screen.getByTestId('quick-add-open');
       expect(add.getAttribute('style') ?? '').toContain('var(--book-pop)');
@@ -227,7 +181,7 @@ describe('reading chrome', () => {
 
   describe('swipes on photos', () => {
     it('a horizontal swipe that starts on a photo turns the page in read mode', async () => {
-      setViewport(false);
+      stubViewport({ desktop: false, reducedMotion: true });
       await mounted(TRIP_A);
       jumpTo(1);
       await settled([`${TRIP_A}:a-d0`]);
@@ -242,7 +196,7 @@ describe('reading chrome', () => {
     });
 
     it('a tap on a photo still opens it', async () => {
-      setViewport(false);
+      stubViewport({ desktop: false, reducedMotion: true });
       await mounted(TRIP_A);
       jumpTo(1);
       await settled([`${TRIP_A}:a-d0`]);

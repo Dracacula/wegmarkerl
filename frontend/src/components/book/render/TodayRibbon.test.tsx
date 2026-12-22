@@ -1,4 +1,5 @@
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import '../pointerEvent.testutil';
 import { fireEvent, render, screen } from '@testing-library/react';
 import '../../../i18n';
 import type { MarkerLook } from '../domain/markerLooks';
@@ -6,20 +7,6 @@ import { TodayRibbonControl } from './TodayRibbon';
 import { newTurnDrive } from './turnDrive';
 import { useRibbonDrag } from './useRibbonDrag';
 import { useTurnGesture } from './useTurnGesture';
-
-beforeAll(() => {
-  if (typeof globalThis.PointerEvent !== 'undefined') return;
-  class TestPointerEvent extends MouseEvent {
-    readonly pointerId: number;
-    readonly pointerType: string;
-    constructor(type: string, params: PointerEventInit = {}) {
-      super(type, params);
-      this.pointerId = params.pointerId ?? 0;
-      this.pointerType = params.pointerType ?? 'mouse';
-    }
-  }
-  Object.defineProperty(globalThis, 'PointerEvent', { configurable: true, writable: true, value: TestPointerEvent });
-});
 
 const look = { side: 'right', marker: { id: 'today', kind: 'ribbon', anchor: { frontMatter: 'contents' }, edge: 'top', offset: 50 } } as unknown as MarkerLook;
 const finger = { pointerId: 4, pointerType: 'touch', button: 0 };

@@ -1,13 +1,11 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import '../pointerEvent.testutil';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { setAppLocale } from '@/i18n';
-import type { JournalBookDto, JournalChapterDto, JournalResponseDto, JournalTripDto } from '@/lib/types';
+import type { JournalBookDto, JournalResponseDto } from '@/lib/types';
 import { defaultBookDocument } from '../domain/bookDocument';
 import type { JournalElement, JournalPageDocV2 } from '../domain/chapterDocument';
-import { JournalBook } from '../JournalBook';
-import { headerHost } from '../render/headerHost.testutil';
+import { chapterDto, enterDesign, journalResponse, journalTrip, renderJournalBook, stubViewport } from '../bookHarness.testutil';
 
 const mocks = vi.hoisted(() => ({ journal: vi.fn(), book: vi.fn() }));
 
@@ -21,20 +19,7 @@ vi.mock('@/lib/api', async (importOriginal) => {
 vi.mock('@/components/atlas/countriesData', () => ({ loadCountriesData: () => new Promise(() => {}), loadedCountriesData: () => null }));
 vi.mock('../render/mapPlate', () => ({ drawJournalMapPlate: vi.fn() }));
 
-beforeAll(() => {
-  setAppLocale('en');
-  if (typeof globalThis.PointerEvent !== 'undefined') return;
-  class TestPointerEvent extends MouseEvent {
-    readonly pointerId: number;
-    readonly pointerType: string;
-    constructor(type: string, params: PointerEventInit = {}) {
-      super(type, params);
-      this.pointerId = params.pointerId ?? 0;
-      this.pointerType = params.pointerType ?? 'mouse';
-    }
-  }
-  Object.defineProperty(globalThis, 'PointerEvent', { configurable: true, writable: true, value: TestPointerEvent });
-});
+beforeAll(() => setAppLocale('en'));
 
 const TRIP = '00000000-0000-4000-8000-0000000000a1';
 const DAY = '00000000-0000-4000-8000-0000000000a2';
@@ -61,64 +46,23 @@ const stamp = { id: 'stamp-1', type: 'stamp', countryCode: 'PT', x: 60, y: 5, w:
 const page = (id: string, kind: JournalPageDocV2['kind'], dayId?: string, elements: JournalElement[] = []) =>
   ({ id, kind, ...(dayId ? { dayId, dayNumber: 1 } : {}), arrangedBy: 'auto', elements }) as JournalPageDocV2;
 
-function journalResponse(): JournalResponseDto {
-  const chapter: JournalChapterDto = {
-    id: 'ch',
+function response(): JournalResponseDto {
+  const trip = journalTrip({
     tripId: TRIP,
-    isShared: false,
-    ownerUserId: null,
-    schemaVersion: 2,
-    documentJson: JSON.stringify({
-      version: 2,
+    days: [{ dayId: DAY, dayNumber: 1, kind: 'Day', date: '2026-06-14', title: 'Day 1', isUpcoming: false }],
+    activeChapter: chapterDto(TRIP, {
       fillMode: 'manual',
-      generatedDayKeys: [],
-      removedDayKeys: [],
       pages: [page('op', 'opener'), page('d0', 'day', DAY, [photo, note, sticker, stamp])],
     }),
-    revision: 1,
-    canEdit: true,
-    updatedByUserId: null,
-    updatedByDisplayName: null,
-    createdAt: '',
-    updatedAt: '',
-  };
-  const trip = {
-    tripId: TRIP,
-    title: 'Trip A',
-    startDate: '2026-06-14',
-    endDate: null,
-    countries: [],
-    stops: [],
-    note: '',
-    imageAttachmentIds: [],
-    images: [],
-    canUploadPhotos: true,
-    days: [{ dayId: DAY, dayNumber: 1, kind: 'Day', date: '2026-06-14', title: 'Day 1', isUpcoming: false }],
-    activeChapter: chapter,
-  } as unknown as JournalTripDto;
-  return { trips: [trip], scratchedCount: 0, underFoilCount: 0, today: '2026-06-15' };
+  });
+  return journalResponse([trip], '2026-06-15');
 }
 
 const bookDto: JournalBookDto = { documentJson: JSON.stringify(defaultBookDocument()), revision: 1, updatedAt: null };
 
-function setDesktop() {
-  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
-    matches: query.includes('min-width: 1024px'),
-    media: query,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-  })) as unknown as typeof window.matchMedia;
-}
-
 async function mounted() {
-  setDesktop();
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const router = createMemoryRouter([{ path: '*', element: <JournalBook initialTripId={TRIP} onNavigateToAtlas={vi.fn()} renderHeader={headerHost} /> }]);
-  render(
-    <QueryClientProvider client={client}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>
-  );
+  stubViewport();
+  renderJournalBook({ initialTripId: TRIP });
   await screen.findByTestId('book');
   await screen.findByTestId('book-element-photo-1');
 }
@@ -128,15 +72,14 @@ const tap = (el: Element, pointerType = 'mouse') => {
   fireEvent.pointerDown(el, { pointerId: 1, pointerType, clientX: 200, clientY: 200, button: 0 });
   fireEvent.pointerUp(el, { pointerId: 1, pointerType, clientX: 200, clientY: 200 });
 };
-const enterDesign = async () => {
+const enterDesignFromOff = async () => {
   expect(screen.getByTestId('design-toggle')).toHaveAttribute('aria-checked', 'false');
-  fireEvent.click(screen.getByTestId('design-toggle'));
-  await waitFor(() => expect(screen.getAllByTestId('book-page')[0]).toHaveAttribute('data-mode', 'design'));
+  await enterDesign();
 };
 
 describe('design mode', () => {
   beforeEach(() => {
-    mocks.journal.mockResolvedValue(journalResponse());
+    mocks.journal.mockResolvedValue(response());
     mocks.book.mockResolvedValue(bookDto);
   });
   afterEach(() => vi.clearAllMocks());
@@ -154,7 +97,7 @@ describe('design mode', () => {
   it('design mode: selecting shows thread and tag', async () => {
     await mounted();
     expect(screen.queryByTestId('selection-thread')).toBeNull();
-    await enterDesign();
+    await enterDesignFromOff();
     tap(photoEl());
     expect(await screen.findByTestId('selection-thread')).toBeInTheDocument();
     expect(screen.getByTestId('item-tag')).toBeInTheDocument();
@@ -164,7 +107,7 @@ describe('design mode', () => {
 
   it('leaving design mode clears the selection', async () => {
     await mounted();
-    await enterDesign();
+    await enterDesignFromOff();
     tap(photoEl());
     await screen.findByTestId('selection-thread');
     fireEvent.click(screen.getByTestId('read-toggle'));
@@ -174,7 +117,7 @@ describe('design mode', () => {
 
   it('the rotate knob sits on the top edge of the thread', async () => {
     await mounted();
-    await enterDesign();
+    await enterDesignFromOff();
     tap(photoEl());
     const knob = (await screen.findByTestId('selection-thread')).querySelector('[data-handle="rotate"]') as HTMLElement;
     expect(knob.style.top).toBe('0px');
@@ -182,7 +125,7 @@ describe('design mode', () => {
 
   it('touch-action none applies to the selected item only', async () => {
     await mounted();
-    await enterDesign();
+    await enterDesignFromOff();
     tap(photoEl());
     await screen.findByTestId('selection-thread');
     expect(photoEl().style.touchAction).toBe('none');
@@ -191,7 +134,7 @@ describe('design mode', () => {
 
   it('the selected item gives touch back to its text editor while a field inside has focus', async () => {
     await mounted();
-    await enterDesign();
+    await enterDesignFromOff();
     const noteEl = screen.getByTestId('book-element-note-1');
     tap(noteEl);
     await screen.findByTestId('selection-thread');
@@ -206,7 +149,7 @@ describe('design mode', () => {
 
   it('Escape mid-carry returns the item with no change and keeps it selected', async () => {
     await mounted();
-    await enterDesign();
+    await enterDesignFromOff();
     tap(photoEl());
     await screen.findByTestId('selection-thread');
     const before = photoEl().style.left;
@@ -223,7 +166,7 @@ describe('design mode', () => {
 
   it('a note design change commits through history and undo restores it', async () => {
     await mounted();
-    await enterDesign();
+    await enterDesignFromOff();
     tap(screen.getByTestId('book-element-note-1'));
     expect(await screen.findByTestId('option-variant-lined')).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByTestId('option-variant-sticky'));
@@ -234,7 +177,7 @@ describe('design mode', () => {
 
   it('a type without options shows no element tab', async () => {
     await mounted();
-    await enterDesign();
+    await enterDesignFromOff();
     tap(screen.getByTestId('book-element-sticker-1'));
     await screen.findByTestId('item-tag');
     expect(screen.queryByTestId('tray-tab-element')).toBeNull();
@@ -242,7 +185,7 @@ describe('design mode', () => {
 
   it('offers Duplicate for a note but not for a stamp, which the chapter keeps once per country', async () => {
     await mounted();
-    await enterDesign();
+    await enterDesignFromOff();
     tap(screen.getByTestId('book-element-note-1'));
     await screen.findByTestId('item-tag');
     expect(screen.getByRole('button', { name: 'Duplicate' })).toBeInTheDocument();
@@ -253,7 +196,7 @@ describe('design mode', () => {
 
   it('Move to page moves the item to the chosen page', async () => {
     await mounted();
-    await enterDesign();
+    await enterDesignFromOff();
     tap(photoEl());
     fireEvent.click(await screen.findByRole('button', { name: 'Move to page…' }));
     const dayChoice = await screen.findByTestId('move-target-d0');
@@ -267,7 +210,7 @@ describe('design mode', () => {
 
   it('Delete in the tag removes the item and undo restores it', async () => {
     await mounted();
-    await enterDesign();
+    await enterDesignFromOff();
     tap(photoEl());
     fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(screen.queryByTestId('book-element-photo-1')).toBeNull());
@@ -277,7 +220,7 @@ describe('design mode', () => {
 
   it('arrow key nudges selected item by 0.5 %', async () => {
     await mounted();
-    await enterDesign();
+    await enterDesignFromOff();
     tap(photoEl());
     await screen.findByTestId('selection-thread');
     fireEvent.keyDown(window, { key: 'ArrowRight' });
@@ -286,7 +229,7 @@ describe('design mode', () => {
 
   it('Escape clears selection', async () => {
     await mounted();
-    await enterDesign();
+    await enterDesignFromOff();
     tap(photoEl());
     await screen.findByTestId('selection-thread');
     fireEvent.keyDown(window, { key: 'Escape' });

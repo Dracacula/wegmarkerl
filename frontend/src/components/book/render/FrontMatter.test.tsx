@@ -1,4 +1,5 @@
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import '../pointerEvent.testutil';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { setAppLocale } from '@/i18n';
 import { defaultBookDocument } from '../domain/bookDocument';
@@ -14,18 +15,6 @@ import { useState } from 'react';
 import type { BookEdits } from '../state/editingApi';
 
 beforeEach(() => setAppLocale('en'));
-
-beforeAll(() => {
-  if (typeof globalThis.PointerEvent !== 'undefined') return;
-  class TestPointerEvent extends MouseEvent {
-    readonly pointerId: number;
-    constructor(type: string, params: PointerEventInit = {}) {
-      super(type, params);
-      this.pointerId = params.pointerId ?? 0;
-    }
-  }
-  Object.defineProperty(globalThis, 'PointerEvent', { configurable: true, writable: true, value: TestPointerEvent });
-});
 
 describe('CoverFace', () => {
   it('shows the default title and the name line in the chosen foil and linen', () => {

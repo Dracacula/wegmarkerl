@@ -1,12 +1,10 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import '../pointerEvent.testutil';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { setAppLocale } from '@/i18n';
 import type { JournalBookDto, JournalChapterDto, JournalChapterStateDto, JournalResponseDto, JournalTripDto, TripRole } from '@/lib/types';
 import { defaultBookDocument } from '../domain/bookDocument';
-import { JournalBook } from '../JournalBook';
-import { headerHost } from './headerHost.testutil';
+import { renderJournalBook, stubViewport } from '../bookHarness.testutil';
 
 const mocks = vi.hoisted(() => ({ journal: vi.fn(), book: vi.fn(), save: vi.fn(), membership: vi.fn(), settings: vi.fn(), list: vi.fn() }));
 
@@ -54,45 +52,19 @@ function journalResponse({ role, enabled = false, useShared = null, canEdit = tr
 
 const bookDto: JournalBookDto = { documentJson: JSON.stringify(defaultBookDocument()), revision: 1, updatedAt: null };
 
-function setViewport(desktop: boolean) {
-  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
-    matches: query.includes('min-width: 1024px') ? desktop : query.includes('prefers-reduced-motion'),
-    media: query,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-  })) as unknown as typeof window.matchMedia;
-}
-
 async function mounted(setup: Setup, options: { desktop?: boolean; atCover?: boolean } = {}) {
   mocks.journal.mockResolvedValue(journalResponse(setup));
-  setViewport(options.desktop ?? true);
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const router = createMemoryRouter([{ path: '*', element: <JournalBook initialTripId={options.atCover ? undefined : TRIP} onNavigateToAtlas={vi.fn()} renderHeader={headerHost} /> }]);
-  render(
-    <QueryClientProvider client={client}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>
-  );
+  stubViewport({ desktop: options.desktop ?? true, reducedMotion: true });
+  renderJournalBook({ initialTripId: options.atCover ? undefined : TRIP });
   await screen.findByTestId('book');
   if (options.atCover) await screen.findByTestId('book-cover');
   else await screen.findAllByTestId('book-page');
-  return client;
 }
 
 const header = () => within(screen.getByTestId('app-header'));
 
-beforeAll(() => {
-  setAppLocale('en');
-  if (typeof globalThis.PointerEvent !== 'undefined') return;
-  class TestPointerEvent extends MouseEvent {
-    readonly pointerId: number;
-    constructor(type: string, params: PointerEventInit = {}) {
-      super(type, params);
-      this.pointerId = params.pointerId ?? 0;
-    }
-  }
-  Object.defineProperty(globalThis, 'PointerEvent', { configurable: true, writable: true, value: TestPointerEvent });
-});
+beforeAll(() => setAppLocale('en'));
+
 beforeEach(() => {
   mocks.book.mockResolvedValue(bookDto);
   mocks.save.mockImplementation(async (_t: string, body: { documentJson: string; expectedRevision: number }) => ({ ...chapter(true, false), documentJson: body.documentJson, revision: body.expectedRevision + 1 }));

@@ -4,6 +4,7 @@ import { setAppLocale } from '@/i18n';
 import type { SharedJournalCoverDto, SharedJournalDto } from '@/lib/types';
 import type { JournalElement, JournalPageDocV2 } from './domain/chapterDocument';
 import { SharedJournalBook } from './SharedJournalBook';
+import { stubViewport } from './bookHarness.testutil';
 
 vi.mock('@/components/atlas/countriesData', () => ({
   loadCountriesData: () => new Promise(() => {}), loadedCountriesData: () => null,
@@ -71,15 +72,6 @@ function journal(extra: Partial<SharedJournalDto> = {}, pages?: JournalPageDocV2
   } as SharedJournalDto;
 }
 
-function setViewport(desktop: boolean) {
-  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
-    matches: query.includes('min-width: 1024px') ? desktop : query.includes('prefers-reduced-motion'),
-    media: query,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-  })) as unknown as typeof window.matchMedia;
-}
-
 const open = (dto: SharedJournalDto) => render(<SharedJournalBook journal={dto} shareToken={TOKEN} />);
 const kinds = () => screen.queryAllByTestId('book-page').map((node) => node.getAttribute('data-page-kind'));
 
@@ -92,7 +84,7 @@ async function openBook() {
 
 describe('SharedJournalBook', () => {
   beforeAll(() => setAppLocale('en'));
-  beforeEach(() => setViewport(true));
+  beforeEach(() => stubViewport({ desktop: true, reducedMotion: true }));
   afterEach(() => vi.useRealTimers());
 
   it('renders cover then chapter pages only', async () => {
@@ -147,7 +139,7 @@ describe('SharedJournalBook', () => {
   });
 
   it.each([true, false])('has no design toggle or tray (desktop %s)', async (desktop) => {
-    setViewport(desktop);
+    stubViewport({ desktop, reducedMotion: true });
     open(journal());
     await openBook();
     for (const id of ['design-toggle', 'read-toggle', 'tray', 'quick-add', 'page-sheet-contents']) {
@@ -158,7 +150,7 @@ describe('SharedJournalBook', () => {
   });
 
   it('the phone viewer gets the page counter; its sheet lists the pages and offers no editing', async () => {
-    setViewport(false);
+    stubViewport({ desktop: false, reducedMotion: true });
     open(journal({}, [page('op', 'opener'), page('d0', 'day')]));
     fireEvent.click(screen.getByTestId('book-cover'));
     const counter = await screen.findByTestId('page-counter');

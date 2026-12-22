@@ -1,16 +1,14 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import '../pointerEvent.testutil';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { setAppLocale } from '@/i18n';
 import { ApiError } from '@/lib/api';
 import type { JournalBookDto, JournalChapterDto, JournalResponseDto, JournalTripDto } from '@/lib/types';
 import { defaultBookDocument } from '../domain/bookDocument';
 import { findLayout } from '../domain/catalog';
 import type { FillMode, JournalDocumentV2, JournalElement, JournalPageDocV2 } from '../domain/chapterDocument';
-import { JournalBook } from '../JournalBook';
+import { chapterDto, enterDesign, journalResponse, journalTrip, renderJournalBook, stubViewport } from '../bookHarness.testutil';
 import { Tray, type TrayProps } from './Tray';
-import { headerHost } from '../render/headerHost.testutil';
 
 const mocks = vi.hoisted(() => ({ journal: vi.fn(), book: vi.fn(), save: vi.fn() }));
 
@@ -24,20 +22,7 @@ vi.mock('@/lib/api', async (importOriginal) => {
 vi.mock('@/components/atlas/countriesData', () => ({ loadCountriesData: () => new Promise(() => {}), loadedCountriesData: () => null }));
 vi.mock('../render/mapPlate', () => ({ drawJournalMapPlate: vi.fn() }));
 
-beforeAll(() => {
-  setAppLocale('en');
-  if (typeof globalThis.PointerEvent !== 'undefined') return;
-  class TestPointerEvent extends MouseEvent {
-    readonly pointerId: number;
-    readonly pointerType: string;
-    constructor(type: string, params: PointerEventInit = {}) {
-      super(type, params);
-      this.pointerId = params.pointerId ?? 0;
-      this.pointerType = params.pointerType ?? 'mouse';
-    }
-  }
-  Object.defineProperty(globalThis, 'PointerEvent', { configurable: true, writable: true, value: TestPointerEvent });
-});
+beforeAll(() => setAppLocale('en'));
 
 const TRIP = '00000000-0000-4000-8000-0000000000b1';
 const DAY0 = '00000000-0000-4000-8000-0000000000b2';
@@ -58,69 +43,33 @@ interface Setup {
   trip?: Partial<JournalTripDto>;
 }
 
-function journalResponse({ fillMode = 'manual', pages, trip: tripOverrides = {} }: Setup): JournalResponseDto {
-  const doc: JournalDocumentV2 = {
-    version: 2,
-    fillMode,
-    generatedDayKeys: [],
-    removedDayKeys: [],
-    pages: pages ?? [page('op', 'opener'), page('d0', 'day', { dayId: DAY0, dayNumber: 1 }, [photo, note, sticker])],
-  };
-  const chapter: JournalChapterDto = {
-    id: 'ch', tripId: TRIP, isShared: false, ownerUserId: null, schemaVersion: 2, documentJson: JSON.stringify(doc),
-    revision: 1, canEdit: true, updatedByUserId: null, updatedByDisplayName: null, createdAt: '', updatedAt: '',
-  };
-  const trip = {
+function response({ fillMode = 'manual', pages, trip: tripOverrides = {} }: Setup): JournalResponseDto {
+  const trip = journalTrip({
     tripId: TRIP,
-    title: 'Trip A',
-    startDate: '2026-06-14',
-    endDate: null,
-    countries: [],
-    stops: [],
-    note: '',
-    imageAttachmentIds: [],
-    images: [],
-    canUploadPhotos: true,
     days: [
       { dayId: DAY0, dayNumber: 1, kind: 'Day', date: '2026-06-14', title: 'Old town', isUpcoming: false },
       { dayId: DAY1, dayNumber: 2, kind: 'Day', date: TODAY, title: 'Harbour', isUpcoming: false },
     ],
-    activeChapter: chapter,
+    activeChapter: chapterDto(TRIP, {
+    fillMode,
+    pages: pages ?? [page('op', 'opener'), page('d0', 'day', { dayId: DAY0, dayNumber: 1 }, [photo, note, sticker])],
+  }),
     ...tripOverrides,
-  } as unknown as JournalTripDto;
-  return { trips: [trip], scratchedCount: 0, underFoilCount: 0, today: TODAY };
+  });
+  return journalResponse([trip], TODAY);
 }
 
 const bookDto: JournalBookDto = { documentJson: JSON.stringify(defaultBookDocument()), revision: 1, updatedAt: null };
 
-function setDesktop(wide = false) {
-  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
-    matches: query.includes('min-width: 1024px') || (wide && query.includes('min-width: 1280px')),
-    media: query,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-  })) as unknown as typeof window.matchMedia;
-}
-
 async function mounted(setup: Setup = {}, waitFor_ = 'book-element-photo-1', wide = false) {
-  mocks.journal.mockResolvedValue(journalResponse(setup));
+  mocks.journal.mockResolvedValue(response(setup));
   mocks.book.mockResolvedValue(bookDto);
-  setDesktop(wide);
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const router = createMemoryRouter([{ path: '*', element: <JournalBook initialTripId={TRIP} onNavigateToAtlas={vi.fn()} renderHeader={headerHost} /> }]);
-  render(
-    <QueryClientProvider client={client}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>
-  );
+  stubViewport({ wide });
+  renderJournalBook({ initialTripId: TRIP });
   await screen.findByTestId('book');
   await screen.findByTestId(waitFor_);
 }
 
-const enterDesign = async () => {
-  fireEvent.click(screen.getByTestId('design-toggle'));
-  await waitFor(() => expect(screen.getAllByTestId('book-page')[0]).toHaveAttribute('data-mode', 'design'));
-};
 const openTab = (id: string) => fireEvent.click(screen.getByTestId(`tray-tab-${id}`));
 const elementNodes = () => screen.getAllByTestId(/^book-element-/).map((n) => n.getAttribute('data-testid')!.replace('book-element-', ''));
 
@@ -412,7 +361,7 @@ describe('quick add', () => {
 
   it("quick add note lands on today's page without entering design mode", async () => {
     mocks.save.mockImplementation(async (_trip: string, body: { documentJson: string }) => ({
-      ...journalResponse({}).trips[0].activeChapter,
+      ...response({}).trips[0].activeChapter,
       documentJson: body.documentJson,
       revision: 2,
     }));
@@ -440,7 +389,7 @@ describe('quick add', () => {
 describe('save problems and the notepad while designing', () => {
   afterEach(() => vi.clearAllMocks());
   const twoDays = () => [page('op', 'opener'), page('d0', 'day', { dayId: DAY0, dayNumber: 1 }, [photo]), page('d1', 'day', { dayId: DAY1, dayNumber: 2 })];
-  const latest = (): JournalChapterDto => ({ ...journalResponse({}).trips[0].activeChapter!, documentJson: JSON.stringify({ version: 2, fillMode: 'manual', generatedDayKeys: [], removedDayKeys: [], pages: [page('op', 'opener')] }), revision: 9 });
+  const latest = (): JournalChapterDto => ({ ...response({}).trips[0].activeChapter!, documentJson: JSON.stringify({ version: 2, fillMode: 'manual', generatedDayKeys: [], removedDayKeys: [], pages: [page('op', 'opener')] }), revision: 9 });
 
   it('a rejected save while designing offers the other version or this one, and keeps the local edit until one is picked', async () => {
     mocks.save.mockRejectedValue(new ApiError(409, 'conflict', undefined, { latestChapter: latest() }));
