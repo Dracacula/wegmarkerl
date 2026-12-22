@@ -1,9 +1,11 @@
 import { Compass, Sparkles } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { resolveArchivalInk } from '../../config/palettes';
+import { ELEMENT_LIMITS } from '../../config/stage';
 import type { DividerElement } from '../../domain/chapterDocument';
 import { useIsDark } from '../useIsDark';
 import { canEditInPlace, patcherFor, type ElementViewProps } from './viewTypes';
+import { ElementInput } from './ElementInput';
 import { pageType } from '../../config/pageType';
 import { ELEMENT_DEFAULTS } from '../../config/elementStyles';
 
@@ -32,14 +34,12 @@ export function DividerView(props: ElementViewProps<DividerElement>) {
           }}
         >
           {editable ? (
-            <input
-              type="text"
+            <ElementInput
               value={label}
-              onChange={(e) => patch({ label: e.target.value })}
-              onPointerDown={(e) => e.stopPropagation()}
+              onValue={(label) => patch({ label })}
               placeholder={t('book.elements.divider.labelPlaceholder')}
-              maxLength={80}
-              className="bg-transparent border-0 outline-none text-center text-white placeholder:text-white/65 min-w-[80px]"
+              maxLength={ELEMENT_LIMITS.titleChars}
+              className="text-center text-white placeholder:text-white/65 min-w-[80px]"
               style={{ fontSize: 'inherit' }}
             />
           ) : (
@@ -72,14 +72,12 @@ export function DividerView(props: ElementViewProps<DividerElement>) {
         {style === 'compass' && <Compass className="w-[calc(2.6*var(--ju))] h-[calc(2.6*var(--ju))] shrink-0" />}
         {style === 'botanical' && <Sparkles className="w-[calc(2.4*var(--ju))] h-[calc(2.4*var(--ju))] shrink-0" />}
         {editable ? (
-          <input
-            type="text"
+          <ElementInput
             value={label}
-            onChange={(e) => patch({ label: e.target.value })}
-            onPointerDown={(e) => e.stopPropagation()}
+            onValue={(label) => patch({ label })}
             placeholder={t('book.elements.divider.labelPlaceholder')}
-            maxLength={80}
-            className="bg-transparent border-0 outline-none text-center uppercase tracking-[0.18em] font-semibold min-w-[70px]"
+            maxLength={ELEMENT_LIMITS.titleChars}
+            className="text-center uppercase tracking-[0.18em] font-semibold min-w-[70px]"
             style={{ fontSize: pageType(1.7), color: ink }}
           />
         ) : (

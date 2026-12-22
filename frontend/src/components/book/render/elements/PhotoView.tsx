@@ -7,6 +7,8 @@ import { LightboxTrigger } from './ActionTriggers';
 import { HatchedPlaceholder } from './HatchedPlaceholder';
 import { CAPTION_STYLE, hasCaptionLine, PhotoFrame } from './PhotoFrame';
 import { canEditInPlace, patcherFor, type ElementViewProps } from './viewTypes';
+import { ElementInput } from './ElementInput';
+import { INPUT_LIMITS } from './inputLimits';
 
 export function PhotoView(props: ElementViewProps<PhotoElement>) {
   const { element, shareToken, onPatch, mode } = props;
@@ -20,14 +22,12 @@ export function PhotoView(props: ElementViewProps<PhotoElement>) {
 
   const photo = photoImage(element.attachmentId, element.caption ?? '', 'page', shareToken);
   const caption = editable ? (
-    <input
-      type="text"
-      value={element.caption ?? ''}
-      onChange={(e) => patch({ caption: e.target.value })}
-      onPointerDown={(e) => e.stopPropagation()}
+    <ElementInput
+      value={element.caption}
+      onValue={(caption) => patch({ caption })}
       placeholder={t('book.elements.captionPlaceholder')}
-      maxLength={120}
-      className="w-full border-0 bg-transparent text-center text-[var(--book-print-ink)] outline-none placeholder:text-[var(--book-ink-3)]/50"
+      maxLength={INPUT_LIMITS.photoCaptionChars}
+      className="w-full text-center text-[var(--book-print-ink)] placeholder:text-[var(--book-ink-3)]/50"
       style={CAPTION_STYLE}
     />
   ) : (

@@ -5,6 +5,7 @@ import { ELEMENT_LIMITS } from '../../config/stage';
 import { resolveNotePaperTint } from '../../config/palettes';
 import { createClientId, type ChecklistElement } from '../../domain/chapterDocument';
 import { canEditInPlace, canInteract, patcherFor, type ElementViewProps } from './viewTypes';
+import { ElementInput } from './ElementInput';
 import { pageType } from '../../config/pageType';
 import { ELEMENT_DEFAULTS } from '../../config/elementStyles';
 
@@ -62,14 +63,12 @@ export function ChecklistView(props: ElementViewProps<ChecklistElement>) {
         style={{ borderColor: tintSpec.borderHex }}
       >
         {editable ? (
-          <input
-            type="text"
-            value={element.title ?? ''}
-            onChange={(e) => patch({ title: e.target.value })}
-            onPointerDown={(e) => e.stopPropagation()}
+          <ElementInput
+            value={element.title}
+            onValue={(title) => patch({ title })}
             placeholder={t('book.elements.checklist.titlePlaceholder')}
             maxLength={ELEMENT_LIMITS.titleChars}
-            className="w-full bg-transparent border-0 outline-none uppercase font-semibold tracking-[0.14em]"
+            className="w-full uppercase font-semibold tracking-[0.14em]"
             style={{
               fontSize: pageType(1.7),
               color: tintSpec.mutedTextHex,
@@ -115,15 +114,13 @@ export function ChecklistView(props: ElementViewProps<ChecklistElement>) {
 
             {editable ? (
               <>
-                <input
-                  type="text"
+                <ElementInput
                   value={item.text}
-                  onChange={(e) => updateItemText(item.id, e.target.value)}
-                  onPointerDown={(e) => e.stopPropagation()}
+                  onValue={(text) => updateItemText(item.id, text)}
                   placeholder={t('book.elements.checklist.itemPlaceholder')}
                   maxLength={ELEMENT_LIMITS.checklistItemChars}
                   className={cn(
-                    'flex-1 min-w-0 bg-transparent border-0 outline-none font-serif',
+                    'flex-1 min-w-0 font-serif',
                     item.checked && 'line-through opacity-60'
                   )}
                   style={{ fontSize: pageType(2.2), color: tintSpec.textHex }}

@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils';
 import { ELEMENT_LIMITS } from '../../config/stage';
 import type { QuoteElement } from '../../domain/chapterDocument';
 import { canEditInPlace, patcherFor, type ElementViewProps } from './viewTypes';
+import { ElementInput } from './ElementInput';
 import { pageType } from '../../config/pageType';
 import { ELEMENT_DEFAULTS } from '../../config/elementStyles';
 
@@ -56,13 +57,13 @@ export function QuoteView(props: ElementViewProps<QuoteElement>) {
 
       <div className="flex-1 min-h-0 flex items-center py-[calc(0.6*var(--ju))]">
         {editable ? (
-          <textarea
+          <ElementInput
+            multiline
             value={element.text}
-            onChange={(e) => patch({ text: e.target.value })}
-            onPointerDown={(e) => e.stopPropagation()}
+            onValue={(text) => patch({ text })}
             placeholder={t('book.elements.widgets.quotePlaceholder')}
             maxLength={ELEMENT_LIMITS.quoteChars}
-            className="w-full h-full bg-transparent border-0 outline-none resize-none font-serif italic text-[var(--book-ink)] placeholder:text-[var(--book-ink-3)]/60 leading-snug"
+            className="w-full h-full resize-none font-serif italic text-[var(--book-ink)] placeholder:text-[var(--book-ink-3)]/60 leading-snug"
             style={{ fontSize: 'calc(2.85 * var(--ju))' }}
           />
         ) : (
@@ -86,14 +87,12 @@ export function QuoteView(props: ElementViewProps<QuoteElement>) {
           aria-hidden="true"
         />
         {editable ? (
-          <input
-            type="text"
-            value={element.attribution ?? ''}
-            onChange={(e) => patch({ attribution: e.target.value })}
-            onPointerDown={(e) => e.stopPropagation()}
+          <ElementInput
+            value={element.attribution}
+            onValue={(attribution) => patch({ attribution })}
             placeholder={t('book.elements.widgets.quoteAttributionPlaceholder')}
             maxLength={ELEMENT_LIMITS.quoteAttributionChars}
-            className="w-full bg-transparent border-0 outline-none text-[var(--book-ink-2)] placeholder:text-[var(--book-ink-3)]/55 font-medium tracking-wide"
+            className="w-full text-[var(--book-ink-2)] placeholder:text-[var(--book-ink-3)]/55 font-medium tracking-wide"
             style={{ fontSize: pageType(1.8) }}
           />
         ) : (

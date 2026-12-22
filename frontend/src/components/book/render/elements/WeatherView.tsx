@@ -5,6 +5,7 @@ import type { WeatherConditionKind, WeatherElement } from '../../domain/chapterD
 import { formatPageDate, SHORT_DAY_FORMAT } from '../pageDates';
 import { useIsUpcoming } from '../useIsUpcoming';
 import { canEditInPlace, patcherFor, type ElementViewProps } from './viewTypes';
+import { ElementInput } from './ElementInput';
 import { ELEMENT_DEFAULTS } from '../../config/elementStyles';
 
 const CONDITION_ICONS = {
@@ -85,14 +86,12 @@ export function WeatherView(props: ElementViewProps<WeatherElement>) {
           )}
         </b>
         {editable ? (
-          <input
-            type="text"
-            value={element.locationLabel ?? ''}
-            onChange={(e) => patch({ locationLabel: e.target.value })}
-            onPointerDown={(e) => e.stopPropagation()}
+          <ElementInput
+            value={element.locationLabel}
+            onValue={(locationLabel) => patch({ locationLabel })}
             placeholder={conditionLabel}
             maxLength={ELEMENT_LIMITS.shortLabelChars}
-            className="block w-full truncate border-0 bg-transparent font-numeric text-[var(--book-ink-3)] outline-none"
+            className="block w-full truncate font-numeric text-[var(--book-ink-3)]"
             style={{ fontSize: 'calc(2.4 * var(--ju))', letterSpacing: '0.03em' }}
           />
         ) : (

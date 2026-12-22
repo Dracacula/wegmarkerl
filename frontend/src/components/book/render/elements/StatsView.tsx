@@ -5,8 +5,32 @@ import { ELEMENT_LIMITS } from '../../config/stage';
 import type { StatsElement } from '../../domain/chapterDocument';
 import { computeTripStats } from '../../domain/tripStats';
 import { canEditInPlace, patcherFor, type ElementViewProps } from './viewTypes';
+import { ElementInput } from './ElementInput';
 import { pageType } from '../../config/pageType';
 import { ELEMENT_DEFAULTS } from '../../config/elementStyles';
+
+const STATS_TONE = {
+  editorial: {
+    card: 'bg-[var(--book-linen)] text-[#F6F1E7] border-white/15 shadow-sm',
+    headerRule: 'border-white/15',
+    titleField: 'text-[#E7D4A8] placeholder:text-white/45',
+    kicker: 'text-[#E7D4A8]',
+    year: 'text-white/60',
+    columnRule: 'border-l border-white/12 pl-[calc(1.2*var(--ju))]',
+    unit: 'text-[#E7D4A8]',
+    label: 'text-white/70',
+  },
+  ledger: {
+    card: 'bg-[var(--book-paper-warm)] text-[var(--book-ink)] border-[var(--book-rule-strong)]',
+    headerRule: 'border-[var(--book-rule)]',
+    titleField: 'text-[var(--book-ink-3)] placeholder:text-[var(--book-ink-3)]/60',
+    kicker: 'text-[var(--book-ink-3)]',
+    year: 'text-[var(--book-ink-3)]',
+    columnRule: 'border-l border-[var(--book-rule)] pl-[calc(1.2*var(--ju))]',
+    unit: 'text-[var(--book-green-ink)]',
+    label: 'text-[var(--book-ink-3)]',
+  },
+} as const;
 
 export function StatsView(props: ElementViewProps<StatsElement>) {
   const { element, trip, onPatch } = props;
@@ -19,7 +43,7 @@ export function StatsView(props: ElementViewProps<StatsElement>) {
     unit === 'mi'
       ? Math.max(0, Math.round(stats.distanceMeters / 1609.344))
       : Math.max(0, Math.round(stats.distanceMeters / 1000));
-  const isEditorial = element.style === 'editorial';
+  const tone = STATS_TONE[element.style === 'editorial' ? 'editorial' : 'ledger'];
 
   const metrics = [
     {
@@ -49,9 +73,7 @@ export function StatsView(props: ElementViewProps<StatsElement>) {
       data-widget-kind="stats"
       className={cn(
         'w-full h-full flex flex-col justify-between overflow-hidden rounded-[calc(1.2*var(--ju))] border',
-        isEditorial
-          ? 'bg-[var(--book-linen)] text-[#F6F1E7] border-white/15 shadow-sm'
-          : 'bg-[var(--book-paper-warm)] text-[var(--book-ink)] border-[var(--book-rule-strong)]'
+        tone.card
       )}
       style={{
         padding: 'calc(2.0 * var(--ju)) calc(2.4 * var(--ju))',
@@ -60,22 +82,18 @@ export function StatsView(props: ElementViewProps<StatsElement>) {
       <div
         className={cn(
           'flex items-center justify-between gap-2 border-b pb-[calc(1.0*var(--ju))]',
-          isEditorial ? 'border-white/15' : 'border-[var(--book-rule)]'
+          tone.headerRule
         )}
       >
         {editable ? (
-          <input
-            type="text"
-            value={element.title ?? ''}
-            onChange={(e) => patch({ title: e.target.value })}
-            onPointerDown={(e) => e.stopPropagation()}
+          <ElementInput
+            value={element.title}
+            onValue={(title) => patch({ title })}
             placeholder={t('book.elements.widgets.statsDefaultTitle')}
             maxLength={ELEMENT_LIMITS.titleChars}
             className={cn(
-              'bg-transparent border-0 outline-none uppercase font-semibold tracking-[0.14em] w-full',
-              isEditorial
-                ? 'text-[#E7D4A8] placeholder:text-white/45'
-                : 'text-[var(--book-ink-3)] placeholder:text-[var(--book-ink-3)]/60'
+              'uppercase font-semibold tracking-[0.14em] w-full',
+              tone.titleField
             )}
             style={{ fontSize: pageType(1.7) }}
           />
@@ -83,7 +101,7 @@ export function StatsView(props: ElementViewProps<StatsElement>) {
           <span
             className={cn(
               'uppercase font-semibold tracking-[0.16em] truncate',
-              isEditorial ? 'text-[#E7D4A8]' : 'text-[var(--book-ink-3)]'
+              tone.kicker
             )}
             style={{ fontSize: pageType(1.7) }}
           >
@@ -93,7 +111,7 @@ export function StatsView(props: ElementViewProps<StatsElement>) {
         <span
           className={cn(
             'font-numeric tabular-nums uppercase tracking-[0.1em] shrink-0',
-            isEditorial ? 'text-white/60' : 'text-[var(--book-ink-3)]'
+            tone.year
           )}
           style={{ fontSize: pageType(1.55) }}
         >
@@ -114,9 +132,7 @@ export function StatsView(props: ElementViewProps<StatsElement>) {
             className={cn(
               'min-w-0 flex flex-col justify-end',
               idx > 0 &&
-                (isEditorial
-                  ? 'border-l border-white/12 pl-[calc(1.2*var(--ju))]'
-                  : 'border-l border-[var(--book-rule)] pl-[calc(1.2*var(--ju))]')
+                tone.columnRule
             )}
           >
             <div className="flex items-baseline gap-[calc(0.4*var(--ju))] min-w-0">
@@ -130,7 +146,7 @@ export function StatsView(props: ElementViewProps<StatsElement>) {
                 <span
                   className={cn(
                     'font-medium uppercase tracking-wider shrink-0',
-                    isEditorial ? 'text-[#E7D4A8]' : 'text-[var(--book-green-ink)]'
+                    tone.unit
                   )}
                   style={{ fontSize: pageType(1.6) }}
                 >
@@ -141,7 +157,7 @@ export function StatsView(props: ElementViewProps<StatsElement>) {
             <span
               className={cn(
                 'uppercase tracking-[0.1em] truncate mt-[calc(0.5*var(--ju))]',
-                isEditorial ? 'text-white/70' : 'text-[var(--book-ink-3)]'
+                tone.label
               )}
               style={{ fontSize: pageType(1.5) }}
             >

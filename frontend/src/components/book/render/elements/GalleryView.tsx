@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import type { GalleryElement } from '../../domain/chapterDocument';
@@ -9,6 +9,7 @@ import { useBookActions, type LightboxImage } from '../BookActionsContext';
 import type { StageMode } from '../PageRenderContext';
 import { useIsUpcoming } from '../useIsUpcoming';
 import { HatchedPlaceholder } from './HatchedPlaceholder';
+import { useSelectedPress } from './useSelectedPress';
 import { photoImage } from '../../domain/photoImage';
 import { BookImage } from './BookImage';
 import { LightboxTrigger } from './ActionTriggers';
@@ -29,14 +30,13 @@ interface GalleryImageProps {
 
 function GalleryImage({ group, index, mode, photoId, fit }: GalleryImageProps) {
   const actions = useBookActions();
-  const pressedSelected = useRef(false);
   const designing = mode === 'design' && actions?.fitPhoto !== undefined;
+  const press = useSelectedPress(() => actions?.fitPhoto?.(photoId));
   return (
     <div
       {...{ [FIT_TILE_ATTR]: photoId }}
       className="h-full w-full overflow-hidden"
-      onPointerDown={designing ? (e) => { pressedSelected.current = e.currentTarget.closest('[data-element-id]')?.getAttribute('data-selected') === 'true'; } : undefined}
-      onClick={designing ? () => { if (pressedSelected.current) actions.fitPhoto!(photoId); } : undefined}
+      {...(designing ? press : undefined)}
     >
       <LightboxTrigger images={group} index={index} mode={mode}>
         <BookImage

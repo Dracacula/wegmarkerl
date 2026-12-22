@@ -8,6 +8,8 @@ import type { NoteElement } from '../../domain/chapterDocument';
 import { useIsUpcoming } from '../useIsUpcoming';
 import { useBookActions } from '../BookActionsContext';
 import { canEditText, patcherFor, type ElementViewProps } from './viewTypes';
+import { ElementInput } from './ElementInput';
+import { useSelectedPress } from './useSelectedPress';
 import { pageType } from '../../config/pageType';
 import { MARKER_CATALOG } from '../../domain/catalog';
 import { StickyHint, StickyPaper, StickyText } from '../StickyPaper';
@@ -24,7 +26,6 @@ export function NoteView(props: ElementViewProps<NoteElement>) {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const allowed = canEditText(props);
   const editable = allowed && typing;
-  const pressedSelected = useRef(false);
   const patch = patcherFor<NoteElement>('note', onPatch);
   const commitEdit = useBookActions()?.commitEdit;
   const commitRef = useRef(commitEdit);
@@ -97,15 +98,11 @@ export function NoteView(props: ElementViewProps<NoteElement>) {
     'data-note-heading': showHeading ? 'true' : 'false',
     'data-no-book-swipe': editable ? 'true' : undefined,
   };
-  /** Selection is read at pointerdown: the press that selects must not also start typing. */
+  const press = useSelectedPress(() => {
+    if (allowed) setTyping(true);
+  });
   const handlers: HTMLAttributes<HTMLDivElement> = {
-    onPointerDown: (e) => {
-      pressedSelected.current = e.currentTarget.closest('[data-element-id]')?.getAttribute('data-selected') === 'true';
-    },
-    onClick: () => {
-      if (allowed && pressedSelected.current) setTyping(true);
-      pressedSelected.current = false;
-    },
+    ...press,
     onDoubleClick: (e) => {
       if (!allowed) return;
       e.stopPropagation();
@@ -124,29 +121,27 @@ export function NoteView(props: ElementViewProps<NoteElement>) {
   };
 
   const title = (style: CSSProperties, className: string) => (
-    <input
-      type="text"
+    <ElementInput
       aria-label={t('book.markers.options.stickyTitle')}
-      value={element.title ?? ''}
-      onChange={(e) => patch({ title: e.target.value })}
-      onPointerDown={(e) => e.stopPropagation()}
+      value={element.title}
+      onValue={(title) => patch({ title })}
       placeholder={t(design.id === 'sticky' ? 'book.stickyTitle' : 'book.elements.noteTitlePlaceholder')}
       maxLength={MARKER_CATALOG.stickyTitleMax}
-      className={cn('w-full border-0 bg-transparent outline-none', className)}
+      className={cn('w-full', className)}
       style={style}
     />
   );
 
   const area = (
-    <textarea
+    <ElementInput
+      multiline
       ref={textareaRef}
       data-testid={`book-note-textarea-${element.id}`}
       value={element.text}
       maxLength={CHAPTER_LIMITS.noteChars}
-      onChange={(e) => patch({ text: e.target.value })}
-      onPointerDown={(e) => e.stopPropagation()}
+      onValue={(text) => patch({ text })}
       placeholder={placeholder}
-      className="h-full w-full resize-none border-0 bg-transparent p-0 outline-none"
+      className="h-full w-full resize-none p-0"
       style={{ fontSize: 'inherit', lineHeight: 'inherit', fontFamily: 'inherit', fontStyle: 'inherit', color: textColor }}
     />
   );

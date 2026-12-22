@@ -1,30 +1,74 @@
 import { useTranslation } from 'react-i18next';
-import { Bus, Car, Plane, Ship, TrainFront } from 'lucide-react';
+import { Bus, Car, Plane, Ship, TrainFront, type LucideIcon } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { ELEMENT_LIMITS } from '../../config/stage';
 import type { TicketElement, TicketMode } from '../../domain/chapterDocument';
 import { canEditInPlace, patcherFor, type ElementViewProps } from './viewTypes';
+import { ElementInput } from './ElementInput';
+import { INPUT_LIMITS } from './inputLimits';
 import { pageType } from '../../config/pageType';
 import { ELEMENT_DEFAULTS } from '../../config/elementStyles';
 
-function TicketModeIcon({
-  mode,
-  className,
+const MODE_ICONS: Record<TicketMode, LucideIcon> = {
+  train: TrainFront,
+  flight: Plane,
+  ferry: Ship,
+  bus: Bus,
+  drive: Car,
+};
+
+function TicketEnd({
+  align,
+  code,
+  label,
+  fallbackCode,
+  fallbackLabel,
+  editable,
+  onCode,
+  onLabel,
 }: {
-  mode: TicketMode;
-  className?: string;
+  align: 'left' | 'right';
+  code: string | null | undefined;
+  label: string | null | undefined;
+  fallbackCode: string;
+  fallbackLabel: string;
+  editable: boolean;
+  onCode(value: string): void;
+  onLabel(value: string): void;
 }) {
-  switch (mode) {
-    case 'flight':
-      return <Plane className={className} aria-hidden="true" />;
-    case 'ferry':
-      return <Ship className={className} aria-hidden="true" />;
-    case 'bus':
-      return <Bus className={className} aria-hidden="true" />;
-    case 'drive':
-      return <Car className={className} aria-hidden="true" />;
-    case 'train':
-    default:
-      return <TrainFront className={className} aria-hidden="true" />;
-  }
+  const right = align === 'right';
+  return (
+    <div className={cn('min-w-0', right && 'text-right')}>
+      {editable ? (
+        <>
+          <ElementInput
+            value={code}
+            onValue={(value) => onCode(value.toUpperCase())}
+            maxLength={INPUT_LIMITS.ticketCodeChars}
+            className={cn(right && 'text-right', 'font-mono font-bold tracking-tight text-[var(--book-ink)] w-full leading-none')}
+            style={{ fontSize: 'calc(3.8 * var(--ju))' }}
+          />
+          <ElementInput
+            value={label}
+            onValue={onLabel}
+            placeholder={fallbackLabel}
+            maxLength={ELEMENT_LIMITS.shortLabelChars}
+            className={cn(right && 'text-right', 'text-[var(--book-ink-3)] w-full truncate mt-[calc(0.25*var(--ju))]')}
+            style={{ fontSize: pageType(1.6) }}
+          />
+        </>
+      ) : (
+        <>
+          <div className="font-mono font-bold tracking-tight leading-none truncate" style={{ fontSize: 'calc(3.8 * var(--ju))' }}>
+            {code || fallbackCode}
+          </div>
+          <div className="text-[var(--book-ink-3)] truncate mt-[calc(0.25*var(--ju))]" style={{ fontSize: pageType(1.6) }}>
+            {label || fallbackLabel}
+          </div>
+        </>
+      )}
+    </div>
+  );
 }
 
 export function TicketView(props: ElementViewProps<TicketElement>) {
@@ -32,7 +76,7 @@ export function TicketView(props: ElementViewProps<TicketElement>) {
   const editable = canEditInPlace(props);
   const patch = patcherFor<TicketElement>('ticket', onPatch);
   const { t } = useTranslation();
-  const mode: TicketMode = element.mode ?? ELEMENT_DEFAULTS.ticket.mode;
+  const ModeIcon = MODE_ICONS[element.mode ?? ELEMENT_DEFAULTS.ticket.mode] ?? TrainFront;
 
   return (
     <div
@@ -48,20 +92,15 @@ export function TicketView(props: ElementViewProps<TicketElement>) {
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-[calc(0.9*var(--ju))] min-w-0">
             <span className="text-[var(--book-green-ink)] shrink-0">
-              <TicketModeIcon
-                mode={mode}
-                className="h-[calc(2.5*var(--ju))] w-[calc(2.5*var(--ju))]"
-              />
+              <ModeIcon className="h-[calc(2.5*var(--ju))] w-[calc(2.5*var(--ju))]" aria-hidden="true" />
             </span>
             {editable ? (
-              <input
-                type="text"
-                value={element.carrier ?? ''}
-                onChange={(e) => patch({ carrier: e.target.value })}
-                onPointerDown={(e) => e.stopPropagation()}
+              <ElementInput
+                value={element.carrier}
+                onValue={(carrier) => patch({ carrier })}
                 placeholder={t('book.elements.widgets.ticketCarrier')}
-                maxLength={50}
-                className="bg-transparent border-0 outline-none uppercase font-semibold tracking-[0.12em] text-[var(--book-ink-2)] w-full min-w-0"
+                maxLength={INPUT_LIMITS.ticketCarrierChars}
+                className="uppercase font-semibold tracking-[0.12em] text-[var(--book-ink-2)] w-full min-w-0"
                 style={{ fontSize: pageType(1.6) }}
               />
             ) : (
@@ -74,14 +113,12 @@ export function TicketView(props: ElementViewProps<TicketElement>) {
             )}
           </div>
           {editable ? (
-            <input
-              type="text"
-              value={element.lineNumber ?? ''}
-              onChange={(e) => patch({ lineNumber: e.target.value })}
-              onPointerDown={(e) => e.stopPropagation()}
+            <ElementInput
+              value={element.lineNumber}
+              onValue={(lineNumber) => patch({ lineNumber })}
               placeholder="RJX 162"
-              maxLength={28}
-              className="bg-transparent border-0 outline-none text-right font-mono font-semibold text-[var(--book-green-ink)] w-[30%]"
+              maxLength={INPUT_LIMITS.ticketLineChars}
+              className="text-right font-mono font-semibold text-[var(--book-green-ink)] w-[30%]"
               style={{ fontSize: pageType(1.7) }}
             />
           ) : (
@@ -95,48 +132,16 @@ export function TicketView(props: ElementViewProps<TicketElement>) {
         </div>
 
         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-[calc(1.2*var(--ju))] my-[calc(0.5*var(--ju))]">
-          <div className="min-w-0">
-            {editable ? (
-              <>
-                <input
-                  type="text"
-                  value={element.originCode ?? ''}
-                  onChange={(e) =>
-                    patch({ originCode: e.target.value.toUpperCase() })
-                  }
-                  onPointerDown={(e) => e.stopPropagation()}
-                  maxLength={8}
-                  className="bg-transparent border-0 outline-none font-mono font-bold tracking-tight text-[var(--book-ink)] w-full leading-none"
-                  style={{ fontSize: 'calc(3.8 * var(--ju))' }}
-                />
-                <input
-                  type="text"
-                  value={element.originLabel ?? ''}
-                  onChange={(e) => patch({ originLabel: e.target.value })}
-                  onPointerDown={(e) => e.stopPropagation()}
-                  placeholder={t('book.elements.widgets.ticketFrom')}
-                  maxLength={60}
-                  className="bg-transparent border-0 outline-none text-[var(--book-ink-3)] w-full truncate mt-[calc(0.25*var(--ju))]"
-                  style={{ fontSize: pageType(1.6) }}
-                />
-              </>
-            ) : (
-              <>
-                <div
-                  className="font-mono font-bold tracking-tight leading-none truncate"
-                  style={{ fontSize: 'calc(3.8 * var(--ju))' }}
-                >
-                  {element.originCode || 'DEP'}
-                </div>
-                <div
-                  className="text-[var(--book-ink-3)] truncate mt-[calc(0.25*var(--ju))]"
-                  style={{ fontSize: pageType(1.6) }}
-                >
-                  {element.originLabel || t('book.elements.widgets.ticketFrom')}
-                </div>
-              </>
-            )}
-          </div>
+          <TicketEnd
+            align="left"
+            code={element.originCode}
+            label={element.originLabel}
+            fallbackCode="DEP"
+            fallbackLabel={t('book.elements.widgets.ticketFrom')}
+            editable={editable}
+            onCode={(originCode) => patch({ originCode })}
+            onLabel={(originLabel) => patch({ originLabel })}
+          />
 
           <div className="flex items-center gap-[calc(0.5*var(--ju))] text-[var(--book-brass)]">
             <span className="h-px w-[calc(2.0*var(--ju))] border-t border-dashed border-current" />
@@ -144,64 +149,26 @@ export function TicketView(props: ElementViewProps<TicketElement>) {
             <span className="h-px w-[calc(2.0*var(--ju))] border-t border-dashed border-current" />
           </div>
 
-          <div className="min-w-0 text-right">
-            {editable ? (
-              <>
-                <input
-                  type="text"
-                  value={element.destinationCode ?? ''}
-                  onChange={(e) =>
-                    patch({
-                      destinationCode: e.target.value.toUpperCase(),
-                    })
-                  }
-                  onPointerDown={(e) => e.stopPropagation()}
-                  maxLength={8}
-                  className="bg-transparent border-0 outline-none text-right font-mono font-bold tracking-tight text-[var(--book-ink)] w-full leading-none"
-                  style={{ fontSize: 'calc(3.8 * var(--ju))' }}
-                />
-                <input
-                  type="text"
-                  value={element.destinationLabel ?? ''}
-                  onChange={(e) =>
-                    patch({ destinationLabel: e.target.value })
-                  }
-                  onPointerDown={(e) => e.stopPropagation()}
-                  placeholder={t('book.elements.widgets.ticketTo')}
-                  maxLength={60}
-                  className="bg-transparent border-0 outline-none text-right text-[var(--book-ink-3)] w-full truncate mt-[calc(0.25*var(--ju))]"
-                  style={{ fontSize: pageType(1.6) }}
-                />
-              </>
-            ) : (
-              <>
-                <div
-                  className="font-mono font-bold tracking-tight leading-none truncate"
-                  style={{ fontSize: 'calc(3.8 * var(--ju))' }}
-                >
-                  {element.destinationCode || 'ARR'}
-                </div>
-                <div
-                  className="text-[var(--book-ink-3)] truncate mt-[calc(0.25*var(--ju))]"
-                  style={{ fontSize: pageType(1.6) }}
-                >
-                  {element.destinationLabel || t('book.elements.widgets.ticketTo')}
-                </div>
-              </>
-            )}
-          </div>
+          <TicketEnd
+            align="right"
+            code={element.destinationCode}
+            label={element.destinationLabel}
+            fallbackCode="ARR"
+            fallbackLabel={t('book.elements.widgets.ticketTo')}
+            editable={editable}
+            onCode={(destinationCode) => patch({ destinationCode })}
+            onLabel={(destinationLabel) => patch({ destinationLabel })}
+          />
         </div>
 
         <div className="flex items-center justify-between gap-2 border-t border-[var(--book-rule)] pt-[calc(0.6*var(--ju))] text-[var(--book-ink-3)] font-numeric tabular-nums">
           {editable ? (
-            <input
-              type="text"
-              value={element.dateLabel ?? ''}
-              onChange={(e) => patch({ dateLabel: e.target.value })}
-              onPointerDown={(e) => e.stopPropagation()}
+            <ElementInput
+              value={element.dateLabel}
+              onValue={(dateLabel) => patch({ dateLabel })}
               placeholder={t('book.elements.widgets.ticketDate')}
-              maxLength={40}
-              className="bg-transparent border-0 outline-none text-[var(--book-ink-2)] w-[58%]"
+              maxLength={INPUT_LIMITS.ticketDateChars}
+              className="text-[var(--book-ink-2)] w-[58%]"
               style={{ fontSize: pageType(1.55) }}
             />
           ) : (
@@ -213,14 +180,12 @@ export function TicketView(props: ElementViewProps<TicketElement>) {
             </span>
           )}
           {editable ? (
-            <input
-              type="text"
-              value={element.timeLabel ?? ''}
-              onChange={(e) => patch({ timeLabel: e.target.value })}
-              onPointerDown={(e) => e.stopPropagation()}
+            <ElementInput
+              value={element.timeLabel}
+              onValue={(timeLabel) => patch({ timeLabel })}
               placeholder="09:30"
-              maxLength={24}
-              className="bg-transparent border-0 outline-none text-right font-mono font-medium text-[var(--book-ink)] w-[36%]"
+              maxLength={INPUT_LIMITS.ticketTimeChars}
+              className="text-right font-mono font-medium text-[var(--book-ink)] w-[36%]"
               style={{ fontSize: pageType(1.65) }}
             />
           ) : (
@@ -248,16 +213,12 @@ export function TicketView(props: ElementViewProps<TicketElement>) {
         </span>
 
         {editable ? (
-          <input
-            type="text"
-            value={element.bookingRef ?? ''}
-            onChange={(e) =>
-              patch({ bookingRef: e.target.value.toUpperCase() })
-            }
-            onPointerDown={(e) => e.stopPropagation()}
+          <ElementInput
+            value={element.bookingRef}
+            onValue={(bookingRef) => patch({ bookingRef: bookingRef.toUpperCase() })}
             placeholder="TR-204"
-            maxLength={24}
-            className="bg-transparent border-0 outline-none text-center font-mono font-bold text-[var(--book-ink)] w-full"
+            maxLength={INPUT_LIMITS.ticketRefChars}
+            className="text-center font-mono font-bold text-[var(--book-ink)] w-full"
             style={{ fontSize: pageType(1.85) }}
           />
         ) : (

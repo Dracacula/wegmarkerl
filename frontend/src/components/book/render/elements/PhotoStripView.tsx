@@ -7,8 +7,15 @@ import { photoImage } from '../../domain/photoImage';
 import { BookImage } from './BookImage';
 import { LightboxTrigger } from './ActionTriggers';
 import { canEditInPlace, patcherFor, type ElementViewProps } from './viewTypes';
+import { ElementInput } from './ElementInput';
 import { pageType } from '../../config/pageType';
 import { ELEMENT_DEFAULTS } from '../../config/elementStyles';
+
+const PHOTO_STRIP_TONE = {
+  classic: 'bg-[#FAF8F2] text-[#26231D] border-[#DED7C6]',
+  warm: 'bg-[#F5EBD4] text-[#2F281C] border-[#D8C7A3]',
+  dark: 'bg-[#1D1B18] text-[#EFE9DC] border-[#3B352D]',
+} as const;
 
 export function PhotoStripView(props: ElementViewProps<PhotoStripElement>) {
   const { element, trip, today, mode, shareToken, onPatch } = props;
@@ -23,19 +30,12 @@ export function PhotoStripView(props: ElementViewProps<PhotoStripElement>) {
 
   const group = resolvedIds.map((id) => photoImage(id, element.caption ?? '', 'thumb', shareToken));
 
-  const surfaceClass =
-    stripStyle === 'dark'
-      ? 'bg-[#1D1B18] text-[#EFE9DC] border-[#3B352D]'
-      : stripStyle === 'warm'
-        ? 'bg-[#F5EBD4] text-[#2F281C] border-[#D8C7A3]'
-        : 'bg-[#FAF8F2] text-[#26231D] border-[#DED7C6]';
-
   return (
     <div
       data-testid={`book-photo-strip-${element.id}`}
       className={cn(
         'w-full h-full rounded-[3px] border shadow-[var(--book-shadow-photo)] flex flex-col overflow-hidden',
-        surfaceClass
+        PHOTO_STRIP_TONE[stripStyle] ?? PHOTO_STRIP_TONE.classic
       )}
       style={{
         padding: 'calc(1.2 * var(--ju))',
@@ -75,14 +75,12 @@ export function PhotoStripView(props: ElementViewProps<PhotoStripElement>) {
       </div>
 
       {editable ? (
-        <input
-          type="text"
-          value={element.caption ?? ''}
-          onChange={(e) => patch({ caption: e.target.value })}
-          onPointerDown={(e) => e.stopPropagation()}
+        <ElementInput
+          value={element.caption}
+          onValue={(caption) => patch({ caption })}
           placeholder={t('book.elements.captionPlaceholder')}
           maxLength={ELEMENT_LIMITS.titleChars}
-          className="w-full bg-transparent border-0 outline-none text-center font-serif italic shrink-0"
+          className="w-full text-center font-serif italic shrink-0"
           style={{ fontSize: pageType(1.65) }}
         />
       ) : (

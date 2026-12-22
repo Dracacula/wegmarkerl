@@ -1,8 +1,10 @@
 import { MapPin } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
+import { ELEMENT_LIMITS } from '../../config/stage';
 import type { LocationPinElement } from '../../domain/chapterDocument';
 import { canEditInPlace, patcherFor, type ElementViewProps } from './viewTypes';
+import { ElementInput } from './ElementInput';
 import { pageType } from '../../config/pageType';
 import { ELEMENT_DEFAULTS } from '../../config/elementStyles';
 
@@ -39,24 +41,20 @@ export function LocationPinView(props: ElementViewProps<LocationPinElement>) {
       <div className="flex-1 min-w-0 flex flex-col justify-center">
         {editable ? (
           <>
-            <input
-              type="text"
+            <ElementInput
               value={element.label}
-              onChange={(e) => patch({ label: e.target.value })}
-              onPointerDown={(e) => e.stopPropagation()}
+              onValue={(label) => patch({ label })}
               placeholder={t('book.elements.locationPin.labelPlaceholder')}
-              maxLength={60}
-              className="w-full bg-transparent border-0 outline-none font-serif font-semibold text-[var(--book-ink)] leading-tight"
+              maxLength={ELEMENT_LIMITS.shortLabelChars}
+              className="w-full font-serif font-semibold text-[var(--book-ink)] leading-tight"
               style={{ fontSize: pageType(2.3) }}
             />
-            <input
-              type="text"
+            <ElementInput
               value={element.coordinates}
-              onChange={(e) => patch({ coordinates: e.target.value })}
-              onPointerDown={(e) => e.stopPropagation()}
+              onValue={(coordinates) => patch({ coordinates })}
               placeholder="47.2692° N, 11.4041° E"
-              maxLength={60}
-              className="w-full bg-transparent border-0 outline-none font-mono text-[var(--book-ink-3)] leading-tight"
+              maxLength={ELEMENT_LIMITS.shortLabelChars}
+              className="w-full font-mono text-[var(--book-ink-3)] leading-tight"
               style={{ fontSize: pageType(1.55) }}
             />
           </>
