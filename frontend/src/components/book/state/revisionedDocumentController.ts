@@ -3,6 +3,8 @@ import { SYNC_CONFIG } from '../config/sync';
 
 export type RevisionedStatus = 'idle' | 'saving' | 'saved' | 'error' | 'conflict';
 
+export const isFailed = (status: RevisionedStatus | undefined): boolean => status === 'conflict' || status === 'error';
+
 export interface RevisionedConflict {
   latestJson: string;
   latestRevision: number;
@@ -117,7 +119,7 @@ export class RevisionedDocumentController<T> {
   flush = async (): Promise<void> => {
     this.clearTimer();
     await this.persist();
-    while (this.dirty && this.status !== 'conflict' && this.status !== 'error') {
+    while (this.dirty && !isFailed(this.status)) {
       await this.persist();
     }
   };

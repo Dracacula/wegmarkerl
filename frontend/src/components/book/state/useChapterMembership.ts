@@ -4,6 +4,7 @@ import { api } from '@/lib/api';
 import type { JournalChapterStateDto, JournalResponseDto } from '@/lib/types';
 import { shareLinksKey } from '../config/sharing';
 import { JOURNAL_QUERY_KEY } from '@/lib/atlasCache';
+import { isFailed } from './revisionedDocumentController';
 import type { UseBookResult } from './useBook';
 
 export type MembershipOutcome = 'ok' | 'unsaved' | 'failed';
@@ -18,7 +19,7 @@ export function useChapterMembership(chapterOf: UseBookResult['chapter']) {
       if (current) {
         await current.flush();
         const status = chapterOf(tripId)?.status;
-        if (status === 'conflict' || status === 'error') return 'unsaved';
+        if (isFailed(status)) return 'unsaved';
       }
       let next: JournalChapterStateDto;
       try {
