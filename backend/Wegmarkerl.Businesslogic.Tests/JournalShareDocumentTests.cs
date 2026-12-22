@@ -26,7 +26,7 @@ public sealed class JournalShareDocumentTests
         new() { Id = id, Kind = JournalPageKinds.Custom, Elements = [.. elements] };
 
     private static JournalElementDoc Photo(Guid attachmentId) =>
-        new() { Id = $"ph-{attachmentId}", Type = "photo", AttachmentId = attachmentId.ToString() };
+        JournalBuilders.Photo($"ph-{attachmentId}", attachmentId);
 
     private static JournalElementDoc Strip(params Guid[] attachmentIds) =>
         new() { Id = $"st-{Guid.NewGuid()}", Type = "photo-strip", AttachmentIds = attachmentIds.Select(i => i.ToString()).ToList() };
@@ -362,7 +362,7 @@ public sealed class JournalShareDocumentTests
     }
 
     private static JournalElementDoc Stamp(string? countryCode, string id) =>
-        new() { Id = id, Type = "stamp", CountryCode = countryCode };
+        JournalBuilders.Stamp(id, countryCode);
 
     [Fact]
     public void Build_StampsOfCountriesOutsideShownDays_AreDroppedFromEveryKeptPage()

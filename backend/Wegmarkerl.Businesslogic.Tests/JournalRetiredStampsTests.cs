@@ -1,13 +1,12 @@
 using Wegmarkerl.Businesslogic.Rules;
 using Xunit;
 
+using static Wegmarkerl.Businesslogic.Tests.JournalBuilders;
+
 namespace Wegmarkerl.Businesslogic.Tests;
 
 public sealed class JournalRetiredStampsTests
 {
-    private static JournalElementDoc Stamp(string id, string? country) =>
-        new() { Id = id, Type = "stamp", CountryCode = country };
-
     private static JournalDocument Doc(params JournalElementDoc[] elements) =>
         new() { Pages = [new JournalPageDoc { Id = "p1", Elements = [.. elements] }] };
 

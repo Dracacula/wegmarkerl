@@ -13,8 +13,12 @@ public sealed class JournalBookDocumentTests
     private static JournalElementDoc Sticker(string id) =>
         new() { Id = id, Type = "sticker", X = 10, Y = 10, W = 18, H = 10, ZIndex = 1, StickerId = "washi-tape" };
 
-    private static JournalElementDoc Photo(string id, Guid attachmentId) =>
-        new() { Id = id, Type = "photo", X = 10, Y = 10, W = 30, H = 30, ZIndex = 2, AttachmentId = attachmentId.ToString(), Frame = "polaroid" };
+    private static JournalElementDoc Photo(string id, Guid attachmentId)
+    {
+        var photo = JournalBuilders.Photo(id, attachmentId).Placed(10, 10, 30, 30, 2);
+        photo.Frame = "polaroid";
+        return photo;
+    }
 
     [Fact]
     public void BookDoc_Default_IsValid()

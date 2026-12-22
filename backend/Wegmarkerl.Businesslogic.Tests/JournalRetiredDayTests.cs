@@ -14,8 +14,7 @@ public sealed class JournalRetiredDayTests
     private static JournalAutoFillContext Context(DateOnly? start, params JournalAutoFillDayFact[] days) =>
         new(Guid.NewGuid(), start, start?.AddDays(days.Length - 1), Today, days, []);
 
-    private static JournalElementDoc Note(string id, string text) =>
-        new() { Id = id, Type = "note", Text = text, X = 10, Y = 20, W = 50, H = 20 };
+    private static JournalElementDoc Note(string id, string text) => JournalBuilders.Note(id, text).Placed(10, 20, 50, 20);
 
     private static JournalPageDoc DayPage(string id, Guid dayId, int dayNumber, params JournalElementDoc[] elements) => new()
     {

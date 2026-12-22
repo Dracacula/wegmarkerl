@@ -537,15 +537,15 @@ public sealed class JournalDocumentValidatorTests
         Assert.False(Check(JournalDocumentJson.Serialize(doc), new HashSet<Guid>()).IsValid);
     }
 
-    private static JournalElementDoc Note(string id, string? text = "hello") => new()
+    private static JournalElementDoc Note(string id, string? text = "hello")
     {
-        Id = id, Type = "note", X = 8, Y = 8, W = 50, H = 20, Rotation = 0, ZIndex = 1, Text = text, FontScale = 1.0
-    };
+        var note = JournalBuilders.Note(id, text).Placed(8, 8, 50, 20, 1);
+        note.FontScale = 1.0;
+        return note;
+    }
 
-    private static JournalElementDoc Stamp(string id, string? country) => new()
-    {
-        Id = id, Type = "stamp", X = 8, Y = 8, W = 30, H = 18, Rotation = 0, ZIndex = 1, CountryCode = country
-    };
+    private static JournalElementDoc Stamp(string id, string? country) =>
+        JournalBuilders.Stamp(id, country).Placed(8, 8, 30, 18, 1);
 
     private static JournalDocument DocWith(params JournalElementDoc[] elements) => new()
     {

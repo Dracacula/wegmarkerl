@@ -5,8 +5,12 @@ namespace Wegmarkerl.Businesslogic.Tests;
 
 public sealed class JournalLegacyNoteMarkerTests
 {
-    private static JournalElementDoc Note(string id, string? text, bool? legacy = null) =>
-        new() { Id = id, Type = "note", Text = text, LegacyNote = legacy };
+    private static JournalElementDoc Note(string id, string? text, bool? legacy = null)
+    {
+        var note = JournalBuilders.Note(id, text);
+        note.LegacyNote = legacy;
+        return note;
+    }
 
     private static JournalDocument DocOf(params (string PageId, string Kind, JournalElementDoc[] Elements)[] pages) => new()
     {

@@ -5,10 +5,7 @@ namespace Wegmarkerl.Businesslogic.Tests;
 
 public sealed class JournalDocumentUpgradeTests
 {
-    private static JournalElementDoc Note(string id) => new()
-    {
-        Id = id, Type = "note", X = 8, Y = 8, W = 50, H = 20, Rotation = 0, ZIndex = 1, Text = "hi"
-    };
+    private static JournalElementDoc Note(string id) => JournalBuilders.Note(id, "hi").Placed(8, 8, 50, 20, 1);
 
     private static JournalDocument V1(IEnumerable<string> generatedKeys, params JournalPageDoc[] pages) => new()
     {
