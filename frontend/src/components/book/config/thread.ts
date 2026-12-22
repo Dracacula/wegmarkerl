@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { DESIGN } from '../config/design';
+import { DESIGN } from './design';
 
 /** The stitched outline and brass pin of a selection, shared by the item thread and the frames around typed text. */
 const { strokePx, dashPx, gapPx } = DESIGN.thread;

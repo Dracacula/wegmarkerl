@@ -5,7 +5,7 @@ import { TRAY_PAGE_TABS } from '../config/tray';
 import type { JournalBookContents } from '../domain/bookDocument';
 import { ContentsOptions } from './ContentsOptions';
 import type { TrayPageTab } from './Tray';
-import type { BookEdits } from './useBookEdits';
+import type { BookEdits } from '../state/editingApi';
 
 interface Options {
   /** The contents page is on screen. */

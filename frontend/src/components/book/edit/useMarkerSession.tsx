@@ -14,7 +14,7 @@ import type { MarkerEditing } from '../render/MarkerLayer';
 import { MarkerOptions } from './MarkerOptions';
 import { MarkersTab } from './MarkersTab';
 import type { TrayPageTab } from './Tray';
-import type { BookEdits } from './useBookEdits';
+import type { BookEdits } from '../state/editingApi';
 import { useMarkerDrag } from './useMarkerDrag';
 import { MARKER_CATALOG } from '../domain/catalog';
 import type { UseBookResult } from '../state/useBook';

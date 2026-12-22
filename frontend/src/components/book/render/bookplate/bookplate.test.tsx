@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { setAppLocale } from '@/i18n';
 import { defaultBookDocument } from '../../domain/bookDocument';
 import { BOOKPLATE_OPTIONS } from '../../domain/catalog';
-import type { BookEdits } from '../../edit/useBookEdits';
+import type { BookEdits } from '../../state/editingApi';
 import { InsideCover } from '../InsideCover';
 import { BOOKPLATE_DESIGNS, bookplateDesignOf } from './index';
 

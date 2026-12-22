@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { PAPER_SELECTION, ENDPAPER, PLATE_TAG } from '../config/frontMatter';
 import { BOOK_LIMITS } from '../config/stage';
 import { effectiveBookplateName, effectiveNameLine, type JournalBookDocument } from '../domain/bookDocument';
-import { EditableText } from '../edit/EditableText';
-import type { BookEdits } from '../edit/useBookEdits';
+import { EditableText } from '../controls/EditableText';
+import type { BookEdits } from '../state/editingApi';
 import { bookplateDesignIdOf, bookplateDesignOf } from './bookplate';
 
 const DOTS = `radial-gradient(circle, var(--book-ep-dot) 0 1.6px, transparent 2.1px)`;

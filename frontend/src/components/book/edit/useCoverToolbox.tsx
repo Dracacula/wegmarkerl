@@ -4,7 +4,7 @@ import { COVER_TABS, type CoverTab } from '../config/frontMatter';
 import type { JournalBookCover } from '../domain/bookDocument';
 import { CoverToolbox, type CoverTabRequest } from './CoverToolbox';
 import type { TrayVariant } from './TrayFrame';
-import type { BookEdits } from './useBookEdits';
+import type { BookEdits } from '../state/editingApi';
 
 interface Options {
   /** Designing, with the closed cover on screen: the toolbox takes the tray's place. */

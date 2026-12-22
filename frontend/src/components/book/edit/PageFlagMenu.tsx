@@ -3,44 +3,13 @@ import { ArrowLeft, ArrowRight, Check, Copy, Ellipsis, LayoutGrid, Pencil, Trash
 import { useTranslation } from 'react-i18next';
 import { Button, DialogContent, DialogDescription, DialogFooter, DialogRoot, DialogTitle } from '@/components/ui';
 import { Menu, MenuItem, MenuSeparator } from '@/components/ui/dropdown-menu';
-import type { JournalTripDto } from '@/lib/types';
 import { FILL_MODE_OPTIONS } from '../config/fillModes';
 import { CHROME_TITLE, FOCUS } from '../config/shell';
-import type { FillMode, JournalPageDocV2 } from '../domain/chapterTypes';
+import type { JournalPageDocV2 } from '../domain/chapterTypes';
+import type { PageActions, PageFlagData } from '../state/editingApi';
 import { deleteSummary, type DeleteSummary } from './deleteSummary';
 import { PageFlagFrame } from './PageFlagFrame';
 import { pageDialogLabel, pageFlagTitle } from './pageLabels';
-
-export interface PageCan {
-  arrangeAgain: boolean;
-  duplicate: boolean;
-  moveEarlier: boolean;
-  moveLater: boolean;
-}
-
-export interface PageFlagData {
-  page: JournalPageDocV2;
-  number: number | null;
-  trip: JournalTripDto;
-  fillMode: FillMode;
-  can: PageCan;
-}
-
-export interface PageActions {
-  changeLayout(pageId: string): void;
-  arrangeAgain(pageId: string): void;
-  duplicate(pageId: string): void;
-  move(pageId: string, direction: -1 | 1): void;
-  remove(pageId: string): void;
-  fillMode(): void;
-}
-
-/** What the phone's page sheet needs to edit the current page. */
-export interface PageTools {
-  flag: PageFlagData;
-  actions: PageActions;
-  add: React.ReactNode;
-}
 
 interface MenuProps {
   flag: PageFlagData;

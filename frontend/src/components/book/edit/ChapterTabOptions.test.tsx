@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { setAppLocale } from '@/i18n';
 import { DIVIDERS, TAB_COLOURS } from '../domain/catalog';
 import { ChapterTabOptions } from './ChapterTabOptions';
-import type { BookEdits } from './useBookEdits';
+import type { BookEdits } from '../state/editingApi';
 
 beforeAll(() => setAppLocale('en'));
 

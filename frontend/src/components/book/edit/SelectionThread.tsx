@@ -3,7 +3,7 @@ import { RotateCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { CORNER_HANDLES, DESIGN, NOTE_EDGE_HANDLES, type HandleId } from '../config/design';
 import type { JournalElement } from '../domain/chapterTypes';
-import { PIN, THREAD_BG } from './threadStyle';
+import { PIN, THREAD_BG } from '../config/thread';
 
 const CORNER_POS: Record<(typeof CORNER_HANDLES)[number], CSSProperties> = {
   nw: { left: DESIGN.pin.inset, top: DESIGN.pin.inset },

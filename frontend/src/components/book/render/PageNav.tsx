@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { StripItem } from '../domain/bookNavigation';
-import type { PageTools } from '../edit/PageFlagMenu';
+import type { PageTools } from '../state/editingApi';
 import { ChapterSheet } from './ChapterSurface';
 import { PageCounter } from './PageCounter';
 import { PageSheet, type BookRows } from './PageSheet';

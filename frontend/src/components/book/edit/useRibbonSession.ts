@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { TRAY_PAGE_TABS } from '../config/tray';
 import { TabColourSwatches } from './TabColourSwatches';
 import type { TrayPageTab } from './Tray';
-import type { BookEdits } from './useBookEdits';
+import type { BookEdits } from '../state/editingApi';
 
 export interface RibbonTarget {
   /** The colour that was picked; brass or none is the metal of the cover. */

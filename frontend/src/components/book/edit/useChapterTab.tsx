@@ -4,7 +4,7 @@ import { TRAY_PAGE_TABS } from '../config/tray';
 import type { ChapterTabLook } from '../domain/chapterTabs';
 import { ChapterTabOptions } from './ChapterTabOptions';
 import type { TrayPageTab } from './Tray';
-import type { BookEdits } from './useBookEdits';
+import type { BookEdits } from '../state/editingApi';
 
 interface Options {
   /** The chapter on screen; none on the cover, the bookplate and the contents. */

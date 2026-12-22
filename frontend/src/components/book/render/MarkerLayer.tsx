@@ -9,7 +9,7 @@ import { MARKER_CATALOG } from '../domain/catalog';
 import type { LeafSide } from '../domain/markerAdd';
 import { edgesShownPast, lookAt, movingBetween, type MarkerLook, type PeekSide, type PlacedMarker, type ShownMarker } from '../domain/markerLooks';
 import type { BookMode } from '../domain/stageScale';
-import { EditableText } from '../edit/EditableText';
+import { EditableText } from '../controls/EditableText';
 import { aroundClip, markerBox, SPINE_CLIP } from './markerBox';
 import { MARKER_TURN_LAYER, MARKER_TURN_SLOT, TURNING_SLOT_STYLE, type MarkerPhase } from './markerTurn';
 import { MarkerPress, MarkerTip } from './MarkerPress';

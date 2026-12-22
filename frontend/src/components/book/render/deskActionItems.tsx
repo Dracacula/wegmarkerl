@@ -1,6 +1,6 @@
 import type { UseBookResult, BookHistoryApi } from '../state/useBook';
 import { DESK_MODE_SLOT, DESK_STATUS_SLOT } from '../config/shell';
-import { UndoRedoButtons } from '../edit/DesignControls';
+import { UndoRedoButtons } from '../controls/DesignControls';
 import type { DeskAction } from './DeskActions';
 import { QuickAdd } from './QuickAdd';
 import { SaveStatus } from './SaveStatus';

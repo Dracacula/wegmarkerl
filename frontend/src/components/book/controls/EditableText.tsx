@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type CSSProperties, type ElementType, type KeyboardEvent } from 'react';
 import { TEXT_EDIT } from '../config/frontMatter';
 import { plainText } from '../domain/bookEdits';
-import { PIN, THREAD_BG } from './threadStyle';
+import { PIN, THREAD_BG } from '../config/thread';
 
 interface Props {
   value: string;

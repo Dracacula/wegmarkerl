@@ -10,11 +10,11 @@ import type { JournalBookCover } from '../domain/bookDocument';
 import { COVER_OPTIONS } from '../domain/catalog';
 import { fitImageStyle } from '../domain/photoFit';
 import { CoverEmblem } from '../render/CoverEmblem';
-import { EditableText } from './EditableText';
+import { EditableText } from '../controls/EditableText';
 import { ActionControl, ChipControl, CONTROL_RING, ControlGroup, OptionRow, SwatchControl } from './TrayControls';
 import { COVER_TAB_ICONS } from './trayIcons';
 import { TrayFrame, type TrayTab, type TrayVariant } from './TrayFrame';
-import type { BookEdits } from './useBookEdits';
+import type { BookEdits } from '../state/editingApi';
 
 /** Asks the toolbox for a tab: each request counts up, so asking for the tab already shown still counts. */
 export interface CoverTabRequest {

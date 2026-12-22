@@ -11,7 +11,7 @@ import { ContentsPage } from './ContentsPage';
 import { CONTENTS_ROWS_PER_PAGE } from '../config/stage';
 import { rowCapacity } from '../domain/contentsFit';
 import { useState } from 'react';
-import type { BookEdits } from '../edit/useBookEdits';
+import type { BookEdits } from '../state/editingApi';
 
 beforeEach(() => setAppLocale('en'));
 

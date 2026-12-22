@@ -5,7 +5,7 @@ import type { JournalBookplate } from '../domain/bookDocument';
 import { BOOKPLATE_PAGE_ID } from '../domain/bookScope';
 import { BookplateOptions } from './BookplateOptions';
 import type { TrayPageTab } from './Tray';
-import type { BookEdits } from './useBookEdits';
+import type { BookEdits } from '../state/editingApi';
 
 interface Options {
   /** The inside cover is on screen. */

@@ -9,7 +9,7 @@ import { StickyDesignPicture } from '../render/StickyPaper';
 import { TabColourSwatches } from './TabColourSwatches';
 import { ActionControl, CONTROL_RING, ControlGroup, OptionRow, PictureTile, SwatchControl, SwitchOption, TRAY_SANS } from './TrayControls';
 import type { TrayPanelContext } from './TrayFrame';
-import type { BookEdits } from './useBookEdits';
+import type { BookEdits } from '../state/editingApi';
 
 interface Props extends TrayPanelContext {
   marker: JournalMarker;

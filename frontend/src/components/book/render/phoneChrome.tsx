@@ -1,6 +1,6 @@
 import { findDay } from '../domain/dayScope';
 import { chapterStrip, contentsIndex, type TabItem } from '../domain/bookNavigation';
-import type { PageTools } from '../edit/PageFlagMenu';
+import type { PageTools } from '../state/editingApi';
 import type { BookLeaf } from '../domain/bookSequence';
 import type { UseBookResult } from '../state/useBook';
 import type { BookAppChrome } from './BookAppChrome';

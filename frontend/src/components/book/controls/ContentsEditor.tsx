@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { CONTENTS_STYLE, PAPER_SELECTION } from '../config/frontMatter';
 import { BOOK_LIMITS } from '../config/stage';
 import { EditableText } from './EditableText';
-import type { BookEdits } from './useBookEdits';
+import type { BookEdits } from '../state/editingApi';
 
 const FOCUS = 'outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--book-focus)]';
 const TOOL = `grid size-[26px] place-items-center rounded-[5px] border-0 bg-[var(--book-pop)] p-0 text-[var(--book-ink-2)] shadow-[0_0_0_1px_var(--book-rule-strong)] ${FOCUS}`;

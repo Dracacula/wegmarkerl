@@ -21,7 +21,7 @@ import { BOOK_SCOPE_ID, BOOKPLATE_PAGE_ID, CONTENTS_PAGE_ID } from './domain/boo
 import { contentsRows, leafIndexOf, listedChapterCount, type BookLeaf } from './domain/bookSequence';
 import { patchPageElement } from './domain/patchElement';
 import { resolveChapterTabs } from './domain/chapterTabs';
-import { ModeSwitch } from './edit/DesignControls';
+import { ModeSwitch } from './controls/DesignControls';
 import { usePageManagement } from './edit/usePageManagement';
 import { usePhotoPicker } from './edit/usePhotoPicker';
 import { ContentsFlag } from './edit/ContentsFlag';

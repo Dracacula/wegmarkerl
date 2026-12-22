@@ -5,7 +5,7 @@ import { BOOKPLATE_OPTIONS } from '../domain/catalog';
 import { bookplateDesignIdOf } from '../render/bookplate';
 import { ChipControl, ControlGroup, OptionRow } from './TrayControls';
 import type { TrayPanelContext } from './TrayFrame';
-import type { BookEdits } from './useBookEdits';
+import type { BookEdits } from '../state/editingApi';
 
 interface Props extends TrayPanelContext {
   bookplate: JournalBookplate;

@@ -5,7 +5,7 @@ import { CONTENTS_OPTIONS } from '../domain/catalog';
 import { resolveContentsDays } from '../domain/contentsDays';
 import { ChipControl, ControlGroup, OptionRow } from './TrayControls';
 import type { TrayPanelContext } from './TrayFrame';
-import type { BookEdits } from './useBookEdits';
+import type { BookEdits } from '../state/editingApi';
 
 interface Props extends TrayPanelContext {
   contents: JournalBookContents;

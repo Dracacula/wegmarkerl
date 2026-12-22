@@ -5,7 +5,7 @@ import type { JournalBookDocument } from '../domain/bookDocument';
 import { BOOK_LEVEL_TRIP, BOOK_SCOPE_ID, BOOKPLATE_PAGE_ID, CONTENTS_PAGE_ID } from '../domain/bookScope';
 import type { BookLeaf, ContentsRow } from '../domain/bookSequence';
 import type { JournalElement } from '../domain/chapterDocument';
-import type { BookEdits } from '../edit/useBookEdits';
+import type { BookEdits } from '../state/editingApi';
 import { BlankPage } from './BlankPage';
 import { ElementLayer } from './ElementLayer';
 import { ContentsPage } from './ContentsPage';

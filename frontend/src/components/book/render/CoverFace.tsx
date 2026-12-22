@@ -5,8 +5,8 @@ import { effectiveNameLine, type JournalBookDocument } from '../domain/bookDocum
 import { DESCENDER_ROOM } from '../config/pageType';
 import { BOOK_LIMITS } from '../config/stage';
 import { fitImageStyle } from '../domain/photoFit';
-import type { BookEdits } from '../edit/useBookEdits';
-import { EditableText } from '../edit/EditableText';
+import type { BookEdits } from '../state/editingApi';
+import { EditableText } from '../controls/EditableText';
 import { CoverEmblem } from './CoverEmblem';
 
 interface CoverFaceProps {

@@ -17,7 +17,7 @@ import { isSingleUseElement } from '../domain/pageOps';
 import { moveElementAcross } from '../domain/crossDocument';
 import { commitElement, commitPageElements, reparent, resolveDrop } from '../domain/reparent';
 import type { JournalMarker } from '../domain/bookMarkers';
-import type { BookEdits } from './useBookEdits';
+import type { BookEdits } from '../state/editingApi';
 import { useRibbonSession, type RibbonTarget } from './useRibbonSession';
 import { useMarkerSession } from './useMarkerSession';
 import type { UseBookResult } from '../state/useBook';

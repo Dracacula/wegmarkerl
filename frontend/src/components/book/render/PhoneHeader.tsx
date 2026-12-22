@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { DESK_BAR_H } from '../config/shell';
-import { ModeSwitch, UndoRedoButtons } from '../edit/DesignControls';
+import { ModeSwitch, UndoRedoButtons } from '../controls/DesignControls';
 import type { BookHistoryApi } from '../state/useBook';
 
 /** Circles are 40 px in 44 px targets, so a 2 px margin on each side keeps neighbouring targets from overlapping. */

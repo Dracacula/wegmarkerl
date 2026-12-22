@@ -1,73 +1,13 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { TEXT_EDIT } from '../config/frontMatter';
-import type { JournalMarker } from '../domain/bookMarkers';
-import type { JournalBookContents, JournalBookCover, JournalBookDocument, JournalBookRibbon } from '../domain/bookDocument';
+import type { JournalBookDocument } from '../domain/bookDocument';
 import { withMarker, withRibbon, withMarkerPatch, withMarkerRaised, withMarkerText, withMarkerTitle, withoutMarker, withBookplateDesign, withBookplateName, withBookplateNote, withChapterEntry, withChapterTab, withContentsLook, withContentsText, withCover, withCoverText } from '../domain/bookEdits';
 import { BOOK_SCOPE_ID } from '../domain/bookScope';
 import { photoImage } from '../domain/photoImage';
+import type { BookEdits } from '../state/editingApi';
 import type { UseBookResult } from '../state/useBook';
 import type { PhotoPickRequest } from './PhotoPickerDialog';
 import type { PhotoFitRequest } from './usePhotoPicker';
-
-export interface BookEdits {
-  cover: {
-    setTitle(text: string): void;
-    setNameLine(text: string): void;
-    /** A pick from the cover toolbox: one undo step. */
-    set(patch: Partial<JournalBookCover>): void;
-    /** Asks which photo, from any of the user's trips, and puts it in the cover window. */
-    pickPhoto(): void;
-    /** Moves and zooms the photo in the cover window. */
-    fitPhoto(): void;
-  };
-  bookplate: {
-    setName(text: string): void;
-    setNote(text: string): void;
-    /** A pick from the bookplate toolbox: one undo step. */
-    setDesign(design: string): void;
-    follow(): void;
-  };
-  contents: {
-    setHeading(text: string): void;
-    setDedication(text: string): void;
-    renameChapter(tripId: string, text: string): void;
-    setHidden(tripId: string, hidden: boolean): void;
-    /** A pick from the contents toolbox: one undo step. */
-    setLook(patch: { design?: string; days?: JournalBookContents['days'] }): void;
-    /** A pick from the chapter tab toolbox: one undo step. */
-    setChapterTab(tripId: string, patch: { colour?: string; divider?: string }): void;
-  };
-  markers: {
-    /** Live change while a marker is dragged: no undo step until `commit`. */
-    patch(id: string, patch: Partial<JournalMarker>): void;
-    /** Closes what `patch` changed as one undo step. */
-    commit(label: string): void;
-    remove(id: string): void;
-    /** A new marker: one undo step. */
-    add(marker: JournalMarker): void;
-    /** A pick from a marker's toolbox tab: one undo step. */
-    set(id: string, patch: Partial<JournalMarker>): void;
-    /** A sticky's or tab's text: keystrokes run together until `settle`. */
-    setText(id: string, text: string): void;
-    setTitle(id: string, title: string): void;
-    /** Draws a sticky over the others; part of the step that moves it. */
-    raise(id: string): void;
-  };
-  ribbon: {
-    /** Where a drag let it go, or a picked colour: one undo step. */
-    set(patch: JournalBookRibbon): void;
-    /** Arrow presses run together until `settle`. */
-    nudge(x: number): void;
-  };
-  /** The field being typed in lost focus: its keystrokes close as one undo step. */
-  settle(): void;
-  /** A field got focus: Escape can bring the book back to this point. */
-  begin(): void;
-  /** Escape: everything typed since `begin` is undone and leaves no undo step; false when it could not be (the history moved meanwhile). */
-  cancel(): boolean;
-  /** Handlers every typed field shares. */
-  field: { onBegin(): void; onCancel(): boolean; onCommit(): void };
-}
 
 /** Every cover, bookplate and contents change goes through the book document, so it is saved with it and undone with it. */
 interface Options extends Pick<UseBookResult, 'book' | 'history'> {

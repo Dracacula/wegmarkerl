@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { setAppLocale } from '@/i18n';
 import type { StripItem, TabItem } from '../domain/bookNavigation';
-import type { PageTools } from '../edit/PageFlagMenu';
+import type { PageTools } from '../state/editingApi';
 import { PageNav } from './PageNav';
 
 beforeAll(() => setAppLocale('en'));

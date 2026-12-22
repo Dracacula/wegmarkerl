@@ -12,7 +12,8 @@ import { JOURNAL_QUERY_KEY } from '@/lib/atlasCache';
 import type { UseBookResult } from '../state/useBook';
 import { FillModeCard } from './FillModeCard';
 import { PageAddButton, type AddPlacement, type RestorableDay } from './PageAddButtons';
-import { DeletePageDialog, PageFlagMenu, type PageActions, type PageFlagData, type PageTools } from './PageFlagMenu';
+import type { PageActions, PageFlagData, PageTools } from '../state/editingApi';
+import { DeletePageDialog, PageFlagMenu } from './PageFlagMenu';
 import { pageFlagTitle, pageHeading } from './pageLabels';
 import type { PageRef } from './useTraySession';
 

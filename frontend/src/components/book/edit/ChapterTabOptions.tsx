@@ -5,7 +5,7 @@ import { DIVIDERS, TAB_COLOURS } from '../domain/catalog';
 import type { ChapterTabLook } from '../domain/chapterTabs';
 import { ChipControl, ControlGroup, OptionRow, SwatchControl } from './TrayControls';
 import type { TrayPanelContext } from './TrayFrame';
-import type { BookEdits } from './useBookEdits';
+import type { BookEdits } from '../state/editingApi';
 
 interface Props extends TrayPanelContext {
   tripId: string;

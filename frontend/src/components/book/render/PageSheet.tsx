@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Copy, LayoutGrid, Lib
 import { useTranslation } from 'react-i18next';
 import { FOCUS, PAGE_RAIL } from '../config/shell';
 import type { StripItem, TabItem } from '../domain/bookNavigation';
-import type { PageTools } from '../edit/PageFlagMenu';
+import type { PageTools } from '../state/editingApi';
 import { SHEET_ICON, SHEET_ROW } from './sheetRows';
 
 export interface BookRows {

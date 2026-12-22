@@ -5,7 +5,7 @@ import { MARKER_ROTATE_STEP_DEG } from '../config/markerKinds';
 import type { JournalMarker } from '../domain/bookMarkers';
 import { MARKER_CATALOG, TAB_COLOURS } from '../domain/catalog';
 import { MarkerOptions } from './MarkerOptions';
-import type { BookEdits } from './useBookEdits';
+import type { BookEdits } from '../state/editingApi';
 
 beforeAll(() => setAppLocale('en'));
 
