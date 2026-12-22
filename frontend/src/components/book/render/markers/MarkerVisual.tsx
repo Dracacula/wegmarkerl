@@ -8,6 +8,7 @@ import { MARKER_CATALOG, TAB_COLOURS } from '../../domain/catalog';
 import type { MarkerEdge } from '../../domain/markerGeometry';
 import type { ShownMarker } from '../../domain/markerLooks';
 import { StickyHint, StickyPaper, StickyText } from '../StickyPaper';
+import { lineClamp } from '../lineClamp';
 
 const colourOf = (id: string | undefined): string => CHAPTER_COLOUR_TOKENS[id ?? ''] ?? CHAPTER_COLOUR_TOKENS[TAB_COLOURS[0]];
 const inkOf = (id: string | undefined): string => CHAPTER_INK_TOKENS[id ?? ''] ?? CHAPTER_INK_TOKENS[TAB_COLOURS[0]];
@@ -53,7 +54,7 @@ export function TabVisual({ marker }: { marker: JournalMarker }) {
     <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center overflow-hidden" style={style}>
       <span
         className="min-h-0 min-w-0 overflow-hidden"
-        style={{ display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: MARKER_STYLE.tabLines, lineHeight: 1.15, overflowWrap: 'anywhere' }}
+        style={{ ...lineClamp(MARKER_STYLE.tabLines), lineHeight: 1.15, overflowWrap: 'anywhere' }}
       >
         {marker.text}
       </span>

@@ -5,6 +5,7 @@ import { BOOK_LIMITS } from '../config/stage';
 import { EditableText } from './EditableText';
 import type { BookEdits } from '../state/editingApi';
 import { FOCUS } from '../config/shell';
+import { lineClamp } from '../render/lineClamp';
 
 const TOOL = `grid size-[26px] place-items-center rounded-[5px] border-0 bg-[var(--book-pop)] p-0 text-[var(--book-ink-2)] shadow-[0_0_0_1px_var(--book-rule-strong)] ${FOCUS}`;
 
@@ -49,10 +50,7 @@ export function ContentsHeader({ heading, dedication, fallbackHeading, edits }: 
           max={BOOK_LIMITS.dedicationChars}
           className={`text-[var(--book-ink-2)] ${PAPER_SELECTION}`}
           style={{
-            display: '-webkit-box',
-            WebkitBoxOrient: 'vertical',
-            WebkitLineClamp: CONTENTS_STYLE.dedicationLines,
-            overflow: 'hidden',
+            ...lineClamp(CONTENTS_STYLE.dedicationLines),
             fontFamily: 'var(--font-hand)',
             fontSize: CONTENTS_STYLE.dedicationSize,
             lineHeight: `${CONTENTS_STYLE.dedicationLine}px`,
