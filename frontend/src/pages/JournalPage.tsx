@@ -9,7 +9,6 @@ const APP_CHROME: BookAppChrome = {
   settings: (trigger) => <SettingsMenu showLogout trigger={trigger} />,
 };
 
-/** The reader's one book (`/journal` and `/journal/:tripId`). The book's own controls sit in the app header; on the phone the book's own bar replaces it. */
 export function JournalPage() {
   const navigate = useNavigate();
   const { tripId } = useParams<{ tripId?: string }>();

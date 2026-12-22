@@ -75,7 +75,6 @@ export interface SegmentedOption<T extends string> {
   ariaLabel?: string;
   title?: string;
   testId?: string;
-  /** The element id, for a tabpanel that is labelled by this tab. */
   id?: string;
 }
 
@@ -136,18 +135,12 @@ export function SegmentedControl<T extends string>({
   ariaLabel: string;
   fullWidth?: boolean;
   compact?: boolean;
-  /** Track colour: the app's inset surface, or the journal's paper edge inside the book. */
   tone?: SegmentedTone;
   size?: SegmentedSize;
-  /** Fully rounded track and thumb, to sit beside circular buttons. */
   pill?: boolean;
-  /** Tab semantics (tablist, tab, aria-selected) for a control that switches a panel. */
   tabs?: boolean;
-  /** The id of the tabpanel the tabs switch. */
   controls?: string;
-  /** Scrolls sideways when the options outgrow the space, keeping a 44 px high touch band around the track. */
   scroll?: boolean;
-  /** Arrow keys move the selection (one tab stop). Off, every option is a tab stop and the arrows reach the page, e.g. a book that turns on them. */
   arrowKeys?: boolean;
   listRef?: React.Ref<HTMLDivElement>;
   listStyle?: React.CSSProperties;

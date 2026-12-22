@@ -248,10 +248,8 @@ describe('ShareModal', () => {
 
     renderShareModal();
 
-    // Creator badge visible to Owner on Editor's personal journal link
     expect(await screen.findByText(/By Lena|Von Lena/i)).toBeTruthy();
 
-    // Check Include travel journal on FullTrip
     const journalCheckbox = screen.getByLabelText(/travel journal|reisetagebuch/i) as HTMLInputElement;
     expect(journalCheckbox.checked).toBe(false);
     fireEvent.click(journalCheckbox);

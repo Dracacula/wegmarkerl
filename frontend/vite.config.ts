@@ -19,7 +19,7 @@ export default defineConfig(({ mode }) => {
       // (fileURLToPath(new URL('./src', import.meta.url)) would need @types/node, which is not installed.)
       alias: {
         '@': '/src',
-        // Repo-root catalog and fixtures shared with the backend; sits outside the Vite root.
+        // Shared with the backend and outside the Vite root: the dev server refuses it otherwise.
         '@shared': sharedDir,
       },
     },

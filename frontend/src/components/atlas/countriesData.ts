@@ -34,7 +34,6 @@ const COUNTRIES_DATA_URL = '/data/countries.json';
 let cachedPromise: Promise<CountriesDataset> | null = null;
 let loadedDataset: CountriesDataset | null = null;
 
-/** The dataset once it has loaded, for callers that must draw in their first frame. */
 export function loadedCountriesData(): CountriesDataset | null {
   return loadedDataset;
 }

@@ -443,7 +443,6 @@ describe('AtlasPage', () => {
       expect(screen.getByTestId('non-atlas-route')).toHaveTextContent('/trips/trip-42?tab=packing');
     });
 
-    // Open Journal from trip page -> click Journal again -> returns to remembered route
     fireEvent.click(screen.getByRole('button', { name: 'Journal' }));
     await waitFor(() => {
       expect(screen.getByTestId('book')).toBeInTheDocument();
@@ -653,7 +652,6 @@ describe('AtlasPage', () => {
       ).toBeInTheDocument();
     });
 
-    // Rolled back to 2 to unlock with header dot and coin count intact
     expect(
       screen.getByRole('button', {
         name: 'Atlas (2 countries to unlock)',

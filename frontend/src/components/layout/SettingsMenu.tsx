@@ -29,7 +29,6 @@ import type { Locale, TemperatureUnit } from '@/lib/types';
 export interface SettingsMenuProps {
   showLogout?: boolean;
   hideAdminLink?: boolean;
-  /** Replaces the icon button; the menu opens from it. */
   trigger?: ReactNode;
 }
 
