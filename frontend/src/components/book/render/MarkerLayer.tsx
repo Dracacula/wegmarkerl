@@ -7,7 +7,7 @@ import { PAGE_H, PAGE_W } from '../config/stage';
 import type { JournalMarker } from '../domain/bookMarkers';
 import { MARKER_CATALOG } from '../domain/catalog';
 import type { LeafSide } from '../domain/markerAdd';
-import { lookAt, movingBetween, type MarkerLook, type PeekSide, type PlacedMarker, type ShownMarker } from '../domain/markerLooks';
+import { edgesShownPast, lookAt, movingBetween, type MarkerLook, type PeekSide, type PlacedMarker, type ShownMarker } from '../domain/markerLooks';
 import type { BookMode } from '../domain/stageScale';
 import { EditableText } from '../edit/EditableText';
 import { aroundClip, markerBox, SPINE_CLIP } from './markerBox';
@@ -183,7 +183,7 @@ export function MarkerLayer({ placed, openIndex, mode, leaves, leftVoid, turn, i
   const ribbonsAt = (side: LeafSide) => entries.filter(({ look }) => look.side === side && look.marker.kind === 'ribbon').map(({ look }) => look.marker.offset ?? 0);
 
   const clipOf = (look: MarkerLook, at: number) => {
-    if (!look.open || turn) return aroundClip(look.side, at === 0 && !look.open);
+    if (!look.open || turn) return aroundClip(look.side, at === 0 && !look.open, edgesShownPast(look.marker, look.side));
     return mode === 'single' && at !== 0 ? SPINE_CLIP[look.side] : undefined;
   };
 

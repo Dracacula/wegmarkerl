@@ -128,7 +128,8 @@
   --book-page-hi:rgb(255 253 246/.28);
   --book-gutter-mid:rgb(42 35 24/.09);
   --book-gutter-deep:rgb(28 24 18/.24);
-  --book-grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E");
+  /* SVG feTurbulence (fractalNoise, 0.82, 3 octaves, no saturation; opacity 5 % here, 9 % in dark), drawn once at 2x: as live SVG a phone works the noise out again for every tile it draws. */
+  --book-grain:url('./textures/book-grain-light.webp') 0 0/140px 140px;
   --book-shadow-photo:0 1px 2px rgb(40 30 10/.16),0 6px 14px -4px rgb(40 30 10/.24);
   --book-shadow-tray:0 -6px 16px -8px rgb(30 22 8/.3);
   --book-shadow-tray-side:-6px 0 16px -8px rgb(30 22 8/.3);
@@ -292,7 +293,7 @@
   --book-page-hi:rgb(255 244 220/.045);
   --book-gutter-mid:rgb(0 0 0/.22);
   --book-gutter-deep:rgb(0 0 0/.55);
-  --book-grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.09'/%3E%3C/svg%3E");
+  --book-grain:url('./textures/book-grain-dark.webp') 0 0/140px 140px;
   --book-shadow-photo:0 1px 3px rgb(0 0 0/.4),0 8px 16px -4px rgb(0 0 0/.5);
   --book-shadow-tray:0 -6px 16px -8px rgb(0 0 0/.5);
   --book-shadow-tray-side:-6px 0 16px -8px rgb(0 0 0/.5);

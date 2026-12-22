@@ -1,3 +1,4 @@
+import { MARKER_SHADOW_REACH } from '../config/markers';
 import { RIBBON } from '../config/shell';
 import { PAGE_H, PAGE_W } from '../config/stage';
 import type { JournalMarker } from './bookMarkers';
@@ -159,15 +160,18 @@ export function markerExtent(marker: ShownMarker): StageBox {
   return { x: ((marker.x ?? 0) / 100) * PAGE_W + (w - boxW) / 2, y: ((marker.y ?? 0) / 100) * PAGE_H + (h - boxH) / 2, w: boxW, h: boxH };
 }
 
-function sidesPast({ x, y, w, h }: StageBox, side: LeafSide): PeekSide[] {
+function sidesPast({ x, y, w, h }: StageBox, side: LeafSide, around = 0): PeekSide[] {
   const past: [PeekSide, boolean][] = [
-    ['top', y < 0],
-    ['right', side === 'right' && x + w > PAGE_W],
-    ['left', side === 'left' && x < 0],
-    ['bottom', y + h > PAGE_H],
+    ['top', y < around],
+    ['right', side === 'right' && x + w > PAGE_W - around],
+    ['left', side === 'left' && x < around],
+    ['bottom', y + h > PAGE_H - around],
   ];
   return past.filter(([, is]) => is).map(([edge]) => edge);
 }
+
+/** The page edges a marker shows past, its shadow included. */
+export const edgesShownPast = (marker: ShownMarker, side: LeafSide): PeekSide[] => sidesPast(markerExtent(marker), side, MARKER_SHADOW_REACH);
 
 export function lookAt({ marker, leafIndex }: PlacedMarker, openIndex: number, mode: BookMode): MarkerLook {
   const read = sheetsRead(openIndex);

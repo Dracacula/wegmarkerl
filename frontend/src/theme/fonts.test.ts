@@ -71,4 +71,11 @@ describe('fieldbook tokens', () => {
       expect(dark.has(n)).toBe(true);
     }
   });
+
+  it('takes the paper grain from a picture: a generated SVG noise is worked out again for every tile a phone draws', () => {
+    const grains = [...css.matchAll(/--book-grain:([^;]+);/g)].map((m) => m[1]);
+    expect(grains).toHaveLength(2);
+    for (const grain of grains) expect(grain).toMatch(/^url\('\.\/textures\/book-grain-(light|dark)\.webp'\) 0 0\/140px 140px$/);
+    expect(css).not.toContain('%3CfeTurbulence');
+  });
 });

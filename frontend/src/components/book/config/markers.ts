@@ -33,6 +33,9 @@ export const MARKER_STYLE = {
   rotateLift: 2.2,
 } as const;
 
+/** Stage px around a marker that its shadow, tape or pin can still reach. */
+export const MARKER_SHADOW_REACH = 16;
+
 /** An overhang is a shortcut to its page. Screen px: at least `min` across; on a phone it reaches `inset` into the page, to `touch` in all. */
 export const MARKER_PRESS = { min: 24, touch: 44, inset: 24, sideDesk: 20 } as const;
 export const MARKER_TIP = { maxWidth: 240, lines: 2, gap: 8, font: '600 12px/1.3 var(--font-label)' } as const;

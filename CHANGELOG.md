@@ -88,7 +88,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - The app loads much faster, above all on a phone: scripts, styles and the map outlines are sent compressed, the map library loads only where there is a map, and trip, share and admin pages load on demand.
 - Journal pages load small versions of photos; the original loads when a photo is opened large, with the small one showing until it is there. The server makes the small versions on first view, also for photos already uploaded, and keeps them in a `derived` folder beside the uploads.
-- Turning a journal page takes less work, so it runs smoother on phones, and a page's map is there from the first frame.
+- Turning a journal page takes much less work, so it runs smoothly on phones (measured on a real one), and a page's map is there from the first frame.
 - Journal pages follow the finger closely and land faster, and quick swipes or key presses in a row each turn a page instead of being ignored while one is still landing. The pages beside the open one, with their photos and maps, are ready before you turn.
 - Designing the journal: a first press only selects an item; moving, resizing and writing need it selected. The browser no longer marks text or pictures while you drag, resize or turn a page.
 - The journal's toolbox keeps one height in every tab, with tiles and thumbnails of one size in a row that scrolls sideways, so the book no longer changes size.

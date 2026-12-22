@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BOOK_FRAME, BOOK_LAYERS } from '../config/shell';
@@ -100,5 +101,22 @@ describe('the last frame of a turn equals the flat page', () => {
     tick(250);
     expect(screen.getByTestId('turn-back').style.transform).not.toBe(transform);
     expect(painted()).toEqual(before);
+  });
+
+  it.each<[string, string, () => ReactElement]>([
+    ['peel', 'book-turn', () => <TurnLayer from={{}} to={{}} dir="next" driver="auto" mode="spread" grab="bottom" drive={{ current: newTurnDrive() }} renderLeaf={() => null} onDone={() => {}} />],
+    ['cover', 'book-board', () => <CoverBoardTurn dir="open" mode="spread" driver="auto" drive={{ current: newTurnDrive() }} front={null} back={null} onDone={() => {}} />],
+  ])('%s: nothing that moves has a picture as its own background, or the browser paints it again on every frame', (_, id, turn) => {
+    render(turn());
+    const nodes = Array.from(screen.getByTestId(id).querySelectorAll<HTMLElement>('*'));
+    const poses = () => nodes.map((node) => node.style.transform);
+    const seen = Array.from({ length: 16 }, (_frame, i) => {
+      tick(i * 50);
+      return poses();
+    });
+    const moving = nodes.filter((_node, i) => new Set(seen.map((pose) => pose[i])).size > 1);
+    expect(moving.length).toBeGreaterThan(0);
+    for (const node of moving) expect(node.getAttribute('style')).not.toMatch(/--book-(grain|weave)|url\(/);
+    expect(nodes.some((node) => /--book-(grain|weave)/.test(node.getAttribute('style') ?? ''))).toBe(true);
   });
 });

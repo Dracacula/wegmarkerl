@@ -85,7 +85,7 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           // Prompted update flow: new service worker waits until the user confirms reload.
-          globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+          globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}'],
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/api\//],
           runtimeCaching: [

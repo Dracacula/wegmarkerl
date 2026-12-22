@@ -44,13 +44,9 @@ interface CoverBoardTurnProps {
   onDone: (completed: boolean) => void;
 }
 
-const FACE: CSSProperties = {
-  position: 'absolute',
-  inset: 0,
-  backfaceVisibility: 'hidden',
-  background: TURN_STYLE.boardFace,
-  boxShadow: BOOK_FRAME_STYLE.edge,
-};
+const FACE: CSSProperties = { position: 'absolute', inset: 0, backfaceVisibility: 'hidden' };
+/** The linen of a face. A picture as the background of the moving element itself is painted again on every frame. */
+const LINEN: CSSProperties = { position: 'absolute', inset: 0, borderRadius: 'inherit', background: TURN_STYLE.boardFace, boxShadow: BOOK_FRAME_STYLE.edge };
 const SHADE: CSSProperties = { position: 'absolute', inset: 0, borderRadius: 'inherit', background: '#000', opacity: 'var(--sh, 0)', pointerEvents: 'none' };
 /** The inside face ends at the spine, not a board margin past it, and is square there like the open case. */
 const BACK: CSSProperties = { ...FACE, right: BOOK_FRAME.margin, borderRadius: `${BOARD_RADIUS.open} 0 0 ${BOARD_RADIUS.open}`, transformOrigin: `${BOARD_W / 2}px 50%` };
@@ -187,10 +183,12 @@ export function CoverBoardTurn({ dir, mode, driver, drive, front, back, onSettle
       />
       <div ref={boardRef} style={{ position: 'absolute', left: -BOOK_FRAME.margin, top: -BOOK_FRAME.margin, width: BOARD_W, height: BOARD_H, ...hinge, transformStyle: 'preserve-3d' }}>
         <div style={{ ...FACE, borderRadius: BOARD_RADIUS.single }}>
+          <span style={LINEN} />
           <div style={{ position: 'absolute', left: BOOK_FRAME.margin, top: BOOK_FRAME.margin }}>{front}</div>
           <span style={SHADE} />
         </div>
         <div ref={backRef} data-testid="board-back" style={{ ...BACK, transform: backTransform(COVER_BOARD_PX) }}>
+          <span style={LINEN} />
           <div style={{ position: 'absolute', left: BOOK_FRAME.margin, top: BOOK_FRAME.margin }}>
             {back}
             <span ref={gutterRef} data-testid="board-back-gutter" style={{ position: 'absolute', inset: 0, borderRadius: '3px 0 0 3px', background: BOOK_FRAME_STYLE.leftShade }} />

@@ -240,6 +240,8 @@ export function TurnLayer({ from, to, dir, driver, mode, grab, drive, renderLeaf
   const page = (leaf: BookLeaf | undefined) => (
     <div style={{ ...FILL, transform: mirrored ? 'scaleX(-1)' : undefined }}>{renderLeaf(leaf)}</div>
   );
+  /** The paper of a moving side. A picture as the background of the moving element itself is painted again on every frame. */
+  const sheet = (background: string) => <div aria-hidden="true" style={{ ...FILL, background }} />;
   /** The same gutter shading the flat leaf carries, so the swap changes nothing. */
   const gutterShade = (testId: string, side: 'leftShade' | 'rightShade', ref?: Ref<HTMLSpanElement>) => (
     <span ref={ref} data-testid={testId} aria-hidden="true" className="absolute inset-0" style={{ background: BOOK_FRAME_STYLE[side], willChange: ref ? 'opacity' : undefined }} />
@@ -259,13 +261,15 @@ export function TurnLayer({ from, to, dir, driver, mode, grab, drive, renderLeaf
           <div ref={castRef} data-testid="turn-cast" style={{ ...strip, background: TURN_STYLE.cast }} />
         </div>
         <div ref={frontWindowRef} style={{ ...WINDOW, zIndex: 3 }}>
-          <div ref={frontRef} data-testid="turn-front" style={{ ...FILL, ...MOVING, overflow: 'hidden', background: TURN_STYLE.paperFront }}>
+          <div ref={frontRef} data-testid="turn-front" style={{ ...FILL, ...MOVING, overflow: 'hidden' }}>
+            {sheet(TURN_STYLE.paperFront)}
             {page(front)}
             {gutterShade('turn-front-gutter', 'rightShade')}
           </div>
         </div>
         <div ref={backWindowRef} style={{ ...WINDOW, zIndex: 4 }}>
-          <div ref={backRef} data-testid="turn-back" style={{ ...FILL, ...MOVING, background: TURN_STYLE.paperBack }}>
+          <div ref={backRef} data-testid="turn-back" style={{ ...FILL, ...MOVING }}>
+            {sheet(TURN_STYLE.paperBack)}
             <span ref={shadowRef} aria-hidden="true" className="absolute inset-0" style={{ boxShadow: TURN_STYLE.backShadow, willChange: 'opacity' }} />
             <div style={{ ...FILL, overflow: 'hidden' }}>
               {back !== undefined && page(back)}

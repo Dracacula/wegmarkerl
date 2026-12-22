@@ -45,9 +45,13 @@ async function holdMidTurn(page, shot, label) {
   await shot(`mid-turn-${label}`);
 
   const layers = await page.evaluate(() => {
+    // The paper of a moving side is its first child: it has to fill that side and be opaque.
     const paint = (id) => {
       const el = document.querySelector(`[data-testid="${id}"]`);
-      return el ? getComputedStyle(el).backgroundColor : null;
+      if (!el) return null;
+      const paper = id === 'turn-under' ? el : el.firstElementChild;
+      const fills = paper.offsetLeft === 0 && paper.offsetTop === 0 && paper.offsetWidth === el.offsetWidth && paper.offsetHeight === el.offsetHeight;
+      return fills ? getComputedStyle(paper).backgroundColor : 'rgba(0, 0, 0, 0)';
     };
     const back = document.querySelector('[data-testid="turn-back"]');
     return {
