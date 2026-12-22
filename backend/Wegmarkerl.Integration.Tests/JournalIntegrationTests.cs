@@ -573,7 +573,7 @@ public sealed class JournalIntegrationTests
             {
                 var clock = new MutableTimeProvider(now.AddSeconds(5));
                 var auth = new TripAuthorizationService(racingDb, new ShareTokenCache(memoryCache), clock);
-                var service = new AtlasService(racingDb, new CountryLookup(), auth, clock, new JournalService(racingDb, auth, clock));
+                var service = CreateAtlasService(racingDb, auth, clock);
 
                 await service.SaveJournalNoteAsync(tripId, userId, "Winning latest note");
                 await service.SaveJournalNoteAsync(tripId, userId, "Updated after race");
@@ -593,6 +593,12 @@ public sealed class JournalIntegrationTests
                 File.Delete(tempDbPath);
             }
         }
+    }
+
+    private static AtlasService CreateAtlasService(WegmarkerlDbContext db, TripAuthorizationService auth, TimeProvider clock)
+    {
+        var journal = new JournalService(db, auth, clock);
+        return new AtlasService(db, new CountryLookup(), auth, clock, journal, new JournalReadService(db, clock, journal));
     }
 
     private sealed class ConcurrentDeleteDuringUpdateInterceptor : SaveChangesInterceptor

@@ -515,48 +515,7 @@ public sealed class JournalService(
             .FirstOrDefaultAsync(cancellationToken)
             ?? throw new NotFoundException("Trip not found.");
 
-        var rawDays = await db.TripDays
-            .AsNoTracking()
-            .Where(d => d.TripId == tripId)
-            .OrderBy(d => d.SortOrder)
-            .ThenBy(d => d.Id)
-            .Select(d => new { d.Id, d.Kind, d.Date, d.SortOrder })
-            .ToListAsync(cancellationToken);
-
-        var rawStops = await db.TripStops
-            .AsNoTracking()
-            .Where(s => s.TripDay != null && s.TripDay.TripId == tripId)
-            .Select(s => new { s.Id, s.TripDayId, s.CountryCode, s.SortOrder, s.Title })
-            .ToListAsync(cancellationToken);
-
-        var rawLegs = await db.TravelLegs
-            .AsNoTracking()
-            .Where(l => l.TripDay != null && l.TripDay.TripId == tripId)
-            .Select(l => new
-            {
-                l.TripDayId,
-                Source = new JournalLegSource(
-                    l.Id, l.Mode, l.Carrier, l.LineOrFlightNumber, l.DepartureTime, l.FromStopId, l.ToStopId)
-            })
-            .ToListAsync(cancellationToken);
-
-        var rawImages = await db.Attachments
-            .AsNoTracking()
-            .Where(a => a.TripId == tripId && a.Kind == AttachmentKind.Image)
-            .Select(a => new JournalAttachmentRef(a.Id, a.OwnerType, a.OwnerId, a.CreatedAt))
-            .ToListAsync(cancellationToken);
-
-        var rawTickets = await db.Attachments
-            .AsNoTracking()
-            .Where(a => a.TripId == tripId && (a.Kind == AttachmentKind.TicketPdf || a.Kind == AttachmentKind.TicketImage))
-            .Select(a => new JournalAttachmentRef(a.Id, a.OwnerType, a.OwnerId, a.CreatedAt))
-            .ToListAsync(cancellationToken);
-
-        var rawWeather = await db.TripDayWeather
-            .AsNoTracking()
-            .Where(w => w.TripDay != null && w.TripDay.TripId == tripId)
-            .Select(w => new JournalFactWeather(w.TripDayId, w.Date, w.Condition, w.TempMinC, w.TempMaxC, w.LocationLabel))
-            .ToListAsync(cancellationToken);
+        var rows = (await JournalTripFactsLoader.LoadAsync(db, [tripId], cancellationToken))[tripId];
 
         string? legacyNoteText = null;
         if (legacyNoteUserId.HasValue)
@@ -568,17 +527,7 @@ public sealed class JournalService(
                 .FirstOrDefaultAsync(cancellationToken);
         }
 
-        var facts = new JournalTripFacts(
-            trip.Id,
-            trip.StartDate,
-            trip.EndDate,
-            today,
-            rawDays.Select(d => new JournalFactDay(d.Id, d.Kind, d.Date, d.SortOrder)).ToList(),
-            rawStops.Select(s => new JournalFactStop(s.Id, s.TripDayId, s.Title, s.CountryCode, s.SortOrder)).ToList(),
-            rawLegs.Select(l => new JournalFactLeg(l.Source, l.TripDayId)).ToList(),
-            rawImages,
-            rawTickets,
-            rawWeather);
+        var facts = rows.ToFacts(trip.Id, trip.StartDate, trip.EndDate, today);
         var result = JournalDayFactBuilder.Build(facts, legacyNoteText);
         return (result.Context, new HashSet<string>(result.UnlockedCountryCodes, StringComparer.Ordinal));
     }
