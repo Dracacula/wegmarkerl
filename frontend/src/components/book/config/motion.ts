@@ -10,7 +10,7 @@ export const WARM_DELAY_MS = 120;
 export const REDUCED_FADE_MS = 180;
 export const COVER_BOARD_PX = 7;
 
-export const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
+export { REDUCED_MOTION_QUERY } from '@/lib/useMediaQuery';
 export const FLICK_VELOCITY = 0.45;
 export const TURN_HORIZONTAL_RATIO = 0.8;
 export const SETTLE_DRAG_PX_PER_MS = 0.5;
