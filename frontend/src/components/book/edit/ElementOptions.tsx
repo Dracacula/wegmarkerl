@@ -8,7 +8,7 @@ import { TRAY } from '../config/tray';
 import type { JournalElement, NoteElement, StickyDesign } from '../domain/chapterTypes';
 import { StickyDesignPicture } from '../render/StickyPaper';
 import { hasStylePreview, StylePreview } from './stylePreviews';
-import { ActionControl, ChipControl, ControlGroup, OptionRow, PictureTile, SwatchControl, SwitchOption } from './TrayControls';
+import { ActionControl, ChipControl, ControlGroup, OptionPanel, PictureTile, SwatchControl, SwitchOption } from './TrayControls';
 import { TRAY_TYPE_ICONS } from './trayIcons';
 
 export interface ElementOptionsProps {
@@ -103,31 +103,28 @@ export function ElementOptions({ element, groups, tint, onOption, onFit, touch =
     const chosen = g.toggle ? undefined : g.choices.find((choice) => choice.id === currentChoice(element, g));
     return chosen ? t(chosen.labelKey) : undefined;
   };
-  const restLayout = (g: OptionGroup) => `flex ${presentationOf(g) === 'swatch' ? '' : 'gap-1.5'} ${wrap ? 'flex-wrap' : ''}`;
   const row = !touch && !wrap;
-  const body = (
-    <>
+  return (
+    <OptionPanel touch={touch} wrap={wrap}>
       {tiles.map((g) => (
-        <ControlGroup key={g.field} title={t(g.titleKey)} wrap={wrap} className={`flex gap-2 ${wrap ? 'flex-wrap' : ''}`}>
+        <ControlGroup key={g.field} title={t(g.titleKey)} wrap={wrap} layout="tiles">
           {controls(g)}
         </ControlGroup>
       ))}
       {tiles.length > 0 && rest.length > 0 && !row && <span aria-hidden="true" data-testid="option-separator" className={`w-px flex-none self-stretch ${wrap ? 'hidden' : ''}`} style={{ background: 'var(--book-rule-strong)' }} />}
       {rest.map((g) => (
-        <ControlGroup key={g.field} title={t(g.titleKey)} value={chosenLabel(g)} wrap={wrap} className={restLayout(g)}>
+        <ControlGroup key={g.field} title={t(g.titleKey)} value={chosenLabel(g)} wrap={wrap} layout={presentationOf(g) === 'swatch' ? 'swatches' : 'chips'}>
           {controls(g)}
         </ControlGroup>
       ))}
       {onFit && (
-        <ControlGroup title="" wrap={wrap} className="flex">
+        <ControlGroup title="" wrap={wrap}>
           <ActionControl testId="option-fit-photo" label={t('book.photoFit.title')} touch={touch} onPick={onFit}>
             <Crop aria-hidden="true" width={14} height={14} />
             {t('book.photoFit.title')}
           </ActionControl>
         </ControlGroup>
       )}
-    </>
+    </OptionPanel>
   );
-  if (!row) return body;
-  return <OptionRow>{body}</OptionRow>;
 }

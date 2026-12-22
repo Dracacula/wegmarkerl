@@ -192,12 +192,12 @@ function FitStep({ subject, upload, onRetry, onBack, onDone }: Omit<Props, 'subj
             {box ? (
               <div className="flex gap-4 sm:flex-col sm:gap-3">
                 <div className="flex flex-col gap-3">
-                  <ControlGroup title={t('book.photoFit.shape')} value={preset.shape && t(`book.photoFit.shapes.${preset.shape}`)} className="flex gap-2">
+                  <ControlGroup title={t('book.photoFit.shape')} value={preset.shape && t(`book.photoFit.shapes.${preset.shape}`)} layout="tiles">
                     {FIT_SHAPES.map(({ id }) => (
                       <PictureTile key={id} testId={`fit-shape-${id}`} label={t(`book.photoFit.shapes.${id}`)} on={preset.shape === id} tint={COVER_TINT} touch={false} picture={<ShapePicture shape={id} />} onPick={() => resize({ shape: id })} />
                     ))}
                   </ControlGroup>
-                  <ControlGroup title={t('book.photoFit.size')} value={preset.size && t(`book.photoFit.sizes.${preset.size}`)} className="flex gap-2">
+                  <ControlGroup title={t('book.photoFit.size')} value={preset.size && t(`book.photoFit.sizes.${preset.size}`)} layout="tiles">
                     {FIT_SIZES.map(({ id }) => (
                       <PictureTile key={id} testId={`fit-size-${id}`} label={t(`book.photoFit.sizes.${id}`)} on={preset.size === id} tint={COVER_TINT} touch={false} picture={<SizePicture size={id} ratio={frameRatio} />} onPick={() => resize({ size: id })} />
                     ))}

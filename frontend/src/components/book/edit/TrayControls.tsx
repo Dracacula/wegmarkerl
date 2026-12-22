@@ -3,6 +3,7 @@ import { Switch } from '@/components/ui/switch';
 import type { ElementTint } from '../config/elementTint';
 import { FOCUS } from '../config/shell';
 import { TRAY } from '../config/tray';
+import type { TrayPanelContext } from './TrayFrame';
 
 export const TRAY_SANS = 'var(--font-sans)';
 export const CONTROL_RING = '0 0 0 1px var(--book-rule-strong)';
@@ -25,6 +26,14 @@ const buttonProps = ({ label, on, testId, presentation, onPick }: ControlProps) 
   'aria-pressed': on,
   title: label,
   onClick: onPick,
+});
+
+/** A pick of what is already on does nothing, so it adds no undo step. */
+export const choice = (on: boolean, onPick: () => void) => ({
+  on,
+  onPick: () => {
+    if (!on) onPick();
+  },
 });
 
 /** A round colour sample, ringed in the tint while on. */
@@ -107,8 +116,11 @@ export function ActionControl({ label, touch, testId, disabled, onPick, children
   );
 }
 
+const GROUP_LAYOUT = { chips: 'flex gap-1.5', tiles: 'flex gap-2', swatches: 'flex' } as const;
+
 /** Controls under a small caption, optionally naming the current choice. Every group's controls sit in a box of one height, so groups line up. */
-export function ControlGroup({ title, value, className, wrap = false, children }: { title: string; value?: string; className: string; wrap?: boolean; children: ReactNode }) {
+export function ControlGroup({ title, value, layout, wrap = false, children }: { title: string; value?: string; layout?: keyof typeof GROUP_LAYOUT; wrap?: boolean; children: ReactNode }) {
+  const className = layout ? `${GROUP_LAYOUT[layout]} ${wrap ? 'flex-wrap' : ''}` : 'flex';
   return (
     <div role="group" aria-label={title || undefined} className={`flex min-w-0 flex-none flex-col gap-1.5 ${wrap ? 'max-w-full' : ''}`}>
       <span className="whitespace-nowrap text-[11px] font-medium leading-[11px] text-[var(--book-ink-3)]" style={{ fontFamily: TRAY_SANS }}>
@@ -122,11 +134,15 @@ export function ControlGroup({ title, value, className, wrap = false, children }
   );
 }
 
-/** The desk tray's panel: the groups lie in one row that the panel scrolls sideways. */
-export function OptionRow({ children }: { children: ReactNode }) {
+function OptionRow({ children }: { children: ReactNode }) {
   return (
     <div data-testid="option-row" className="flex flex-none items-center" style={{ columnGap: TRAY.option.groupGapPx }}>
       {children}
     </div>
   );
+}
+
+/** A tray panel's groups. In the desk tray they lie in one row that the panel scrolls sideways. */
+export function OptionPanel({ touch, wrap, children }: TrayPanelContext & { children: ReactNode }) {
+  return !touch && !wrap ? <OptionRow>{children}</OptionRow> : <>{children}</>;
 }

@@ -7,7 +7,7 @@ import { TRAY } from '../config/tray';
 import { STICKY_DESIGNS } from '../config/stickyDesigns';
 import { StickyDesignPicture } from '../render/StickyPaper';
 import { TabColourSwatches } from './TabColourSwatches';
-import { ActionControl, CONTROL_RING, ControlGroup, OptionRow, PictureTile, SwatchControl, SwitchOption, TRAY_SANS } from './TrayControls';
+import { ActionControl, choice, CONTROL_RING, ControlGroup, OptionPanel, PictureTile, SwatchControl, SwitchOption, TRAY_SANS } from './TrayControls';
 import type { TrayPanelContext } from './TrayFrame';
 import type { BookEdits } from '../state/editingApi';
 import { FOCUS_TIGHT } from '../config/shell';
@@ -24,13 +24,12 @@ const ICON = { width: 15, height: 15, 'aria-hidden': true } as const;
 export function MarkerOptions({ marker, edits, touch, wrap }: Props) {
   const { t } = useTranslation();
   const { set, remove, setText } = edits.markers;
-  const layout = `flex gap-1.5 ${wrap ? 'flex-wrap' : ''}`;
   const rotation = marker.rotation ?? 0;
   const spin = (dir: 1 | -1) => set(marker.id, { rotation: Math.min(maxRotation, Math.max(minRotation, rotation + dir * MARKER_ROTATE_STEP_DEG)) });
 
   const swatches =
     marker.kind === 'sticky' ? (
-      <ControlGroup title={t('book.markers.options.tint')} wrap={wrap} className={layout}>
+      <ControlGroup title={t('book.markers.options.tint')} wrap={wrap} layout="chips">
         {MARKER_CATALOG.stickyTints.map((id) => (
           <SwatchControl key={id} color={STICKY_PAPER[id]} testId={`marker-tint-${id}`} label={t(`book.markers.options.tints.${id}`)} on={(marker.tint ?? MARKER_CATALOG.stickyTints[0]) === id} tint={MARKER_TINT} touch={touch} onPick={() => marker.tint !== id && set(marker.id, { tint: id })} />
         ))}
@@ -41,23 +40,23 @@ export function MarkerOptions({ marker, edits, touch, wrap }: Props) {
 
   const design = marker.design ?? MARKER_CATALOG.stickyDesigns[0];
   const paper = STICKY_PAPER[marker.tint ?? MARKER_CATALOG.stickyTints[0]];
-  const body = (
-    <>
+  return (
+    <OptionPanel touch={touch} wrap={wrap}>
       {marker.kind === 'sticky' && (
-        <ControlGroup title={t('book.markers.options.design')} wrap={wrap} className={`flex gap-2 ${wrap ? 'flex-wrap' : ''}`}>
+        <ControlGroup title={t('book.markers.options.design')} wrap={wrap} layout="tiles">
           {STICKY_DESIGNS.map(({ id, labelKey }) => (
-            <PictureTile key={id} testId={`marker-design-${id}`} label={t(labelKey)} on={design === id} tint={MARKER_TINT} touch={touch} picture={<StickyDesignPicture design={id} paper={paper} ink="var(--book-sticky-ink)" />} onPick={() => design !== id && set(marker.id, { design: id })} />
+            <PictureTile key={id} testId={`marker-design-${id}`} label={t(labelKey)} {...choice(design === id, () => set(marker.id, { design: id }))} tint={MARKER_TINT} touch={touch} picture={<StickyDesignPicture design={id} paper={paper} ink="var(--book-sticky-ink)" />} />
           ))}
         </ControlGroup>
       )}
       {swatches}
       {marker.kind === 'sticky' && (
-        <ControlGroup title={t('book.markers.options.header')} wrap={wrap} className={layout}>
+        <ControlGroup title={t('book.markers.options.header')} wrap={wrap} layout="chips">
           <SwitchOption testId="marker-header" label={t('book.markers.options.header')} on={marker.header === true} touch={touch} onChange={(header) => set(marker.id, { header })} />
         </ControlGroup>
       )}
       {marker.kind === 'sticky' && (
-        <ControlGroup title={t('book.markers.options.rotate')} wrap={wrap} className={layout}>
+        <ControlGroup title={t('book.markers.options.rotate')} wrap={wrap} layout="chips">
           <ActionControl testId="marker-rotate-left" label={t('book.markers.options.rotateLeft')} touch={touch} disabled={rotation <= minRotation} onPick={() => spin(-1)}>
             <RotateCcw {...ICON} />
           </ActionControl>
@@ -67,7 +66,7 @@ export function MarkerOptions({ marker, edits, touch, wrap }: Props) {
         </ControlGroup>
       )}
       {marker.kind === 'tab' && (
-        <ControlGroup title={t('book.markers.options.label')} wrap={wrap} className="flex">
+        <ControlGroup title={t('book.markers.options.label')} wrap={wrap}>
           <input
             data-testid="marker-label"
             aria-label={t('book.markers.options.labelField')}
@@ -90,13 +89,12 @@ export function MarkerOptions({ marker, edits, touch, wrap }: Props) {
           />
         </ControlGroup>
       )}
-      <ControlGroup title="" wrap={wrap} className={layout}>
+      <ControlGroup title="" wrap={wrap} layout="chips">
         <ActionControl testId="marker-delete" label={t('book.markers.options.delete')} touch={touch} onPick={() => remove(marker.id)}>
           <Trash2 {...ICON} />
           {t('book.markers.options.delete')}
         </ActionControl>
       </ControlGroup>
-    </>
+    </OptionPanel>
   );
-  return !touch && !wrap ? <OptionRow>{body}</OptionRow> : body;
 }

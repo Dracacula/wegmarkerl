@@ -3,7 +3,7 @@ import { COVER_TINT } from '../config/elementTint';
 import type { JournalBookplate } from '../domain/bookDocument';
 import { BOOKPLATE_OPTIONS } from '../domain/catalog';
 import { bookplateDesignIdOf } from '../render/bookplate';
-import { ChipControl, ControlGroup, OptionRow } from './TrayControls';
+import { ChipControl, choice, ControlGroup, OptionPanel } from './TrayControls';
 import type { TrayPanelContext } from './TrayFrame';
 import type { BookEdits } from '../state/editingApi';
 
@@ -16,13 +16,13 @@ interface Props extends TrayPanelContext {
 export function BookplateOptions({ bookplate, edits, touch, wrap }: Props) {
   const { t } = useTranslation();
   const current = bookplateDesignIdOf(bookplate.design);
-  const layout = `flex gap-1.5 ${wrap ? 'flex-wrap' : ''}`;
-  const body = (
-    <ControlGroup title={t('book.bookplate.toolbox.design')} wrap={wrap} className={layout}>
-      {BOOKPLATE_OPTIONS.designs.map((id) => (
-        <ChipControl key={id} testId={`bookplate-design-${id}`} label={t(`book.bookplate.toolbox.designs.${id}`)} on={current === id} tint={COVER_TINT} touch={touch} onPick={() => current !== id && edits.bookplate.setDesign(id)} />
-      ))}
-    </ControlGroup>
+  return (
+    <OptionPanel touch={touch} wrap={wrap}>
+      <ControlGroup title={t('book.bookplate.toolbox.design')} wrap={wrap} layout="chips">
+        {BOOKPLATE_OPTIONS.designs.map((id) => (
+          <ChipControl key={id} testId={`bookplate-design-${id}`} label={t(`book.bookplate.toolbox.designs.${id}`)} {...choice(current === id, () => edits.bookplate.setDesign(id))} tint={COVER_TINT} touch={touch} />
+        ))}
+      </ControlGroup>
+    </OptionPanel>
   );
-  return !touch && !wrap ? <OptionRow>{body}</OptionRow> : body;
 }
