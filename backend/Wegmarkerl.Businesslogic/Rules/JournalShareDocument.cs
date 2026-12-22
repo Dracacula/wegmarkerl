@@ -48,7 +48,7 @@ public static class JournalShareDocument
             .ToHashSet(StringComparer.Ordinal);
         foreach (var page in doc.Pages)
         {
-            page.Elements.RemoveAll(e => e.Type == "stamp"
+            page.Elements.RemoveAll(e => e.Type == JournalElementTypes.Stamp
                 && e.CountryCode is { } code
                 && !shownCountries.Contains(CountryCode.Normalize(code)));
         }
@@ -65,21 +65,10 @@ public static class JournalShareDocument
         var allowed = new HashSet<Guid>();
         foreach (var element in doc.Pages.SelectMany(p => p.Elements))
         {
-            switch (element.Type)
+            allowed.UnionWith(JournalElementPhotos.Ids(element).Where(shareable.ContainsKey));
+            if (element.Type == JournalElementTypes.Gallery)
             {
-                case "photo":
-                    AllowIfShareable(element.AttachmentId, shareable, allowed);
-                    break;
-                case "photo-strip":
-                    foreach (var id in element.AttachmentIds ?? [])
-                    {
-                        AllowIfShareable(id, shareable, allowed);
-                    }
-
-                    break;
-                case "gallery":
-                    AllowGallery(element, shareable, days, allowed);
-                    break;
+                AllowGallery(element, shareable, days, allowed);
             }
         }
 
@@ -246,14 +235,6 @@ public static class JournalShareDocument
             raw.Kind,
             raw.DayId,
             days.Where(d => d.Kind == TripDayKind.Day).OrderBy(d => d.SortOrder).Select(d => d.DayId).ToList());
-    }
-
-    private static void AllowIfShareable(string? rawId, Dictionary<Guid, ShareableImage> shareable, HashSet<Guid> allowed)
-    {
-        if (Guid.TryParse(rawId, out var id) && shareable.ContainsKey(id))
-        {
-            allowed.Add(id);
-        }
     }
 
     private static void AllowGallery(

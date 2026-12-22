@@ -147,7 +147,7 @@ public static class JournalBookDocumentValidator
     public const double MaxRibbonOffsetFromSpine = 100;
 
     private static readonly IReadOnlySet<string> DecorTypes =
-        new HashSet<string>(StringComparer.Ordinal) { "photo", "sticker" };
+        new HashSet<string>(StringComparer.Ordinal) { JournalElementTypes.Photo, JournalElementTypes.Sticker };
 
     /// <summary>
     /// Photo ids the client may use come from the caller: <paramref name="readableImageIds"/> holds the image

@@ -41,7 +41,7 @@ internal static class JournalItineraryReconcile
                 page.Elements.Add(new JournalElementDoc
                 {
                     Id = JournalPagePlacement.NewId(),
-                    Type = "note",
+                    Type = JournalElementTypes.Note,
                     Text = title,
                     FontScale = 1.0,
                     X = TitleNoteX,

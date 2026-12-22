@@ -6,20 +6,12 @@ public static class JournalAttachmentReferences
     /// <summary>Every attachment id the document's photos and photo strips reference.</summary>
     public static IReadOnlySet<Guid> ReferencedIds(JournalDocument document)
     {
-        var ids = new HashSet<Guid>();
-        foreach (var element in (document.Pages ?? []).Where(p => p?.Elements is not null).SelectMany(p => p.Elements).Where(e => e is not null))
-        {
-            if (element.Type == "photo" && Guid.TryParse(element.AttachmentId, out var id))
-            {
-                ids.Add(id);
-            }
-            else if (element.Type == "photo-strip" && element.AttachmentIds is not null)
-            {
-                ids.UnionWith(element.AttachmentIds.Select(raw => Guid.TryParse(raw, out var stripId) ? stripId : Guid.Empty).Where(g => g != Guid.Empty));
-            }
-        }
-
-        return ids;
+        return (document.Pages ?? [])
+            .Where(p => p?.Elements is not null)
+            .SelectMany(p => p.Elements)
+            .Where(e => e is not null)
+            .SelectMany(JournalElementPhotos.Ids)
+            .ToHashSet();
     }
 
     /// <summary>
@@ -44,40 +36,16 @@ public static class JournalAttachmentReferences
                     continue;
                 }
 
-                if (element.Type == "photo" && IsDeleted(element.AttachmentId, deletedIds))
+                var rewrite = JournalElementPhotos.Rewrite(
+                    element, id => deletedIds.Contains(id) ? null : id, dropUnreadable: false);
+                changed |= rewrite != JournalPhotoRewrite.Unchanged;
+                if (rewrite == JournalPhotoRewrite.Emptied)
                 {
                     page.Elements.RemoveAt(i);
-                    changed = true;
-                }
-                else if (element.Type == "gallery" && element.Fits is { } fits && fits.Keys.Any(raw => IsDeleted(raw, deletedIds)))
-                {
-                    element.Fits = JournalPhotoFits.Remap(fits, id => deletedIds.Contains(id) ? null : id);
-                    changed = true;
-                }
-                else if (element.Type == "photo-strip" && element.AttachmentIds is { Count: > 0 } ids)
-                {
-                    var kept = ids.Where(raw => !IsDeleted(raw, deletedIds)).ToList();
-                    if (kept.Count == ids.Count)
-                    {
-                        continue;
-                    }
-
-                    changed = true;
-                    if (kept.Count == 0)
-                    {
-                        page.Elements.RemoveAt(i);
-                    }
-                    else
-                    {
-                        element.AttachmentIds = kept;
-                    }
                 }
             }
         }
 
         return changed;
     }
-
-    private static bool IsDeleted(string? raw, IReadOnlySet<Guid> deletedIds) =>
-        Guid.TryParse(raw, out var id) && deletedIds.Contains(id);
 }

@@ -30,21 +30,21 @@ public static class JournalElementRuleRegistry
     {
         var list = new JournalElementRuleDescriptor[]
         {
-            new("map", OnePerDay: true, ValidateMap),
-            new("stamp", OnePerDay: false, ValidateStamp),
-            new("stops", OnePerDay: false, ValidateStops),
-            new("gallery", OnePerDay: false, ValidateGallery),
-            new("photo", OnePerDay: false, ValidatePhoto),
-            new("note", OnePerDay: false, ValidateNote),
-            new("sticker", OnePerDay: false, ValidateSticker),
-            new("stats", OnePerDay: false, ValidateStats),
-            new("quote", OnePerDay: false, ValidateQuote),
-            new("ticket", OnePerDay: false, ValidateTicket),
-            new("weather", OnePerDay: false, ValidateWeather),
-            new("checklist", OnePerDay: false, ValidateChecklist),
-            new("location-pin", OnePerDay: false, ValidateLocationPin),
-            new("divider", OnePerDay: false, ValidateDivider),
-            new("photo-strip", OnePerDay: false, ValidatePhotoStrip)
+            new(JournalElementTypes.Map, OnePerDay: true, ValidateMap),
+            new(JournalElementTypes.Stamp, OnePerDay: false, ValidateStamp),
+            new(JournalElementTypes.Stops, OnePerDay: false, ValidateStops),
+            new(JournalElementTypes.Gallery, OnePerDay: false, ValidateGallery),
+            new(JournalElementTypes.Photo, OnePerDay: false, ValidatePhoto),
+            new(JournalElementTypes.Note, OnePerDay: false, ValidateNote),
+            new(JournalElementTypes.Sticker, OnePerDay: false, ValidateSticker),
+            new(JournalElementTypes.Stats, OnePerDay: false, ValidateStats),
+            new(JournalElementTypes.Quote, OnePerDay: false, ValidateQuote),
+            new(JournalElementTypes.Ticket, OnePerDay: false, ValidateTicket),
+            new(JournalElementTypes.Weather, OnePerDay: false, ValidateWeather),
+            new(JournalElementTypes.Checklist, OnePerDay: false, ValidateChecklist),
+            new(JournalElementTypes.LocationPin, OnePerDay: false, ValidateLocationPin),
+            new(JournalElementTypes.Divider, OnePerDay: false, ValidateDivider),
+            new(JournalElementTypes.PhotoStrip, OnePerDay: false, ValidatePhotoStrip)
         };
 
         return list.ToDictionary(rule => rule.Type, StringComparer.Ordinal);

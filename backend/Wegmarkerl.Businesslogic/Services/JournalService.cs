@@ -471,7 +471,7 @@ public sealed class JournalService(
         JournalElementDoc? firstNote = null;
         foreach (var page in doc.Pages)
         {
-            firstNote = page.Elements?.FirstOrDefault(e => e.Type == "note");
+            firstNote = page.Elements?.FirstOrDefault(e => e.Type == JournalElementTypes.Note);
             if (firstNote is not null)
             {
                 break;

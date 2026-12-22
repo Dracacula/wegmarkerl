@@ -56,5 +56,5 @@ public static class JournalBookAttachmentReferences
     }
 
     private static Guid? PhotoId(JournalElementDoc? element) =>
-        element is { Type: "photo" } && Guid.TryParse(element.AttachmentId, out var id) ? id : null;
+        element is { Type: JournalElementTypes.Photo } && Guid.TryParse(element.AttachmentId, out var id) ? id : null;
 }

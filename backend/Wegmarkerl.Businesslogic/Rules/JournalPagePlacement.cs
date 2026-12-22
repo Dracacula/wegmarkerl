@@ -27,15 +27,15 @@ internal static class JournalPagePlacement
         content.AddRange(day.VisiblePhotoIds.Select(id => new JournalElementDoc
         {
             Id = NewId(),
-            Type = "photo",
+            Type = JournalElementTypes.Photo,
             AttachmentId = id.ToString(),
             Frame = PhotoFrame
         }));
 
         if (day.Fact.HasStops)
         {
-            content.Add(new JournalElementDoc { Id = NewId(), Type = "map", DayId = day.DayKey });
-            content.Add(Scoped("stops", day));
+            content.Add(new JournalElementDoc { Id = NewId(), Type = JournalElementTypes.Map, DayId = day.DayKey });
+            content.Add(Scoped(JournalElementTypes.Stops, day));
         }
 
         if (day.Ticket is { } ticket)
@@ -59,7 +59,7 @@ internal static class JournalPagePlacement
     public static JournalElementDoc Note(string text) => new()
     {
         Id = NewId(),
-        Type = "note",
+        Type = JournalElementTypes.Note,
         Text = text,
         FontScale = 1.0
     };
@@ -142,7 +142,7 @@ internal static class JournalPagePlacement
     {
         var missing = DayContent(day, includeStarterNote: false)
             .Where(candidate => !page.Elements.Any(e => e.Type == candidate.Type
-                && (candidate.Type != "photo" || e.AttachmentId == candidate.AttachmentId)))
+                && (candidate.Type != JournalElementTypes.Photo || e.AttachmentId == candidate.AttachmentId)))
             .ToList();
         FillFreeSlots(page, layout, missing);
     }
@@ -155,7 +155,7 @@ internal static class JournalPagePlacement
             return;
         }
 
-        foreach (var element in page.Elements.Where(e => e.Type == "weather"))
+        foreach (var element in page.Elements.Where(e => e.Type == JournalElementTypes.Weather))
         {
             CopyWeather(element, weather);
         }
@@ -163,15 +163,15 @@ internal static class JournalPagePlacement
 
     /// <summary>Content the autopilot derives from the trip. It is rebuilt on a re-layout and never counts as the user's own.</summary>
     public static bool IsGenerated(JournalElementDoc element) =>
-        element.Type is "gallery" or "stops" or "weather" or "photo" or "ticket"
-        || (element.Type == "map" && element.DayId is not null)
-        || (element.Type == "note" && string.IsNullOrWhiteSpace(element.Text));
+        element.Type is JournalElementTypes.Gallery or JournalElementTypes.Stops or JournalElementTypes.Weather or JournalElementTypes.Photo or JournalElementTypes.Ticket
+        || (element.Type == JournalElementTypes.Map && element.DayId is not null)
+        || (element.Type == JournalElementTypes.Note && string.IsNullOrWhiteSpace(element.Text));
 
     public static bool HasUserContent(JournalPageDoc page) => page.Elements.Any(e => !IsGenerated(e));
 
     private static JournalElementDoc WeatherElement(JournalAutoFillWeatherFact weather)
     {
-        var element = new JournalElementDoc { Id = NewId(), Type = "weather", Unit = "C" };
+        var element = new JournalElementDoc { Id = NewId(), Type = JournalElementTypes.Weather, Unit = "C" };
         CopyWeather(element, weather);
         return element;
     }
@@ -188,7 +188,7 @@ internal static class JournalPagePlacement
     private static JournalElementDoc TicketElement(JournalAutoFillTicketFact ticket, DateOnly? date) => new()
     {
         Id = NewId(),
-        Type = "ticket",
+        Type = JournalElementTypes.Ticket,
         Mode = ticket.Mode,
         OriginLabel = JournalText.Clip(ticket.FromLabel, JournalFieldLimits.LabelLength),
         DestinationLabel = JournalText.Clip(ticket.ToLabel, JournalFieldLimits.LabelLength),

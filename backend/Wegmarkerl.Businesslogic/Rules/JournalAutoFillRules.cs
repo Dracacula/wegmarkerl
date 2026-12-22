@@ -116,7 +116,7 @@ public static class JournalAutoFillRules
 
             foreach (var element in page.Elements)
             {
-                if (element.Type == "note" && element.Text is not null)
+                if (element.Type == JournalElementTypes.Note && element.Text is not null)
                 {
                     return element.Text;
                 }
@@ -160,7 +160,7 @@ public static class JournalAutoFillRules
 
         var candidates = new List<JournalElementDoc>
         {
-            new() { Id = JournalPagePlacement.NewId(), Type = "map", Style = "taped" }
+            new() { Id = JournalPagePlacement.NewId(), Type = JournalElementTypes.Map, Style = "taped" }
         };
         if (FirstUnlockedCountry(context) is { } code)
         {
@@ -170,7 +170,7 @@ public static class JournalAutoFillRules
         candidates.Add(new JournalElementDoc
         {
             Id = JournalPagePlacement.NewId(),
-            Type = "stats",
+            Type = JournalElementTypes.Stats,
             Style = "ledger",
             DistanceUnit = "km"
         });
@@ -219,9 +219,9 @@ public static class JournalAutoFillRules
             return;
         }
 
-        var alreadyStamped = opener.Elements.Any(e => e.Type == "stamp")
+        var alreadyStamped = opener.Elements.Any(e => e.Type == JournalElementTypes.Stamp)
             || doc.Pages.SelectMany(p => p.Elements).Any(e =>
-                e.Type == "stamp" && string.Equals(e.CountryCode, code, StringComparison.OrdinalIgnoreCase));
+                e.Type == JournalElementTypes.Stamp && string.Equals(e.CountryCode, code, StringComparison.OrdinalIgnoreCase));
         if (alreadyStamped)
         {
             return;
@@ -312,7 +312,7 @@ public static class JournalAutoFillRules
             var target = ChooseLayout(day);
             if (target != page.LayoutId)
             {
-                page.Elements.RemoveAll(e => e.Type == "photo");
+                page.Elements.RemoveAll(e => e.Type == JournalElementTypes.Photo);
                 JournalPagePlacement.ApplyLayout(page, JournalCatalog.FindLayout(target)!);
             }
         }
@@ -377,10 +377,10 @@ public static class JournalAutoFillRules
     private static JournalElementDoc Stamp(string countryCode) => new()
     {
         Id = JournalPagePlacement.NewId(),
-        Type = "stamp",
+        Type = JournalElementTypes.Stamp,
         CountryCode = countryCode
     };
 
     private static JournalLayoutSlot NoteSlotOf(JournalLayout layout) =>
-        layout.Slots.First(s => s.Accepts.Contains("note"));
+        layout.Slots.First(s => s.Accepts.Contains(JournalElementTypes.Note));
 }

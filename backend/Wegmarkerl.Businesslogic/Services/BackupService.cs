@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using System.Linq.Expressions;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
@@ -71,7 +72,21 @@ public sealed class BackupService(
         int Revision,
         Guid? UpdatedByUserId,
         DateTimeOffset CreatedAt,
-        DateTimeOffset UpdatedAt);
+        DateTimeOffset UpdatedAt)
+    {
+        public static readonly Expression<Func<JournalChapter, ExportJournalChapterData>> Projection = c => new(
+            c.Id,
+            c.TripId,
+            c.OwnerUserId,
+            c.SchemaVersion,
+            c.DocumentJson,
+            c.Revision,
+            c.UpdatedByUserId,
+            c.CreatedAt,
+            c.UpdatedAt);
+
+        public static readonly Func<JournalChapter, ExportJournalChapterData> From = Projection.Compile();
+    }
 
     private sealed record ExportJournalBookData(
         Guid UserId,
@@ -684,11 +699,12 @@ public sealed class BackupService(
                         .Select(a => a.Id)
                         .ToHashSet();
 
-                    var remappedDocumentJson = RemapAndValidateImportedJournalDocument(
+                    var remappedDocumentJson = JournalDocumentImport.Remap(
                         src.JournalChapter.DocumentJson,
                         dayMap,
                         attachmentMap,
-                        importedImageIds);
+                        importedImageIds,
+                        LogDroppedJournalElement);
 
                     trip.JournalChapters.Add(JournalChapterFactory.Create(
                         newTripId,
@@ -756,16 +772,7 @@ public sealed class BackupService(
             .AsNoTracking()
             .OrderBy(c => c.TripId)
             .ThenBy(c => c.OwnerUserId)
-            .Select(c => new ExportJournalChapterData(
-                c.Id,
-                c.TripId,
-                c.OwnerUserId,
-                c.SchemaVersion,
-                c.DocumentJson,
-                c.Revision,
-                c.UpdatedByUserId,
-                c.CreatedAt,
-                c.UpdatedAt))
+            .Select(ExportJournalChapterData.Projection)
             .ToListAsync(cancellationToken);
 
         var journalBooks = await db.JournalBooks
@@ -782,16 +789,7 @@ public sealed class BackupService(
             {
                 var tripChapters = trip.JournalChapters
                     .OrderBy(c => c.OwnerUserId)
-                    .Select(c => new ExportJournalChapterData(
-                        c.Id,
-                        c.TripId,
-                        c.OwnerUserId,
-                        c.SchemaVersion,
-                        c.DocumentJson,
-                        c.Revision,
-                        c.UpdatedByUserId,
-                        c.CreatedAt,
-                        c.UpdatedAt))
+                    .Select(ExportJournalChapterData.From)
                     .ToList();
 
                 var data = await WriteTripIntoArchiveAsync(
@@ -1068,175 +1066,20 @@ public sealed class BackupService(
         return trimmed;
     }
 
-    private string RemapAndValidateImportedJournalDocument(
-        string rawDocumentJson,
-        IReadOnlyDictionary<Guid, Guid> dayMap,
-        IReadOnlyDictionary<Guid, Guid> attachmentMap,
-        IReadOnlySet<Guid> importedImageIds)
+    private void LogDroppedJournalElement(string elementId, JournalImportDrop reason)
     {
-        if (System.Text.Encoding.UTF8.GetByteCount(rawDocumentJson) > JournalDocumentValidator.MaxDocumentUtf8Bytes)
+        if (reason == JournalImportDrop.PhotoNotImported)
         {
-            throw new ValidationException("Invalid trip archive: journal chapter document exceeds maximum size.");
+            logger.LogWarning(
+                "Skipping imported journal photo element {ElementId}: referenced image attachment was not imported.",
+                elementId);
         }
-
-        JournalDocument? doc;
-        try
+        else
         {
-            doc = JsonSerializer.Deserialize<JournalDocument>(rawDocumentJson, JournalDocumentJson.SerializerOptions);
+            logger.LogWarning(
+                "Skipping imported journal element {ElementId}: referenced day was not imported.",
+                elementId);
         }
-        catch (JsonException)
-        {
-            throw new ValidationException("Invalid trip archive: malformed journal chapter document.");
-        }
-
-        if (doc is null || doc.Pages is null || doc.GeneratedDayKeys is null)
-        {
-            throw new ValidationException("Invalid trip archive: incomplete journal chapter document.");
-        }
-
-        doc = JournalDocumentUpgrade.ToCurrent(doc);
-
-        List<string> RemapDayKeys(IEnumerable<string>? keys)
-        {
-            var remapped = new List<string>();
-            var seen = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var key in keys ?? [])
-            {
-                if (string.IsNullOrWhiteSpace(key))
-                {
-                    continue;
-                }
-
-                string? mappedKey;
-                if (Guid.TryParse(key, out var oldDayId))
-                {
-                    mappedKey = dayMap.TryGetValue(oldDayId, out var newDayId) ? newDayId.ToString() : null;
-                }
-                else
-                {
-                    mappedKey = key;
-                }
-
-                if (mappedKey is not null && seen.Add(mappedKey))
-                {
-                    remapped.Add(mappedKey);
-                }
-            }
-
-            return remapped;
-        }
-
-        doc.GeneratedDayKeys = RemapDayKeys(doc.GeneratedDayKeys);
-        doc.RemovedDayKeys = RemapDayKeys(doc.RemovedDayKeys);
-        doc.RetiredStamps = null;
-
-        foreach (var page in doc.Pages)
-        {
-            if (page is null)
-            {
-                continue;
-            }
-
-            if (page.DayId is not null && Guid.TryParse(page.DayId, out var oldPageDayId))
-            {
-                page.DayId = dayMap.TryGetValue(oldPageDayId, out var newPageDayId)
-                    ? newPageDayId.ToString()
-                    : null;
-                if (page.DayId is null && page.Kind == JournalPageKinds.Day)
-                {
-                    page.Kind = JournalPageKinds.Custom;
-                }
-            }
-
-            if (page.Elements is null)
-            {
-                continue;
-            }
-
-            var remappedElements = new List<JournalElementDoc>(page.Elements.Count);
-            foreach (var element in page.Elements)
-            {
-                if (element is null)
-                {
-                    continue;
-                }
-
-                if (string.Equals(element.Type, "photo", StringComparison.Ordinal))
-                {
-                    if (Guid.TryParse(element.AttachmentId, out var oldAttId) &&
-                        attachmentMap.TryGetValue(oldAttId, out var newAttId) &&
-                        importedImageIds.Contains(newAttId))
-                    {
-                        element.AttachmentId = newAttId.ToString();
-                        remappedElements.Add(element);
-                    }
-                    else
-                    {
-                        logger.LogWarning(
-                            "Skipping imported journal photo element {ElementId}: referenced image attachment was not imported.",
-                            element.Id);
-                    }
-                    continue;
-                }
-
-                if (string.Equals(element.Type, "photo-strip", StringComparison.Ordinal))
-                {
-                    element.AttachmentIds = element.AttachmentIds?
-                        .Select(raw => Guid.TryParse(raw, out var oldId) &&
-                            attachmentMap.TryGetValue(oldId, out var newId) &&
-                            importedImageIds.Contains(newId)
-                                ? newId.ToString()
-                                : null)
-                        .OfType<string>()
-                        .ToList();
-                    remappedElements.Add(element);
-                    continue;
-                }
-
-                element.Fits = JournalPhotoFits.Remap(
-                    element.Fits,
-                    id => attachmentMap.TryGetValue(id, out var newId) && importedImageIds.Contains(newId) ? newId : null);
-
-                if (element.Type is "stops" or "gallery")
-                {
-                    if (element.DayId is not null && Guid.TryParse(element.DayId, out var oldElemDayId))
-                    {
-                        if (dayMap.TryGetValue(oldElemDayId, out var newElemDayId))
-                        {
-                            element.DayId = newElemDayId.ToString();
-                        }
-                        else
-                        {
-                            element.DayId = null;
-                            if (string.Equals(element.Scope, "day", StringComparison.Ordinal) && element.DayNumber is null)
-                            {
-                                logger.LogWarning(
-                                    "Skipping imported journal element {ElementId}: referenced day was not imported.",
-                                    element.Id);
-                                continue;
-                            }
-                        }
-                    }
-                }
-
-                remappedElements.Add(element);
-            }
-
-            page.Elements = remappedElements;
-        }
-
-        var remappedJson = JournalDocumentJson.Serialize(doc);
-        var validation = JournalDocumentValidator.Validate(
-            remappedJson,
-            importedImageIds,
-            new HashSet<string>(StringComparer.Ordinal),
-            JournalStampRules.ExistingStamps(doc));
-        if (!validation.IsValid)
-        {
-            throw new ValidationException($"Invalid trip archive: {validation.Error}");
-        }
-
-        return remappedJson;
     }
 
     private async Task<ExportTripData> WriteTripIntoArchiveAsync(

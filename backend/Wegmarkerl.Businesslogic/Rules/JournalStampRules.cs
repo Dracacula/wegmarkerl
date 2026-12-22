@@ -68,6 +68,6 @@ public static class JournalStampRules
         (document?.Pages ?? [])
             .Where(p => p?.Elements is not null)
             .SelectMany(p => p.Elements)
-            .Where(e => e?.Type == "stamp")
+            .Where(e => e?.Type == JournalElementTypes.Stamp)
             .Select(e => (e.Id, CountryCode.Normalize(e.CountryCode)));
 }
