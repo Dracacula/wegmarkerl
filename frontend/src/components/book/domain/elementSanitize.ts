@@ -47,10 +47,7 @@ import {
 import { createClientId } from './elementDefaults';
 import { stickyDesignOf } from './catalog';
 import { ELEMENT_DEFAULTS } from '../config/elementStyles';
-
-export function clamp(n: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, n));
-}
+import { clamp, finite } from './values';
 
 /** The server rejects an element with less than MIN_VISIBLE_FRACTION of its size on the page; this is the nearest position it accepts. */
 export function clampReachable(pos: number, size: number): number {
@@ -59,7 +56,7 @@ export function clampReachable(pos: number, size: number): number {
 }
 
 function finiteNumber(v: unknown, fallback: number): number {
-  return typeof v === 'number' && Number.isFinite(v) ? v : fallback;
+  return finite(v) ? v : fallback;
 }
 
 function clampString(v: unknown, maxLen: number): string {

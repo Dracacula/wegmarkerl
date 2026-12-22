@@ -4,6 +4,7 @@ import type { JournalDocumentV2, JournalElement, JournalPageDocV2 } from './chap
 import { findLayout } from './catalog';
 import { clampMove, type ElementRect, type Point2D } from './geometry';
 import { clearHeaderBand } from './headerBand';
+import { topZ } from './values';
 
 export type Side = 'left' | 'right';
 export interface DropTarget {
@@ -117,7 +118,7 @@ export function reparent(
   if (to.elements.length >= CHAPTER_LIMITS.elementsPerPage) return doc;
 
   const { slotId: _released, ...free } = el;
-  const top = Math.max(0, ...to.elements.map((e) => e.zIndex)) + 1;
+  const top = topZ(to.elements) + 1;
   const moved = { ...free, ...box, zIndex: top } as JournalElement;
   return {
     ...doc,

@@ -2,6 +2,7 @@ import { MARKER_CATALOG, TAB_COLOURS, stickyDesignOf } from './catalog';
 import type { StickyDesign } from './chapterTypes';
 import type { SharedJournalMarkerDto } from '@/lib/types';
 import { clampSticky } from './markerGeometry';
+import { clamp, cleanText, finite, GUID, isRecord, oneOf } from './values';
 
 export type JournalMarkerKind = 'ribbon' | 'tab' | 'sticky';
 
@@ -37,21 +38,10 @@ const MAX_OFFSET = 100;
 export const markerTextMax = (kind: JournalMarkerKind): number => (kind === 'sticky' ? MARKER_CATALOG.stickyTextMax : kind === 'tab' ? MAX_TAB_TEXT_CHARS : 0);
 /** Ribbons hang from the top; one saved on a side edge keeps to that side of the page. */
 const RIBBON_SIDE_OFFSET: Partial<Record<string, number>> = { left: 6, right: 94 };
-const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-const isRecord = (raw: unknown): raw is Record<string, unknown> => !!raw && typeof raw === 'object' && !Array.isArray(raw);
-const finite = (raw: unknown): raw is number => typeof raw === 'number' && Number.isFinite(raw);
-const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
-const oneOf = (raw: unknown, allowed: readonly string[], fallback: string): string =>
-  typeof raw === 'string' && allowed.includes(raw) ? raw : fallback;
 
 function id(raw: unknown): string | undefined {
   if (typeof raw !== 'string' || raw.trim() === '' || raw.length > MAX_ID_CHARS || raw.includes('\0')) return undefined;
   return raw;
-}
-
-function text(raw: unknown, max: number): string | undefined {
-  return typeof raw === 'string' ? raw.replaceAll('\0', '').slice(0, max) : undefined;
 }
 
 function anchorOf(raw: unknown, kind: JournalMarkerKind): JournalMarkerAnchor | undefined {
@@ -74,7 +64,7 @@ function anchorOf(raw: unknown, kind: JournalMarkerKind): JournalMarkerAnchor | 
 
 function edgeMarker(base: Pick<JournalMarker, 'id' | 'kind' | 'anchor'>, raw: Record<string, unknown>): JournalMarker | undefined {
   if (typeof raw.edge !== 'string' || !MARKER_CATALOG.edges.includes(raw.edge) || !finite(raw.offset)) return undefined;
-  const label = base.kind === 'tab' ? text(raw.text, MAX_TAB_TEXT_CHARS) : undefined;
+  const label = base.kind === 'tab' ? cleanText(raw.text, MAX_TAB_TEXT_CHARS) : undefined;
   return {
     ...base,
     edge: base.kind === 'ribbon' ? 'top' : raw.edge,
@@ -86,11 +76,11 @@ function edgeMarker(base: Pick<JournalMarker, 'id' | 'kind' | 'anchor'>, raw: Re
 
 function sticky(base: Pick<JournalMarker, 'id' | 'kind' | 'anchor'>, raw: Record<string, unknown>): JournalMarker | undefined {
   const limits = MARKER_CATALOG.sticky;
-  const body = text(raw.text, MARKER_CATALOG.stickyTextMax);
+  const body = cleanText(raw.text, MARKER_CATALOG.stickyTextMax);
   if (body === undefined || !finite(raw.x) || !finite(raw.y) || !finite(raw.w) || !finite(raw.rotation)) return undefined;
 
   const design = stickyDesignOf(raw.design);
-  const title = text(raw.title, MARKER_CATALOG.stickyTitleMax);
+  const title = cleanText(raw.title, MARKER_CATALOG.stickyTitleMax);
 
   return {
     ...base,

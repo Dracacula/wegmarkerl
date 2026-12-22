@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { FIT_SHAPES, FIT_SIZES, PHOTO_FIT, type FitShape, type FitSize } from '../config/photoFit';
 import { PAGE_MARGIN_PCT } from '../config/stage';
 import type { ElementRect, Point2D } from './geometry';
+import { clamp } from './values';
 
 /** How a photo sits in its frame. `x` and `y` are the share of the hidden part that lies left of and above the frame, so no value can leave a gap. */
 export interface PhotoFit {
@@ -15,7 +16,6 @@ export interface Size {
   h: number;
 }
 
-const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const round = (value: number) => Math.round(value * 10_000) / 10_000;
 
 export const centreFit = (): PhotoFit => ({ x: 0.5, y: 0.5, zoom: PHOTO_FIT.minZoom });

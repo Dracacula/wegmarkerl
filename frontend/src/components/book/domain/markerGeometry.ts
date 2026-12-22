@@ -4,6 +4,7 @@ import { PAGE_H, PAGE_W } from '../config/stage';
 import type { JournalMarker } from './bookMarkers';
 import type { LeafSide } from './markerAdd';
 import { MARKER_CATALOG } from './catalog';
+import { clamp } from './values';
 
 export type MarkerEdge = 'top' | 'right' | 'bottom' | 'left';
 export type EdgeKind = keyof typeof MARKER_SIZES;
@@ -21,7 +22,6 @@ export interface StageBox {
 
 const { maxOverhangFraction, spineOverhangFraction, stage, sticky } = MARKER_CATALOG;
 const DEG = Math.PI / 180;
-const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
 const horizontalEdge = (edge: MarkerEdge): boolean => edge === 'top' || edge === 'bottom';
 
 /** A sticky is square on the page: its height as a share of the page height. */

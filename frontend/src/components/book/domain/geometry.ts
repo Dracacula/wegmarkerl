@@ -8,7 +8,8 @@ import {
   type ElementSizeBounds,
 } from '../config/editing';
 import type { JournalElement, JournalElementType, NoteElement } from './chapterTypes';
-import { clamp, clampReachable } from './elementSanitize';
+import { clampReachable } from './elementSanitize';
+import { clamp } from './values';
 
 export type CornerHandle = 'nw' | 'ne' | 'sw' | 'se';
 export type EdgeHandle = 'n' | 'e' | 's' | 'w';

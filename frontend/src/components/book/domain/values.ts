@@ -1,0 +1,19 @@
+export const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export const clamp = (value: number, min: number, max: number): number => Math.max(min, Math.min(max, value));
+
+export const isRecord = (raw: unknown): raw is Record<string, unknown> => !!raw && typeof raw === 'object' && !Array.isArray(raw);
+
+export const finite = (raw: unknown): raw is number => typeof raw === 'number' && Number.isFinite(raw);
+
+export function cleanText(raw: unknown, max: number): string | undefined {
+  return typeof raw === 'string' ? raw.replaceAll('\0', '').slice(0, max) : undefined;
+}
+
+export function oneOf<T extends string, F>(raw: unknown, allowed: readonly T[], fallback: F): T | F {
+  return typeof raw === 'string' && (allowed as readonly string[]).includes(raw) ? (raw as T) : fallback;
+}
+
+export function topZ(elements: readonly { zIndex: number }[]): number {
+  return elements.reduce((top, el) => (el.zIndex > top ? el.zIndex : top), 0);
+}

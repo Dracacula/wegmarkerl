@@ -4,6 +4,7 @@ import { sanitizeMarkers, type JournalMarker } from './bookMarkers';
 import { BOOKPLATE_OPTIONS, CONTENTS_OPTIONS, COVER_OPTIONS, DIVIDERS, TAB_COLOURS } from './catalog';
 import { sanitizeElementList, type JournalElement } from './chapterDocument';
 import { parsePhotoFit, type PhotoFit } from './photoFit';
+import { cleanText, finite, GUID, isRecord, oneOf } from './values';
 
 export const BOOK_SCHEMA_VERSION = 3;
 
@@ -64,8 +65,6 @@ export interface JournalBookDocument {
 
 export type { JournalMarker } from './bookMarkers';
 
-const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 export function defaultBookDocument(): JournalBookDocument {
   return {
     version: BOOK_SCHEMA_VERSION,
@@ -84,18 +83,6 @@ export function defaultBookDocument(): JournalBookDocument {
   };
 }
 
-function text(raw: unknown, max: number): string | undefined {
-  return typeof raw === 'string' ? raw.replaceAll('\0', '').slice(0, max) : undefined;
-}
-
-function option(raw: unknown, allowed: readonly string[], fallback: string): string {
-  return typeof raw === 'string' && allowed.includes(raw) ? raw : fallback;
-}
-
-function isRecord(raw: unknown): raw is Record<string, unknown> {
-  return !!raw && typeof raw === 'object' && !Array.isArray(raw);
-}
-
 function decorList(raw: unknown): JournalElement[] {
   return sanitizeElementList(raw, BOOK_LIMITS.decorElements).filter((el) => BOOK_DECOR_TYPES.includes(el.type));
 }
@@ -104,7 +91,7 @@ function ribbonOf(raw: unknown): JournalBookRibbon | undefined {
   if (!isRecord(raw)) return undefined;
   const { x, colour } = raw;
   const ribbon: JournalBookRibbon = {
-    ...(typeof x === 'number' && Number.isFinite(x) && Math.abs(x) <= RIBBON_X_LIMIT ? { x } : {}),
+    ...(finite(x) && Math.abs(x) <= RIBBON_X_LIMIT ? { x } : {}),
     ...(typeof colour === 'string' && TAB_COLOURS.includes(colour) ? { colour } : {}),
   };
   return Object.keys(ribbon).length > 0 ? ribbon : undefined;
@@ -125,15 +112,15 @@ export function parseBookDocument(json: string | null | undefined): JournalBookD
   const bookplate = isRecord(parsed.bookplate) ? parsed.bookplate : {};
   const contents = isRecord(parsed.contents) ? parsed.contents : {};
 
-  const title = text(cover.title, BOOK_LIMITS.textChars);
-  const nameLine = text(cover.nameLine, BOOK_LIMITS.textChars);
+  const title = cleanText(cover.title, BOOK_LIMITS.textChars);
+  const nameLine = cleanText(cover.nameLine, BOOK_LIMITS.textChars);
   const photo = typeof cover.photoAttachmentId === 'string' ? cover.photoAttachmentId : undefined;
   const photoFit = photo ? parsePhotoFit(cover.photoFit) : undefined;
   const days = CONTENTS_OPTIONS.days.find((d) => d === contents.days) as JournalBookContents['days'] | undefined;
-  const nameOverride = text(bookplate.nameOverride, BOOK_LIMITS.textChars);
-  const note = text(bookplate.note, BOOK_LIMITS.textChars);
-  const heading = text(contents.heading, BOOK_LIMITS.textChars);
-  const dedication = text(contents.dedication, BOOK_LIMITS.dedicationChars);
+  const nameOverride = cleanText(bookplate.nameOverride, BOOK_LIMITS.textChars);
+  const note = cleanText(bookplate.note, BOOK_LIMITS.textChars);
+  const heading = cleanText(contents.heading, BOOK_LIMITS.textChars);
+  const dedication = cleanText(contents.dedication, BOOK_LIMITS.dedicationChars);
   const ribbon = ribbonOf(parsed.ribbon);
 
   const chapters: Record<string, JournalBookChapterEntry> = {};
@@ -141,7 +128,7 @@ export function parseBookDocument(json: string | null | undefined): JournalBookD
     for (const [tripId, raw] of Object.entries(contents.chapters)) {
       if (Object.keys(chapters).length >= BOOK_LIMITS.chapterEntries) break;
       if (!GUID.test(tripId) || !isRecord(raw)) continue;
-      const entryTitle = text(raw.title, BOOK_LIMITS.textChars);
+      const entryTitle = cleanText(raw.title, BOOK_LIMITS.textChars);
       const colour = typeof raw.colour === 'string' && TAB_COLOURS.includes(raw.colour) ? raw.colour : undefined;
       const divider = typeof raw.divider === 'string' && DIVIDERS.includes(raw.divider) ? raw.divider : undefined;
       chapters[tripId] = {
@@ -158,26 +145,26 @@ export function parseBookDocument(json: string | null | undefined): JournalBookD
     cover: {
       ...(title !== undefined ? { title } : {}),
       ...(nameLine !== undefined ? { nameLine } : {}),
-      linen: option(cover.linen, COVER_OPTIONS.linens, fallback.cover.linen),
-      foil: option(cover.foil, COVER_OPTIONS.foils, fallback.cover.foil),
-      emblem: option(cover.emblem, COVER_OPTIONS.emblems, fallback.cover.emblem),
-      front: option(cover.front, COVER_OPTIONS.fronts, fallback.cover.front),
-      labelShape: option(cover.labelShape, COVER_OPTIONS.labelShapes, fallback.cover.labelShape),
-      labelPaper: option(cover.labelPaper, COVER_OPTIONS.labelPapers, fallback.cover.labelPaper),
-      windowShape: option(cover.windowShape, COVER_OPTIONS.windowShapes, fallback.cover.windowShape),
+      linen: oneOf(cover.linen, COVER_OPTIONS.linens, fallback.cover.linen),
+      foil: oneOf(cover.foil, COVER_OPTIONS.foils, fallback.cover.foil),
+      emblem: oneOf(cover.emblem, COVER_OPTIONS.emblems, fallback.cover.emblem),
+      front: oneOf(cover.front, COVER_OPTIONS.fronts, fallback.cover.front),
+      labelShape: oneOf(cover.labelShape, COVER_OPTIONS.labelShapes, fallback.cover.labelShape),
+      labelPaper: oneOf(cover.labelPaper, COVER_OPTIONS.labelPapers, fallback.cover.labelPaper),
+      windowShape: oneOf(cover.windowShape, COVER_OPTIONS.windowShapes, fallback.cover.windowShape),
       ...(photo ? { photoAttachmentId: photo } : {}),
       ...(photoFit ? { photoFit } : {}),
     },
     bookplate: {
       ...(nameOverride !== undefined ? { nameOverride } : {}),
-      design: option(bookplate.design, BOOKPLATE_OPTIONS.designs, fallback.bookplate.design),
+      design: oneOf(bookplate.design, BOOKPLATE_OPTIONS.designs, fallback.bookplate.design),
       ...(note !== undefined ? { note } : {}),
       decor: decorList(bookplate.decor),
     },
     contents: {
       ...(heading !== undefined ? { heading } : {}),
       ...(dedication !== undefined ? { dedication } : {}),
-      design: option(contents.design, CONTENTS_OPTIONS.designs, fallback.contents.design),
+      design: oneOf(contents.design, CONTENTS_OPTIONS.designs, fallback.contents.design),
       ...(days ? { days } : {}),
       chapters,
       decor: decorList(contents.decor),

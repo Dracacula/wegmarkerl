@@ -3,6 +3,7 @@ import { BOOK_SCOPE_ID, CROSS_DOCUMENT_TYPES } from './bookScope';
 import type { ElementRect } from './geometry';
 import type { JournalDocumentV2 } from './chapterTypes';
 import { commitPageElements } from './reparent';
+import { topZ } from './values';
 
 /**
  * Whether a carried element may land on a page of another document. Only the book and a chapter exchange anything, and only generic decor:
@@ -31,7 +32,7 @@ export function moveElementAcross(
   const source = from.pages.find((p) => p.id === fromPageId);
   const element = source?.elements.find((e) => e.id === elementId);
   if (!source || !element) return null;
-  const top = Math.max(0, ...(to.pages.find((p) => p.id === toPageId)?.elements.map((e) => e.zIndex) ?? [])) + 1;
+  const top = topZ(to.pages.find((p) => p.id === toPageId)?.elements ?? []) + 1;
   const added = addElementToPage(to, toPageId, placeElementAt({ ...element, zIndex: top }, box));
   if (added === to) return null;
   return {

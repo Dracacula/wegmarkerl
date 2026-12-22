@@ -13,6 +13,7 @@ import {
   type StickerColorVariant,
 } from './chapterTypes';
 import { ELEMENT_DEFAULTS } from '../config/elementStyles';
+import { clamp, topZ } from './values';
 
 export const STICKER_DEFAULT_ASPECTS: Record<StickerId, number> = {
   'washi-tape': 3.2,
@@ -65,18 +66,10 @@ export function createClientId(): string {
   return 'el-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 }
 
-function clamp(n: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, n));
-}
-
 const VALID_STICKERS = new Set<string>(STICKER_IDS);
 
 export function getMaxZIndex(page: JournalPageDocV2): number {
-  let max = 0;
-  for (const el of page.elements) {
-    if (el.zIndex > max) max = el.zIndex;
-  }
-  return max;
+  return topZ(page.elements);
 }
 
 interface RectBox {

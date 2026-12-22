@@ -1,10 +1,10 @@
 import { RIBBON } from '../config/shell';
 import { PAGE_W } from '../config/stage';
 import type { LeafSide } from './markerAdd';
+import { clamp } from './values';
 
 const pct = (units: number) => (units / PAGE_W) * 100;
 const round = (value: number) => Math.round(value * 100) / 100;
-const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 
 /** Where the ribbon may lie on each page: clear of the outer edge and of the spine fold. */
 const RANGE = {
