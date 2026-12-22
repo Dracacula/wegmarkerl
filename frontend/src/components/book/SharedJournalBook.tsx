@@ -8,7 +8,6 @@ import { footSpace } from './domain/bookLayout';
 import { chapterStrip, normalizeIndex } from './domain/bookNavigation';
 import { buildShareSequence, leafIndexOf, type BookLeaf } from './domain/bookSequence';
 import { parseChapterDocument } from './domain/chapterDocument';
-import { findDay } from './domain/dayScope';
 import { shareBookDocument } from './domain/shareCover';
 import type { BookMode } from './domain/stageScale';
 import { BeginsOnNote } from './render/BeginsOnNote';
@@ -31,6 +30,7 @@ import { pagerState } from './render/pagerState';
 import { useBookFoil } from './render/useBookFoil';
 import { useBookTurning } from './render/useBookTurning';
 import { useLightbox } from './render/useLightbox';
+import { pageDayNumber } from './render/pageDayNumber';
 
 export interface SharedJournalBookProps {
   journal: SharedJournalDto;
@@ -109,7 +109,7 @@ export function SharedJournalBook({ journal, shareToken, appHeader, app }: Share
 
   const stripItems = chapterStrip(sequence, journal.tripId, (leaf) => {
     const page = leaf.pageIndex !== undefined ? pages[leaf.pageIndex] : undefined;
-    return page?.dayNumber ?? findDay(trip, page?.dayId)?.dayNumber ?? null;
+    return pageDayNumber(trip, page);
   });
 
   const phoneBar = mode === 'single' && app !== undefined;
