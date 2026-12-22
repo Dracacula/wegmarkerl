@@ -6,13 +6,13 @@ import {
   type ArrangedBy,
   type FillMode,
   type JournalDocumentV2,
-  type JournalElement,
   type JournalPageDocV2,
   type PageKind,
 } from './chapterTypes';
 import { createClientId } from './elementDefaults';
-import { normalizeElement, type SeenElements } from './elementSanitize';
+import { newSeenElements, sanitizeElementList } from './elementSanitize';
 import { clearHeaderBand } from './headerBand';
+import { idString, oneOf, trimmedOrNull } from './values';
 
 export * from './chapterTypes';
 export { createClientId, createDefaultElement, findOpenSlotOnPage, isFreePaper, getMaxZIndex, STICKER_DEFAULT_ASPECTS, STICKER_DEFAULT_COLORS } from './elementDefaults';
@@ -51,12 +51,6 @@ function sanitizeKeys(raw: unknown, max: number): string[] {
   return keys;
 }
 
-function pageKindOf(raw: unknown): PageKind | null {
-  return typeof raw === 'string' && (PAGE_KINDS as readonly string[]).includes(raw)
-    ? (raw as PageKind)
-    : null;
-}
-
 export function parseChapterDocument(json: string | null | undefined): JournalDocumentV2 {
   if (!json || typeof json !== 'string') return createEmptyChapterDocument();
   let parsed: unknown;
@@ -75,12 +69,9 @@ export function parseChapterDocument(json: string | null | undefined): JournalDo
 
   const generatedDayKeys = sanitizeKeys(obj.generatedDayKeys, MAX_DAY_KEYS);
   const removedDayKeys = isV1 ? [] : sanitizeKeys(obj.removedDayKeys, MAX_DAY_KEYS);
-  const fillMode: FillMode =
-    !isV1 && typeof obj.fillMode === 'string' && (FILL_MODES as readonly string[]).includes(obj.fillMode)
-      ? (obj.fillMode as FillMode)
-      : 'autopilot';
+  const fillMode: FillMode = isV1 ? 'autopilot' : oneOf(obj.fillMode, FILL_MODES, 'autopilot');
 
-  const seen: SeenElements = { ids: new Set(), mapDayKeys: new Set(), stampKeys: new Set() };
+  const seen = newSeenElements();
   const pages: JournalPageDocV2[] = [];
   let openerPending = isV1 && generatedDayKeys.includes(INTRO_KEY);
 
@@ -89,18 +80,14 @@ export function parseChapterDocument(json: string | null | undefined): JournalDo
       if (pages.length >= CHAPTER_LIMITS.pages) break;
       if (!rawPage || typeof rawPage !== 'object') continue;
       const pObj = rawPage as Record<string, unknown>;
-      const pageId =
-        typeof pObj.id === 'string' && pObj.id.trim().length > 0 && pObj.id.length <= MAX_KEY_CHARS
-          ? pObj.id.trim()
-          : createClientId();
-      const dayId =
-        typeof pObj.dayId === 'string' && pObj.dayId.trim().length > 0 ? pObj.dayId.trim() : null;
+      const pageId = idString(pObj.id, MAX_KEY_CHARS) ?? createClientId();
+      const dayId = trimmedOrNull(pObj.dayId);
       const dayNumber =
         typeof pObj.dayNumber === 'number' && Number.isInteger(pObj.dayNumber) && pObj.dayNumber > 0
           ? pObj.dayNumber
           : null;
 
-      let kind = isV1 ? null : pageKindOf(pObj.kind);
+      let kind: PageKind | null = isV1 ? null : oneOf(pObj.kind, PAGE_KINDS, null);
       if (!kind) {
         if (dayId !== null) {
           kind = 'day';
@@ -120,14 +107,7 @@ export function parseChapterDocument(json: string | null | undefined): JournalDo
           ? pObj.layoutId
           : null;
 
-      const elements: JournalElement[] = [];
-      if (Array.isArray(pObj.elements)) {
-        for (let i = 0; i < pObj.elements.length; i++) {
-          if (elements.length >= CHAPTER_LIMITS.elementsPerPage) break;
-          const norm = normalizeElement(pObj.elements[i], seen, i + 1);
-          if (norm) elements.push(norm);
-        }
-      }
+      const elements = sanitizeElementList(pObj.elements, CHAPTER_LIMITS.elementsPerPage, seen);
 
       pages.push(clearHeaderBand({
         id: pageId,

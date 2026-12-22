@@ -17,3 +17,11 @@ export function oneOf<T extends string, F>(raw: unknown, allowed: readonly T[], 
 export function topZ(elements: readonly { zIndex: number }[]): number {
   return elements.reduce((top, el) => (el.zIndex > top ? el.zIndex : top), 0);
 }
+
+export function trimmedOrNull(raw: unknown): string | null {
+  const trimmed = typeof raw === 'string' ? raw.trim() : '';
+  return trimmed || null;
+}
+
+/** An over-long id is rejected, not cut: a cut id would point at something else. */
+export const idString = (raw: unknown, max: number): string | null => (typeof raw === 'string' && raw.length <= max ? trimmedOrNull(raw) : null);
