@@ -15,7 +15,7 @@ public sealed class ShareProjectionService(
     ITripAuthorizationService auth,
     ITokenGenerator tokenGenerator,
     ShareTokenCache shareTokens,
-    JournalService journalService,
+    JournalShareLinkService journalShareLinks,
     TimeProvider timeProvider)
 {
 
@@ -61,12 +61,7 @@ public sealed class ShareProjectionService(
             .Where(s => s.TripId == tripId && s.RevokedAt == null)
             .ToListAsync(cancellationToken);
 
-        var activeLinks = links
-            .Where(s => ShareScopeRules.IsActive(s, now))
-            .OrderByDescending(s => s.CreatedAt)
-            .ToList();
-
-        return await MapShareLinksWithCreatorsAsync(activeLinks, baseOrigin, cancellationToken);
+        return await ShareLinkFactory.ToActiveDtosNewestFirstAsync(db, links, now, baseOrigin, cancellationToken);
     }
 
     public async Task<ShareLinkDto> CreateShareAsync(
@@ -83,18 +78,9 @@ public sealed class ShareProjectionService(
             throw new ValidationException("Invalid share scope type.");
         }
 
-        var label = string.IsNullOrWhiteSpace(request.Label) ? "Shared Link" : request.Label.Trim();
-        if (label.Length > 200)
-        {
-            throw new ValidationException("Share label must be at most 200 characters.");
-        }
-
+        var label = ShareLinkFactory.NormalizeLabel(request.Label, "Shared Link");
         var now = DateTimeOffset.UtcNow;
-        var expiresAtUtc = request.ExpiresAt?.ToUniversalTime();
-        if (expiresAtUtc.HasValue && expiresAtUtc.Value <= now)
-        {
-            throw new ValidationException("Expiry date must be in the future.");
-        }
+        var expiresAtUtc = ShareLinkFactory.RequireFutureExpiry(request.ExpiresAt, now);
 
         var scopedDayIds = request.ScopedDayIds?.Distinct().ToList() ?? [];
         var scopedStopIds = request.ScopedStopIds?.Distinct().ToList() ?? [];
@@ -155,34 +141,17 @@ public sealed class ShareProjectionService(
             includeJournal = request.IncludeJournal;
         }
 
-        var link = new ShareLink
-        {
-            Id = Guid.NewGuid(),
-            TripId = tripId,
-            Token = tokenGenerator.GenerateUrlSafeToken(32),
-            Label = label,
-            ScopeType = request.ScopeType,
-            ScopedDayIds = scopedDayIds,
-            ScopedStopIds = scopedStopIds,
-            IncludePrivateNotes = includePrivateNotes,
-            IncludeTickets = includeTickets,
-            IncludeJournal = includeJournal,
-            JournalChapterId = null,
-            ExpiresAt = expiresAtUtc,
-            CreatedByUserId = userId,
-            CreatedAt = now
-        };
+        var link = ShareLinkFactory.NewLink(tokenGenerator, tripId, userId, label, request.ScopeType, now, expiresAtUtc);
+        link.ScopedDayIds = scopedDayIds;
+        link.ScopedStopIds = scopedStopIds;
+        link.IncludePrivateNotes = includePrivateNotes;
+        link.IncludeTickets = includeTickets;
+        link.IncludeJournal = includeJournal;
 
         db.ShareLinks.Add(link);
         await db.SaveChangesAsync(cancellationToken);
 
-        var creatorName = await db.Users
-            .AsNoTracking()
-            .Where(u => u.Id == userId)
-            .Select(u => u.DisplayName)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        return DtoMapper.ToDto(link, baseOrigin, creatorName);
+        return await ShareLinkFactory.ToDtoWithCreatorAsync(db, link, baseOrigin, cancellationToken);
     }
 
     public async Task RevokeShareAsync(
@@ -200,163 +169,27 @@ public sealed class ShareProjectionService(
         await ShareLinkRevoker.RevokeAsync(db, shareTokens, link, cancellationToken);
     }
 
-    public async Task<IReadOnlyList<ShareLinkDto>> ListJournalSharesAsync(
+    public Task<IReadOnlyList<ShareLinkDto>> ListJournalSharesAsync(
         Guid tripId,
         Guid actingUserId,
         string? baseOrigin = null,
-        CancellationToken cancellationToken = default)
-    {
-        var role = await auth.EnsureCanReadAsync(tripId, actingUserId, cancellationToken);
-        if (role == TripRole.Viewer)
-        {
-            throw new ForbiddenException("Only trip Owners and Editors can manage journal share links.");
-        }
+        CancellationToken cancellationToken = default) =>
+        journalShareLinks.ListAsync(tripId, actingUserId, baseOrigin, cancellationToken);
 
-        var now = DateTimeOffset.UtcNow;
-        var query = db.ShareLinks
-            .AsNoTracking()
-            .Where(s => s.TripId == tripId && s.RevokedAt == null && s.ScopeType == ShareScopeType.Journal);
-
-        query = role == TripRole.Owner
-            ? query.Where(s => s.JournalChapterId == null)
-            : query.Where(s => s.CreatedByUserId == actingUserId && s.JournalChapterId != null);
-
-        var links = await query.ToListAsync(cancellationToken);
-        var activeLinks = links
-            .Where(s => ShareScopeRules.IsActive(s, now))
-            .OrderByDescending(s => s.CreatedAt)
-            .ToList();
-
-        return await MapShareLinksWithCreatorsAsync(activeLinks, baseOrigin, cancellationToken);
-    }
-
-    public async Task<ShareLinkDto> CreateJournalShareAsync(
+    public Task<ShareLinkDto> CreateJournalShareAsync(
         Guid tripId,
         Guid actingUserId,
         CreateJournalShareRequest? request,
         string? baseOrigin = null,
-        CancellationToken cancellationToken = default)
-    {
-        var role = await auth.EnsureCanReadAsync(tripId, actingUserId, cancellationToken);
-        if (role == TripRole.Viewer)
-        {
-            throw new ForbiddenException("Only trip Owners and Editors can create journal share links.");
-        }
+        CancellationToken cancellationToken = default) =>
+        journalShareLinks.CreateAsync(tripId, actingUserId, request, baseOrigin, cancellationToken);
 
-        var label = string.IsNullOrWhiteSpace(request?.Label) ? "Travel Journal" : request!.Label!.Trim();
-        if (label.Length > 200)
-        {
-            throw new ValidationException("Share label must be at most 200 characters.");
-        }
-
-        var now = DateTimeOffset.UtcNow;
-        var expiresAtUtc = request?.ExpiresAt?.ToUniversalTime();
-        if (expiresAtUtc.HasValue && expiresAtUtc.Value <= now)
-        {
-            throw new ValidationException("Expiry date must be in the future.");
-        }
-
-        Guid? journalChapterId = null;
-        if (role == TripRole.Editor)
-        {
-            var trip = await db.Trips
-                .AsNoTracking()
-                .Where(t => t.Id == tripId)
-                .Select(t => new { t.Id, t.SharedJournalEnabled })
-                .FirstOrDefaultAsync(cancellationToken)
-                ?? throw new NotFoundException("Trip not found.");
-
-            var member = await db.TripMembers
-                .AsNoTracking()
-                .FirstOrDefaultAsync(m => m.TripId == tripId && m.UserId == actingUserId, cancellationToken)
-                ?? throw new ForbiddenException("You do not have access to this trip.");
-
-            var usingPersonalChapter = !trip.SharedJournalEnabled || member.UseSharedJournal == false;
-            if (!usingPersonalChapter)
-            {
-                throw new ForbiddenException("Editors can only share a personal journal chapter when not using the shared journal.");
-            }
-
-            var existingPersonalId = await db.JournalChapters
-                .AsNoTracking()
-                .Where(c => c.TripId == tripId && c.OwnerUserId == actingUserId)
-                .Select(c => (Guid?)c.Id)
-                .FirstOrDefaultAsync(cancellationToken);
-
-            if (existingPersonalId.HasValue)
-            {
-                journalChapterId = existingPersonalId.Value;
-            }
-            else
-            {
-                var autoFill = await journalService.BuildAutoFillContextAsync(tripId, actingUserId, cancellationToken);
-                var (ensuredChapter, _) = await journalService.EnsureAndGetActiveChapterAsync(
-                    tripId,
-                    actingUserId,
-                    role,
-                    sharedJournalEnabled: false,
-                    useSharedJournal: false,
-                    autoFill,
-                    displayNamesByUserId: null,
-                    cancellationToken);
-                journalChapterId = ensuredChapter.Id;
-            }
-        }
-
-        var link = new ShareLink
-        {
-            Id = Guid.NewGuid(),
-            TripId = tripId,
-            Token = tokenGenerator.GenerateUrlSafeToken(32),
-            Label = label,
-            ScopeType = ShareScopeType.Journal,
-            ScopedDayIds = [],
-            ScopedStopIds = [],
-            IncludePrivateNotes = false,
-            IncludeTickets = false,
-            IncludeJournal = true,
-            JournalChapterId = journalChapterId,
-            ExpiresAt = expiresAtUtc,
-            CreatedByUserId = actingUserId,
-            CreatedAt = now
-        };
-
-        db.ShareLinks.Add(link);
-        await db.SaveChangesAsync(cancellationToken);
-
-        var creatorName = await db.Users
-            .AsNoTracking()
-            .Where(u => u.Id == actingUserId)
-            .Select(u => u.DisplayName)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        return DtoMapper.ToDto(link, baseOrigin, creatorName);
-    }
-
-    public async Task RevokeJournalShareAsync(
+    public Task RevokeJournalShareAsync(
         Guid tripId,
         Guid shareId,
         Guid actingUserId,
-        CancellationToken cancellationToken = default)
-    {
-        var role = await auth.EnsureCanReadAsync(tripId, actingUserId, cancellationToken);
-        if (role == TripRole.Viewer)
-        {
-            throw new ForbiddenException("Only trip Owners and Editors can revoke journal share links.");
-        }
-
-        var link = await db.ShareLinks
-            .FirstOrDefaultAsync(s => s.Id == shareId && s.TripId == tripId, cancellationToken)
-            ?? throw new NotFoundException("Share link not found.");
-
-        if (role != TripRole.Owner &&
-            (link.CreatedByUserId != actingUserId || link.ScopeType != ShareScopeType.Journal))
-        {
-            throw new ForbiddenException("You can only revoke your own journal share links.");
-        }
-
-        await ShareLinkRevoker.RevokeAsync(db, shareTokens, link, cancellationToken);
-    }
+        CancellationToken cancellationToken = default) =>
+        journalShareLinks.RevokeAsync(tripId, shareId, actingUserId, cancellationToken);
 
     public async Task<SharedTripDto> GetSharedTripAsync(string token, CancellationToken cancellationToken = default)
     {
@@ -451,135 +284,6 @@ public sealed class ShareProjectionService(
             return null;
         }
 
-        var isStarted = AtlasRules.IsTripStarted(trip.StartDate, trip.EndDate, today);
-        var isTripOver = AtlasRules.IsTripOver(trip.StartDate, trip.EndDate, today);
-        var isActive = !isTripOver;
-
-        var dayFacts = resolved.Context.Days;
-        var shownDayIds = JournalShareDocument.ShownDayIds(dayFacts, today);
-        var shownDays = dayFacts.Where(d => shownDayIds.Contains(d.DayId)).ToList();
-        var tripDayById = trip.Days.ToDictionary(d => d.Id);
-
-        var currentDayNumber = isActive && isStarted
-            ? TripDayCalendar.CurrentDayNumber(
-                dayFacts.Where(d => d.Kind == TripDayKind.Day).Select(d => (d.DayNumber, d.ResolvedDate)), today)
-            : null;
-
-        var dayDtos = shownDays
-            .Select(d => new JournalDayDto(
-                d.DayId,
-                d.DayNumber,
-                d.Kind,
-                d.ResolvedDate,
-                tripDayById[d.DayId].Title,
-                IsUpcoming: false))
-            .ToList();
-
-        var stops = new List<JournalStopDto>();
-        var seenCountries = new HashSet<string>(StringComparer.Ordinal);
-        var countries = new List<JournalCountryDto>();
-
-        foreach (var dayFact in shownDays)
-        {
-            var orderedStops = tripDayById[dayFact.DayId].Stops
-                .OrderBy(s => s.SortOrder)
-                .ThenBy(s => s.Id);
-
-            foreach (var stop in orderedStops)
-            {
-                var normalizedCode = CountryCode.Normalize(stop.CountryCode);
-
-                string? categoryName = stop.CategoryId.HasValue && categoryNameById.TryGetValue(stop.CategoryId.Value, out var name)
-                    ? name
-                    : null;
-
-                stops.Add(new JournalStopDto(
-                    stop.Id,
-                    dayFact.DayId,
-                    dayFact.DayNumber,
-                    stop.Title,
-                    categoryName,
-                    normalizedCode,
-                    stop.Latitude,
-                    stop.Longitude,
-                    stop.StartTime,
-                    stop.EndTime));
-
-                if (normalizedCode is not null && seenCountries.Add(normalizedCode))
-                {
-                    countries.Add(new JournalCountryDto(
-                        normalizedCode,
-                        AtlasCountryState.Scratched,
-                        IsFirstVisit: false));
-                }
-            }
-        }
-
-        var rawDayByImageId = dayFacts
-            .SelectMany(d => d.PhotoAttachmentIds.Select(id => (Id: id, DayId: d.DayId)))
-            .ToDictionary(x => x.Id, x => x.DayId);
-
-        var visibleImages = trip.Attachments
-            .Where(a => a.Kind == AttachmentKind.Image)
-            .OrderByDescending(a => a.CreatedAt)
-            .ThenByDescending(a => a.Id)
-            .Where(a => resolved.View.AllowedImageIds.Contains(a.Id)
-                && ShareScopeRules.CanAccessAttachment(trip, share, a, now, resolved.View.AllowedImageIds))
-            .Select(a => new JournalImageDto(
-                a.Id,
-                a.Label,
-                a.OwnerType,
-                a.OwnerId,
-                rawDayByImageId.TryGetValue(a.Id, out var rawDayId)
-                    ? JournalShareDocument.EffectiveDayId(dayFacts, rawDayId)
-                    : null,
-                a.CreatedAt))
-            .ToList();
-
-        return new SharedJournalDto(
-            trip.Id,
-            trip.Title,
-            trip.StartDate,
-            trip.EndDate,
-            isActive,
-            currentDayNumber,
-            dayDtos,
-            countries,
-            stops,
-            visibleImages,
-            JournalDocumentValidator.CurrentSchemaVersion,
-            JournalDocumentJson.Serialize(resolved.View.Document),
-            resolved.Cover,
-            today,
-            resolved.View.BeginsOn,
-            resolved.View.Markers);
-    }
-
-    private async Task<IReadOnlyList<ShareLinkDto>> MapShareLinksWithCreatorsAsync(
-        IReadOnlyList<ShareLink> links,
-        string? baseOrigin,
-        CancellationToken cancellationToken)
-    {
-        if (links.Count == 0)
-        {
-            return [];
-        }
-
-        var creatorIds = links
-            .Select(l => l.CreatedByUserId)
-            .Distinct()
-            .ToList();
-
-        var displayNamesByUserId = await db.Users
-            .AsNoTracking()
-            .Where(u => creatorIds.Contains(u.Id))
-            .ToDictionaryAsync(u => u.Id, u => u.DisplayName, cancellationToken);
-
-        return links
-            .Select(l => DtoMapper.ToDto(
-                l,
-                baseOrigin,
-                displayNamesByUserId.TryGetValue(l.CreatedByUserId, out var name) ? name : null))
-            .ToList();
+        return SharedJournalProjection.Build(trip, share, resolved, categoryNameById, today, now);
     }
 }

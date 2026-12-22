@@ -93,6 +93,7 @@ public static class DependencyInjection
         services.AddScoped<StopReorderService>();
         services.AddScoped<AttachmentService>();
         services.AddScoped<ShareProjectionService>();
+        services.AddScoped<JournalShareLinkService>();
         services.AddSingleton<ShareTokenCache>();
         services.AddScoped<GeocodingService>();
         services.AddScoped<DayWeatherRecorder>();

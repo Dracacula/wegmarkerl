@@ -7,13 +7,6 @@ using Wegmarkerl.Entities.Enums;
 
 namespace Wegmarkerl.Businesslogic.Services;
 
-/// <param name="AllowedImageIds">Images a journal link may serve: the shown pages' images plus the cover photo.</param>
-internal sealed record ResolvedJournalShare(
-    JournalAutoFillContext Context,
-    JournalShareView View,
-    SharedJournalCoverDto Cover,
-    IReadOnlySet<Guid> AllowedImageIds);
-
 /// <summary>
 /// The single path from a share link to what it may show of a chapter, used by the share payload and by attachment
 /// access alike. The chapter is auto-filled in memory (never persisted), then filtered by <see cref="JournalShareDocument"/>.
