@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import type { JournalTripDto } from '@/lib/types';
 import { DESIGN } from '../config/design';
 import { withChoice } from '../config/itemOptions';
@@ -31,6 +31,7 @@ import type { DropResult, ElementRef } from './useDragController';
 import type { PhotoFitRequest } from './usePhotoPicker';
 import type { PageRef } from './useTraySession';
 import { ARROW_DELTA } from '../domain/arrows';
+import { useCoalescedCommit } from './useCoalescedCommit';
 
 interface Options {
   book: Pick<UseBookResult, 'chapter' | 'history' | 'sequence' | 'trips'>;
@@ -50,7 +51,7 @@ export function useElementSession({ book, design, visible, guides, pickPhoto, op
   const { chapter, history, sequence } = book;
   const [selected, select] = useState<ElementRef | null>(null);
   const [moveOpen, setMoveOpen] = useState(false);
-  const nudgeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const nudge = useCoalescedCommit(history, 'nudge', DESIGN.nudgeCommitMs);
   const getDoc = useCallback((tripId: string) => chapter(tripId)?.doc, [chapter]);
   const update = useCallback(
     (tripId: string, fn: (doc: JournalDocumentV2) => JournalDocumentV2) => chapter(tripId)?.update(fn),
@@ -169,13 +170,6 @@ export function useElementSession({ book, design, visible, guides, pickPhoto, op
     history.commit('move');
   };
 
-  useEffect(
-    () => () => {
-      if (nudgeTimer.current) clearTimeout(nudgeTimer.current);
-    },
-    []
-  );
-
   const reset = useCallback(() => {
     select(null);
     setMoveOpen(false);
@@ -194,8 +188,7 @@ export function useElementSession({ book, design, visible, guides, pickPhoto, op
     }
     const delta = ARROW_DELTA[event.key];
     if (keyAction(event.key, true) !== 'nudge' || !delta) return false;
-    if (!nudgeTimer.current) history.commit('pending');
-    else clearTimeout(nudgeTimer.current);
+    nudge.touch();
     update(selected.tripId, (doc) =>
       commitPageElements(
         doc,
@@ -203,10 +196,6 @@ export function useElementSession({ book, design, visible, guides, pickPhoto, op
         (pageOf(doc, selected)?.elements ?? []).map((e) => (e.id === selected.elementId ? applyDrag(e, delta[0] * DESIGN.nudgePct, delta[1] * DESIGN.nudgePct) : e))
       )
     );
-    nudgeTimer.current = setTimeout(() => {
-      nudgeTimer.current = null;
-      history.commit('nudge');
-    }, DESIGN.nudgeCommitMs);
     return true;
   };
 

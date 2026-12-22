@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Bookmark, Ribbon, StickyNote } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { MARKER_NUDGE_COMMIT_MS, MARKER_NUDGE_PCT } from '../config/markers';
@@ -21,6 +21,7 @@ import { MARKER_CATALOG } from '../domain/catalog';
 import type { UseBookResult } from '../state/useBook';
 import { MARKER } from '../selectors';
 import { ARROW_DELTA } from '../domain/arrows';
+import { useCoalescedCommit } from './useCoalescedCommit';
 
 interface Options {
   design: boolean;
@@ -45,14 +46,7 @@ export function useMarkerSession({ design, list, edits, history, view, sequence,
   const [markerId, setMarkerId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [leadRequest, setLeadRequest] = useState(0);
-  const nudgeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(
-    () => () => {
-      if (nudgeTimer.current) clearTimeout(nudgeTimer.current);
-    },
-    []
-  );
+  const nudge = useCoalescedCommit(history, 'marker', MARKER_NUDGE_COMMIT_MS);
 
   const select = useCallback(
     (id: string | null) => {
@@ -156,8 +150,7 @@ export function useMarkerSession({ design, list, edits, history, view, sequence,
     }
     const delta = ARROW_DELTA[event.key];
     if (!delta) return false;
-    if (!nudgeTimer.current) history.commit('pending');
-    else clearTimeout(nudgeTimer.current);
+    nudge.touch();
     if (marker.kind === 'sticky' && markerLeaf !== undefined) {
       const { box, anchor } = place({ x: (marker.x ?? 0) + delta[0] * MARKER_NUDGE_PCT, y: (marker.y ?? 0) + delta[1] * MARKER_NUDGE_PCT, w: marker.w ?? 0 }, markerLeaf);
       edits.markers.patch(marker.id, { x: box.x, y: box.y, ...(anchor && { anchor }) });
@@ -167,10 +160,6 @@ export function useMarkerSession({ design, list, edits, history, view, sequence,
       const dir = Math.sign(delta[0]) as 1 | -1 | 0;
       edits.markers.patch(marker.id, marker.kind === 'ribbon' && dir !== 0 ? { ...patch, offset: settle({ ...marker, ...patch }, dir).offset } : patch);
     }
-    nudgeTimer.current = setTimeout(() => {
-      nudgeTimer.current = null;
-      history.commit('marker');
-    }, MARKER_NUDGE_COMMIT_MS);
     return true;
   };
 
