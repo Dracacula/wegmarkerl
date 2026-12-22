@@ -50,6 +50,20 @@ public static class JournalDayAttachmentRules
         return result;
     }
 
+    public static Guid? DayOf(
+        AttachmentOwnerType ownerType,
+        Guid ownerId,
+        Func<Guid, bool> isTripDay,
+        IReadOnlyDictionary<Guid, Guid> stopDayById,
+        IReadOnlyDictionary<Guid, Guid> legDayById) =>
+        ownerType switch
+        {
+            AttachmentOwnerType.Day => isTripDay(ownerId) ? ownerId : null,
+            AttachmentOwnerType.Stop => stopDayById.TryGetValue(ownerId, out var stopDay) ? stopDay : null,
+            AttachmentOwnerType.Leg => legDayById.TryGetValue(ownerId, out var legDay) ? legDay : null,
+            _ => null
+        };
+
     private static JournalAutoFillTicketFact FromLeg(
         JournalLegSource leg,
         IReadOnlyDictionary<Guid, string> stopTitleById) =>
@@ -77,14 +91,7 @@ public static class JournalDayAttachmentRules
         var byDay = new Dictionary<Guid, List<JournalAttachmentRef>>();
         foreach (var attachment in attachments.OrderBy(a => a.CreatedAt).ThenBy(a => a.Id))
         {
-            Guid? dayId = attachment.OwnerType switch
-            {
-                AttachmentOwnerType.Day => dayIds.Contains(attachment.OwnerId) ? attachment.OwnerId : null,
-                AttachmentOwnerType.Stop => stopDayById.TryGetValue(attachment.OwnerId, out var stopDay) ? stopDay : null,
-                AttachmentOwnerType.Leg => legDayById.TryGetValue(attachment.OwnerId, out var legDay) ? legDay : null,
-                _ => null
-            };
-
+            var dayId = DayOf(attachment.OwnerType, attachment.OwnerId, dayIds.Contains, stopDayById, legDayById);
             if (dayId.HasValue)
             {
                 if (!byDay.TryGetValue(dayId.Value, out var list))

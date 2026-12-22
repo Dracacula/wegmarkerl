@@ -242,13 +242,10 @@ public static class JournalShareDocument
             return rawDayId;
         }
 
-        var dayKindFacts = days.Where(d => d.Kind == TripDayKind.Day).OrderBy(d => d.SortOrder).ToList();
-        return raw.Kind switch
-        {
-            TripDayKind.Outbound when dayKindFacts.Count > 0 => dayKindFacts[0].DayId,
-            TripDayKind.Return when dayKindFacts.Count > 0 => dayKindFacts[^1].DayId,
-            _ => raw.DayId
-        };
+        return TripDayCalendar.Fold(
+            raw.Kind,
+            raw.DayId,
+            days.Where(d => d.Kind == TripDayKind.Day).OrderBy(d => d.SortOrder).Select(d => d.DayId).ToList());
     }
 
     private static void AllowIfShareable(string? rawId, Dictionary<Guid, ShareableImage> shareable, HashSet<Guid> allowed)

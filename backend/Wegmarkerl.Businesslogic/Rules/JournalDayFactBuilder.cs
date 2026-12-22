@@ -80,17 +80,9 @@ public static class JournalDayFactBuilder
 
         var dayFacts = new List<JournalAutoFillDayFact>(days.Count);
         var resolvedDateByDayId = new Dictionary<Guid, DateOnly?>(days.Count);
-        var ordinal = 0;
-        foreach (var day in days)
+        foreach (var (day, dayNumber, resolvedDate) in TripDayCalendar.Number(
+            days, d => d.Kind, d => d.Date, facts.StartDate, facts.EndDate))
         {
-            int? dayNumber = null;
-            if (day.Kind == TripDayKind.Day)
-            {
-                ordinal++;
-                dayNumber = ordinal;
-            }
-
-            var resolvedDate = AtlasRules.ResolveDayDate(facts.StartDate, facts.EndDate, day.Kind, day.Date, dayNumber);
             resolvedDateByDayId[day.Id] = resolvedDate;
             dayFacts.Add(new JournalAutoFillDayFact(
                 day.Id,

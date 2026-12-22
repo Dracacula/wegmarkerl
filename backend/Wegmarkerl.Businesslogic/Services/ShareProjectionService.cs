@@ -480,13 +480,10 @@ public sealed class ShareProjectionService(
         var shownDays = dayFacts.Where(d => shownDayIds.Contains(d.DayId)).ToList();
         var tripDayById = trip.Days.ToDictionary(d => d.Id);
 
-        int? currentDayNumber = null;
-        if (isActive && isStarted)
-        {
-            var dayKindFacts = dayFacts.Where(d => d.Kind == TripDayKind.Day).ToList();
-            currentDayNumber = (dayKindFacts.FirstOrDefault(d => d.ResolvedDate == today)
-                ?? dayKindFacts.LastOrDefault(d => d.ResolvedDate.HasValue && d.ResolvedDate.Value <= today))?.DayNumber;
-        }
+        var currentDayNumber = isActive && isStarted
+            ? TripDayCalendar.CurrentDayNumber(
+                dayFacts.Where(d => d.Kind == TripDayKind.Day).Select(d => (d.DayNumber, d.ResolvedDate)), today)
+            : null;
 
         var dayDtos = shownDays
             .Select(d => new JournalDayDto(

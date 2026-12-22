@@ -322,17 +322,9 @@ public sealed class AtlasService(
                 continue;
             }
 
-            var ordinal = 0;
-            foreach (var day in tripDays)
+            foreach (var (day, dayNumber, resolvedDate) in TripDayCalendar.Number(
+                tripDays, d => d.Kind, d => d.Date, trip.StartDate, trip.EndDate))
             {
-                int? dayNumber = null;
-                if (day.Kind == TripDayKind.Day)
-                {
-                    ordinal++;
-                    dayNumber = ordinal;
-                }
-
-                var resolvedDate = AtlasRules.ResolveDayDate(trip.StartDate, trip.EndDate, day.Kind, day.Date, dayNumber);
                 dayMetaByDayId[day.Id] = new ResolvedDayMeta(day, dayNumber, resolvedDate);
             }
         }
@@ -493,25 +485,11 @@ public sealed class AtlasService(
             var tripDayRows = daysByTrip.TryGetValue(trip.TripId, out var dList) ? dList : [];
             var tripDayMetas = tripDayRows.Select(d => dayMetaByDayId[d.Id]).ToList();
             var dayKindMetas = tripDayMetas.Where(m => m.Day.Kind == TripDayKind.Day).ToList();
-            Guid? firstDayId = dayKindMetas.FirstOrDefault()?.Day.Id;
-            Guid? lastDayId = dayKindMetas.LastOrDefault()?.Day.Id;
+            var numberedDayIds = dayKindMetas.Select(m => m.Day.Id).ToList();
 
-            int? currentDayNumber = null;
-            if (isActive && dayKindMetas.Count > 0)
-            {
-                var exactToday = dayKindMetas.FirstOrDefault(m => m.ResolvedDate == today);
-                if (exactToday is not null)
-                {
-                    currentDayNumber = exactToday.DayNumber;
-                }
-                else
-                {
-                    var latestStarted = dayKindMetas
-                        .Where(m => m.ResolvedDate.HasValue && m.ResolvedDate.Value <= today)
-                        .LastOrDefault();
-                    currentDayNumber = latestStarted?.DayNumber;
-                }
-            }
+            var currentDayNumber = isActive
+                ? TripDayCalendar.CurrentDayNumber(dayKindMetas.Select(m => (m.DayNumber, m.ResolvedDate)), today)
+                : null;
 
             // Photos of days that have not arrived stay hidden; days and stops of the plan are always listed.
             var startedDayIds = tripDayMetas
@@ -568,31 +546,17 @@ public sealed class AtlasService(
 
             foreach (var img in rawTripImages)
             {
-                Guid? rawDayId = img.OwnerType switch
-                {
-                    AttachmentOwnerType.Day => dayMetaByDayId.ContainsKey(img.OwnerId) ? img.OwnerId : null,
-                    AttachmentOwnerType.Stop => stopDayByStopId.TryGetValue(img.OwnerId, out var sid) ? sid : null,
-                    AttachmentOwnerType.Leg => legDayByLegId.TryGetValue(img.OwnerId, out var lid) ? lid : null,
-                    _ => null
-                };
+                var rawDayId = JournalDayAttachmentRules.DayOf(
+                    img.OwnerType, img.OwnerId, dayMetaByDayId.ContainsKey, stopDayByStopId, legDayByLegId);
 
                 if (isActive && rawDayId.HasValue && !startedDayIds.Contains(rawDayId.Value))
                 {
                     continue;
                 }
 
-                Guid? effectiveDayId = rawDayId;
-                if (rawDayId.HasValue && dayMetaByDayId.TryGetValue(rawDayId.Value, out var imgDayMeta))
-                {
-                    if (imgDayMeta.Day.Kind == TripDayKind.Outbound && firstDayId.HasValue)
-                    {
-                        effectiveDayId = firstDayId.Value;
-                    }
-                    else if (imgDayMeta.Day.Kind == TripDayKind.Return && lastDayId.HasValue)
-                    {
-                        effectiveDayId = lastDayId.Value;
-                    }
-                }
+                var effectiveDayId = rawDayId.HasValue && dayMetaByDayId.TryGetValue(rawDayId.Value, out var imgDayMeta)
+                    ? TripDayCalendar.Fold(imgDayMeta.Day.Kind, rawDayId.Value, numberedDayIds)
+                    : rawDayId;
 
                 visibleImageIds.Add(img.Id);
                 visibleImages.Add(new JournalImageDto(
@@ -836,17 +800,9 @@ public sealed class AtlasService(
         foreach (var group in days.GroupBy(d => d.TripId))
         {
             var trip = tripMap[group.Key];
-            var ordinal = 0;
-            foreach (var day in group)
+            foreach (var (day, _, date) in TripDayCalendar.Number(group, d => d.Kind, d => d.Date, trip.StartDate, trip.EndDate))
             {
-                int? dayNumber = null;
-                if (day.Kind == TripDayKind.Day)
-                {
-                    ordinal++;
-                    dayNumber = ordinal;
-                }
-
-                result[day.Id] = AtlasRules.ResolveDayDate(trip.StartDate, trip.EndDate, day.Kind, day.Date, dayNumber);
+                result[day.Id] = date;
             }
         }
 
