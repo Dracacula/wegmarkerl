@@ -36,7 +36,7 @@ export function TicketView(props: ElementViewProps<TicketElement>) {
   return (
     <div
       data-widget-kind="ticket"
-      className="journal-ticket-stub w-full h-full flex overflow-hidden rounded-[calc(1.3*var(--ju))] border border-[var(--book-rule-strong)] bg-[var(--book-paper-warm)] text-[var(--book-ink)] shadow-xs"
+      className="relative w-full h-full flex overflow-hidden rounded-[calc(1.3*var(--ju))] border border-[var(--book-rule-strong)] bg-[var(--book-paper-warm)] text-[var(--book-ink)] shadow-xs"
     >
       <div
         className="flex-1 min-w-0 flex flex-col justify-between"

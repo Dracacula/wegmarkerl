@@ -33,8 +33,6 @@
     "add": "Hinzufügen",
     "edit": "Bearbeiten",
     "close": "Schließen",
-    "done": "Fertig",
-    "remove": "Entfernen",
     "undo": "Rückgängig",
     "confirm": "Bestätigen",
     "optional": "Optional",
@@ -732,7 +730,6 @@
     "legendScratched": "Freigerubbelt",
     "legendUnderFoil": "Unter Goldfolie",
     "legendPlanned": "Reise geplant",
-    "backToMap": "Zurück zum Globus",
     "journal": {
       "title": "Reisetagebuch"
     }
@@ -806,8 +803,7 @@
       "pageOf": "Seite {{page}} von {{total}}",
       "pagesOf": "Seiten {{from}} und {{to}} von {{total}}",
       "back": "Zurück",
-      "chapters": "Kapitel",
-      "tools": "Buchwerkzeuge"
+      "chapters": "Kapitel"
     },
     "tabs": {
       "contents": "Inhalt",
@@ -848,7 +844,6 @@
     },
     "cover": {
       "defaultTitle": "Mein Reisetagebuch",
-      "label": "Buchdeckel",
       "photoAlt": "Titelfoto",
       "pickPhoto": "Titelfoto auswählen",
       "titleLabel": "Buchtitel",
@@ -864,8 +859,7 @@
         "none": "Ohne",
         "replace": "Ersetzen",
         "fit": "Einpassen",
-        "photoTile": "Titelfoto",
-        "noPhoto": "Noch kein Foto"
+        "photoTile": "Titelfoto"
       },
       "linen": {
         "forest": "Wald",

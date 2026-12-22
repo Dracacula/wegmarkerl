@@ -513,11 +513,6 @@ p, li, blockquote {
     }
   }
 
-  /* Perforated ticket stub subtle notches */
-  .journal-ticket-stub {
-    position: relative;
-  }
-
   .font-serif {
     font-family: var(--font-serif);
     font-optical-sizing: auto;

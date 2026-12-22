@@ -33,8 +33,6 @@
     "add": "Add",
     "edit": "Edit",
     "close": "Close",
-    "done": "Done",
-    "remove": "Remove",
     "undo": "Undo",
     "confirm": "Confirm",
     "optional": "Optional",
@@ -732,7 +730,6 @@
     "legendScratched": "Scratched",
     "legendUnderFoil": "Under foil",
     "legendPlanned": "Trip planned",
-    "backToMap": "Back to globe",
     "journal": {
       "title": "Travel journal"
     }
@@ -806,8 +803,7 @@
       "pageOf": "Page {{page}} of {{total}}",
       "pagesOf": "Pages {{from}} and {{to}} of {{total}}",
       "back": "Back",
-      "chapters": "Chapters",
-      "tools": "Book tools"
+      "chapters": "Chapters"
     },
     "tabs": {
       "contents": "Contents",
@@ -848,7 +844,6 @@
     },
     "cover": {
       "defaultTitle": "My journal",
-      "label": "Front cover",
       "photoAlt": "Cover photo",
       "pickPhoto": "Choose a cover photo",
       "titleLabel": "Book title",
@@ -864,8 +859,7 @@
         "none": "None",
         "replace": "Replace",
         "fit": "Fit",
-        "photoTile": "Cover photo",
-        "noPhoto": "No photo yet"
+        "photoTile": "Cover photo"
       },
       "linen": {
         "forest": "Forest",
