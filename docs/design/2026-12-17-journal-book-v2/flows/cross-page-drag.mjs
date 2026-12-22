@@ -36,14 +36,12 @@ async function dragTo(page, from, to) {
   for (let i = 1; i <= DRAG_STEPS; i += 1) await page.mouse.move(from.x + ((to.x - from.x) * i) / DRAG_STEPS, from.y + ((to.y - from.y) * i) / DRAG_STEPS);
 }
 
-/** The first item whose centre is not covered by another item, so a press there picks that item up. */
 const uncovered = (page, ids) =>
   page.evaluate((candidates) => candidates.find((id) => {
     const box = document.querySelector(`[data-element-id="${id}"]`).getBoundingClientRect();
     return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)?.closest('[data-element-id]')?.dataset.elementId === id;
   }) ?? null, ids);
 
-/** A spread whose two pages are editable and whose left page has an item, followed by another editable spread. */
 async function findRoomySpread(page) {
   for (let step = 0; step <= LIMITS.maxTurns; step += 1) {
     const here = await pageNodes(page);
@@ -181,7 +179,6 @@ export default async function ({ page, baseUrl, viewport, shot }) {
   } catch (error) {
     failure = error;
   } finally {
-    // The demo book must end exactly as it was found, also after a failure.
     await page.mouse.up().catch(() => {});
     await page.keyboard.press('Escape').catch(() => {});
     await undoAll(page);

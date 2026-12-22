@@ -25,7 +25,6 @@ const rightLeaf = async (page) => {
   return box;
 };
 
-/** What a reader sees: the press area, whether it is the topmost thing there, and how big the lifted paper is drawn. */
 async function curlState(page, id) {
   await page.waitForTimeout(CURL_SETTLE_MS);
   return page.evaluate((testId) => {
@@ -44,7 +43,6 @@ async function expectCurl(page, id, label) {
   return s;
 }
 
-/** The curl sits in the bottom outer corner of its page. */
 async function assertInCorner(page, id, side, label) {
   const { box } = await expectCurl(page, id, label);
   const leaf = await page.getByTestId(`book-leaf-${side}`).boundingBox();
@@ -87,7 +85,6 @@ async function desktop(page, baseUrl, shot) {
   await shot('hover-dark');
   await setTheme(page, false);
 
-  // The outer page edge away from the corner is plain paper: no button follows the pointer there.
   await page.mouse.move(edgeX - 20, midY, { steps: 4 });
   const away = await curlState(page, NEXT);
   assert.ok(Math.abs(away.box.y - rest.box.y) <= SIZE_TOLERANCE_PX && Math.abs(away.drawn - rest.drawn) <= SIZE_TOLERANCE_PX, 'the curl left its corner when the pointer neared the edge');
@@ -102,7 +99,6 @@ async function desktop(page, baseUrl, shot) {
   await page.waitForTimeout(SETTLE_MS);
   assert.notEqual(await pageKeys(page), before, 'clicking the page curl did not turn the page');
 
-  // Keyboard: Tab reaches the curl while the pointer is elsewhere, and it lifts while focused.
   await page.mouse.move(leaf.x + leaf.width / 2, midY);
   await page.evaluate(() => document.activeElement?.blur());
   let focused = false;
@@ -115,7 +111,6 @@ async function desktop(page, baseUrl, shot) {
   await shot('focus');
   await page.evaluate(() => document.activeElement?.blur());
 
-  // An element selected in design mode owns the corner: the curl takes no press.
   await page.getByTestId('design-toggle').click();
   try {
     const spot = await page.evaluate(() => {

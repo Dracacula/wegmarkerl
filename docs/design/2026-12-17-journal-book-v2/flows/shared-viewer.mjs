@@ -49,7 +49,6 @@ async function assertReadOnly(page, label) {
   assert.equal(await page.locator('[contenteditable="true"], textarea').count(), 0, `${label}: something takes typing on a share link`);
 }
 
-// One pass resizes the window itself, so the mobile pass of the runner has nothing left to add.
 export default async function ({ page, baseUrl, viewport, shot }) {
   if (viewport.width < DESKTOP_MIN_WIDTH) return;
   await page.goto(baseUrl);

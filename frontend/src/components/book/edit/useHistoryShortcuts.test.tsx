@@ -21,7 +21,6 @@ const setup = (props: Partial<Parameters<typeof Host>[0]> = {}) => {
   return { undo, redo, ...view };
 };
 
-/** fireEvent returns false when the event was cancelled. */
 const press = (target: Element, init: KeyboardEventInit) => !fireEvent.keyDown(target, { cancelable: true, bubbles: true, ...init });
 
 afterEach(cleanup);

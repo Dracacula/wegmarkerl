@@ -29,7 +29,6 @@ const pagesInView = (page) =>
       }),
   LAYERS);
 
-/** Everything a page operation can change in a chapter: the pages and the three document-level lists. */
 const chapterFacts = (page) =>
   page.evaluate(async () => {
     const res = await fetch('/api/atlas/journal', { credentials: 'include' });
@@ -42,7 +41,6 @@ const chapterFacts = (page) =>
       });
   });
 
-/** The saved elements of every day page of a trip's chapter that holds both a stamp and a photo. */
 const stampPhotoDayPages = (page, tripId) =>
   page.evaluate(async (id) => {
     const { trips } = await (await fetch('/api/atlas/journal', { credentials: 'include' })).json();
@@ -52,7 +50,6 @@ const stampPhotoDayPages = (page, tripId) =>
       .map((p) => ({ pageId: p.id, dayId: p.dayId, elementIds: p.elements.map((e) => e.id).sort() }));
   }, tripId);
 
-/** Seed-independent targets: the chapter whose opener faces a day page and that holds a stamp-and-photo day page, and a chapter with any photo. */
 const demoTargets = (page) =>
   page.evaluate(async () => {
     const { trips } = await (await fetch('/api/atlas/journal', { credentials: 'include' })).json();
@@ -89,7 +86,6 @@ async function openAddMenu(page, buttonId) {
   await page.getByTestId('add-page-blank').waitFor({ timeout: LIMITS.waitMs });
 }
 
-/** A chapter whose first dated day lies after the server's today: its title and the days to go. */
 const upcomingTrip = (page) =>
   page.evaluate(async () => {
     const { trips, today } = await (await fetch('/api/atlas/journal', { credentials: 'include' })).json();
@@ -146,7 +142,6 @@ async function upcomingChapter(page, shot) {
 
 const intersects = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
-/** Per page of the spread: the page box, and the boxes of the slips and the page flags that hang on it. */
 const leafBands = (page) =>
   page.evaluate(() => {
     const box = (node) => {
@@ -165,7 +160,6 @@ const leafBands = (page) =>
     });
   });
 
-/** A day page with a stamp and a photo goes away and comes back through undo: the server must take the restored page and all its elements. */
 async function deleteThenUndoStampPhotoPage(page, tripId) {
   const [target] = await stampPhotoDayPages(page, tripId);
   assert.ok(target, 'no day page of the chapter holds a stamp and a photo');
@@ -224,7 +218,6 @@ async function desktop(page, shot) {
     const plus = await page.getByTestId(id).boundingBox();
     assert.ok(plus.width >= MIN_PLUS_SIZE_PX - SUBPIXEL_PX && plus.height >= MIN_PLUS_SIZE_PX - SUBPIXEL_PX, `${id} is ${plus.width} x ${plus.height}px: too small`);
     const hit = await page.getByTestId(id).evaluate((el) => parseFloat(getComputedStyle(el, '::before').width) * Number(new DOMMatrix(getComputedStyle(el).transform).a));
-    // With a mouse the spine button takes presses on itself only: the today ribbon's tail hangs right beside it.
     assert.ok(hit >= (id === 'add-page-spine' ? MIN_PLUS_SIZE_PX : MIN_PLUS_HIT_PX) - 1, `${id} has a ${hit}px touch target`);
   }
   const frame = await page.getByTestId('book-frame').boundingBox();
@@ -461,7 +454,6 @@ export default async function ({ page, baseUrl, viewport, shot }) {
     failure = error;
     console.error(error.stack ?? error.message);
   } finally {
-    // The demo book must end exactly as it was found, also after a failure.
     await page.keyboard.press('Escape').catch(() => {});
     await setTheme(page, false).catch(() => {});
     if ((await page.getByTestId('design-undo').count()) === 0) await page.getByTestId('design-toggle').click().catch(() => {});

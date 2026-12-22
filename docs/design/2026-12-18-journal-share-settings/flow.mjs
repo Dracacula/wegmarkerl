@@ -227,7 +227,6 @@ async function ownerSettings(page, shot) {
   assert.equal(await testId(page, 'share-open').evaluate((node) => node === document.activeElement), true, 'closing the fill card did not return focus to the Share button');
 }
 
-/** Sharing off and on again resets every member's choice, which is also how the demo is put back as it was found. */
 async function toggleSharing(page, baseUrl, tripId, shot) {
   await testId(page, 'share-open').click();
   const popover = page.getByTestId('share-popover').getByTestId('share-chapter-settings');
@@ -385,7 +384,6 @@ async function desktop({ page, baseUrl, viewport, shot }) {
   }
 }
 
-/** Puts the demo and the session back: sharing on with every choice reset (which is how Jonas is undecided again), Sami in his own chapter, signed in as the owner. */
 async function restore(page, baseUrl, state, lena) {
   await loginAs(page, baseUrl, lena);
   await page.goto(baseUrl);

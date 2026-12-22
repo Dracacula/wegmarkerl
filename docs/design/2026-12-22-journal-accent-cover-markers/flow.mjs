@@ -5,7 +5,6 @@ import path from 'node:path';
 import { LIMITS, MOBILE_SIZE, openBook, settled, turn, undoAll, watchSaves } from '../2026-12-17-journal-book-v2/flows/book.mjs';
 import { centreOf as centre } from '../ui-check/helpers.mjs';
 
-/** Cover photo fit, accents in the metal of the cover, and markers that stay in place on a phone (approved 2026-12-22, proposals 1a, 2a-2c, 3A). */
 const PHONE_MAX_WIDTH = 600;
 const TOLERANCE_PX = 1.5;
 const STILL_PX = 0.5;
@@ -26,7 +25,6 @@ const putBook = (page, expectedRevision, documentJson) =>
     { expectedRevision, documentJson },
   );
 
-/** A photo for the cover, and markers on both sides of the first chapter's first pages. */
 async function fixtures(page) {
   const { photo, tripId, pages } = await page.evaluate(async () => {
     const { trips } = await (await fetch('/api/atlas/journal', { credentials: 'include' })).json();
@@ -61,7 +59,6 @@ async function drag(page, cdp, locator, by) {
   await page.mouse.up();
 }
 
-/** Where the picture lies in its opening, in shares of the opening. */
 const picture = (locator) =>
   locator.evaluate((img) => {
     const open = img.closest('.overflow-hidden').getBoundingClientRect();
@@ -144,7 +141,6 @@ async function checkAccents(page, press, shot) {
   }
 }
 
-/** On a phone a marker never travels: sampled on every frame of a turn, each keeps its place. */
 async function checkStill(page, shot) {
   for (let i = 0; i < TURNS; i += 1) {
     await page.evaluate(() => {

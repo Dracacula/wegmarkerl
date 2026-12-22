@@ -45,7 +45,6 @@ async function until(page, what, check) {
   assert.fail(`${what} was not saved within ${SAVE_WAIT_MS} ms: ${JSON.stringify(last)}`);
 }
 
-/** The flow's own trips go through the API and are deleted again; the demo must end with the trips it started with. */
 const api = (page, method, path, body) =>
   page.evaluate(
     async ({ method, path, body }) => {
@@ -64,7 +63,6 @@ const api = (page, method, path, body) =>
 
 const tripIds = async (page) => (await api(page, 'GET', '/api/trips')).map((trip) => trip.id).sort();
 
-/** Whatever the flow hid or renamed on its own trips leaves the book first, so a failure half-way does not leave entries for trips that are gone. */
 async function dropChapterEntries(page, ids) {
   const current = await api(page, 'GET', '/api/atlas/journal/book');
   const doc = JSON.parse(current.documentJson);
@@ -87,7 +85,6 @@ async function typeInto(page, testId, text) {
   await page.keyboard.press('Enter');
 }
 
-/** The cover first; from there the contents page is two turns away on a phone (inside cover, then contents) and one spread away on a desktop. */
 async function openContents(page, desktop) {
   await page.keyboard.press('ArrowRight');
   await waitForTurnEnd(page);
@@ -101,7 +98,6 @@ async function openContents(page, desktop) {
 const contentsRowsInView = (page) =>
   page.locator('[data-testid="contents-row"]').evaluateAll((nodes, layers) => nodes.filter((n) => !n.closest(layers)).length, TURN_LAYERS);
 
-/** Rows on the first contents page and rows on the contents pages after it, as design mode lays them out. */
 async function contentsRowSplit(page, desktop) {
   await reloadToCover(page);
   await openContents(page, desktop);
@@ -162,7 +158,6 @@ async function persist({ page, baseUrl, viewport, shot }) {
   const linen = originalLinen === 'navy' ? 'oxblood' : 'navy';
   const originalTitle = before.cover.title;
 
-  // The cover: materials beside the book (in the footer on a phone), typing on the cover.
   await enterDesign(page);
   const toolbox = page.getByTestId('tray');
   await toolbox.waitFor({ timeout: LIMITS.waitMs });
@@ -196,7 +191,6 @@ async function persist({ page, baseUrl, viewport, shot }) {
   await until(page, 'the title', (book) => book.cover.title?.length === TITLE_MAX);
   await shot('cover-title-long');
 
-  // The contents page: heading typed on the page, decor from the tray, both saved with the book.
   await leaveDesign(page);
   await openContents(page, desktop);
   assert.equal(await page.getByTestId('contents-flag').count(), 0, 'the contents flag shows while reading');
@@ -220,7 +214,6 @@ async function persist({ page, baseUrl, viewport, shot }) {
   await until(page, 'the decor sticker', (book) => book.contents.decor.length === 1 && book.contents.decor[0].type === 'sticker');
   await shot('contents-design');
 
-  // A reload brings back all of it, and read mode draws the decor through the same element views.
   await reloadToCover(page);
   assert.equal(await page.getByTestId('book-cover-face').getAttribute('data-linen'), linen, 'the linen did not survive a reload');
   assert.equal(await page.getByTestId('book-cover-title').textContent(), LONG_TITLE.slice(0, TITLE_MAX), 'the title did not survive a reload');
@@ -229,7 +222,6 @@ async function persist({ page, baseUrl, viewport, shot }) {
   assert.equal(await page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)[data-page-kind="contents"] [data-element-type="sticker"]').count(), 1, 'the contents decor is not drawn in read mode');
   await shot('contents-read-decor');
 
-  // Hide a chapter, see it struck through, then show it again.
   await enterDesign(page);
   const rows = page.getByTestId('contents-row');
   assert.ok((await rows.count()) > 0, 'the contents list is empty');
@@ -242,7 +234,6 @@ async function persist({ page, baseUrl, viewport, shot }) {
   await first.getByTestId('contents-show-again').click();
   assert.equal(await first.getAttribute('data-hidden'), null, 'showing again left the chapter hidden');
 
-  // The bookplate: its own wording, then back to following the cover.
   if (!desktop) {
     await page.keyboard.press('ArrowLeft');
     await waitForTurnEnd(page);
@@ -256,7 +247,6 @@ async function persist({ page, baseUrl, viewport, shot }) {
   assert.equal(await page.getByTestId('bookplate-follow-cover').count(), 0, 'the plate still has its own wording');
   await until(page, 'the plate following the cover', (book) => book.bookplate.nameOverride === undefined);
 
-  // Put the demo book back exactly as it was.
   if (!desktop) {
     await page.keyboard.press('ArrowRight');
     await waitForTurnEnd(page);
@@ -290,10 +280,6 @@ async function persist({ page, baseUrl, viewport, shot }) {
   await fitsContentsPage(page, { baseUrl, desktop, shot, before });
 }
 
-/**
- * The contents page keeps its promises with more in it than the demo holds: an open chapter with more days than fit shows its
- * "+N more" row with the dedication still empty, and hidden chapters that overflow a full page fold into one row that shows them again.
- */
 async function fitsContentsPage(page, { desktop, shot, before }) {
   const tripsBefore = await tripIds(page);
   const today = (await api(page, 'GET', '/api/atlas/journal')).today;
@@ -304,7 +290,6 @@ async function fitsContentsPage(page, { desktop, shot, before }) {
     await reloadToCover(page);
     await openContents(page, desktop);
 
-    // With more than six chapters the days setting follows the auto rule and lists none, so the open chapter's days are asked for.
     await enterDesign(page);
     await page.getByTestId('contents-days-current').click();
     assert.match((await page.locator('[data-testid="contents-row"][data-open="true"]').first().textContent()) ?? '', new RegExp(longTrip.title), 'the open chapter is not the long trip; the demo has another trip around today');
@@ -322,7 +307,6 @@ async function fitsContentsPage(page, { desktop, shot, before }) {
     await page.getByTestId('design-undo').click();
     await leaveDesign(page);
 
-    // A full first contents page plus two rows after it, whatever the demo holds: the two hidden ones no longer fit under the full page.
     const fillers = [];
     for (let n = 1; n <= ROW_PROBE_FILLERS; n += 1) fillers.push((await api(page, 'POST', '/api/trips', fillerAfter(today, n))).id);
     made.push(...fillers);

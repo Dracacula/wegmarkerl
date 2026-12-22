@@ -28,7 +28,6 @@ async function showUpcomingDay(page, shot) {
   return false;
 }
 
-// One pass resizes the window itself, so the mobile pass of the runner has nothing left to add.
 export default async function ({ page, baseUrl, viewport, shot }) {
   if (viewport.width < DESKTOP_MIN_WIDTH) return;
   const violations = watchCspViolations(page);

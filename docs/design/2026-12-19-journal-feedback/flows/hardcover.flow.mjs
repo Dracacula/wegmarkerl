@@ -20,7 +20,6 @@ async function assertClosedSilhouette(page, label) {
   assertSameBox(cover, shell, `${label}: closed front board and case`);
 }
 
-/** The page block sits 4 book units inside the case on all four sides while the book is open. */
 async function assertOpenMargins(page, label) {
   const frame = await box(page, 'book-case');
   const pages = await page.locator('[data-testid="book-leaf-left"], [data-testid="book-leaf-right"]').evaluateAll((nodes) =>

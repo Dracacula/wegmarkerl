@@ -2,10 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/**
- * The client's header band rule (frontend/src/components/book/domain/headerBand.ts) for plain stored documents, so a flow can compare the demo book as the app normalizes it.
- * The app rewrites a legacy page on its first save; a flow must not read that as damage. `headerBand.flowMirror.test.ts` keeps this copy equal to the app's.
- */
+/** Mirrors book/domain/headerBand.ts; `headerBand.flowMirror.test.ts` keeps this copy equal to the app's. */
 const CATALOG = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../../../../shared/journal/catalog.json'), 'utf8'));
 const PAGE = Object.freeze({ w: 492, h: 664 });
 const DAY_HEADER = Object.freeze({ x: 40, y: 26, h: 64, arrivedW: 300, upcomingW: 412 });

@@ -8,7 +8,6 @@ import { centre, touchPointer } from '../../ui-check/helpers.mjs';
 const PHONE_MAX_WIDTH = 600;
 const LANDSCAPE_SIZE = { width: 844, height: 390 };
 const MIN_HIT_PX = 44;
-/** 60 % less the room kept free for the ribbon tails (2026-12-22). */
 const LANDSCAPE_SHARE = 0.55;
 const HEADER_MAX_PX = 44;
 const SHEET_PX = 280;
@@ -33,7 +32,6 @@ const pageKeys = (page) =>
   page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)').evaluateAll((nodes, layers) => nodes.filter((n) => !n.closest(layers)).map((n) => n.dataset.pageKey).join('|'), TURN_LAYERS);
 const visiblePage = (page) => page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *):not([data-testid="book-turn"] *)').first();
 
-/** The ribbon's band lies on today's page only, its tail shows on the way there. */
 async function turnToToday(page, dayNumber) {
   assert.equal(await page.getByTestId('today-ribbon-label').count(), 0, 'the band is drawn on a page that is not today');
   assert.equal(await page.getByTestId('today-ribbon').count(), 1, 'the tail does not show on another page');
@@ -47,7 +45,6 @@ async function turnToToday(page, dayNumber) {
   assert.match(label, new RegExp(`Today: Day ${dayNumber}\\b`), `the ribbon does not name today: ${label}`);
 }
 
-/** The tail below the page is a shortcut: pressable, on the screen, and it leaves the page's items alone. */
 async function assertRibbonGeometry(page) {
   const tail = page.getByTestId('today-ribbon');
   const box = await tail.boundingBox();

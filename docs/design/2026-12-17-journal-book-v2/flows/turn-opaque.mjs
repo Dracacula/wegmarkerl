@@ -11,7 +11,6 @@ const alphaOf = (color) => {
   return channels.length === 4 ? channels[3] : 1;
 };
 
-/** Holds the page at half way and checks that every layer of the leaf is opaque paper. */
 async function holdMidTurn(page, shot, label) {
   const mode = await page.locator('[data-testid="book"]').getAttribute('data-book-mode');
   const pages = await page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)').evaluateAll((nodes) =>
@@ -23,7 +22,6 @@ async function holdMidTurn(page, shot, label) {
       }),
   );
   const right = pages.at(-1);
-  // A mouse turns a page by its bottom outer curl only.
   const curl = await page.getByTestId('book-turn-next').boundingBox();
   const startX = curl.x + curl.width / 2;
   const y = curl.y + curl.height / 2;
@@ -38,7 +36,6 @@ async function holdMidTurn(page, shot, label) {
   await shot(`mid-turn-${label}`);
 
   const layers = await page.evaluate(() => {
-    // The paper of a moving side is its first child: it has to fill that side and be opaque.
     const paint = (id) => {
       const el = document.querySelector(`[data-testid="${id}"]`);
       if (!el) return null;

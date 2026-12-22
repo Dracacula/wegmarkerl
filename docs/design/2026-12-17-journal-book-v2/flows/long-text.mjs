@@ -62,7 +62,6 @@ async function assertNoPageOverflow(page, label) {
   assert.ok(overflow <= OVERFLOW_TOLERANCE_PX, `${label}: the page scrolls sideways by ${overflow}px`);
 }
 
-/** The cover first; the contents page is one spread away on a desktop and two turns on a phone. */
 async function openContents(page, desktop) {
   await page.keyboard.press('ArrowRight');
   await waitForTurnEnd(page);
@@ -84,7 +83,6 @@ async function turnToDayPage(page) {
   assert.fail('no day page of an editable chapter was found');
 }
 
-/** Whatever this flow changed is written back from the document it found, and the book is read again to prove it. */
 async function restoreBook(page, before) {
   const current = await readBook(page);
   await api(page, 'PUT', BOOK_ENDPOINT, { documentJson: before.documentJson, expectedRevision: current.revision });
@@ -94,7 +92,6 @@ async function restoreBook(page, before) {
   assert.deepEqual(JSON.parse(after.documentJson), JSON.parse(before.documentJson), 'the book is not as it was');
 }
 
-/** The flow runs in German whatever the account speaks; the account language is put back afterwards. Returns the language to restore, or null when none was changed. */
 async function switchToGerman(page) {
   const { locale } = await api(page, 'GET', ME_ENDPOINT);
   if (locale === GERMAN) return null;
@@ -107,7 +104,6 @@ async function restoreLocale(page, locale) {
   await page.evaluate(({ key, value }) => window.localStorage.setItem(key, value), { key: LOCALE_STORAGE_KEY, value: locale });
 }
 
-/** Long German words must wrap, truncate or hyphenate inside their box; nothing may push the page sideways. */
 export default async function ({ page, baseUrl, viewport, shot }) {
   const desktop = viewport.width >= 1024;
   await openBook(page, baseUrl);

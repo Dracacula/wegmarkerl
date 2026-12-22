@@ -10,13 +10,11 @@ const SETTLE_MS = 300;
 const FIT_SLACK = 0.5;
 const SHOT_DIR = process.env.STAMPS_SHOT_DIR ?? path.join(tmpdir(), 'ui-check-stamps');
 const TURN_LAYERS = '[data-testid="book-turn"], [data-testid="book-board"], [data-testid="book-fade"]';
-/** The scratch foil is of the metal of the cover; a blind cover has none, so its stamps take silver. */
 const FOIL_INK = { brass: 'rgb(53, 38, 10)', silver: 'rgb(21, 34, 43)', blind: 'rgb(21, 34, 43)' };
 const OUTLINE_TAG = { visa: 'rect', round: 'circle', rectangle: 'rect', oval: 'ellipse', diamond: 'polygon', 'wax-seal': 'path' };
 
 const press = async (page, at, touch) => (touch ? page.touchscreen.tap(at.x, at.y) : page.mouse.click(at.x, at.y));
 
-/** Stamps of one kind on the pages in view; `design` reads the foil or ink attribute. */
 async function stampsOnScreen(page, kind) {
   return page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)').evaluateAll(
     (pages, { kind, layers }) =>
@@ -40,7 +38,6 @@ async function stampsOnScreen(page, kind) {
   );
 }
 
-/** Looks at the pages in view, then turns forward to the end and back to the cover. */
 async function findStamp(page, kind) {
   for (const direction of ['next', 'prev']) {
     for (let step = 0; step <= LIMITS.maxTurns; step += 1) {
@@ -52,7 +49,6 @@ async function findStamp(page, kind) {
   return null;
 }
 
-/** The foil is cut to its design, painted with the brass gradient, and every word sits inside it. */
 async function assertFoil(page, code, design, label) {
   const report = await page.evaluate(
     ({ code, tag }) => {

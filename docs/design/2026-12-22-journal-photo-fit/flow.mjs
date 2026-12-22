@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { assertBookRestored, bookState, LIMITS, MOBILE_SIZE, openBook, settled, turn, undoAll, waitForTurnEnd, watchSaves } from '../2026-12-17-journal-book-v2/flows/book.mjs';
 import { centreOf as centre } from '../ui-check/helpers.mjs';
 
-/** Fitting photos (approved 2026-12-22, proposal A): the step after a pick and an upload, moving and zooming by mouse, touch and keys, shapes and sizes, galleries. */
 const PHONE_MAX_WIDTH = 600;
 const PAGES = '[data-testid="book-page"][data-mode="design"]:not([data-testid="book-parked"] *)';
 const DAY_PAGES = '[data-testid="book-page"][data-page-kind="day"]:not([data-testid="book-parked"] *)';
@@ -20,7 +19,6 @@ const documents = (page) =>
   });
 const elementsOf = async (page) => (await documents(page)).flatMap(({ tripId, doc }) => doc.pages.flatMap((p) => p.elements.map((e) => ({ ...e, tripId }))));
 
-/** Where the picture lies in its opening, read from what is on screen. */
 const picture = (page) =>
   page.getByTestId('fit-image').evaluate((img) => {
     const open = img.closest('.overflow-hidden').getBoundingClientRect();
@@ -75,7 +73,6 @@ function hands(page, cdp) {
   };
 }
 
-/** Opens a day with its own photos where the toolbox adds to: the rightmost day page on screen. A phone has no chapter tabs and leafs there. */
 async function openPhotoDay(page, press, trips) {
   const chapters = trips
     .map(({ title, doc, photoDays }) => ({ title, turns: doc.pages.length, ids: doc.pages.filter((p) => p.kind === 'day' && photoDays.includes(p.dayId) && p.elements.length < MAX_ELEMENTS).map((p) => p.id) }))
@@ -111,7 +108,6 @@ async function run(page, baseUrl, shot, cdp) {
   const known = new Set((await elementsOf(page)).map((e) => e.id));
   let uploaded = null;
   try {
-    // Pick: the step opens, a drag moves the picture exactly with the hand, no gap can appear.
     await press(page.getByTestId('tray-tab-memories'));
     await press(page.getByTestId('tray-item-photo'));
     await press(page.locator('[data-testid^="photo-choice-"]').first());
@@ -162,7 +158,6 @@ async function run(page, baseUrl, shot, cdp) {
     assert.ok(inStep.w > 0);
     await shot('placed');
 
-    // Reopen from the toolbox: the saved fit is there, Reset removes it.
     await press(page.getByTestId('tray-tab-element'));
     await press(page.getByTestId('option-fit-photo').first());
     await stepReady(page);
@@ -173,7 +168,6 @@ async function run(page, baseUrl, shot, cdp) {
     await settled(page, saves);
     assert.equal((await elementsOf(page)).find((e) => e.id === added.id).fit, undefined, 'Reset left a fit behind');
 
-    // Upload: the step opens at once and unlocks when the file is there.
     const jpeg = await page.evaluate(async ({ width, height }) => {
       const canvas = Object.assign(document.createElement('canvas'), { width, height });
       const g = canvas.getContext('2d');
@@ -205,7 +199,6 @@ async function run(page, baseUrl, shot, cdp) {
     const fromUpload = (await elementsOf(page)).find((e) => e.attachmentId === uploaded.id);
     assert.ok(Math.abs(fromUpload?.fit?.zoom - 1.25) < 0.01, `the fit made during the upload is lost: ${JSON.stringify(fromUpload)}`);
 
-    // Gallery: selected first, then a press on a tile opens the step for that photo.
     const onSpread = await page.locator(`${PAGES}`).evaluateAll((nodes) => nodes.map((n) => n.dataset.pageId));
     assert.ok(onSpread.length > 0);
     await press(page.getByTestId('tray-tab-memories'));

@@ -83,7 +83,6 @@ async function desktop(page, baseUrl, shot) {
   assert.ok((await navButtons(page)) >= 2, 'Atlas and Journal nav did not return in Read mode');
 }
 
-/** The phone's one bar is the book's own; the full phone checks live in the 2026-12-20 top-bar-a flow. */
 async function phone(page, baseUrl) {
   await openBook(page, baseUrl);
   await page.getByTestId('phone-header').waitFor({ timeout: LIMITS.waitMs });

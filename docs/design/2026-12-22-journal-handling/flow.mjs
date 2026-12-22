@@ -5,7 +5,6 @@ import path from 'node:path';
 import { assertBookRestored, bookState, LIMITS, MOBILE_SIZE, movedOnPage, openBook, placeOnPage, settled, stableBox, turn, undoAll, waitForTurnEnd, watchSaves } from '../2026-12-17-journal-book-v2/flows/book.mjs';
 import { centre } from '../ui-check/helpers.mjs';
 
-/** Journal handling (approved 2026-12-22): fixed toolbox height, select before moving, the curl turns, stickies cross the spine, the movable ribbon. */
 const PHONE_MAX_WIDTH = 600;
 const SETTLE_MS = 300;
 /** A press right after another one counts as a double press; wait past that before the next. */
@@ -25,11 +24,9 @@ const PAST_HALF_TURN = 1.4;
 const SPOT_GRID = 14;
 const SPINE_OVERHANG = 0.5;
 const STICKY = { id: 'flow-handling-sticky', kind: 'sticky', y: 40, w: 24, rotation: 0, tint: 'butter', text: 'Meet at the ferry' };
-/** Desktop: on the left page close to the spine, so one short drag to the right takes its centre across. */
 const SPINE_START_X = 66;
 const SPINE_DRAG_SHARE = 0.26;
 const DESIGN = 'lined';
-/** Fixtures that hang over the right edge of a right-hand page, so they show on the closed book. */
 const PEEK_STICKY = { id: 'flow-handling-peek-sticky', kind: 'sticky', anchor: { frontMatter: 'contents' }, x: 88, y: 30, w: 24, rotation: 0, tint: 'sky', text: 'Over the edge' };
 const PEEK_TAB_ID = 'flow-handling-peek-tab';
 const TEXT_DRAG_PX = 160;
@@ -54,7 +51,6 @@ const rawChapters = (page) =>
     return trips.filter((t) => t.activeChapter).map((t) => ({ tripId: t.tripId, chapterId: t.activeChapter.id, revision: t.activeChapter.revision, documentJson: t.activeChapter.documentJson }));
   });
 
-/** The fallback when undo cannot reach a change any more (a reload drops the history). */
 async function writeChapters(page, before) {
   const now = new Map((await rawChapters(page)).map((c) => [c.chapterId, c]));
   for (const chapter of before) {
@@ -68,7 +64,6 @@ async function writeChapters(page, before) {
   }
 }
 
-/** Mouse on the desktop, real touch events through CDP on the phone. */
 function pointer(page, touch, cdp) {
   let clock = Date.now() / 1000;
   const send = (type, x, y) => {
@@ -210,7 +205,6 @@ async function chapterTabsKeepTheirSize(page, label) {
   }
 }
 
-/** A line of running text on the last page on screen, outside any control. */
 const textLine = (page) =>
   page.evaluate((layers) => {
     const papers = [...document.querySelectorAll('[data-testid="book-page"]:not([data-testid="book-parked"] *)')].filter((n) => !n.closest(layers));
@@ -247,7 +241,6 @@ async function dragTurns(page, input, what) {
   assert.equal(await pageKeys(page), keys, `${what}: did not get back after the drag`);
 }
 
-/** Read mode on a spread with text: the paper drags, a line of text selects, the curl clicks and drags. */
 async function turningWithTheMouse(page, input, label) {
   await turnTo(page, (here) => here.length === 2 && here.every((p) => p.pageId), 'open spread');
   let line = await textLine(page);
@@ -289,7 +282,6 @@ async function turningWithAFinger(page, input, label) {
   await turn(page, 'prev');
 }
 
-/** Toolbox height and select-before-move on a day page; everything here is undone before the next reload. */
 async function designHandling(page, input, label, shot, touch) {
   await setDesign(page, true);
   await turnTo(page, (here) => here.some((p) => p.pageId), 'editable page');
@@ -307,7 +299,6 @@ async function designHandling(page, input, label, shot, touch) {
   const keys = await pageKeys(page);
   const placed = await placeOnPage(item);
   const from = centre(await stableBox(item));
-  // A finger selects by a tap only: its swipes turn the page.
   if (touch) await input.tap(from);
   else await input.drag(from, { x: from.x + ITEM_DRAG.x, y: from.y + ITEM_DRAG.y });
   const unmoved = movedOnPage(placed, await placeOnPage(item));
@@ -325,7 +316,6 @@ async function designHandling(page, input, label, shot, touch) {
   await assertNoTextSelection(page, `${label} selected drag`);
   await assertSizesInEveryTab(page, idle, `${label} item selected`);
 
-  // With a selection a press on empty paper only lets go of it.
   const spot = await emptyPaperSpot(page);
   assert.ok(spot, `${label}: no empty paper`);
   if ((await page.getByTestId('item-tag').count()) > 0) {
@@ -347,7 +337,6 @@ async function reopen(page, pageId) {
   await page.waitForTimeout(RESCALE_WAIT_MS);
 }
 
-/** The closed cover shows what hangs over the edge of the inside pages, over the chapter tabs, and a press there opens that page. */
 async function closedBookShowsOverhang(page, baseUrl, label, shot) {
   await openBook(page, baseUrl);
   await page.getByTestId('book-cover-face').waitFor({ timeout: LIMITS.waitMs });
@@ -368,7 +357,6 @@ async function closedBookShowsOverhang(page, baseUrl, label, shot) {
 }
 
 async function stickyAndRibbon(page, baseUrl, input, label, shot, saves, touch) {
-  // The spread the fixtures live on: two pages of one chapter on the desk, one page on the phone.
   await openBook(page, baseUrl);
   const spread = await turnTo(page, (here) => here.length === (touch ? 1 : 2) && here.every((p) => p.pageId && p.tripId === here[0].tripId), 'chapter spread');
   const [first] = spread;
@@ -404,9 +392,7 @@ async function stickyAndRibbon(page, baseUrl, input, label, shot, saves, touch) 
     await setDesign(page, true);
   }
 
-  // Header switch and design.
   await input.tap(centre(await stableBox(stickyNode(page))));
-  // A second press on a selected sticky writes on it; one press must not.
   assert.equal(await page.getByTestId('marker-sticky-text').count(), 0, `${label}: the first press started writing`);
   await page.getByTestId('marker-header').waitFor({ timeout: LIMITS.waitMs });
   assertSameSizes(await sizes(page), idle, `${label} sticky selected`);
@@ -436,7 +422,6 @@ const todayTrip = (page) =>
     return null;
   });
 
-/** The ribbon's band lies on today's page only, its ends show everywhere; while designing it is selected, then dragged, and stays there. */
 async function ribbonOnToday(page, baseUrl, input, label, shot, saves, touch) {
   const today = await todayTrip(page);
   assert.ok(today, `${label}: demo precondition: no chapter covers today`);
@@ -458,7 +443,6 @@ async function ribbonOnToday(page, baseUrl, input, label, shot, saves, touch) {
     const box = await stableBox(page.locator('button[data-today-ribbon]'));
     return { x: box.x + box.width / 2, y: box.y + box.height * 0.45 };
   };
-  /** The page under the ribbon: its id and the ribbon's place on it. */
   const place = async () => {
     const at = await handle();
     for (const node of await page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)').all()) {
@@ -469,7 +453,6 @@ async function ribbonOnToday(page, baseUrl, input, label, shot, saves, touch) {
   };
   const rest = await place();
   assert.ok(todayPages.includes(rest.pageId), `${label}: the ribbon is not on a page on screen`);
-  // Away from the nearer edge, so there is room to move.
   const dir = touch ? -1 : rest.share < 0.5 ? 1 : -1;
   let at = await handle();
   if (touch) {
@@ -490,7 +473,6 @@ async function ribbonOnToday(page, baseUrl, input, label, shot, saves, touch) {
   assert.equal((await place()).pageId, rest.pageId, `${label}: the ribbon left today's page`);
   await assertNoTextSelection(page, `${label} ribbon drag`);
 
-  // Far past the page it still stays on it.
   at = await handle();
   await input.drag(at, { x: dir > 0 ? page.viewportSize().width - 2 : 2, y: at.y });
   const moved = await place();
@@ -536,7 +518,6 @@ async function run(page, baseUrl, shot, touch, cdp, label) {
     await page.screenshot({ path: path.join(SHOT_DIR, `${label}-failure.png`) }).catch(() => {});
   }
 
-  // The demo book and chapters go back exactly as the flow found them.
   await page.mouse.up().catch(() => {});
   await page.keyboard.press('Escape').catch(() => {});
   await undoAll(page).catch(() => {});

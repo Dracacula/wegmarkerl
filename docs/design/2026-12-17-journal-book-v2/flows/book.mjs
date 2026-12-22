@@ -34,7 +34,6 @@ export async function waitForTurnEnd(page) {
   await page.waitForFunction((layers) => !document.querySelector(layers), TURN_LAYERS, { timeout: LIMITS.waitMs });
 }
 
-/** Every visible page with its box and, per element, its box relative to the page. */
 export async function pageBoxes(page) {
   return page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)').evaluateAll((pages, layers) =>
     pages.filter((node) => !node.closest(layers)).map((node) => {
@@ -123,7 +122,7 @@ export function watchCspViolations(page) {
 const SAVE_DEBOUNCE_MS = 1200;
 const SAVE_WAIT_MS = 15000;
 
-/** The demo book must end exactly as a flow found it: these read it back from the API and wait for the autosave. Pages are compared as the app normalizes them (see headerBand.mjs). */
+/** Pages are compared as the app normalizes them, since it rewrites a legacy page on its first save (see headerBand.mjs). */
 export const bookState = async (page) => {
   const { trips, today } = await page.evaluate(async () => (await fetch('/api/atlas/journal', { credentials: 'include' })).json());
   return trips
@@ -145,7 +144,6 @@ export const bookState = async (page) => {
     });
 };
 
-/** Names the first chapter, page and element where two book states part, so a failed restore says what moved. */
 export function bookStateDiff(actual, expected) {
   const key = (state) => new Map(state.map((chapter) => [chapter.tripId, chapter]));
   const was = key(expected);
@@ -174,7 +172,6 @@ export async function assertBookRestored(page, before) {
   assert.equal(diff, null, `the flow did not leave the demo book as it found it: ${diff}`);
 }
 
-/** Counts autosave PUTs still in flight, so the flow can tell when the book has been written back. */
 export function watchSaves(page) {
   const state = { inFlight: 0 };
   page.on('request', (r) => r.method() === 'PUT' && r.url().includes('/api/') && (state.inFlight += 1));
@@ -191,7 +188,6 @@ export async function undoAll(page) {
 const STABLE_FRAMES = 12;
 const STABLE_WAIT_MS = 5000;
 
-/** An element's place on its page as a share of the page; the book rescales with the tray, so screen positions before and after a selection do not compare. */
 export async function placeOnPage(locator) {
   await stableBox(locator);
   return locator.evaluate((el) => {
@@ -203,7 +199,6 @@ export async function placeOnPage(locator) {
 
 export const movedOnPage = (from, to) => ({ x: (to.x - from.x) * from.pageW, y: (to.y - from.y) * from.pageH });
 
-/** The box of an element once the layout around it has stopped moving, e.g. after the book rescales for the design chrome. */
 export async function stableBox(locator) {
   const handle = await locator.elementHandle();
   const box = await handle.evaluate(
@@ -236,7 +231,6 @@ export async function settled(page, saves) {
   assert.equal(saves.inFlight, 0, 'autosave did not finish');
 }
 
-/** A popover, menu or dialog is only fit to photograph once its open animation has run and nothing shows through it. */
 export async function assertOpaque(page, locator, label) {
   await page.waitForTimeout(LIMITS.overlayMs);
   const paint = await locator.evaluate((el) => {

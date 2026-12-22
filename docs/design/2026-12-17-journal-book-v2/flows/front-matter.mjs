@@ -11,7 +11,6 @@ const kinds = (page) =>
     nodes.filter((n) => !n.closest('[data-testid="book-board"],[data-testid="book-turn"]')).map((n) => n.dataset.pageKind),
   );
 
-/** Samples every frame of a cover turn in the page, so the checks do not depend on how long a screenshot takes. */
 const recordBoard = (page) =>
   page.evaluate(() => {
     const log = { frames: 0, leftLeafWithBoard: 0, wrongHalf: 0, plateOnBoard: 0, done: false };

@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { LIMITS, MOBILE_SIZE, openBook, settled, waitForTurnEnd, watchSaves } from '../2026-12-17-journal-book-v2/flows/book.mjs';
 
-/** Markers through the book (approved 2026-12-22): one node per marker, overhangs on every page and the closed cover open their page, the today ribbon is a shortcut and takes a colour. */
 const PHONE_MAX_WIDTH = 600;
 const SETTLE_MS = 250;
 /** A page turn runs about 0.7 s: this lands in its middle. */
@@ -25,7 +24,6 @@ const putBook = (page, expectedRevision, documentJson) =>
     { expectedRevision, documentJson },
   );
 
-/** The first pages of the first chapter that has four: a chapter opens on a left page, so even pages are left ones. */
 async function fixtures(page) {
   const { tripId, pages } = await page.evaluate(async () => {
     const { trips } = await (await fetch('/api/atlas/journal', { credentials: 'include' })).json();
@@ -53,7 +51,6 @@ async function fixtures(page) {
   };
 }
 
-/** Chapter tabs start exactly where the paper ends, or the board of the closed book, like the notes that lie over them. */
 async function assertTabsStartAtTheEdge(page, label) {
   const wrong = await page.evaluate((reach) => {
     const TAB = '[data-testid="chapter-tab"], [data-testid="contents-tab"], [data-testid="chapter-flag"]';
@@ -75,7 +72,6 @@ async function assertTabsStartAtTheEdge(page, label) {
 const position = (page) => page.getByTestId('book-position').textContent();
 const openPages = (page) => page.evaluate(() => [...document.querySelectorAll('[data-testid="book-leaf-left"] [data-page-id], [data-testid="book-leaf-right"] [data-page-id]')].map((n) => n.getAttribute('data-page-id')));
 
-/** Marks every marker node, so a node made anew is told from one that was kept. */
 const tagNodes = (page) =>
   page.evaluate(() => {
     const nodes = [...document.querySelectorAll('[data-marker-slot="from"] > div > div')];
@@ -121,7 +117,6 @@ async function run(page, baseUrl, shot, touch, label) {
   try {
     await page.reload();
     await page.getByTestId('book').waitFor({ timeout: LIMITS.waitMs });
-    // The closed book: from wherever it opened, turn back to the cover.
     for (let i = 0; i < LIMITS.maxTurns && !(await page.locator('[data-testid="book-turn-prev"]').count() === 0); i += 1) {
       await page.keyboard.press('ArrowLeft');
       await waitForTurnEnd(page);
@@ -133,13 +128,11 @@ async function run(page, baseUrl, shot, touch, label) {
     assert.ok(total >= markers.length, `${label}: only ${total} of ${markers.length} markers are on the closed book`);
     assert.equal(await page.locator('[data-testid="today-ribbon"]').count(), 1, `${label}: no today ribbon on the closed book`);
 
-    // From the closed cover straight to a marked page.
     await press(page, '[data-marker-opens="flow-ribbon-3"][data-edge="bottom"]', touch);
     assert.ok((await openPages(page)).includes(pages[3]), `${label}: the ribbon did not open its page`);
     assert.equal(await keptNodes(page), total, `${label}: opening the book made markers anew`);
     await shot(`${label}-opened-at-ribbon`);
 
-    // Turn back and forth: the same nodes, and only the turned sheet's markers move.
     for (let i = 0; i < TURNS; i += 1) {
       const still = await restingBoxes(page);
       await page.keyboard.press(i % 4 < 2 ? 'ArrowLeft' : 'ArrowRight');
@@ -156,11 +149,9 @@ async function run(page, baseUrl, shot, touch, label) {
       if (i < 4) await shot(`${label}-after-turn-${i}`);
     }
 
-    // Every overhang is large enough and on the screen.
     const presses = await page.evaluate(() => [...document.querySelectorAll('[data-testid="marker-press"], [data-testid="today-ribbon"]')].map((n) => ({ id: n.dataset.markerOpens ?? 'today', edge: n.dataset.edge, ...n.getBoundingClientRect().toJSON() })));
     for (const box of presses) assert.ok(Math.min(box.width, box.height) >= MIN_PRESS_PX - 1, `${label}: ${box.id} (${box.edge}) takes a press on only ${box.width.toFixed(0)}x${box.height.toFixed(0)}`);
 
-    // The today ribbon: a shortcut from another page, in Read and in Design.
     await press(page, '[data-testid="today-ribbon"]', touch);
     assert.match((await page.getByTestId('today-ribbon-label').textContent()) ?? '', /^Today: Day \d+$/, `${label}: the shortcut did not open today`);
     await shot(`${label}-today`);
@@ -172,7 +163,6 @@ async function run(page, baseUrl, shot, touch, label) {
     await press(page, '[data-testid="today-ribbon"]', touch);
     assert.equal(await position(page), today, `${label}: the shortcut does not work while designing`);
 
-    // On its page it is selected and takes a colour.
     await page.locator('button[data-today-ribbon]').click({ position: { x: 20, y: 200 } });
     await page.getByTestId('marker-colour-forest').click();
     await page.waitForTimeout(SETTLE_MS);

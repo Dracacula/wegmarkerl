@@ -115,7 +115,6 @@ async function run(page, baseUrl, shot, touch, label) {
     assert.equal(await count(page, 'contents-day'), 0, `${label}: the index lists day rows`);
     await shot(`${label}-index-days-all`);
 
-    // "+N more" opens the chapter it belongs to, the way the chapter row does.
     await press(page.getByTestId('contents-design-ledger'), touch);
     const more = page.getByTestId('contents-more-days').first();
     if ((await more.count()) > 0) {

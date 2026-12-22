@@ -28,7 +28,6 @@ const box = async (page, id) => {
   return b;
 };
 
-/** Turns forward until a page of an editable chapter that is a day page is on screen. */
 async function findDayPage(page) {
   for (let step = 0; step <= LIMITS.maxTurns; step += 1) {
     const here = await pagesInView(page);
@@ -224,7 +223,6 @@ export default async function ({ page, baseUrl, viewport, shot }) {
   } catch (error) {
     failure = error;
   } finally {
-    // The demo book must end exactly as it was found, also after a failure.
     await page.mouse.up().catch(() => {});
     await page.keyboard.press('Escape').catch(() => {});
     if ((await page.getByTestId('design-toggle').getAttribute('aria-checked').catch(() => null)) !== 'true') await page.getByTestId('design-toggle').click().catch(() => {});

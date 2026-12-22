@@ -23,7 +23,6 @@ export async function closeSheet(page) {
   await sheetOf(page).waitFor({ state: 'detached', timeout: LIMITS.waitMs });
 }
 
-/** Opens the sheet, taps the nth rail page and waits for the sheet to close and the turn to end. */
 export async function jumpToRail(page, index) {
   await openSheet(page);
   await railItems(page).nth(index).click();

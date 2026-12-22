@@ -30,7 +30,6 @@ const api = (page, method, path, body) =>
     { method, path, body },
   );
 
-/** A chapter page carries Share too, so the group is measured at its fullest there. */
 async function openChapterBook(page, baseUrl) {
   const { trips } = await api(page, 'GET', JOURNAL_ENDPOINT);
   const trip = trips.find((candidate) => candidate.activeChapter && candidate.role !== 'Viewer');
@@ -76,7 +75,6 @@ async function leaveDesign(page) {
   await page.getByTestId('design-toggle').waitFor({ timeout: LIMITS.waitMs });
 }
 
-/** The app header's book actions fold by room: at 1100 and 1024 px, reading and designing, in English and German, they stay clear of the centred switch. */
 export default async function ({ page, baseUrl, viewport, shot }) {
   if (viewport.width < DESKTOP_MIN_WIDTH) return;
   await openChapterBook(page, baseUrl);

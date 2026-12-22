@@ -6,7 +6,6 @@ import { LIMITS, MOBILE_SIZE, openBook, settled, stableBox, waitForTurnEnd, watc
 import { centre, setTheme } from '../../ui-check/helpers.mjs';
 
 const PHONE_MAX_WIDTH = 600;
-/** Below every plate and clear of the edge-tap strips, which turn the page on a phone. */
 const EMPTY_PAPER_Y = 0.88;
 const SETTLE_MS = 300;
 const SAVE_WAIT_MS = 4000;
@@ -132,7 +131,6 @@ async function run(page, baseUrl, shot, touch, cdp, label) {
     assert.equal(await page.getByTestId('book-bookplate-note').count(), 0, `${label}: the ex libris shows a note`);
     await press(page, input, page.getByTestId('bookplate-design-library-card'));
 
-    // A sticker from the tray lands on the bookplate page once that page has been pressed, and can be dragged.
     const endpaper = await page.getByTestId('book-endpaper').boundingBox();
     await input.tap(endpaper.x + endpaper.width / 2, endpaper.y + endpaper.height * EMPTY_PAPER_Y);
     await page.waitForTimeout(SETTLE_MS);
@@ -166,7 +164,6 @@ async function run(page, baseUrl, shot, touch, cdp, label) {
     await page.screenshot({ path: path.join(SHOT_DIR, `${label}-failure.png`) }).catch(() => {});
   }
 
-  // Put the demo book back through the UI: a reload has emptied the undo history.
   try {
     if ((await page.locator('[data-testid="design-toggle"][aria-checked="true"]').count()) === 0) await page.getByTestId('design-toggle').click();
     await page.getByTestId('tray').waitFor({ timeout: LIMITS.waitMs });

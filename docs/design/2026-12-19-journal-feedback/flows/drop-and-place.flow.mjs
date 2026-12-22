@@ -147,7 +147,6 @@ const NOTE_BAND_PCT = 24;
 const BAND_FROM_PCT = 8;
 const BAND_TO_PCT = 94;
 
-/** A page with room for the tray's note: a horizontal band no element touches. */
 function hasFreeBand(node) {
   const spans = node.elements.map((e) => [((e.y - node.y) / node.h) * 100, ((e.y + e.h - node.y) / node.h) * 100]).sort((a, b) => a[0] - b[0]);
   let cursor = BAND_FROM_PCT;
@@ -196,7 +195,6 @@ const rawChapters = (page) =>
     return trips.filter((t) => t.activeChapter).map((t) => ({ tripId: t.tripId, chapterId: t.activeChapter.id, revision: t.activeChapter.revision, documentJson: t.activeChapter.documentJson }));
   });
 
-/** A reload drops the undo history, so a persisted change goes back by writing the chapter as it was found. */
 async function writeBack(page, before) {
   const now = new Map((await rawChapters(page)).map((c) => [c.chapterId, c]));
   for (const chapter of before) {

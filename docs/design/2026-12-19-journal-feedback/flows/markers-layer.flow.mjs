@@ -13,7 +13,6 @@ const DRAG_STEPS = 14;
 const DRAG_DELTA = { x: 70, y: 50 };
 const MOVE_MIN_PX = 25;
 const OVERHANG_CAP = 0.45;
-/** Over the spine a sticky may hang further, up to half. */
 const SPINE_CAP = 0.5;
 const TOLERANCE_PX = 1.5;
 const PERSIST_TOLERANCE_PCT = 0.5;
@@ -130,7 +129,6 @@ async function run(page, baseUrl, shot, touch, cdp, label) {
     assert.match(family, /Kalam/i, `${label}: the sticky is not set in the handwriting font`);
     await shot(`${label}-markers-reading`);
 
-    // Turning away keeps every marker in the book; turning back shows them on their page again.
     await page.keyboard.press('ArrowRight');
     await waitForTurnEnd(page);
     await page.waitForTimeout(SETTLE_MS);
@@ -177,7 +175,6 @@ async function run(page, baseUrl, shot, touch, cdp, label) {
     assert.equal(await position(page), counter, `${label}: dragging the sticky turned the page`);
     assert.equal(await sticky(page).getAttribute('data-selected'), 'true', `${label}: the sticky lost its selection`);
 
-    // A drag far past the page edge stops at the overhang cap: 45 % at an outer edge, 50 % over the spine.
     const overhangAt = async (from, towards) => {
       await input.drag(centre(from.box), { x: towards, y: centre(from.box).y });
       await page.waitForTimeout(SETTLE_MS);
@@ -187,7 +184,6 @@ async function run(page, baseUrl, shot, touch, cdp, label) {
     };
     let capped;
     if (touch) {
-      // The phone shows one page: one of its two sides is the spine.
       const one = await overhangAt(moved, 1);
       const other = await overhangAt(one.at, 389);
       for (const edge of [one, other]) assert.ok(edge.past <= SPINE_CAP * edge.at.box.width + TOLERANCE_PX, `${label}: ${edge.past.toFixed(1)}px of a ${edge.at.box.width.toFixed(1)}px sticky hang past the page`);
@@ -208,7 +204,6 @@ async function run(page, baseUrl, shot, touch, cdp, label) {
     const saved = JSON.parse((await bookDto(page)).documentJson).markers.find((marker) => marker.id === STICKY.id);
     assert.ok(Math.abs(saved.x - placed.x) < PERSIST_TOLERANCE_PCT && Math.abs(saved.y - placed.y) < PERSIST_TOLERANCE_PCT, `${label}: the saved position (${saved.x}, ${saved.y}) is not where it sits (${placed.x.toFixed(1)}, ${placed.y.toFixed(1)})`);
 
-    // Ctrl+Z puts the whole drag back in one step.
     await page.keyboard.press('Control+z');
     await page.waitForTimeout(SETTLE_MS);
     const undone = await stickyShare(page);
@@ -228,7 +223,6 @@ async function run(page, baseUrl, shot, touch, cdp, label) {
     await page.screenshot({ path: path.join(SHOT_DIR, `${label}-failure.png`) }).catch(() => {});
   }
 
-  // The demo book goes back exactly as the flow found it.
   await settled(page, saves).catch(() => {});
   const current = await bookDto(page);
   const restored = await putBook(page, current.revision, original.documentJson);

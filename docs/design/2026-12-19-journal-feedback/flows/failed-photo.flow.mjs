@@ -5,10 +5,8 @@ const TURN_LAYERS = '[data-testid="book-turn"], [data-testid="book-board"], [dat
 const TRIGGER = 'button[aria-label^="Open photo"]';
 const MISSING = '[data-testid="book-image-missing"]';
 const MIN_GROUP = 2;
-/** Pages show a small version, the viewer the original of the same photo. */
 const originalOf = (url) => url.split('?')[0];
 
-/** The photo groups (gallery, strip) on the visible pages: element id and the image URLs a reader can open. */
 const visibleGroups = (page) =>
   page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *) [data-element-id]').evaluateAll(
     (nodes, { layers, trigger }) =>

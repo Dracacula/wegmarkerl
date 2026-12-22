@@ -29,7 +29,6 @@ const putBook = (page, expectedRevision, documentJson) =>
   );
 const storedMarkers = async (page) => JSON.parse((await bookDto(page)).documentJson).markers ?? [];
 
-/** Real touch events through CDP on a phone, the mouse on a desktop. */
 function pointer(page, touch, cdp) {
   let clock = Date.now() / 1000;
   const send = (type, x, y) => {
@@ -122,7 +121,6 @@ async function run(page, baseUrl, shot, touch, cdp, label) {
     await shot(`${label}-sticky-selected`);
 
     const desktopOnly = async () => {
-      // Write on it in place.
       await sticky.node.dblclick();
       const field = page.getByTestId('marker-sticky-text');
       await field.waitFor({ timeout: LIMITS.waitMs });
@@ -133,7 +131,6 @@ async function run(page, baseUrl, shot, touch, cdp, label) {
       assert.equal(await page.getByTestId('marker-sticky-text').count(), 0, `${label}: the text field stayed open after Enter`);
       assert.match(await sticky.node.innerText(), /camera/, `${label}: the typed text is not on the sticky`);
   
-      // A tint is one undo step.
       const paper = () => sticky.node.getByTestId('sticky-paper').locator(':scope > div').first().evaluate((el) => getComputedStyle(el).backgroundColor);
       const butter = await paper();
       await input.press(page.getByTestId('marker-tint-rose'));
@@ -142,7 +139,6 @@ async function run(page, baseUrl, shot, touch, cdp, label) {
       await page.waitForTimeout(SETTLE_MS);
       assert.equal(await paper(), butter, `${label}: undo did not bring the paper back`);
   
-      // Drag it over the page edge: the overhang stops at the cap and the page stays.
       const here = await stableBox(sticky.node);
       const leafBox = await stableBox(sticky.leaf);
       await input.drag(centre(here), { x: 1279, y: centre(here).y });
@@ -154,7 +150,6 @@ async function run(page, baseUrl, shot, touch, cdp, label) {
       assert.equal(await position(page), counter, `${label}: dragging turned the page`);
       await shot(`${label}-sticky-overhang`);
   
-      // A ribbon and a chapter tab: the tab is on the outer edge, not the gutter.
       const ribbon = await tapAdd(page, input, 'ribbon', label);
       const tab = await tapAdd(page, input, 'tab', label);
       const tabLeaf = await stableBox(tab.leaf);
@@ -175,7 +170,6 @@ async function run(page, baseUrl, shot, touch, cdp, label) {
       assert.match(await tab.node.innerText(), /Lake days/, `${label}: the tab label did not show`);
       await shot(`${label}-ribbon-and-tab`);
   
-      // Drag a tile onto the page.
       const beforeDrop = await markerIds(page);
       await page.getByTestId('tray-tab-page-markers').click();
       const tile = centre(await stableBox(page.getByTestId('marker-tile-sticky')));
@@ -188,12 +182,10 @@ async function run(page, baseUrl, shot, touch, cdp, label) {
       assert.equal(await page.locator(`[data-marker-id="${dropped}"]`).getAttribute('data-selected'), 'true', `${label}: the dropped marker is not selected`);
       await shot(`${label}-tile-dropped`);
   
-      // The Delete key removes the selected marker.
       await page.keyboard.press('Delete');
       await page.waitForTimeout(SETTLE_MS);
       assert.equal(await page.locator(`[data-marker-id="${dropped}"]`).count(), 0, `${label}: Delete left the dropped sticky`);
   
-      // Everything saved survives a reload.
       await settled(page, saves);
       const placed = (await storedMarkers(page)).find((m) => m.id === sticky.id);
       assert.equal(placed.text, STICKY_TEXT, `${label}: the sticky text was not saved`);
@@ -213,7 +205,6 @@ async function run(page, baseUrl, shot, touch, cdp, label) {
   
     };
     if (touch) {
-      // Phone: a double tap writes on it, the same tray adds, the selected tab deletes.
       await input.doubleTap(centre(await stableBox(sticky.node)));
       await page.getByTestId('marker-sticky-text').waitFor({ timeout: LIMITS.waitMs });
       assert.equal(await position(page), counter, `${label}: double-tapping turned the page`);
@@ -234,7 +225,6 @@ async function run(page, baseUrl, shot, touch, cdp, label) {
     await page.screenshot({ path: path.join(SHOT_DIR, `${label}-failure.png`) }).catch(() => {});
   }
 
-  // The demo book goes back exactly as the flow found it.
   await settled(page, saves).catch(() => {});
   const current = await bookDto(page);
   const restored = await putBook(page, current.revision, original.documentJson);

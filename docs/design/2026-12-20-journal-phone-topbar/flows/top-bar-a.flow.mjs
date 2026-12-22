@@ -29,7 +29,6 @@ async function touchPage(page, options) {
   return { context, touch: await context.newPage() };
 }
 
-/** A control's touch target is its box grown by its ::before extension. */
 const targets = (page) =>
   page.getByTestId('phone-header').evaluate((bar) =>
     [...bar.querySelectorAll('button, a')]

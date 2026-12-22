@@ -132,7 +132,6 @@ async function assertControlsFit(page, label) {
     const clipped = rects.filter(({ r }) => r.right > panel.right + 0.5 || r.left < panel.left - 0.5).map(({ id }) => id);
     const touching = [];
     rects.forEach((a, i) => rects.slice(i + 1).forEach((b) => {
-      // A swatch's button is a hit area around a smaller visible dot, so swatches may touch; chips are their button and must not.
       const room = /^cover-linen-/.test(a.id) || /^cover-linen-/.test(b.id) ? 0.5 : -1;
       if (Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > room && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > room) touching.push(`${a.id}/${b.id}`);
     }));

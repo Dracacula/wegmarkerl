@@ -125,7 +125,6 @@ async function phone(page, baseUrl, shot) {
   assert.ok(flags.length > 1, 'phone: no flags');
   for (const width of flags) assert.ok(width <= 11, `phone: a flag is ${width}px wide`);
   await shot('phone-flags');
-  // A note or tab marker may lie over part of the strip; the rest of it stays pressable.
   const free = await page.evaluate(({ x, y, width, height }) => {
     for (let at = y + 4; at < y + height; at += 4) if (document.elementFromPoint(x + width - 4, at)?.closest('[data-testid="chapter-flags"]')) return { x: x + width - 4, y: at };
     return null;

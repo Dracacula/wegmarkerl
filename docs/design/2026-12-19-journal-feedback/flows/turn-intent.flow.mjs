@@ -13,7 +13,6 @@ const STILL_PX = 1;
 /** The book follows the tray's new height a moment after a press (`DOUBLE_PRESS_MS`). */
 const RESCALE_WAIT_MS = 700;
 const SPOT_GRID = 14;
-/** Both inside the edge-tap zone; markers that stick out take the outer 24 px of the page where they are. */
 const EDGE_INSETS_PX = [12, 32];
 /** The browser moves a tap this close to a button onto the button. */
 const CONTROL_CLEARANCE_PX = 24;
@@ -25,7 +24,6 @@ const pageKeys = (page) =>
 const pause = (ms = STEP_MS) => new Promise((resolve) => setTimeout(resolve, ms));
 const lerp = (a, b, i) => ({ x: a.x + ((b.x - a.x) * i) / DRAG_STEPS, y: a.y + ((b.y - a.y) * i) / DRAG_STEPS });
 
-/** One input surface per pointer kind: a mouse on the desktop page, real touch events through CDP on the phone. */
 function mouseInput(page) {
   return {
     kind: 'mouse',
@@ -143,7 +141,6 @@ async function run(page, input) {
   const note = page.locator(`[data-element-id="${id}"]`).first();
   const keys = await pageKeys(page);
 
-  // Read mode: a tap on an element does not turn.
   const readBox = await note.boundingBox();
   await input.tap(centre(readBox).x, centre(readBox).y);
   await expectNoTurn(page, keys, `${label}: tapping an element`);
@@ -152,7 +149,6 @@ async function run(page, input) {
   const start = await stableBox(note);
   const placed = await placeOnPage(note);
 
-  // Design mode: a mouse drag on an unselected element only selects it. A finger swipe over it turns the page and selects nothing, its tap selects.
   const first = centre(start);
   if (input.kind === 'touch') {
     await input.drag(first, { x: first.x - SWIPE_PX, y: first.y });
@@ -176,14 +172,12 @@ async function run(page, input) {
   assert.ok(Math.abs(moved.x - DRAG_DELTA.x) <= DRAG_TOLERANCE_PX && Math.abs(moved.y - DRAG_DELTA.y) <= DRAG_TOLERANCE_PX, `${label}: dragging the selected note moved it by ${JSON.stringify(moved)}, expected about ${JSON.stringify(DRAG_DELTA)}`);
   await expectNoTurn(page, keys, `${label}: dragging a selected element`);
 
-  // With a selection, a swipe on empty paper only deselects.
   const spot = await emptyPaperSpot(page);
   assert.ok(spot, `${label}: no empty paper`);
   await input.drag(spot, { x: spot.x - SWIPE_PX, y: spot.y });
   await expectNoTurn(page, keys, `${label}: a swipe on empty paper while an element was selected`);
   await page.getByTestId('item-tag').waitFor({ state: 'detached', timeout: LIMITS.waitMs });
 
-  // Editing a note: pressing and dragging next to it never turns.
   await page.waitForTimeout(RESCALE_WAIT_MS);
   const now = await stableBox(note);
   await input.doubleTap(centre(now).x, centre(now).y);
@@ -196,7 +190,6 @@ async function run(page, input) {
   await expectNoTurn(page, keys, `${label}: a swipe on paper while a note was being edited`);
   await page.keyboard.press('Escape');
 
-  // Nothing selected, nothing edited: a drag on empty paper turns, with a finger or a mouse; a mouse click there does not.
   await page.mouse.move(0, 0);
   const free = await emptyPaperSpot(page);
   if (input.kind === 'mouse') {
