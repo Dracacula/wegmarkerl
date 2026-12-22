@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
+import { copyToClipboard } from '@/lib/clipboard';
 import type { ShareLinkDto } from '@/lib/types';
 import { SHARE_LINKS, shareLinksKey } from '../config/sharing';
 
@@ -75,9 +76,7 @@ export function useChapterLinks({ tripId, enabled, untitled }: Options) {
 
   const copy = useCallback(async (link: ShareLinkDto) => {
     if (timer.current) clearTimeout(timer.current);
-    try {
-      await navigator.clipboard.writeText(shareUrlOf(link));
-    } catch {
+    if (!(await copyToClipboard(shareUrlOf(link)))) {
       setCopiedId(null);
       setCopyFailed(true);
       return;

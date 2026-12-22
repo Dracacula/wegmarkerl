@@ -1378,7 +1378,7 @@
           "rain": "Regen",
           "snow": "Schneefall",
           "storm": "Gewitter",
-          "clear-night": "Sternenklar"
+          "windy": "Windig"
         }
       },
       "dayStopsHeading": "Stationen · Tag {{day}}",

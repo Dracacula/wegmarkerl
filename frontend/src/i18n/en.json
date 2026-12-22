@@ -1378,7 +1378,7 @@
           "rain": "Rain",
           "snow": "Snowfall",
           "storm": "Storm",
-          "clear-night": "Starry night"
+          "windy": "Windy"
         }
       },
       "dayStopsHeading": "Day {{day}} stops",

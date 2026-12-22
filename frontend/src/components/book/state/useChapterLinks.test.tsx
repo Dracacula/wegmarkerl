@@ -183,4 +183,18 @@ describe('useChapterLinks copy', () => {
     expect(result.current.copiedId).toBeNull();
     expect(result.current.copyFailed).toBe(true);
   });
+
+  it('copies over plain HTTP, where the Clipboard API is missing', async () => {
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+    const execCommand = vi.fn().mockReturnValue(true);
+    Object.defineProperty(document, 'execCommand', { value: execCommand, configurable: true });
+    const { result } = setup();
+    await act(async () => {
+      await result.current.copy(link('a'));
+    });
+    expect(execCommand).toHaveBeenCalledWith('copy');
+    expect(result.current.copiedId).toBe('a');
+    expect(result.current.copyFailed).toBe(false);
+    Reflect.deleteProperty(document, 'execCommand');
+  });
 });
