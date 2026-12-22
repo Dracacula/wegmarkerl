@@ -20,6 +20,7 @@ import { useMarkerDrag } from './useMarkerDrag';
 import { MARKER_CATALOG } from '../domain/catalog';
 import type { UseBookResult } from '../state/useBook';
 import { MARKER } from '../selectors';
+import { ARROW_DELTA } from '../domain/arrows';
 
 interface Options {
   design: boolean;
@@ -32,8 +33,6 @@ interface Options {
   settle(marker: JournalMarker, dir?: 1 | -1): JournalMarker;
   onSelected(): void;
 }
-
-const ARROW_DELTA: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
 const FOCUSED_CONTROL = 'button, a[href], [role="button"], [role="tab"]';
 

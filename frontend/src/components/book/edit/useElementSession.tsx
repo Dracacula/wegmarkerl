@@ -30,6 +30,7 @@ import type { PhotoPickRequest } from './PhotoPickerDialog';
 import type { DropResult, ElementRef } from './useDragController';
 import type { PhotoFitRequest } from './usePhotoPicker';
 import type { PageRef } from './useTraySession';
+import { ARROW_DELTA } from '../domain/arrows';
 
 interface Options {
   book: Pick<UseBookResult, 'chapter' | 'history' | 'sequence' | 'trips'>;
@@ -39,13 +40,6 @@ interface Options {
   pickPhoto(request: PhotoPickRequest): void;
   openFit(request: PhotoFitRequest): void;
 }
-
-const ARROW_DELTA: Record<string, [number, number]> = {
-  ArrowLeft: [-1, 0],
-  ArrowRight: [1, 0],
-  ArrowUp: [0, -1],
-  ArrowDown: [0, 1],
-};
 
 function tileRatioOf(elementId: string, photoId: string): number | undefined {
   const tile = document.querySelector<HTMLElement>(`[data-element-id="${CSS.escape(elementId)}"] [${FIT_TILE_ATTR}="${CSS.escape(photoId)}"]`);

@@ -3,6 +3,7 @@ import {
   TURN_HORIZONTAL_RATIO,
   TURN_START_PX,
 } from '../config/motion';
+import { ARROW_DELTA } from './arrows';
 
 export type Input = {
   pointer: 'mouse' | 'touch' | 'pen';
@@ -40,7 +41,7 @@ export function decide(input: Input): Decision {
   }
 }
 
-const ARROWS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+const ARROWS = new Set(Object.keys(ARROW_DELTA));
 const TURN_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown']);
 
 export function keyAction(key: string, hasSelection: boolean): 'nudge' | 'turn' | 'none' {

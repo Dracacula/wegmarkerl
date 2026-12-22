@@ -6,6 +6,7 @@ import { TabColourSwatches } from './TabColourSwatches';
 import { tabIcon } from './pageTabs';
 import type { TrayPageTab } from './Tray';
 import type { BookEdits } from '../state/editingApi';
+import { ARROW_DELTA } from '../domain/arrows';
 
 export interface RibbonTarget {
   colour: string | undefined;
@@ -22,7 +23,6 @@ interface Options extends RibbonTarget {
 }
 
 const HEADING: Record<string, 1 | -1> = { ArrowLeft: -1, ArrowRight: 1 };
-const ARROWS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
 
 export function useRibbonSession({ design, blocked, onSelected, colour, foil, edits, stepped }: Options) {
   const { t } = useTranslation();
@@ -59,7 +59,7 @@ export function useRibbonSession({ design, blocked, onSelected, colour, foil, ed
     }
     const heading = HEADING[event.key];
     if (heading) edits.ribbon.nudge(stepped(heading));
-    return ARROWS.includes(event.key);
+    return event.key in ARROW_DELTA;
   };
 
   const own = colour !== undefined && colour !== 'brass';
