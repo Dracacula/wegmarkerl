@@ -85,7 +85,7 @@ function Tile({ type, opts, label, status, icon, touchAction, onAdd }: TileProps
 
 function TypeIcon({ type }: { type: JournalElementType }) {
   const Icon = TRAY_TYPE_ICONS[type];
-  return <Icon aria-hidden="true" width={22} height={22} strokeWidth={1.6} />;
+  return <Icon aria-hidden="true" width={TRAY.tile.iconPx} height={TRAY.tile.iconPx} strokeWidth={1.5} />;
 }
 
 export function Tray({ page, chapter, trip, variant, idle = false, layoutsRequest = 0, element, elementRequest = 0, onOption, pageTabs = NO_PAGE_TABS, onAdd, onApplyLayout }: TrayProps) {
@@ -149,9 +149,10 @@ export function Tray({ page, chapter, trip, variant, idle = false, layoutsReques
   const layoutsTitle = page.kind === 'day' && dayNumber != null ? t('book.tray.layoutsForDay', { number: dayNumber }) : t('book.tray.layoutsForPage');
   const suggested = chapter.fillMode === 'assist' && page.kind === 'day' ? suggestedLayoutIds({ page, trip }) : [];
   const side = variant === 'side';
+  const touchAction = side ? 'pan-y' : 'pan-x';
 
   const tile = (type: JournalElementType, opts?: TrayAddOptions, label = t(`book.design.type.${type}`), icon: ReactNode = <TypeIcon type={type} />) => (
-    <Tile key={`${type}:${trayOptionValue(type, opts) ?? ''}`} type={type} opts={opts} label={label} icon={icon} status={idle ? { disabled: true } : trayItemStatus(type, opts, ctx)} touchAction={side ? 'pan-y' : 'pan-x'} onAdd={onAdd} />
+    <Tile key={`${type}:${trayOptionValue(type, opts) ?? ''}`} type={type} opts={opts} label={label} icon={icon} status={idle ? { disabled: true } : trayItemStatus(type, opts, ctx)} touchAction={touchAction} onAdd={onAdd} />
   );
 
   const itemsOf = (type: JournalElementType): ReactNode => {
@@ -211,7 +212,7 @@ export function Tray({ page, chapter, trip, variant, idle = false, layoutsReques
         ) : onElement ? (
           <ElementOptions element={elementTab.element} groups={elementTab.groups} tint={elementTab.tint} onOption={onOption!} touch={touch} wrap={wrap} />
         ) : tab === 'layouts' ? (
-          <LayoutPicker currentLayoutId={page.layoutId} suggested={suggested} disabled={idle} onApply={onApplyLayout} />
+          <LayoutPicker currentLayoutId={page.layoutId} suggested={suggested} disabled={idle} touchAction={touchAction} onApply={onApplyLayout} />
         ) : (
           group.items?.map((type) => itemsOf(type))
         )

@@ -2,8 +2,7 @@ import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { dividerStyleOf } from '../config/chapterTabs';
 import { CHAPTER_COLOUR_TOKENS, CHAPTER_INK_TOKENS } from '../config/contentsDesigns';
-import { RIBBON, RIBBON_STYLE, TAB_STYLE, TABS, tabPadding } from '../config/shell';
-import { PhoneRibbon } from './PhoneRibbon';
+import { clippedTabMark, TAB_STYLE, TABS, tabPadding } from '../config/shell';
 import type { TabItem } from '../domain/bookNavigation';
 
 const LABEL_STYLE: CSSProperties = {
@@ -36,7 +35,7 @@ export function ChapterTabs({ items, hidden, onSelect, onMore }: ChapterTabsProp
       {items.map((item) => {
         const coloured = item.kind === 'chapter' && item.colour !== undefined;
         const shape = dividerStyleOf(item.divider);
-        return (
+        const tab = (
           <button
             key={item.key}
             type="button"
@@ -50,14 +49,14 @@ export function ChapterTabs({ items, hidden, onSelect, onMore }: ChapterTabsProp
               writingMode: 'vertical-rl',
               minHeight: TABS.minHeight,
               maxHeight: TABS.maxHeight,
-              padding: tabPadding(item.active, coloured ? shape.tailPad : 0),
+              padding: tabPadding(coloured ? shape.tailPad : 0),
               borderRadius: coloured ? shape.radius : TAB_STYLE.radius,
               ...(coloured
                 ? {
                     clipPath: shape.clip,
                     background: CHAPTER_COLOUR_TOKENS[item.colour!],
                     color: CHAPTER_INK_TOKENS[item.colour!],
-                    boxShadow: shape.clip ? (item.active ? TAB_STYLE.insetActive : undefined) : item.active ? TAB_STYLE.shadowActiveColour : TAB_STYLE.shadowIdle,
+                    boxShadow: shape.clip ? undefined : item.active ? TAB_STYLE.shadowActiveColour : TAB_STYLE.shadowIdle,
                   }
                 : {
                     background: item.active ? 'var(--book-paper)' : 'var(--book-paper-warm)',
@@ -72,6 +71,13 @@ export function ChapterTabs({ items, hidden, onSelect, onMore }: ChapterTabsProp
             </span>
           </button>
         );
+        if (!coloured || !shape.clip) return tab;
+        // Around every clipped tab, open or not: adding it on opening would remount the button and drop focus.
+        return (
+          <span key={item.key} className="flex flex-col" style={{ filter: item.active ? clippedTabMark(TAB_STYLE.colourMark) : undefined }}>
+            {tab}
+          </span>
+        );
       })}
       {hidden > 0 && (
         <button
@@ -85,31 +91,5 @@ export function ChapterTabs({ items, hidden, onSelect, onMore }: ChapterTabsProp
         </button>
       )}
     </div>
-  );
-}
-
-export type RibbonPlacement = 'spread' | 'cover' | 'single';
-
-/** The ribbon always marks today; on the desk its tail sticks out of the book and opens that page. */
-export function TodayRibbon({ placement, date, latest, onOpen }: { placement: RibbonPlacement; date: string; latest: boolean; onOpen(): void }) {
-  const { t } = useTranslation();
-  if (placement === 'single') return <PhoneRibbon date={date} latest={latest} onOpen={onOpen} />;
-  return (
-    <button
-      type="button"
-      data-testid="today-ribbon"
-      aria-label={t(latest ? 'book.ribbon.goToLatest' : 'book.ribbon.goToToday', { date })}
-      onClick={onOpen}
-      className={`absolute z-[4] border-0 p-0 ${FOCUS}`}
-      style={{
-        width: RIBBON.w,
-        left: placement === 'cover' ? RIBBON.coverLeft : RIBBON.spreadLeft,
-        top: `calc(100% - ${RIBBON.tailTopInset}px)`,
-        height: RIBBON.tailH,
-        background: 'var(--book-ribbon)',
-        boxShadow: RIBBON_STYLE.shadow,
-        clipPath: RIBBON_STYLE.clip,
-      }}
-    />
   );
 }

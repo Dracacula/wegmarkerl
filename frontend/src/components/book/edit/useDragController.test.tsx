@@ -143,15 +143,36 @@ describe('useDragController', () => {
     expect(onCommit.mock.calls[0][0].box.x).not.toBe(el.x);
   });
 
-  it.each(['mouse', 'touch'] as const)('%s: a horizontal drag on an unselected element selects and carries it instead of turning', (pointerType) => {
-    const { onCommit, select } = setup({ selected: null });
+  it.each(['mouse', 'touch', 'pen'] as const)('%s: moving during the press on an unselected element only selects it', (pointerType) => {
+    const { onCommit, select, opts } = setup({ selected: null });
     const t = { pointerId: 1, pointerType };
     fireEvent.pointerDown(screen.getByTestId('el'), { ...t, clientX: 100, clientY: 100, button: 0 });
     fireEvent.pointerMove(screen.getByTestId('book'), { ...t, clientX: 160, clientY: 102 });
-    expect(screen.getByTestId('carried-clone')).toBeInTheDocument();
-    expect(select).toHaveBeenCalledWith({ tripId: TRIP, pageId: 'L', elementId: 'e1' });
+    vi.advanceTimersByTime(FRAME_MS);
+    expect(screen.queryByTestId('carried-clone')).toBeNull();
     fireEvent.pointerUp(screen.getByTestId('book'), { ...t, clientX: 160, clientY: 102 });
-    expect(onCommit).toHaveBeenCalledOnce();
+    expect(select).toHaveBeenCalledExactlyOnceWith({ tripId: TRIP, pageId: 'L', elementId: 'e1' });
+    expect(onCommit).not.toHaveBeenCalled();
+    expect(opts.update).not.toHaveBeenCalled();
+    expect(opts.commit).not.toHaveBeenCalled();
+  });
+
+  it('a second finger on an unselected element does not pinch it', () => {
+    const { opts } = setup({ selected: null });
+    const el = screen.getByTestId('el');
+    fireEvent.pointerDown(el, { pointerId: 1, pointerType: 'touch', clientX: 100, clientY: 100, button: 0 });
+    fireEvent.pointerDown(el, { pointerId: 2, pointerType: 'touch', clientX: 160, clientY: 100, button: 0 });
+    fireEvent.pointerMove(screen.getByTestId('book'), { pointerId: 2, pointerType: 'touch', clientX: 220, clientY: 100 });
+    expect(opts.commit).not.toHaveBeenCalled();
+  });
+
+  it('a leftover text selection is cleared when a handle edit starts', () => {
+    setup();
+    const removeAllRanges = vi.fn();
+    vi.spyOn(window, 'getSelection').mockReturnValue({ removeAllRanges } as unknown as Selection);
+    fireEvent.pointerDown(screen.getByTestId('handle'), { pointerId: 1, pointerType: 'mouse', clientX: 100, clientY: 100, button: 0 });
+    move(160, 150);
+    expect(removeAllRanges).toHaveBeenCalled();
   });
 
   it('a press on empty paper while an element is selected deselects it', () => {

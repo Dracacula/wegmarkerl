@@ -5,16 +5,18 @@ import { MARKER_CATALOG } from './catalog';
 import {
   clampOffset,
   clampSticky,
+  crossSpine,
   edgeBox,
   nearestEdge,
   nudgeMarker,
   resizeSticky,
   slideEdgeMarker,
+  spineSideOf,
   stickyHeightPct,
 } from './markerGeometry';
 import type { JournalMarker } from './bookMarkers';
 
-const { maxOverhangFraction: CAP, sticky } = MARKER_CATALOG;
+const { maxOverhangFraction: CAP, spineOverhangFraction: SPINE, sticky } = MARKER_CATALOG;
 const mid = (sticky.minW + sticky.maxW) / 2;
 
 describe('clampSticky', () => {
@@ -22,16 +24,24 @@ describe('clampSticky', () => {
     expect(clampSticky({ x: 30, y: 40, w: mid })).toEqual({ x: 30, y: 40, w: mid });
   });
 
-  it('allows exactly 45 % of its own width past the left and right edges', () => {
+  it('without a spine side allows what the server stores: half its width past either side edge', () => {
     const w = 20;
-    expect(clampSticky({ x: -CAP * w, y: 10, w }).x).toBeCloseTo(-CAP * w);
-    expect(clampSticky({ x: 100 - w + CAP * w, y: 10, w }).x).toBeCloseTo(100 - w + CAP * w);
+    expect(clampSticky({ x: -50, y: 10, w }).x).toBeCloseTo(-SPINE * w);
+    expect(clampSticky({ x: 150, y: 10, w }).x).toBeCloseTo(100 - w + SPINE * w);
   });
 
-  it('pulls a sticky that lies further out back to the 45 % line', () => {
+  it('allows half its width on the spine side and 45 % on the outer side', () => {
     const w = 20;
-    expect(clampSticky({ x: -50, y: 10, w }).x).toBeCloseTo(-CAP * w);
-    expect(clampSticky({ x: 150, y: 10, w }).x).toBeCloseTo(100 - w + CAP * w);
+    expect(clampSticky({ x: -50, y: 10, w }, 'left').x).toBeCloseTo(-SPINE * w);
+    expect(clampSticky({ x: 150, y: 10, w }, 'left').x).toBeCloseTo(100 - w + CAP * w);
+    expect(clampSticky({ x: -50, y: 10, w }, 'right').x).toBeCloseTo(-CAP * w);
+    expect(clampSticky({ x: 150, y: 10, w }, 'right').x).toBeCloseTo(100 - w + SPINE * w);
+  });
+
+  it('keeps the spine side through a resize and a nudge', () => {
+    const marker = { id: 's', kind: 'sticky', anchor: {}, x: -50, y: 10, w: 20, rotation: 0 } as JournalMarker;
+    expect(nudgeMarker(marker, 0, 0, 1, 'right').x).toBeCloseTo(-CAP * 20);
+    expect(resizeSticky({ x: -50, y: 10, w: 20 }, 0, 0, 0, 400, 'right').x).toBeCloseTo(-CAP * 20);
   });
 
   it('measures the vertical overhang against its own height, not the width', () => {
@@ -47,8 +57,29 @@ describe('clampSticky', () => {
   });
 
   it('re-clamps the position when a wider width would push it past the cap', () => {
-    const { x, w } = clampSticky({ x: 100 - 12 + CAP * 12, y: 10, w: sticky.maxW });
+    const { x, w } = clampSticky({ x: 100 - 12 + CAP * 12, y: 10, w: sticky.maxW }, 'left');
     expect(x + w - 100).toBeLessThanOrEqual(CAP * w + 1e-9);
+  });
+});
+
+describe('crossSpine', () => {
+  const w = 20;
+
+  it('knows which edge of each page is the spine', () => {
+    expect(spineSideOf('left')).toBe('right');
+    expect(spineSideOf('right')).toBe('left');
+  });
+
+  it('moves a note whose centre passed the spine to the other page', () => {
+    expect(crossSpine({ x: 95, y: 10, w }, 'left')).toEqual({ side: 'right', box: { x: -5, y: 10, w } });
+    expect(crossSpine({ x: -15, y: 10, w }, 'right')).toEqual({ side: 'left', box: { x: 85, y: 10, w } });
+  });
+
+  it('leaves a note whose centre is on or inside its page', () => {
+    expect(crossSpine({ x: 90, y: 10, w }, 'left')).toBeNull();
+    expect(crossSpine({ x: -10, y: 10, w }, 'right')).toBeNull();
+    expect(crossSpine({ x: -30, y: 10, w }, 'left')).toBeNull();
+    expect(crossSpine({ x: 110, y: 10, w }, 'right')).toBeNull();
   });
 });
 
@@ -144,7 +175,7 @@ describe('nudgeMarker', () => {
 
   it('moves a sticky on both axes and clamps it', () => {
     expect(nudgeMarker(stickyMarker, 1, -1, 2)).toMatchObject({ x: 12, y: 8 });
-    expect(nudgeMarker({ ...stickyMarker, x: -CAP * 20 }, -1, 0, 2).x).toBeCloseTo(-CAP * 20);
+    expect(nudgeMarker({ ...stickyMarker, x: -CAP * 20 }, -1, 0, 2, 'right').x).toBeCloseTo(-CAP * 20);
   });
 
   it('slides an edge marker along its edge only', () => {

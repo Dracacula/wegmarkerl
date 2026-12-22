@@ -11,6 +11,8 @@ interface Props {
   label: string;
   /** What an empty field asks for, shown faintly until something is typed. */
   placeholder?: string;
+  /** How faint the placeholder is, when not the default. */
+  hintOpacity?: number;
   as?: ElementType;
   testId?: string;
   className?: string;
@@ -51,7 +53,7 @@ function caretToEnd(node: HTMLElement) {
 }
 
 /** Inline plain-text editing: one line, a paste keeps only its text, and the length stops at `max`. */
-export function EditableText({ value, fallback, max, label, placeholder, as: Tag = 'span', testId, className, style, autoFocus, onChange, onBegin, onCancel, onCommit }: Props) {
+export function EditableText({ value, fallback, max, label, placeholder, hintOpacity, as: Tag = 'span', testId, className, style, autoFocus, onChange, onBegin, onCancel, onCommit }: Props) {
   const ref = useRef<HTMLElement>(null);
   const [focused, setFocused] = useState(false);
   const composing = useRef(false);
@@ -164,7 +166,7 @@ export function EditableText({ value, fallback, max, label, placeholder, as: Tag
         onKeyDown={onKeyDown}
       />
       {value === '' && !focused && fallback === '' && placeholder && (
-        <span aria-hidden="true" data-testid="text-placeholder" className="pointer-events-none absolute inset-x-0 top-0 opacity-50" style={style}>
+        <span aria-hidden="true" data-testid="text-placeholder" className="pointer-events-none absolute inset-x-0 top-0 opacity-50" style={{ ...style, opacity: hintOpacity }}>
           {placeholder}
         </span>
       )}

@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, type CSSProperties, type MutableRefObject, typ
 import { COVER_BOARD, COVER_BOARD_PX, TURN_STYLE } from '../config/motion';
 import { PAGE_H, PAGE_W } from '../config/stage';
 import { BOARD_RADIUS, BOOK_FRAME, BOOK_FRAME_STYLE } from '../config/shell';
-import { coverSlideOffset, easeInOutQuad, easeOutCubic, shouldComplete } from '../domain/turnGeometry';
+import { coverSlideOffset, easeInOutQuad, easeOutCubic, shouldComplete, turnFlatness } from '../domain/turnGeometry';
 import type { BookMode } from '../domain/stageScale';
 import type { TurnDriver } from './TurnLayer';
 import type { TurnDrive } from './turnDrive';
@@ -50,12 +50,18 @@ const FACE: CSSProperties = {
   boxShadow: BOOK_FRAME_STYLE.edge,
 };
 const SHADE: CSSProperties = { position: 'absolute', inset: 0, borderRadius: 'inherit', background: '#000', opacity: 'var(--sh, 0)', pointerEvents: 'none' };
+/** The inside face ends at the spine, not a board margin past it, and is square there like the open case. */
+const BACK: CSSProperties = { ...FACE, right: BOOK_FRAME.margin, borderRadius: `${BOARD_RADIUS.open} 0 0 ${BOARD_RADIUS.open}`, transformOrigin: `${BOARD_W / 2}px 50%` };
+const backTransform = (depth: number) => `rotateY(180deg) translateZ(${depth}px)`;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 export function CoverBoardTurn({ dir, mode, driver, drive, front, back, onDone }: CoverBoardTurnProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const boardRef = useRef<HTMLDivElement>(null);
   const castRef = useRef<HTMLDivElement>(null);
+  const backRef = useRef<HTMLDivElement>(null);
+  const gutterRef = useRef<HTMLSpanElement>(null);
+  const edgeRef = useRef<HTMLElement>(null);
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
 
@@ -63,7 +69,10 @@ export function CoverBoardTurn({ dir, mode, driver, drive, front, back, onDone }
     const root = rootRef.current;
     const board = boardRef.current;
     const cast = castRef.current;
-    if (!root || !board || !cast) return;
+    const backFace = backRef.current;
+    const gutter = gutterRef.current;
+    const edge = edgeRef.current;
+    if (!root || !board || !cast || !backFace || !gutter || !edge) return;
     const open = mode === 'single' ? COVER_BOARD.singleOpenDeg : COVER_BOARD.spreadOpenDeg;
     const start = dir === 'open' ? 0 : open;
     const end = dir === 'open' ? open : 0;
@@ -74,9 +83,20 @@ export function CoverBoardTurn({ dir, mode, driver, drive, front, back, onDone }
     const startX = drive.current.origin ? sheetX(drive.current.origin.x) : 0;
 
     const frameEl = mode === 'spread' ? root.closest<HTMLElement>('[data-testid="book-frame"]') : null;
+    const edges = frameEl ? Array.from(frameEl.querySelectorAll<HTMLElement>('[data-turn-edges]')) : [];
+    /** `openness` runs 0 closed to 1 open; only the open end has a flat spread to hand over to. */
+    const land = (openness: number) => {
+      const flat = turnFlatness(openness);
+      backFace.style.transform = backTransform(Number((COVER_BOARD_PX * (1 - flat)).toFixed(2)));
+      edge.style.transform = `rotateY(90deg) scaleX(${(1 - flat).toFixed(3)})`;
+      gutter.style.opacity = flat.toFixed(3);
+      edges.forEach((el) => (el.style.opacity = flat.toFixed(3)));
+      if (mode === 'single') root.style.opacity = (1 - flat).toFixed(3);
+    };
     let angle = start;
-    const set = (deg: number) => {
+    const set = (deg: number, openness = deg / open) => {
       angle = deg;
+      land(openness);
       if (frameEl) frameEl.style.transform = `translateX(${coverSlideOffset(deg, open, PAGE_W).toFixed(2)}px)`;
       const r = (deg * Math.PI) / 180;
       const s = Math.sin(-r);
@@ -119,7 +139,8 @@ export function CoverBoardTurn({ dir, mode, driver, drive, front, back, onDone }
       if (!s) return;
       s.t0 ??= now;
       const k = Math.min(1, (now - s.t0) / s.ms);
-      set(s.from + (s.to - s.from) * (driver === 'auto' ? easeInOutQuad(k) : easeOutCubic(k)));
+      const clock = driver === 'auto' ? (dir === 'open' ? k : 1 - k) : undefined;
+      set(s.from + (s.to - s.from) * (driver === 'auto' ? easeInOutQuad(k) : easeOutCubic(k)), clock);
       if (k >= 1 && !finished) {
         finished = true;
         cancelAnimationFrame(raf);
@@ -155,11 +176,15 @@ export function CoverBoardTurn({ dir, mode, driver, drive, front, back, onDone }
           <div style={{ position: 'absolute', left: BOOK_FRAME.margin, top: BOOK_FRAME.margin }}>{front}</div>
           <span style={SHADE} />
         </div>
-        <div style={{ ...FACE, borderRadius: BOARD_RADIUS.singleBack, transform: `rotateY(180deg) translateZ(${COVER_BOARD_PX}px)` }}>
-          <div style={{ position: 'absolute', left: BOOK_FRAME.margin, top: BOOK_FRAME.margin }}>{back}</div>
+        <div ref={backRef} data-testid="board-back" style={{ ...BACK, transform: backTransform(COVER_BOARD_PX) }}>
+          <div style={{ position: 'absolute', left: BOOK_FRAME.margin, top: BOOK_FRAME.margin }}>
+            {back}
+            <span ref={gutterRef} data-testid="board-back-gutter" style={{ position: 'absolute', inset: 0, borderRadius: '3px 0 0 3px', background: BOOK_FRAME_STYLE.leftShade }} />
+          </div>
           <span style={SHADE} />
         </div>
         <i
+          ref={edgeRef}
           style={{ position: 'absolute', left: BOARD_W, top: 3, width: COVER_BOARD_PX, height: BOARD_H - 6, ...origin, transform: 'rotateY(90deg)', background: 'var(--book-linen-edge)' }}
         />
       </div>

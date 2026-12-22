@@ -815,6 +815,8 @@
       "more": "{{count}} weitere",
       "toolbox": {"tab": "Kapiteltrenner", "colour": "Farbe", "divider": "Trennerform", "colours": {"forest": "Waldgrün", "navy": "Marineblau", "oxblood": "Ochsenblut", "sand": "Sand", "charcoal": "Anthrazit", "brass": "Messing"}, "dividers": {"index": "Register", "folder": "Mappe", "flag": "Fähnchen"}}
     },
+    "stickyTitle": "Titel",
+    "stickyDesigns": { "plain": "Schlicht", "taped": "Geklebt", "lined": "Liniert", "folded": "Gefaltet", "pinned": "Gepinnt", "torn": "Gerissen" },
     "markers": {
       "ribbon": "Lesezeichen",
       "tab": "Reiter",
@@ -824,7 +826,6 @@
       "name": { "ribbon": "Lesezeichen", "tab": "Kapitelreiter", "sticky": "Haftnotiz" },
       "tray": {
         "tab": "Markierungen",
-        "group": "Markierung hinzufügen",
         "full": "Das Buch fasst bis zu {{max}} Markierungen. Lösche eine, um eine weitere hinzuzufügen."
       },
       "options": {
@@ -836,6 +837,9 @@
         "rotateRight": "Nach rechts drehen",
         "label": "Beschriftung",
         "labelField": "Beschriftung des Reiters",
+        "design": "Design",
+        "header": "Kopfzeile",
+        "stickyTitle": "Titel der Haftnotiz",
         "stickyText": "Text der Haftnotiz",
         "stickyPlaceholder": "Notiz schreiben",
         "delete": "Löschen"
@@ -919,7 +923,15 @@
     "ribbon": {
       "today": "Heute",
       "goToToday": "Zu heute, {{date}}",
-      "goToLatest": "Zum letzten Tag, {{date}}"
+      "goToLatest": "Zum letzten Tag, {{date}}",
+      "goToFirst": "Zum ersten Tag, {{date}}",
+      "tip": {
+        "today": "Heute",
+        "todayDay": "Heute: Tag {{day}}",
+        "latest": "Letzter Tag",
+        "latestDay": "Letzter Tag: Tag {{day}}",
+        "first": "Erster Tag"
+      }
     },
     "lightbox": {
       "title": "Foto",
@@ -1001,8 +1013,11 @@
         "paper": "Papier",
         "font": "Schrift",
         "ink": "Tinte",
-        "mode": "Art"
+        "mode": "Art",
+        "header": "Kopfzeile",
+        "stickyDesign": "Form"
       },
+      "switch": { "on": "An", "off": "Aus" },
       "read": "Lesen",
       "modeLabel": "Modus",
       "replacePhoto": "Foto ersetzen"

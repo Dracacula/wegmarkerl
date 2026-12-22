@@ -94,7 +94,7 @@ describe('markerSlots', () => {
 
   it('puts each visible leaf in its own frame slot', () => {
     const markers = [sticky('a', { chapterTripId: A, pageId: 'p1' }), sticky('b', { chapterTripId: A, pageId: 'p2' })];
-    expect(markerSlots(markers, sequence, { left: p1, right: p2, leftVoid: false }, pageIdOf)).toEqual([
+    expect(markerSlots(markers, sequence, { left: p1, right: p2, leftVoid: false }, pageIdOf)).toMatchObject([
       { index: 0, leafKey: p1.key, markers: [markers[0]] },
       { index: 1, leafKey: p2.key, markers: [markers[1]] },
     ]);
@@ -102,12 +102,12 @@ describe('markerSlots', () => {
 
   it('a single right leaf is slot 0, unless an empty left half precedes it', () => {
     const markers = [sticky('b', { chapterTripId: A, pageId: 'p2' })];
-    expect(markerSlots(markers, sequence, { right: p2, leftVoid: false }, pageIdOf)).toEqual([{ index: 0, leafKey: p2.key, markers }]);
-    expect(markerSlots(markers, sequence, { right: p2, leftVoid: true }, pageIdOf)).toEqual([{ index: 1, leafKey: p2.key, markers }]);
+    expect(markerSlots(markers, sequence, { right: p2, leftVoid: false }, pageIdOf)).toMatchObject([{ index: 0, leafKey: p2.key, markers }]);
+    expect(markerSlots(markers, sequence, { right: p2, leftVoid: true }, pageIdOf)).toMatchObject([{ index: 1, leafKey: p2.key, markers }]);
   });
 
   it('a visible leaf without markers still gets an empty slot', () => {
-    expect(markerSlots([], sequence, { left: p1, right: p2, leftVoid: false }, pageIdOf)).toEqual([
+    expect(markerSlots([], sequence, { left: p1, right: p2, leftVoid: false }, pageIdOf)).toMatchObject([
       { index: 0, leafKey: p1.key, markers: [] },
       { index: 1, leafKey: p2.key, markers: [] },
     ]);

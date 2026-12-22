@@ -1,4 +1,5 @@
-import { MARKER_CATALOG, TAB_COLOURS } from './catalog';
+import { MARKER_CATALOG, TAB_COLOURS, stickyDesignOf } from './catalog';
+import type { StickyDesign } from './chapterTypes';
 import type { SharedJournalMarkerDto } from '@/lib/types';
 import { clampSticky } from './markerGeometry';
 
@@ -23,6 +24,9 @@ export interface JournalMarker {
   w?: number;
   rotation?: number;
   tint?: string;
+  design?: StickyDesign;
+  header?: boolean;
+  title?: string;
 }
 
 const MAX_ID_CHARS = 64;
@@ -83,9 +87,15 @@ function sticky(base: Pick<JournalMarker, 'id' | 'kind' | 'anchor'>, raw: Record
   const body = text(raw.text, MARKER_CATALOG.stickyTextMax);
   if (body === undefined || !finite(raw.x) || !finite(raw.y) || !finite(raw.w) || !finite(raw.rotation)) return undefined;
 
+  const design = stickyDesignOf(raw.design);
+  const title = text(raw.title, MARKER_CATALOG.stickyTitleMax);
+
   return {
     ...base,
     text: body,
+    ...(design ? { design } : {}),
+    ...(typeof raw.header === 'boolean' ? { header: raw.header } : {}),
+    ...(title !== undefined ? { title } : {}),
     tint: oneOf(raw.tint, MARKER_CATALOG.stickyTints, MARKER_CATALOG.stickyTints[0]),
     ...clampSticky({ x: raw.x, y: raw.y, w: raw.w }),
     rotation: clamp(raw.rotation, limits.minRotation, limits.maxRotation),

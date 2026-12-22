@@ -67,8 +67,12 @@ export const PAGE_FLAG = { h: 32, overlap: 2, inset: 16, designTopSpace: 14, sli
 
 export const STRIP_GAP = 8;
 
-/** The needle disc: `near` is how close the pointer must come to the outer page edge, `inset` how far inside that edge it floats (screen px). */
-export const TURN_BUTTON = { size: 40, near: 72, inset: 8, icon: 34 } as const;
+/**
+ * Stacking inside the book, bottom to top. Paper and page items lie below all of these, in their page's own context (`isolate`);
+ * `markers` holds marker tabs and ribbons; sticky notes start at `stickies` and count up among themselves;
+ * the turning sheet and the toolbox lie above.
+ */
+export const BOOK_LAYERS = { todayRibbon: 3, curl: 4, chapterTabs: 5, markers: 6, stickies: 7, selection: 1000 } as const;
 
 /** Page-stack edges, as many steps as the pages on that side justify. */
 export const PAGE_STACK = { maxSteps: 8 } as const;
@@ -85,24 +89,36 @@ export const TABS = {
   labelMax: 68,
   labelLineHeight: 1.15,
   maxVisible: 6,
-  /** Over the marker layer (z 5), so a marker tab hanging over the fore edge never covers a chapter tab. */
-  z: 6,
+  z: BOOK_LAYERS.chapterTabs,
 } as const;
 
 const PHONE_RIBBON_HIT = 44;
 
+/** The today ribbon. Desk values are page units; `phone` values are screen px. */
 export const RIBBON = {
   w: 13,
-  tailTopInset: 14,
-  tailH: 40,
-  spreadLeft: 'calc(50% + 52px)',
-  coverLeft: '58%',
-  /** Phone: a head tab over the page's top edge and a foot tail under it; the page content between them stays free. Sizes are screen px, `x` a fraction of the page width. */
+  /** How far it shows above the top edge and hangs below the bottom edge of the pages. */
+  rise: 10,
+  drop: 40,
+  /** Rest place: its left edge this far from the spine. */
+  restPx: 22,
+  /** It stays this far inside the outer page edges, and this far clear of the spine fold. */
+  edgePx: 8,
+  foldPx: 4,
+  /** Press areas: the two ends in read mode, widened by `hitPad` on each side. */
+  hitPad: 16,
+  headHit: 18,
+  tailHit: 46,
+  nudgePx: 5,
+  /** Screen px a press may wander before it drags. */
+  dragThresholdPx: 3,
+  /** Phone: a head tab over the page's top edge and a foot tail under it; the page content between them stays free. `x` is a fraction of the page width. */
   phone: {
     x: 0.55,
     hit: PHONE_RIBBON_HIT,
-    headRise: 6,
-    headDepth: 14,
+    headRise: 24,
+    /** Percent of the page width it keeps from either side edge. */
+    edgePct: 6,
     /** The target hangs below the page and ends one strip gap short of the strip's first box; it never reaches into the page. */
     tailBelow: PHONE_RIBBON_HIT - STRIP_GAP,
   },
@@ -113,24 +129,32 @@ export const LIGHTBOX = { maxImageVh: 82 } as const;
 export const TAB_STYLE = {
   padY: 12,
   padLeft: 7,
-  padRightIdle: 6,
-  padRightActive: 11,
+  padRight: 6,
   radius: '0 7px 7px 0',
   font: '600 11.5px var(--font-label)',
   moreFont: '500 11.5px var(--font-label)',
   shadowIdle: '1px 1px 0 var(--book-deck), 2px 2px 5px rgb(20 16 8/.18)',
-  shadowActive: 'inset -3px 0 0 var(--book-green), 1px 1px 0 var(--book-deck), 2px 2px 6px rgb(20 16 8/.22)',
-  /** A coloured tab marks the open chapter with a bar in its own lettering colour, so it shows on every colour in both themes. */
-  insetActive: 'inset -3px 0 0 currentColor',
-  shadowActiveColour: 'inset -3px 0 0 currentColor, 1px 1px 0 var(--book-deck), 2px 2px 6px rgb(20 16 8/.22)',
+  /** The open tab's mark lies outside its box, so opening a tab never changes a size. */
+  shadowActive: '3px 0 0 var(--book-green), 4px 1px 0 var(--book-deck), 5px 2px 6px rgb(20 16 8/.22)',
+  /** A coloured tab's mark lies on the desk, so it takes the desk's ink. */
+  colourMark: 'var(--book-desk-ink)',
+  shadowActiveColour: '3px 0 0 var(--book-desk-ink), 4px 1px 0 var(--book-deck), 5px 2px 6px rgb(20 16 8/.22)',
 } as const;
 
+/** A clipped divider loses an outer shadow, so its mark is a shadow of the shape, drawn by the element around it. */
+export const clippedTabMark = (colour: string): string => `drop-shadow(3px 0 0 ${colour})`;
+
 /** `tail` is extra room under the label for a swallowtail cut. */
-export const tabPadding = (active: boolean, tail = 0): string =>
-  `${TAB_STYLE.padY}px ${active ? TAB_STYLE.padRightActive : TAB_STYLE.padRightIdle}px ${TAB_STYLE.padY + tail}px ${TAB_STYLE.padLeft}px`;
+export const tabPadding = (tail = 0): string =>
+  `${TAB_STYLE.padY}px ${TAB_STYLE.padRight}px ${TAB_STYLE.padY + tail}px ${TAB_STYLE.padLeft}px`;
 
 export const RIBBON_STYLE = {
-  shadow: '1px 0 2px rgb(0 0 0/.25)',
+  /** A filter, not a box shadow: the swallowtail clip would cut that off. */
+  shadow: 'drop-shadow(1px 0 2px rgb(0 0 0/.25))',
+  tipShift: 8,
+  tipFont: '600 12px/1 var(--font-label)',
+  tabFont: '600 11.5px/1 var(--font-label)',
+  tabShadow: '1px 1px 0 rgb(0 0 0/.14)',
   clip: 'polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 7px), 0 100%)',
 } as const;
 

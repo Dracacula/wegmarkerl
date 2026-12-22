@@ -4,7 +4,10 @@ import { CHAPTER_COLOUR_TOKENS } from '../config/contentsDesigns';
 import { MARKER_ROTATE_STEP_DEG, MARKER_TINT, STICKY_PAPER } from '../config/markerKinds';
 import { MAX_TAB_TEXT_CHARS, type JournalMarker } from '../domain/bookMarkers';
 import { MARKER_CATALOG, TAB_COLOURS } from '../domain/catalog';
-import { ActionControl, CONTROL_RING, ControlGroup, OptionRow, SwatchControl, TRAY_SANS } from './TrayControls';
+import { TRAY } from '../config/tray';
+import { STICKY_DESIGNS } from '../config/stickyDesigns';
+import { StickyDesignPicture } from '../render/StickyPaper';
+import { ActionControl, CONTROL_RING, ControlGroup, OptionRow, PictureTile, SwatchControl, SwitchOption, TRAY_SANS } from './TrayControls';
 import type { TrayPanelContext } from './TrayFrame';
 import type { BookEdits } from './useBookEdits';
 
@@ -20,7 +23,7 @@ const ICON = { width: 15, height: 15, 'aria-hidden': true } as const;
 export function MarkerOptions({ marker, edits, touch, wrap }: Props) {
   const { t } = useTranslation();
   const { set, remove, setText } = edits.markers;
-  const layout = `flex gap-1.5 ${wrap || !touch ? 'flex-wrap' : ''}`;
+  const layout = `flex gap-1.5 ${wrap ? 'flex-wrap' : ''}`;
   const rotation = marker.rotation ?? 0;
   const spin = (dir: 1 | -1) => set(marker.id, { rotation: Math.min(maxRotation, Math.max(minRotation, rotation + dir * MARKER_ROTATE_STEP_DEG)) });
 
@@ -39,9 +42,23 @@ export function MarkerOptions({ marker, edits, touch, wrap }: Props) {
       </ControlGroup>
     );
 
+  const design = marker.design ?? MARKER_CATALOG.stickyDesigns[0];
+  const paper = STICKY_PAPER[marker.tint ?? MARKER_CATALOG.stickyTints[0]];
   const body = (
     <>
+      {marker.kind === 'sticky' && (
+        <ControlGroup title={t('book.markers.options.design')} wrap={wrap} className={`flex gap-2 ${wrap ? 'flex-wrap' : ''}`}>
+          {STICKY_DESIGNS.map(({ id, labelKey }) => (
+            <PictureTile key={id} testId={`marker-design-${id}`} label={t(labelKey)} on={design === id} tint={MARKER_TINT} touch={touch} picture={<StickyDesignPicture design={id} paper={paper} ink="var(--book-sticky-ink)" />} onPick={() => design !== id && set(marker.id, { design: id })} />
+          ))}
+        </ControlGroup>
+      )}
       {swatches}
+      {marker.kind === 'sticky' && (
+        <ControlGroup title={t('book.markers.options.header')} wrap={wrap} className={layout}>
+          <SwitchOption testId="marker-header" label={t('book.markers.options.header')} on={marker.header === true} touch={touch} onChange={(header) => set(marker.id, { header })} />
+        </ControlGroup>
+      )}
       {marker.kind === 'sticky' && (
         <ControlGroup title={t('book.markers.options.rotate')} wrap={wrap} className={layout}>
           <ActionControl testId="marker-rotate-left" label={t('book.markers.options.rotateLeft')} touch={touch} disabled={rotation <= minRotation} onPick={() => spin(-1)}>
@@ -72,7 +89,7 @@ export function MarkerOptions({ marker, edits, touch, wrap }: Props) {
               }
             }}
             className="rounded-md border-0 px-2 py-1 text-xs outline-offset-1 focus-visible:outline-2 focus-visible:outline-[var(--book-focus)]"
-            style={{ fontFamily: TRAY_SANS, width: 160, minHeight: touch ? 44 : undefined, color: 'var(--book-ink)', background: 'var(--book-pop)', boxShadow: CONTROL_RING }}
+            style={{ fontFamily: TRAY_SANS, width: 160, minHeight: touch ? TRAY.option.touchPx : undefined, color: 'var(--book-ink)', background: 'var(--book-pop)', boxShadow: CONTROL_RING }}
           />
         </ControlGroup>
       )}

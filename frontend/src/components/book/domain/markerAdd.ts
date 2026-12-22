@@ -90,10 +90,10 @@ export function newMarker(kind: JournalMarkerKind, target: AddTarget, existing: 
 }
 
 /** A marker for the drag path: an edge marker snaps to the edge nearest the drop point (page %), a sticky is centred on it. */
-export function newMarkerAt(kind: JournalMarkerKind, anchor: JournalMarkerAnchor, point: { x: number; y: number }, id: string): JournalMarker {
+export function newMarkerAt(kind: JournalMarkerKind, anchor: JournalMarkerAnchor, point: { x: number; y: number }, id: string, spineSide?: LeafSide): JournalMarker {
   if (kind === 'sticky') {
     const { tint, rotation, w } = NEW_MARKER.sticky;
-    const { x, y } = clampSticky({ x: point.x - w / 2, y: point.y - stickyHeightPct(w) / 2, w });
+    const { x, y } = clampSticky({ x: point.x - w / 2, y: point.y - stickyHeightPct(w) / 2, w }, spineSide);
     return { id, kind, anchor, text: '', tint, rotation, w, x, y };
   }
   const { edge, offset } = slideEdgeMarker(kind, point);

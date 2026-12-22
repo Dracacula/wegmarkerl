@@ -1,5 +1,8 @@
 import type { JournalMarker } from './bookMarkers';
 import type { BookLeaf } from './bookSequence';
+import type { LeafSide } from './markerAdd';
+import { spineSideOf } from './markerGeometry';
+import { pageSideOf } from './spine';
 
 const FRONT_MATTER_LEAF: Record<string, (leaf: BookLeaf) => boolean> = {
   cover: (leaf) => leaf.kind === 'cover',
@@ -41,6 +44,10 @@ export interface MarkerSlot {
   /** The leaf the slot shows: a marker dropped on it anchors there. */
   leafKey: string;
   markers: readonly JournalMarker[];
+  /** Position of each marker in the document: a later sticky lies over an earlier one on either page. */
+  ranks?: Readonly<Record<string, number>>;
+  /** The edge past which nothing shows: the spine, while the facing page is not on screen. */
+  clip?: LeafSide;
 }
 
 export function markerSlots(
@@ -51,8 +58,11 @@ export function markerSlots(
 ): MarkerSlot[] {
   const { left, right, leftVoid } = view;
   const shown = markersOnLeaves(markers, sequence, [left, right].flatMap((leaf) => (leaf ? [leaf.key] : [])), pageIdOf);
+  const ranks = Object.fromEntries(markers.map((marker, at) => [marker.id, at]));
+  const lone = leftVoid || (left && right) ? undefined : (left ?? right);
+  const clip = lone && lone.key !== sequence[0]?.key ? spineSideOf(pageSideOf(lone.key, sequence)) : undefined;
   return [
-    ...(left ? [{ index: 0 as const, leafKey: left.key, markers: shown.get(left.key) ?? [] }] : []),
-    ...(right ? [{ index: (left || leftVoid ? 1 : 0) as 0 | 1, leafKey: right.key, markers: shown.get(right.key) ?? [] }] : []),
+    ...(left ? [{ index: 0 as const, leafKey: left.key, markers: shown.get(left.key) ?? [], ranks, clip }] : []),
+    ...(right ? [{ index: (left || leftVoid ? 1 : 0) as 0 | 1, leafKey: right.key, markers: shown.get(right.key) ?? [], ranks, clip }] : []),
   ];
 }

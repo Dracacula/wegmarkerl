@@ -18,6 +18,7 @@ import { moveElementAcross } from '../domain/crossDocument';
 import { commitElement, commitPageElements, reparent, resolveDrop } from '../domain/reparent';
 import type { JournalMarker } from '../domain/bookMarkers';
 import type { BookEdits } from './useBookEdits';
+import { useRibbonSession, type RibbonTarget } from './useRibbonSession';
 import { useMarkerSession } from './useMarkerSession';
 import type { UseBookResult } from '../state/useBook';
 import { DesignLayer } from './DesignLayer';
@@ -42,6 +43,7 @@ interface Options {
   pickPhoto(request: PhotoPickRequest): void;
   /** The tabs the pages on screen add to the toolbox. */
   pageTabs?: readonly TrayPageTab[];
+  ribbon: RibbonTarget;
 }
 
 const DESIGN_PAGE = '[data-testid="book-page"][data-mode="design"]';
@@ -59,7 +61,7 @@ type PointerHandlers = Pick<
 >;
 
 /** Design mode for the book: selection, the tag's actions, keyboard nudges and the drag controller, kept out of `JournalBook`. */
-export function useDesignSession({ book, markers, onHoldEdge, visible, trayVariant, pickPhoto, pageTabs }: Options) {
+export function useDesignSession({ book, markers, onHoldEdge, visible, trayVariant, pickPhoto, pageTabs, ribbon }: Options) {
   const { chapter, history, sequence } = book;
   const [design, setDesign] = useState(false);
   const [selected, setSelected] = useState<ElementRef | null>(null);
@@ -164,6 +166,15 @@ export function useDesignSession({ book, markers, onHoldEdge, visible, trayVaria
 
   const releaseElement = useCallback(() => setSelected(null), []);
   const markerSession = useMarkerSession({ design, list: markers.list, edits: markers.edits, history, view: markers.view, sequence, pageIdOf: markers.pageIdOf, onSelected: releaseElement });
+  const ribbonSession = useRibbonSession({
+    ...ribbon,
+    design,
+    blocked: selected !== null || markerSession.markerId !== null,
+    onSelected: () => {
+      setSelected(null);
+      markerSession.reset();
+    },
+  });
   const allTabs = [...markerSession.tabs, ...(pageTabs ?? [])];
 
   const tray = useTraySession({ book, design, variant: trayVariant, selected, focus, visible, select: setSelected, pickPhoto, layoutsRequest, element, elementRequest, setOption: actions.setOption, pageTabs: allTabs });
@@ -215,6 +226,7 @@ export function useDesignSession({ book, markers, onHoldEdge, visible, trayVaria
     if (!design) return false;
     if (event.key === 'Escape' && drag.cancel()) return true;
     if (markerSession.handleKey(event)) return true;
+    if (ribbonSession.handleKey(event)) return true;
     if (!selected) return false;
     if (event.key === 'Escape') {
       setSelected(null);
@@ -303,5 +315,5 @@ export function useDesignSession({ book, markers, onHoldEdge, visible, trayVaria
     },
   });
 
-  return { design, setMode, showLayouts, selectedId: selected?.elementId, markerId: markerSession.markerId, editing: markerSession.editing, element, handleKey, overlayFor, moveDialog, pointerHandlers, tray: tray.node };
+  return { design, setMode, showLayouts, selectedId: selected?.elementId, markerId: markerSession.markerId, editing: markerSession.editing, ribbon: ribbonSession, element, handleKey, overlayFor, moveDialog, pointerHandlers, tray: tray.node };
 }

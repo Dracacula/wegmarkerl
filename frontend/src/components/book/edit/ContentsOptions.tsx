@@ -18,7 +18,7 @@ interface Props extends TrayPanelContext {
 export function ContentsOptions({ contents, listedChapters, edits, touch, wrap }: Props) {
   const { t } = useTranslation();
   const days = resolveContentsDays(contents.days, listedChapters);
-  const layout = `flex gap-1.5 ${wrap || !touch ? 'flex-wrap' : ''}`;
+  const layout = `flex gap-1.5 ${wrap ? 'flex-wrap' : ''}`;
   const body = (
     <>
       <ControlGroup title={t('book.contents.toolbox.design')} wrap={wrap} className={layout}>

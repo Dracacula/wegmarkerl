@@ -3,8 +3,9 @@ import type { CSSProperties } from 'react';
 import { MARKER_STYLE, RIBBON_SHAPE } from '../../config/markers';
 import { CHAPTER_COLOUR_TOKENS, CHAPTER_INK_TOKENS } from '../../config/contentsDesigns';
 import type { JournalMarker } from '../../domain/bookMarkers';
-import { TAB_COLOURS } from '../../domain/catalog';
+import { MARKER_CATALOG, TAB_COLOURS } from '../../domain/catalog';
 import type { MarkerEdge } from '../../domain/markerGeometry';
+import { StickyHint, StickyPaper, StickyText } from '../StickyPaper';
 
 const colourOf = (id: string | undefined): string => CHAPTER_COLOUR_TOKENS[id ?? ''] ?? CHAPTER_COLOUR_TOKENS[TAB_COLOURS[0]];
 const inkOf = (id: string | undefined): string => CHAPTER_INK_TOKENS[id ?? ''] ?? CHAPTER_INK_TOKENS[TAB_COLOURS[0]];
@@ -51,21 +52,20 @@ export function TabVisual({ marker }: { marker: JournalMarker }) {
   );
 }
 
-export function StickyVisual({ marker, placeholder, children }: { marker: JournalMarker; placeholder?: string; children?: ReactNode }) {
+export function StickyVisual({ marker, hints, title, body }: { marker: JournalMarker; hints?: { title: string; body: string }; title?: ReactNode; body?: ReactNode }) {
+  const editing = title !== undefined || body !== undefined;
+  const hint = (text: string | undefined) => text && <StickyHint>{text}</StickyHint>;
   return (
-    <span
-      aria-hidden={children ? undefined : 'true'}
-      data-empty={!marker.text && placeholder ? 'true' : undefined}
-      className="absolute inset-0 overflow-hidden whitespace-pre-wrap break-words"
-      style={{
-        background: `var(--book-sticky-${marker.tint ?? 'butter'})`,
-        color: 'var(--book-sticky-ink)',
-        font: MARKER_STYLE.stickyFont,
-        padding: MARKER_STYLE.stickyPadding,
-        boxShadow: MARKER_STYLE.stickyShadow,
-      }}
-    >
-      {children ?? (marker.text || (placeholder && <span style={{ opacity: MARKER_STYLE.placeholderOpacity }}>{placeholder}</span>))}
-    </span>
+    <div aria-hidden={editing ? undefined : 'true'} data-empty={!marker.text && hints ? 'true' : undefined} className="absolute inset-0">
+      <StickyPaper
+        design={marker.design}
+        paper={`var(--book-sticky-${marker.tint ?? MARKER_CATALOG.stickyTints[0]})`}
+        ink="var(--book-sticky-ink)"
+        type={{ font: MARKER_STYLE.stickyFont }}
+        title={marker.header ? (title ?? (marker.title || hint(hints?.title) || '')) : undefined}
+      >
+        {body ?? <StickyText>{marker.text || hint(hints?.body)}</StickyText>}
+      </StickyPaper>
+    </div>
   );
 }

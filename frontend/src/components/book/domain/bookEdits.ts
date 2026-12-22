@@ -105,8 +105,23 @@ export function withMarkerPatch(doc: JournalBookDocument, id: string, patch: Par
   return doc.markers.some((m) => m.id === id) ? { ...doc, markers: doc.markers.map((m) => (m.id === id ? { ...m, ...patch } : m)) } : doc;
 }
 
+export function withMarkerTitle(doc: JournalBookDocument, id: string, title: string): JournalBookDocument {
+  return withMarkerPatch(doc, id, { title: title.slice(0, MARKER_CATALOG.stickyTitleMax) });
+}
+
+/** Moves a sticky to the end of the list, which draws it over the others. */
+export function withMarkerRaised(doc: JournalBookDocument, id: string): JournalBookDocument {
+  const marker = doc.markers.find((m) => m.id === id);
+  if (marker?.kind !== 'sticky' || doc.markers[doc.markers.length - 1] === marker) return doc;
+  return { ...doc, markers: [...doc.markers.filter((m) => m !== marker), marker] };
+}
+
 /** Sets a sticky's or tab's text, cut to what the document keeps. */
 export function withMarkerText(doc: JournalBookDocument, id: string, text: string): JournalBookDocument {
   const marker = doc.markers.find((m) => m.id === id);
   return marker ? withMarkerPatch(doc, id, { text: text.slice(0, markerTextMax(marker.kind)) }) : doc;
+}
+
+export function withRibbon(doc: JournalBookDocument, x: number): JournalBookDocument {
+  return doc.ribbon?.x === x ? doc : { ...doc, ribbon: { x } };
 }

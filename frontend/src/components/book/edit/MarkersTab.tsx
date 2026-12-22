@@ -2,7 +2,6 @@ import { useTranslation } from 'react-i18next';
 import { MARKER_GLYPH, MARKER_KIND_ORDER } from '../config/markerKinds';
 import { MARKER_CATALOG } from '../domain/catalog';
 import type { JournalMarkerKind } from '../domain/bookMarkers';
-import { ControlGroup, OptionRow } from './TrayControls';
 import type { TrayPanelContext } from './TrayFrame';
 import { TrayTile } from './TrayTile';
 
@@ -28,26 +27,24 @@ function Glyph({ kind }: { kind: JournalMarkerKind }) {
 }
 
 /** The toolbox's Markers tab: three kinds to tap in or drag onto a page. */
-export function MarkersTab({ touch, wrap, full, canAdd, onAdd }: Props) {
+export function MarkersTab({ wrap, full, canAdd, onAdd }: Props) {
   const { t } = useTranslation();
   const reason = full ? t('book.markers.tray.full', { max: MARKER_CATALOG.max }) : undefined;
-  const tiles = MARKER_KIND_ORDER.map((kind) => (
-    <TrayTile
-      key={kind}
-      testId={`marker-tile-${kind}`}
-      label={t(`book.markers.name.${kind}`)}
-      icon={<Glyph kind={kind} />}
-      disabled={full || !canAdd(kind)}
-      reason={reason}
-      touchAction={wrap ? 'pan-y' : 'pan-x'}
-      drag={{ 'data-marker-tile': kind }}
-      onPick={() => onAdd(kind)}
-    />
-  ));
-  const group = (
-    <ControlGroup title={t('book.markers.tray.group')} wrap={wrap} className={`flex gap-2 ${wrap || !touch ? 'flex-wrap' : ''}`}>
-      {tiles}
-    </ControlGroup>
+  return (
+    <>
+      {MARKER_KIND_ORDER.map((kind) => (
+        <TrayTile
+          key={kind}
+          testId={`marker-tile-${kind}`}
+          label={t(`book.markers.name.${kind}`)}
+          icon={<Glyph kind={kind} />}
+          disabled={full || !canAdd(kind)}
+          reason={reason}
+          touchAction={wrap ? 'pan-y' : 'pan-x'}
+          drag={{ 'data-marker-tile': kind }}
+          onPick={() => onAdd(kind)}
+        />
+      ))}
+    </>
   );
-  return !touch && !wrap ? <OptionRow>{group}</OptionRow> : group;
 }

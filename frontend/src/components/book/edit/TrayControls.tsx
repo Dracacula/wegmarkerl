@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
+import { Switch } from '@/components/ui/switch';
 import type { ElementTint } from '../config/elementTint';
 import { FOCUS } from '../config/shell';
 import { TRAY } from '../config/tray';
@@ -64,6 +65,30 @@ export function ChipControl({ fontFamily, children, ...control }: ControlProps &
   );
 }
 
+/** A choice shown as a picture over its name. */
+export function PictureTile({ picture, ...control }: ControlProps & { picture: ReactNode }) {
+  const { label, on, tint } = control;
+  return (
+    <button
+      {...buttonProps(control)}
+      className={`grid flex-none place-items-center gap-1 rounded-lg border-0 p-0 text-[11px] leading-[1.1] ${FOCUS}`}
+      style={{ width: TRAY.option.tileW, height: TRAY.option.tileH, fontFamily: TRAY_SANS, color: on ? 'var(--book-ink)' : 'var(--book-ink-2)', background: 'var(--book-pop)', boxShadow: on ? `0 0 0 1.5px ${tint.accent}` : CONTROL_RING }}
+    >
+      {picture}
+      <span className="line-clamp-1 max-w-full px-0.5 text-center [overflow-wrap:anywhere]">{label}</span>
+    </button>
+  );
+}
+
+/** The app's switch, with a touch-sized press area around it. */
+export function SwitchOption({ label, on, touch, testId, onChange }: { label: string; on: boolean; touch: boolean; testId: string; onChange(on: boolean): void }) {
+  return (
+    <label className="grid flex-none cursor-pointer place-items-center" style={{ minWidth: touch ? TRAY.option.touchPx : undefined, minHeight: touch ? TRAY.option.touchPx : undefined }}>
+      <Switch data-testid={testId} aria-label={label} checked={on} onCheckedChange={onChange} className={`data-[state=checked]:bg-[var(--book-green)] ${FOCUS}`} />
+    </label>
+  );
+}
+
 /** A plain action (not a choice): no pressed state. */
 export function ActionControl({ label, touch, testId, disabled, onPick, children }: { label: string; touch: boolean; testId: string; disabled?: boolean; onPick(): void; children?: ReactNode }) {
   return (
@@ -82,29 +107,25 @@ export function ActionControl({ label, touch, testId, disabled, onPick, children
   );
 }
 
-/** Controls under a small caption, optionally naming the current choice. */
-export function ControlGroup({ title, value, className, wrap = false, grow = false, children }: { title: string; value?: string; className: string; wrap?: boolean; grow?: boolean; children: ReactNode }) {
+/** Controls under a small caption, optionally naming the current choice. Every group's controls sit in a box of one height, so groups line up. */
+export function ControlGroup({ title, value, className, wrap = false, children }: { title: string; value?: string; className: string; wrap?: boolean; children: ReactNode }) {
   return (
-    <div
-      role="group"
-      aria-label={title || undefined}
-      data-grow={grow || undefined}
-      className={`flex min-w-0 flex-col gap-1 ${grow ? 'grow shrink' : 'flex-none'} ${wrap ? 'max-w-full' : ''}`}
-      style={grow ? { flexBasis: TRAY.option.groupBasisPx } : undefined}
-    >
-      <span className="text-[11px] font-medium text-[var(--book-ink-3)]" style={{ fontFamily: TRAY_SANS }}>
+    <div role="group" aria-label={title || undefined} className={`flex min-w-0 flex-none flex-col gap-1.5 ${wrap ? 'max-w-full' : ''}`}>
+      <span className="whitespace-nowrap text-[11px] font-medium leading-[11px] text-[var(--book-ink-3)]" style={{ fontFamily: TRAY_SANS }}>
         {title || '\u00a0'}
         {value && <b className="ml-1 font-semibold text-[var(--book-ink-2)]">{value}</b>}
       </span>
-      <div className={className}>{children}</div>
+      <div className={`items-center ${className}`} style={{ minHeight: TRAY.option.tileH }}>
+        {children}
+      </div>
     </div>
   );
 }
 
-/** The desk tray's panel: the groups lie in one wrapping row. */
+/** The desk tray's panel: the groups lie in one row that the panel scrolls sideways. */
 export function OptionRow({ children }: { children: ReactNode }) {
   return (
-    <div data-testid="option-row" className="flex min-w-0 flex-1 flex-wrap content-start items-start" style={{ columnGap: TRAY.option.groupGapPx, rowGap: TRAY.option.groupRowGapPx }}>
+    <div data-testid="option-row" className="flex flex-none items-center" style={{ columnGap: TRAY.option.groupGapPx }}>
       {children}
     </div>
   );

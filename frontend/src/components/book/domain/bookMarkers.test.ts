@@ -4,7 +4,7 @@ import { sanitizeMarkers, sharedMarkers } from './bookMarkers';
 import type { SharedJournalMarkerDto } from '@/lib/types';
 
 const TRIP = '33333333-3333-4333-8333-333333333333';
-const { sticky, stage, maxOverhangFraction: overhang } = MARKER_CATALOG;
+const { sticky, stage, maxOverhangFraction: overhang, spineOverhangFraction: sideways } = MARKER_CATALOG;
 
 const tab = (extra: Record<string, unknown> = {}) => ({
   id: 't1',
@@ -116,17 +116,56 @@ describe('sanitizeMarkers', () => {
     const w = 20;
     const h = (w * stage.w) / stage.h;
     const [far] = sanitizeMarkers([note({ w, x: -50, y: -50 })]);
-    expect(far.x).toBeCloseTo(-overhang * w);
+    expect(far.x).toBeCloseTo(-sideways * w);
     expect(far.y).toBeCloseTo(-overhang * h);
     const [past] = sanitizeMarkers([note({ w, x: 500, y: 500 })]);
-    expect(past.x! + w).toBeCloseTo(100 + overhang * w);
+    expect(past.x! + w).toBeCloseTo(100 + sideways * w);
     expect(past.y! + h).toBeCloseTo(100 + overhang * h);
-    const inside = sanitizeMarkers([note({ w, x: -overhang * w, y: 0 })])[0];
-    expect(inside.x).toBeCloseTo(-overhang * w);
+    const inside = sanitizeMarkers([note({ w, x: -sideways * w, y: 0 })])[0];
+    expect(inside.x).toBeCloseTo(-sideways * w);
   });
 
   it('drops a NUL from text', () => {
     expect(sanitizeMarkers([note({ text: 'a\0b' })])[0].text).toBe('ab');
+  });
+});
+
+describe('sticky design, header and title', () => {
+  it.each(MARKER_CATALOG.stickyDesigns)('keeps the %s design with its header and title', (design) => {
+    const list = [note({ design, header: true, title: 'Packing' })];
+    expect(sanitizeMarkers(list)).toEqual(list);
+  });
+
+  it('keeps a header that is off and a note without the new fields as they are', () => {
+    const list = [note({ header: false }), note({ id: 's2' })];
+    expect(sanitizeMarkers(list)).toStrictEqual(list);
+  });
+
+  it('drops invalid values but keeps the note', () => {
+    expect(sanitizeMarkers([note({ design: 'glitter', header: 'yes', title: 7 })])).toStrictEqual([note()]);
+  });
+
+  it('cuts a long title and strips NUL from it', () => {
+    const [marker] = sanitizeMarkers([note({ title: `a\0${'t'.repeat(100)}` })]);
+    expect(marker.title).toBe(`a${'t'.repeat(MARKER_CATALOG.stickyTitleMax - 1)}`);
+  });
+
+  it('never gives them to a ribbon or a tab', () => {
+    expect(sanitizeMarkers([tab({ design: 'torn', header: true, title: 'x' })])).toStrictEqual([tab()]);
+  });
+
+  it('keeps a stored note that hangs half over a side edge', () => {
+    const [marker] = sanitizeMarkers([note({ x: -MARKER_CATALOG.spineOverhangFraction * 20 })]);
+    expect(marker.x).toBeCloseTo(-10);
+  });
+
+  it('reads them from a share link, where unset fields are null', () => {
+    const dto: SharedJournalMarkerDto = {
+      id: 's1', kind: 'sticky', pageId: 'p1', edge: null, offset: null, colour: null, text: 'hi',
+      x: 10, y: 10, w: 20, rotation: 0, tint: 'rose', design: 'pinned', header: true, title: 'Packing',
+    };
+    expect(sharedMarkers([dto], TRIP)[0]).toMatchObject({ design: 'pinned', header: true, title: 'Packing' });
+    expect(sharedMarkers([{ ...dto, design: null, header: null, title: null }], TRIP)[0]).not.toHaveProperty('design');
   });
 });
 
@@ -144,6 +183,9 @@ describe('sharedMarkers', () => {
     w: null,
     rotation: null,
     tint: null,
+    design: null,
+    header: null,
+    title: null,
     ...extra,
   });
 

@@ -2,38 +2,42 @@ import { describe, expect, it } from 'vitest';
 import { edgeTapDirection, turnIntent, type EdgeTapInput, type PressTarget, type TurnIntentInput } from './turnIntent';
 
 const modes = ['read', 'design'] as const;
-const targets: PressTarget[] = ['empty-paper', 'element', 'turn-arrow', 'control', 'marker'];
+const targets: PressTarget[] = ['empty-paper', 'element', 'turn-curl', 'control', 'marker'];
 
-const expected = ({ mode, hasSelection, isEditingText, pressTarget }: TurnIntentInput) => {
+const pointers = ['mouse', 'pen', 'touch'] as const;
+
+const expected = ({ mode, hasSelection, isEditingText, pressTarget, pointerType }: TurnIntentInput) => {
   if (isEditingText) return 'none';
   if (pressTarget === 'control' || pressTarget === 'marker') return 'none';
-  if (pressTarget === 'turn-arrow') return 'turn';
-  if (pressTarget === 'element') return mode === 'design' ? 'none' : 'turn';
-  return mode === 'design' && hasSelection ? 'deselect' : 'turn';
+  if (pressTarget === 'turn-curl') return 'turn';
+  if (pressTarget === 'element' && mode === 'design') return 'none';
+  if (pressTarget === 'empty-paper' && mode === 'design' && hasSelection) return 'deselect';
+  return pointerType === 'touch' ? 'turn' : 'none';
 };
 
 describe('turnIntent', () => {
   it('a press on a marker never turns the page, in either mode, selected or not', () => {
     for (const mode of modes)
       for (const hasSelection of [false, true])
-        expect(turnIntent({ mode, hasSelection, isEditingText: false, pressTarget: 'marker' })).toBe('none');
+        expect(turnIntent({ mode, hasSelection, isEditingText: false, pressTarget: 'marker', pointerType: 'touch' })).toBe('none');
   });
 
   for (const mode of modes)
     for (const hasSelection of [false, true])
       for (const isEditingText of [false, true])
-        for (const pressTarget of targets) {
-          const input = { mode, hasSelection, isEditingText, pressTarget };
-          it(`${mode} selection=${hasSelection} editing=${isEditingText} on ${pressTarget} → ${expected(input)}`, () => {
-            expect(turnIntent(input)).toBe(expected(input));
-          });
-        }
+        for (const pressTarget of targets)
+          for (const pointerType of pointers) {
+            const input = { mode, hasSelection, isEditingText, pressTarget, pointerType };
+            it(`${mode} selection=${hasSelection} editing=${isEditingText} ${pointerType} on ${pressTarget} → ${expected(input)}`, () => {
+              expect(turnIntent(input)).toBe(expected(input));
+            });
+          }
 
   it('design mode: a press on an element never turns, selected or not', () => {
-    for (const hasSelection of [false, true]) expect(turnIntent({ mode: 'design', hasSelection, isEditingText: false, pressTarget: 'element' })).toBe('none');
+    for (const hasSelection of [false, true]) expect(turnIntent({ mode: 'design', hasSelection, isEditingText: false, pressTarget: 'element', pointerType: 'touch' })).toBe('none');
   });
   it('a selection plus empty paper only deselects', () => {
-    expect(turnIntent({ mode: 'design', hasSelection: true, isEditingText: false, pressTarget: 'empty-paper' })).toBe('deselect');
+    expect(turnIntent({ mode: 'design', hasSelection: true, isEditingText: false, pressTarget: 'empty-paper', pointerType: 'mouse' })).toBe('deselect');
   });
 });
 
@@ -75,7 +79,7 @@ describe('edgeTapDirection', () => {
 
 describe('a marker press on touch', () => {
   it('is never an edge tap, because its intent is none', () => {
-    const intent = turnIntent({ mode: 'design', hasSelection: false, isEditingText: false, pressTarget: 'marker' });
+    const intent = turnIntent({ mode: 'design', hasSelection: false, isEditingText: false, pressTarget: 'marker', pointerType: 'touch' });
     expect(edgeTapDirection({ intent, pointerType: 'touch', x: 10, box: { left: 0, right: 400 }, outerLeft: true, outerRight: true, px: 40 })).toBeNull();
   });
 });

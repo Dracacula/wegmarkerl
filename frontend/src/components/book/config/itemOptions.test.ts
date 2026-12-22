@@ -27,7 +27,7 @@ describe('item options registry', () => {
 
   it('a note offers paper tint only for designs that use it', () => {
     const fields = (variant: string) => optionGroups(el({ type: 'note', text: '', fontScale: 1, variant })).map((g) => g.field);
-    expect(fields('lined')).toEqual(['variant', 'fontFamily']);
+    expect(fields('lined')).toEqual(['variant', 'showHeading', 'fontFamily']);
     expect(fields('sticky')).toContain('stickyColor');
   });
 

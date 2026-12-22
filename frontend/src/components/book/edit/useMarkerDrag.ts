@@ -1,9 +1,10 @@
 import { useCallback, useRef, type PointerEvent as ReactPointerEvent } from 'react';
-import type { JournalMarker } from '../domain/bookMarkers';
+import type { JournalMarker, JournalMarkerAnchor } from '../domain/bookMarkers';
+import type { LeafSide } from '../domain/markerAdd';
 import { MARKER_CATALOG } from '../domain/catalog';
 import { normalizeAngle } from '../domain/geometry';
 import { decide, type Input } from '../domain/gestures';
-import { clampSticky, nearestEdge, clampOffset, resizeSticky, slideEdgeMarker, type EdgeKind, type MarkerEdge } from '../domain/markerGeometry';
+import { clampSticky, nearestEdge, clampOffset, resizeSticky, slideEdgeMarker, spineSideOf, type EdgeKind, type MarkerEdge, type StickyBox } from '../domain/markerGeometry';
 import { MARKER_DROP_SLACK_PX, MARKER_GHOST } from '../config/markerKinds';
 import { lostOwnCapture } from '../pointerCapture';
 
@@ -16,10 +17,17 @@ export interface MarkerDragOptions {
   /** Called once when a press turns into a drag: it flushes pending history and remembers the start. */
   begin(): void;
   commit(label: string): void;
+  /** A drag began: the carried note goes on top. */
+  raise?(id: string): void;
+  /** The spine under a sticky: which side of the book a leaf is, and where a box relative to it lands. */
+  spine?: {
+    sideOf(leafKey: string): LeafSide;
+    place(box: StickyBox, leafKey: string): { box: StickyBox; anchor?: JournalMarkerAnchor };
+  };
   /** Puts the document back to where `begin` found it. */
   cancelEdit(): void;
   /** A press on a marker that neither moved nor dragged a handle. */
-  onTap?(id: string): void;
+  onTap?(id: string, wasSelected: boolean): void;
   /** A tray tile was dragged and released over a leaf: where, in percent of that leaf (outside 0..100 when it is just past the edge). */
   onTileDrop?(kind: string, leafKey: string, point: { x: number; y: number }): void;
 }
@@ -30,9 +38,13 @@ interface Session {
   pointerId: number;
   pointer: Input['pointer'];
   id: string;
+  /** Selected before this press: only then may it move. */
+  wasSelected: boolean;
+  section: HTMLElement;
   handle?: 'resize' | 'rotate';
   start: { x: number; y: number };
   marker: JournalMarker;
+  leafKey: string;
   leaf: DOMRect;
   centre: { x: number; y: number };
   /** Edge markers: the edge and offset the slide is measured from, and the pointer position (page %) at that moment. */
@@ -76,6 +88,7 @@ export function useMarkerDrag(options: MarkerDragOptions) {
     const s = session.current;
     session.current = null;
     if (!s || s.phase === 'pending') return;
+    delete s.section.dataset.carrying;
     if (save) opts.current.commit('marker');
     else opts.current.cancelEdit();
   }, []);
@@ -108,9 +121,12 @@ export function useMarkerDrag(options: MarkerDragOptions) {
       pointerId: e.pointerId,
       pointer: pointerType(e),
       id: marker.id,
+      wasSelected: o.selectedId === marker.id,
+      section: e.currentTarget,
       handle,
       start,
       marker,
+      leafKey: leafNode.dataset.markerLeafKey ?? '',
       leaf,
       centre: { x: box.left + box.width / 2, y: box.top + box.height / 2 },
       base: { edge: (marker.edge as MarkerEdge) ?? 'top', offset: marker.offset ?? 50, pointer: pct(e, leaf) },
@@ -151,10 +167,13 @@ export function useMarkerDrag(options: MarkerDragOptions) {
     const dx = e.clientX - s.start.x;
     const dy = e.clientY - s.start.y;
     if (s.phase === 'pending') {
-      const decision = decide({ pointer: s.pointer, target: s.handle ? 'handle' : 'item', dx, dy, pointers: 1, handle: s.handle });
+      const decision = decide({ pointer: s.pointer, target: s.handle ? 'handle' : s.wasSelected ? 'selected-item' : 'item', dx, dy, pointers: 1, handle: s.handle });
       if (decision !== 'drag' && decision !== 'resize' && decision !== 'rotate') return;
       s.phase = decision;
+      window.getSelection()?.removeAllRanges();
+      if (decision === 'drag') s.section.dataset.carrying = 'true';
       o.begin();
+      if (decision === 'drag') o.raise?.(s.id);
     }
     const { marker, leaf } = s;
     if (s.phase === 'rotate') {
@@ -164,13 +183,15 @@ export function useMarkerDrag(options: MarkerDragOptions) {
       return;
     }
     if (s.phase === 'resize') {
-      const { w } = resizeSticky({ x: marker.x ?? 0, y: marker.y ?? 0, w: marker.w ?? 0 }, marker.rotation ?? 0, dx, dy, leaf.width);
-      o.patch(s.id, { w });
+      const side = o.spine && spineSideOf(o.spine.sideOf(s.leafKey));
+      const { x, y, w } = resizeSticky({ x: marker.x ?? 0, y: marker.y ?? 0, w: marker.w ?? 0 }, marker.rotation ?? 0, dx, dy, leaf.width, side);
+      o.patch(s.id, { x, y, w });
       return;
     }
     if (marker.kind === 'sticky') {
-      const { x, y, w } = clampSticky({ x: (marker.x ?? 0) + (dx / leaf.width) * 100, y: (marker.y ?? 0) + (dy / leaf.height) * 100, w: marker.w ?? 0 });
-      o.patch(s.id, { x, y, w });
+      const box = { x: (marker.x ?? 0) + (dx / leaf.width) * 100, y: (marker.y ?? 0) + (dy / leaf.height) * 100, w: marker.w ?? 0 };
+      const placed = o.spine?.place(box, s.leafKey);
+      o.patch(s.id, placed ? { ...placed.box, anchor: placed.anchor ?? marker.anchor } : clampSticky(box));
       return;
     }
     const point = pct(e, leaf);
@@ -211,7 +232,7 @@ export function useMarkerDrag(options: MarkerDragOptions) {
       if (tile.current?.pointerId === e.pointerId) return dropTile(tile.current, e);
       const s = session.current;
       if (s?.pointerId !== e.pointerId) return;
-      if (s.phase === 'pending' && !s.handle) opts.current.onTap?.(s.id);
+      if (s.phase === 'pending' && !s.handle) opts.current.onTap?.(s.id, s.wasSelected);
       finish(true);
     },
     [finish, dropTile],

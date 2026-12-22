@@ -44,29 +44,32 @@ describe('ElementOptions', () => {
     const swatches = group({ field: 'ink', titleKey: 'book.design.group.design', choices: [{ id: 'a', labelKey: 'book.elements.noteStyle.lined', swatch: '#123' }, { id: 'b', labelKey: 'book.elements.noteStyle.grid', swatch: '#456' }] });
     const groups = [group({}), swatches];
 
-    it('on a fine pointer grow from the shared basis in one wrapping row, with no divider', () => {
+    it('on a fine pointer lie in one row that never wraps, with no divider', () => {
       render(<ElementOptions element={note} groups={groups} tint={ELEMENT_TINTS.note} onOption={vi.fn()} />);
       expect(screen.queryByTestId('option-separator')).toBeNull();
-      const grown = screen.getByTestId('option-ink-a').parentElement!;
-      expect(grown.className).toContain('flex-wrap');
-      expect(grown.className).not.toContain('grid');
-      const outer = grown.parentElement!;
-      expect(outer).toHaveAttribute('data-grow', 'true');
-      expect(outer.style.flexBasis).toBe(`${TRAY.option.groupBasisPx}px`);
-      expect(screen.getByTestId('option-row').className).toContain('flex-wrap');
+      expect(screen.getByTestId('option-ink-a').parentElement!.className).not.toContain('flex-wrap');
+      expect(screen.getByTestId('option-row').className).not.toContain('flex-wrap');
+    });
+
+    it('give style tiles and swatches the same captioned box, so they line up', () => {
+      render(<ElementOptions element={note} groups={groups} tint={ELEMENT_TINTS.note} onOption={vi.fn()} />);
+      for (const id of ['option-variant-lined', 'option-ink-a']) {
+        const box = screen.getByTestId(id).parentElement!;
+        expect(box.style.minHeight).toBe(`${TRAY.option.tileH}px`);
+        expect(box.parentElement).toHaveAttribute('role', 'group');
+      }
     });
 
     it('name the current choice beside their caption', () => {
       render(<ElementOptions element={{ ...note, ink: 'b' } as unknown as JournalElement} groups={groups} tint={ELEMENT_TINTS.note} onOption={vi.fn()} />);
-      const caption = screen.getByTestId('option-ink-a').closest('[data-grow]')!;
+      const caption = screen.getByTestId('option-ink-a').closest('[role="group"]')!;
       expect(caption).toHaveTextContent(en.book.elements.noteStyle.grid);
       expect(caption).not.toHaveTextContent(en.book.elements.noteStyle.lined);
     });
 
-    it('keep their natural width on touch', () => {
+    it('are divided from the tiles on touch', () => {
       render(<ElementOptions element={note} groups={groups} tint={ELEMENT_TINTS.note} onOption={vi.fn()} touch />);
       expect(screen.getByTestId('option-separator')).toBeInTheDocument();
-      expect(screen.getByTestId('option-ink-a').parentElement!.parentElement).not.toHaveAttribute('data-grow');
     });
   });
 

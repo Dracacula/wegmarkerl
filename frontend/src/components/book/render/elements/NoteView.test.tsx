@@ -99,3 +99,55 @@ describe('NoteView empty text', () => {
     expect(screen.queryByText(/memory/i)).toBeNull();
   });
 });
+
+describe('NoteView second press', () => {
+  const press = (selected: boolean) => {
+    render(
+      <div data-element-id="n1" data-selected={selected ? 'true' : undefined}>
+        <NoteView element={note()} trip={trip} today="2026-06-15" mode="design" onPatch={vi.fn()} />
+      </div>
+    );
+    fireEvent.pointerDown(screen.getByTestId('book-note-n1'));
+    screen.getByTestId('book-note-n1').closest('[data-element-id]')!.setAttribute('data-selected', 'true');
+    fireEvent.click(screen.getByTestId('book-note-n1'));
+  };
+
+  it('a press on a selected note edits it', () => {
+    press(true);
+    expect(textarea()).not.toBeNull();
+  });
+
+  it('the press that selects does not', () => {
+    press(false);
+    expect(textarea()).toBeNull();
+  });
+});
+
+describe('NoteView sticky design', () => {
+  beforeAll(() => setAppLocale('en'));
+  const sticky = (extra: Partial<NoteElement> = {}) => show('design', { variant: 'sticky', ...extra } as Partial<NoteElement>);
+
+  it('is drawn by the shared sticky paper, in its own tint', () => {
+    sticky({ stickyDesign: 'folded', stickyColor: 'sage' } as Partial<NoteElement>);
+    expect(screen.getByTestId('sticky-paper')).toHaveAttribute('data-sticky-design', 'folded');
+  });
+
+  it('header off has no band and no title', () => {
+    sticky({ title: 'Kept', showHeading: false });
+    expect(screen.queryByTestId('sticky-band')).toBeNull();
+    expect(screen.queryByText('Kept')).toBeNull();
+  });
+
+  it('header on shows the title, or a hint while it is empty', () => {
+    sticky({ showHeading: true });
+    expect(screen.getByTestId('book-note-heading-n1')).toHaveTextContent('Title');
+  });
+
+  it('the title is edited in place', () => {
+    const onPatch = sticky({ showHeading: true });
+    dblclick();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Sticky note title' }), { target: { value: 'Faro' } });
+    const patch = onPatch.mock.calls[0][0] as (cur: JournalElement) => NoteElement;
+    expect(patch(note()).title).toBe('Faro');
+  });
+});

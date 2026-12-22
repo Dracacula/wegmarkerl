@@ -26,15 +26,12 @@ export const MARKER_STYLE = {
   tabShadow: '1px 1px 0 rgb(0 0 0/.14), 2px 2px 5px rgb(20 16 8/.18)',
   ribbonShadow: '1px 0 2px rgb(0 0 0/.25)',
   stickyFont: "400 11.5px/1.25 var(--font-hand)",
-  stickyPadding: '9px 8px',
-  stickyShadow: '0 1px 1px rgb(40 30 10/.2), 0 8px 12px -6px rgb(40 30 10/.4)',
   frame: '1.5px dashed var(--book-brass)',
   handleBorder: '2px solid var(--book-brass)',
   handle: 16,
   handleShadow: '0 1px 2px rgb(40 30 10/.35)',
   handleRadius: 2,
   rotateLift: 2.2,
-  placeholderOpacity: 0.45,
 } as const;
 
 /** A ribbon's swallowtail points away from the edge it hangs from; the band's gradient runs across its short side. */

@@ -1,11 +1,13 @@
 import { useTranslation } from 'react-i18next';
 import { currentChoice, presentationOf, type OptionChoice, type OptionGroup } from '../config/itemOptions';
 import type { ElementTint } from '../config/elementTint';
-import { FOCUS } from '../config/shell';
+import { resolveNoteDesign } from '../config/noteDesigns';
+import { resolveNotePaperTint } from '../config/palettes';
 import { TRAY } from '../config/tray';
-import type { JournalElement } from '../domain/chapterTypes';
+import type { JournalElement, NoteElement, StickyDesign } from '../domain/chapterTypes';
+import { StickyDesignPicture } from '../render/StickyPaper';
 import { hasStylePreview, StylePreview } from './stylePreviews';
-import { ChipControl, CONTROL_RING, ControlGroup, OptionRow, SwatchControl, TRAY_SANS } from './TrayControls';
+import { ChipControl, ControlGroup, OptionRow, PictureTile, SwatchControl, SwitchOption } from './TrayControls';
 import { TRAY_TYPE_ICONS } from './trayIcons';
 
 export interface ElementOptionsProps {
@@ -29,7 +31,6 @@ interface ControlProps {
   onOption(field: string, id: string): void;
 }
 
-
 const pick = ({ group, choice, on, touch, tint, onOption }: ControlProps, label: string) => ({
   label,
   on,
@@ -40,37 +41,25 @@ const pick = ({ group, choice, on, touch, tint, onOption }: ControlProps, label:
   onPick: () => onOption(group.field, choice.id),
 });
 
+/** A sticky design is pictured on the note's own paper. */
+function StickyPicture({ element, design }: { element: JournalElement; design: StickyDesign }) {
+  const note = element as NoteElement;
+  const paper = resolveNotePaperTint(note.stickyColor ?? resolveNoteDesign(note.variant).defaultTint);
+  return <StickyDesignPicture design={design} paper={paper.bgHex} ink={paper.textHex} />;
+}
+
 function Tile(props: ControlProps) {
   const { t } = useTranslation();
-  const { element, group, choice, tint, on } = props;
-  const label = t(choice.labelKey);
-  const picture = hasStylePreview({ type: element.type, field: group.field, choice: choice.id }) ? (
-    <StylePreview type={element.type} field={group.field} choice={choice.id} />
-  ) : (
-    <FallbackPicture type={element.type} />
-  );
-  return (
-    <button
-      type="button"
-      data-testid={`option-${group.field}-${choice.id}`}
-      data-presentation={presentationOf(group)}
-      aria-pressed={on}
-      title={label}
-      onClick={() => props.onOption(group.field, choice.id)}
-      className={`grid flex-none place-items-center gap-1 rounded-lg border-0 p-0 text-[11px] leading-[1.1] ${FOCUS}`}
-      style={{
-        width: TRAY.option.tileW,
-        height: TRAY.option.tileH,
-        fontFamily: TRAY_SANS,
-        color: on ? 'var(--book-ink)' : 'var(--book-ink-2)',
-        background: 'var(--book-pop)',
-        boxShadow: on ? `0 0 0 1.5px ${tint.accent}` : CONTROL_RING,
-      }}
-    >
-      {picture}
-      <span className="line-clamp-1 max-w-full px-0.5 text-center [overflow-wrap:anywhere]">{label}</span>
-    </button>
-  );
+  const { element, group, choice } = props;
+  const picture =
+    group.field === 'stickyDesign' ? (
+      <StickyPicture element={element} design={choice.id as StickyDesign} />
+    ) : hasStylePreview({ type: element.type, field: group.field, choice: choice.id }) ? (
+      <StylePreview type={element.type} field={group.field} choice={choice.id} />
+    ) : (
+      <FallbackPicture type={element.type} />
+    );
+  return <PictureTile {...pick(props, t(choice.labelKey))} picture={picture} />;
 }
 
 function FallbackPicture({ type }: { type: JournalElement['type'] }) {
@@ -100,29 +89,29 @@ export function ElementOptions({ element, groups, tint, onOption, touch = false,
   const tiles = groups.filter((g) => presentationOf(g) === 'tile');
   const rest = groups.filter((g) => presentationOf(g) !== 'tile');
   const controls = (g: OptionGroup) => {
-    const Control = CONTROL[presentationOf(g)];
+    const presentation = presentationOf(g);
+    if (presentation === 'switch') {
+      return <SwitchOption label={t(g.titleKey)} on={currentChoice(element, g) === 'on'} touch={touch} testId={`option-${g.field}`} onChange={(on) => onOption(g.field, on ? 'on' : 'off')} />;
+    }
+    const Control = CONTROL[presentation];
     return g.choices.map((choice) => <Control key={choice.id} element={element} group={g} choice={choice} tint={tint} on={currentChoice(element, g) === choice.id} touch={touch} onOption={onOption} />);
   };
   const chosenLabel = (g: OptionGroup) => {
-    const chosen = g.choices.find((choice) => choice.id === currentChoice(element, g));
+    const chosen = g.toggle ? undefined : g.choices.find((choice) => choice.id === currentChoice(element, g));
     return chosen ? t(chosen.labelKey) : undefined;
   };
-  const restLayout = (g: OptionGroup) => {
-    const swatch = presentationOf(g) === 'swatch';
-    if (!touch) return swatch ? 'flex flex-wrap' : 'flex flex-wrap gap-1.5';
-    return `flex ${swatch ? '' : 'gap-1.5'} ${wrap ? 'flex-wrap' : ''}`;
-  };
+  const restLayout = (g: OptionGroup) => `flex ${presentationOf(g) === 'swatch' ? '' : 'gap-1.5'} ${wrap ? 'flex-wrap' : ''}`;
   const row = !touch && !wrap;
   const body = (
     <>
       {tiles.map((g) => (
-        <div key={g.field} role="group" aria-label={t(g.titleKey)} className={`flex gap-2 ${wrap ? 'flex-wrap' : 'flex-none'}`}>
+        <ControlGroup key={g.field} title={t(g.titleKey)} wrap={wrap} className={`flex gap-2 ${wrap ? 'flex-wrap' : ''}`}>
           {controls(g)}
-        </div>
+        </ControlGroup>
       ))}
       {tiles.length > 0 && rest.length > 0 && !row && <span aria-hidden="true" data-testid="option-separator" className={`w-px flex-none self-stretch ${wrap ? 'hidden' : ''}`} style={{ background: 'var(--book-rule-strong)' }} />}
       {rest.map((g) => (
-        <ControlGroup key={g.field} title={t(g.titleKey)} value={chosenLabel(g)} wrap={wrap} grow={row} className={restLayout(g)}>
+        <ControlGroup key={g.field} title={t(g.titleKey)} value={chosenLabel(g)} wrap={wrap} className={restLayout(g)}>
           {controls(g)}
         </ControlGroup>
       ))}

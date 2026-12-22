@@ -1,11 +1,15 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { RIBBON, STRIP_GAP } from '../config/shell';
-import { PhoneRibbon } from './PhoneRibbon';
+import { TodayRibbon } from './TodayRibbon';
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string, values?: { date?: string }) => `${key}:${values?.date ?? ''}` }),
 }));
+
+function PhoneRibbon({ date, latest, onOpen }: { date: string; latest: boolean; onOpen(): void }) {
+  return <TodayRibbon placement="single" date={date} day={{ kind: latest ? 'latest' : 'today' }} design={false} selected={false} turning={false} onOpen={onOpen} onSelect={() => {}} onMove={() => {}} />;
+}
 
 describe('PhoneRibbon', () => {
   it('the foot tail is a focusable 44 px button named after the date that jumps to today', () => {
@@ -31,11 +35,17 @@ describe('PhoneRibbon', () => {
     expect(screen.getByTestId('today-ribbon')).toHaveAccessibleName('book.ribbon.goToLatest:Mon, Jun 15');
   });
 
-  it('the head tab is a picture only: it takes no taps and is hidden from assistive tech', () => {
-    render(<PhoneRibbon date="x" latest={false} onOpen={() => {}} />);
+  it('the head is a brass "Today" tab: a 44 px button that jumps and lets a swipe through', () => {
+    const onOpen = vi.fn();
+    render(<PhoneRibbon date="x" latest={false} onOpen={onOpen} />);
     const head = screen.getByTestId('today-ribbon-head');
-    expect(head).toHaveAttribute('aria-hidden', 'true');
-    expect(head.className).toContain('pointer-events-none');
+    expect(head.tagName).toBe('BUTTON');
+    expect(head).toHaveTextContent('book.ribbon.today');
+    expect(head.style.height).toBe(`${RIBBON.phone.hit}px`);
+    expect(head.style.minWidth).toBe(`${RIBBON.phone.hit}px`);
+    expect(head).toHaveAttribute('data-turn-through', 'true');
+    fireEvent.click(head);
+    expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
   it('a swipe that starts on the tail may still turn the page', () => {

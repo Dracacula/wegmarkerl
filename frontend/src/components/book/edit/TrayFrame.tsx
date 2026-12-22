@@ -31,16 +31,24 @@ interface TrayFrameProps {
   label: string;
   /** Counts up whenever the toolbox is asked to open fully. */
   expandRequest?: number;
-  /** The phone sheet always wraps its groups onto rows instead of one scrolling row, and has no handle. */
-  alwaysWrap?: boolean;
   rootAttrs?: Record<`data-${string}`, string>;
   children(context: TrayPanelContext): ReactNode;
 }
 
 const FOCUS = 'outline-offset-1 focus-visible:outline-2 focus-visible:outline-[var(--book-focus)]';
 
+/** Scrolls a row just far enough that `item` is clear of its faded edges. */
+function reveal(row: HTMLElement, item: Element) {
+  const box = item.getBoundingClientRect();
+  const { left, right } = row.getBoundingClientRect();
+  const cutStart = left + TRAY.edgeFadePx - box.left;
+  const cutEnd = box.right - (right - TRAY.edgeFadePx);
+  if (cutStart > 0) row.scrollLeft -= cutStart;
+  else if (cutEnd > 0) row.scrollLeft += cutEnd;
+}
+
 /** The toolbox's chrome: the desk tray, the phone sheet or the side column, with a tab row and one panel. What the tabs hold is the caller's. */
-export function TrayFrame({ variant, tabs, active, onSelect, label, expandRequest = 0, alwaysWrap = false, rootAttrs, children }: TrayFrameProps) {
+export function TrayFrame({ variant, tabs, active, onSelect, label, expandRequest = 0, rootAttrs, children }: TrayFrameProps) {
   const { t } = useTranslation();
   const tabsWheel = useWheelScrollX();
   const panelWheel = useWheelScrollX();
@@ -53,13 +61,8 @@ export function TrayFrame({ variant, tabs, active, onSelect, label, expandReques
   }, [tabsWheel, tabsFade.ref]);
   useLayoutEffect(() => {
     const row = tabRow.current;
-    const tab = row?.querySelector('[aria-selected="true"]')?.getBoundingClientRect();
-    if (!row || !tab) return;
-    const { left, right } = row.getBoundingClientRect();
-    const cutStart = left + TRAY.edgeFadePx - tab.left;
-    const cutEnd = tab.right - (right - TRAY.edgeFadePx);
-    if (cutStart > 0) row.scrollLeft -= cutStart;
-    else if (cutEnd > 0) row.scrollLeft += cutEnd;
+    const tab = row?.querySelector('[aria-selected="true"]');
+    if (row && tab) reveal(row, tab);
   }, [active]);
   const [expanded, setExpanded] = useState(false);
   const dragStart = useRef<number | null>(null);
@@ -68,11 +71,19 @@ export function TrayFrame({ variant, tabs, active, onSelect, label, expandReques
     if (expandRequest > 0) setExpanded(true);
   }, [expandRequest]);
 
+  const pressing = useRef(false);
+  const onPanelPress = () => {
+    pressing.current = true;
+    const lift = () => (pressing.current = false);
+    window.addEventListener('pointerup', lift, { capture: true, once: true });
+    window.addEventListener('pointercancel', lift, { capture: true, once: true });
+  };
+
   const metrics = TRAY[variant];
   const sheet = variant === 'sheet';
   const side = variant === 'side';
   const touch = sheet || side;
-  const wrapped = side || variant === 'desk' || alwaysWrap || (sheet && expanded);
+  const wrapped = side || (sheet && expanded);
   const panelFade = useEdgeFade(undefined, wrapped ? 'y' : 'x');
   const panelRef = useCallback((node: HTMLElement | null) => {
     panelWheel(node);
@@ -111,10 +122,11 @@ export function TrayFrame({ variant, tabs, active, onSelect, label, expandReques
         boxShadow: side ? 'var(--book-shadow-tray-side)' : 'var(--book-shadow-tray)',
         borderRadius: sheet ? `${TRAY.sheet.radius}px ${TRAY.sheet.radius}px 0 0` : undefined,
         paddingBottom: sheet ? 'var(--safe-bottom)' : undefined,
-        maxHeight: side ? undefined : sheet ? TRAY.sheet.maxHeight : TRAY.desk.maxHeightPx,
+        height: variant === 'desk' ? TRAY.desk.h : undefined,
+        maxHeight: sheet ? TRAY.sheet.maxHeight : undefined,
       }}
     >
-      {sheet && !alwaysWrap && (
+      {sheet && (
         <button
           type="button"
           data-testid="tray-handle"
@@ -171,8 +183,18 @@ export function TrayFrame({ variant, tabs, active, onSelect, label, expandReques
         aria-labelledby={`tray-tab-${active}`}
         data-testid="tray-panel"
         data-expanded={sheet ? expanded : undefined}
-        className={`flex min-h-0 [scrollbar-width:thin] ${wrapped ? 'flex-wrap content-start overflow-y-auto overflow-x-hidden overscroll-contain' : 'overflow-x-auto overflow-y-hidden'} ${side ? 'flex-1' : ''}`}
-        style={{ ...panelFade.style, padding: metrics.rowPad, gap: metrics.rowGap }}
+        className={`flex min-h-0 ${wrapped ? 'flex-wrap content-start overflow-y-auto overflow-x-hidden overscroll-contain [scrollbar-width:thin]' : 'overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none]'} ${sheet ? '' : 'flex-1'}`}
+        style={{
+          ...panelFade.style,
+          padding: metrics.rowPad,
+          gap: metrics.rowGap,
+          height: sheet && !expanded ? TRAY.sheet.rowH : undefined,
+          minHeight: sheet && expanded ? TRAY.sheet.rowH : undefined,
+        }}
+        onPointerDownCapture={onPanelPress}
+        onFocus={(event) => {
+          if (!wrapped && !pressing.current) reveal(event.currentTarget, event.target);
+        }}
       >
         {children({ touch, wrap: wrapped })}
       </div>

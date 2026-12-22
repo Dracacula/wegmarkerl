@@ -20,7 +20,7 @@ function startsTurn(dx: number, dy: number): boolean {
   return Math.abs(dx) > TURN_START_PX && Math.abs(dx) > Math.abs(dy) * TURN_HORIZONTAL_RATIO;
 }
 
-/** A press on any item selects it and a drag moves it, whatever the pointer; only empty paper turns. */
+/** An unselected item only takes the selection, whatever the pointer does; a selected one moves. Only empty paper turns. */
 export function decide(input: Input): Decision {
   const { target, dx, dy, pointers } = input;
   if (pointers >= 2) return target === 'selected-item' ? 'pinch' : 'none';
@@ -37,7 +37,7 @@ export function decide(input: Input): Decision {
     case 'selected-item':
       return dragging ? 'drag' : 'select';
     case 'item':
-      return dragging ? 'drag' : 'select';
+      return 'select';
   }
 }
 

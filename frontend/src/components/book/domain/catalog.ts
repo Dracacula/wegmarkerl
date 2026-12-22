@@ -1,5 +1,5 @@
 import catalogJson from '@shared/journal/catalog.json';
-import { markUserArranged, type JournalElement, type JournalPageDocV2 } from './chapterTypes';
+import { markUserArranged, type JournalElement, type JournalPageDocV2, type StickyDesign } from './chapterTypes';
 
 export interface LayoutSlot {
   id: string;
@@ -41,8 +41,11 @@ interface MarkerCatalog {
   frontMatter: readonly string[];
   stickyTints: readonly string[];
   max: number;
+  stickyDesigns: readonly string[];
   stickyTextMax: number;
+  stickyTitleMax: number;
   maxOverhangFraction: number;
+  spineOverhangFraction: number;
   stage: { w: number; h: number };
   sticky: { minW: number; maxW: number; minRotation: number; maxRotation: number };
 }
@@ -67,6 +70,9 @@ export const DIVIDERS: readonly string[] = catalog.dividers;
 export const CONTENTS_OPTIONS = catalog.contents;
 export const BOOKPLATE_OPTIONS = catalog.bookplate;
 export const MARKER_CATALOG: MarkerCatalog = catalog.markers;
+
+export const stickyDesignOf = (raw: unknown): StickyDesign | undefined =>
+  typeof raw === 'string' && MARKER_CATALOG.stickyDesigns.includes(raw) ? (raw as StickyDesign) : undefined;
 
 const LAYOUT_BY_ID = new Map(LAYOUTS.map((layout) => [layout.id, layout]));
 

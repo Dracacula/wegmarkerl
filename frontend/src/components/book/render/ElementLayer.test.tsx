@@ -29,3 +29,12 @@ describe('ElementLayer empty ticket', () => {
     expect(getByTestId('book-element-tk')).toBeInTheDocument();
   });
 });
+
+describe('ElementLayer selection', () => {
+  it('marks only the selected element, so the styles can tell it apart', () => {
+    const elements = [ticket({ originCode: 'VIE' }), ticket({ id: 'tk2', originCode: 'ROM' })];
+    const { getByTestId } = render(<ElementLayer elements={elements} trip={trip} today="2026-06-15" mode="design" selectedId="tk2" />);
+    expect(getByTestId('book-element-tk2').dataset.selected).toBe('true');
+    expect(getByTestId('book-element-tk').dataset.selected).toBeUndefined();
+  });
+});

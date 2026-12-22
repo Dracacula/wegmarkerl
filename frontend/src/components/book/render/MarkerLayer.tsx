@@ -1,7 +1,8 @@
 import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MARKER_FADE_MS, MARKER_HIT_PX, MARKER_STYLE } from '../config/markers';
-import { BOOK_FRAME, BOOK_SCALE_VAR, FOCUS } from '../config/shell';
+import { STICKY_SHAPE } from '../config/stickyDesigns';
+import { BOOK_FRAME, BOOK_LAYERS, BOOK_SCALE_VAR, FOCUS } from '../config/shell';
 import { PAGE_H, PAGE_W } from '../config/stage';
 import type { JournalMarker } from '../domain/bookMarkers';
 import type { MarkerSlot } from '../domain/markerPlacement';
@@ -9,7 +10,6 @@ import { edgeBox, stickyHeightPct, type EdgeKind, type MarkerEdge } from '../dom
 import { MARKER_CATALOG } from '../domain/catalog';
 import { EditableText } from '../edit/EditableText';
 import { RibbonVisual, StickyVisual, TabVisual } from './markers/MarkerVisual';
-
 
 interface MarkerLayerProps {
   slots: readonly MarkerSlot[];
@@ -25,11 +25,17 @@ interface MarkerLayerProps {
 export interface MarkerEditing {
   id: string;
   onChange(text: string): void;
+  onTitleChange(title: string): void;
   onBegin(): void;
   onCancel(): boolean;
-  /** Leaving the field: the edit is finished and the marker is a plain note again. */
+  /** Leaving a field: its typing is one finished step. */
   onCommit(): void;
+  /** Focus left the note: it is a plain note again. */
+  onClose(): void;
 }
+
+/** Cuts a leaf's markers at its spine edge only; the other three sides stay open. */
+const SPINE_CLIP = { left: 'inset(-100% -100% -100% 0)', right: 'inset(-100% 0 -100% -100%)' } as const;
 
 const HIT = `calc(${MARKER_HIT_PX}px / var(${BOOK_SCALE_VAR}, 1))`;
 
@@ -60,7 +66,49 @@ function Handle({ kind, label }: { kind: 'rotate' | 'resize'; label: string }) {
   );
 }
 
-function MarkerView({ marker, interactive, selected, editing }: { marker: JournalMarker; interactive: boolean; selected: boolean; editing?: MarkerEditing | null }) {
+function StickyEditor({ marker, editing }: { marker: JournalMarker; editing: MarkerEditing }) {
+  const { t } = useTranslation();
+  const field = { fallback: '', hintOpacity: STICKY_SHAPE.hintOpacity, as: 'div', onBegin: editing.onBegin, onCancel: editing.onCancel, onCommit: editing.onCommit } as const;
+  return (
+    <div
+      className="absolute inset-0"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) editing.onClose();
+      }}
+    >
+      <StickyVisual
+        marker={marker}
+        title={
+          <EditableText
+            {...field}
+            value={marker.title ?? ''}
+            max={MARKER_CATALOG.stickyTitleMax}
+            label={t('book.markers.options.stickyTitle')}
+            placeholder={t('book.stickyTitle')}
+            testId="marker-sticky-title"
+            className="block w-full overflow-hidden whitespace-nowrap"
+            onChange={editing.onTitleChange}
+          />
+        }
+        body={
+          <EditableText
+            {...field}
+            value={marker.text ?? ''}
+            max={MARKER_CATALOG.stickyTextMax}
+            label={t('book.markers.options.stickyText')}
+            placeholder={t('book.markers.options.stickyPlaceholder')}
+            testId="marker-sticky-text"
+            className="block min-h-full w-full whitespace-pre-wrap break-words"
+            autoFocus
+            onChange={editing.onChange}
+          />
+        }
+      />
+    </div>
+  );
+}
+
+function MarkerView({ marker, interactive, selected, editing, rank }: { marker: JournalMarker; interactive: boolean; selected: boolean; editing?: MarkerEditing | null; rank: number }) {
   const { t } = useTranslation();
   const sticky = marker.kind === 'sticky';
   const box: CSSProperties = sticky
@@ -78,32 +126,16 @@ function MarkerView({ marker, interactive, selected, editing }: { marker: Journa
       aria-pressed={interactive ? selected : undefined}
       tabIndex={interactive ? (selected ? 0 : -1) : undefined}
       className={`absolute ${FOCUS}`}
-      style={{ ...box, pointerEvents: interactive ? 'auto' : 'none', touchAction: 'none', cursor: interactive ? 'grab' : undefined }}
+      style={{ ...box, zIndex: sticky ? BOOK_LAYERS.stickies + (selected ? MARKER_CATALOG.max : rank) : BOOK_LAYERS.markers, pointerEvents: interactive ? 'auto' : 'none', touchAction: 'none', cursor: interactive ? 'grab' : undefined }}
     >
       {marker.kind === 'ribbon' ? (
         <RibbonVisual marker={marker} />
       ) : marker.kind === 'tab' ? (
         <TabVisual marker={marker} />
       ) : editing ? (
-        <StickyVisual marker={marker}>
-          <EditableText
-            as="div"
-            value={marker.text ?? ''}
-            fallback=""
-            max={MARKER_CATALOG.stickyTextMax}
-            label={t('book.markers.options.stickyText')}
-            placeholder={t('book.markers.options.stickyPlaceholder')}
-            testId="marker-sticky-text"
-            className="block min-h-full w-full whitespace-pre-wrap break-words"
-            autoFocus
-            onChange={editing.onChange}
-            onBegin={editing.onBegin}
-            onCancel={editing.onCancel}
-            onCommit={editing.onCommit}
-          />
-        </StickyVisual>
+        <StickyEditor marker={marker} editing={editing} />
       ) : (
-        <StickyVisual marker={marker} placeholder={interactive ? t('book.markers.options.stickyPlaceholder') : undefined} />
+        <StickyVisual marker={marker} hints={interactive ? { title: t('book.stickyTitle'), body: t('book.markers.options.stickyPlaceholder') } : undefined} />
       )}
       {interactive && <HitPad />}
       {selected && (
@@ -126,7 +158,7 @@ export function MarkerLayer({ slots, interactive, selectedId, turning = false, e
   return (
     <div
       data-testid="marker-layer"
-      className="pointer-events-none absolute inset-0 z-[5] transition-opacity motion-reduce:transition-none"
+      className="pointer-events-none absolute inset-0 transition-opacity motion-reduce:transition-none"
       style={{ opacity: turning ? 0 : 1, visibility: turning ? 'hidden' : 'visible', transitionDuration: `${MARKER_FADE_MS}ms` }}
     >
       {slots.map((slot) => (
@@ -135,10 +167,10 @@ export function MarkerLayer({ slots, interactive, selectedId, turning = false, e
           data-marker-leaf={slot.index}
           data-marker-leaf-key={slot.leafKey}
           className="pointer-events-none absolute"
-          style={{ left: BOOK_FRAME.margin + slot.index * PAGE_W, top: BOOK_FRAME.margin, width: PAGE_W, height: PAGE_H }}
+          style={{ left: BOOK_FRAME.margin + slot.index * PAGE_W, top: BOOK_FRAME.margin, width: PAGE_W, height: PAGE_H, ...(slot.clip && { clipPath: SPINE_CLIP[slot.clip], zIndex: BOOK_LAYERS.stickies }) }}
         >
-          {slot.markers.map((marker) => (
-            <MarkerView key={marker.id} marker={marker} interactive={interactive} selected={interactive && marker.id === selectedId} editing={editing?.id === marker.id ? editing : null} />
+          {slot.markers.map((marker, at) => (
+            <MarkerView key={marker.id} rank={slot.ranks?.[marker.id] ?? at} marker={marker} interactive={interactive} selected={interactive && marker.id === selectedId} editing={editing?.id === marker.id ? editing : null} />
           ))}
         </div>
       ))}

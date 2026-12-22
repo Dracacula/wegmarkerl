@@ -56,7 +56,7 @@ export function PageStage({ page, leaf, trip, today, mode, shareToken, overlay, 
     >
       <PageRenderContext.Provider value={context}>
         <div
-          className="absolute inset-0 overflow-hidden"
+          className="absolute inset-0 isolate overflow-hidden"
           style={{ background: 'var(--book-grain), var(--book-paper)' }}
         >
           <PageHeader page={page} trip={trip} locale={i18n.language} upcoming={leaf.upcoming} />

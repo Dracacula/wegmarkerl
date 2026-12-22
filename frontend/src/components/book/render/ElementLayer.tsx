@@ -39,6 +39,7 @@ export function ElementLayer({ elements, layout, trip, today, mode, shareToken, 
             data-element-type={element.type}
             data-slot-id={slotKnown ? element.slotId : undefined}
             data-locked={element.locked ? 'true' : undefined}
+            data-selected={mode === 'design' && element.id === selectedId ? 'true' : undefined}
             className="absolute"
             onFocusCapture={(e) => isTextField(e.target) && setEditingId(element.id)}
             onBlurCapture={(e) => isTextField(e.target) && setEditingId((id) => (id === element.id ? null : id))}

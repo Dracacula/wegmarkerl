@@ -16,7 +16,7 @@ interface Props extends TrayPanelContext {
 /** A chapter's tab in the toolbox: its colour and divider style. Each pick is one undo step. */
 export function ChapterTabOptions({ tripId, look, edits, touch, wrap }: Props) {
   const { t } = useTranslation();
-  const layout = `flex gap-1.5 ${wrap || !touch ? 'flex-wrap' : ''}`;
+  const layout = `flex gap-1.5 ${wrap ? 'flex-wrap' : ''}`;
   const body = (
     <>
       <ControlGroup title={t('book.tabs.toolbox.colour')} wrap={wrap} className={layout}>

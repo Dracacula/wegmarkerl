@@ -68,14 +68,17 @@ export function FrontMatterLeaf({ leaf, front }: { leaf: BookLeaf; front: FrontM
         />
       )}
       {decorPageId && (
-        <ElementLayer
-          elements={decor}
-          trip={BOOK_LEVEL_TRIP}
-          today={front.today}
-          mode={designing ? 'design' : 'read'}
-          selectedId={front.decor?.selectedId}
-          onPatchElement={designing && front.decor ? (elementId, fn) => front.decor!.onPatchElement(decorPageId, elementId, fn) : undefined}
-        />
+        /* Its own stacking context: item z-indexes never reach the ribbon or the tabs. */
+        <div className="pointer-events-none absolute inset-0 isolate [&>*]:pointer-events-auto">
+          <ElementLayer
+            elements={decor}
+            trip={BOOK_LEVEL_TRIP}
+            today={front.today}
+            mode={designing ? 'design' : 'read'}
+            selectedId={front.decor?.selectedId}
+            onPatchElement={designing && front.decor ? (elementId, fn) => front.decor!.onPatchElement(decorPageId, elementId, fn) : undefined}
+          />
+        </div>
       )}
     </BlankPage>
   );

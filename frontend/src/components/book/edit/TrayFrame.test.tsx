@@ -92,23 +92,51 @@ describe('TrayFrame', () => {
     expect(tray.style.boxShadow).toBe('var(--book-shadow-tray)');
   });
 
-  it('the desk tray is as tall as its content up to 210px, then the panel scrolls inside', () => {
-    frame('a');
+  it.each(['a', 'b', 'c'])('the desk tray has the one height from the config on tab %s, and one row that scrolls sideways', (active) => {
+    frame(active);
     const panel = screen.getByTestId('tray-panel');
-    expect(screen.getByTestId('tray')).toHaveStyle({ maxHeight: '210px' });
-    expect(panel.style.minHeight).toBe('');
-    expect(panel.className).toContain('overflow-y-auto');
-    expect(panel.className).toContain('overscroll-contain');
-    expect(panel.className).toContain('flex-wrap');
+    expect(screen.getByTestId('tray').style.height).toBe(`${TRAY.desk.h}px`);
+    expect(panel.className).toContain('overflow-x-auto');
+    expect(panel.className).toContain('overflow-y-hidden');
+    expect(panel.className).not.toContain('flex-wrap');
   });
 
-  it('the phone sheet is capped at 40% of the viewport height with the hairline on its rounded corners', () => {
+  it('the desk row has room for a whole tile under the tabs and the top hairline', () => {
+    const [top, , bottom] = TRAY.desk.rowPad.split(' ').map(parseFloat);
+    expect(TRAY.desk.h - 1 - TRAY.desk.tabsH - top - bottom).toBeGreaterThanOrEqual(TRAY.tile.h);
+  });
+
+  it('the collapsed phone sheet has one panel height, and pulled up it grows from there up to 40% of the viewport', () => {
     frame('a', vi.fn(), 'sheet');
     const tray = screen.getByTestId('tray');
+    const panel = screen.getByTestId('tray-panel');
     expect(tray.style.maxHeight).toBe('40dvh');
     expect(tray.style.borderTopWidth).toBe('1px');
     expect(tray.style.borderBottomWidth).toBe('0px');
-    expect(screen.getByTestId('tray-panel').style.minHeight).toBe('');
+    expect(panel.style.height).toBe(`${TRAY.sheet.rowH}px`);
+    fireEvent.click(screen.getByTestId('tray-handle'));
+    expect(panel.style.height).toBe('');
+    expect(panel.style.minHeight).toBe(`${TRAY.sheet.rowH}px`);
+    expect(panel.className).toContain('flex-wrap');
+    expect(panel.className).toContain('overflow-y-auto');
+  });
+
+  it.each([
+    { how: 'by keyboard', press: false, to: 50 + TRAY.edgeFadePx },
+    { how: 'by pointer', press: true, to: 0 },
+  ])('a tile focused $how leaves the row where a drag can rely on it', ({ press, to }) => {
+    render(
+      <TrayFrame variant="desk" label="Toolbox" tabs={TABS} active="a" onSelect={vi.fn()}>
+        {() => <button data-testid="tile">t</button>}
+      </TrayFrame>
+    );
+    const row = screen.getByTestId('tray-panel');
+    const tile = screen.getByTestId('tile');
+    row.getBoundingClientRect = () => ({ left: 0, right: 400 }) as DOMRect;
+    tile.getBoundingClientRect = () => ({ left: 350, right: 450 }) as DOMRect;
+    if (press) fireEvent.pointerDown(tile);
+    fireEvent.focus(tile);
+    expect(row.scrollLeft).toBe(to);
   });
 
   it('the side column has a 1px hairline edge', () => {
@@ -116,17 +144,6 @@ describe('TrayFrame', () => {
     const tray = screen.getByTestId('tray');
     expect(tray.style.borderLeftWidth).toBe('1px');
     expect(tray.style.boxShadow).toBe('var(--book-shadow-tray-side)');
-  });
-
-  it('a sheet that always wraps lays its groups on rows and has no handle', () => {
-    render(
-      <TrayFrame variant="sheet" label="Toolbox" tabs={TABS} active="a" onSelect={vi.fn()} alwaysWrap>
-        {({ wrap }) => <p data-testid="content">{String(wrap)}</p>}
-      </TrayFrame>
-    );
-    expect(screen.queryByTestId('tray-handle')).toBeNull();
-    expect(screen.getByTestId('content')).toHaveTextContent('true');
-    expect(screen.getByTestId('tray-panel').className).toContain('flex-wrap');
   });
 
   it('the phone sheet pulls up and down by its handle', () => {

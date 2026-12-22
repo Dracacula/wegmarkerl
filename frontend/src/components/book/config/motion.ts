@@ -43,14 +43,29 @@ export const TURN_STYLE = {
   cast: 'linear-gradient(90deg, rgb(20 16 8/.4), rgb(20 16 8/.12) 35%, transparent)',
   shade: 'linear-gradient(90deg, rgb(20 16 8/.3), rgb(20 16 8/.12) 9%, rgb(20 16 8/.03) 36%, rgb(20 16 8/.08))',
   backTint: 'rgb(120 96 50/.07)',
-  backFilter: 'drop-shadow(0 0 1px rgb(20 16 8/.55)) drop-shadow(-3px 8px 12px rgb(20 16 8/.34))',
+  backFilter:
+    'drop-shadow(0 0 1px rgb(20 16 8/calc(.55 * var(--turn-relief, 1)))) drop-shadow(-3px 8px 12px rgb(20 16 8/calc(.34 * var(--turn-relief, 1))))',
   boardFace:
     'var(--book-weave), linear-gradient(155deg, rgb(255 255 255/.09), transparent 42%, rgb(0 0 0/.22)), var(--book-linen)',
   boardShadow: 'linear-gradient(90deg, rgb(20 16 8/.55), rgb(20 16 8/.2))',
 } as const;
 
-/** The turn arrow fades in and slides this far from the page edge. */
-export const TURN_ARROW_MOTION = { fadeMs: 140, slidePx: 4 } as const;
+/** The page curl in the bottom outer corner, in screen px. Its stacking is `BOOK_LAYERS.curl` in `config/shell`. */
+export const CURL = {
+  targetPx: 44,
+  restPx: 12,
+  hoverPx: 28,
+  growMs: 160,
+  /** The curl stops this far short of the page number. */
+  folioGapPx: 2,
+  ringInsetPx: 2,
+  ringRadiusPx: 4,
+  radiusPx: 3,
+  shadow: '-2px 5px -1px rgb(40 30 10/.3)',
+} as const;
+
+/** Share of the swing over which depth and turn shading leave the flat page, and again return to it. */
+export const TURN_FLATTEN_WINDOW = 0.3;
 
 /** A stamp whose country has just been unlocked presses in and settles. */
 export const UNLOCK_PRESS = { scale: 0.97, ms: 200 } as const;

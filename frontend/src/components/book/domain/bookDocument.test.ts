@@ -197,3 +197,20 @@ describe('name resolution', () => {
     });
   });
 });
+
+describe('ribbon', () => {
+  const parse = (ribbon: unknown) => parseBookDocument(JSON.stringify({ ...defaultBookDocument(), ribbon }));
+
+  it.each([-100, 0, 42.5, 100])('keeps x %s through parse and serialize', (x) => {
+    expect(parse({ x }).ribbon).toEqual({ x });
+    expect(JSON.parse(serializeBookDocument(parse({ x }))).ribbon).toEqual({ x });
+  });
+
+  it.each([null, {}, { x: '5' }, { x: 100.1 }, { x: -101 }, { x: null }, 5, []])('treats %j as absent', (ribbon) => {
+    expect(parse(ribbon)).not.toHaveProperty('ribbon');
+  });
+
+  it('is absent on a book that never had one', () => {
+    expect(serializeBookDocument(defaultBookDocument())).not.toContain('ribbon');
+  });
+});

@@ -16,7 +16,7 @@ interface Props extends TrayPanelContext {
 export function BookplateOptions({ bookplate, edits, touch, wrap }: Props) {
   const { t } = useTranslation();
   const current = bookplateDesignIdOf(bookplate.design);
-  const layout = `flex gap-1.5 ${wrap || !touch ? 'flex-wrap' : ''}`;
+  const layout = `flex gap-1.5 ${wrap ? 'flex-wrap' : ''}`;
   const body = (
     <ControlGroup title={t('book.bookplate.toolbox.design')} wrap={wrap} className={layout}>
       {BOOKPLATE_OPTIONS.designs.map((id) => (

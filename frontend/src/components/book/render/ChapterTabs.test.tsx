@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { setAppLocale } from '@/i18n';
 import { DIVIDER_STYLES, PHONE_FLAGS } from '../config/chapterTabs';
-import { TABS } from '../config/shell';
+import { BOOK_LAYERS, TABS } from '../config/shell';
 import type { TabItem } from '../domain/bookNavigation';
 import { ChapterEdgeBand } from './ChapterEdgeBand';
 import { ChapterTabs } from './ChapterTabs';
@@ -46,7 +46,34 @@ describe('fore-edge chapter tabs', () => {
     expect(open).toHaveAttribute('aria-current', 'true');
     expect(other).not.toHaveAttribute('aria-current');
     expect(open.style.boxShadow).not.toBe(other.style.boxShadow);
-    expect(open.style.padding).not.toBe(other.style.padding);
+  });
+
+  it.each(['contents', 'a', 'b', 'c'])('keeps every box the same when %s is the open tab', (key) => {
+    const boxes = (active: string) => {
+      const { unmount } = render(<ChapterTabs items={items.map((i) => ({ ...i, active: i.key === active }))} hidden={0} onSelect={vi.fn()} onMore={vi.fn()} />);
+      const out = [...screen.getByTestId('contents-tab').parentElement!.querySelectorAll('button')].map((b) => b.style.padding);
+      unmount();
+      return out;
+    };
+    expect(boxes(key)).toEqual(boxes('none'));
+  });
+
+  it('draws the open mark outside the box, and as a shape shadow where the tab is clipped', () => {
+    const open = (key: string) => {
+      const { unmount } = render(<ChapterTabs items={items.map((i) => ({ ...i, active: i.key === key }))} hidden={0} onSelect={vi.fn()} onMore={vi.fn()} />);
+      const tab = screen.getAllByRole('button').find((b) => b.getAttribute('aria-current') === 'true')!;
+      const wrap = tab.parentElement as HTMLElement;
+      const out = { shadow: tab.style.boxShadow, filter: wrap.style.filter };
+      unmount();
+      return out;
+    };
+    for (const key of ['contents', 'a']) {
+      expect(open(key).shadow).toMatch(/^3px 0(px)? 0(px)? /);
+      expect(open(key).shadow).not.toContain('inset');
+    }
+    expect(open('b').filter).toBe('drop-shadow(3px 0 0 var(--book-desk-ink))');
+    expect(open('c').filter).toBe('drop-shadow(3px 0 0 var(--book-desk-ink))');
+    expect(open('a').shadow).toContain('var(--book-desk-ink)');
   });
 
   it('a long label wraps to the configured number of lines and truncates, within the height bounds', () => {
@@ -65,10 +92,10 @@ describe('fore-edge chapter tabs', () => {
     expect(onSelect).toHaveBeenCalledWith(items[2]);
   });
 
-  it('sits above the marker layer so a marker tab never hides it', () => {
+  it('sits above the today ribbon, on the book layer for chapter tabs', () => {
     mount();
     expect(screen.getAllByTestId('chapter-tab')[0].parentElement!.style.zIndex).toBe(String(TABS.z));
-    expect(TABS.z).toBeGreaterThan(5);
+    expect(TABS.z).toBe(BOOK_LAYERS.chapterTabs);
   });
 });
 

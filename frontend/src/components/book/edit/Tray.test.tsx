@@ -187,7 +187,7 @@ describe('tray in design mode', () => {
     expect(screen.getByTestId('marker-tab')).toBeInTheDocument();
   });
 
-  it('two quick presses on a sticky open its text in place; the text is saved on blur, cut at 280, and undone as one step', async () => {
+  it('a press on the selected sticky opens its text in place, one on an unselected sticky only selects it; the text is saved on blur, cut at 280, and undone as one step', async () => {
     await mounted();
     await enterDesign();
     fireEvent.click(await screen.findByTestId('tray-tab-page-markers'));
@@ -199,6 +199,7 @@ describe('tray in design mode', () => {
       fireEvent.pointerDown(sticky, { pointerId: 1, button: 0, clientX: 50, clientY: 50, pointerType: 'mouse' });
       fireEvent.pointerUp(stage, { pointerId: 1, button: 0, clientX: 50, clientY: 50, pointerType: 'mouse' });
     };
+    fireEvent.keyDown(document.body, { key: 'Escape' });
     press();
     expect(screen.queryByTestId('marker-sticky-text')).toBeNull();
     press();
@@ -630,9 +631,9 @@ describe('Tray component', () => {
   it('labels wrap to two lines instead of cutting at one, and every tab keeps its icon on the phone', () => {
     render(<Tray {...props(withLayout, 'manual')} variant="sheet" />);
     for (const tab of screen.getAllByRole('tab')) expect(tab.querySelector('svg')?.getAttribute('class') ?? '').not.toContain('hidden');
-    expect(screen.getByTestId('layout-photo-note.v1').querySelector('span:last-of-type')?.className).toContain('line-clamp-2');
+    expect(screen.getByTestId('layout-photo-note.v1').querySelector('[data-slot="label"]')?.className).toContain('line-clamp-2');
     fireEvent.click(screen.getByTestId('tray-tab-memories'));
-    expect(screen.getByTestId('tray-item-photo-strip').querySelector('span:last-child')?.className).toContain('line-clamp-2');
+    expect(screen.getByTestId('tray-item-photo-strip').querySelector('[data-slot="label"]')?.className).toContain('line-clamp-2');
   });
 
   it('idle switches every item and layout off without unmounting', () => {

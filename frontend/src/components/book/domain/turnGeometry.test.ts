@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backClip, coverSlideOffset, backMatrix, clampCorner, foldLine, frontClip, shouldComplete, type Point } from './turnGeometry';
+import { backClip, coverSlideOffset, backMatrix, clampCorner, foldLine, frontClip, shouldComplete, turnFlatness, turnRelief, type Point } from './turnGeometry';
 
 const PAGE = { w: 492, h: 664 };
 const area = (poly: readonly Point[]) =>
@@ -50,5 +50,27 @@ describe('turnGeometry', () => {
     expect(coverSlideOffset(0, -180, PAGE.w)).toBe(-PAGE.w / 2);
     expect(Math.abs(coverSlideOffset(-180, -180, PAGE.w))).toBe(0);
     expect(coverSlideOffset(-90, -180, PAGE.w)).toBe(-PAGE.w / 4);
+  });
+});
+
+describe('the end of a turn', () => {
+  it('lands flat: no depth or turn shading left, page shading and edges fully in', () => {
+    expect(turnRelief(1)).toBe(0);
+    expect(turnFlatness(1)).toBe(1);
+  });
+  it('starts flat too, so nothing jumps when a turn begins or a drag is cancelled', () => {
+    expect(turnRelief(0)).toBe(0);
+    expect(turnFlatness(0)).toBe(0);
+  });
+  it('flattens only over the last 30% of the swing', () => {
+    expect(turnFlatness(0.7)).toBe(0);
+    expect(turnFlatness(0.85)).toBeCloseTo(0.5, 6);
+    expect(turnRelief(0.5)).toBe(1);
+    expect(turnRelief(0.15)).toBeCloseTo(0.5, 6);
+    expect(turnRelief(0.85)).toBeCloseTo(0.5, 6);
+  });
+  it('stays in range beyond the ends', () => {
+    expect(turnFlatness(1.2)).toBe(1);
+    expect(turnRelief(-0.2)).toBe(0);
   });
 });

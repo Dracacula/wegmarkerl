@@ -18,9 +18,6 @@ export const NEW_MARKER = {
 /** A drop is only taken when the pointer is this close to a page (screen px): edge markers are dropped on the edge itself. */
 export const MARKER_DROP_SLACK_PX = 24;
 
-/** Two presses on a selected sticky within this time open its text. */
-export const MARKER_DOUBLE_TAP = { ms: 400 } as const;
-
 /** The sticky papers as swatches, from the book's tokens. */
 export const STICKY_PAPER: Readonly<Record<string, string>> = { butter: 'var(--book-sticky-butter)', rose: 'var(--book-sticky-rose)', sage: 'var(--book-sticky-sage)', sky: 'var(--book-sticky-sky)' };
 

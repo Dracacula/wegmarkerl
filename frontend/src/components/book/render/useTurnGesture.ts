@@ -9,7 +9,8 @@ import type { TurnDrive } from './turnDrive';
 /** Controls and in-place editors keep their own pointer handling. */
 const CONTROL = 'button, a, input, textarea, select, [contenteditable="true"], [data-no-book-swipe="true"]';
 export const TEXT_FIELD = 'input, textarea, select, [contenteditable=""], [contenteditable="true"]';
-const TURN_ARROW = '[data-testid="book-turn-prev"], [data-testid="book-turn-next"]';
+const PREV_CURL = '[data-testid="book-turn-prev"]';
+const TURN_CURL = `${PREV_CURL}, [data-testid="book-turn-next"]`;
 const ELEMENT = '[data-element-id]';
 const MARKER = '[data-marker-id]';
 /** A photo that opens full size on a tap still gives way to a swipe: only a drag turns the page, a tap never does. */
@@ -29,6 +30,8 @@ interface Gesture {
   vx: number;
   started: boolean;
   dead: boolean;
+  /** A grabbed corner turns its own way only. */
+  curl?: TurnDirection;
   tap?: { pointerType: 'mouse' | 'pen' | 'touch'; box: { left: number; right: number }; outerLeft: boolean; outerRight: boolean };
 }
 
@@ -55,12 +58,12 @@ function swallowNextClick() {
   setTimeout(() => window.removeEventListener('click', stop, { capture: true }), 0);
 }
 
-/** Pointer handlers for a horizontal drag on empty paper. React hears only the start; every move after it is a ref write. */
+/** Pointer handlers for a horizontal drag on a page curl, or by finger on empty paper. React hears only the start; every move after it is a ref write. */
 export function useTurnGesture({ enabled, canStep, onStart, onEdgeTap, context, drive }: Options) {
   const gesture = useRef<Gesture | null>(null);
 
   const classify = (target: Element): PressTarget => {
-    if (target.closest(TURN_ARROW)) return 'turn-arrow';
+    if (target.closest(TURN_CURL)) return 'turn-curl';
     const control = target.closest(CONTROL);
     if (control && !control.matches(SWIPE_THROUGH)) return 'control';
     if (target.closest(MARKER)) return 'marker';
@@ -72,11 +75,13 @@ export function useTurnGesture({ enabled, canStep, onStart, onEdgeTap, context, 
     const target = itemUnderControl(event.target, event.clientX, event.clientY) ?? event.target;
     const active = document.activeElement;
     const pressTarget = classify(target);
+    const pointerType = event.pointerType === 'touch' || event.pointerType === 'pen' ? event.pointerType : 'mouse';
     const intent = turnIntent({
       mode: target.closest('[data-mode]')?.getAttribute('data-mode') === 'design' ? 'design' : 'read',
       hasSelection: context.current.hasSelection,
       isEditingText: active instanceof Element && event.currentTarget.contains(active) && active.matches(TEXT_FIELD),
       pressTarget,
+      pointerType,
     });
     const paper = target.closest(PAPER) ?? (target.closest(SWIPE_THROUGH) ? (target.closest(LEAF) ?? event.currentTarget.querySelector(RIGHT_LEAF))?.querySelector(PAPER) : null);
     if (intent !== 'turn' || !paper) return;
@@ -93,8 +98,9 @@ export function useTurnGesture({ enabled, canStep, onStart, onEdgeTap, context, 
       vx: 0,
       started: false,
       dead: false,
+      curl: pressTarget === 'turn-curl' ? (target.closest(PREV_CURL) ? 'prev' : 'next') : undefined,
       tap: pressTarget !== 'empty-paper' || target.closest(SWIPE_THROUGH) ? undefined : {
-        pointerType: event.pointerType === 'touch' || event.pointerType === 'pen' ? event.pointerType : 'mouse',
+        pointerType,
         box,
         outerLeft: !leaf || leaf.matches(LEFT_LEAF) || !siblings?.querySelector(LEFT_LEAF),
         outerRight: !leaf || leaf.matches(RIGHT_LEAF) || !siblings?.querySelector(RIGHT_LEAF),
@@ -119,7 +125,7 @@ export function useTurnGesture({ enabled, canStep, onStart, onEdgeTap, context, 
     const dy = event.clientY - g.y0;
     if (Math.abs(dx) <= TURN_START_PX || Math.abs(dx) <= Math.abs(dy) * TURN_HORIZONTAL_RATIO) return;
     const dir: TurnDirection = dx < 0 ? 'next' : 'prev';
-    if (!canStep(dir)) {
+    if ((g.curl && g.curl !== dir) || !canStep(dir)) {
       g.dead = true;
       return;
     }
@@ -130,6 +136,7 @@ export function useTurnGesture({ enabled, canStep, onStart, onEdgeTap, context, 
       release: null,
     };
     window.getSelection()?.removeAllRanges();
+    if (g.curl) event.currentTarget.style.cursor = 'grabbing';
     event.currentTarget.setPointerCapture?.(event.pointerId);
     onStart(dir, g.grab);
   };
@@ -138,6 +145,7 @@ export function useTurnGesture({ enabled, canStep, onStart, onEdgeTap, context, 
     const g = gesture.current;
     if (!g || event.pointerId !== g.id) return;
     gesture.current = null;
+    if (g.curl) event.currentTarget.style.cursor = '';
     if (!g.started) {
       const dir = !cancelled && g.tap && Math.hypot(event.clientX - g.x0, event.clientY - g.y0) <= TURN_START_PX
         ? edgeTapDirection({ intent: 'turn', x: g.x0, px: EDGE_TAP_PX, ...g.tap })

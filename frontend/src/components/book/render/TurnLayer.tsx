@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type CSSProperties, type MutableRefObject, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type CSSProperties, type MutableRefObject, type ReactNode, type Ref } from 'react';
 import {
   AUTO_LIFT_PX,
   FOLLOW_EASE,
@@ -7,6 +7,7 @@ import {
   SETTLE_DRAG_PX_PER_MS,
   TURN_STYLE,
 } from '../config/motion';
+import { BOOK_FRAME_STYLE } from '../config/shell';
 import { PAGE_H, PAGE_W } from '../config/stage';
 import type { BookLeaf } from '../domain/bookSequence';
 import type { BookMode } from '../domain/stageScale';
@@ -19,6 +20,8 @@ import {
   foldLine,
   frontClip,
   shouldComplete,
+  turnFlatness,
+  turnRelief,
   type Point,
 } from '../domain/turnGeometry';
 import type { TurnDrive } from './turnDrive';
@@ -66,6 +69,9 @@ export function TurnLayer({ from, to, dir, driver, mode, grab, drive, renderLeaf
   const backRef = useRef<HTMLDivElement>(null);
   const shadeRef = useRef<HTMLDivElement>(null);
   const castRef = useRef<HTMLDivElement>(null);
+  const tintRef = useRef<HTMLSpanElement>(null);
+  const gutterRef = useRef<HTMLSpanElement>(null);
+  const single = mode === 'single';
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
 
@@ -76,7 +82,9 @@ export function TurnLayer({ from, to, dir, driver, mode, grab, drive, renderLeaf
     const backEl = backRef.current;
     const shade = shadeRef.current;
     const cast = castRef.current;
-    if (!root || !frontEl || !backWrap || !backEl || !shade || !cast) return;
+    const tint = tintRef.current;
+    const gutter = gutterRef.current;
+    if (!root || !frontEl || !backWrap || !backEl || !shade || !cast || !tint || !gutter) return;
 
     const rect = root.getBoundingClientRect();
     const scale = rect.width / PAGE_W || 1;
@@ -92,8 +100,20 @@ export function TurnLayer({ from, to, dir, driver, mode, grab, drive, renderLeaf
     };
 
     let held: Point = start;
-    const place = (wanted: Point) => {
+    /** `swing` runs 0 at the flat resting sheet to 1 at the flat landed one. */
+    const land = (swing: number) => {
+      const flat = turnFlatness(swing);
+      const relief = turnRelief(swing);
+      root.style.setProperty('--turn-relief', relief.toFixed(3));
+      shade.style.opacity = relief.toFixed(3);
+      cast.style.opacity = relief.toFixed(3);
+      tint.style.opacity = (1 - flat).toFixed(3);
+      gutter.style.opacity = flat.toFixed(3);
+      if (single) backWrap.style.opacity = (1 - flat).toFixed(3);
+    };
+    const place = (wanted: Point, swing?: number) => {
       held = clampCorner(wanted, hinge, PAGE);
+      land(swing ?? (rest.x - held.x) / (rest.x - far.x));
       const dx = rest.x - held.x;
       const dy = rest.y - held.y;
       const d = Math.hypot(dx, dy);
@@ -161,7 +181,8 @@ export function TurnLayer({ from, to, dir, driver, mode, grab, drive, renderLeaf
       const k = Math.min(1, (now - s.t0) / s.ms);
       const eased = driver === 'auto' ? easeInOutQuad(k) : easeOutCubic(k);
       const arch = driver === 'auto' ? (cy > PAGE_H / 2 ? -1 : 1) * AUTO_LIFT_PX * Math.sin(Math.PI * eased) : 0;
-      place({ x: s.from.x + (s.to.x - s.from.x) * eased, y: s.from.y + (s.to.y - s.from.y) * eased + arch });
+      const clock = driver === 'auto' ? (reverse ? 1 - k : k) : undefined;
+      place({ x: s.from.x + (s.to.x - s.from.x) * eased, y: s.from.y + (s.to.y - s.from.y) * eased + arch }, clock);
       if (k >= 1 && !finished) {
         finished = true;
         cancelAnimationFrame(raf);
@@ -173,10 +194,14 @@ export function TurnLayer({ from, to, dir, driver, mode, grab, drive, renderLeaf
     if (driver === 'auto') settle(true);
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [driver, grab, drive, mirrored, reverse]);
+  }, [driver, grab, drive, mirrored, reverse, single]);
 
   const page = (leaf: BookLeaf | undefined) => (
     <div style={{ ...FILL, transform: mirrored ? 'scaleX(-1)' : undefined }}>{renderLeaf(leaf)}</div>
+  );
+  /** The same gutter shading the flat leaf carries, so the swap changes nothing. */
+  const gutterShade = (testId: string, side: 'leftShade' | 'rightShade', ref?: Ref<HTMLSpanElement>) => (
+    <span ref={ref} data-testid={testId} aria-hidden="true" className="absolute inset-0" style={{ background: BOOK_FRAME_STYLE[side] }} />
   );
   const strip: CSSProperties = { position: 'absolute', left: 0, top: -TURN_STYLE.strip / 2, height: TURN_STYLE.strip, transformOrigin: '0 50%' };
 
@@ -186,13 +211,15 @@ export function TurnLayer({ from, to, dir, driver, mode, grab, drive, renderLeaf
         {!reverse && (
           <div data-testid="turn-under" style={{ ...FILL, zIndex: 1, background: TURN_STYLE.paperFront }}>
             {page(under)}
+            {gutterShade('turn-under-gutter', 'rightShade')}
           </div>
         )}
         <div style={{ ...FILL, zIndex: 2, overflow: 'hidden' }}>
-          <div ref={castRef} style={{ ...strip, background: TURN_STYLE.cast }} />
+          <div ref={castRef} data-testid="turn-cast" style={{ ...strip, background: TURN_STYLE.cast }} />
         </div>
         <div ref={frontRef} data-testid="turn-front" style={{ ...FILL, zIndex: 3, background: TURN_STYLE.paperFront }}>
           {page(front)}
+          {gutterShade('turn-front-gutter', 'rightShade')}
         </div>
         <div ref={backWrapRef} style={{ ...FILL, zIndex: 4, filter: TURN_STYLE.backFilter }}>
           <div
@@ -201,8 +228,9 @@ export function TurnLayer({ from, to, dir, driver, mode, grab, drive, renderLeaf
             style={{ ...FILL, transformOrigin: '0 0', overflow: 'hidden', background: TURN_STYLE.paperBack }}
           >
             {back !== undefined && page(back)}
-            <span aria-hidden="true" className="absolute inset-0 z-[4]" style={{ background: TURN_STYLE.backTint }} />
-            <div ref={shadeRef} className="absolute z-[5]" style={{ ...strip, background: TURN_STYLE.shade }} />
+            {gutterShade('turn-back-gutter', 'leftShade', gutterRef)}
+            <span ref={tintRef} data-testid="turn-back-tint" aria-hidden="true" className="absolute inset-0 z-[4]" style={{ background: TURN_STYLE.backTint }} />
+            <div ref={shadeRef} data-testid="turn-shade" className="absolute z-[5]" style={{ ...strip, background: TURN_STYLE.shade }} />
           </div>
         </div>
       </div>

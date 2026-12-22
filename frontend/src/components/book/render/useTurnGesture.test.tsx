@@ -33,6 +33,8 @@ function setup(context: { design: boolean; hasSelection: boolean } = { design: f
             <textarea data-testid="note-text" />
           </div>
         </div>
+        <button data-testid="book-turn-next" data-turn-through="true" />
+        <button data-testid="book-turn-prev" data-turn-through="true" />
         <button data-testid="flags" data-turn-through="true" data-yields-to-items="true" />
       </section>
     );
@@ -69,7 +71,8 @@ describe('useTurnGesture implicit touch capture', () => {
 
 describe('useTurnGesture turn intent', () => {
   const mouse = { pointerId: 1, pointerType: 'mouse', button: 0 };
-  const swipe = (target: string, ptr = mouse) => {
+  const finger = { pointerId: 7, pointerType: 'touch', button: 0 };
+  const swipe = (target: string, ptr = finger) => {
     fireEvent.pointerDown(screen.getByTestId(target), { ...ptr, clientX: 300, clientY: 400 });
     fireEvent.pointerMove(screen.getByTestId('book'), { ...ptr, clientX: 250, clientY: 402 });
   };
@@ -94,8 +97,8 @@ describe('useTurnGesture turn intent', () => {
     ['read', false],
   ])('%s mode: a swipe from a marker never turns, with a mouse or a finger', (_mode, design) => {
     const { onStart } = setup({ design, hasSelection: false });
+    swipe('marker', mouse);
     swipe('marker');
-    swipe('marker', { pointerId: 7, pointerType: 'touch', button: 0 });
     expect(onStart).not.toHaveBeenCalled();
   });
   it('a swipe never turns while text is being edited', () => {
@@ -108,6 +111,40 @@ describe('useTurnGesture turn intent', () => {
     const { onStart } = setup();
     swipe('note-text');
     expect(onStart).not.toHaveBeenCalled();
+  });
+
+  describe('mouse and pen', () => {
+    it.each([
+      ['read', false],
+      ['design', true],
+    ])('%s mode: a drag in the middle of the paper does not turn', (_mode, design) => {
+      const { onStart } = setup({ design, hasSelection: false });
+      swipe('paper-child', mouse);
+      swipe('el', mouse);
+      swipe('paper-child', { ...mouse, pointerType: 'pen' });
+      expect(onStart).not.toHaveBeenCalled();
+    });
+
+    it('a drag from the curl turns, also with a selection', () => {
+      const { onStart } = setup({ design: true, hasSelection: true });
+      swipe('book-turn-next', mouse);
+      expect(onStart).toHaveBeenCalledWith('next', expect.any(String));
+    });
+
+    it('a curl only turns its own way', () => {
+      const { onStart } = setup();
+      swipe('book-turn-prev', mouse);
+      expect(onStart).not.toHaveBeenCalled();
+    });
+
+    it('shows the grabbing cursor while the corner is held', () => {
+      setup();
+      swipe('book-turn-next', mouse);
+      const book = screen.getByTestId('book');
+      expect(book.style.cursor).toBe('grabbing');
+      fireEvent.pointerUp(book, { ...mouse, clientX: 100, clientY: 400 });
+      expect(book.style.cursor).toBe('');
+    });
   });
 
   describe('from the chapter flags beside the page', () => {

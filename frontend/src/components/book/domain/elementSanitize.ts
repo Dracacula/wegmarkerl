@@ -44,6 +44,7 @@ import {
   type WeatherConditionKind,
 } from './chapterTypes';
 import { createClientId } from './elementDefaults';
+import { stickyDesignOf } from './catalog';
 
 export function clamp(n: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, n));
@@ -274,6 +275,7 @@ export function normalizeElement(
         typeof obj.stickyColor === 'string' && VALID_NOTE_TINTS.has(obj.stickyColor)
           ? (obj.stickyColor as StickyColor)
           : spec.defaultTint;
+      const stickyDesign = stickyDesignOf(obj.stickyDesign);
       const fontFamily: NoteFontFamily =
         typeof obj.fontFamily === 'string' && VALID_NOTE_FONTS.has(obj.fontFamily)
           ? (obj.fontFamily as NoteFontFamily)
@@ -287,6 +289,7 @@ export function normalizeElement(
         variant,
         showHeading,
         stickyColor,
+        ...(stickyDesign ? { stickyDesign } : {}),
         fontFamily,
       };
     }

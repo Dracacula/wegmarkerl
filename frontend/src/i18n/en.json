@@ -815,6 +815,8 @@
       "more": "{{count}} more",
       "toolbox": {"tab": "Chapter divider", "colour": "Colour", "divider": "Divider", "colours": {"forest": "Forest", "navy": "Navy", "oxblood": "Oxblood", "sand": "Sand", "charcoal": "Charcoal", "brass": "Brass"}, "dividers": {"index": "Index", "folder": "Folder", "flag": "Flag"}}
     },
+    "stickyTitle": "Title",
+    "stickyDesigns": { "plain": "Plain", "taped": "Taped", "lined": "Lined", "folded": "Folded", "pinned": "Pinned", "torn": "Torn" },
     "markers": {
       "ribbon": "Ribbon",
       "tab": "Tab",
@@ -824,7 +826,6 @@
       "name": { "ribbon": "Ribbon", "tab": "Chapter tab", "sticky": "Sticky note" },
       "tray": {
         "tab": "Markers",
-        "group": "Add a marker",
         "full": "The book holds up to {{max}} markers. Delete one to add another."
       },
       "options": {
@@ -836,6 +837,9 @@
         "rotateRight": "Rotate right",
         "label": "Label",
         "labelField": "Tab label",
+        "design": "Design",
+        "header": "Header",
+        "stickyTitle": "Sticky note title",
         "stickyText": "Sticky note text",
         "stickyPlaceholder": "Write a note",
         "delete": "Delete"
@@ -919,7 +923,15 @@
     "ribbon": {
       "today": "Today",
       "goToToday": "Go to today, {{date}}",
-      "goToLatest": "Go to the latest day, {{date}}"
+      "goToLatest": "Go to the latest day, {{date}}",
+      "goToFirst": "Go to the first day, {{date}}",
+      "tip": {
+        "today": "Today",
+        "todayDay": "Today: Day {{day}}",
+        "latest": "Last day",
+        "latestDay": "Last day: Day {{day}}",
+        "first": "First day"
+      }
     },
     "lightbox": {
       "title": "Photo",
@@ -1001,8 +1013,11 @@
         "paper": "Paper",
         "font": "Font",
         "ink": "Ink",
-        "mode": "Type"
+        "mode": "Type",
+        "header": "Header",
+        "stickyDesign": "Shape"
       },
+      "switch": { "on": "On", "off": "Off" },
       "read": "Read",
       "modeLabel": "Mode",
       "replacePhoto": "Replace photo"

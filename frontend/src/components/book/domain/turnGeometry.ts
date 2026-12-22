@@ -1,4 +1,4 @@
-import { FLICK_VELOCITY } from '../config/motion';
+import { FLICK_VELOCITY, TURN_FLATTEN_WINDOW } from '../config/motion';
 
 export interface Point {
   x: number;
@@ -76,6 +76,16 @@ export function backMatrix(fold: FoldLine): Matrix6 {
   const k = 2 * (m.x * n.x + m.y * n.y);
   return [1 - 2 * n.x * n.x, -2 * n.x * n.y, -2 * n.x * n.y, 1 - 2 * n.y * n.y, k * n.x, k * n.y];
 }
+
+const smoothstep = (t: number) => {
+  const k = Math.min(1, Math.max(0, t));
+  return k * k * (3 - 2 * k);
+};
+
+/** How far the swing has landed, 0..1 over its last stretch: page edges and gutter shading come in by this much. */
+export const turnFlatness = (progress: number) => smoothstep((progress - (1 - TURN_FLATTEN_WINDOW)) / TURN_FLATTEN_WINDOW);
+/** How much depth and turn shading show: none at either flat end of the swing. */
+export const turnRelief = (progress: number) => smoothstep(progress / TURN_FLATTEN_WINDOW) * (1 - turnFlatness(progress));
 
 /** `velocityX` is signed toward completion, in px/ms. */
 export function shouldComplete(progress: number, velocityX: number): boolean {

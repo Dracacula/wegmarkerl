@@ -182,45 +182,26 @@ describe('desk without chrome', () => {
       await settled([`${TRIP_A}:a-op`, `${TRIP_A}:a-d0`]);
     });
 
-    it('draws the turn arrow only near the outer edge or on focus, and never over a selection', async () => {
-      setViewport(true);
-      await mounted(TRIP_A);
-      const next = screen.getByTestId('book-turn-next');
-      expect(next).toHaveAttribute('data-shown', 'false');
-      expect(next.className).toContain('pointer-events-none');
-      const leaf = screen.getByTestId('book-leaf-right');
-      vi.spyOn(leaf, 'getBoundingClientRect').mockReturnValue({ left: 500, top: 100, width: 400, height: 600, right: 900, bottom: 700, x: 500, y: 100, toJSON: () => ({}) });
-      fireEvent.pointerMove(leaf, { pointerType: 'mouse', clientX: 600, clientY: 300 });
-      expect(screen.getByTestId('book-turn-next')).toHaveAttribute('data-shown', 'false');
-      fireEvent.pointerMove(leaf, { pointerType: 'mouse', clientX: 830, clientY: 300 });
-      expect(screen.getByTestId('book-turn-next')).toHaveAttribute('data-shown', 'true');
-      fireEvent.pointerLeave(leaf);
-      expect(screen.getByTestId('book-turn-next')).toHaveAttribute('data-shown', 'false');
-      act(() => screen.getByTestId('book-turn-next').focus());
-      expect(screen.getByTestId('book-turn-next')).toHaveAttribute('data-shown', 'true');
-    });
-
-    it('does not render the turn arrow on a coarse pointer', async () => {
+    it('draws the page curl on every pointer, also with a finger', async () => {
       setViewport(true);
       const mq = window.matchMedia;
       window.matchMedia = ((q: string) => ({ ...mq(q), matches: q === '(pointer: coarse)' })) as typeof window.matchMedia;
       try {
         await mounted(TRIP_A);
-        expect(screen.queryByTestId('book-turn-next')).toBeNull();
+        expect(screen.getByTestId('book-turn-next')).toBeInTheDocument();
       } finally {
         window.matchMedia = mq;
       }
     });
 
-    it('lets a drag that starts on a corner button turn the page, and a click on it turn too', async () => {
+    it('lets a drag that starts on a corner curl turn the page', async () => {
       setViewport(true);
       await mounted(TRIP_A);
       await settled([`${TRIP_A}:a-op`, `${TRIP_A}:a-d0`]);
       const next = screen.getByTestId('book-turn-next');
-      expect(next).toHaveAttribute('data-turn-through', 'true');
       const book = screen.getByTestId('book');
-      fireEvent.pointerDown(next, { pointerId: 7, clientX: 300, clientY: 500, button: 0 });
-      fireEvent.pointerMove(book, { pointerId: 7, clientX: 200, clientY: 500 });
+      fireEvent.pointerDown(next, { pointerId: 7, pointerType: 'mouse', clientX: 300, clientY: 500, button: 0 });
+      fireEvent.pointerMove(book, { pointerId: 7, pointerType: 'mouse', clientX: 200, clientY: 500 });
       await settled([`${TRIP_A}:a-d1`, `padding-${TRIP_B}`]);
       fireEvent.pointerUp(book, { pointerId: 7 });
     });

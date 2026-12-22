@@ -4,21 +4,21 @@ import { decide, keyAction, type Input } from './gestures';
 const input = (extra: Partial<Input>): Input => ({ pointer: 'mouse', target: 'item', dx: 0, dy: 0, pointers: 1, ...extra });
 
 describe('decide', () => {
-  it('mouse on item → drag once past 3 px, select below', () => {
-    expect(decide(input({ dx: 5 }))).toBe('drag');
-    expect(decide(input({ dx: 1, dy: 2 }))).toBe('select');
-  });
-  it('touch on unselected item → drag once past 3 px, select below', () => {
-    expect(decide(input({ pointer: 'touch', dx: 5 }))).toBe('drag');
-    expect(decide(input({ pointer: 'touch' }))).toBe('select');
+  it('a press on an unselected item only selects, however far it moves, with any pointer', () => {
+    for (const pointer of ['mouse', 'touch', 'pen'] as const) {
+      expect(decide(input({ pointer }))).toBe('select');
+      expect(decide(input({ pointer, dx: 5 }))).toBe('select');
+      expect(decide(input({ pointer, dx: 40, dy: 3 }))).toBe('select');
+    }
   });
   it('touch swipe on paper → turn; mostly vertical or short → none', () => {
     expect(decide(input({ pointer: 'touch', target: 'paper', dx: 30, dy: 4 }))).toBe('turn');
     expect(decide(input({ pointer: 'touch', target: 'paper', dx: 10, dy: 40 }))).toBe('none');
     expect(decide(input({ pointer: 'touch', target: 'paper', dx: 6 }))).toBe('none');
   });
-  it('a horizontal touch swipe that starts on an unselected item drags it and never turns', () => {
-    expect(decide(input({ pointer: 'touch', dx: 40, dy: 3 }))).toBe('drag');
+  it('mouse on selected item → drag once past 3 px, select below', () => {
+    expect(decide(input({ target: 'selected-item', dx: 5 }))).toBe('drag');
+    expect(decide(input({ target: 'selected-item', dx: 1, dy: 2 }))).toBe('select');
   });
   it('touch on selected item → drag', () => {
     expect(decide(input({ pointer: 'touch', target: 'selected-item', dx: 6 }))).toBe('drag');

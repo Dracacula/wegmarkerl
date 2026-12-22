@@ -51,7 +51,7 @@ export function todayLeafIndex(
   });
 }
 
-/** Where "Go to today" lands: today's day page, else the last day page that is not upcoming; -1 when the book has neither. */
+/** Where the today ribbon leads: today's day page, else the last day page that is not upcoming, else the first day page; -1 without day pages. */
 export function goToTodayIndex(
   seq: readonly BookLeaf[],
   trips: readonly JournalTripDto[],
@@ -63,7 +63,7 @@ export function goToTodayIndex(
   for (let index = seq.length - 1; index >= 0; index -= 1) {
     if (seq[index].kind === 'day' && !seq[index].upcoming) return index;
   }
-  return -1;
+  return seq.findIndex((leaf) => leaf.kind === 'day');
 }
 
 const DAY_MS = 86_400_000;

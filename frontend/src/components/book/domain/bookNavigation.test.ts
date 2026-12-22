@@ -98,7 +98,8 @@ describe('book navigation', () => {
     expect(goToTodayIndex(SEQ, trips, dayIdOf, '2026-06-14')).toBe(5);
     expect(goToTodayIndex(SEQ, trips, dayIdOf, '2026-06-20')).toBe(5);
     const upcoming = SEQ.map((l) => (l.key === 'a:d0' ? { ...l, upcoming: true } : l));
-    expect(goToTodayIndex(upcoming, trips, dayIdOf, '2026-06-10')).toBe(-1);
+    expect(goToTodayIndex(upcoming, trips, dayIdOf, '2026-06-10')).toBe(5);
+    expect(goToTodayIndex(SEQ.filter((l) => l.kind !== 'day'), trips, dayIdOf, '2026-06-10')).toBe(-1);
     expect(goToTodayIndex(SEQ, trips, dayIdOf, '')).toBe(-1);
   });
 

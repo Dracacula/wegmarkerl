@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { TRAY } from '../config/tray';
 import { LAYOUTS, type JournalLayout } from '../domain/catalog';
+import { TrayTile } from './TrayTile';
 
 const SLOT_FILL: Record<string, string> = {
   photo: 'color-mix(in oklab, var(--book-brass) 42%, var(--book-paper))',
@@ -53,53 +54,30 @@ interface Props {
   suggested: readonly string[];
   /** The tray has no page to apply to (a cover or contents leaf is on screen). */
   disabled?: boolean;
+  touchAction: 'pan-x' | 'pan-y';
   onApply(layoutId: string): void;
 }
 
 /** Every layout a page can take, as a thumbnail of its slots. */
-export function LayoutPicker({ currentLayoutId, suggested, disabled, onApply }: Props) {
+export function LayoutPicker({ currentLayoutId, suggested, disabled, touchAction, onApply }: Props) {
   const { t } = useTranslation();
   const shown = LAYOUTS.filter((layout) => !layout.internal);
   const ordered = [...shown.filter((layout) => layout.id === currentLayoutId), ...shown.filter((layout) => layout.id !== currentLayoutId)];
   return (
     <>
-      {ordered.map((layout) => {
-        const selected = layout.id === currentLayoutId;
-        const isSuggested = suggested.includes(layout.id);
-        return (
-          <button
-            key={layout.id}
-            type="button"
-            data-testid={`layout-${layout.id}`}
-            title={t(`book.layouts.${layout.name}`)}
-            data-suggested={isSuggested ? 'true' : undefined}
-            aria-pressed={selected}
-            aria-disabled={disabled || undefined}
-            onClick={() => !disabled && onApply(layout.id)}
-            className="relative flex flex-none flex-col items-center gap-[5px] rounded-lg border px-1 pb-1 pt-1.5 outline-offset-1 focus-visible:outline-2 focus-visible:outline-[var(--book-focus)]"
-            style={{
-              width: TRAY.layout.w,
-              fontFamily: 'var(--font-sans)',
-              opacity: disabled ? 0.5 : 1,
-              background: selected ? 'var(--book-brass-soft)' : 'transparent',
-              borderColor: selected ? 'var(--book-brass)' : 'transparent',
-            }}
-          >
-            <LayoutThumbnail layout={layout} />
-            <span className="line-clamp-2 max-w-full break-words text-center text-[11px] leading-[1.2] text-[var(--book-ink-2)] [overflow-wrap:anywhere]" style={{ fontWeight: selected ? 600 : 500 }}>
-              {t(`book.layouts.${layout.name}`)}
-            </span>
-            {isSuggested && (
-              <span
-                className="absolute right-0.5 top-0.5 rounded-full px-1.5 text-[9.5px] font-semibold leading-[15px]"
-                style={{ background: 'var(--book-brass)', color: 'var(--book-on-brass)' }}
-              >
-                {t('book.tray.suggested')}
-              </span>
-            )}
-          </button>
-        );
-      })}
+      {ordered.map((layout) => (
+        <TrayTile
+          key={layout.id}
+          testId={`layout-${layout.id}`}
+          label={t(`book.layouts.${layout.name}`)}
+          icon={<LayoutThumbnail layout={layout} width={TRAY.layout.thumb.w} height={TRAY.layout.thumb.h} />}
+          pressed={layout.id === currentLayoutId}
+          badge={suggested.includes(layout.id) ? t('book.tray.suggested') : undefined}
+          disabled={disabled}
+          touchAction={touchAction}
+          onPick={() => onApply(layout.id)}
+        />
+      ))}
     </>
   );
 }

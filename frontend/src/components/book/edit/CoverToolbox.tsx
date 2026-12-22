@@ -10,7 +10,7 @@ import type { JournalBookCover } from '../domain/bookDocument';
 import { COVER_OPTIONS } from '../domain/catalog';
 import { CoverEmblem } from '../render/CoverEmblem';
 import { EditableText } from './EditableText';
-import { ChipControl, CONTROL_RING, ControlGroup, SwatchControl } from './TrayControls';
+import { ChipControl, CONTROL_RING, ControlGroup, OptionRow, SwatchControl } from './TrayControls';
 import { COVER_TAB_ICONS } from './trayIcons';
 import { TrayFrame, type TrayTab, type TrayVariant } from './TrayFrame';
 import type { BookEdits } from './useBookEdits';
@@ -126,7 +126,7 @@ export function CoverToolbox({ cover, displayName, photoUrl, edits, variant, req
 
   const label = (touch: boolean, wrap: boolean): ReactNode => (
     <>
-      <ControlGroup title={t('book.cover.toolbox.text')} className="flex">
+      <ControlGroup title={t('book.cover.toolbox.text')} wrap={wrap} className="flex">
         <div
           className={`flex items-center rounded-md px-2.5 ${wrap ? 'max-w-full' : ''}`}
           style={{ width: COVER_TOOLBOX.nameFieldPx, minHeight: touch ? TRAY.option.touchPx : 30, background: 'var(--book-pop)', boxShadow: `inset 0 1px 2px rgb(0 0 0/.12), ${CONTROL_RING}`, color: 'var(--book-ink)' }}
@@ -151,11 +151,11 @@ export function CoverToolbox({ cover, displayName, photoUrl, edits, variant, req
     </>
   );
 
-  const photoPanel = (touch: boolean) => {
+  const photoPanel = (touch: boolean, wrap: boolean) => {
     const on = cover.front === 'photo';
     return (
       <>
-        <ControlGroup title={t('book.cover.toolbox.photoTile')} className="flex items-center gap-2">
+        <ControlGroup title={t('book.cover.toolbox.photoTile')} wrap={wrap} className={row(wrap)}>
           <button
             type="button"
             data-testid="cover-photo-tile"
@@ -177,7 +177,7 @@ export function CoverToolbox({ cover, displayName, photoUrl, edits, variant, req
           </button>
           <ChipControl {...control('cover-photo-replace', t('book.cover.toolbox.replace'), false, touch, () => edits.cover.pickPhoto())} />
         </ControlGroup>
-        <ControlGroup title={t('book.cover.toolbox.shape')} className="flex">
+        <ControlGroup title={t('book.cover.toolbox.shape')} wrap={wrap} className="flex">
           {noneChip(touch)}
         </ControlGroup>
       </>
@@ -185,8 +185,11 @@ export function CoverToolbox({ cover, displayName, photoUrl, edits, variant, req
   };
 
   return (
-    <TrayFrame variant={variant} tabs={tabs} active={tab} onSelect={(id) => setTab(id as CoverTab)} label={t('book.tray.label')} alwaysWrap>
-      {({ touch, wrap }) => (tab === 'material' ? material(touch, wrap) : tab === 'label' ? label(touch, wrap) : photoPanel(touch))}
+    <TrayFrame variant={variant} tabs={tabs} active={tab} onSelect={(id) => setTab(id as CoverTab)} label={t('book.tray.label')}>
+      {({ touch, wrap }) => {
+        const panel = tab === 'material' ? material(touch, wrap) : tab === 'label' ? label(touch, wrap) : photoPanel(touch, wrap);
+        return !touch && !wrap ? <OptionRow>{panel}</OptionRow> : panel;
+      }}
     </TrayFrame>
   );
 }

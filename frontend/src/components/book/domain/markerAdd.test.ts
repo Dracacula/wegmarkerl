@@ -153,8 +153,10 @@ describe('a marker dropped from the tray', () => {
   it('centres a sticky on the drop point, and edges may overhang by at most 45 % of its width', () => {
     const middle = newMarkerAt('sticky', anchor, { x: 50, y: 50 }, 's');
     expect(middle.x! + middle.w! / 2).toBeCloseTo(50);
-    const edge = newMarkerAt('sticky', anchor, { x: 100, y: 50 }, 's');
+    const edge = newMarkerAt('sticky', anchor, { x: 100, y: 50 }, 's', 'left');
     expect(edge.x! + edge.w! - 100).toBeLessThanOrEqual(MARKER_CATALOG.maxOverhangFraction * edge.w! + 1e-9);
+    const spine = newMarkerAt('sticky', anchor, { x: 100, y: 50 }, 's', 'right');
+    expect(spine.x! + spine.w! / 2).toBeCloseTo(100);
   });
 });
 

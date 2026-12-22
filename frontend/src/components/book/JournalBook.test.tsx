@@ -7,6 +7,7 @@ import { setAppLocale } from '@/i18n';
 import type { JournalBookDto, JournalChapterDto, JournalResponseDto, JournalTripDto } from '@/lib/types';
 import { defaultBookDocument } from './domain/bookDocument';
 import type { JournalElement, JournalPageDocV2 } from './domain/chapterDocument';
+import { RIBBON } from './config/shell';
 import { JournalBook } from './JournalBook';
 import { headerHost } from './render/headerHost.testutil';
 
@@ -29,9 +30,11 @@ beforeAll(() => {
   if (typeof globalThis.PointerEvent !== 'undefined') return;
   class TestPointerEvent extends MouseEvent {
     readonly pointerId: number;
+    readonly pointerType: string;
     constructor(type: string, params: PointerEventInit = {}) {
       super(type, params);
       this.pointerId = params.pointerId ?? 0;
+      this.pointerType = params.pointerType ?? 'mouse';
     }
   }
   Object.defineProperty(globalThis, 'PointerEvent', { configurable: true, writable: true, value: TestPointerEvent });
@@ -291,6 +294,69 @@ describe('JournalBook', () => {
     await settled(pageKeys, [`${TRIP_A}:a-d1`]);
   });
 
+  describe('the ribbon while designing', () => {
+    const stripLeft = () => parseFloat(screen.getByTestId('today-ribbon-strip').style.left);
+    const selected = () => screen.queryByTestId('ribbon-frame') !== null;
+    const select = () => fireEvent.click(screen.getByTestId('today-ribbon'));
+
+    async function designing() {
+      setViewport(true);
+      await mounted(TRIP_A);
+      fireEvent.click(await screen.findByTestId('design-toggle'));
+      await waitFor(() => expect(screen.getByTestId('book')).toHaveAttribute('data-design', 'true'));
+    }
+
+    it('is selected by a press, nudged by the arrow keys without turning, and let go by Escape or a press elsewhere', async () => {
+      await designing();
+      const pages = pageKeys();
+      select();
+      expect(selected()).toBe(true);
+      const start = stripLeft();
+      fireEvent.keyDown(window, { key: 'ArrowRight' });
+      expect(stripLeft()).toBeCloseTo(start + RIBBON.nudgePx, 1);
+      expect(pageKeys()).toEqual(pages);
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(selected()).toBe(false);
+      select();
+      fireEvent.pointerDown(screen.getByTestId('book'), { pointerId: 9, button: 0 });
+      expect(selected()).toBe(false);
+    });
+
+    it('gives its selection up to an element and takes it from one', async () => {
+      await designing();
+      const element = () => document.querySelector<HTMLElement>('[data-element-id="photo-1"]')!;
+      const tap = () => {
+        fireEvent.pointerDown(element(), { pointerId: 4, button: 0, clientX: 10, clientY: 10 });
+        fireEvent.pointerUp(element(), { pointerId: 4, button: 0, clientX: 10, clientY: 10 });
+      };
+      tap();
+      await waitFor(() => expect(element()).toHaveAttribute('data-selected', 'true'));
+      select();
+      expect(selected()).toBe(true);
+      expect(element()).not.toHaveAttribute('data-selected');
+      tap();
+      await waitFor(() => expect(element()).toHaveAttribute('data-selected', 'true'));
+      expect(selected()).toBe(false);
+    });
+  });
+
+  it('the turning page keeps the chapter edge band', async () => {
+    setViewport(true);
+    await mounted();
+    fireEvent.click(screen.getAllByTestId('contents-tab')[0]);
+    await settled(pageKeys, ['inside-cover', 'contents-0']);
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    const turn = await screen.findByTestId('book-turn');
+    expect(within(turn).getAllByTestId('chapter-edge-band').length).toBeGreaterThan(0);
+  });
+
+  it('page items are stacked inside their own page', async () => {
+    setViewport(true);
+    await mounted(TRIP_A);
+    const element = await waitFor(() => document.querySelector<HTMLElement>('[data-element-id="photo-1"]')!);
+    expect(element.closest('.isolate')).not.toBeNull();
+  });
+
   it('a swipe that starts on the phone ribbon turns the page and does not jump to today', async () => {
     setViewport(false);
     await mounted(TRIP_A);
@@ -298,7 +364,7 @@ describe('JournalBook', () => {
     const book = screen.getByTestId('book');
     await waitFor(() => expect(pageKeys().length).toBeGreaterThan(0));
     const before = pageKeys();
-    fireEvent.pointerDown(ribbon, { pointerId: 3, clientX: 200, clientY: 700, button: 0 });
+    fireEvent.pointerDown(ribbon, { pointerId: 3, pointerType: 'touch', clientX: 200, clientY: 700, button: 0 });
     fireEvent.pointerMove(book, { pointerId: 3, clientX: 100, clientY: 700 });
     expect(await screen.findByTestId('book-turn')).toBeInTheDocument();
     fireEvent.pointerUp(book, { pointerId: 3 });
@@ -330,7 +396,7 @@ describe('JournalBook', () => {
     const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
     const paper = () => screen.getAllByTestId('book-page').find((el) => !el.closest(LAYERS))!;
     const drag = (target: Element, from: number, to: number, steps: number) => {
-      fireEvent.pointerDown(target, { pointerId: 1, clientX: from, clientY: 300, button: 0 });
+      fireEvent.pointerDown(target, { pointerId: 1, pointerType: 'touch', clientX: from, clientY: 300, button: 0 });
       const xs: number[] = [];
       for (let i = 1; i <= steps; i += 1) xs.push(from + ((to - from) * i) / steps);
       return xs;
@@ -424,8 +490,8 @@ describe('JournalBook', () => {
       setViewport(true);
       await mounted(TRIP_A);
       const book = screen.getByTestId('book');
-      fireEvent.pointerDown(paper(), { pointerId: 1, clientX: 400, clientY: 300, button: 0 });
-      fireEvent.pointerDown(paper(), { pointerId: 2, clientX: 400, clientY: 300, button: 0 });
+      fireEvent.pointerDown(paper(), { pointerId: 1, pointerType: 'touch', clientX: 400, clientY: 300, button: 0 });
+      fireEvent.pointerDown(paper(), { pointerId: 2, pointerType: 'touch', clientX: 400, clientY: 300, button: 0 });
       fireEvent.pointerMove(book, { pointerId: 2, clientX: 300, clientY: 300 });
       expect(await screen.findByTestId('book-turn')).toBeInTheDocument();
       fireEvent.pointerCancel(book, { pointerId: 2 });
@@ -527,7 +593,7 @@ describe('JournalBook', () => {
       await mounted(TRIP_A);
       const element = document.querySelector('[data-element-id]')!;
       const book = screen.getByTestId('book');
-      fireEvent.pointerDown(element, { pointerId: 2, clientX: 400, clientY: 300, button: 0 });
+      fireEvent.pointerDown(element, { pointerId: 2, pointerType: 'touch', clientX: 400, clientY: 300, button: 0 });
       fireEvent.pointerMove(book, { pointerId: 2, clientX: 300, clientY: 300 });
       expect(await screen.findByTestId('book-turn')).toBeInTheDocument();
       fireEvent.pointerUp(book, { pointerId: 2 });
@@ -541,7 +607,7 @@ describe('JournalBook', () => {
       const elementPaper = element.closest('[data-testid="book-page"]')!;
       elementPaper.setAttribute('data-mode', 'design');
       const book = screen.getByTestId('book');
-      fireEvent.pointerDown(element, { pointerId: 2, clientX: 400, clientY: 300, button: 0 });
+      fireEvent.pointerDown(element, { pointerId: 2, pointerType: 'touch', clientX: 400, clientY: 300, button: 0 });
       fireEvent.pointerMove(book, { pointerId: 2, clientX: 300, clientY: 300 });
       fireEvent.pointerMove(book, { pointerId: 2, clientX: 100, clientY: 300 });
       expect(screen.queryByTestId('book-turn')).toBeNull();
@@ -550,7 +616,7 @@ describe('JournalBook', () => {
       const fenced = document.createElement('div');
       fenced.dataset.noBookSwipe = 'true';
       elementPaper.appendChild(fenced);
-      fireEvent.pointerDown(fenced, { pointerId: 3, clientX: 400, clientY: 300, button: 0 });
+      fireEvent.pointerDown(fenced, { pointerId: 3, pointerType: 'touch', clientX: 400, clientY: 300, button: 0 });
       fireEvent.pointerMove(book, { pointerId: 3, clientX: 100, clientY: 300 });
       expect(screen.queryByTestId('book-turn')).toBeNull();
     });

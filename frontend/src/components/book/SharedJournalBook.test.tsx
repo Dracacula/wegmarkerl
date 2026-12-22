@@ -105,7 +105,7 @@ describe('SharedJournalBook', () => {
   });
 
   it('draws a sticky only on its shared page and keeps it inert', async () => {
-    const sticky = (id: string, pageId: string) => ({ id, kind: 'sticky' as const, pageId, edge: null, offset: null, colour: null, text: `note ${id}`, x: 10, y: 10, w: 20, rotation: 0, tint: 'butter' });
+    const sticky = (id: string, pageId: string) => ({ id, kind: 'sticky' as const, pageId, edge: null, offset: null, colour: null, text: `note ${id}`, x: 10, y: 10, w: 20, rotation: 0, tint: 'butter', design: null, header: null, title: null });
     open(journal({ tripId: '00000000-0000-4000-8000-0000000000b1', markers: [sticky('here', 'op'), sticky('gone', 'deleted-page')] }));
     await openBook();
     const layer = screen.getByTestId('marker-layer');

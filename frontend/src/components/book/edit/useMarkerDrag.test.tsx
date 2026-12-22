@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import '../../../i18n';
 import type { JournalMarker } from '../domain/bookMarkers';
 import { MARKER_CATALOG } from '../domain/catalog';
+import { clampSticky } from '../domain/markerGeometry';
 import { MarkerLayer } from '../render/MarkerLayer';
 import { newTurnDrive } from '../render/turnDrive';
 import { useTurnGesture } from '../render/useTurnGesture';
@@ -51,6 +52,7 @@ function setup({ enabled = true, selected = null as string | null } = {}) {
       cancelEdit: calls.cancelEdit,
       onTap: calls.tap,
       onTileDrop: calls.drop,
+      spine: { sideOf: () => 'right', place: (box) => ({ box: clampSticky(box, 'left') }) },
     });
     latest.cancel = drag.cancel;
     const turn = useTurnGesture({ enabled: true, canStep: () => true, onStart: calls.onTurnStart, onEdgeTap: vi.fn(), drive, context: { current: { hasSelection: selectedId !== null } } });
@@ -106,11 +108,46 @@ describe('useMarkerDrag taps and tiles', () => {
     press(stickyNode(), 250, 300);
     release(250, 300);
     expect(calls.tap).toHaveBeenCalledTimes(1);
-    expect(calls.tap).toHaveBeenCalledWith('s1');
+    expect(calls.tap).toHaveBeenCalledWith('s1', false);
+  });
+
+  it('a tap on the selected marker says it was selected already', () => {
+    const { calls } = setup({ selected: 's1' });
+    press(stickyNode(), 250, 300);
+    release(250, 300);
+    expect(calls.tap).toHaveBeenCalledWith('s1', true);
+  });
+
+  it.each([
+    ['mouse', mouse],
+    ['finger', finger],
+  ])('a %s drag on an unselected marker selects it and leaves it in place', (_name, ptr) => {
+    const { calls, latest } = setup();
+    press(stickyNode(), 250, 300, ptr);
+    move(300, 310, ptr);
+    release(300, 310, ptr);
+    expect(calls.select).toHaveBeenCalledWith('s1');
+    expect(calls.begin).not.toHaveBeenCalled();
+    expect(calls.commit).not.toHaveBeenCalled();
+    expect(stickyX(latest)).toBe(sticky.x);
+    expect(calls.onTurnStart).not.toHaveBeenCalled();
+  });
+
+  it('marks the book as carrying only while the selected marker is dragged, and clears a leftover selection', () => {
+    setup({ selected: 's1' });
+    const removeAllRanges = vi.fn();
+    vi.spyOn(window, 'getSelection').mockReturnValue({ removeAllRanges } as unknown as Selection);
+    press(stickyNode(), 250, 300);
+    expect(screen.getByTestId('book').dataset.carrying).toBeUndefined();
+    move(300, 310);
+    expect(screen.getByTestId('book').dataset.carrying).toBe('true');
+    expect(removeAllRanges).toHaveBeenCalled();
+    release(300, 310);
+    expect(screen.getByTestId('book').dataset.carrying).toBeUndefined();
   });
 
   it('does not report a drag as a tap', () => {
-    const { calls } = setup();
+    const { calls } = setup({ selected: 's1' });
     press(stickyNode(), 250, 300);
     move(300, 310);
     release(300, 310);
@@ -182,7 +219,7 @@ describe('useMarkerDrag', () => {
     ['mouse', mouse],
     ['finger', finger],
   ])('a %s drag moves the sticky, is one history step, and never turns the page', (_name, ptr) => {
-    const { calls, latest } = setup();
+    const { calls, latest } = setup({ selected: 's1' });
     press(stickyNode(), 250, 300, ptr);
     move(280, 305, ptr);
     move(310, 310, ptr);
@@ -203,12 +240,12 @@ describe('useMarkerDrag', () => {
     expect(calls.onTurnStart).not.toHaveBeenCalled();
   });
 
-  it('stops a far drag at the 45 % overhang cap on both sides', () => {
-    const { latest } = setup();
+  it('stops a far drag half over the spine and at the 45 % cap on the outer side', () => {
+    const { latest } = setup({ selected: 's1' });
     press(stickyNode(), 250, 300);
     move(-4000, 300);
     release(-4000, 300);
-    expect(stickyX(latest)).toBeCloseTo(-CAP * 20);
+    expect(stickyX(latest)).toBeCloseTo(-MARKER_CATALOG.spineOverhangFraction * 20);
     press(stickyNode(), 250, 300);
     move(9000, 300);
     release(9000, 300);
@@ -216,7 +253,7 @@ describe('useMarkerDrag', () => {
   });
 
   it('slides a ribbon along its edge and moves it to another edge when dragged near it', () => {
-    const { latest } = setup();
+    const { latest } = setup({ selected: 'r1' });
     const node = screen.getByTestId('marker-ribbon');
     press(node, 246, 100);
     move(147.6, 100);
@@ -251,7 +288,7 @@ describe('useMarkerDrag', () => {
   });
 
   it('Escape mid-drag puts the sticky back and records nothing', () => {
-    const { calls, latest } = setup();
+    const { calls, latest } = setup({ selected: 's1' });
     press(stickyNode(), 250, 300);
     move(350, 300);
     expect(latest.cancel!()).toBe(true);
@@ -261,7 +298,7 @@ describe('useMarkerDrag', () => {
   });
 
   it('does not cancel when the touched child loses its implicit capture, but does when the book does', () => {
-    const { calls } = setup();
+    const { calls } = setup({ selected: 's1' });
     press(stickyNode(), 250, 300, finger);
     move(300, 300, finger);
     fireEvent.lostPointerCapture(stickyNode(), finger);

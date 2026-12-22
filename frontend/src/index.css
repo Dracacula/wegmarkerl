@@ -181,3 +181,84 @@
     animation: none;
   }
 }
+
+/*
+ * Journal book handling: what the browser may mark, and how design-mode items answer the pointer.
+ * Reading: text on a page only. Designing: the text field being typed in only. While dragging or turning: nothing.
+ */
+:root {
+  --book-hover-line: 1px;
+  --book-hover-offset: 3px;
+}
+
+:is([data-testid='book'], [data-testid='tray-dock']) {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+[data-testid='book'] :is([data-testid='book-page'], [data-testid='book-cover-face'], [data-testid='book-endpaper']) {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+[data-testid='book'] :is(img, svg, canvas, [data-testid='book-folio'], [data-element-type='map'], [data-element-type='stamp'], [data-element-type='sticker']) {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+[data-testid='book'] img {
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+}
+
+[data-testid='book'][data-design] * {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+:is([data-testid='book'], [data-testid='tray-dock']) :is(input, textarea, [contenteditable]:not([contenteditable='false'])),
+:is([data-testid='book'], [data-testid='tray-dock']) [contenteditable]:not([contenteditable='false']) * {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+[data-testid='book']:is([data-carrying='true'], [data-turning='true']) * {
+  -webkit-user-select: none !important;
+  user-select: none !important;
+}
+
+[data-testid='book-page'][data-mode='design'] [data-element-id] {
+  cursor: default;
+}
+
+[data-testid='book-page'][data-mode='design'] [data-element-id][data-selected] {
+  cursor: move;
+}
+
+/* An unselected item takes the whole press: no field, button or tick inside it acts before it is selected. */
+[data-testid='book-page'][data-mode='design'] [data-element-id]:not([data-selected]) * {
+  pointer-events: none;
+}
+
+/* !important: a marker sets its cursor inline. */
+[data-testid='book']:not([data-carrying='true']) [data-testid='marker-layer'] [data-marker-id][role='button'] {
+  cursor: default !important;
+}
+
+[data-testid='book']:not([data-carrying='true']) [data-testid='marker-layer'] [data-marker-id][role='button'][data-selected] {
+  cursor: move !important;
+}
+
+[data-testid='book'][data-carrying='true'],
+[data-testid='book'][data-carrying='true'] * {
+  cursor: grabbing !important;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  [data-testid='book-page'][data-mode='design'] [data-element-id]:not([data-selected]):hover,
+  [data-testid='marker-layer'] [data-marker-id][role='button']:not([data-selected]):hover,
+  [data-testid='today-ribbon-strip'][data-design]:not(:has([aria-pressed='true'])):has(button:hover) {
+    outline: var(--book-hover-line) solid var(--book-brass);
+    outline-offset: var(--book-hover-offset);
+  }
+}

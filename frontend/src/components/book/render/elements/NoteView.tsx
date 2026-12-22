@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type HTMLAttributes } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import { CHAPTER_LIMITS } from '../../config/stage';
@@ -9,6 +9,8 @@ import { useIsUpcoming } from '../useIsUpcoming';
 import { useBookActions } from '../BookActionsContext';
 import { canEditText, patcherFor, type ElementViewProps } from './viewTypes';
 import { pageType } from '../../config/pageType';
+import { MARKER_CATALOG } from '../../domain/catalog';
+import { StickyHint, StickyPaper, StickyText } from '../StickyPaper';
 
 const TORN_EDGE =
   'polygon(0% 1%, 4% 0%, 9% 1.5%, 16% 0.3%, 23% 1.2%, 31% 0%, 39% 1.4%, 48% 0.2%, 57% 1.3%, 66% 0%, 75% 1.2%, 84% 0.3%, 93% 1.3%, 100% 0.4%, 99.4% 96%, 94% 99%, 87% 96.5%, 79% 99.5%, 71% 96.8%, 63% 99.2%, 54% 96.6%, 45% 99.4%, 36% 96.8%, 27% 99.2%, 18% 96.5%, 9% 99.4%, 2% 97%, 0% 99%)';
@@ -22,6 +24,7 @@ export function NoteView(props: ElementViewProps<NoteElement>) {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const allowed = canEditText(props);
   const editable = allowed && typing;
+  const pressedSelected = useRef(false);
   const patch = patcherFor<NoteElement>('note', onPatch);
   const commitEdit = useBookActions()?.commitEdit;
   const commitRef = useRef(commitEdit);
@@ -88,27 +91,88 @@ export function NoteView(props: ElementViewProps<NoteElement>) {
       ? 'rgba(0,0,0,0.14)'
       : 'var(--book-rule)';
 
+  const frame = {
+    'data-testid': `book-note-${element.id}`,
+    'data-note-variant': design.id,
+    'data-note-heading': showHeading ? 'true' : 'false',
+    'data-no-book-swipe': editable ? 'true' : undefined,
+  };
+  /** Selection is read at pointerdown: the press that selects must not also start typing. */
+  const handlers: HTMLAttributes<HTMLDivElement> = {
+    onPointerDown: (e) => {
+      pressedSelected.current = e.currentTarget.closest('[data-element-id]')?.getAttribute('data-selected') === 'true';
+    },
+    onClick: () => {
+      if (allowed && pressedSelected.current) setTyping(true);
+      pressedSelected.current = false;
+    },
+    onDoubleClick: (e) => {
+      if (!allowed) return;
+      e.stopPropagation();
+      setTyping(true);
+    },
+    onBlur: (e) => {
+      const next = e.relatedTarget as Node | null;
+      if (editable && !(next && e.currentTarget.contains(next))) setTyping(false);
+    },
+    onKeyDown: (e) => {
+      if (editable && e.key === 'Escape') {
+        e.stopPropagation();
+        setTyping(false);
+      }
+    },
+  };
+
+  const title = (style: CSSProperties, className: string) => (
+    <input
+      type="text"
+      aria-label={t('book.markers.options.stickyTitle')}
+      value={element.title ?? ''}
+      onChange={(e) => patch({ title: e.target.value })}
+      onPointerDown={(e) => e.stopPropagation()}
+      placeholder={t(design.id === 'sticky' ? 'book.stickyTitle' : 'book.elements.noteTitlePlaceholder')}
+      maxLength={MARKER_CATALOG.stickyTitleMax}
+      className={cn('w-full border-0 bg-transparent outline-none', className)}
+      style={style}
+    />
+  );
+
+  const area = (
+    <textarea
+      ref={textareaRef}
+      data-testid={`book-note-textarea-${element.id}`}
+      value={element.text}
+      maxLength={CHAPTER_LIMITS.noteChars}
+      onChange={(e) => patch({ text: e.target.value })}
+      onPointerDown={(e) => e.stopPropagation()}
+      placeholder={placeholder}
+      className="h-full w-full resize-none border-0 bg-transparent p-0 outline-none"
+      style={{ fontSize: 'inherit', lineHeight: 'inherit', fontFamily: 'inherit', fontStyle: 'inherit', color: textColor }}
+    />
+  );
+
+  if (design.id === 'sticky') {
+    const hint = props.mode === 'design' && <StickyHint>{t('book.stickyTitle')}</StickyHint>;
+    return (
+      <div {...frame} {...handlers} className={cn('relative h-full w-full', editable && 'ring-2 ring-[var(--book-brass)]')}>
+        <StickyPaper
+          design={element.stickyDesign}
+          paper={tint.bgHex}
+          ink={tint.textHex}
+          type={{ fontSize: body.fontSize, fontFamily: body.fontFamily, fontStyle: body.fontStyle }}
+          titleTestId={`book-note-heading-${element.id}`}
+          title={showHeading ? (editable ? title({ font: 'inherit', color: 'inherit', padding: 0 }, '') : element.title?.trim() || hint || '') : undefined}
+        >
+          {editable ? area : <StickyText>{element.text.trim() || <StickyHint>{placeholder}</StickyHint>}</StickyText>}
+        </StickyPaper>
+      </div>
+    );
+  }
+
   return (
     <div
-      data-testid={`book-note-${element.id}`}
-      data-note-variant={design.id}
-      data-note-heading={showHeading ? 'true' : 'false'}
-      data-no-book-swipe={editable ? 'true' : undefined}
-      onDoubleClick={(e) => {
-        if (!allowed) return;
-        e.stopPropagation();
-        setTyping(true);
-      }}
-      onBlur={(e) => {
-        const next = e.relatedTarget as Node | null;
-        if (editable && !(next && e.currentTarget.contains(next))) setTyping(false);
-      }}
-      onKeyDown={(e) => {
-        if (editable && e.key === 'Escape') {
-          e.stopPropagation();
-          setTyping(false);
-        }
-      }}
+      {...frame}
+      {...handlers}
       className={cn(
         'flex h-full w-full flex-col overflow-hidden',
         tinted && 'rounded-[calc(0.8*var(--ju))] shadow-[var(--book-shadow-photo)]',
@@ -116,18 +180,6 @@ export function NoteView(props: ElementViewProps<NoteElement>) {
       )}
       style={surface}
     >
-      {design.id === 'sticky' && (
-        <div
-          aria-hidden="true"
-          className="shrink-0 opacity-35"
-          style={{
-            height: 'calc(0.9 * var(--ju))',
-            margin: 'calc(-1.8 * var(--ju)) calc(-2.0 * var(--ju)) calc(1.0 * var(--ju))',
-            backgroundColor: 'rgba(0,0,0,0.08)',
-          }}
-        />
-      )}
-
       {showHeading && (
         <div
           data-testid={`book-note-heading-${element.id}`}
@@ -135,16 +187,7 @@ export function NoteView(props: ElementViewProps<NoteElement>) {
           style={{ borderColor: headingRule, marginBottom: 'calc(0.8 * var(--ju))', paddingBottom: 'calc(0.5 * var(--ju))' }}
         >
           {editable ? (
-            <input
-              type="text"
-              value={element.title ?? ''}
-              onChange={(e) => patch({ title: e.target.value })}
-              onPointerDown={(e) => e.stopPropagation()}
-              placeholder={t('book.elements.noteTitlePlaceholder')}
-              maxLength={80}
-              className="w-full border-0 bg-transparent font-semibold uppercase tracking-[0.14em] outline-none"
-              style={{ fontSize: pageType(1.7), color: mutedColor }}
-            />
+            title({ fontSize: pageType(1.7), color: mutedColor }, 'font-semibold uppercase tracking-[0.14em]')
           ) : (
             <div
               className="truncate font-semibold uppercase tracking-[0.14em]"
@@ -158,17 +201,7 @@ export function NoteView(props: ElementViewProps<NoteElement>) {
 
       <div className="relative min-h-0 flex-1" style={body}>
         {editable ? (
-          <textarea
-            ref={textareaRef}
-            data-testid={`book-note-textarea-${element.id}`}
-            value={element.text}
-            maxLength={CHAPTER_LIMITS.noteChars}
-            onChange={(e) => patch({ text: e.target.value })}
-            onPointerDown={(e) => e.stopPropagation()}
-            placeholder={placeholder}
-            className="h-full w-full resize-none border-0 bg-transparent outline-none"
-            style={{ fontSize: 'inherit', lineHeight: 'inherit', fontFamily: 'inherit', fontStyle: 'inherit', color: textColor }}
-          />
+          area
         ) : (
           <div
             className={cn('h-full w-full overflow-hidden whitespace-pre-wrap break-words', !element.text.trim() && 'italic opacity-50')}

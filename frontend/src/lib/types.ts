@@ -330,6 +330,9 @@ export interface SharedJournalMarkerDto {
   w: number | null;
   rotation: number | null;
   tint: string | null;
+  design: string | null;
+  header: boolean | null;
+  title: string | null;
 }
 
 export interface SharedJournalCoverDto {

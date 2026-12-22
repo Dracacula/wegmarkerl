@@ -1,63 +1,58 @@
-import type { CSSProperties } from 'react';
+import type { ButtonHTMLAttributes, CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BOOK_SCALE_VAR, FOCUS, RIBBON, RIBBON_STYLE, BOOK_FRAME } from '../config/shell';
+import { BOOK_FRAME, BOOK_LAYERS, BOOK_SCALE_VAR, FOCUS, RIBBON, RIBBON_STYLE } from '../config/shell';
+import { PAGE_W } from '../config/stage';
+import { RibbonBand, RibbonFrame, RibbonTip, ribbonFade } from './ribbonParts';
 
 /** A zero-size anchor on the book frame that undoes the book's scale, so its children are laid out in screen px. */
-function anchor(top: string): CSSProperties {
-  return { left: `${RIBBON.phone.x * 100}%`, top, width: 0, height: 0, transform: `scale(calc(1 / var(${BOOK_SCALE_VAR}, 1)))`, transformOrigin: '0 0' };
+function anchor(pct: number, top: string, turning: boolean): CSSProperties {
+  const left = ((BOOK_FRAME.margin + (pct / 100) * PAGE_W) / (PAGE_W + 2 * BOOK_FRAME.margin)) * 100;
+  return { left: `${left}%`, top, width: 0, height: 0, zIndex: BOOK_LAYERS.todayRibbon, transform: `scale(calc(1 / var(${BOOK_SCALE_VAR}, 1)))`, transformOrigin: '0 0', ...ribbonFade(turning) };
 }
 
 interface PhoneRibbonProps {
-  date: string;
-  latest: boolean;
-  onOpen(): void;
+  /** Where on the page, in percent of its width. */
+  pct: number;
+  /** Name, state and handlers both ends share. */
+  control: ButtonHTMLAttributes<HTMLButtonElement>;
+  cursor: string;
+  selected: boolean;
+  turning: boolean;
+  /** Absent while designing. */
+  tip: string | null;
+  tipId: string;
 }
 
-/** Today's ribbon on the phone: a head tab peeking over the page's top edge and a foot tail below its bottom edge. The page content between them is never covered. */
-export function PhoneRibbon({ date, latest, onOpen }: PhoneRibbonProps) {
+/** The phone's ribbon: a "Today" tab on the page's top edge and a tail below its bottom edge. The page content between them is never covered. */
+export function PhoneRibbon({ pct, control, cursor, selected, turning, tip, tipId }: PhoneRibbonProps) {
   const { t } = useTranslation();
   const { phone } = RIBBON;
+  const design = tip === null;
+  const button: CSSProperties = { cursor, pointerEvents: turning ? 'none' : 'auto', touchAction: design ? 'none' : undefined };
+  const shared = { ...control, 'data-turn-through': design ? undefined : 'true' };
   return (
     <>
-      <div className="pointer-events-none absolute z-[4]" style={anchor('0')}>
-        <span
-          aria-hidden="true"
-          data-testid="today-ribbon-head"
-          className="pointer-events-none absolute block"
-          style={{
-            left: -RIBBON.w / 2,
-            top: -phone.headRise,
-            width: RIBBON.w,
-            height: `calc(${phone.headRise + phone.headDepth}px + ${BOOK_FRAME.margin}px * var(${BOOK_SCALE_VAR}, 1))`,
-            background: 'var(--book-ribbon)',
-            boxShadow: RIBBON_STYLE.shadow,
-            borderRadius: '0 0 2px 2px',
-          }}
-        />
-      </div>
-      <div className="absolute z-[4]" style={anchor('100%')}>
+      <div className="group pointer-events-none absolute transition-opacity motion-reduce:transition-none" style={anchor(pct, '0', turning)}>
         <button
-          type="button"
-          data-testid="today-ribbon"
-          data-turn-through="true"
-          aria-label={t(latest ? 'book.ribbon.goToLatest' : 'book.ribbon.goToToday', { date })}
-          onClick={onOpen}
-          className={`absolute border-0 bg-transparent p-0 ${FOCUS}`}
-          style={{ left: -phone.hit / 2, top: 0, width: phone.hit, height: phone.hit, cursor: 'pointer' }}
+          {...shared}
+          data-testid="today-ribbon-head"
+          className={`absolute flex -translate-x-1/2 items-end justify-center border-0 bg-transparent px-0 pt-0 ${FOCUS}`}
+          style={{ ...button, top: -phone.headRise, height: phone.hit, minWidth: phone.hit, paddingBottom: `calc(${phone.hit - phone.headRise}px - ${BOOK_FRAME.margin}px * var(${BOOK_SCALE_VAR}, 1))` }}
         >
           <span
-            aria-hidden="true"
-            className="pointer-events-none absolute block"
-            style={{
-              left: (phone.hit - RIBBON.w) / 2,
-              top: 0,
-              width: RIBBON.w,
-              height: phone.tailBelow,
-              background: 'var(--book-ribbon)',
-              boxShadow: RIBBON_STYLE.shadow,
-              clipPath: RIBBON_STYLE.clip,
-            }}
-          />
+            className="relative block whitespace-nowrap rounded-t-md bg-[var(--book-tab-brass)] px-2 py-[5px] text-[var(--book-tab-sand-ink)]"
+            style={{ font: RIBBON_STYLE.tabFont, boxShadow: RIBBON_STYLE.tabShadow }}
+          >
+            {t('book.ribbon.today')}
+            {selected && <RibbonFrame />}
+          </span>
+        </button>
+        {tip !== null && <RibbonTip id={tipId} text={tip} style={{ top: phone.hit - phone.headRise, transform: 'translateX(-50%)' }} />}
+      </div>
+      <div className="group pointer-events-none absolute transition-opacity motion-reduce:transition-none" style={anchor(pct, '100%', turning)}>
+        <button {...shared} data-testid="today-ribbon" className={`absolute border-0 bg-transparent p-0 ${FOCUS}`} style={{ ...button, left: -phone.hit / 2, top: 0, width: phone.hit, height: phone.hit }}>
+          <RibbonBand style={{ left: (phone.hit - RIBBON.w) / 2, top: 0, width: RIBBON.w, height: phone.tailBelow }} />
+          {selected && <RibbonFrame />}
         </button>
       </div>
     </>

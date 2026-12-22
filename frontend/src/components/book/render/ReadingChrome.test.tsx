@@ -24,9 +24,11 @@ beforeAll(() => {
   if (typeof globalThis.PointerEvent !== 'undefined') return;
   class TestPointerEvent extends MouseEvent {
     readonly pointerId: number;
+    readonly pointerType: string;
     constructor(type: string, params: PointerEventInit = {}) {
       super(type, params);
       this.pointerId = params.pointerId ?? 0;
+      this.pointerType = params.pointerType ?? 'mouse';
     }
   }
   Object.defineProperty(globalThis, 'PointerEvent', { configurable: true, writable: true, value: TestPointerEvent });
@@ -133,11 +135,13 @@ describe('reading chrome', () => {
       await settled([`${TRIP_B}:b-op`, `${TRIP_B}:b-d0`]);
     });
 
-    it('is not drawn while every day page is still ahead', async () => {
+    it('leads to the first day while every day page is still ahead', async () => {
       mocks.journal.mockResolvedValue(journal('2000-01-01'));
       setViewport(true);
       await mounted(TRIP_A);
-      expect(screen.queryByTestId('today-ribbon')).toBeNull();
+      expect(screen.getByTestId('today-ribbon')).toHaveAccessibleName(/first day/i);
+      fireEvent.click(screen.getByTestId('today-ribbon'));
+      await settled([`${TRIP_A}:a-op`, `${TRIP_A}:a-d0`]);
     });
   });
 
@@ -241,7 +245,7 @@ describe('reading chrome', () => {
       await afterFade();
       const trigger = within(screen.getByTestId('book')).getByRole('button', { name: 'Open photo' });
       const book = screen.getByTestId('book');
-      fireEvent.pointerDown(trigger, { pointerId: 4, clientX: 300, clientY: 300, button: 0 });
+      fireEvent.pointerDown(trigger, { pointerId: 4, pointerType: 'touch', clientX: 300, clientY: 300, button: 0 });
       fireEvent.pointerMove(book, { pointerId: 4, clientX: 200, clientY: 300 });
       await settled([`${TRIP_A}:a-d1`]);
       fireEvent.pointerUp(book, { pointerId: 4 });
@@ -256,7 +260,7 @@ describe('reading chrome', () => {
       await afterFade();
       const trigger = within(screen.getByTestId('book')).getByRole('button', { name: 'Open photo' });
       const book = screen.getByTestId('book');
-      fireEvent.pointerDown(trigger, { pointerId: 5, clientX: 300, clientY: 300, button: 0 });
+      fireEvent.pointerDown(trigger, { pointerId: 5, pointerType: 'touch', clientX: 300, clientY: 300, button: 0 });
       fireEvent.pointerUp(book, { pointerId: 5 });
       fireEvent.click(trigger);
       expect(await screen.findByRole('dialog')).toBeInTheDocument();

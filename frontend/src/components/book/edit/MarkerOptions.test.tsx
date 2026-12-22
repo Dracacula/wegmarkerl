@@ -57,6 +57,32 @@ describe('sticky note options', () => {
   });
 });
 
+describe('sticky design and header', () => {
+  it('offers the six designs with plain pressed for a note without one', () => {
+    const { markers } = setup(sticky);
+    for (const design of MARKER_CATALOG.stickyDesigns) expect(screen.getByTestId(`marker-design-${design}`)).toBeInTheDocument();
+    expect(screen.getByTestId('marker-design-plain')).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByTestId('marker-design-plain'));
+    expect(markers.set).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('marker-design-pinned'));
+    expect(markers.set).toHaveBeenCalledWith('s1', { design: 'pinned' });
+  });
+
+  it('switches the header on and leaves the title alone', () => {
+    const { markers } = setup(sticky);
+    const header = screen.getByRole('switch', { name: 'Header' });
+    expect(header).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(header);
+    expect(markers.set).toHaveBeenCalledWith('s1', { header: true });
+  });
+
+  it.each([ribbon, tab])('a $kind has neither', (marker) => {
+    setup(marker);
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(screen.queryByTestId('marker-design-plain')).toBeNull();
+  });
+});
+
 describe('ribbon and tab options', () => {
   it.each([ribbon, tab])('offers every linen colour for a $kind and a pick changes only the colour', (marker) => {
     const { markers } = setup(marker);

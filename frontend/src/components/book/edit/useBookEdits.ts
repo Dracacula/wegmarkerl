@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { TEXT_EDIT } from '../config/frontMatter';
 import type { JournalMarker } from '../domain/bookMarkers';
 import type { JournalBookContents, JournalBookCover, JournalBookDocument } from '../domain/bookDocument';
-import { withMarker, withMarkerPatch, withMarkerText, withoutMarker, withBookplateDesign, withBookplateName, withBookplateNote, withChapterEntry, withChapterTab, withContentsLook, withContentsText, withCover, withCoverText } from '../domain/bookEdits';
+import { withMarker, withRibbon, withMarkerPatch, withMarkerRaised, withMarkerText, withMarkerTitle, withoutMarker, withBookplateDesign, withBookplateName, withBookplateNote, withChapterEntry, withChapterTab, withContentsLook, withContentsText, withCover, withCoverText } from '../domain/bookEdits';
 import { BOOK_SCOPE_ID } from '../domain/bookScope';
 import type { UseBookResult } from '../state/useBook';
 import type { PhotoPickRequest } from './PhotoPickerDialog';
@@ -45,6 +45,15 @@ export interface BookEdits {
     set(id: string, patch: Partial<JournalMarker>): void;
     /** A sticky's or tab's text: keystrokes run together until `settle`. */
     setText(id: string, text: string): void;
+    setTitle(id: string, title: string): void;
+    /** Draws a sticky over the others; part of the step that moves it. */
+    raise(id: string): void;
+  };
+  ribbon: {
+    /** Where a drag let it go: one undo step. */
+    set(x: number): void;
+    /** Arrow presses run together until `settle`. */
+    nudge(x: number): void;
   };
   /** The field being typed in lost focus: its keystrokes close as one undo step. */
   settle(): void;
@@ -141,6 +150,12 @@ export function useBookEdits({ book, history, pickPhoto }: Options): BookEdits {
         add: (marker) => apply('marker-add', (doc) => withMarker(doc, marker)),
         set: (id, patch) => apply('marker', (doc) => withMarkerPatch(doc, id, patch)),
         setText: (id, text) => type((doc) => withMarkerText(doc, id, text)),
+        setTitle: (id, title) => type((doc) => withMarkerTitle(doc, id, title)),
+        raise: (id) => live.current.book.update((doc) => withMarkerRaised(doc, id)),
+      },
+      ribbon: {
+        set: (x) => apply('ribbon', (doc) => withRibbon(doc, x)),
+        nudge: (x) => type((doc) => withRibbon(doc, x)),
       },
       settle,
       begin,

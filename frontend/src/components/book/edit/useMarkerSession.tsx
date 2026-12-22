@@ -2,13 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bookmark, Ribbon, StickyNote } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { MARKER_NUDGE_COMMIT_MS, MARKER_NUDGE_PCT } from '../config/markers';
-import { MARKER_DOUBLE_TAP } from '../config/markerKinds';
 import { TRAY_PAGE_TABS } from '../config/tray';
 import type { JournalMarker, JournalMarkerKind } from '../domain/bookMarkers';
 import type { BookLeaf } from '../domain/bookSequence';
 import { createClientId } from '../domain/chapterDocument';
 import { addTargetFor, markersFull, newMarker, newMarkerAt } from '../domain/markerAdd';
-import { nudgeMarker } from '../domain/markerGeometry';
+import { nudgeMarker, spineSideOf, stickyHeightPct, type StickyBox } from '../domain/markerGeometry';
+import { pageSideOf, placeSticky } from '../domain/spine';
 import { anchorLeafKey } from '../domain/markerPlacement';
 import type { MarkerEditing } from '../render/MarkerLayer';
 import { MarkerOptions } from './MarkerOptions';
@@ -49,7 +49,6 @@ export function useMarkerSession({ design, list, edits, history, view, sequence,
   const [editingId, setEditingId] = useState<string | null>(null);
   const [leadRequest, setLeadRequest] = useState(0);
   const nudgeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const lastTap = useRef<{ id: string; at: number } | null>(null);
 
   useEffect(
     () => () => {
@@ -62,7 +61,6 @@ export function useMarkerSession({ design, list, edits, history, view, sequence,
     (id: string | null) => {
       setMarkerId(id);
       setEditingId(null);
-      lastTap.current = null;
       if (id) {
         onSelected();
         setLeadRequest((count) => count + 1);
@@ -70,6 +68,9 @@ export function useMarkerSession({ design, list, edits, history, view, sequence,
     },
     [onSelected]
   );
+
+  const sideOf = (leafKey: string) => pageSideOf(leafKey, sequence);
+  const place = (box: StickyBox, leafKey: string) => placeSticky(box, leafKey, { sequence, visible: [view.left?.key, view.right?.key], pageIdOf });
 
   const add = (marker: JournalMarker) => {
     edits.markers.add(marker);
@@ -85,7 +86,12 @@ export function useMarkerSession({ design, list, edits, history, view, sequence,
   const addByDrop = (kind: string, leafKey: string, point: { x: number; y: number }) => {
     const leaf = sequence.find((candidate) => candidate.key === leafKey);
     const target = leaf && addTargetFor(kind as JournalMarkerKind, { right: leaf }, pageIdOf);
-    if (target && !full) add(newMarkerAt(kind as JournalMarkerKind, target.anchor, point, createClientId()));
+    if (!target || full) return;
+    const marker = newMarkerAt(kind as JournalMarkerKind, target.anchor, point, createClientId(), spineSideOf(sideOf(leafKey)));
+    if (marker.kind !== 'sticky') return add(marker);
+    const w = marker.w ?? 0;
+    const placed = place({ x: point.x - w / 2, y: point.y - stickyHeightPct(w) / 2, w }, leafKey);
+    add({ ...marker, ...placed.box, anchor: placed.anchor ?? marker.anchor });
   };
 
   const markerDrag = useMarkerDrag({
@@ -97,12 +103,10 @@ export function useMarkerSession({ design, list, edits, history, view, sequence,
     begin: edits.begin,
     commit: edits.markers.commit,
     cancelEdit: () => void edits.cancel(),
-    onTap: (id) => {
-      const marker = list.find((m) => m.id === id);
-      const now = Date.now();
-      const again = lastTap.current?.id === id && now - lastTap.current.at <= MARKER_DOUBLE_TAP.ms;
-      lastTap.current = again ? null : { id, at: now };
-      if (again && marker?.kind === 'sticky') setEditingId(id);
+    raise: edits.markers.raise,
+    spine: { sideOf, place },
+    onTap: (id, wasSelected) => {
+      if (wasSelected && list.find((m) => m.id === id)?.kind === 'sticky') setEditingId(id);
     },
     onTileDrop: addByDrop,
   });
@@ -119,12 +123,11 @@ export function useMarkerSession({ design, list, edits, history, view, sequence,
       ? {
           id: marker.id,
           onChange: (text) => edits.markers.setText(marker.id, text),
+          onTitleChange: (title) => edits.markers.setTitle(marker.id, title),
           onBegin: edits.field.onBegin,
           onCancel: edits.field.onCancel,
-          onCommit: () => {
-            edits.field.onCommit();
-            setEditingId(null);
-          },
+          onCommit: edits.field.onCommit,
+          onClose: () => setEditingId(null),
         }
       : null;
 
@@ -154,7 +157,11 @@ export function useMarkerSession({ design, list, edits, history, view, sequence,
     if (!delta) return false;
     if (!nudgeTimer.current) history.commit('pending');
     else clearTimeout(nudgeTimer.current);
-    edits.markers.patch(marker.id, nudgeMarker(marker, delta[0], delta[1], MARKER_NUDGE_PCT));
+    if (marker.kind === 'sticky' && markerLeaf !== undefined) {
+      const { box, anchor } = place({ x: (marker.x ?? 0) + delta[0] * MARKER_NUDGE_PCT, y: (marker.y ?? 0) + delta[1] * MARKER_NUDGE_PCT, w: marker.w ?? 0 }, markerLeaf);
+      edits.markers.patch(marker.id, { x: box.x, y: box.y, ...(anchor && { anchor }) });
+      edits.markers.raise(marker.id);
+    } else edits.markers.patch(marker.id, nudgeMarker(marker, delta[0], delta[1], MARKER_NUDGE_PCT));
     nudgeTimer.current = setTimeout(() => {
       nudgeTimer.current = null;
       history.commit('marker');

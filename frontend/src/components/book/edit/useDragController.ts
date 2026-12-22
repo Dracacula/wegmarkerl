@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { DESIGN, type HandleId } from '../config/design';
+import { DRAG_START_PX } from '../config/motion';
 import { PAGE_H, PAGE_W } from '../config/stage';
 import type { JournalDocumentV2, JournalElement } from '../domain/chapterDocument';
 import { guidesFor } from '../domain/snapGuides';
@@ -234,6 +235,7 @@ export function useDragController(opts: DragControllerOptions) {
     s.startAngle = Math.atan2(s.start.y - s.center.y, s.start.x - s.center.x);
     optsRef.current.commit('pending');
     s.startDoc = optsRef.current.getDoc(s.ref!.tripId);
+    window.getSelection()?.removeAllRanges();
     s.phase = phase;
     return true;
   };
@@ -246,6 +248,7 @@ export function useDragController(opts: DragControllerOptions) {
     s.startEl = el;
     s.pinch = { ids: [s.pointerId, second], starts: [a, b] };
     s.phase = 'pinch';
+    window.getSelection()?.removeAllRanges();
     optsRef.current.commit('pending');
     s.startDoc = optsRef.current.getDoc(s.ref!.tripId);
   };
@@ -365,7 +368,11 @@ export function useDragController(opts: DragControllerOptions) {
         if (s.target === 'paper' && optsRef.current.selected) optsRef.current.select(null);
         return;
       }
-      if (s.phase === 'pending') return;
+      if (s.phase === 'pending') {
+        // Without capture, a release outside the book would leave the press open.
+        if (s.target === 'item' && Math.hypot(s.last.x - s.start.x, s.last.y - s.start.y) >= DRAG_START_PX) event.currentTarget.setPointerCapture?.(event.pointerId);
+        return;
+      }
       event.currentTarget.setPointerCapture?.(event.pointerId);
     }
     schedule(s);

@@ -13,7 +13,7 @@ import {
 import { OPT_IN } from '../config/sharing';
 import { PAGE_H, PAGE_W } from '../config/stage';
 import { computeBookScale, type BookMode } from '../domain/stageScale';
-import { TurnArrow } from './TurnArrow';
+import { TurnCurl } from './TurnCurl';
 import { useBoxHeight } from './useBoxHeight';
 import { useDeskViewport } from './useDeskViewport';
 import { useTrayRoom } from './useTrayRoom';
@@ -32,17 +32,19 @@ interface BookShellProps {
   closed: boolean;
   /** Fore-edge tabs and the ribbon sit on the book frame. */
   fixtures: ReactNode;
-  /** Ribbons, tabs and sticky notes: they lie over both leaves, under the turn arrows. */
+  /** Ribbons, tabs and sticky notes: they lie over both leaves, under the page curls. */
   markers?: ReactNode;
   /** A running page turn or fade lies over the leaf whose side it belongs to. */
   leftOverlay?: ReactNode;
   rightOverlay?: ReactNode;
   /** The cover board is swinging: the left half is empty desk, with no leaf, no case half and no stack. */
   leftVoid?: boolean;
-  /** An element is selected: the turn arrows stay hidden. */
+  /** An element or marker is selected: the page curls give its handles the press. */
   hasSelection?: boolean;
-  /** Pointer handlers that turn the page by dragging empty paper. */
+  /** Pointer handlers that turn the page by dragging a curl, or empty paper by finger. */
   gesture?: HTMLAttributes<HTMLElement>;
+  /** The book is being designed: only the field being typed in selects text. */
+  designing?: boolean;
   /** A drag is turning the page: it must not select text. */
   turning?: boolean;
   /** Sits under the book and takes its room from it: the design tray. On a landscape phone it docks to the right edge instead. */
@@ -121,7 +123,7 @@ function SlipSlot({ side, design, spread, children }: { side: 'left' | 'right'; 
 }
 
 export function BookShell(props: BookShellProps) {
-  const { mode, left, right, stack, pageLabel, canPrev, canNext, onPrev, onNext, closed, fixtures, markers, leftOverlay, rightOverlay, gesture, hasSelection = false, turning, leftVoid, tray, landscapePhone = false, footSpace = 0, header, banner, leftFlag, rightFlag, leftSlip, rightSlip } = props;
+  const { mode, left, right, stack, pageLabel, canPrev, canNext, onPrev, onNext, closed, fixtures, markers, leftOverlay, rightOverlay, gesture, hasSelection = false, turning, designing, leftVoid, tray, landscapePhone = false, footSpace = 0, header, banner, leftFlag, rightFlag, leftSlip, rightSlip } = props;
   const { t, i18n } = useTranslation();
   const { ref, viewport } = useDeskViewport();
   const headerBox = useBoxHeight(header != null);
@@ -145,6 +147,7 @@ export function BookShell(props: BookShellProps) {
   const frameH = PAGE_H + 2 * pad;
   const prevLabel = t(mode === 'spread' ? 'book.nav.prevPages' : 'book.nav.prevPage');
   const nextLabel = t(mode === 'spread' ? 'book.nav.nextPages' : 'book.nav.nextPage');
+  const covered = hasSelection || turning === true;
 
   const shell = (
     <section
@@ -153,6 +156,7 @@ export function BookShell(props: BookShellProps) {
       lang={i18n.language}
       data-book-mode={mode}
       data-turning={turning ? 'true' : undefined}
+      data-design={designing ? 'true' : undefined}
       tabIndex={-1}
       className="relative outline-none flex min-h-0 min-w-0 flex-1 flex-col overflow-clip hyphens-auto [&_input]:hyphens-manual [&_textarea]:hyphens-manual [&_[contenteditable]]:hyphens-manual text-[var(--book-desk-ink)] data-[turning=true]:select-none data-[carrying=true]:select-none"
       style={{ background: 'var(--book-weave), var(--book-desk)', touchAction: tray != null ? 'none' : 'pan-y' }}
@@ -189,6 +193,14 @@ export function BookShell(props: BookShellProps) {
                 borderRadius: BOARD_RADIUS.open,
               }}
             >
+              {leftVoid && (
+                <span
+                  aria-hidden="true"
+                  data-turn-edges=""
+                  className="pointer-events-none absolute left-0"
+                  style={{ top: 0, bottom: 0, width: PAGE_W + pad, borderRadius: `${BOARD_RADIUS.open} 0 0 ${BOARD_RADIUS.open}`, boxShadow: BOOK_FRAME_STYLE.drop, opacity: 0 }}
+                />
+              )}
               <span
                 aria-hidden="true"
                 data-testid="book-case"
@@ -204,7 +216,9 @@ export function BookShell(props: BookShellProps) {
                   boxShadow: `${BOOK_FRAME_STYLE.edge}, ${BOOK_FRAME_STYLE.drop}`,
                 }}
               />
-              {leftVoid && <div data-testid="book-left-void" aria-hidden="true" style={{ width: PAGE_W, flex: 'none' }} />}
+              {leftVoid && (
+                <div data-testid="book-left-void" data-turn-edges="" aria-hidden="true" style={{ width: PAGE_W, flex: 'none', borderRadius: '3px 0 0 3px', boxShadow: stackShadow('left', stack.left), opacity: 0 }} />
+              )}
               {left && (
                 <div data-testid="book-leaf-left" className="relative" style={{ borderRadius: '3px 0 0 3px', boxShadow: stackShadow('left', stack.left) }}>
                   {leftFlag ? (
@@ -214,7 +228,7 @@ export function BookShell(props: BookShellProps) {
                   )}
                   {left}
                   <span aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ borderRadius: 'inherit', background: BOOK_FRAME_STYLE.leftShade }} />
-                  {canPrev && <TurnArrow side="prev" label={prevLabel} onClick={onPrev} hasSelection={hasSelection} />}
+                  {canPrev && <TurnCurl side="prev" label={prevLabel} onClick={onPrev} covered={covered} />}
                   {leftOverlay}
                 </div>
               )}
@@ -229,8 +243,8 @@ export function BookShell(props: BookShellProps) {
                   {!closed && (
                     <span aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ borderRadius: 'inherit', background: BOOK_FRAME_STYLE.rightShade }} />
                   )}
-                  {!left && !leftVoid && canPrev && <TurnArrow side="prev" label={prevLabel} onClick={onPrev} hasSelection={hasSelection} />}
-                  {canNext && <TurnArrow side="next" label={nextLabel} onClick={onNext} hasSelection={hasSelection} />}
+                  {!left && !leftVoid && canPrev && <TurnCurl side="prev" label={prevLabel} onClick={onPrev} covered={covered} />}
+                  {canNext && <TurnCurl side="next" label={nextLabel} onClick={onNext} covered={covered} />}
                   {rightOverlay}
                 </div>
               )}

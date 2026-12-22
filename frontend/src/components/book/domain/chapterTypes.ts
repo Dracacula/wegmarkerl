@@ -135,6 +135,9 @@ export interface PhotoElement extends JournalElementBase {
   frame?: PhotoFrame;
 }
 
+/** Paper shape of a sticky, on a note element and on a sticky marker; absent means plain. */
+export type StickyDesign = 'plain' | 'taped' | 'lined' | 'folded' | 'pinned' | 'torn';
+
 export interface NoteElement extends JournalElementBase {
   type: 'note';
   title?: string;
@@ -143,6 +146,7 @@ export interface NoteElement extends JournalElementBase {
   variant?: NoteVariant;
   showHeading?: boolean;
   stickyColor?: StickyColor;
+  stickyDesign?: StickyDesign;
   fontFamily?: NoteFontFamily;
 }
 

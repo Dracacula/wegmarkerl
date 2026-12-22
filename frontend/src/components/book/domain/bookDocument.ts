@@ -43,12 +43,20 @@ export interface JournalBookContents {
   decor: JournalElement[];
 }
 
+/** Rest place of the book's one ribbon: percent of the page width from the spine, negative on the left page. */
+export interface JournalBookRibbon {
+  x: number;
+}
+
+export const RIBBON_X_LIMIT = 100;
+
 export interface JournalBookDocument {
   version: 3;
   cover: JournalBookCover;
   bookplate: JournalBookplate;
   contents: JournalBookContents;
   markers: JournalMarker[];
+  ribbon?: JournalBookRibbon;
 }
 
 export type { JournalMarker } from './bookMarkers';
@@ -89,6 +97,11 @@ function decorList(raw: unknown): JournalElement[] {
   return sanitizeElementList(raw, BOOK_LIMITS.decorElements).filter((el) => BOOK_DECOR_TYPES.includes(el.type));
 }
 
+function ribbonOf(raw: unknown): JournalBookRibbon | undefined {
+  const x = isRecord(raw) ? raw.x : undefined;
+  return typeof x === 'number' && Number.isFinite(x) && Math.abs(x) <= RIBBON_X_LIMIT ? { x } : undefined;
+}
+
 export function parseBookDocument(json: string | null | undefined): JournalBookDocument {
   const fallback = defaultBookDocument();
   if (!json) return fallback;
@@ -112,6 +125,7 @@ export function parseBookDocument(json: string | null | undefined): JournalBookD
   const note = text(bookplate.note, BOOK_LIMITS.textChars);
   const heading = text(contents.heading, BOOK_LIMITS.textChars);
   const dedication = text(contents.dedication, BOOK_LIMITS.dedicationChars);
+  const ribbon = ribbonOf(parsed.ribbon);
 
   const chapters: Record<string, JournalBookChapterEntry> = {};
   if (isRecord(contents.chapters)) {
@@ -159,6 +173,7 @@ export function parseBookDocument(json: string | null | undefined): JournalBookD
       decor: decorList(contents.decor),
     },
     markers: sanitizeMarkers(parsed.markers),
+    ...(ribbon ? { ribbon } : {}),
   };
 }
 
