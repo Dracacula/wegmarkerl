@@ -1,8 +1,8 @@
 import { RIBBON } from '../config/shell';
 import { PAGE_W } from '../config/stage';
 
-/** `spread` is measured from the spine; `single` shows one page and is measured from its left edge. */
-export type RibbonPlacement = 'spread' | 'single';
+/** The page that is today: `left` or `right` of a spread, measured from the spine; `single` shows one page and is measured from its left edge. */
+export type RibbonPlacement = 'left' | 'right' | 'single';
 
 const pct = (units: number) => (units / PAGE_W) * 100;
 const round = (value: number) => Math.round(value * 100) / 100;
@@ -14,23 +14,25 @@ export function phoneRibbonHit(pageWidth: number): { left: number; right: number
   return { left: centre - RIBBON.phone.hit / 2, right: centre + RIBBON.phone.hit / 2 };
 }
 
-/** The saved position `x` (percent of a page from the spine, negative on the left page) as the placement draws it. */
+/** Where the ribbon may lie on each page of a spread: clear of the outer edge and of the spine fold. */
+const RANGE = {
+  left: { min: -pct(PAGE_W - RIBBON.edgePx), max: -pct(RIBBON.w + RIBBON.foldPx) },
+  right: { min: pct(RIBBON.foldPx), max: pct(PAGE_W - RIBBON.edgePx - RIBBON.w) },
+} as const;
+const REST = { left: -pct(RIBBON.restPx + RIBBON.w), right: pct(RIBBON.restPx) } as const;
+
+/** The saved position `x` (percent of a page from the spine, negative on the left page) as drawn: the same spot on whichever page is today. */
 export function shownRibbonPct(x: number | undefined, placement: RibbonPlacement): number {
-  if (x === undefined) return placement === 'single' ? RIBBON.phone.x * 100 : round(pct(RIBBON.restPx));
-  return placement !== 'spread' && x < 0 ? 100 + x : x;
+  if (placement === 'single') return x === undefined ? RIBBON.phone.x * 100 : x < 0 ? 100 + x : x;
+  if (x === undefined) return round(REST[placement]);
+  const onPage = placement === 'left' ? (x < 0 ? x : x - 100) : x < 0 ? 100 + x : x;
+  return round(clamp(onPage, RANGE[placement].min, RANGE[placement].max));
 }
 
-/** The position to save after moving by `delta` percent. `heading` is the way a nudge goes across the spine fold. */
-export function movedRibbonX(x: number | undefined, placement: RibbonPlacement, delta: number, heading?: 1 | -1): number {
+/** The position to save after moving by `delta` percent; it never leaves the page that is today. */
+export function movedRibbonX(x: number | undefined, placement: RibbonPlacement, delta: number): number {
   const shown = shownRibbonPct(x, placement) + delta;
-  if (placement !== 'spread') {
-    const onPage = clamp(shown, RIBBON.phone.edgePct, 100 - RIBBON.phone.edgePct);
-    return round((x ?? 0) < 0 ? onPage - 100 : onPage);
-  }
-  const next = clamp(shown, -pct(PAGE_W - RIBBON.edgePx), pct(PAGE_W - RIBBON.edgePx - RIBBON.w));
-  const left = -pct(RIBBON.w + RIBBON.foldPx);
-  const right = pct(RIBBON.foldPx);
-  if (next <= left || next >= right) return round(next);
-  const toLeft = heading ? heading < 0 : next - left < right - next;
-  return round(toLeft ? left : right);
+  if (placement !== 'single') return round(clamp(shown, RANGE[placement].min, RANGE[placement].max));
+  const onPage = clamp(shown, RIBBON.phone.edgePct, 100 - RIBBON.phone.edgePct);
+  return round((x ?? 0) < 0 ? onPage - 100 : onPage);
 }

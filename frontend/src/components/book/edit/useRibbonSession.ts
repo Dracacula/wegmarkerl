@@ -56,7 +56,7 @@ export function useRibbonSession({ design, blocked, onSelected, x, placement, ed
       return true;
     }
     const heading = HEADING[event.key];
-    if (heading) edits.ribbon.nudge(movedRibbonX(x, placement, (heading * RIBBON.nudgePx * 100) / PAGE_W, heading));
+    if (heading) edits.ribbon.nudge(movedRibbonX(x, placement, (heading * RIBBON.nudgePx * 100) / PAGE_W));
     return ARROWS.includes(event.key);
   };
 

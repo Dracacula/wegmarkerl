@@ -141,9 +141,9 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
   const chapterLeaf = [view.right, view.left].find((leaf) => leaf?.tripId && leaf.kind !== 'padding');
   const chapterTab = useChapterTab({ tripId: chapterLeaf?.tripId, look: chapterLeaf?.tripId ? chapterLooks.get(chapterLeaf.tripId) : undefined, edits });
   const pageIdOf = (leaf: BookLeaf) => (leaf.tripId && leaf.pageIndex !== undefined ? chapter(leaf.tripId)?.doc.pages[leaf.pageIndex]?.id : undefined);
-  const ribbonPlacement: RibbonPlacement = mode === 'single' ? 'single' : 'spread';
   const dayIdOf = (leaf: BookLeaf) => (leaf.tripId && leaf.pageIndex !== undefined ? chapter(leaf.tripId)?.doc.pages[leaf.pageIndex]?.dayId ?? undefined : undefined);
   const todayLeaf = [view.left, view.right].find((leaf) => leaf && todayMatcher(trips, dayIdOf, today)(leaf));
+  const ribbonPlacement: RibbonPlacement = mode === 'single' ? 'single' : todayLeaf && todayLeaf === view.left ? 'left' : 'right';
   const design = useDesignSession({
     book: bookState,
     markers: { list: book.doc.markers, edits, view: { left: view.left, right: view.right }, pageIdOf },
@@ -351,6 +351,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
   const { leftVoid, leftOverlay, rightOverlay } = overlays(withEdgeBand);
   const shownMarkers = markerSlots(book.doc.markers, sequence, { left: view.left, right: view.right, leftVoid }, pageIdOf);
   const flagOf = (leaf: BookLeaf | undefined) => pages.flag(leaf) ?? (design.design && leaf?.kind === 'contents' ? <ContentsFlag /> : undefined);
+  const closedBook = { peeks: peekingMarkers(book.doc.markers, sequence, pageIdOf), shown: !turning && view.right?.kind === 'cover', offset: leftVoid ? PAGE_W : 0 };
   return (
     <>
       {mode === 'single' ? null : landscapePhone ? (
@@ -391,8 +392,13 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
           designing={design.design}
           leftOverlay={leftOverlay}
           rightOverlay={rightOverlay}
-          behindCase={<ClosedBookMarkers peeks={peekingMarkers(book.doc.markers, sequence, pageIdOf)} shown={!turning && view.right?.kind === 'cover'} offset={leftVoid ? PAGE_W : 0} />}
-          markers={<MarkerLayer slots={shownMarkers} interactive={design.design} selectedId={design.markerId} turning={turning} editing={design.editing} />}
+          behindCase={<ClosedBookMarkers {...closedBook} />}
+          markers={
+            <>
+              <MarkerLayer slots={shownMarkers} interactive={design.design} selectedId={design.markerId} turning={turning} editing={design.editing} />
+              <ClosedBookMarkers {...closedBook} over />
+            </>
+          }
           fixtures={
             <>
               {mode === 'single' && tabItems.length > 1 && <PhoneChapterFlags items={tabItems} inert={design.selectedId !== undefined || design.markerId !== null} onOpen={() => setChapterListRequest((n) => n + 1)} />}

@@ -23,7 +23,7 @@ beforeAll(() => {
 });
 
 const props = (extra: Partial<TodayRibbonProps> = {}): TodayRibbonProps => ({
-  placement: 'spread',
+  placement: 'right',
   dayNumber: 3,
   design: false,
   selected: false,

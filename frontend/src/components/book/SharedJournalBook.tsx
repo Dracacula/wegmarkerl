@@ -117,6 +117,7 @@ export function SharedJournalBook({ journal, shareToken, appHeader, app }: Share
   const phoneBar = mode === 'single' && app !== undefined;
   const counter = stripItems.length > 0 ? <PageNav items={stripItems} currentKey={view.right?.key} onJump={goTo} title={journal.title} /> : null;
 
+  const closedBook = { peeks: peekingMarkers(markers, sequence, pageIdOf), shown: !turning && view.right?.kind === 'cover', offset: leftVoid ? PAGE_W : 0 };
   return (
     <FailedImagesProvider>
     <BookActionsContext.Provider value={actions}>
@@ -151,8 +152,13 @@ export function SharedJournalBook({ journal, shareToken, appHeader, app }: Share
           leftOverlay={leftOverlay}
           rightOverlay={rightOverlay}
           fixtures={null}
-          behindCase={<ClosedBookMarkers peeks={peekingMarkers(markers, sequence, pageIdOf)} shown={!turning && view.right?.kind === 'cover'} offset={leftVoid ? PAGE_W : 0} />}
-          markers={<MarkerLayer slots={shownMarkers} interactive={false} turning={turning} />}
+          behindCase={<ClosedBookMarkers {...closedBook} />}
+          markers={
+            <>
+              <MarkerLayer slots={shownMarkers} interactive={false} turning={turning} />
+              <ClosedBookMarkers {...closedBook} over />
+            </>
+          }
         />
       </div>
       <Lightbox
