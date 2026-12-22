@@ -180,7 +180,7 @@ See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) for OIDC, Google Maps, and self-h
 ### Security notes
 
 - Share and invite tokens are stored in plaintext in the database. If a database dump leaks, revoke active links in the Share dialog.
-- Uploaded and imported photos have EXIF/XMP metadata stripped (JPEG, PNG, WebP, GIF).
+- Uploaded and imported photos have EXIF/XMP metadata stripped (JPEG, PNG, WebP, GIF). Of a JPEG only the rotation is kept.
 
 ## Backups and updates
 

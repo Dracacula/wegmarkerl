@@ -87,8 +87,7 @@ public sealed class PhotoRenditions(IFileStorage storage, ILogger<PhotoRendition
     {
         using var data = SKData.CreateCopy(original);
         using var codec = SKCodec.Create(data);
-        // A rotation flag is applied by browsers but not by the decoder: such a photo would come out lying on its side.
-        if (codec is null || codec.FrameCount > 1 || codec.EncodedOrigin != SKEncodedOrigin.TopLeft) return null;
+        if (codec is null || codec.FrameCount > 1) return null;
 
         var full = codec.Info;
         var fullEdge = Math.Max(full.Width, full.Height);
@@ -103,8 +102,37 @@ public sealed class PhotoRenditions(IFileStorage storage, ILogger<PhotoRendition
         var scale = (double)longEdge / fullEdge;
         var target = decoded.Info.WithSize(Math.Max(1, (int)Math.Round(full.Width * scale)), Math.Max(1, (int)Math.Round(full.Height * scale)));
         using var resized = decoded.Resize(target, Sampling);
-        using var encoded = resized?.Encode(SKEncodedImageFormat.Webp, Quality);
+        if (resized is null) return null;
+
+        using var upright = Upright(resized, codec.EncodedOrigin);
+        using var encoded = (upright ?? resized).Encode(SKEncodedImageFormat.Webp, Quality);
         return encoded?.ToArray();
+    }
+
+    /// <summary>The decoder ignores the rotation flag, which browsers follow in the original. Null when the picture is upright already.</summary>
+    private static SKBitmap? Upright(SKBitmap picture, SKEncodedOrigin origin)
+    {
+        float w = picture.Width, h = picture.Height;
+        SKMatrix? turn = origin switch
+        {
+            SKEncodedOrigin.TopRight => new SKMatrix(-1, 0, w, 0, 1, 0, 0, 0, 1),
+            SKEncodedOrigin.BottomRight => new SKMatrix(-1, 0, w, 0, -1, h, 0, 0, 1),
+            SKEncodedOrigin.BottomLeft => new SKMatrix(1, 0, 0, 0, -1, h, 0, 0, 1),
+            SKEncodedOrigin.LeftTop => new SKMatrix(0, 1, 0, 1, 0, 0, 0, 0, 1),
+            SKEncodedOrigin.RightTop => new SKMatrix(0, -1, h, 1, 0, 0, 0, 0, 1),
+            SKEncodedOrigin.RightBottom => new SKMatrix(0, -1, h, -1, 0, w, 0, 0, 1),
+            SKEncodedOrigin.LeftBottom => new SKMatrix(0, 1, 0, -1, 0, w, 0, 0, 1),
+            _ => null
+        };
+        if (turn is null) return null;
+
+        var onItsSide = origin >= SKEncodedOrigin.LeftTop;
+        var result = new SKBitmap(onItsSide ? picture.Info.WithSize(picture.Height, picture.Width) : picture.Info);
+        using var canvas = new SKCanvas(result);
+        canvas.Clear(SKColors.Transparent);
+        canvas.SetMatrix(turn.Value);
+        canvas.DrawBitmap(picture, 0, 0);
+        return result;
     }
 
     /// <summary>JPEG can be decoded at a fraction of its size, which keeps a 48 megapixel photo from filling the memory.</summary>

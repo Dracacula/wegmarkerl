@@ -52,6 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Tap-to-check PWA updates on the Settings version label with `Cache-Control: no-cache` on `/sw.js`, `/index.html`, and `/manifest.webmanifest`
 
 ### Fixed
+- Phone photos taken upright no longer lie on their side after an upload or a trip import. Location and all other metadata are still removed. Photos uploaded before need to be uploaded again or rotated.
 - The journal's chapter tabs keep their size whichever chapter is open.
 - Opening the journal's cover and turning a page end without a jump: depth and shading ease to the flat page.
 - On a phone, the journal's chapter flags no longer cover the page's outer edge: in design mode a tap there selects the item under it, its handles and toolbar stay reachable, and a swipe that starts on the flags turns the page.

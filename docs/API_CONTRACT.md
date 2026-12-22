@@ -106,7 +106,7 @@ Provider calls are limited per user (`RateLimiting:StopRoutingPermitLimit`, defa
 
 ## Attachments (`/api/trips/{tripId}/attachments`)
 - `POST /api/trips/{tripId}/attachments` (`multipart/form-data`: `ownerType`, `ownerId`, `kind`, `label`, `bookingCode?`, `file?`, `externalUrl?`) → `201 AttachmentDto`
-  - JPEG (APP1 EXIF/XMP, APP13, COM), PNG (eXIf, tEXt, zTXt, iTXt), WebP (`EXIF`/`XMP ` RIFF chunks; VP8X flags and RIFF size are fixed up), and GIF (comment and XMP/application blocks, keeping the animation loop block) metadata is stripped before storage. The same stripping applies to image attachments restored via `POST /api/trips/import`.
+  - JPEG (APP1 EXIF/XMP, APP13, COM; only the rotation is kept, in a newly written EXIF block without any other tag), PNG (eXIf, tEXt, zTXt, iTXt), WebP (`EXIF`/`XMP ` RIFF chunks; VP8X flags and RIFF size are fixed up), and GIF (comment and XMP/application blocks, keeping the animation loop block) metadata is stripped before storage. The same stripping applies to image attachments restored via `POST /api/trips/import`.
 - `GET /api/attachments/{attachmentId}?size=thumb|page` → streams file (checks user session membership). Without `size`: the original. `thumb` (640 px long edge) and `page` (1280 px) answer a smaller `image/webp`, made on first request; an image that is already small enough, animated GIFs, PDFs and unreadable images come as the original. Any other `size` → `400`. The share-link route takes the same `size`, under the same access rules.
 - `DELETE /api/trips/{tripId}/attachments/{attachmentId}` → `204` (an image placed as a `photo` or in a `photo-strip` of the trip's chapters is removed from those documents in the same save, bumping their `revision`)
 

@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.DependencyInjection;
 using SkiaSharp;
+using Wegmarkerl.Businesslogic.Interfaces;
 using Wegmarkerl.Businesslogic.Storage;
 using Wegmarkerl.Entities.DTOs;
 using Wegmarkerl.Entities.Enums;
@@ -124,11 +125,56 @@ public sealed class PhotoRenditionTests : IDisposable
         Assert.Empty(StoredRenditions());
     }
 
+    /// <summary>The red corner starts at the top left of the stored pixels; each rotation flag moves it.</summary>
+    [Theory]
+    [InlineData(2, false, true, false)]
+    [InlineData(3, false, true, true)]
+    [InlineData(4, false, false, true)]
+    [InlineData(5, true, false, false)]
+    [InlineData(6, true, true, false)]
+    [InlineData(7, true, true, true)]
+    [InlineData(8, true, false, true)]
+    public async Task A_photo_taken_sideways_keeps_its_rotation_and_its_small_version_stands_upright(byte orientation, bool onItsSide, bool right, bool bottom)
+    {
+        using var bitmap = new SKBitmap(1600, 800);
+        using (var canvas = new SKCanvas(bitmap))
+        {
+            canvas.Clear(SKColors.Blue);
+            using var red = new SKPaint { Color = SKColors.Red };
+            canvas.DrawRect(0, 0, 400, 200, red);
+        }
+        using var data = bitmap.Encode(SKEncodedImageFormat.Jpeg, 95);
+        var plain = data.ToArray();
+        byte[] exif = [0xFF, 0xE1, 0, 34, .. "Exif\0\0MM\0*\0\0\0\b"u8, 0, 1, 1, 0x12, 0, 3, 0, 0, 0, 1, 0, orientation, 0, 0, 0, 0, 0, 0];
+        var id = await UploadAsync(await TripAsync(), [plain[0], plain[1], .. exif, .. plain[2..]], "image/jpeg");
+
+        using var stored = SKCodec.Create(new MemoryStream(await _owner.GetByteArrayAsync($"/api/attachments/{id}")));
+        Assert.Equal(orientation, (byte)stored.EncodedOrigin);
+
+        using var small = SKBitmap.Decode(await _owner.GetByteArrayAsync($"/api/attachments/{id}?size=thumb"));
+        Assert.Equal(onItsSide ? (320, 640) : (640, 320), (small.Width, small.Height));
+        var corner = small.GetPixel(right ? small.Width - 20 : 20, bottom ? small.Height - 20 : 20);
+        var opposite = small.GetPixel(right ? 20 : small.Width - 20, bottom ? 20 : small.Height - 20);
+        Assert.True(corner.Red > 200 && corner.Blue < 60, $"corner is {corner}");
+        Assert.True(opposite.Blue > 200 && opposite.Red < 60, $"opposite is {opposite}");
+    }
+
     [Fact]
     public async Task Many_readers_at_once_all_get_the_small_version()
     {
-        var (_, id, _) = await PhotoAsync(2400, 1600);
-        var answers = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => _owner.GetByteArrayAsync($"/api/attachments/{id}?size=thumb")));
+        // Not over HTTP: the test host shares one SQLite connection, which parallel requests would fight over.
+        var storage = _factory.Services.GetRequiredService<IFileStorage>();
+        var renditions = _factory.Services.GetRequiredService<PhotoRenditions>();
+        var stored = await storage.SaveAsync(new MemoryStream(Picture(2400, 1600, SKEncodedImageFormat.Jpeg, SKColors.Teal)), "p.jpg", "image/jpeg", 10_000_000);
+
+        var answers = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(async () =>
+        {
+            await using var small = await renditions.OpenAsync(stored.StorageKey, stored.ContentType, PhotoSize.Thumb, CancellationToken.None);
+            using var copy = new MemoryStream();
+            await small!.CopyToAsync(copy);
+            return copy.ToArray();
+        })));
+
         Assert.All(answers, bytes => Assert.Equal(answers[0], bytes));
         Assert.Single(StoredRenditions());
     }
