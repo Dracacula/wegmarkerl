@@ -690,18 +690,13 @@ public sealed class BackupService(
                         attachmentMap,
                         importedImageIds);
 
-                    trip.JournalChapters.Add(new JournalChapter
-                    {
-                        Id = Guid.NewGuid(),
-                        TripId = newTripId,
-                        OwnerUserId = userId,
-                        SchemaVersion = JournalDocumentValidator.CurrentSchemaVersion,
-                        DocumentJson = remappedDocumentJson,
-                        Revision = 1,
-                        UpdatedByUserId = userId,
-                        CreatedAt = now,
-                        UpdatedAt = now
-                    });
+                    trip.JournalChapters.Add(JournalChapterFactory.Create(
+                        newTripId,
+                        userId,
+                        remappedDocumentJson,
+                        JournalDocumentValidator.CurrentSchemaVersion,
+                        userId,
+                        now));
                 }
 
                 db.Trips.Add(trip);

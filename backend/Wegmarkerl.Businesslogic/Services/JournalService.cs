@@ -57,18 +57,13 @@ public sealed class JournalService(
             if (existing is null)
             {
                 var now = timeProvider.GetUtcNow();
-                var created = new JournalChapter
-                {
-                    Id = Guid.NewGuid(),
-                    TripId = tripId,
-                    OwnerUserId = targetOwnerUserId,
-                    SchemaVersion = JournalDocumentValidator.CurrentSchemaVersion,
-                    DocumentJson = JournalDocumentJson.Serialize(fillResult.Document),
-                    Revision = 1,
-                    UpdatedByUserId = userId,
-                    CreatedAt = now,
-                    UpdatedAt = now
-                };
+                var created = JournalChapterFactory.Create(
+                    tripId,
+                    targetOwnerUserId,
+                    JournalDocumentJson.Serialize(fillResult.Document),
+                    JournalDocumentValidator.CurrentSchemaVersion,
+                    userId,
+                    now);
                 db.JournalChapters.Add(created);
 
                 try
@@ -92,10 +87,10 @@ public sealed class JournalService(
             }
             else if (fillResult.Changed)
             {
-                existing.DocumentJson = JournalDocumentJson.Serialize(fillResult.Document);
-                existing.SchemaVersion = JournalDocumentValidator.CurrentSchemaVersion;
-                existing.Revision++;
-                existing.UpdatedAt = timeProvider.GetUtcNow();
+                existing.Write(
+                    JournalDocumentJson.Serialize(fillResult.Document),
+                    timeProvider.GetUtcNow(),
+                    schemaVersion: JournalDocumentValidator.CurrentSchemaVersion);
 
                 try
                 {
@@ -197,12 +192,11 @@ public sealed class JournalService(
                 latestDto);
         }
 
-        var now = timeProvider.GetUtcNow();
-        chapter.DocumentJson = JournalDocumentJson.Serialize(validated);
-        chapter.SchemaVersion = JournalDocumentValidator.CurrentSchemaVersion;
-        chapter.Revision++;
-        chapter.UpdatedByUserId = userId;
-        chapter.UpdatedAt = now;
+        chapter.Write(
+            JournalDocumentJson.Serialize(validated),
+            timeProvider.GetUtcNow(),
+            userId,
+            JournalDocumentValidator.CurrentSchemaVersion);
 
         try
         {
@@ -283,122 +277,10 @@ public sealed class JournalService(
         var sharedChapter = chapters.FirstOrDefault(c => c.OwnerUserId is null);
         var ownerPersonal = chapters.FirstOrDefault(c => c.OwnerUserId == userId);
         var now = timeProvider.GetUtcNow();
-        var wasEnabled = trip.SharedJournalEnabled;
 
-        JournalChapter activeChapter;
-
-        if (sharedJournalEnabled)
-        {
-            trip.SharedJournalEnabled = true;
-            ownerMember.UseSharedJournal = true;
-
-            if (sharedChapter is null)
-            {
-                string initialJson;
-                int schemaVersion;
-                if (ownerPersonal is not null)
-                {
-                    initialJson = ownerPersonal.DocumentJson;
-                    schemaVersion = ownerPersonal.SchemaVersion;
-                }
-                else
-                {
-                    var autoFill = await BuildAutoFillContextAsync(tripId, userId, cancellationToken);
-                    var result = JournalAutoFillRules.EnsureAutoFilled(null, autoFill);
-                    initialJson = JournalDocumentJson.Serialize(result.Document);
-                    schemaVersion = JournalDocumentValidator.CurrentSchemaVersion;
-                }
-
-                sharedChapter = new JournalChapter
-                {
-                    Id = Guid.NewGuid(),
-                    TripId = tripId,
-                    OwnerUserId = null,
-                    SchemaVersion = schemaVersion,
-                    DocumentJson = initialJson,
-                    Revision = 1,
-                    UpdatedByUserId = userId,
-                    CreatedAt = now,
-                    UpdatedAt = now
-                };
-                db.JournalChapters.Add(sharedChapter);
-            }
-            else
-            {
-                var autoFill = await BuildAutoFillContextAsync(tripId, userId, cancellationToken);
-                var existingDoc = JournalDocumentJson.TryDeserialize(sharedChapter.DocumentJson);
-                var result = JournalAutoFillRules.EnsureAutoFilled(existingDoc, autoFill);
-                if (result.Changed)
-                {
-                    sharedChapter.DocumentJson = JournalDocumentJson.Serialize(result.Document);
-                    sharedChapter.Revision++;
-                    sharedChapter.UpdatedAt = now;
-                }
-            }
-
-            activeChapter = sharedChapter;
-        }
-        else
-        {
-            trip.SharedJournalEnabled = false;
-
-            if (sharedChapter is not null && wasEnabled)
-            {
-                // User rule: switching off never overwrites a personal chapter; only members without one get a copy.
-                var withPersonal = chapters
-                    .Where(c => c.OwnerUserId.HasValue)
-                    .Select(c => c.OwnerUserId!.Value)
-                    .ToHashSet();
-
-                foreach (var member in members.Where(m =>
-                    !withPersonal.Contains(m.UserId) && ShouldUseSharedChapter(true, m.Role, m.UseSharedJournal)))
-                {
-                    var copy = new JournalChapter
-                    {
-                        Id = Guid.NewGuid(),
-                        TripId = tripId,
-                        OwnerUserId = member.UserId,
-                        SchemaVersion = sharedChapter.SchemaVersion,
-                        DocumentJson = sharedChapter.DocumentJson,
-                        Revision = 1,
-                        UpdatedByUserId = sharedChapter.UpdatedByUserId ?? member.UserId,
-                        CreatedAt = now,
-                        UpdatedAt = now
-                    };
-                    db.JournalChapters.Add(copy);
-                    if (member.UserId == userId)
-                    {
-                        ownerPersonal = copy;
-                    }
-                }
-            }
-
-            foreach (var member in members)
-            {
-                member.UseSharedJournal = null;
-            }
-
-            if (ownerPersonal is null)
-            {
-                var autoFill = await BuildAutoFillContextAsync(tripId, userId, cancellationToken);
-                var result = JournalAutoFillRules.EnsureAutoFilled(null, autoFill);
-                ownerPersonal = new JournalChapter
-                {
-                    Id = Guid.NewGuid(),
-                    TripId = tripId,
-                    OwnerUserId = userId,
-                    SchemaVersion = JournalDocumentValidator.CurrentSchemaVersion,
-                    DocumentJson = JournalDocumentJson.Serialize(result.Document),
-                    Revision = 1,
-                    UpdatedByUserId = userId,
-                    CreatedAt = now,
-                    UpdatedAt = now
-                };
-                db.JournalChapters.Add(ownerPersonal);
-            }
-
-            activeChapter = ownerPersonal;
-        }
+        var activeChapter = sharedJournalEnabled
+            ? await EnableSharedAsync(trip, ownerMember, sharedChapter, ownerPersonal, userId, now, cancellationToken)
+            : await DisableSharedAsync(trip, members, chapters, sharedChapter, ownerPersonal, userId, now, cancellationToken);
 
         await db.SaveChangesAsync(cancellationToken);
 
@@ -408,6 +290,114 @@ public sealed class JournalService(
             trip.SharedJournalEnabled,
             ownerMember.UseSharedJournal,
             chapterDto);
+    }
+
+    private async Task<JournalChapter> EnableSharedAsync(
+        Trip trip,
+        TripMember ownerMember,
+        JournalChapter? sharedChapter,
+        JournalChapter? ownerPersonal,
+        Guid userId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        trip.SharedJournalEnabled = true;
+        ownerMember.UseSharedJournal = true;
+
+        if (sharedChapter is null)
+        {
+            string initialJson;
+            int schemaVersion;
+            if (ownerPersonal is not null)
+            {
+                initialJson = ownerPersonal.DocumentJson;
+                schemaVersion = ownerPersonal.SchemaVersion;
+            }
+            else
+            {
+                initialJson = await NewDocumentJsonAsync(trip.Id, userId, cancellationToken);
+                schemaVersion = JournalDocumentValidator.CurrentSchemaVersion;
+            }
+
+            sharedChapter = JournalChapterFactory.Create(trip.Id, null, initialJson, schemaVersion, userId, now);
+            db.JournalChapters.Add(sharedChapter);
+            return sharedChapter;
+        }
+
+        var autoFill = await BuildAutoFillContextAsync(trip.Id, userId, cancellationToken);
+        var existingDoc = JournalDocumentJson.TryDeserialize(sharedChapter.DocumentJson);
+        var result = JournalAutoFillRules.EnsureAutoFilled(existingDoc, autoFill);
+        if (result.Changed)
+        {
+            sharedChapter.Write(JournalDocumentJson.Serialize(result.Document), now);
+        }
+
+        return sharedChapter;
+    }
+
+    private async Task<JournalChapter> DisableSharedAsync(
+        Trip trip,
+        IReadOnlyList<TripMember> members,
+        IReadOnlyList<JournalChapter> chapters,
+        JournalChapter? sharedChapter,
+        JournalChapter? ownerPersonal,
+        Guid userId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var wasEnabled = trip.SharedJournalEnabled;
+        trip.SharedJournalEnabled = false;
+
+        if (sharedChapter is not null && wasEnabled)
+        {
+            // User rule: switching off never overwrites a personal chapter; only members without one get a copy.
+            var withPersonal = chapters
+                .Where(c => c.OwnerUserId.HasValue)
+                .Select(c => c.OwnerUserId!.Value)
+                .ToHashSet();
+
+            foreach (var member in members.Where(m =>
+                !withPersonal.Contains(m.UserId) && ShouldUseSharedChapter(true, m.Role, m.UseSharedJournal)))
+            {
+                var copy = JournalChapterFactory.Create(
+                    trip.Id,
+                    member.UserId,
+                    sharedChapter.DocumentJson,
+                    sharedChapter.SchemaVersion,
+                    sharedChapter.UpdatedByUserId ?? member.UserId,
+                    now);
+                db.JournalChapters.Add(copy);
+                if (member.UserId == userId)
+                {
+                    ownerPersonal = copy;
+                }
+            }
+        }
+
+        foreach (var member in members)
+        {
+            member.UseSharedJournal = null;
+        }
+
+        if (ownerPersonal is null)
+        {
+            ownerPersonal = JournalChapterFactory.Create(
+                trip.Id,
+                userId,
+                await NewDocumentJsonAsync(trip.Id, userId, cancellationToken),
+                JournalDocumentValidator.CurrentSchemaVersion,
+                userId,
+                now);
+            db.JournalChapters.Add(ownerPersonal);
+        }
+
+        return ownerPersonal;
+    }
+
+    private async Task<string> NewDocumentJsonAsync(Guid tripId, Guid userId, CancellationToken cancellationToken)
+    {
+        var autoFill = await BuildAutoFillContextAsync(tripId, userId, cancellationToken);
+        return JournalDocumentJson.Serialize(JournalAutoFillRules.EnsureAutoFilled(null, autoFill).Document);
     }
 
     public async Task<JournalChapterStateDto> UpdateMembershipAsync(
@@ -496,10 +486,7 @@ public sealed class JournalService(
         firstNote.Text = normalizedText;
         firstNote.LegacyNote = null;
         JournalLegacyNoteMarker.Mark(firstNote);
-        chapter.DocumentJson = JournalDocumentJson.Serialize(doc);
-        chapter.Revision++;
-        chapter.UpdatedByUserId = userId;
-        chapter.UpdatedAt = timeProvider.GetUtcNow();
+        chapter.Write(JournalDocumentJson.Serialize(doc), timeProvider.GetUtcNow(), userId);
         await db.SaveChangesAsync(cancellationToken);
     }
 

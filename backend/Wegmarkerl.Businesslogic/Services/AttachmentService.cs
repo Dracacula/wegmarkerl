@@ -416,10 +416,10 @@ public sealed class AttachmentService(
                 continue;
             }
 
-            chapter.DocumentJson = JournalDocumentJson.Serialize(document);
-            chapter.SchemaVersion = JournalDocumentValidator.CurrentSchemaVersion;
-            chapter.Revision++;
-            chapter.UpdatedAt = now;
+            chapter.Write(
+                JournalDocumentJson.Serialize(document),
+                now,
+                schemaVersion: JournalDocumentValidator.CurrentSchemaVersion);
         }
     }
 
