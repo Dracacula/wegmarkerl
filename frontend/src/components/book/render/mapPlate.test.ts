@@ -1,11 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { JournalTripDto } from '@/lib/types';
 import type { CountriesDataset, CountryGeometry, LngLat } from '@/components/atlas/countriesData';
 import {
   drawJournalMapPlate,
-  drawUnderFoilPageSheet,
   prepareCanvas,
-  resetJournalPlateRendererCaches,
 } from './mapPlate';
 
 interface RecordedFillText {
@@ -207,10 +205,6 @@ function makeTrip(overrides: Partial<JournalTripDto> = {}): JournalTripDto {
 }
 
 describe('drawJournalMapPlate', () => {
-  beforeEach(() => {
-    resetJournalPlateRendererCaches();
-  });
-
   afterEach(() => {
     vi.restoreAllMocks();
   });
@@ -403,71 +397,6 @@ describe('drawJournalMapPlate', () => {
       drawJournalMapPlate(bundle.canvas, { dataset, trip, isDark: false })
     ).not.toThrow();
     expect(bundle.arcs).toHaveLength(0);
-  });
-});
-
-describe('drawUnderFoilPageSheet', () => {
-  beforeEach(() => {
-    resetJournalPlateRendererCaches();
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
-      () => createMockCanvas(256, 256).ctx
-    );
-  });
-
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  it('tiles plated-gold foil pattern and renders debossed tripTitle and subtitle', () => {
-    const bundle = createMockCanvas(480, 640);
-
-    expect(() =>
-      drawUnderFoilPageSheet(bundle.canvas, {
-        tripTitle: 'Autumn in Kyoto and Nara',
-        subtitle: 'Still under foil',
-        isDark: false,
-      })
-    ).not.toThrow();
-
-    expect(bundle.createPatternCalls).toHaveLength(1);
-    expect(bundle.createPatternCalls[0][1]).toBe('repeat');
-
-    // Debossed text draws highlight, shadow, and recessed ink (3 passes per line).
-    const titleCalls = bundle.fillTexts.filter((t) =>
-      t.text.includes('Autumn')
-    );
-    expect(titleCalls.length).toBeGreaterThanOrEqual(3);
-
-    const subtitleCalls = bundle.fillTexts.filter(
-      (t) => t.text === 'STILL UNDER FOIL'
-    );
-    expect(subtitleCalls).toHaveLength(3);
-    // Highlight (+1), shadow (-0.75), base (0) produce 3 distinct Y offsets
-    // and pass maxTextWidth so long single words never overflow horizontally.
-    expect(new Set(subtitleCalls.map((c) => c.y)).size).toBe(3);
-    expect(subtitleCalls.every((c) => c.maxWidth === 480 - 64)).toBe(true);
-    expect(subtitleCalls.some((c) => c.fillStyle === 'rgba(46, 26, 2, 0.94)')).toBe(true);
-  });
-
-  it('renders cleanly in dark theme and wraps long titles without throwing', () => {
-    const bundle = createMockCanvas(360, 480);
-
-    expect(() =>
-      drawUnderFoilPageSheet(bundle.canvas, {
-        tripTitle:
-          'A Very Long Transcontinental Railway Journey Across Central Europe',
-        subtitle: 'Noch unter Folie',
-        isDark: true,
-      })
-    ).not.toThrow();
-
-    expect(bundle.createPatternCalls).toHaveLength(1);
-    const subtitleCalls = bundle.fillTexts.filter(
-      (t) => t.text === 'NOCH UNTER FOLIE'
-    );
-    expect(subtitleCalls).toHaveLength(3);
-    expect(subtitleCalls.every((c) => c.maxWidth === 360 - 64)).toBe(true);
-    expect(subtitleCalls.some((c) => c.fillStyle === 'rgba(34, 18, 0, 0.95)')).toBe(true);
   });
 });
 

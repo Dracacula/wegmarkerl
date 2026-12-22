@@ -364,7 +364,6 @@ describe('AtlasPage', () => {
     });
     vi.spyOn(countriesDataModule, 'loadCountriesData').mockResolvedValue(makeDataset());
     vi.spyOn(journalPlateRenderer, 'drawJournalMapPlate').mockImplementation(() => {});
-    vi.spyOn(journalPlateRenderer, 'drawUnderFoilPageSheet').mockImplementation(() => {});
   });
 
   afterEach(() => {
