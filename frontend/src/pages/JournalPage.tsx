@@ -2,12 +2,8 @@ import { useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { AppHeader, BrandMark } from '@/components/layout/Shell';
 import { SettingsMenu } from '@/components/layout/SettingsMenu';
-import { JournalBook, type BookAppChrome, type BookHeaderChrome } from '@/components/book';
-
-const APP_CHROME: BookAppChrome = {
-  logo: <BrandMark to="/" markOnly />,
-  settings: (trigger) => <SettingsMenu showLogout trigger={trigger} />,
-};
+import { BOOK_APP_CHROME } from '@/components/layout/bookAppChrome';
+import { JournalBook, type BookHeaderChrome } from '@/components/book';
 
 export function JournalPage() {
   const navigate = useNavigate();
@@ -44,7 +40,7 @@ export function JournalPage() {
 
   return (
     <div className="h-[100dvh] flex flex-col min-w-0 bg-[var(--canvas)] overflow-hidden">
-      <JournalBook initialTripId={tripId} onNavigateToAtlas={handleNavigateToAtlas} renderHeader={renderHeader} app={APP_CHROME} />
+      <JournalBook initialTripId={tripId} onNavigateToAtlas={handleNavigateToAtlas} renderHeader={renderHeader} app={BOOK_APP_CHROME} />
     </div>
   );
 }

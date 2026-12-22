@@ -18,7 +18,7 @@ import {
   buttonClass,
 } from '@/components/ui';
 import { SettingsMenu } from '@/components/layout/SettingsMenu';
-import type { BookAppChrome } from '@/components/book';
+import { BOOK_APP_CHROME } from '@/components/layout/bookAppChrome';
 import { SharedJournalBook } from '@/components/book/SharedJournalBook';
 import {
   TripLayout,
@@ -40,11 +40,6 @@ function parseSharedViewParam(raw: string | null, includeTickets: boolean): Trip
   if (raw === 'tickets' && includeTickets) return 'tickets';
   return 'itinerary';
 }
-
-const APP_CHROME: BookAppChrome = {
-  logo: <BrandMark to="/" markOnly />,
-  settings: (trigger) => <SettingsMenu trigger={trigger} />,
-};
 
 export function SharedTripViewer() {
   const { token } = useParams<{ token: string }>();
@@ -295,7 +290,7 @@ export function SharedTripViewer() {
           journal={trip.journal}
           shareToken={token}
           appHeader={<AppHeader leading={headerLeading} trailing={headerTrailing} />}
-          app={sectionToggle ? undefined : APP_CHROME}
+          app={sectionToggle ? undefined : BOOK_APP_CHROME}
         />
       </div>
     );
