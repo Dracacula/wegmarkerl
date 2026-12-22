@@ -40,9 +40,6 @@ public sealed record JournalFactsResult(JournalAutoFillContext Context, IReadOnl
 /// </summary>
 public static class JournalDayFactBuilder
 {
-    private const double MinElementTempC = -80;
-    private const double MaxElementTempC = 70;
-
     /// <param name="unlockedCountryCodes">Overrides the stamp-rule result for callers that already evaluated country state.</param>
     public static JournalFactsResult Build(
         JournalTripFacts facts,
@@ -129,7 +126,7 @@ public static class JournalDayFactBuilder
             weather.Date.ToString("yyyy-MM-dd"));
     }
 
-    private static double ClampTemperature(double celsius) => Math.Clamp(celsius, MinElementTempC, MaxElementTempC);
+    private static double ClampTemperature(double celsius) => Math.Clamp(celsius, JournalFieldLimits.MinTempC, JournalFieldLimits.MaxTempC);
 
     private static string ElementCondition(WeatherCondition condition) => condition switch
     {

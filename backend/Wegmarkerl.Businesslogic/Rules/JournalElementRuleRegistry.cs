@@ -58,9 +58,6 @@ public static class JournalElementRuleRegistry
         return list.ToDictionary(rule => rule.Type, StringComparer.Ordinal);
     }
 
-    private static bool IsInvalidText(string? value, int maxLength) =>
-        value is not null && (value.Length > maxLength || value.Contains('\0'));
-
     private static string? ValidateMap(JournalElementDoc element, JournalValidationContext context)
     {
         if (element.DayId is not null && !Guid.TryParse(element.DayId, out _))
@@ -184,7 +181,7 @@ public static class JournalElementRuleRegistry
         {
             return $"Photo element '{element.Id}' has an invalid fit.";
         }
-        if (IsInvalidText(element.Caption, JournalDocumentValidator.MaxCaptionLength))
+        if (JournalText.IsInvalid(element.Caption, JournalDocumentValidator.MaxCaptionLength))
         {
             return $"Photo element '{element.Id}' caption exceeds {JournalDocumentValidator.MaxCaptionLength} characters or contains invalid characters.";
         }
@@ -197,11 +194,11 @@ public static class JournalElementRuleRegistry
         {
             return $"Note element '{element.Id}' must include text.";
         }
-        if (IsInvalidText(element.Text, JournalDocumentValidator.MaxNoteTextLength))
+        if (JournalText.IsInvalid(element.Text, JournalDocumentValidator.MaxNoteTextLength))
         {
             return $"Note element '{element.Id}' text exceeds {JournalDocumentValidator.MaxNoteTextLength} characters or contains invalid characters.";
         }
-        if (IsInvalidText(element.Title, JournalDocumentValidator.MaxNoteTitleLength))
+        if (JournalText.IsInvalid(element.Title, JournalDocumentValidator.MaxNoteTitleLength))
         {
             return $"Note element '{element.Id}' title exceeds {JournalDocumentValidator.MaxNoteTitleLength} characters or contains invalid characters.";
         }
@@ -252,7 +249,7 @@ public static class JournalElementRuleRegistry
         {
             return $"Stats element '{element.Id}' has an invalid distanceUnit '{element.DistanceUnit}'.";
         }
-        if (IsInvalidText(element.Title, 80) || IsInvalidText(element.HighlightLabel, 80))
+        if (JournalText.IsInvalid(element.Title, 80) || JournalText.IsInvalid(element.HighlightLabel, 80))
         {
             return $"Stats element '{element.Id}' contains an overlong or invalid field.";
         }
@@ -261,7 +258,7 @@ public static class JournalElementRuleRegistry
 
     private static string? ValidateQuote(JournalElementDoc element, JournalValidationContext _)
     {
-        if (IsInvalidText(element.Text, 420) || IsInvalidText(element.Attribution, 90))
+        if (JournalText.IsInvalid(element.Text, 420) || JournalText.IsInvalid(element.Attribution, 90))
         {
             return $"Quote element '{element.Id}' contains an overlong or invalid field.";
         }
@@ -278,20 +275,20 @@ public static class JournalElementRuleRegistry
         {
             return $"Ticket element '{element.Id}' has an invalid mode '{element.Mode}'.";
         }
-        if (IsInvalidText(element.OriginCode, 12) ||
-            IsInvalidText(element.DestinationCode, 12) ||
-            IsInvalidText(element.FromCode, 12) ||
-            IsInvalidText(element.ToCode, 12) ||
-            IsInvalidText(element.OriginLabel, 60) ||
-            IsInvalidText(element.DestinationLabel, 60) ||
-            IsInvalidText(element.FromLabel, 60) ||
-            IsInvalidText(element.ToLabel, 60) ||
-            IsInvalidText(element.Carrier, 60) ||
-            IsInvalidText(element.LineNumber, 32) ||
-            IsInvalidText(element.LineRef, 32) ||
-            IsInvalidText(element.DateLabel, 40) ||
-            IsInvalidText(element.TimeLabel, 24) ||
-            IsInvalidText(element.BookingRef, 32))
+        if (JournalText.IsInvalid(element.OriginCode, 12) ||
+            JournalText.IsInvalid(element.DestinationCode, 12) ||
+            JournalText.IsInvalid(element.FromCode, 12) ||
+            JournalText.IsInvalid(element.ToCode, 12) ||
+            JournalText.IsInvalid(element.OriginLabel, JournalFieldLimits.LabelLength) ||
+            JournalText.IsInvalid(element.DestinationLabel, JournalFieldLimits.LabelLength) ||
+            JournalText.IsInvalid(element.FromLabel, JournalFieldLimits.LabelLength) ||
+            JournalText.IsInvalid(element.ToLabel, JournalFieldLimits.LabelLength) ||
+            JournalText.IsInvalid(element.Carrier, JournalFieldLimits.LabelLength) ||
+            JournalText.IsInvalid(element.LineNumber, JournalFieldLimits.LineLength) ||
+            JournalText.IsInvalid(element.LineRef, JournalFieldLimits.LineLength) ||
+            JournalText.IsInvalid(element.DateLabel, 40) ||
+            JournalText.IsInvalid(element.TimeLabel, JournalFieldLimits.TimeLength) ||
+            JournalText.IsInvalid(element.BookingRef, 32))
         {
             return $"Ticket element '{element.Id}' contains an overlong or invalid field.";
         }
@@ -304,19 +301,19 @@ public static class JournalElementRuleRegistry
         {
             return $"Weather element '{element.Id}' has an invalid condition '{element.Condition}'.";
         }
-        if (element.TempHighC is { } high && (!double.IsFinite(high) || high < -80 || high > 70))
+        if (element.TempHighC is { } high && (!double.IsFinite(high) || high < JournalFieldLimits.MinTempC || high > JournalFieldLimits.MaxTempC))
         {
-            return $"Weather element '{element.Id}' tempHighC must be between -80 and 70.";
+            return $"Weather element '{element.Id}' tempHighC must be between {JournalFieldLimits.MinTempC} and {JournalFieldLimits.MaxTempC}.";
         }
-        if (element.TempLowC is { } low && (!double.IsFinite(low) || low < -80 || low > 70))
+        if (element.TempLowC is { } low && (!double.IsFinite(low) || low < JournalFieldLimits.MinTempC || low > JournalFieldLimits.MaxTempC))
         {
-            return $"Weather element '{element.Id}' tempLowC must be between -80 and 70.";
+            return $"Weather element '{element.Id}' tempLowC must be between {JournalFieldLimits.MinTempC} and {JournalFieldLimits.MaxTempC}.";
         }
         if (element.Unit is not null && element.Unit is not ("C" or "F"))
         {
             return $"Weather element '{element.Id}' has an invalid unit '{element.Unit}'.";
         }
-        if (IsInvalidText(element.LocationLabel, 60) || IsInvalidText(element.DateLabel, 40) || IsInvalidText(element.Caption, 80))
+        if (JournalText.IsInvalid(element.LocationLabel, JournalFieldLimits.LabelLength) || JournalText.IsInvalid(element.DateLabel, 40) || JournalText.IsInvalid(element.Caption, 80))
         {
             return $"Weather element '{element.Id}' contains an overlong or invalid field.";
         }
@@ -325,7 +322,7 @@ public static class JournalElementRuleRegistry
 
     private static string? ValidateChecklist(JournalElementDoc element, JournalValidationContext _)
     {
-        if (IsInvalidText(element.Title, 80))
+        if (JournalText.IsInvalid(element.Title, 80))
         {
             return $"Checklist element '{element.Id}' title is invalid.";
         }
@@ -341,7 +338,7 @@ public static class JournalElementRuleRegistry
             }
             foreach (var item in element.Items)
             {
-                if (item is null || IsInvalidText(item.Text, MaxChecklistItemLength))
+                if (item is null || JournalText.IsInvalid(item.Text, MaxChecklistItemLength))
                 {
                     return $"Checklist element '{element.Id}' contains an invalid item.";
                 }
@@ -352,7 +349,7 @@ public static class JournalElementRuleRegistry
 
     private static string? ValidateLocationPin(JournalElementDoc element, JournalValidationContext _)
     {
-        if (IsInvalidText(element.Label, 60) || IsInvalidText(element.Coordinates, 60) || IsInvalidText(element.ElevationLabel, 32))
+        if (JournalText.IsInvalid(element.Label, JournalFieldLimits.LabelLength) || JournalText.IsInvalid(element.Coordinates, JournalFieldLimits.LabelLength) || JournalText.IsInvalid(element.ElevationLabel, 32))
         {
             return $"Location pin element '{element.Id}' contains an overlong or invalid field.";
         }
@@ -365,7 +362,7 @@ public static class JournalElementRuleRegistry
 
     private static string? ValidateDivider(JournalElementDoc element, JournalValidationContext _)
     {
-        if (IsInvalidText(element.Label, 80))
+        if (JournalText.IsInvalid(element.Label, 80))
         {
             return $"Divider element '{element.Id}' label is invalid.";
         }
@@ -386,7 +383,7 @@ public static class JournalElementRuleRegistry
         {
             return $"Photo strip element '{element.Id}' has an invalid stripStyle '{element.StripStyle}'.";
         }
-        if (IsInvalidText(element.Caption, JournalDocumentValidator.MaxCaptionLength))
+        if (JournalText.IsInvalid(element.Caption, JournalDocumentValidator.MaxCaptionLength))
         {
             return $"Photo strip element '{element.Id}' caption is invalid.";
         }

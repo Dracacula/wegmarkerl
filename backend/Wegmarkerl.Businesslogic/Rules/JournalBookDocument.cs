@@ -265,12 +265,12 @@ public static class JournalBookDocumentValidator
             return $"Unsupported cover window shape '{cover.WindowShape}'.";
         }
 
-        if (IsInvalidText(cover.Title, MaxTextLength))
+        if (JournalText.IsInvalid(cover.Title, MaxTextLength))
         {
             return $"Cover title must be at most {MaxTextLength} characters.";
         }
 
-        if (IsInvalidText(cover.NameLine, MaxTextLength))
+        if (JournalText.IsInvalid(cover.NameLine, MaxTextLength))
         {
             return $"Cover name line must be at most {MaxTextLength} characters.";
         }
@@ -295,12 +295,12 @@ public static class JournalBookDocumentValidator
             return $"Unsupported bookplate design '{bookplate.Design}'.";
         }
 
-        if (IsInvalidText(bookplate.NameOverride, MaxTextLength))
+        if (JournalText.IsInvalid(bookplate.NameOverride, MaxTextLength))
         {
             return $"Bookplate name must be at most {MaxTextLength} characters.";
         }
 
-        if (IsInvalidText(bookplate.Note, MaxTextLength))
+        if (JournalText.IsInvalid(bookplate.Note, MaxTextLength))
         {
             return $"Bookplate note must be at most {MaxTextLength} characters.";
         }
@@ -312,12 +312,12 @@ public static class JournalBookDocumentValidator
 
     private static string? ValidateContents(JournalBookContentsDoc contents, IReadOnlySet<Guid> readableImageIds)
     {
-        if (IsInvalidText(contents.Heading, MaxTextLength))
+        if (JournalText.IsInvalid(contents.Heading, MaxTextLength))
         {
             return $"Contents heading must be at most {MaxTextLength} characters.";
         }
 
-        if (IsInvalidText(contents.Dedication, MaxDedicationLength))
+        if (JournalText.IsInvalid(contents.Dedication, MaxDedicationLength))
         {
             return $"Dedication must be at most {MaxDedicationLength} characters.";
         }
@@ -349,7 +349,7 @@ public static class JournalBookDocumentValidator
                 return "Contents chapters must be keyed by trip id.";
             }
 
-            if (entry is null || IsInvalidText(entry.Title, MaxTextLength))
+            if (entry is null || JournalText.IsInvalid(entry.Title, MaxTextLength))
             {
                 return $"Chapter title must be at most {MaxTextLength} characters.";
             }
@@ -402,9 +402,6 @@ public static class JournalBookDocumentValidator
 
         return null;
     }
-
-    private static bool IsInvalidText(string? value, int maxLength) =>
-        value is not null && (value.Length > maxLength || value.Contains('\0'));
 
     private static JournalBookValidationResult Fail(string error) => new(false, error, null);
 }

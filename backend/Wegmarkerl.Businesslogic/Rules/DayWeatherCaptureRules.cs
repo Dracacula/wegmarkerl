@@ -6,8 +6,6 @@ namespace Wegmarkerl.Businesslogic.Rules;
 /// <summary>When a trip day's weather is worth keeping and how a fetched summary becomes the stored snapshot.</summary>
 public static class DayWeatherCaptureRules
 {
-    public const int MaxLocationLabelLength = 60;
-
     /// <summary>
     /// Today's snapshot is overwritten by every capture; a past day keeps the first one it got. A forecast for a future
     /// day is never kept, and a day without a date has no weather to keep.
@@ -34,20 +32,9 @@ public static class DayWeatherCaptureRules
         target.TempMaxC = summary.TempMaxC;
         target.PrecipitationProbability = summary.PrecipitationProbability;
         target.WindSpeedKmh = summary.WindSpeedKmh;
-        target.LocationLabel = Label(summary.LocationLabel);
+        target.LocationLabel = JournalText.Clip(summary.LocationLabel, JournalFieldLimits.LabelLength);
         target.CapturedAt = capturedAt;
     }
 
     private static bool Covers(TripDayWeather? snapshot, DateOnly date) => snapshot is not null && snapshot.Date == date;
-
-    private static string? Label(string? value)
-    {
-        var text = value?.Replace("\0", string.Empty).Trim();
-        if (string.IsNullOrEmpty(text))
-        {
-            return null;
-        }
-
-        return text.Length <= MaxLocationLabelLength ? text : text[..MaxLocationLabelLength];
-    }
 }

@@ -22,7 +22,7 @@ public static class JournalBookMarkerRules
                 return "Markers contain a null entry.";
             }
 
-            if (string.IsNullOrWhiteSpace(marker.Id) || marker.Id.Length > JournalDocumentValidator.MaxIdLength || marker.Id.Contains('\0'))
+            if (string.IsNullOrWhiteSpace(marker.Id) || JournalText.IsInvalid(marker.Id, JournalDocumentValidator.MaxIdLength))
             {
                 return "Marker id is required and at most 64 characters.";
             }
@@ -89,7 +89,7 @@ public static class JournalBookMarkerRules
         }
 
         if (anchor.PageId is not null
-            && (anchor.PageId.Length == 0 || anchor.PageId.Length > JournalDocumentValidator.MaxIdLength || anchor.PageId.Contains('\0')))
+            && (anchor.PageId.Length == 0 || JournalText.IsInvalid(anchor.PageId, JournalDocumentValidator.MaxIdLength)))
         {
             return "the anchor page id must be 1 to 64 characters.";
         }
@@ -114,7 +114,7 @@ public static class JournalBookMarkerRules
             return "a ribbon has no text.";
         }
 
-        if (marker.Text is not null && (marker.Text.Length > MaxTabTextLength || marker.Text.Contains('\0')))
+        if (marker.Text is not null && (JournalText.IsInvalid(marker.Text, MaxTabTextLength)))
         {
             return $"text must be at most {MaxTabTextLength} characters.";
         }
@@ -139,7 +139,7 @@ public static class JournalBookMarkerRules
             return "edge, offset and colour belong to ribbons and tabs only.";
         }
 
-        if (marker.Text is null || marker.Text.Length > limits.StickyTextMax || marker.Text.Contains('\0'))
+        if (marker.Text is null || JournalText.IsInvalid(marker.Text, limits.StickyTextMax))
         {
             return $"text is required and at most {limits.StickyTextMax} characters.";
         }
@@ -154,7 +154,7 @@ public static class JournalBookMarkerRules
             return $"unsupported design '{marker.Design}'.";
         }
 
-        if (marker.Title is not null && (marker.Title.Length > limits.StickyTitleMax || marker.Title.Contains('\0')))
+        if (marker.Title is not null && (JournalText.IsInvalid(marker.Title, limits.StickyTitleMax)))
         {
             return $"title must be at most {limits.StickyTitleMax} characters.";
         }

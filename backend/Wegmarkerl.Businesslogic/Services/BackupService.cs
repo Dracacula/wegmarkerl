@@ -30,8 +30,6 @@ public sealed class BackupService(
     private const long MaxTotalUncompressedBytes = MaxTripJsonBytes + MaxTotalAttachmentBytes;
     private const int MaxImportedCategories = 100;
     private const int MaxImportedDays = 365;
-    private const double MinDayWeatherTempC = -80;
-    private const double MaxDayWeatherTempC = 70;
     private const int MaxImportedStops = 5000;
     private const int ZipFileBufferSize = 65536;
 
@@ -1028,11 +1026,11 @@ public sealed class BackupService(
         }
 
         if (!double.IsFinite(source.TempMinC) || !double.IsFinite(source.TempMaxC)
-            || source.TempMinC is < MinDayWeatherTempC or > MaxDayWeatherTempC
-            || source.TempMaxC is < MinDayWeatherTempC or > MaxDayWeatherTempC)
+            || source.TempMinC is < JournalFieldLimits.MinTempC or > JournalFieldLimits.MaxTempC
+            || source.TempMaxC is < JournalFieldLimits.MinTempC or > JournalFieldLimits.MaxTempC)
         {
             throw new ValidationException(
-                $"Invalid trip archive: day weather temperatures must be between {MinDayWeatherTempC} and {MaxDayWeatherTempC}.");
+                $"Invalid trip archive: day weather temperatures must be between {JournalFieldLimits.MinTempC} and {JournalFieldLimits.MaxTempC}.");
         }
 
         if (source.PrecipitationProbability is < 0 or > 100)
@@ -1054,7 +1052,7 @@ public sealed class BackupService(
             TempMaxC = source.TempMaxC,
             PrecipitationProbability = source.PrecipitationProbability,
             WindSpeedKmh = source.WindSpeedKmh,
-            LocationLabel = ValidateOptionalString(source.LocationLabel, "Day weather location", DayWeatherCaptureRules.MaxLocationLabelLength),
+            LocationLabel = ValidateOptionalString(source.LocationLabel, "Day weather location", JournalFieldLimits.LabelLength),
             CapturedAt = source.CapturedAt
         };
     }

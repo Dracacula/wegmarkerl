@@ -292,7 +292,7 @@ public static class JournalDocumentValidator
 
         foreach (var key in doc.GeneratedDayKeys)
         {
-            if (string.IsNullOrWhiteSpace(key) || key.Length > MaxIdLength || key.Contains('\0'))
+            if (string.IsNullOrWhiteSpace(key) || JournalText.IsInvalid(key, MaxIdLength))
             {
                 return Fail("generatedDayKeys contains an invalid key.");
             }
@@ -320,7 +320,7 @@ public static class JournalDocumentValidator
                 return Fail($"Page at index {p} is null.");
             }
 
-            if (string.IsNullOrWhiteSpace(page.Id) || page.Id.Length > MaxIdLength || page.Id.Contains('\0'))
+            if (string.IsNullOrWhiteSpace(page.Id) || JournalText.IsInvalid(page.Id, MaxIdLength))
             {
                 return Fail($"Page at index {p} has an invalid id.");
             }
@@ -345,7 +345,7 @@ public static class JournalDocumentValidator
                 return Fail($"Page '{page.Id}' has an unknown arrangedBy '{page.ArrangedBy}'.");
             }
 
-            if (IsInvalidKey(page.LayoutId))
+            if (JournalText.IsInvalid(page.LayoutId, MaxIdLength))
             {
                 return Fail($"Page '{page.Id}' has an invalid layoutId.");
             }
@@ -394,7 +394,7 @@ public static class JournalDocumentValidator
         HashSet<string> seenElementIds,
         JournalValidationContext context)
     {
-        if (string.IsNullOrWhiteSpace(element.Id) || element.Id.Length > MaxIdLength || element.Id.Contains('\0'))
+        if (string.IsNullOrWhiteSpace(element.Id) || JournalText.IsInvalid(element.Id, MaxIdLength))
         {
             return "Element has an invalid id.";
         }
@@ -404,7 +404,7 @@ public static class JournalDocumentValidator
             return $"Duplicate element id '{element.Id}'.";
         }
 
-        if (IsInvalidKey(element.SlotId))
+        if (JournalText.IsInvalid(element.SlotId, MaxIdLength))
         {
             return $"Element '{element.Id}' has an invalid slotId.";
         }
@@ -457,9 +457,6 @@ public static class JournalDocumentValidator
 
         return rule.Validate(element, context);
     }
-
-    private static bool IsInvalidKey(string? value) =>
-        value is not null && (value.Length > MaxIdLength || value.Contains('\0'));
 
     private static JournalDocumentValidationResult Fail(string error) =>
         new(false, error, null);

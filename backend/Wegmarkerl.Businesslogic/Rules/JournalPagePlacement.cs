@@ -20,10 +20,6 @@ internal static class JournalPagePlacement
 {
     public const string PhotoFrame = "clean";
 
-    private const int MaxTicketLabelLength = 60;
-    private const int MaxTicketLineLength = 32;
-    private const int MaxTicketTimeLength = 24;
-
     /// <summary>Generated content of a day in reading order: photos, map, stops, ticket, weather, then the starter note.</summary>
     public static IReadOnlyList<JournalElementDoc> DayContent(JournalDayView day, bool includeStarterNote)
     {
@@ -194,24 +190,13 @@ internal static class JournalPagePlacement
         Id = NewId(),
         Type = "ticket",
         Mode = ticket.Mode,
-        OriginLabel = Clip(ticket.FromLabel, MaxTicketLabelLength),
-        DestinationLabel = Clip(ticket.ToLabel, MaxTicketLabelLength),
-        Carrier = Clip(ticket.Carrier, MaxTicketLabelLength),
-        LineNumber = Clip(ticket.LineNumber, MaxTicketLineLength),
-        TimeLabel = Clip(ticket.DepartureTime?.ToString("HH:mm"), MaxTicketTimeLength),
+        OriginLabel = JournalText.Clip(ticket.FromLabel, JournalFieldLimits.LabelLength),
+        DestinationLabel = JournalText.Clip(ticket.ToLabel, JournalFieldLimits.LabelLength),
+        Carrier = JournalText.Clip(ticket.Carrier, JournalFieldLimits.LabelLength),
+        LineNumber = JournalText.Clip(ticket.LineNumber, JournalFieldLimits.LineLength),
+        TimeLabel = JournalText.Clip(ticket.DepartureTime?.ToString("HH:mm"), JournalFieldLimits.TimeLength),
         DateLabel = date?.ToString("yyyy-MM-dd")
     };
-
-    private static string? Clip(string? value, int max)
-    {
-        var text = value?.Replace("\0", string.Empty).Trim();
-        if (string.IsNullOrEmpty(text))
-        {
-            return null;
-        }
-
-        return text.Length <= max ? text : text[..max];
-    }
 
     private static void Snap(JournalElementDoc element, JournalLayoutSlot slot)
     {
