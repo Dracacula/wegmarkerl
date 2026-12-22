@@ -8,6 +8,7 @@ import { BookImage } from './BookImage';
 import { LightboxTrigger } from './ActionTriggers';
 import { canEditInPlace, patcherFor, type ElementViewProps } from './viewTypes';
 import { pageType } from '../../config/pageType';
+import { ELEMENT_DEFAULTS } from '../../config/elementStyles';
 
 export function PhotoStripView(props: ElementViewProps<PhotoStripElement>) {
   const { element, trip, today, mode, shareToken, onPatch } = props;
@@ -15,7 +16,7 @@ export function PhotoStripView(props: ElementViewProps<PhotoStripElement>) {
   const upcoming = useIsUpcoming(trip, today);
   const patch = patcherFor<PhotoStripElement>('photo-strip', onPatch);
   const { t } = useTranslation();
-  const stripStyle = element.stripStyle ?? 'classic';
+  const stripStyle = element.stripStyle ?? ELEMENT_DEFAULTS['photo-strip'].stripStyle;
   const fallbackIds = upcoming ? [] : trip.images.slice(0, 3).map((img) => img.id);
   const resolvedIds =
     element.attachmentIds.length > 0 ? element.attachmentIds.slice(0, 3) : fallbackIds;

@@ -5,6 +5,7 @@ import type { DividerElement } from '../../domain/chapterDocument';
 import { useIsDark } from '../useIsDark';
 import { canEditInPlace, patcherFor, type ElementViewProps } from './viewTypes';
 import { pageType } from '../../config/pageType';
+import { ELEMENT_DEFAULTS } from '../../config/elementStyles';
 
 export function DividerView(props: ElementViewProps<DividerElement>) {
   const { element, onPatch } = props;
@@ -12,8 +13,8 @@ export function DividerView(props: ElementViewProps<DividerElement>) {
   const isDark = useIsDark();
   const patch = patcherFor<DividerElement>('divider', onPatch);
   const { t } = useTranslation();
-  const style = element.style ?? 'ribbon';
-  const ink = resolveArchivalInk(element.inkColor ?? 'terracotta', isDark).resolvedColor;
+  const style = element.style ?? ELEMENT_DEFAULTS.divider.style;
+  const ink = resolveArchivalInk(element.inkColor ?? ELEMENT_DEFAULTS.divider.inkColor, isDark).resolvedColor;
   const label = element.label ?? '';
 
   if (style === 'ribbon') {

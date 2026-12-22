@@ -46,6 +46,7 @@ import {
 } from './chapterTypes';
 import { createClientId } from './elementDefaults';
 import { stickyDesignOf } from './catalog';
+import { ELEMENT_DEFAULTS } from '../config/elementStyles';
 
 export function clamp(n: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, n));
@@ -167,7 +168,7 @@ export function normalizeElement(
       const style: MapStyle =
         typeof obj.style === 'string' && VALID_MAP_STYLES.has(obj.style)
           ? (obj.style as MapStyle)
-          : 'taped';
+          : ELEMENT_DEFAULTS.map.style;
       return { ...base, type: 'map', ...(dayId ? { dayId } : {}), style };
     }
     case 'stamp': {
@@ -208,7 +209,7 @@ export function normalizeElement(
       const layout: StopsLayout =
         typeof obj.layout === 'string' && VALID_STOPS_LAYOUTS.has(obj.layout)
           ? (obj.layout as StopsLayout)
-          : 'list';
+          : ELEMENT_DEFAULTS.stops.layout;
       return {
         ...base,
         type: 'stops',
@@ -232,7 +233,7 @@ export function normalizeElement(
       const layout: GalleryLayout =
         typeof obj.layout === 'string' && VALID_GALLERY_LAYOUTS.has(obj.layout)
           ? (obj.layout as GalleryLayout)
-          : 'grid';
+          : ELEMENT_DEFAULTS.gallery.layout;
       const fits = parsePhotoFits(obj.fits);
       return { ...base, type: 'gallery', scope, dayId, dayNumber, layout, ...(fits ? { fits } : {}) };
     }
@@ -246,7 +247,7 @@ export function normalizeElement(
       const frame: PhotoFrame =
         typeof obj.frame === 'string' && VALID_PHOTO_FRAMES.has(obj.frame)
           ? (obj.frame as PhotoFrame)
-          : 'polaroid';
+          : ELEMENT_DEFAULTS.photo.frame;
       return {
         ...base,
         type: 'photo',
@@ -283,7 +284,7 @@ export function normalizeElement(
       const fontFamily: NoteFontFamily =
         typeof obj.fontFamily === 'string' && VALID_NOTE_FONTS.has(obj.fontFamily)
           ? (obj.fontFamily as NoteFontFamily)
-          : 'serif';
+          : ELEMENT_DEFAULTS.note.fontFamily;
       return {
         ...base,
         type: 'note',
@@ -306,7 +307,7 @@ export function normalizeElement(
       const colorVariant: StickerColorVariant =
         typeof obj.colorVariant === 'string' && VALID_STICKER_COLORS.has(obj.colorVariant)
           ? (obj.colorVariant as StickerColorVariant)
-          : 'ink';
+          : ELEMENT_DEFAULTS.sticker.colorVariant;
       return { ...base, type: 'sticker', stickerId, colorVariant };
     }
     case 'stats': {
@@ -314,8 +315,8 @@ export function normalizeElement(
       const style: StatsStyle =
         typeof obj.style === 'string' && VALID_STATS_STYLES.has(obj.style)
           ? (obj.style as StatsStyle)
-          : 'ledger';
-      const distanceUnit = obj.distanceUnit === 'mi' ? 'mi' : 'km';
+          : ELEMENT_DEFAULTS.stats.style;
+      const distanceUnit = obj.distanceUnit === 'mi' ? 'mi' : ELEMENT_DEFAULTS.stats.distanceUnit;
       const highlightLabel = clampString(obj.highlightLabel, ELEMENT_LIMITS.titleChars);
       return {
         ...base,
@@ -332,7 +333,7 @@ export function normalizeElement(
       const style: QuoteStyle =
         typeof obj.style === 'string' && VALID_QUOTE_STYLES.has(obj.style)
           ? (obj.style as QuoteStyle)
-          : 'serif';
+          : ELEMENT_DEFAULTS.quote.style;
       return {
         ...base,
         type: 'quote',
@@ -345,7 +346,7 @@ export function normalizeElement(
       const mode: TicketMode =
         typeof obj.mode === 'string' && VALID_TICKET_MODES.has(obj.mode)
           ? (obj.mode as TicketMode)
-          : 'train';
+          : ELEMENT_DEFAULTS.ticket.mode;
       const originCode = clampString(obj.originCode ?? obj.fromCode, 12);
       const originLabel = clampString(obj.originLabel ?? obj.fromLabel, ELEMENT_LIMITS.shortLabelChars);
       const destinationCode = clampString(obj.destinationCode ?? obj.toCode, 12);
@@ -377,7 +378,7 @@ export function normalizeElement(
       const condition: WeatherConditionKind =
         typeof obj.condition === 'string' && VALID_WEATHER_CONDITIONS.has(obj.condition)
           ? (obj.condition as WeatherConditionKind)
-          : 'partly-cloudy';
+          : ELEMENT_DEFAULTS.weather.condition;
       const tempHighC =
         typeof obj.tempHighC === 'number' && Number.isFinite(obj.tempHighC)
           ? clamp(obj.tempHighC, -80, 70)
@@ -386,7 +387,7 @@ export function normalizeElement(
         typeof obj.tempLowC === 'number' && Number.isFinite(obj.tempLowC)
           ? clamp(obj.tempLowC, -80, 70)
           : null;
-      const unit = obj.unit === 'F' ? 'F' : 'C';
+      const unit = obj.unit === 'F' ? 'F' : ELEMENT_DEFAULTS.weather.unit;
       const locationLabel = clampString(obj.locationLabel, ELEMENT_LIMITS.shortLabelChars);
       const dateLabel = clampString(obj.dateLabel, 40);
       const caption = clampString(obj.caption, 80);
@@ -423,7 +424,7 @@ export function normalizeElement(
       const tint: NotePaperTintId =
         typeof obj.tint === 'string' && VALID_NOTE_TINTS.has(obj.tint)
           ? (obj.tint as NotePaperTintId)
-          : 'cream';
+          : ELEMENT_DEFAULTS.checklist.tint;
       return {
         ...base,
         type: 'checklist',
@@ -443,7 +444,7 @@ export function normalizeElement(
       const style: LocationPinStyle =
         typeof obj.style === 'string' && VALID_LOCATION_PIN_STYLES.has(obj.style)
           ? (obj.style as LocationPinStyle)
-          : 'badge';
+          : ELEMENT_DEFAULTS['location-pin'].style;
       return {
         ...base,
         type: 'location-pin',
@@ -459,11 +460,11 @@ export function normalizeElement(
       const style: DividerStyle =
         typeof obj.style === 'string' && VALID_DIVIDER_STYLES.has(obj.style)
           ? (obj.style as DividerStyle)
-          : 'ribbon';
+          : ELEMENT_DEFAULTS.divider.style;
       const inkColor: ArchivalInkId =
         typeof obj.inkColor === 'string' && VALID_INK_COLORS.has(obj.inkColor)
           ? (obj.inkColor as ArchivalInkId)
-          : 'terracotta';
+          : ELEMENT_DEFAULTS.divider.inkColor;
       return {
         ...base,
         type: 'divider',
@@ -482,7 +483,7 @@ export function normalizeElement(
       const stripStyle: PhotoStripStyle =
         typeof obj.stripStyle === 'string' && VALID_PHOTO_STRIP_STYLES.has(obj.stripStyle)
           ? (obj.stripStyle as PhotoStripStyle)
-          : 'classic';
+          : ELEMENT_DEFAULTS['photo-strip'].stripStyle;
       return {
         ...base,
         type: 'photo-strip',

@@ -6,6 +6,7 @@ import type { StatsElement } from '../../domain/chapterDocument';
 import { computeTripStats } from '../../domain/tripStats';
 import { canEditInPlace, patcherFor, type ElementViewProps } from './viewTypes';
 import { pageType } from '../../config/pageType';
+import { ELEMENT_DEFAULTS } from '../../config/elementStyles';
 
 export function StatsView(props: ElementViewProps<StatsElement>) {
   const { element, trip, onPatch } = props;
@@ -13,7 +14,7 @@ export function StatsView(props: ElementViewProps<StatsElement>) {
   const patch = patcherFor<StatsElement>('stats', onPatch);
   const { t } = useTranslation();
   const stats = useMemo(() => computeTripStats(trip), [trip]);
-  const unit = element.distanceUnit ?? 'km';
+  const unit = element.distanceUnit ?? ELEMENT_DEFAULTS.stats.distanceUnit;
   const distanceValue =
     unit === 'mi'
       ? Math.max(0, Math.round(stats.distanceMeters / 1609.344))

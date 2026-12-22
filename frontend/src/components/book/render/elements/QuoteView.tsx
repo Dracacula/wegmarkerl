@@ -4,6 +4,7 @@ import { ELEMENT_LIMITS } from '../../config/stage';
 import type { QuoteElement } from '../../domain/chapterDocument';
 import { canEditInPlace, patcherFor, type ElementViewProps } from './viewTypes';
 import { pageType } from '../../config/pageType';
+import { ELEMENT_DEFAULTS } from '../../config/elementStyles';
 
 export function QuoteView(props: ElementViewProps<QuoteElement>) {
   const { element, onPatch } = props;
@@ -16,7 +17,7 @@ export function QuoteView(props: ElementViewProps<QuoteElement>) {
   return (
     <div
       data-widget-kind="quote"
-      data-quote-style={element.style ?? 'serif'}
+      data-quote-style={element.style ?? ELEMENT_DEFAULTS.quote.style}
       className={cn(
         'w-full h-full flex flex-col justify-between overflow-hidden rounded-[calc(1.2*var(--ju))]',
         isMinimal

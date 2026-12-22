@@ -4,13 +4,14 @@ import { cn } from '@/lib/utils';
 import type { LocationPinElement } from '../../domain/chapterDocument';
 import { canEditInPlace, patcherFor, type ElementViewProps } from './viewTypes';
 import { pageType } from '../../config/pageType';
+import { ELEMENT_DEFAULTS } from '../../config/elementStyles';
 
 export function LocationPinView(props: ElementViewProps<LocationPinElement>) {
   const { element, onPatch } = props;
   const editable = canEditInPlace(props);
   const patch = patcherFor<LocationPinElement>('location-pin', onPatch);
   const { t } = useTranslation();
-  const style = element.style ?? 'badge';
+  const style = element.style ?? ELEMENT_DEFAULTS['location-pin'].style;
 
   return (
     <div

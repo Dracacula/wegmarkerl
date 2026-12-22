@@ -3,6 +3,7 @@ import { Bus, Car, Plane, Ship, TrainFront } from 'lucide-react';
 import type { TicketElement, TicketMode } from '../../domain/chapterDocument';
 import { canEditInPlace, patcherFor, type ElementViewProps } from './viewTypes';
 import { pageType } from '../../config/pageType';
+import { ELEMENT_DEFAULTS } from '../../config/elementStyles';
 
 function TicketModeIcon({
   mode,
@@ -31,7 +32,7 @@ export function TicketView(props: ElementViewProps<TicketElement>) {
   const editable = canEditInPlace(props);
   const patch = patcherFor<TicketElement>('ticket', onPatch);
   const { t } = useTranslation();
-  const mode: TicketMode = element.mode ?? 'train';
+  const mode: TicketMode = element.mode ?? ELEMENT_DEFAULTS.ticket.mode;
 
   return (
     <div

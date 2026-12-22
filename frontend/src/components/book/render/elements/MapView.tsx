@@ -7,6 +7,7 @@ import { useCountriesDataset } from '../useCountriesDataset';
 import { useIsDark } from '../useIsDark';
 import { TapeStrip } from './TapeStrip';
 import type { ElementViewProps } from './viewTypes';
+import { ELEMENT_DEFAULTS } from '../../config/elementStyles';
 
 export function MapView({ element, trip }: ElementViewProps<MapElement>) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -30,7 +31,7 @@ export function MapView({ element, trip }: ElementViewProps<MapElement>) {
     return () => observer?.disconnect();
   }, [dataset, isDark, scoped]);
 
-  const style = element.style ?? 'taped';
+  const style = element.style ?? ELEMENT_DEFAULTS.map.style;
   const taped = style === 'taped';
   const framed = style === 'framed';
 

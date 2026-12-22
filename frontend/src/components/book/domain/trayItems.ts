@@ -5,6 +5,7 @@ import { findDay, imagesForScope, stopsForScope } from './dayScope';
 import { suggestLayouts } from './catalog';
 import { clampMove } from './geometry';
 import { commitPageElements } from './reparent';
+import { ELEMENT_DEFAULTS } from '../config/elementStyles';
 
 /** What distinguishes two tray items of one type: the country of a stamp, the pack entry of a sticker. */
 export interface TrayAddOptions {
@@ -87,7 +88,7 @@ function overridesFor(type: JournalElementType, opts: TrayAddOptions | undefined
       // A past day shows its stored snapshot; without one the plate stays empty rather than inventing a forecast.
       const weather = day?.weather;
       return {
-        condition: weather?.condition ?? 'partly-cloudy',
+        condition: weather?.condition ?? ELEMENT_DEFAULTS.weather.condition,
         tempHighC: weather?.tempMaxC ?? null,
         tempLowC: weather?.tempMinC ?? null,
         locationLabel: weather?.locationLabel ?? '',

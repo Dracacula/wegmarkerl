@@ -1,3 +1,5 @@
+import type { JournalElement, JournalElementType } from '../domain/chapterTypes';
+
 export type MapStyleId = 'taped' | 'clean' | 'framed';
 export type GalleryLayoutId = 'grid' | 'collage' | 'filmstrip';
 export type PhotoFrameId = 'polaroid' | 'taped' | 'clean' | 'deckle';
@@ -96,3 +98,25 @@ export const PHOTO_STRIP_STYLE_OPTIONS: readonly StyleOptionSpec<PhotoStripStyle
 
 /** Washi tape sits just inside the top edge of its frame: stored slot tops leave only a few px under the header band, so it must not rise above the frame. */
 export const TAPE = { insetJu: 0.8 } as const;
+
+type ElementDefaults = { [T in JournalElementType]: Partial<Extract<JournalElement, { type: T }>> } & {
+  weather: { createdCondition: WeatherConditionId };
+};
+
+export const ELEMENT_DEFAULTS = {
+  map: { style: 'taped' },
+  stamp: { inkColor: 'terracotta' },
+  stops: { layout: 'list' },
+  gallery: { layout: 'grid' },
+  photo: { frame: 'polaroid' },
+  note: { fontFamily: 'serif' },
+  sticker: { colorVariant: 'ink' },
+  stats: { style: 'ledger', distanceUnit: 'km' },
+  quote: { style: 'serif' },
+  ticket: { mode: 'train' },
+  weather: { createdCondition: 'sunny', condition: 'partly-cloudy', unit: 'C' },
+  checklist: { tint: 'cream' },
+  'location-pin': { style: 'badge' },
+  divider: { style: 'ribbon', inkColor: 'terracotta' },
+  'photo-strip': { stripStyle: 'classic' },
+} as const satisfies ElementDefaults;

@@ -5,6 +5,7 @@ import type { WeatherConditionKind, WeatherElement } from '../../domain/chapterD
 import { formatPageDate, SHORT_DAY_FORMAT } from '../pageDates';
 import { useIsUpcoming } from '../useIsUpcoming';
 import { canEditInPlace, patcherFor, type ElementViewProps } from './viewTypes';
+import { ELEMENT_DEFAULTS } from '../../config/elementStyles';
 
 const CONDITION_ICONS = {
   sunny: Sun,
@@ -28,9 +29,9 @@ export function WeatherView(props: ElementViewProps<WeatherElement>) {
   const upcoming = useIsUpcoming(trip, today);
   const editable = canEditInPlace(props);
   const patch = patcherFor<WeatherElement>('weather', onPatch);
-  const condition: WeatherConditionKind = element.condition ?? 'partly-cloudy';
+  const condition: WeatherConditionKind = element.condition ?? ELEMENT_DEFAULTS.weather.condition;
   const Icon = CONDITION_ICONS[condition];
-  const unit = element.unit ?? 'C';
+  const unit = element.unit ?? ELEMENT_DEFAULTS.weather.unit;
   const high = typeof element.tempHighC === 'number' ? formatTemp(element.tempHighC, unit) : null;
   const low = typeof element.tempLowC === 'number' ? formatTemp(element.tempLowC, unit) : null;
 

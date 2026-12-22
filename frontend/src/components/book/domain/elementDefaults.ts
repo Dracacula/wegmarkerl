@@ -12,6 +12,7 @@ import {
   type StickerId,
   type StickerColorVariant,
 } from './chapterTypes';
+import { ELEMENT_DEFAULTS } from '../config/elementStyles';
 
 export const STICKER_DEFAULT_ASPECTS: Record<StickerId, number> = {
   'washi-tape': 3.2,
@@ -168,7 +169,7 @@ export function createDefaultElement<T extends JournalElementType>(
       created = {
         ...baseDefaults(84, 52, 8, 10),
         type: 'map',
-        style: 'taped',
+        style: ELEMENT_DEFAULTS.map.style,
         ...overrides,
       };
       break;
@@ -180,7 +181,7 @@ export function createDefaultElement<T extends JournalElementType>(
         type: 'stamp',
         countryCode: null,
         stampStyle: designSpec.id,
-        inkColor: 'terracotta',
+        inkColor: ELEMENT_DEFAULTS.stamp.inkColor,
         rotation: -3,
         ...overrides,
       };
@@ -194,7 +195,7 @@ export function createDefaultElement<T extends JournalElementType>(
         dayId: page.dayId ?? null,
         dayNumber: page.dayNumber ?? null,
         showConnectingLines: true,
-        layout: 'list',
+        layout: ELEMENT_DEFAULTS.stops.layout,
         ...overrides,
       };
       break;
@@ -205,7 +206,7 @@ export function createDefaultElement<T extends JournalElementType>(
         scope: page.dayId ? 'day' : 'all',
         dayId: page.dayId ?? null,
         dayNumber: page.dayNumber ?? null,
-        layout: 'grid',
+        layout: ELEMENT_DEFAULTS.gallery.layout,
         ...overrides,
       };
       break;
@@ -216,7 +217,7 @@ export function createDefaultElement<T extends JournalElementType>(
         attachmentId: '',
         caption: '',
         showCaption: true,
-        frame: 'polaroid',
+        frame: ELEMENT_DEFAULTS.photo.frame,
         ...overrides,
       };
       break;
@@ -235,7 +236,7 @@ export function createDefaultElement<T extends JournalElementType>(
         variant: designSpec.id,
         showHeading,
         stickyColor: ov.stickyColor ?? designSpec.defaultTint,
-        fontFamily: ov.fontFamily ?? 'serif',
+        fontFamily: ov.fontFamily ?? ELEMENT_DEFAULTS.note.fontFamily,
         ...overrides,
       };
       break;
@@ -255,7 +256,7 @@ export function createDefaultElement<T extends JournalElementType>(
         ...baseDefaults(wPct, hPct, 66, 12),
         type: 'sticker',
         stickerId,
-        colorVariant: 'ink',
+        colorVariant: ELEMENT_DEFAULTS.sticker.colorVariant,
         ...overrides,
       };
       break;
@@ -264,8 +265,8 @@ export function createDefaultElement<T extends JournalElementType>(
       created = {
         ...baseDefaults(84, 22, 8, 62),
         type: 'stats',
-        style: 'ledger',
-        distanceUnit: 'km',
+        style: ELEMENT_DEFAULTS.stats.style,
+        distanceUnit: ELEMENT_DEFAULTS.stats.distanceUnit,
         ...overrides,
       };
       break;
@@ -275,7 +276,7 @@ export function createDefaultElement<T extends JournalElementType>(
         type: 'quote',
         text: '',
         attribution: '',
-        style: 'serif',
+        style: ELEMENT_DEFAULTS.quote.style,
         ...overrides,
       };
       break;
@@ -283,7 +284,7 @@ export function createDefaultElement<T extends JournalElementType>(
       created = {
         ...baseDefaults(84, 21, 8, 60),
         type: 'ticket',
-        mode: 'train',
+        mode: ELEMENT_DEFAULTS.ticket.mode,
         originCode: 'VIE',
         originLabel: 'Origin',
         destinationCode: 'ROM',
@@ -300,10 +301,10 @@ export function createDefaultElement<T extends JournalElementType>(
       created = {
         ...baseDefaults(42, 18, 50, 12),
         type: 'weather',
-        condition: 'sunny',
+        condition: ELEMENT_DEFAULTS.weather.createdCondition,
         tempHighC: 22,
         tempLowC: 14,
-        unit: 'C',
+        unit: ELEMENT_DEFAULTS.weather.unit,
         locationLabel: '',
         dateLabel: '',
         ...overrides,
@@ -314,7 +315,7 @@ export function createDefaultElement<T extends JournalElementType>(
         ...baseDefaults(44, 26, 8, 42),
         type: 'checklist',
         title: 'Highlights',
-        tint: 'cream',
+        tint: ELEMENT_DEFAULTS.checklist.tint,
         items: [
           { id: createClientId(), text: '', checked: false },
           { id: createClientId(), text: '', checked: false },
@@ -331,7 +332,7 @@ export function createDefaultElement<T extends JournalElementType>(
         label: '',
         coordinates: '',
         elevationLabel: '',
-        style: 'badge',
+        style: ELEMENT_DEFAULTS['location-pin'].style,
         ...overrides,
       };
       break;
@@ -340,8 +341,8 @@ export function createDefaultElement<T extends JournalElementType>(
         ...baseDefaults(84, 9, 8, 38),
         type: 'divider',
         label: '',
-        style: 'ribbon',
-        inkColor: 'terracotta',
+        style: ELEMENT_DEFAULTS.divider.style,
+        inkColor: ELEMENT_DEFAULTS.divider.inkColor,
         ...overrides,
       };
       break;
@@ -351,7 +352,7 @@ export function createDefaultElement<T extends JournalElementType>(
         type: 'photo-strip',
         attachmentIds: [],
         caption: '',
-        stripStyle: 'classic',
+        stripStyle: ELEMENT_DEFAULTS['photo-strip'].stripStyle,
         ...overrides,
       };
       break;

@@ -7,6 +7,7 @@ import { PAGE_CHROME } from '../../config/pageChrome';
 import { useIsUpcoming } from '../useIsUpcoming';
 import type { ElementViewProps } from './viewTypes';
 import { pageType } from '../../config/pageType';
+import { ELEMENT_DEFAULTS } from '../../config/elementStyles';
 
 export function StopsView({ element, trip, today }: ElementViewProps<StopsElement>) {
   const { t } = useTranslation();
@@ -15,7 +16,7 @@ export function StopsView({ element, trip, today }: ElementViewProps<StopsElemen
     () => stopsForScope(trip, element.scope, element.dayId, element.dayNumber),
     [trip, element.scope, element.dayId, element.dayNumber]
   );
-  const layout = element.layout ?? 'list';
+  const layout = element.layout ?? ELEMENT_DEFAULTS.stops.layout;
   const showLines = element.showConnectingLines !== false;
   const visible = stops.slice(0, PAGE_CHROME.maxStopsListed);
   const overflow = stops.length - visible.length;

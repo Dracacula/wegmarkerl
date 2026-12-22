@@ -6,6 +6,7 @@ import { resolveNotePaperTint } from '../../config/palettes';
 import { createClientId, type ChecklistElement } from '../../domain/chapterDocument';
 import { canEditInPlace, canInteract, patcherFor, type ElementViewProps } from './viewTypes';
 import { pageType } from '../../config/pageType';
+import { ELEMENT_DEFAULTS } from '../../config/elementStyles';
 
 export function ChecklistView(props: ElementViewProps<ChecklistElement>) {
   const { element, onPatch } = props;
@@ -13,7 +14,7 @@ export function ChecklistView(props: ElementViewProps<ChecklistElement>) {
   const interactive = canInteract(props);
   const patch = patcherFor<ChecklistElement>('checklist', onPatch);
   const { t } = useTranslation();
-  const tintSpec = resolveNotePaperTint(element.tint ?? 'cream');
+  const tintSpec = resolveNotePaperTint(element.tint ?? ELEMENT_DEFAULTS.checklist.tint);
 
   const toggleItem = (itemId: string) => {
     if (!interactive) return;

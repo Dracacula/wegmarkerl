@@ -14,6 +14,7 @@ import { BookImage } from './BookImage';
 import { LightboxTrigger } from './ActionTriggers';
 import type { ElementViewProps } from './viewTypes';
 import { pageType } from '../../config/pageType';
+import { ELEMENT_DEFAULTS } from '../../config/elementStyles';
 
 const FRAME_CLASS =
   'relative overflow-hidden rounded-[2px] border border-[var(--book-rule)] bg-[var(--book-print)] shadow-[var(--book-shadow-photo)]';
@@ -68,7 +69,7 @@ export function GalleryView({ element, trip, today, mode, shareToken }: ElementV
   const { t } = useTranslation();
   const upcoming = useIsUpcoming(trip, today, element.dayId, element.dayNumber);
   const { scope, dayId, dayNumber, fits } = element;
-  const layout = element.layout ?? 'grid';
+  const layout = element.layout ?? ELEMENT_DEFAULTS.gallery.layout;
   const visible = useMemo(() => galleryPhotos(trip, { scope, dayId, dayNumber, layout }), [trip, scope, dayId, dayNumber, layout]);
 
   const group = visible.map((img) => photoImage(img.id, img.label, visible.length === 1 || (fits?.[img.id]?.zoom ?? 1) > 1 ? 'page' : 'thumb', shareToken));

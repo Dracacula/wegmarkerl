@@ -12,6 +12,7 @@ import { CountryTrigger } from './ActionTriggers';
 import { NO_DATE_LABEL, StampStyleSvg } from './StampGraphics';
 import { StampFoil } from './StampFoil';
 import type { ElementViewProps } from './viewTypes';
+import { ELEMENT_DEFAULTS } from '../../config/elementStyles';
 
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
@@ -75,7 +76,7 @@ export function StampView({ element, trip, mode }: ElementViewProps<StampElement
             dateLabel={dateLabel}
             stampStyle={design}
             tripLabel={tripLabel}
-            inkColor={element.inkColor ?? 'terracotta'}
+            inkColor={element.inkColor ?? ELEMENT_DEFAULTS.stamp.inkColor}
             isDarkPaper={isDark}
           />
         </CountryTrigger>
