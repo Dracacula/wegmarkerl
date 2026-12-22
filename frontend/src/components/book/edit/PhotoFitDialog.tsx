@@ -14,6 +14,7 @@ import { CoverWindowStage, type CoverSubject } from './CoverWindowStage';
 import { ControlGroup, PictureTile } from './TrayControls';
 import { useFitGestures } from './useFitGestures';
 import { SQUARE_CHIP, ZoomControl } from './ZoomControl';
+import { FOCUS } from '../config/shell';
 
 export interface FitItem {
   id: string;
@@ -163,7 +164,7 @@ function FitStep({ subject, upload, onRetry, onBack, onDone }: Omit<Props, 'subj
               role="group"
               aria-label={t('book.photoFit.stage')}
               {...handlers}
-              className={`relative flex-none touch-none select-none outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--book-focus)] ${moving ? 'cursor-grabbing' : 'cursor-grab'}`}
+              className={`relative flex-none touch-none select-none ${FOCUS} ${moving ? 'cursor-grabbing' : 'cursor-grab'}`}
               style={{ width: boxW, aspectRatio: frameRatio, '--ju': `calc(${boxW} / ${box?.w ?? 40})` } as CSSProperties}
             >
               {cover && <CoverWindowStage cover={cover} />}

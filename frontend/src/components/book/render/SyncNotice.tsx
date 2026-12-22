@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import type { RevisionedStatus } from '../state/revisionedDocumentController';
+import { FOCUS_TIGHT } from '../config/shell';
 
-const BUTTON = 'h-8 rounded-lg border-0 px-2.5 text-[12.5px] font-semibold outline-offset-1 focus-visible:outline-2 focus-visible:outline-[var(--book-focus)]';
+const BUTTON = `h-8 rounded-lg border-0 px-2.5 text-[12.5px] font-semibold ${FOCUS_TIGHT}`;
 
 interface Props {
   doc: { status: RevisionedStatus; loadLatest(): void; overwrite(): void };

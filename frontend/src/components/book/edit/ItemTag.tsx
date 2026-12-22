@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { ArrowDownToLine, ArrowUpToLine, Copy, FileInput, ImageUp, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { DESIGN } from '../config/design';
-import { BOOK_SCALE_VAR } from '../config/shell';
+import { BOOK_SCALE_VAR, FOCUS_TIGHT } from '../config/shell';
 import type { JournalElement } from '../domain/chapterTypes';
 
 export interface ItemActions {
@@ -31,7 +31,7 @@ function TagButton({ label, danger, pressed, testId, onClick, children }: { labe
       aria-label={label}
       title={label}
       onClick={onClick}
-      className="grid h-[30px] w-8 shrink-0 place-items-center rounded-md border-0 bg-transparent p-0 outline-offset-1 hover:bg-[var(--book-brass-soft)] focus-visible:outline-2 focus-visible:outline-[var(--book-focus)] pointer-coarse:size-11"
+      className={`grid h-[30px] w-8 shrink-0 place-items-center rounded-md border-0 bg-transparent p-0 ${FOCUS_TIGHT} hover:bg-[var(--book-brass-soft)] pointer-coarse:size-11`}
       style={{ color: danger ? 'var(--book-danger-ink)' : 'var(--book-ink-2)' }}
     >
       {children}

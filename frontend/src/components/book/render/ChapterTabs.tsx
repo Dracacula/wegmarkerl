@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { dividerStyleOf } from '../config/chapterTabs';
 import { CHAPTER_COLOUR_TOKENS, CHAPTER_INK_TOKENS } from '../config/contentsDesigns';
-import { clippedTabMark, TAB_STYLE, TABS, tabPadding, UNDER_COVER_CLIP } from '../config/shell';
+import { clippedTabMark, TAB_STYLE, TABS, tabPadding, UNDER_COVER_CLIP, FOCUS } from '../config/shell';
 import type { TabItem } from '../domain/bookNavigation';
 
 const LABEL_STYLE: CSSProperties = {
@@ -23,8 +23,6 @@ interface ChapterTabsProps {
   onSelect(item: TabItem): void;
   onMore(): void;
 }
-
-const FOCUS = 'outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--book-focus)]';
 
 /** Fore-edge index tabs, one per chapter; Contents comes first. */
 export function ChapterTabs({ items, hidden, underCover = false, onSelect, onMore }: ChapterTabsProps) {

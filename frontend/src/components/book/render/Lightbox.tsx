@@ -2,7 +2,7 @@ import { useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import * as Dialog from '@radix-ui/react-dialog';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { LIGHTBOX } from '../config/shell';
+import { LIGHTBOX, FOCUS } from '../config/shell';
 import { STAGE_UNIT_PX } from '../config/stage';
 import type { LightboxImage } from './BookActionsContext';
 import { BookImage } from './elements/BookImage';
@@ -20,7 +20,7 @@ interface LightboxProps {
 }
 
 const BUTTON_CLASS =
-  'inline-flex h-11 w-11 items-center justify-center rounded-full bg-[var(--book-pop)] text-[var(--book-desk-ink)] shadow-[var(--book-shadow-pop)] outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--book-focus)] disabled:opacity-40';
+  `inline-flex h-11 w-11 items-center justify-center rounded-full bg-[var(--book-pop)] text-[var(--book-desk-ink)] shadow-[var(--book-shadow-pop)] ${FOCUS} disabled:opacity-40`;
 
 const PHOTO_CLASS = 'rounded-[3px] object-contain shadow-[var(--book-shadow-pop)]';
 const PHOTO_MAX: CSSProperties = { maxWidth: `min(${LIGHTBOX.maxImageVw}vw, ${LIGHTBOX.maxImagePx}px)`, maxHeight: `${LIGHTBOX.maxImageVh}vh` };

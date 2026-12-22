@@ -6,6 +6,7 @@ import { effectiveBookplateName, effectiveNameLine, type JournalBookDocument } f
 import { EditableText } from '../controls/EditableText';
 import type { BookEdits } from '../state/editingApi';
 import { bookplateDesignIdOf, bookplateDesignOf } from './bookplate';
+import { FOCUS } from '../config/shell';
 
 const DOTS = `radial-gradient(circle, var(--book-ep-dot) 0 1.6px, transparent 2.1px)`;
 const ENDPAPER_BG = `${DOTS} 0 0/${ENDPAPER.grid}px ${ENDPAPER.grid}px, ${DOTS} ${ENDPAPER.grid / 2}px ${ENDPAPER.grid / 2}px/${ENDPAPER.grid}px ${ENDPAPER.grid}px, var(--book-ep-bg)`;
@@ -82,7 +83,7 @@ export function InsideCover({ book, displayName, edits }: { book: JournalBookDoc
                 type="button"
                 data-testid="bookplate-follow-cover"
                 onClick={edits.bookplate.follow}
-                className="inline-flex h-9 items-center gap-[7px] rounded-full border-0 bg-[var(--book-pop)] px-3.5 text-[13px] font-semibold text-[var(--book-ink)] shadow-[var(--book-shadow-pop)] outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--book-focus)]"
+                className={`inline-flex h-9 items-center gap-[7px] rounded-full border-0 bg-[var(--book-pop)] px-3.5 text-[13px] font-semibold text-[var(--book-ink)] shadow-[var(--book-shadow-pop)] ${FOCUS}`}
               >
                 <Undo2 aria-hidden="true" width={15} height={15} className="text-[var(--book-brass-ink)]" />
                 {t('book.bookplate.followAgain')}

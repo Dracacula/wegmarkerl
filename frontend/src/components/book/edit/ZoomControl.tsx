@@ -2,9 +2,10 @@ import type { CSSProperties } from 'react';
 import { RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { PHOTO_FIT } from '../config/photoFit';
+import { FOCUS } from '../config/shell';
 
 const CHIP =
-  'relative inline-flex flex-none cursor-pointer items-center justify-center rounded-md border-0 bg-[var(--book-pop)] text-xs font-medium text-[var(--book-ink)] shadow-[0_0_0_1px_var(--book-rule-strong)] outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--book-focus)] disabled:cursor-default disabled:opacity-40';
+  `relative inline-flex flex-none cursor-pointer items-center justify-center rounded-md border-0 bg-[var(--book-pop)] text-xs font-medium text-[var(--book-ink)] shadow-[0_0_0_1px_var(--book-rule-strong)] ${FOCUS} disabled:cursor-default disabled:opacity-40`;
 export const SQUARE_CHIP = `${CHIP} size-11 p-0 sm:size-8 pointer-coarse:size-11`;
 
 export function ZoomControl({ zoom, onZoom, onReset }: { zoom: number; onZoom(zoom: number): void; onReset(): void }) {

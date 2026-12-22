@@ -13,6 +13,7 @@ import { Button, buttonClass, type ButtonVariant } from './button';
 import { Input } from './input';
 import { Dialog } from './dialog';
 import { useToast } from './toast';
+import { FOCUS } from '@/lib/focusRing';
 
 export interface IconButtonProps
   extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'aria-label'> {
@@ -101,15 +102,14 @@ const COARSE_HIT = "coarse:after:content-[''] coarse:after:absolute coarse:after
 const ROOMY_COARSE_HIT = "coarse:before:content-[''] coarse:before:absolute coarse:before:inset-x-0 coarse:before:-inset-y-[7px]";
 const ICON_HIT = "before:content-[''] before:absolute before:-inset-x-0.5 before:-inset-y-1";
 const BASE_BUTTON = `relative inline-flex items-center justify-center font-semibold transition-colors cursor-pointer whitespace-nowrap select-none`;
-const FOCUS_RING = 'outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--book-focus)]';
 
 const BUTTON_SIZE: Record<SegmentedSize, { compact: string; regular: string }> = {
   default: {
     compact: `h-[26px] sm:h-[22px] coarse:h-[30px] px-1.5 sm:px-2 gap-1 text-xs ${COARSE_HIT}`,
     regular: `h-[30px] sm:h-[26px] coarse:h-[30px] px-2 sm:px-2.5 gap-1.5 text-xs sm:text-[13px] ${COARSE_HIT}`,
   },
-  roomy: { compact: `h-[30px] px-2.5 gap-1.5 text-[13px] ${ROOMY_COARSE_HIT} ${FOCUS_RING}`, regular: `h-[30px] px-3 gap-1.5 text-[13px] ${ROOMY_COARSE_HIT} ${FOCUS_RING}` },
-  icon: { compact: `h-9 w-10 gap-0 ${ICON_HIT} ${FOCUS_RING}`, regular: `h-9 w-10 gap-0 ${ICON_HIT} ${FOCUS_RING}` },
+  roomy: { compact: `h-[30px] px-2.5 gap-1.5 text-[13px] ${ROOMY_COARSE_HIT} ${FOCUS}`, regular: `h-[30px] px-3 gap-1.5 text-[13px] ${ROOMY_COARSE_HIT} ${FOCUS}` },
+  icon: { compact: `h-9 w-10 gap-0 ${ICON_HIT} ${FOCUS}`, regular: `h-9 w-10 gap-0 ${ICON_HIT} ${FOCUS}` },
 };
 
 export function SegmentedControl<T extends string>({

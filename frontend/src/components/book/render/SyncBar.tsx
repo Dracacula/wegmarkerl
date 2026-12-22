@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Popover } from '@/components/ui';
 import type { UseBookResult } from '../state/useBook';
 import { SyncNotice } from './SyncNotice';
+import { FOCUS } from '../config/shell';
 
 export interface SyncBarEntry {
   tripId: string;
@@ -53,7 +54,7 @@ export function SyncBar({ book, chapters, iconOnly = false }: Props) {
           data-testid="sync-bar"
           aria-label={t('book.tray.sync.trigger')}
           title={t('book.tray.sync.trigger')}
-          className={`inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full border-0 text-sm font-semibold whitespace-nowrap outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--book-focus)] ${iconOnly ? 'w-9 p-0' : 'px-3'}`}
+          className={`inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full border-0 text-sm font-semibold whitespace-nowrap ${FOCUS} ${iconOnly ? 'w-9 p-0' : 'px-3'}`}
           style={{ background: 'var(--book-pop)', color: 'var(--book-danger-ink)', boxShadow: '0 0 0 1.5px var(--book-danger-ink), 0 4px 10px -3px rgb(40 30 10/.35)' }}
         >
           <TriangleAlert aria-hidden="true" width={16} height={16} />

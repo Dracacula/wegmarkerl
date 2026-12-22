@@ -1,8 +1,8 @@
 import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CONTENTS_STYLE } from '../../config/frontMatter';
+import { FOCUS } from '../../config/shell';
 
-export const FOCUS = 'outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--book-focus)]';
 export const TRUNCATE: CSSProperties = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
 
 /** A row's button reaches a little past the list, so its hover and focus read as a row and the text stays on the margin. */

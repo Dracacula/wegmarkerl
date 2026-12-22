@@ -1,4 +1,5 @@
-export const FOCUS = 'outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--book-focus)]';
+import { FOCUS, FOCUS_TIGHT } from '@/lib/focusRing';
+export { FOCUS, FOCUS_TIGHT };
 
 /** Desk, book frame, tabs and ribbon of the reading shell (sheets a and f of the design). */
 export const SPREAD_MEDIA_QUERY = '(min-width: 1024px)';

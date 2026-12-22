@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { TRAY } from '../config/tray';
-
-const FOCUS = 'outline-offset-1 focus-visible:outline-2 focus-visible:outline-[var(--book-focus)]';
+import { FOCUS_TIGHT } from '../config/shell';
 
 export interface TrayTileProps {
   testId: string;
@@ -35,7 +34,7 @@ export function TrayTile({ testId, label, icon, disabled = false, reason, touchA
       aria-description={reason}
       {...(disabled ? {} : drag)}
       onClick={() => !disabled && onPick()}
-      className={`relative flex flex-none select-none flex-col items-center gap-1 border border-solid px-1 pb-[5px] pt-1.5 text-[11px] font-medium leading-[13px] ${FOCUS}`}
+      className={`relative flex flex-none select-none flex-col items-center gap-1 border border-solid px-1 pb-[5px] pt-1.5 text-[11px] font-medium leading-[13px] ${FOCUS_TIGHT}`}
       style={{
         width: TRAY.tile.w,
         height: TRAY.tile.h,

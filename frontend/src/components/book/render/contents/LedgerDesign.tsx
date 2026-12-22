@@ -2,8 +2,9 @@ import type { CSSProperties } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { CONTENTS_STYLE } from '../../config/frontMatter';
-import { FOCUS, MoreButton, rowBox, TodayBadge, TRUNCATE } from './parts';
+import { MoreButton, rowBox, TodayBadge, TRUNCATE } from './parts';
 import type { ContentsDayEntry, ContentsDesignProps, ContentsEntry } from './types';
+import { FOCUS } from '../../config/shell';
 
 function Leader() {
   return <i aria-hidden="true" className="flex-1 self-center border-b-[1.5px] border-dotted border-[var(--book-rule-strong)]" style={{ minWidth: CONTENTS_STYLE.leaderMinW, marginTop: CONTENTS_STYLE.leaderTop }} />;

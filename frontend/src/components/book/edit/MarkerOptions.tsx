@@ -10,6 +10,7 @@ import { TabColourSwatches } from './TabColourSwatches';
 import { ActionControl, CONTROL_RING, ControlGroup, OptionRow, PictureTile, SwatchControl, SwitchOption, TRAY_SANS } from './TrayControls';
 import type { TrayPanelContext } from './TrayFrame';
 import type { BookEdits } from '../state/editingApi';
+import { FOCUS_TIGHT } from '../config/shell';
 
 interface Props extends TrayPanelContext {
   marker: JournalMarker;
@@ -84,7 +85,7 @@ export function MarkerOptions({ marker, edits, touch, wrap }: Props) {
                 event.currentTarget.blur();
               }
             }}
-            className="rounded-md border-0 px-2 py-1 text-xs outline-offset-1 focus-visible:outline-2 focus-visible:outline-[var(--book-focus)]"
+            className={`rounded-md border-0 px-2 py-1 text-xs ${FOCUS_TIGHT}`}
             style={{ fontFamily: TRAY_SANS, width: 160, minHeight: touch ? TRAY.option.touchPx : undefined, color: 'var(--book-ink)', background: 'var(--book-pop)', boxShadow: CONTROL_RING }}
           />
         </ControlGroup>

@@ -18,9 +18,10 @@ import { EditableText } from '../controls/EditableText';
 import type { BookEdits } from '../state/editingApi';
 import { formatPageDate, LONG_DAY_FORMAT } from './pageDates';
 import { contentsDesignOf } from './contents';
-import { FOCUS, TRUNCATE } from './contents/parts';
+import { TRUNCATE } from './contents/parts';
 import type { ContentsDayEntry, ContentsEntry } from './contents/types';
 import type { StageMode } from './PageRenderContext';
+import { FOCUS } from '../config/shell';
 
 interface ContentsPageProps {
   rows: readonly ContentsRow[];

@@ -4,6 +4,7 @@ import { SegmentedControl } from '@/components/ui';
 import { useWheelScrollX } from '@/lib/useWheelScrollX';
 import { TRAY } from '../config/tray';
 import { useEdgeFade } from './useEdgeFade';
+import { FOCUS_TIGHT } from '../config/shell';
 
 export type TrayVariant = 'desk' | 'sheet' | 'side';
 
@@ -34,8 +35,6 @@ interface TrayFrameProps {
   rootAttrs?: Record<`data-${string}`, string>;
   children(context: TrayPanelContext): ReactNode;
 }
-
-const FOCUS = 'outline-offset-1 focus-visible:outline-2 focus-visible:outline-[var(--book-focus)]';
 
 /** Scrolls a row just far enough that `item` is clear of its faded edges. */
 function reveal(row: HTMLElement, item: Element) {
@@ -139,7 +138,7 @@ export function TrayFrame({ variant, tabs, active, onSelect, label, expandReques
             if (dragged.current) dragged.current = false;
             else setExpanded((e) => !e);
           }}
-          className={`mx-auto flex h-5 w-24 items-center justify-center border-0 bg-transparent p-0 ${FOCUS}`}
+          className={`mx-auto flex h-5 w-24 items-center justify-center border-0 bg-transparent p-0 ${FOCUS_TIGHT}`}
           style={{ touchAction: 'none' }}
         >
           <i className="block rounded-[3px]" style={{ width: TRAY.sheet.handle.w, height: TRAY.sheet.handle.h, background: 'var(--book-pencil)' }} />

@@ -4,9 +4,10 @@ import { cn } from '@/lib/utils';
 import { useBookActions, type LightboxImage } from '../BookActionsContext';
 import { useFailedImages } from '../FailedImages';
 import type { StageMode } from '../PageRenderContext';
+import { FOCUS } from '../../config/shell';
 
 const TRIGGER_CLASS =
-  'block h-full w-full border-0 bg-transparent p-0 text-inherit outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--book-focus)]';
+  `block h-full w-full border-0 bg-transparent p-0 text-inherit ${FOCUS}`;
 
 /** A reader's photo opens full size; while designing, a click belongs to the element. */
 export function LightboxTrigger({

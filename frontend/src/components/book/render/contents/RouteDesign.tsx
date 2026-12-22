@@ -2,8 +2,9 @@ import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ROUTE_STYLE } from '../../config/contentsDesigns';
 import { CONTENTS_STYLE } from '../../config/frontMatter';
-import { FOCUS, MoreButton, rowBox, TodayBadge, TRUNCATE } from './parts';
+import { MoreButton, rowBox, TodayBadge, TRUNCATE } from './parts';
 import type { ContentsDesignProps, ContentsEntry } from './types';
+import { FOCUS } from '../../config/shell';
 
 const entryHeight = (entry: ContentsEntry) => CONTENTS_STYLE.chapterRowH + (entry.days.length + (entry.more > 0 ? 1 : 0)) * CONTENTS_STYLE.dayRowH;
 const textPad = ROUTE_STYLE.indent + CONTENTS_STYLE.rowBleed;
