@@ -12,7 +12,6 @@ public sealed class JournalBookDocument
     public List<JournalMarkerDoc> Markers { get; set; } = [];
     public JournalBookRibbonDoc? Ribbon { get; set; }
 
-    /// <summary>Option defaults come from the shared catalog; text stays null so the client shows its localized default.</summary>
     public static JournalBookDocument CreateDefault() => new()
     {
         Cover = new JournalBookCoverDoc
@@ -43,7 +42,6 @@ public sealed class JournalBookCoverDoc
     public string WindowShape { get; set; } = string.Empty;
     public Guid? PhotoAttachmentId { get; set; }
 
-    /// <summary>How the photo sits in the cover window; null shows its centre.</summary>
     public JournalPhotoFitDoc? PhotoFit { get; set; }
 }
 
@@ -61,7 +59,6 @@ public sealed class JournalBookContentsDoc
     public string? Dedication { get; set; }
     public string Design { get; set; } = string.Empty;
 
-    /// <summary>Null lets the client choose: the current day's entry, or none above six chapters.</summary>
     public string? Days { get; set; }
     public Dictionary<string, JournalBookChapterEntryDoc> Chapters { get; set; } = [];
     public List<JournalElementDoc> Decor { get; set; } = [];
@@ -94,14 +91,12 @@ public sealed class JournalMarkerDoc
     public string? Title { get; set; }
 }
 
-/// <summary>The today ribbon: X is where it rests, percent of the page width from the spine, negative on the left page.</summary>
 public sealed class JournalBookRibbonDoc
 {
     public double? X { get; set; }
     public string? Colour { get; set; }
 }
 
-/// <summary>Exactly one of a chapter (with an optional page) or a front-matter leaf.</summary>
 public sealed class JournalMarkerAnchorDoc
 {
     public string? ChapterTripId { get; set; }
@@ -149,10 +144,6 @@ public static class JournalBookDocumentValidator
     private static readonly IReadOnlySet<string> DecorTypes =
         new HashSet<string>(StringComparer.Ordinal) { JournalElementTypes.Photo, JournalElementTypes.Sticker };
 
-    /// <summary>
-    /// Photo ids the client may use come from the caller: <paramref name="readableImageIds"/> holds the image
-    /// attachments of trips the user can read, so the cover and decor photos are checked against that one set.
-    /// </summary>
     public static JournalBookValidationResult Validate(string? documentJson, IReadOnlySet<Guid> readableImageIds)
     {
         if (string.IsNullOrWhiteSpace(documentJson))
@@ -194,7 +185,6 @@ public static class JournalBookDocumentValidator
         return error is null ? new JournalBookValidationResult(true, null, doc) : Fail(error);
     }
 
-    /// <summary>Every photo attachment id a document references; empty for anything unparseable.</summary>
     public static IReadOnlyList<Guid> ReferencedPhotoIds(string? documentJson)
     {
         var doc = JournalBookDocumentJson.TryDeserialize(documentJson);

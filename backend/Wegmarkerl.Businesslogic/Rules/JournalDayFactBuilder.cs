@@ -3,14 +3,12 @@ using Wegmarkerl.Entities.Enums;
 
 namespace Wegmarkerl.Businesslogic.Rules;
 
-/// <param name="Date">The day's explicit date; the resolved date is derived from the trip bounds.</param>
 public sealed record JournalFactDay(Guid Id, TripDayKind Kind, DateOnly? Date, int SortOrder);
 
 public sealed record JournalFactStop(Guid Id, Guid DayId, string Title, string? CountryCode, int SortOrder);
 
 public sealed record JournalFactLeg(JournalLegSource Source, Guid DayId);
 
-/// <summary>A day's stored weather snapshot; it only counts for the day while it is dated like the day.</summary>
 public sealed record JournalFactWeather(
     Guid DayId,
     DateOnly Date,
@@ -19,7 +17,6 @@ public sealed record JournalFactWeather(
     double TempMaxC,
     string? LocationLabel);
 
-/// <summary>The raw trip data every journal path (member read, Atlas, share link) feeds into the fact builder.</summary>
 public sealed record JournalTripFacts(
     Guid TripId,
     DateOnly? StartDate,
@@ -34,13 +31,8 @@ public sealed record JournalTripFacts(
 
 public sealed record JournalFactsResult(JournalAutoFillContext Context, IReadOnlyList<string> UnlockedCountryCodes);
 
-/// <summary>
-/// The one place that turns trip data into the auto-fill context and its day facts, so the member read, the Atlas
-/// journal and the share link can never disagree about a day's date, number, photos or ticket.
-/// </summary>
 public static class JournalDayFactBuilder
 {
-    /// <param name="unlockedCountryCodes">Overrides the stamp-rule result for callers that already evaluated country state.</param>
     public static JournalFactsResult Build(
         JournalTripFacts facts,
         string? legacyNoteText = null,
@@ -139,7 +131,6 @@ public static class JournalDayFactBuilder
         _ => "cloudy"
     };
 
-    /// <summary>Maps a trip loaded with its days, stops, legs, attachments and stored day weather.</summary>
     public static JournalTripFacts FromTrip(Trip trip, DateOnly today)
     {
         static JournalAttachmentRef AsRef(Attachment a) => new(a.Id, a.OwnerType, a.OwnerId, a.CreatedAt);

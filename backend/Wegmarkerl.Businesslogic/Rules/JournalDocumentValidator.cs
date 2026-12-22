@@ -212,10 +212,6 @@ public static class JournalDocumentValidator
         return result.Document;
     }
 
-    /// <summary>
-    /// A new stamp needs a country the trip has unlocked; stamps already stored
-    /// (<paramref name="existingStamps"/>, matched by id and country) stay valid after a country locks again.
-    /// </summary>
     public static JournalDocumentValidationResult Validate(
         string? documentJson,
         IReadOnlySet<Guid> tripImageAttachmentIds,

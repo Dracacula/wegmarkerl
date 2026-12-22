@@ -11,7 +11,6 @@ public enum PhotoSize
     Page
 }
 
-/// <summary>Smaller versions of stored photos, made on first request and kept beside the original.</summary>
 public sealed class PhotoRenditions(IFileStorage storage, ILogger<PhotoRenditions> logger)
 {
     public const string ContentType = "image/webp";
@@ -42,7 +41,6 @@ public sealed class PhotoRenditions(IFileStorage storage, ILogger<PhotoRendition
         _ => throw new ValidationException("Unknown photo size. Use 'thumb' or 'page'.")
     };
 
-    /// <summary>Null when the original has to be served instead: not a still photo, small enough already, or not readable.</summary>
     public async Task<Stream?> OpenAsync(string storageKey, string? contentType, PhotoSize size, CancellationToken cancellationToken)
     {
         if (contentType is null || !Resizable.Contains(contentType)) return null;

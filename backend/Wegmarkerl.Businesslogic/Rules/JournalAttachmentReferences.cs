@@ -1,9 +1,7 @@
 namespace Wegmarkerl.Businesslogic.Rules;
 
-/// <summary>Keeps chapter documents valid when trip images are deleted: the elements that placed them go with them.</summary>
 public static class JournalAttachmentReferences
 {
-    /// <summary>Every attachment id the document's photos and photo strips reference.</summary>
     public static IReadOnlySet<Guid> ReferencedIds(JournalDocument document)
     {
         return (document.Pages ?? [])
@@ -14,10 +12,6 @@ public static class JournalAttachmentReferences
             .ToHashSet();
     }
 
-    /// <summary>
-    /// Removes photo elements of the deleted images, and the deleted ids from photo strips (a strip left with none is removed too).
-    /// </summary>
-    /// <returns>True when the document changed.</returns>
     public static bool RemoveDeleted(JournalDocument document, IReadOnlySet<Guid> deletedIds)
     {
         var changed = false;

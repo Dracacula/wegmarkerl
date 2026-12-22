@@ -1,6 +1,5 @@
 namespace Wegmarkerl.Businesslogic.Rules;
 
-/// <summary>Keeps the day pages of a chapter in step with the trip's days: pages of vanished days and page order.</summary>
 internal static class JournalItineraryReconcile
 {
     private const double TitleNoteX = 10;
@@ -8,10 +7,6 @@ internal static class JournalItineraryReconcile
     private const double TitleNoteW = 80;
     private const double TitleNoteH = 8;
 
-    /// <summary>
-    /// A page whose day is gone becomes a custom page when it is arranged by the user (even empty) or holds user content, with its
-    /// old day and date kept as a note. Any other page is dropped.
-    /// </summary>
     public static void RetireVanishedDays(JournalDocument doc, JournalAutoFillContext ctx)
     {
         var knownDays = ctx.Days.Select(d => d.DayId.ToString()).ToHashSet(StringComparer.Ordinal);
@@ -54,11 +49,6 @@ internal static class JournalItineraryReconcile
         }
     }
 
-    /// <summary>
-    /// Day pages follow the trip's day order. A custom page, or a manually positioned day page, stays right
-    /// behind the page that precedes it and moves with it. Pages before the first movable day page stay in front.
-    /// The opener always comes first, so a document that lost that order is repaired on its next read.
-    /// </summary>
     public static void ReorderDayPages(JournalDocument doc, IReadOnlyDictionary<string, int> sortOrderByDayKey)
     {
         var front = new List<JournalPageDoc>();

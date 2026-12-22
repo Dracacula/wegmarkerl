@@ -7,10 +7,6 @@ public sealed record JournalLayoutSlot(string Id, double X, double Y, double W, 
 
 public sealed record JournalLayout(string Id, string Name, bool Internal, IReadOnlyList<JournalLayoutSlot> Slots);
 
-/// <summary>
-/// Layout registry loaded from the embedded <c>shared/journal/catalog.json</c>, which the frontend
-/// imports too, so slots, cover options and the autopilot rule exist once.
-/// </summary>
 public static class JournalCatalog
 {
     public const string EmbeddedResourceName = "Wegmarkerl.Businesslogic.Data.journal.catalog.json";
@@ -37,7 +33,6 @@ public static class JournalCatalog
     public static IReadOnlySet<string> StickyDesigns => Data.Value.StickyDesigns;
     public static JournalMarkerLimits Markers => Data.Value.MarkerLimits;
 
-    /// <summary>The first listed option of each cover list is the default of a new book.</summary>
     public static string DefaultLinen => Data.Value.DefaultCover.Linen;
     public static string DefaultFoil => Data.Value.DefaultCover.Foil;
     public static string DefaultEmblem => Data.Value.DefaultCover.Emblem;
@@ -67,7 +62,6 @@ public static class JournalCatalog
         throw new InvalidOperationException("The autopilot rule in catalog.json must end with a rule that matches every input.");
     }
 
-    /// <summary>Elements in reading order (y, x, zIndex); each slot, in slot order, takes the first unassigned element it accepts.</summary>
     public static IReadOnlyDictionary<string, string> AssignElementsToSlots(
         JournalLayout layout,
         IReadOnlyList<JournalElementDoc> elements)
@@ -234,7 +228,6 @@ public static class JournalCatalog
     private sealed record AutopilotRule(int? MinPhotos, int? MaxPhotos, bool? HasStops, bool? HasTicket, string Layout);
 }
 
-/// <summary>Sizes are page % of the stage width; the stage size gives the aspect that makes a sticky square in pixels.</summary>
 public sealed record JournalMarkerLimits(
     int Max,
     int StickyTextMax,

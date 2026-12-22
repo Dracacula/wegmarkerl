@@ -1,6 +1,5 @@
 namespace Wegmarkerl.Businesslogic.Rules;
 
-/// <summary>The one place that knows where a book document holds photos: the cover photo and the photo decor of contents and bookplate.</summary>
 public static class JournalBookAttachmentReferences
 {
     public static IReadOnlyList<Guid> PhotoIds(JournalBookDocument document)
@@ -22,8 +21,6 @@ public static class JournalBookAttachmentReferences
         return [.. ids];
     }
 
-    /// <summary>Clears the cover photo and drops the decor photos for which <paramref name="isRemoved"/> is true.</summary>
-    /// <returns>True when the document changed.</returns>
     public static bool RemovePhotos(JournalBookDocument document, Func<Guid, bool> isRemoved)
     {
         var changed = false;

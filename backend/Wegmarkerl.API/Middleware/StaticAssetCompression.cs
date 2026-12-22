@@ -17,7 +17,7 @@ public static class StaticAssetCompression
             options.MimeTypes = ResponseCompressionDefaults.MimeTypes.Concat(ExtraMimeTypes);
         });
 
-    /// <summary>API responses stay uncompressed: they can hold secrets (the CSRF token), which compression over TLS would leak (BREACH).</summary>
+    // Compressing API responses would leak the CSRF token they hold (BREACH).
     public static IApplicationBuilder UseStaticAssetCompression(this IApplicationBuilder app) =>
         app.UseWhen(
             context => !context.Request.Path.StartsWithSegments(ApiPrefix, StringComparison.OrdinalIgnoreCase),

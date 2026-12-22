@@ -15,7 +15,7 @@ public static class JournalDocumentJson
     public static string Serialize(JournalDocument document) =>
         JsonSerializer.Serialize(document, SerializerOptions);
 
-    /// <summary>Deep copy through the serializer, so a field added to the model can never be dropped by a hand-written copy.</summary>
+    // Clone through the serializer so no new field is dropped.
     public static JournalDocument Clone(JournalDocument document) =>
         JsonSerializer.Deserialize<JournalDocument>(Serialize(document), SerializerOptions)!;
 
@@ -86,14 +86,10 @@ public sealed class JournalDocument
     public List<string> RemovedDayKeys { get; set; } = [];
     public List<JournalPageDoc> Pages { get; set; } = [];
 
-    /// <summary>
-    /// Server-owned, oldest first: the stamps that left the document, so their undo is not read as a new stamp.
-    /// Never taken from a client save, never shown on a share link.
-    /// </summary>
+    // Server-owned, never taken from a client and never on a share link.
     public List<JournalRetiredStamp>? RetiredStamps { get; set; }
 }
 
-/// <summary>A stamp element that left the chapter: its id and the country (null for a legacy stamp) it carried.</summary>
 public sealed class JournalRetiredStamp
 {
     public string Id { get; set; } = string.Empty;
@@ -120,7 +116,7 @@ public sealed class JournalPageDoc
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? ManuallyPositioned { get; set; }
 
-    /// <summary>Server-owned: set when the page's day left the trip; share links hide the page until that day's date.</summary>
+    // Server-owned: share links hide the page until the removed day's date.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public JournalRetiredDayDoc? RetiredDay { get; set; }
 
@@ -129,7 +125,7 @@ public sealed class JournalPageDoc
 
 public sealed class JournalRetiredDayDoc
 {
-    /// <summary>The removed day's date as yyyy-MM-dd; null when it had none, which keeps the page off links for good.</summary>
+    // yyyy-MM-dd. Null hides the page from share links for good.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Date { get; set; }
 }
@@ -141,7 +137,6 @@ public sealed class JournalChecklistItemDoc
     public bool Checked { get; set; }
 }
 
-/// <summary>How a photo sits in its frame: the share of the hidden part that lies left of (X) and above (Y) the frame, and the zoom.</summary>
 public sealed class JournalPhotoFitDoc
 {
     public double X { get; set; }
@@ -199,7 +194,6 @@ public sealed class JournalElementDoc
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public JournalPhotoFitDoc? Fit { get; set; }
 
-    /// <summary>Gallery only: the fit of each photo by attachment id.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Dictionary<string, JournalPhotoFitDoc>? Fits { get; set; }
 

@@ -319,7 +319,6 @@ public sealed record SharedJournalDto(
     DateOnly? BeginsOn,
     IReadOnlyList<SharedJournalMarkerDto> Markers);
 
-/// <summary>A book marker of the shared chapter; <c>PageId</c> is null for a chapter tab that is not tied to a page.</summary>
 public sealed record SharedJournalMarkerDto(
     string Id,
     string Kind,
@@ -337,7 +336,6 @@ public sealed record SharedJournalMarkerDto(
     bool? Header,
     string? Title);
 
-/// <summary>Title and name line are null when the owner never wrote them; the client shows its localized default.</summary>
 public sealed record SharedJournalCoverDto(
     string? Title,
     string? NameLine,
@@ -348,7 +346,6 @@ public sealed record SharedJournalCoverDto(
     Guid? PhotoAttachmentId,
     SharedPhotoFitDto? PhotoFit = null);
 
-/// <summary>The share of the hidden part of a photo that lies left of (X) and above (Y) its frame, and the zoom.</summary>
 public sealed record SharedPhotoFitDto(double X, double Y, double Zoom);
 
 public sealed record SharedTripDto(

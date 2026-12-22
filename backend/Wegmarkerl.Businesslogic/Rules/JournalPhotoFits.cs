@@ -9,7 +9,6 @@ public static class JournalPhotoFits
     public static bool IsValid(JournalPhotoFitDoc? fit) =>
         fit is not null && fit.X is >= 0 and <= 1 && fit.Y is >= 0 and <= 1 && fit.Zoom is >= MinZoom and <= MaxZoom;
 
-    /// <summary>The gallery's fits under the ids <paramref name="map"/> gives; a photo it maps to null loses its fit.</summary>
     public static Dictionary<string, JournalPhotoFitDoc>? Remap(Dictionary<string, JournalPhotoFitDoc>? fits, Func<Guid, Guid?> map)
     {
         if (fits is null) return null;

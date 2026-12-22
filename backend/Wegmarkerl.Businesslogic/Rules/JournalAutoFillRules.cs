@@ -14,7 +14,6 @@ public sealed record JournalAutoFillTicketFact(
     string? LineNumber = null,
     TimeOnly? DepartureTime = null);
 
-/// <summary>A day's stored weather as a journal weather element shows it: element condition, °C, date as yyyy-MM-dd.</summary>
 public sealed record JournalAutoFillWeatherFact(
     string Condition,
     double TempMinC,
@@ -22,10 +21,6 @@ public sealed record JournalAutoFillWeatherFact(
     string? LocationLabel,
     string DateLabel);
 
-/// <param name="SortOrder">Position of the day in the itinerary.</param>
-/// <param name="PhotoAttachmentIds">Image attachments owned by the day, its stops and its legs, oldest first.</param>
-/// <param name="Ticket">Null when the day has no ticket.</param>
-/// <param name="Weather">Null until a snapshot of the day's own date is stored.</param>
 public sealed record JournalAutoFillDayFact(
     Guid DayId,
     TripDayKind Kind,
@@ -43,8 +38,6 @@ public sealed record JournalAutoFillDayFact(
     public bool HasTicket => Ticket is not null;
 }
 
-/// <param name="UnlockedCountryCodes">Unlocked country codes in itinerary order (day order, then stop order).</param>
-/// <param name="MaxPages">Page limit of the chapter; defaults to <see cref="JournalDocumentValidator.MaxPages"/>.</param>
 public sealed record JournalAutoFillContext(
     Guid TripId,
     DateOnly? StartDate,
@@ -62,10 +55,6 @@ public sealed record JournalAutoFillResult(
     JournalDocument Document,
     bool Changed);
 
-/// <summary>
-/// Pure, idempotent auto-fill and itinerary reconcile for a journal chapter: one opener page and one draft page per
-/// trip day, filled by the chapter's fill mode, never touching a page the user arranged.
-/// </summary>
 public static class JournalAutoFillRules
 {
     public const string IntroKey = "intro";
@@ -300,7 +289,6 @@ public static class JournalAutoFillRules
             return;
         }
 
-        // An empty, layout-less page that is still auto-arranged is a restored page: fill it where it stands.
         if (page.LayoutId is null && page.Elements.Count == 0)
         {
             FillDraft(page, mode, day);
@@ -329,7 +317,6 @@ public static class JournalAutoFillRules
     private static string ChooseLayout(JournalDayView day) =>
         JournalCatalog.ChooseAutopilotLayout(day.VisiblePhotoIds.Count, day.Fact.HasStops, day.HasTicket);
 
-    /// <summary>Day-kind days and distinct-date transit days with content get a page; outbound and return fold into the first and last day.</summary>
     private static List<JournalDayView> BuildDayViews(JournalAutoFillContext context)
     {
         var ordered = context.Days.OrderBy(d => d.SortOrder).ToList();

@@ -79,9 +79,6 @@ public static class AtlasRules
         return UnlockDate(startDate, endDate, stopDate);
     }
 
-    /// <summary>
-    /// Resolves the calendar date of a trip day from its explicit date or from trip bounds and day kind.
-    /// </summary>
     public static DateOnly? ResolveDayDate(
         DateOnly? tripStart,
         DateOnly? tripEnd,

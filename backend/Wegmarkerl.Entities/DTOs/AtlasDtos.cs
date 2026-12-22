@@ -38,7 +38,6 @@ public sealed record JournalCountryDto(
     AtlasCountryState State,
     bool IsFirstVisit);
 
-/// <summary>A past day's stored weather as a journal weather element shows it: element condition id, °C.</summary>
 public sealed record JournalDayWeatherDto(
     string Condition,
     double TempMinC,

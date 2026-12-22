@@ -17,10 +17,8 @@ public sealed record JournalLegSource(
     Guid FromStopId,
     Guid ToStopId);
 
-/// <summary>Maps attachments to trip days (a day's own, those of its stops and legs) for the auto-fill facts.</summary>
 public static class JournalDayAttachmentRules
 {
-    /// <summary>Image attachment ids per day, oldest first. Trip-level attachments belong to no day.</summary>
     public static IReadOnlyDictionary<Guid, IReadOnlyList<Guid>> PhotoIdsByDay(
         IEnumerable<JournalAttachmentRef> images,
         IReadOnlySet<Guid> dayIds,
@@ -29,7 +27,6 @@ public static class JournalDayAttachmentRules
         GroupByDay(images, dayIds, stopDayById, legDayById)
             .ToDictionary(g => g.Key, g => (IReadOnlyList<Guid>)g.Value.Select(a => a.Id).ToList());
 
-    /// <summary>One ticket fact per day that has a ticket attachment. A ticket on a leg carries the leg's details (never a booking reference); any other ticket is an empty fact.</summary>
     public static IReadOnlyDictionary<Guid, JournalAutoFillTicketFact> TicketsByDay(
         IEnumerable<JournalAttachmentRef> tickets,
         IReadOnlySet<Guid> dayIds,

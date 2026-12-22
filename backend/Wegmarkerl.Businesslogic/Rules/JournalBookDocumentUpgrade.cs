@@ -4,7 +4,6 @@ namespace Wegmarkerl.Businesslogic.Rules;
 
 public static class JournalBookDocumentUpgrade
 {
-    /// <summary>Pure: a v1 input is copied with the v3 defaults and never mutated; any other version is returned as is, for the validator to judge.</summary>
     public static JournalBookDocument ToCurrent(JournalBookDocument raw)
     {
         if (raw.Version != JournalBookDocumentValidator.LegacyVersion)
@@ -12,7 +11,6 @@ public static class JournalBookDocumentUpgrade
             return raw;
         }
 
-        // Deep copy through the serializer, so a field added to the model can never be dropped by a hand-written copy.
         var doc = JsonSerializer.Deserialize<JournalBookDocument>(
             JsonSerializer.Serialize(raw, JournalDocumentJson.SerializerOptions),
             JournalDocumentJson.SerializerOptions)!;

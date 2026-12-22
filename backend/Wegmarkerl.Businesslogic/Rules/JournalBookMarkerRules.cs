@@ -1,6 +1,5 @@
 namespace Wegmarkerl.Businesslogic.Rules;
 
-/// <summary>Limits and shape rules of the markers layer. Fields that do not belong to a kind must be null: they are rejected, never dropped.</summary>
 public static class JournalBookMarkerRules
 {
     private const double Epsilon = 1e-9;
@@ -175,7 +174,6 @@ public static class JournalBookMarkerRules
             return $"rotation must be from {limits.MinRotation} to {limits.MaxRotation}.";
         }
 
-        // Stickies are square in stage pixels, so their height in page % follows from the stage aspect.
         var h = w * limits.StageW / limits.StageH;
         var overhangW = limits.SpineOverhangFraction * w + Epsilon;
         var overhangH = limits.MaxOverhangFraction * h + Epsilon;

@@ -1,6 +1,5 @@
 namespace Wegmarkerl.Businesslogic.Rules;
 
-/// <summary>What the itinerary says about one day, with outbound and return facts folded in.</summary>
 internal sealed record JournalDayView(
     JournalAutoFillDayFact Fact,
     bool Upcoming,
@@ -10,17 +9,14 @@ internal sealed record JournalDayView(
     public string DayKey => Fact.DayId.ToString();
     public bool HasTicket => Ticket is not null;
 
-    /// <summary>Photos are date-bound: an upcoming day shows none.</summary>
     public IReadOnlyList<Guid> VisiblePhotoIds => Upcoming ? [] : PhotoIds;
     public bool HasWeather => !Upcoming && Fact.HasWeather;
 }
 
-/// <summary>Puts elements into layout slots. Elements placed here carry the slot id and the slot rectangle.</summary>
 internal static class JournalPagePlacement
 {
     public const string PhotoFrame = "clean";
 
-    /// <summary>Generated content of a day in reading order: photos, map, stops, ticket, weather, then the starter note.</summary>
     public static IReadOnlyList<JournalElementDoc> DayContent(JournalDayView day, bool includeStarterNote)
     {
         var content = new List<JournalElementDoc>();
@@ -71,7 +67,6 @@ internal static class JournalPagePlacement
         return note;
     }
 
-    /// <summary>Candidates are stacked in the order given; the slot assignment reads them in that order.</summary>
     public static IReadOnlyList<JournalElementDoc> Stack(IReadOnlyList<JournalElementDoc> candidates)
     {
         for (var i = 0; i < candidates.Count; i++)
@@ -82,7 +77,6 @@ internal static class JournalPagePlacement
         return candidates;
     }
 
-    /// <summary>Adds each candidate to the first free slot that accepts it. Candidates without a free slot are not added.</summary>
     public static void FillFreeSlots(JournalPageDoc page, JournalLayout layout, IReadOnlyList<JournalElementDoc> candidates)
     {
         var usedSlots = page.Elements.Where(e => e.SlotId is not null).Select(e => e.SlotId!).ToHashSet(StringComparer.Ordinal);
@@ -111,10 +105,6 @@ internal static class JournalPagePlacement
         }
     }
 
-    /// <summary>
-    /// Moves the page's existing elements into the layout's slots in reading order. Content the autopilot generated
-    /// and that no slot takes any more is dropped; anything else keeps its geometry and loses its slot id.
-    /// </summary>
     public static void ApplyLayout(JournalPageDoc page, JournalLayout layout)
     {
         var assignment = JournalCatalog.AssignElementsToSlots(layout, page.Elements);
@@ -137,7 +127,6 @@ internal static class JournalPagePlacement
         page.LayoutId = layout.Id;
     }
 
-    /// <summary>Adds generated content the page does not show yet (a photo by attachment, anything else by type), without moving anything.</summary>
     public static void AddMissingContent(JournalPageDoc page, JournalLayout layout, JournalDayView day)
     {
         var missing = DayContent(day, includeStarterNote: false)
@@ -147,7 +136,6 @@ internal static class JournalPagePlacement
         FillFreeSlots(page, layout, missing);
     }
 
-    /// <summary>Brings the weather the autopilot placed up to the day's latest snapshot, keeping its slot and geometry.</summary>
     public static void RefreshWeather(JournalPageDoc page, JournalDayView day)
     {
         if (day.Fact.Weather is not { } weather || !day.HasWeather)
@@ -161,7 +149,6 @@ internal static class JournalPagePlacement
         }
     }
 
-    /// <summary>Content the autopilot derives from the trip. It is rebuilt on a re-layout and never counts as the user's own.</summary>
     public static bool IsGenerated(JournalElementDoc element) =>
         element.Type is JournalElementTypes.Gallery or JournalElementTypes.Stops or JournalElementTypes.Weather or JournalElementTypes.Photo or JournalElementTypes.Ticket
         || (element.Type == JournalElementTypes.Map && element.DayId is not null)

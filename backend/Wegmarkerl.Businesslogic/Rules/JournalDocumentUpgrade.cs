@@ -2,7 +2,6 @@ namespace Wegmarkerl.Businesslogic.Rules;
 
 public static class JournalDocumentUpgrade
 {
-    /// <summary>Pure: a v1 input is copied, never mutated; a v2 input is returned as is.</summary>
     public static JournalDocument ToCurrent(JournalDocument raw)
     {
         if (raw.Version >= JournalDocumentValidator.CurrentSchemaVersion)

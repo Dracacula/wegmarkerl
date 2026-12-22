@@ -2,7 +2,6 @@ using System.Buffers.Binary;
 
 namespace Wegmarkerl.Businesslogic.Helpers;
 
-/// <summary>Reads the rotation out of a JPEG's EXIF block and writes a block that holds nothing else.</summary>
 internal static class ExifOrientation
 {
     private const ushort OrientationTag = 0x0112;
@@ -13,7 +12,6 @@ internal static class ExifOrientation
 
     private static ReadOnlySpan<byte> Signature => "Exif\0\0"u8;
 
-    /// <summary>2 to 8, or null for an upright picture and for anything that is not a well-formed rotation.</summary>
     public static byte? Read(ReadOnlySpan<byte> app1)
     {
         if (!app1.StartsWith(Signature)) return null;
@@ -40,7 +38,6 @@ internal static class ExifOrientation
         return null;
     }
 
-    /// <summary>A whole APP1 segment, marker included.</summary>
     public static byte[] Segment(byte orientation) =>
     [
         0xFF, 0xE1, 0, 34, .. Signature,

@@ -4,7 +4,6 @@ public sealed record JournalStopFact(string? CountryCode, DateOnly? ResolvedDate
 
 public static class JournalStampRules
 {
-    /// <summary>Distinct unlocked country codes in the order the stops are given; pass stops in itinerary order (day order, then stop order).</summary>
     public static IReadOnlyList<string> UnlockedCountryCodesInOrder(
         DateOnly? tripStart,
         DateOnly? tripEnd,
@@ -25,10 +24,6 @@ public static class JournalStampRules
         return codes;
     }
 
-    /// <summary>
-    /// Stamp element id to its upper-case countryCode (null for the legacy no-country stamp): the stamps on the pages and the
-    /// retired ones. A stamp on a page wins over a retired entry of the same id.
-    /// </summary>
     public static IReadOnlyDictionary<string, string?> ExistingStamps(JournalDocument? document)
     {
         var stamps = new Dictionary<string, string?>(StringComparer.Ordinal);

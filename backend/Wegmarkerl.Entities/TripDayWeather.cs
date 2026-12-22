@@ -2,7 +2,6 @@ using Wegmarkerl.Entities.Enums;
 
 namespace Wegmarkerl.Entities;
 
-/// <summary>What the weather was on a trip day, captured once so the journal can show it long after the forecast is gone.</summary>
 public sealed class TripDayWeather
 {
     public Guid TripDayId { get; set; }

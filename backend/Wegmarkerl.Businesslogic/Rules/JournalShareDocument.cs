@@ -9,21 +9,13 @@ public sealed record JournalShareView(
     DateOnly? BeginsOn,
     IReadOnlyList<SharedJournalMarkerDto> Markers);
 
-/// <summary>
-/// What a share link may show of a chapter. Pure and the only filter on the share path: pages of upcoming or undated
-/// days (and the custom pages that follow them) are dropped, and only images the remaining pages can show stay
-/// downloadable. Every share consumer (payload and attachment access) derives from the same view.
-/// </summary>
+// The only filter on the share path.
 public static class JournalShareDocument
 {
     private const string LabelFront = "label";
     private const string PhotoFront = "photo";
 
-    /// <param name="tripImages">Every image of the trip with the day that owns it (null for trip-level images).</param>
-    /// <param name="includeTickets">Booking references are removed from every element unless the link includes tickets.</param>
-    /// <param name="tripId">The shared trip; only book markers anchored to it are kept.</param>
-    /// <param name="bookMarkers">The markers of the book owner's book. Front-matter markers are dropped, and a marker on a page the link does not show is dropped with it.</param>
-    /// <param name="shownCountryCodes">Countries of the stops on shown days. A stamp of any other country is dropped from every kept page, the opener included, because the stored opener can carry a country another trip unlocked. Null means none.</param>
+    // shownCountryCodes: the stored opener can carry a country another trip unlocked, so stamps outside this set are dropped.
     public static JournalShareView Build(
         JournalDocument filled,
         IReadOnlyList<JournalAutoFillDayFact> days,
@@ -84,7 +76,6 @@ public static class JournalShareDocument
             ShareableMarkers(bookMarkers ?? [], tripId, doc.Pages));
     }
 
-    /// <summary>Ids of the days a link may show: dated, and not after today.</summary>
     public static IReadOnlySet<Guid> ShownDayIds(IEnumerable<JournalAutoFillDayFact> days, DateOnly today) =>
         days.Where(d => !JournalAutoFillRules.IsUpcoming(d.ResolvedDate, today)).Select(d => d.DayId).ToHashSet();
 
@@ -178,7 +169,6 @@ public static class JournalShareDocument
         return kept;
     }
 
-    /// <summary>Legacy-note elements never reach a link. A custom page left empty by that was a spill page, so it goes too; pages that were already empty stay.</summary>
     private static void DropLegacyNotes(List<JournalPageDoc> pages)
     {
         pages.RemoveAll(page =>
@@ -222,7 +212,6 @@ public static class JournalShareDocument
         return result;
     }
 
-    /// <summary>The day whose page shows an image: an outbound day folds into the first day, a return day into the last.</summary>
     public static Guid? EffectiveDayId(IReadOnlyList<JournalAutoFillDayFact> days, Guid? rawDayId)
     {
         var raw = days.FirstOrDefault(d => d.DayId == rawDayId);
@@ -269,7 +258,6 @@ public static class JournalShareDocument
         }
     }
 
-    /// <summary>The first day's date, only while it is still ahead; a finished or undated trip has no start to announce.</summary>
     private static DateOnly? BeginsOn(IReadOnlyList<JournalAutoFillDayFact> days, DateOnly today)
     {
         var first = days.Where(d => d.Kind == TripDayKind.Day).OrderBy(d => d.SortOrder).FirstOrDefault();

@@ -1,11 +1,7 @@
 
 namespace Wegmarkerl.Businesslogic.Rules;
 
-/// <summary>
-/// A day page whose day left the trip lives on as a custom page carrying that day's date, so a share link keeps hiding
-/// it (and the custom pages behind it) until the date has come. The server alone sets the date: a save cannot add,
-/// change or drop it.
-/// </summary>
+// Share links hide retired pages by this date, so a save must not add, change or drop it: the server alone sets it.
 public static class JournalRetiredDays
 {
     public static void Mark(JournalPageDoc page, DateOnly? date) =>
@@ -14,12 +10,10 @@ public static class JournalRetiredDays
     public static bool TryParseDate(string? value, out DateOnly date) =>
         JournalDates.TryParse(value, out date);
 
-    /// <summary>An undated retired day never comes, like an undated day.</summary>
     public static bool HidesFromLinks(JournalPageDoc page, DateOnly today) =>
         page.RetiredDay is { } retired
         && JournalAutoFillRules.IsUpcoming(TryParseDate(retired.Date, out var date) ? date : null, today);
 
-    /// <summary>Takes the retired day of every page from the stored document by page id; whatever the client sent is ignored.</summary>
     public static void Carry(JournalDocument? stored, JournalDocument incoming)
     {
         var storedRetired = (stored?.Pages ?? [])
