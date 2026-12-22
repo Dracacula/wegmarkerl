@@ -1,6 +1,7 @@
 import type { JournalMarkerAnchor } from './bookMarkers';
 import type { BookLeaf } from './bookSequence';
-import { addTargetFor, type LeafSide } from './markerAdd';
+import { addTargetFor } from './markerAdd';
+import type { LeafSide } from './markerGeometry';
 import { clampSticky, crossSpine, spineSideOf, type StickyBox } from './markerGeometry';
 
 /** The cover is a right page; after it the pages alternate left and right, on screen or not. */

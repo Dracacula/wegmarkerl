@@ -3,7 +3,8 @@ import { RIBBON } from '../config/shell';
 import { PAGE_W } from '../config/stage';
 import type { JournalMarker } from './bookMarkers';
 import type { BookLeaf } from './bookSequence';
-import { TODAY_RIBBON_ID, lookAt, movingBetween, placeMarkers, ribbonLanes, settledOffset, sheetsRead, roomBesideRibbon } from './markerLooks';
+import { TODAY_RIBBON_ID, lookAt, movingBetween, placeMarkers, settledOffset, sheetsRead, roomBesideRibbon } from './markerLooks';
+import { ribbonLanes } from './ribbonPlacement';
 
 const TRIP = '00000000-0000-4000-8000-0000000000a1';
 /** cover | bookplate, contents | p3, p4 | p5, p6 */

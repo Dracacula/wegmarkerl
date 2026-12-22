@@ -2,11 +2,11 @@ import { MARKER_SIZES } from '../config/markers';
 import { RIBBON } from '../config/shell';
 import { PAGE_H, PAGE_W } from '../config/stage';
 import type { JournalMarker } from './bookMarkers';
-import type { LeafSide } from './markerAdd';
 import { MARKER_CATALOG } from './catalog';
 import { clamp } from './values';
 
 export type MarkerEdge = 'top' | 'right' | 'bottom' | 'left';
+export type LeafSide = 'left' | 'right';
 export type EdgeKind = keyof typeof MARKER_SIZES;
 export interface StickyBox {
   x: number;

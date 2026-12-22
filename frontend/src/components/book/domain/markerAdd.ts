@@ -2,9 +2,10 @@ import { NEW_MARKER } from '../config/markerKinds';
 import type { JournalMarker, JournalMarkerAnchor, JournalMarkerKind } from './bookMarkers';
 import type { BookLeaf } from './bookSequence';
 import { MARKER_CATALOG } from './catalog';
-import { clampOffset, clampSticky, slideEdgeMarker, stickyHeightPct, type EdgeKind, type MarkerEdge } from './markerGeometry';
+import { clampOffset, clampSticky, slideEdgeMarker, stickyHeightPct, type EdgeKind, type LeafSide, type MarkerEdge } from './markerGeometry';
+import { frontMatterOf } from './markerPlacement';
 
-export type LeafSide = 'left' | 'right';
+export type { LeafSide };
 
 export interface AddTarget {
   anchor: JournalMarkerAnchor;
@@ -16,13 +17,11 @@ export interface AddTarget {
 /** The leaf a stored marker is drawn on; markers sharing a leaf are stepped apart whatever their anchor. */
 export type MarkerLeafOf = (marker: JournalMarker) => string | undefined;
 
-const FRONT_MATTER_OF: Partial<Record<BookLeaf['kind'], string>> = { cover: 'cover', 'inside-cover': 'bookplate' };
-
 export const markersFull = (markers: readonly JournalMarker[]): boolean => markers.length >= MARKER_CATALOG.max;
 
 /** The anchor a marker of this kind can have on a leaf, or none: a ribbon or sticky needs a page, a tab may hang on a chapter that has none yet. */
 function anchorFor(kind: JournalMarkerKind, leaf: BookLeaf, pageIdOf: (leaf: BookLeaf) => string | undefined): JournalMarkerAnchor | undefined {
-  const front = FRONT_MATTER_OF[leaf.kind] ?? (leaf.kind === 'contents' && (leaf.pageIndex ?? 0) === 0 ? 'contents' : undefined);
+  const front = frontMatterOf(leaf);
   if (front) return { frontMatter: front };
   if (!leaf.tripId || leaf.kind === 'padding') return undefined;
   const pageId = pageIdOf(leaf);
