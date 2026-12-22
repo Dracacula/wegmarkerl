@@ -20,13 +20,11 @@ const pct = (units: number) => (units / PAGE_W) * 100;
 describe('the ribbon position', () => {
   it('rests spine + 22 when absent on the desk, and at the phone default on one page', () => {
     expect(shownRibbonPct(undefined, 'spread')).toBeCloseTo(pct(RIBBON.restPx), 2);
-    expect(shownRibbonPct(undefined, 'cover')).toBeCloseTo(pct(RIBBON.restPx), 2);
     expect(shownRibbonPct(undefined, 'single')).toBeCloseTo(RIBBON.phone.x * 100, 6);
   });
 
   it('shows a left-page x at 100 + x on a single page and a right-page x as it is', () => {
     expect(shownRibbonPct(-30, 'single')).toBe(70);
-    expect(shownRibbonPct(-30, 'cover')).toBe(70);
     expect(shownRibbonPct(30, 'single')).toBe(30);
     expect(shownRibbonPct(-30, 'spread')).toBe(-30);
   });

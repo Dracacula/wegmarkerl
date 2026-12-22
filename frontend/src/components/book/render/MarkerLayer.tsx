@@ -6,9 +6,9 @@ import { BOOK_FRAME, BOOK_LAYERS, BOOK_SCALE_VAR, FOCUS } from '../config/shell'
 import { PAGE_H, PAGE_W } from '../config/stage';
 import type { JournalMarker } from '../domain/bookMarkers';
 import type { MarkerSlot } from '../domain/markerPlacement';
-import { edgeBox, stickyHeightPct, type EdgeKind, type MarkerEdge } from '../domain/markerGeometry';
 import { MARKER_CATALOG } from '../domain/catalog';
 import { EditableText } from '../edit/EditableText';
+import { markerBox, SPINE_CLIP } from './markerBox';
 import { RibbonVisual, StickyVisual, TabVisual } from './markers/MarkerVisual';
 
 interface MarkerLayerProps {
@@ -33,9 +33,6 @@ export interface MarkerEditing {
   /** Focus left the note: it is a plain note again. */
   onClose(): void;
 }
-
-/** Cuts a leaf's markers at its spine edge only; the other three sides stay open. */
-const SPINE_CLIP = { left: 'inset(-100% -100% -100% 0)', right: 'inset(-100% 0 -100% -100%)' } as const;
 
 const HIT = `calc(${MARKER_HIT_PX}px / var(${BOOK_SCALE_VAR}, 1))`;
 
@@ -111,9 +108,7 @@ function StickyEditor({ marker, editing }: { marker: JournalMarker; editing: Mar
 function MarkerView({ marker, interactive, selected, editing, rank }: { marker: JournalMarker; interactive: boolean; selected: boolean; editing?: MarkerEditing | null; rank: number }) {
   const { t } = useTranslation();
   const sticky = marker.kind === 'sticky';
-  const box: CSSProperties = sticky
-    ? { left: `${marker.x}%`, top: `${marker.y}%`, width: `${marker.w}%`, height: `${stickyHeightPct(marker.w ?? 0)}%`, transform: marker.rotation ? `rotate(${marker.rotation}deg)` : undefined }
-    : (({ x, y, w, h }) => ({ left: x, top: y, width: w, height: h }))(edgeBox(marker.kind as EdgeKind, marker.edge as MarkerEdge, marker.offset ?? 50));
+  const box = markerBox(marker);
   const label = t(`book.markers.${marker.kind}`);
   return (
     <div

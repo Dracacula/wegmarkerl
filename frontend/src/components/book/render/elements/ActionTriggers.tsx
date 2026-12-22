@@ -63,6 +63,7 @@ export function CountryTrigger({
   return (
     <button
       type="button"
+      data-drag-turns="true"
       className={cn(TRIGGER_CLASS, 'cursor-pointer')}
       aria-label={t(labelKey, { country: name })}
       onClick={() => open(code)}

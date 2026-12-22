@@ -83,6 +83,8 @@ function setViewport(desktop: boolean) {
 const open = (dto: SharedJournalDto) => render(<SharedJournalBook journal={dto} shareToken={TOKEN} />);
 const kinds = () => screen.queryAllByTestId('book-page').map((node) => node.getAttribute('data-page-kind'));
 
+const sticky = (id: string, pageId: string) => ({ id, kind: 'sticky' as const, pageId, edge: null, offset: null, colour: null, text: `note ${id}`, x: 10, y: 10, w: 20, rotation: 0, tint: 'butter', design: null, header: null, title: null });
+
 async function openBook() {
   fireEvent.click(screen.getAllByRole('button', { name: /next pages?/i })[0]);
   await waitFor(() => expect(screen.queryByTestId('book-cover')).toBeNull());
@@ -105,13 +107,19 @@ describe('SharedJournalBook', () => {
   });
 
   it('draws a sticky only on its shared page and keeps it inert', async () => {
-    const sticky = (id: string, pageId: string) => ({ id, kind: 'sticky' as const, pageId, edge: null, offset: null, colour: null, text: `note ${id}`, x: 10, y: 10, w: 20, rotation: 0, tint: 'butter', design: null, header: null, title: null });
     open(journal({ tripId: '00000000-0000-4000-8000-0000000000b1', markers: [sticky('here', 'op'), sticky('gone', 'deleted-page')] }));
     await openBook();
     const layer = screen.getByTestId('marker-layer');
     expect(within(layer).getByText('note here')).toBeTruthy();
     expect(within(layer).queryByText('note gone')).toBeNull();
     expect(within(layer).queryAllByRole('button')).toHaveLength(0);
+  });
+
+  it('lets a sticky peek out of the closed cover, from the markers it was given', async () => {
+    open(journal({ tripId: '00000000-0000-4000-8000-0000000000b1', markers: [{ ...sticky('here', 'op'), x: -8 }] }));
+    const layer = await screen.findByTestId('closed-book-markers');
+    expect(layer.querySelectorAll('[data-peek-id]')).toHaveLength(1);
+    expect(layer).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('shows begins-on line when beginsOn is set', async () => {

@@ -1,7 +1,10 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { newTurnDrive } from './turnDrive';
 import { useTurnGesture } from './useTurnGesture';
+
+const text = vi.hoisted(() => ({ isOnText: vi.fn(() => false) }));
+vi.mock('./textAt', () => text);
 
 beforeAll(() => {
   if (typeof globalThis.PointerEvent !== 'undefined') return;
@@ -31,6 +34,8 @@ function setup(context: { design: boolean; hasSelection: boolean } = { design: f
             <div data-testid="el" data-element-id="e1" />
             <div data-testid="marker" data-marker-id="m1" />
             <textarea data-testid="note-text" />
+            <button data-testid="photo" data-turn-through="true" />
+            <button data-testid="stamp" data-drag-turns="true" />
           </div>
         </div>
         <button data-testid="book-turn-next" data-turn-through="true" />
@@ -114,14 +119,88 @@ describe('useTurnGesture turn intent', () => {
   });
 
   describe('mouse and pen', () => {
+    afterEach(() => text.isOnText.mockReturnValue(false));
+    const pen = { ...mouse, pointerType: 'pen' };
+
     it.each([
-      ['read', false],
-      ['design', true],
-    ])('%s mode: a drag in the middle of the paper does not turn', (_mode, design) => {
-      const { onStart } = setup({ design, hasSelection: false });
-      swipe('paper-child', mouse);
+      ['mouse', mouse],
+      ['pen', pen],
+    ])('read mode: a %s drag from paper, an item or a photo turns', (_name, ptr) => {
+      for (const target of ['paper-child', 'el', 'photo', 'stamp']) {
+        const { onStart } = setup();
+        swipe(target, ptr);
+        expect(onStart).toHaveBeenCalledWith('next', expect.any(String));
+        cleanup();
+      }
+    });
+
+    it('read mode: a drag that starts on readable text is left to the selection; a finger still turns', () => {
+      text.isOnText.mockReturnValue(true);
+      const { onStart } = setup();
       swipe('el', mouse);
-      swipe('paper-child', { ...mouse, pointerType: 'pen' });
+      expect(onStart).not.toHaveBeenCalled();
+      swipe('el');
+      expect(onStart).toHaveBeenCalled();
+    });
+
+    it('design mode: a drag on empty paper turns, on an unselected item it does nothing', () => {
+      text.isOnText.mockReturnValue(true);
+      const { onStart } = setup({ design: true, hasSelection: false });
+      swipe('el', mouse);
+      expect(onStart).not.toHaveBeenCalled();
+      swipe('paper-child', mouse);
+      expect(onStart).toHaveBeenCalled();
+    });
+
+    it('design mode: with a selection a drag on empty paper only deselects', () => {
+      const { onStart } = setup({ design: true, hasSelection: true });
+      swipe('paper-child', mouse);
+      expect(onStart).not.toHaveBeenCalled();
+    });
+
+    it('a pending turn drag selects nothing and drags no image; after release both work again', () => {
+      setup();
+      const paper = screen.getByTestId('paper-child');
+      fireEvent.pointerDown(paper, { ...mouse, clientX: 300, clientY: 400 });
+      for (const type of ['selectstart', 'dragstart']) expect(fireEvent(paper, new Event(type, { bubbles: true, cancelable: true }))).toBe(false);
+      fireEvent.pointerUp(document.body, { ...mouse, clientX: 300, clientY: 400 });
+      for (const type of ['selectstart', 'dragstart']) expect(fireEvent(paper, new Event(type, { bubbles: true, cancelable: true }))).toBe(true);
+    });
+
+    it('a press released outside the book leaves nothing to start later', () => {
+      const { onStart } = setup();
+      fireEvent.pointerDown(screen.getByTestId('paper-child'), { ...mouse, clientX: 300, clientY: 400 });
+      fireEvent.pointerUp(document.body, { ...mouse, clientX: 300, clientY: 400 });
+      fireEvent.pointerMove(screen.getByTestId('book'), { ...mouse, clientX: 100, clientY: 400 });
+      expect(onStart).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['along the turn', 100, 400],
+      ['downwards', 302, 500],
+    ])('a drag on a photo %s does not open it', (_name, clientX, clientY) => {
+      setup();
+      const photo = screen.getByTestId('photo');
+      const open = vi.fn();
+      photo.addEventListener('click', open);
+      fireEvent.pointerDown(photo, { ...mouse, clientX: 300, clientY: 400 });
+      fireEvent.pointerMove(screen.getByTestId('book'), { ...mouse, clientX, clientY });
+      fireEvent.pointerUp(screen.getByTestId('book'), { ...mouse, clientX, clientY });
+      fireEvent.click(photo);
+      expect(open).not.toHaveBeenCalled();
+    });
+
+    it('a click on paper does not turn', () => {
+      const { onStart, onEdgeTap } = setup();
+      fireEvent.pointerDown(screen.getByTestId('paper-child'), { ...mouse, clientX: 300, clientY: 400 });
+      fireEvent.pointerUp(screen.getByTestId('book'), { ...mouse, clientX: 300, clientY: 400 });
+      expect(onStart).not.toHaveBeenCalled();
+      expect(onEdgeTap).not.toHaveBeenCalled();
+    });
+
+    it('a finger on a stamp keeps its press', () => {
+      const { onStart } = setup();
+      swipe('stamp');
       expect(onStart).not.toHaveBeenCalled();
     });
 

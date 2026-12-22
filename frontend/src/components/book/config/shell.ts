@@ -72,7 +72,7 @@ export const STRIP_GAP = 8;
  * `markers` holds marker tabs and ribbons; sticky notes start at `stickies` and count up among themselves;
  * the turning sheet and the toolbox lie above.
  */
-export const BOOK_LAYERS = { todayRibbon: 3, curl: 4, chapterTabs: 5, markers: 6, stickies: 7, selection: 1000 } as const;
+export const BOOK_LAYERS = { todayRibbon: 3, curl: 4, turn: 5, chapterTabs: 6, markers: 7, stickies: 8, selection: 1000 } as const;
 
 /** Page-stack edges, as many steps as the pages on that side justify. */
 export const PAGE_STACK = { maxSteps: 8 } as const;
@@ -105,10 +105,8 @@ export const RIBBON = {
   /** It stays this far inside the outer page edges, and this far clear of the spine fold. */
   edgePx: 8,
   foldPx: 4,
-  /** Press areas: the two ends in read mode, widened by `hitPad` on each side. */
+  /** The hover and design press areas are widened by this on each side. */
   hitPad: 16,
-  headHit: 18,
-  tailHit: 46,
   nudgePx: 5,
   /** Screen px a press may wander before it drags. */
   dragThresholdPx: 3,

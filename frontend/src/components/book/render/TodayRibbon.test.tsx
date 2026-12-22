@@ -24,12 +24,10 @@ beforeAll(() => {
 
 const props = (extra: Partial<TodayRibbonProps> = {}): TodayRibbonProps => ({
   placement: 'spread',
-  date: 'Mon, Jun 15',
-  day: { kind: 'today', number: 3 },
+  dayNumber: 3,
   design: false,
   selected: false,
   turning: false,
-  onOpen: vi.fn(),
   onSelect: vi.fn(),
   onMove: vi.fn(),
   ...extra,
@@ -49,51 +47,47 @@ describe('TodayRibbon on the desk', () => {
     expect(strip().style.zIndex).toBe(String(BOOK_LAYERS.todayRibbon));
   });
 
-  it('sits on the single page of the closed cover', () => {
-    render(<TodayRibbon {...props({ placement: 'cover', x: -40 })} />);
-    expect(parseFloat(strip().style.left)).toBeCloseTo(BOOK_FRAME.margin + PAGE_W * 0.6, 1);
-  });
-
-  it('in read mode takes a press on the head and the tail only', () => {
-    const onOpen = vi.fn();
-    render(<TodayRibbon {...props({ onOpen })} />);
+  it('in read mode is not a button and takes no press on the pages', () => {
+    render(<TodayRibbon {...props()} />);
+    expect(screen.queryByRole('button')).toBeNull();
     expect(strip().className).toContain('pointer-events-none');
     const head = screen.getByTestId('today-ribbon-head');
     const tail = screen.getByTestId('today-ribbon');
-    for (const end of [head, tail]) {
-      expect(end.tagName).toBe('BUTTON');
-      expect(end).toHaveAccessibleName('book.ribbon.goToToday:Mon, Jun 15');
-      fireEvent.click(end);
-    }
-    expect(tail.style.height).toBe(`${RIBBON.tailHit}px`);
-    expect(head.style.height).toBe(`${RIBBON.headHit}px`);
-    expect(onOpen).toHaveBeenCalledTimes(2);
+    expect(head.style.height).toBe(`${RIBBON.rise}px`);
+    expect(tail.style.height).toBe(`${RIBBON.drop}px`);
+    for (const end of [head, tail]) expect(end).toHaveAttribute('data-turn-through', 'true');
   });
 
   it.each([
-    [{ kind: 'today', number: 3 }, 'book.ribbon.tip.todayDay:3', 'book.ribbon.goToToday'],
-    [{ kind: 'latest', number: 5 }, 'book.ribbon.tip.latestDay:5', 'book.ribbon.goToLatest'],
-    [{ kind: 'first', number: 1 }, 'book.ribbon.tip.first:', 'book.ribbon.goToFirst'],
-    [{ kind: 'today' }, 'book.ribbon.tip.today:', 'book.ribbon.goToToday'],
-    [{ kind: 'latest' }, 'book.ribbon.tip.latest:', 'book.ribbon.goToLatest'],
-  ] as const)('says where it goes: %o', (day, tip, name) => {
-    render(<TodayRibbon {...props({ day })} />);
-    const tail = screen.getByTestId('today-ribbon');
-    expect(tail).toHaveAccessibleName(`${name}:Mon, Jun 15`);
-    expect(tail).toHaveAccessibleDescription(tip);
+    [3, 'book.ribbon.tip.todayDay:3'],
+    [undefined, 'book.ribbon.tip.today:'],
+  ] as const)('says which day it is on hover and to screen readers: %o', (dayNumber, text) => {
+    render(<TodayRibbon {...props({ dayNumber })} />);
+    expect(screen.getByTestId('today-ribbon-label')).toHaveTextContent(text);
+    expect(screen.getByTestId('today-ribbon-label').className).toContain('sr-only');
+    for (const tip of screen.getAllByRole('tooltip', { hidden: true })) {
+      expect(tip).toHaveTextContent(text);
+      expect(tip).toHaveAttribute('aria-hidden', 'true');
+    }
   });
 
-  it('hides while a page turns and fades back with the markers', () => {
+  it('hides while a page turns and fades back with the markers, also when it arrives with the page', () => {
     const { rerender } = render(<TodayRibbon {...props({ turning: true })} />);
-    expect(strip().style.opacity).toBe('0');
+    expect(strip().className).toContain('opacity-0');
     expect(screen.getByTestId('today-ribbon').style.pointerEvents).toBe('none');
     rerender(<TodayRibbon {...props()} />);
-    expect(strip().style.opacity).toBe('1');
+    expect(strip().className).toContain('opacity-100');
+    expect(strip().className).toContain('starting:opacity-0');
     expect(strip().style.transitionDuration).toBe(`${MARKER_FADE_MS}ms`);
   });
 });
 
 describe('TodayRibbon while designing', () => {
+  it('is a button named after the day', () => {
+    render(<TodayRibbon {...props({ design: true })} />);
+    expect(screen.getByRole('button', { name: 'book.ribbon.tip.todayDay:3' })).toBe(screen.getByTestId('today-ribbon'));
+  });
+
   const view = (extra: Partial<TodayRibbonProps>) =>
     render(
       <div style={{ [BOOK_SCALE_VAR]: 0.5 } as object}>
@@ -101,9 +95,9 @@ describe('TodayRibbon while designing', () => {
       </div>
     );
 
-  it('selects on the first press and neither jumps nor moves', () => {
-    const [onSelect, onOpen, onMove] = [vi.fn(), vi.fn(), vi.fn()];
-    view({ onSelect, onOpen, onMove });
+  it('selects on the first press and does not move', () => {
+    const [onSelect, onMove] = [vi.fn(), vi.fn()];
+    view({ onSelect, onMove });
     const ribbon = screen.getByTestId('today-ribbon');
     press(ribbon, 'pointerDown', 100);
     press(ribbon, 'pointerMove', 160);
@@ -111,7 +105,6 @@ describe('TodayRibbon while designing', () => {
     fireEvent.click(ribbon);
     expect(onSelect).toHaveBeenCalled();
     expect(onMove).not.toHaveBeenCalled();
-    expect(onOpen).not.toHaveBeenCalled();
     expect(screen.queryByTestId('ribbon-frame')).toBeNull();
   });
 

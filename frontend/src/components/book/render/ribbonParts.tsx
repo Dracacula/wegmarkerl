@@ -16,12 +16,12 @@ export function RibbonFrame() {
 }
 
 /** Shown on hover and keyboard focus of the `group` it sits in. */
-export function RibbonTip({ id, text, style }: { id: string; text: string; style: CSSProperties }) {
+export function RibbonTip({ text, style }: { text: string; style: CSSProperties }) {
   return (
     <span
-      id={id}
       role="tooltip"
-      className="pointer-events-none absolute left-1/2 hidden w-max whitespace-nowrap rounded-[var(--radius-control)] bg-[var(--book-pop)] px-2 py-1.5 text-[var(--book-ink)] shadow-[var(--book-shadow-pop)] group-hover:block group-has-[:focus-visible]:block"
+      aria-hidden="true"
+      className="pointer-events-none absolute left-1/2 hidden w-max whitespace-nowrap rounded-[var(--radius-control)] bg-[var(--book-pop)] px-2 py-1.5 text-[var(--book-ink)] shadow-[var(--book-shadow-pop)] group-hover:block"
       style={{ font: RIBBON_STYLE.tipFont, ...style }}
     >
       {text}
@@ -29,5 +29,8 @@ export function RibbonTip({ id, text, style }: { id: string; text: string; style
   );
 }
 
-/** Ribbons hide while a page turns and fade back with the markers. */
-export const ribbonFade = (turning: boolean): CSSProperties => ({ opacity: turning ? 0 : 1, transitionDuration: `${MARKER_FADE_MS}ms` });
+/** Ribbons hide while a page turns, and fade back with the markers, also when they arrive with a page. */
+export const ribbonFade = (turning: boolean): { className: string; style: CSSProperties } => ({
+  className: `transition-opacity motion-reduce:transition-none starting:opacity-0 ${turning ? 'opacity-0' : 'opacity-100'}`,
+  style: { transitionDuration: `${MARKER_FADE_MS}ms` },
+});

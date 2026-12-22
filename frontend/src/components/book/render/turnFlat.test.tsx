@@ -1,5 +1,6 @@
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BOOK_FRAME, BOOK_LAYERS } from '../config/shell';
 import { CoverBoardTurn } from './CoverBoard';
 import { TurnLayer } from './TurnLayer';
 import { newTurnDrive } from './turnDrive';
@@ -52,6 +53,27 @@ describe('the last frame of a turn equals the flat page', () => {
     expect(opacity('edges')).toBe(1);
     expect(opacity('board-back-gutter')).toBe(1);
     expect(screen.getByTestId('board-back').style.transform).toContain('translateZ(0px)');
+  });
+
+  it('cover: the board swings on the spine, so its landed face lies on the left page', () => {
+    render(<CoverBoardTurn dir="open" mode="spread" driver="auto" drive={{ current: newTurnDrive() }} front={null} back={null} onDone={() => {}} />);
+    const board = screen.getByTestId('board-back').parentElement!;
+    expect(board.style.left).toBe(`${-BOOK_FRAME.margin}px`);
+    expect(board.style.transformOrigin).toBe(`${BOOK_FRAME.margin}px 50%`);
+  });
+
+  it('a turning page stays under the chapter tabs, so they do not pop over it at the end', () => {
+    render(
+      <>
+        <TurnLayer from={{}} to={{}} dir="next" driver="auto" mode="spread" grab="bottom" drive={{ current: newTurnDrive() }} renderLeaf={() => null} onDone={() => {}} />
+        <CoverBoardTurn dir="open" mode="spread" driver="auto" drive={{ current: newTurnDrive() }} front={null} back={null} onDone={() => {}} />
+      </>
+    );
+    for (const id of ['book-turn', 'book-board']) {
+      const z = Number(screen.getByTestId(id).style.zIndex);
+      expect(z).toBeGreaterThan(BOOK_LAYERS.curl);
+      expect(z).toBeLessThan(BOOK_LAYERS.chapterTabs);
+    }
   });
 
   it('closing starts from the flat page', () => {

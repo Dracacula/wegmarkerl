@@ -5,6 +5,7 @@ import { useMediaQuery } from '@/lib/useMediaQuery';
 import type { JournalTripDto, SharedJournalDto } from '@/lib/types';
 import { coverLinenColor } from './config/frontMatter';
 import { DESK_BAR_H, SPREAD_MEDIA_QUERY } from './config/shell';
+import { PAGE_W } from './config/stage';
 import { canStep, chapterStrip, normalizeIndex } from './domain/bookNavigation';
 import { buildShareSequence, leafIndexOf, type BookLeaf } from './domain/bookSequence';
 import { parseChapterDocument } from './domain/chapterDocument';
@@ -16,6 +17,8 @@ import { FailedImagesProvider } from './render/FailedImages';
 import { BookActionsContext, type BookActions } from './render/BookActionsContext';
 import { BookShell } from './render/BookShell';
 import { MarkerLayer } from './render/MarkerLayer';
+import { ClosedBookMarkers } from './render/ClosedBookMarkers';
+import { peekingMarkers } from './domain/markerPeek';
 import { markerSlots } from './domain/markerPlacement';
 import { sharedMarkers } from './domain/bookMarkers';
 import { CoverBoard } from './render/CoverBoard';
@@ -148,6 +151,7 @@ export function SharedJournalBook({ journal, shareToken, appHeader, app }: Share
           leftOverlay={leftOverlay}
           rightOverlay={rightOverlay}
           fixtures={null}
+          behindCase={<ClosedBookMarkers peeks={peekingMarkers(markers, sequence, pageIdOf)} shown={!turning && view.right?.kind === 'cover'} offset={leftVoid ? PAGE_W : 0} />}
           markers={<MarkerLayer slots={shownMarkers} interactive={false} turning={turning} />}
         />
       </div>

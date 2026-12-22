@@ -34,6 +34,21 @@ export function contentsIndex(seq: readonly BookLeaf[]): number {
   return seq.findIndex((leaf) => leaf.kind === 'contents');
 }
 
+/** Tells whether a leaf is a day page of the server's today. */
+export function todayMatcher(
+  trips: readonly JournalTripDto[],
+  dayIdOf: (leaf: BookLeaf) => string | undefined,
+  today: string
+): (leaf: BookLeaf) => boolean {
+  const dates = new Map<string, string | null>();
+  for (const trip of trips) for (const day of trip.days ?? []) dates.set(day.dayId, day.date);
+  return (leaf) => {
+    if (!today || leaf.kind !== 'day') return false;
+    const dayId = dayIdOf(leaf);
+    return dayId !== undefined && dates.get(dayId) === today;
+  };
+}
+
 /** The first day page whose date is the server's today. */
 export function todayLeafIndex(
   seq: readonly BookLeaf[],
@@ -41,29 +56,7 @@ export function todayLeafIndex(
   dayIdOf: (leaf: BookLeaf) => string | undefined,
   today: string
 ): number {
-  if (!today) return -1;
-  const dates = new Map<string, string | null>();
-  for (const trip of trips) for (const day of trip.days ?? []) dates.set(day.dayId, day.date);
-  return seq.findIndex((leaf) => {
-    if (leaf.kind !== 'day') return false;
-    const dayId = dayIdOf(leaf);
-    return dayId !== undefined && dates.get(dayId) === today;
-  });
-}
-
-/** Where the today ribbon leads: today's day page, else the last day page that is not upcoming, else the first day page; -1 without day pages. */
-export function goToTodayIndex(
-  seq: readonly BookLeaf[],
-  trips: readonly JournalTripDto[],
-  dayIdOf: (leaf: BookLeaf) => string | undefined,
-  today: string
-): number {
-  const exact = todayLeafIndex(seq, trips, dayIdOf, today);
-  if (exact >= 0 || !today) return exact;
-  for (let index = seq.length - 1; index >= 0; index -= 1) {
-    if (seq[index].kind === 'day' && !seq[index].upcoming) return index;
-  }
-  return seq.findIndex((leaf) => leaf.kind === 'day');
+  return seq.findIndex(todayMatcher(trips, dayIdOf, today));
 }
 
 const DAY_MS = 86_400_000;

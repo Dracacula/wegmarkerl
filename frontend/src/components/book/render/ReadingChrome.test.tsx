@@ -111,37 +111,23 @@ describe('reading chrome', () => {
   });
   afterEach(() => vi.clearAllMocks());
 
-  describe('go to today', () => {
-    it('the ribbon jumps to the page of the server date', async () => {
+  describe('today ribbon', () => {
+    it('lies on the spread of the server date and on no other', async () => {
       setViewport(true);
       await mounted(TRIP_A);
-      fireEvent.click(screen.getByTestId('today-ribbon'));
+      expect(screen.queryByTestId('today-ribbon')).toBeNull();
+      fireEvent.keyDown(window, { key: 'ArrowRight' });
       await settled([`${TRIP_A}:a-d1`, `padding-${TRIP_B}`]);
+      expect(screen.getByTestId('today-ribbon')).toBeInTheDocument();
     });
 
-    it('lands on the last day page that has begun when no chapter has that day', async () => {
-      mocks.journal.mockResolvedValue(journal('2026-07-01'));
+    it.each(['2026-07-01', '2031-01-01', '2000-01-01'])('is absent from a book without a page for %s', async (today) => {
+      mocks.journal.mockResolvedValue(journal(today));
       setViewport(true);
       await mounted(TRIP_A);
-      fireEvent.click(screen.getByTestId('today-ribbon'));
+      fireEvent.keyDown(window, { key: 'ArrowRight' });
       await settled([`${TRIP_A}:a-d1`, `padding-${TRIP_B}`]);
-    });
-
-    it('reaches the last chapter once every day is past', async () => {
-      mocks.journal.mockResolvedValue(journal('2031-01-01'));
-      setViewport(true);
-      await mounted(TRIP_A);
-      fireEvent.click(screen.getByTestId('today-ribbon'));
-      await settled([`${TRIP_B}:b-op`, `${TRIP_B}:b-d0`]);
-    });
-
-    it('leads to the first day while every day page is still ahead', async () => {
-      mocks.journal.mockResolvedValue(journal('2000-01-01'));
-      setViewport(true);
-      await mounted(TRIP_A);
-      expect(screen.getByTestId('today-ribbon')).toHaveAccessibleName(/first day/i);
-      fireEvent.click(screen.getByTestId('today-ribbon'));
-      await settled([`${TRIP_A}:a-op`, `${TRIP_A}:a-d0`]);
+      expect(screen.queryByTestId('today-ribbon')).toBeNull();
     });
   });
 

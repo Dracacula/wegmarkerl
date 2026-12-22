@@ -166,6 +166,13 @@ async function mounted(initialTripId?: string) {
   return view;
 }
 
+/** A turn is ignored while one still runs, so each step waits for its own landing. */
+async function turnToPage(keys: string[]) {
+  await waitFor(() => expect(screen.queryByTestId('book-turn')).toBeNull());
+  fireEvent.keyDown(window, { key: 'ArrowRight' });
+  await settled(pageKeys, keys);
+}
+
 describe('JournalBook', () => {
   beforeAll(() => setAppLocale('en'));
   beforeEach(() => {
@@ -287,11 +294,15 @@ describe('JournalBook', () => {
     expect(screen.queryByTestId('book-page')).toBeNull();
   });
 
-  it('the today ribbon opens the page of the server date', async () => {
+  it('the today ribbon is drawn on the page of the server date only', async () => {
     setViewport(false);
-    await mounted();
-    fireEvent.click(screen.getByTestId('today-ribbon'));
-    await settled(pageKeys, [`${TRIP_A}:a-d1`]);
+    await mounted(TRIP_A);
+    await waitFor(() => expect(pageKeys().length).toBeGreaterThan(0));
+    expect(screen.queryByTestId('today-ribbon')).toBeNull();
+    await turnToPage([`${TRIP_A}:a-d0`]);
+    expect(screen.queryByTestId('today-ribbon')).toBeNull();
+    await turnToPage([`${TRIP_A}:a-d1`]);
+    expect(screen.getByTestId('today-ribbon')).toBeInTheDocument();
   });
 
   describe('the ribbon while designing', () => {
@@ -301,7 +312,16 @@ describe('JournalBook', () => {
 
     async function designing() {
       setViewport(true);
+      const journal = journalResponse();
+      const chapter = journal.trips[0].activeChapter!;
+      const doc = JSON.parse(chapter.documentJson) as { pages: JournalPageDocV2[] };
+      doc.pages[2].elements = [{ ...photo, id: 'photo-today' }];
+      chapter.documentJson = JSON.stringify(doc);
+      mocks.journal.mockResolvedValue(journal);
       await mounted(TRIP_A);
+      await settled(pageKeys, [`${TRIP_A}:a-op`, `${TRIP_A}:a-d0`]);
+      await turnToPage([`${TRIP_A}:a-d1`, `padding-${TRIP_B}`]);
+      await waitFor(() => expect(screen.queryByTestId('book-turn')).toBeNull());
       fireEvent.click(await screen.findByTestId('design-toggle'));
       await waitFor(() => expect(screen.getByTestId('book')).toHaveAttribute('data-design', 'true'));
     }
@@ -324,7 +344,7 @@ describe('JournalBook', () => {
 
     it('gives its selection up to an element and takes it from one', async () => {
       await designing();
-      const element = () => document.querySelector<HTMLElement>('[data-element-id="photo-1"]')!;
+      const element = () => document.querySelector<HTMLElement>('[data-element-id="photo-today"]')!;
       const tap = () => {
         fireEvent.pointerDown(element(), { pointerId: 4, button: 0, clientX: 10, clientY: 10 });
         fireEvent.pointerUp(element(), { pointerId: 4, button: 0, clientX: 10, clientY: 10 });
@@ -357,18 +377,20 @@ describe('JournalBook', () => {
     expect(element.closest('.isolate')).not.toBeNull();
   });
 
-  it('a swipe that starts on the phone ribbon turns the page and does not jump to today', async () => {
+  it('a swipe that starts on the phone ribbon turns the page', async () => {
     setViewport(false);
     await mounted(TRIP_A);
+    await settled(pageKeys, [`${TRIP_A}:a-op`]);
+    await turnToPage([`${TRIP_A}:a-d0`]);
+    await turnToPage([`${TRIP_A}:a-d1`]);
+    await waitFor(() => expect(screen.queryByTestId('book-turn')).toBeNull());
     const ribbon = screen.getByTestId('today-ribbon');
     const book = screen.getByTestId('book');
-    await waitFor(() => expect(pageKeys().length).toBeGreaterThan(0));
     const before = pageKeys();
     fireEvent.pointerDown(ribbon, { pointerId: 3, pointerType: 'touch', clientX: 200, clientY: 700, button: 0 });
     fireEvent.pointerMove(book, { pointerId: 3, clientX: 100, clientY: 700 });
     expect(await screen.findByTestId('book-turn')).toBeInTheDocument();
     fireEvent.pointerUp(book, { pointerId: 3 });
-    fireEvent.click(ribbon);
     await waitFor(() => expect(screen.queryByTestId('book-turn')).toBeNull());
     expect(pageKeys()).not.toEqual(before);
   });
@@ -498,7 +520,7 @@ describe('JournalBook', () => {
       await waitFor(() => expect(screen.queryByTestId('book-turn')).toBeNull());
     });
 
-    it('keys, tabs and the ribbon are ignored while a turn runs', async () => {
+    it('keys and tabs are ignored while a turn runs', async () => {
       setViewport(true);
       await mounted(TRIP_A);
       fireEvent.keyDown(window, { key: 'ArrowRight' });
@@ -507,7 +529,6 @@ describe('JournalBook', () => {
       fireEvent.keyDown(window, { key: 'ArrowLeft' });
       const tab = screen.getAllByTestId('chapter-tab').find((el) => el.textContent?.includes('Trip B'))!;
       fireEvent.click(tab);
-      fireEvent.click(screen.getByTestId('today-ribbon'));
       await settled(pageKeys, [`${TRIP_A}:a-d1`, `padding-${TRIP_B}`]);
       expect(screen.queryByTestId('book-turn')).toBeNull();
     });

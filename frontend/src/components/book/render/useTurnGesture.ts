@@ -3,6 +3,7 @@ import { EDGE_TAP_PX, TOP_GRAB_FRACTION, TURN_HORIZONTAL_RATIO, TURN_START_PX } 
 import { edgeTapDirection, turnIntent, type PressTarget } from '../domain/turnIntent';
 import { lostOwnCapture } from '../pointerCapture';
 import { itemUnderControl } from '../yieldToItem';
+import { isOnText } from './textAt';
 import type { TurnDirection } from './TurnLayer';
 import type { TurnDrive } from './turnDrive';
 
@@ -15,6 +16,8 @@ const ELEMENT = '[data-element-id]';
 const MARKER = '[data-marker-id]';
 /** A photo that opens full size on a tap still gives way to a swipe: only a drag turns the page, a tap never does. */
 const SWIPE_THROUGH = '[data-turn-through="true"]';
+/** A control that a mouse or pen may drag past to turn; a finger's press stays with it. */
+const DRAG_TURNS = '[data-drag-turns="true"]';
 const PAPER = '[data-testid="book-page"], [data-testid="book-cover"]';
 const LEAF = '[data-testid="book-leaf-left"], [data-testid="book-leaf-right"]';
 const LEFT_LEAF = '[data-testid="book-leaf-left"]';
@@ -30,6 +33,9 @@ interface Gesture {
   vx: number;
   started: boolean;
   dead: boolean;
+  pointerType: 'mouse' | 'pen' | 'touch';
+  /** Gives the page its native selection and drag back. */
+  release(): void;
   /** A grabbed corner turns its own way only. */
   curl?: TurnDirection;
   tap?: { pointerType: 'mouse' | 'pen' | 'touch'; box: { left: number; right: number }; outerLeft: boolean; outerRight: boolean };
@@ -58,14 +64,34 @@ function swallowNextClick() {
   setTimeout(() => window.removeEventListener('click', stop, { capture: true }), 0);
 }
 
-/** Pointer handlers for a horizontal drag on a page curl, or by finger on empty paper. React hears only the start; every move after it is a ref write. */
+/** A mouse or pen press that may become a turn selects no text and drags no image until it is let go, wherever that happens. */
+function holdNativeDrag(onLetGo: () => void): () => void {
+  const stop = (event: Event) => event.preventDefault();
+  const release = () => {
+    document.removeEventListener('selectstart', stop);
+    document.removeEventListener('dragstart', stop);
+    window.removeEventListener('pointerup', letGo);
+    window.removeEventListener('pointercancel', letGo);
+  };
+  const letGo = () => {
+    release();
+    onLetGo();
+  };
+  document.addEventListener('selectstart', stop);
+  document.addEventListener('dragstart', stop);
+  window.addEventListener('pointerup', letGo);
+  window.addEventListener('pointercancel', letGo);
+  return release;
+}
+
+/** Pointer handlers for a horizontal drag on a page curl or on the paper. React hears only the start; every move after it is a ref write. */
 export function useTurnGesture({ enabled, canStep, onStart, onEdgeTap, context, drive }: Options) {
   const gesture = useRef<Gesture | null>(null);
 
-  const classify = (target: Element): PressTarget => {
+  const classify = (target: Element, fine: boolean): PressTarget => {
     if (target.closest(TURN_CURL)) return 'turn-curl';
     const control = target.closest(CONTROL);
-    if (control && !control.matches(SWIPE_THROUGH)) return 'control';
+    if (control && !control.matches(fine ? `${SWIPE_THROUGH}, ${DRAG_TURNS}` : SWIPE_THROUGH)) return 'control';
     if (target.closest(MARKER)) return 'marker';
     return target.closest(ELEMENT) ? 'element' : 'empty-paper';
   };
@@ -74,22 +100,34 @@ export function useTurnGesture({ enabled, canStep, onStart, onEdgeTap, context, 
     if (!enabled || event.button > 0 || !(event.target instanceof Element)) return;
     const target = itemUnderControl(event.target, event.clientX, event.clientY) ?? event.target;
     const active = document.activeElement;
-    const pressTarget = classify(target);
     const pointerType = event.pointerType === 'touch' || event.pointerType === 'pen' ? event.pointerType : 'mouse';
+    const fine = pointerType !== 'touch';
+    const pressTarget = classify(target, fine);
+    const mode = target.closest('[data-mode]')?.getAttribute('data-mode') === 'design' ? 'design' : 'read';
     const intent = turnIntent({
-      mode: target.closest('[data-mode]')?.getAttribute('data-mode') === 'design' ? 'design' : 'read',
+      mode,
       hasSelection: context.current.hasSelection,
       isEditingText: active instanceof Element && event.currentTarget.contains(active) && active.matches(TEXT_FIELD),
       pressTarget,
       pointerType,
+      onText: fine && mode === 'read' && isOnText(target, event.clientX, event.clientY),
     });
     const paper = target.closest(PAPER) ?? (target.closest(SWIPE_THROUGH) ? (target.closest(LEAF) ?? event.currentTarget.querySelector(RIGHT_LEAF))?.querySelector(PAPER) : null);
     if (intent !== 'turn' || !paper) return;
     const box = paper.getBoundingClientRect();
     const leaf = paper.closest(LEAF);
     const siblings = leaf?.parentElement;
+    gesture.current?.release();
+    const id = event.pointerId;
+    const release = fine
+      ? holdNativeDrag(() => {
+          if (gesture.current?.id === id && !gesture.current.started) gesture.current = null;
+        })
+      : () => {};
     gesture.current = {
-      id: event.pointerId,
+      id,
+      pointerType,
+      release,
       x0: event.clientX,
       y0: event.clientY,
       grab: box.height > 0 && (event.clientY - box.top) / box.height < TOP_GRAB_FRACTION ? 'top' : 'bottom',
@@ -145,8 +183,10 @@ export function useTurnGesture({ enabled, canStep, onStart, onEdgeTap, context, 
     const g = gesture.current;
     if (!g || event.pointerId !== g.id) return;
     gesture.current = null;
+    g.release();
     if (g.curl) event.currentTarget.style.cursor = '';
     if (!g.started) {
+      if (g.pointerType !== 'touch' && Math.hypot(event.clientX - g.x0, event.clientY - g.y0) > TURN_START_PX) swallowNextClick();
       const dir = !cancelled && g.tap && Math.hypot(event.clientX - g.x0, event.clientY - g.y0) <= TURN_START_PX
         ? edgeTapDirection({ intent: 'turn', x: g.x0, px: EDGE_TAP_PX, ...g.tap })
         : null;

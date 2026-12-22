@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, type CSSProperties, type MutableRefObject, type ReactNode } from 'react';
 import { COVER_BOARD, COVER_BOARD_PX, TURN_STYLE } from '../config/motion';
 import { PAGE_H, PAGE_W } from '../config/stage';
-import { BOARD_RADIUS, BOOK_FRAME, BOOK_FRAME_STYLE } from '../config/shell';
+import { BOARD_RADIUS, BOOK_FRAME, BOOK_FRAME_STYLE, BOOK_LAYERS } from '../config/shell';
 import { coverSlideOffset, easeInOutQuad, easeOutCubic, shouldComplete, turnFlatness } from '../domain/turnGeometry';
 import type { BookMode } from '../domain/stageScale';
 import type { TurnDriver } from './TurnLayer';
@@ -157,21 +157,21 @@ export function CoverBoardTurn({ dir, mode, driver, drive, front, back, onDone }
     };
   }, [dir, mode, driver, drive]);
 
-  const origin: CSSProperties = { transformOrigin: '0 50%' };
+  const hinge: CSSProperties = { transformOrigin: `${BOOK_FRAME.margin}px 50%` };
   return (
     <div
       ref={rootRef}
       data-testid="book-board"
       data-board-dir={dir}
       aria-hidden="true"
-      className="pointer-events-none absolute left-0 top-0 z-10"
-      style={{ width: PAGE_W, height: PAGE_H, perspective: COVER_BOARD.perspective, perspectiveOrigin: '0 50%' }}
+      className="pointer-events-none absolute left-0 top-0"
+      style={{ width: PAGE_W, height: PAGE_H, zIndex: BOOK_LAYERS.turn, perspective: COVER_BOARD.perspective, perspectiveOrigin: '0 50%' }}
     >
       <div
         ref={castRef}
-        style={{ position: 'absolute', left: -BOOK_FRAME.margin, top: -BOOK_FRAME.margin / 2, width: BOARD_W, height: BOARD_H - BOOK_FRAME.margin, ...origin, background: TURN_STYLE.boardShadow, filter: `blur(${COVER_BOARD.castBlurPx}px)` }}
+        style={{ position: 'absolute', left: -BOOK_FRAME.margin, top: -BOOK_FRAME.margin / 2, width: BOARD_W, height: BOARD_H - BOOK_FRAME.margin, ...hinge, background: TURN_STYLE.boardShadow, filter: `blur(${COVER_BOARD.castBlurPx}px)` }}
       />
-      <div ref={boardRef} style={{ position: 'absolute', left: -BOOK_FRAME.margin, top: -BOOK_FRAME.margin, width: BOARD_W, height: BOARD_H, ...origin, transformStyle: 'preserve-3d' }}>
+      <div ref={boardRef} style={{ position: 'absolute', left: -BOOK_FRAME.margin, top: -BOOK_FRAME.margin, width: BOARD_W, height: BOARD_H, ...hinge, transformStyle: 'preserve-3d' }}>
         <div style={{ ...FACE, borderRadius: BOARD_RADIUS.single }}>
           <div style={{ position: 'absolute', left: BOOK_FRAME.margin, top: BOOK_FRAME.margin }}>{front}</div>
           <span style={SHADE} />
@@ -185,7 +185,7 @@ export function CoverBoardTurn({ dir, mode, driver, drive, front, back, onDone }
         </div>
         <i
           ref={edgeRef}
-          style={{ position: 'absolute', left: BOARD_W, top: 3, width: COVER_BOARD_PX, height: BOARD_H - 6, ...origin, transform: 'rotateY(90deg)', background: 'var(--book-linen-edge)' }}
+          style={{ position: 'absolute', left: BOARD_W, top: 3, width: COVER_BOARD_PX, height: BOARD_H - 6, transformOrigin: '0 50%', transform: 'rotateY(90deg)', background: 'var(--book-linen-edge)' }}
         />
       </div>
     </div>

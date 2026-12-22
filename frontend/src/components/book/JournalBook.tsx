@@ -4,6 +4,7 @@ import { useOptionalAuth } from '@/app/AuthContext';
 import { api } from '@/lib/api';
 import { coverLinenColor } from './config/frontMatter';
 import { LANDSCAPE_PHONE, RIBBON } from './config/shell';
+import { PAGE_W } from './config/stage';
 import {
   buildTabItems,
   canStep,
@@ -11,9 +12,9 @@ import {
   chapterTitle,
   contentsIndex,
   daysUntilStart,
-  goToTodayIndex,
   normalizeIndex,
   todayLeafIndex,
+  todayMatcher,
   visibleTabs,
   type TabItem,
 } from './domain/bookNavigation';
@@ -39,10 +40,12 @@ import { BookActionsContext, type BookActions } from './render/BookActionsContex
 import { markerSlots } from './domain/markerPlacement';
 import { BookShell } from './render/BookShell';
 import { MarkerLayer } from './render/MarkerLayer';
+import { ClosedBookMarkers } from './render/ClosedBookMarkers';
+import { peekingMarkers } from './domain/markerPeek';
 import { ChapterEdgeBand } from './render/ChapterEdgeBand';
 import { PhoneChapterFlags } from './render/PhoneChapterFlags';
 import { ChapterTabs } from './render/ChapterTabs';
-import { TodayRibbon, type RibbonDay } from './render/TodayRibbon';
+import { TodayRibbon } from './render/TodayRibbon';
 import type { RibbonPlacement } from './domain/ribbonPlacement';
 import { FrontMatterLeaf, type FrontMatter } from './render/FrontMatterLeaf';
 import { UpcomingSlip } from './render/UpcomingSlip';
@@ -53,7 +56,6 @@ import { DeskActions } from './render/DeskActions';
 import { deskActionItems } from './render/deskActionItems';
 import { saveState, syncEntries } from './render/saveState';
 import type { BookAppChrome } from './render/BookAppChrome';
-import { formatPageDate } from './render/pageDates';
 import { phoneChrome } from './render/phoneChrome';
 import { pagerState } from './render/pagerState';
 import { useBookLayout } from './render/useBookLayout';
@@ -139,14 +141,16 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
   const chapterLeaf = [view.right, view.left].find((leaf) => leaf?.tripId && leaf.kind !== 'padding');
   const chapterTab = useChapterTab({ tripId: chapterLeaf?.tripId, look: chapterLeaf?.tripId ? chapterLooks.get(chapterLeaf.tripId) : undefined, edits });
   const pageIdOf = (leaf: BookLeaf) => (leaf.tripId && leaf.pageIndex !== undefined ? chapter(leaf.tripId)?.doc.pages[leaf.pageIndex]?.id : undefined);
-  const ribbonPlacement: RibbonPlacement = mode === 'single' ? 'single' : shown.length === 1 && shownIndex === 0 ? 'cover' : 'spread';
+  const ribbonPlacement: RibbonPlacement = mode === 'single' ? 'single' : 'spread';
+  const dayIdOf = (leaf: BookLeaf) => (leaf.tripId && leaf.pageIndex !== undefined ? chapter(leaf.tripId)?.doc.pages[leaf.pageIndex]?.dayId ?? undefined : undefined);
+  const todayLeaf = [view.left, view.right].find((leaf) => leaf && todayMatcher(trips, dayIdOf, today)(leaf));
   const design = useDesignSession({
     book: bookState,
     markers: { list: book.doc.markers, edits, view: { left: view.left, right: view.right }, pageIdOf },
     onHoldEdge: (dir) => step(dir === 'next' ? 1 : -1),
     visible,
     trayVariant,
-    ribbon: { x: book.doc.ribbon?.x, placement: ribbonPlacement, edits },
+    ribbon: { x: book.doc.ribbon?.x, placement: ribbonPlacement, shown: todayLeaf !== undefined, edits },
     pickPhoto: photos.open,
     pageTabs: [bookplateTab, contentsTab, chapterTab].filter((tab) => tab !== undefined),
   });
@@ -252,16 +256,9 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
   const { shown: tabItems, hidden } = visibleTabs(tabs);
 
   const selectTab = (item: TabItem) => goTo(item.kind === 'contents' ? contentsIndex(sequence) : chapterOpenerIndex(sequence, item.tripId!));
-  const dayIdOf = (leaf: BookLeaf) => (leaf.tripId && leaf.pageIndex !== undefined ? chapter(leaf.tripId)?.doc.pages[leaf.pageIndex]?.dayId ?? undefined : undefined);
   const todayIndex = todayLeafIndex(sequence, trips, dayIdOf, today);
-  const goToIndex = goToTodayIndex(sequence, trips, dayIdOf, today);
-  const goToDayId = goToIndex >= 0 ? dayIdOf(sequence[goToIndex]) : undefined;
-  const goToDay = trips.flatMap((trip) => trip.days ?? []).find((day) => day.dayId === goToDayId);
-  const goToDate = goToDay?.date ?? today;
-  const ribbonDay: RibbonDay = {
-    kind: goToIndex === todayIndex ? 'today' : sequence[goToIndex]?.upcoming ? 'first' : 'latest',
-    number: goToDay?.dayNumber ?? undefined,
-  };
+  const todayDayId = todayLeaf && dayIdOf(todayLeaf);
+  const todayNumber = trips.flatMap((trip) => trip.days ?? []).find((day) => day.dayId === todayDayId)?.dayNumber;
   if (activeTripId) lastChapterId.current = activeTripId;
   const openTripId = (todayIndex >= 0 ? sequence[todayIndex].tripId : undefined) ?? lastChapterId.current;
   const coverPhotoId = book.doc.cover.photoAttachmentId;
@@ -389,11 +386,12 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
           hasSelection={design.selectedId !== undefined || design.markerId !== null}
           tray={onCover ? coverToolbox.node : design.tray}
           landscapePhone={landscapePhone}
-          footSpace={mode === 'single' && goToIndex >= 0 ? RIBBON.phone.tailBelow : undefined}
+          footSpace={mode === 'single' && todayIndex >= 0 ? RIBBON.phone.tailBelow : undefined}
           turning={turning}
           designing={design.design}
           leftOverlay={leftOverlay}
           rightOverlay={rightOverlay}
+          behindCase={<ClosedBookMarkers peeks={peekingMarkers(book.doc.markers, sequence, pageIdOf)} shown={!turning && view.right?.kind === 'cover'} offset={leftVoid ? PAGE_W : 0} />}
           markers={<MarkerLayer slots={shownMarkers} interactive={design.design} selectedId={design.markerId} turning={turning} editing={design.editing} />}
           fixtures={
             <>
@@ -405,18 +403,16 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
                   {pages.addButton(view.right, 'foreEdge')}
                 </>
               )}
-              {goToIndex >= 0 && (
+              {todayLeaf && (
                 <TodayRibbon
                   placement={ribbonPlacement}
                   x={book.doc.ribbon?.x}
-                  day={ribbonDay}
+                  dayNumber={todayNumber ?? undefined}
                   design={design.design}
                   selected={design.ribbon.selected}
                   turning={turning}
                   onSelect={design.ribbon.select}
                   onMove={design.ribbon.move}
-                  date={formatPageDate(goToDate, i18n.language, { weekday: 'short', day: 'numeric', month: 'short' })}
-                  onOpen={() => goTo(goToIndex)}
                 />
               )}
             </>

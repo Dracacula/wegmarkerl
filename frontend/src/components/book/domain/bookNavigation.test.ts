@@ -12,7 +12,6 @@ import {
   todayLeafIndex,
   chapterStrip,
   daysUntilStart,
-  goToTodayIndex,
   visibleTabs,
 } from './bookNavigation';
 import type { BookLeaf } from './bookSequence';
@@ -90,17 +89,6 @@ describe('book navigation', () => {
       ['custom', null, 5, false],
       ['day', null, 6, true],
     ]);
-  });
-
-  it('goes to the last day page that is not upcoming when no day is today', () => {
-    const trips = [trip('A', [['d0', '2026-06-14']]), trip('B')];
-    const dayIdOf = (l: BookLeaf) => (l.key === 'a:d0' ? 'd0' : undefined);
-    expect(goToTodayIndex(SEQ, trips, dayIdOf, '2026-06-14')).toBe(5);
-    expect(goToTodayIndex(SEQ, trips, dayIdOf, '2026-06-20')).toBe(5);
-    const upcoming = SEQ.map((l) => (l.key === 'a:d0' ? { ...l, upcoming: true } : l));
-    expect(goToTodayIndex(upcoming, trips, dayIdOf, '2026-06-10')).toBe(5);
-    expect(goToTodayIndex(SEQ.filter((l) => l.kind !== 'day'), trips, dayIdOf, '2026-06-10')).toBe(-1);
-    expect(goToTodayIndex(SEQ, trips, dayIdOf, '')).toBe(-1);
   });
 
   it('counts the days until a chapter starts and nothing once it has', () => {

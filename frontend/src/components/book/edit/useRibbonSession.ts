@@ -7,6 +7,8 @@ import type { BookEdits } from './useBookEdits';
 export interface RibbonTarget {
   x: number | undefined;
   placement: RibbonPlacement;
+  /** Today's page is on screen, so the ribbon is too. */
+  shown: boolean;
   edits: BookEdits;
 }
 

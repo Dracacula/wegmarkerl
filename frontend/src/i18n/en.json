@@ -922,15 +922,9 @@
     },
     "ribbon": {
       "today": "Today",
-      "goToToday": "Go to today, {{date}}",
-      "goToLatest": "Go to the latest day, {{date}}",
-      "goToFirst": "Go to the first day, {{date}}",
       "tip": {
         "today": "Today",
-        "todayDay": "Today: Day {{day}}",
-        "latest": "Last day",
-        "latestDay": "Last day: Day {{day}}",
-        "first": "First day"
+        "todayDay": "Today: Day {{day}}"
       }
     },
     "lightbox": {

@@ -1,8 +1,8 @@
 import { RIBBON } from '../config/shell';
 import { PAGE_W } from '../config/stage';
 
-/** `spread` is measured from the spine; `cover` and `single` show one page and are measured from its left edge. */
-export type RibbonPlacement = 'spread' | 'cover' | 'single';
+/** `spread` is measured from the spine; `single` shows one page and is measured from its left edge. */
+export type RibbonPlacement = 'spread' | 'single';
 
 const pct = (units: number) => (units / PAGE_W) * 100;
 const round = (value: number) => Math.round(value * 100) / 100;

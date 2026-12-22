@@ -169,7 +169,7 @@ export function useDesignSession({ book, markers, onHoldEdge, visible, trayVaria
   const ribbonSession = useRibbonSession({
     ...ribbon,
     design,
-    blocked: selected !== null || markerSession.markerId !== null,
+    blocked: !ribbon.shown || selected !== null || markerSession.markerId !== null,
     onSelected: () => {
       setSelected(null);
       markerSession.reset();

@@ -216,22 +216,12 @@ describe('desk without chrome', () => {
       expect(position).toHaveTextContent(/^Pages \d+ and \d+ of \d+$/);
     });
 
-    it('the ribbon is the only way to today and names the date', async () => {
+    it('the ribbon says which day today is', async () => {
       setViewport(true);
       await mounted(TRIP_A);
-      const ribbon = screen.getByTestId('today-ribbon');
-      expect(ribbon).toHaveAccessibleName('Go to today, Mon, Jun 15');
-      fireEvent.click(ribbon);
+      fireEvent.keyDown(window, { key: 'ArrowRight' });
       await settled([`${TRIP_A}:a-d1`, `padding-${TRIP_B}`]);
-    });
-  });
-
-  describe('ribbon fallback', () => {
-    it('names the date of the page it lands on when today is on no page', async () => {
-      mocks.journal.mockResolvedValue({ ...journal, today: '2026-07-01' });
-      setViewport(true);
-      await mounted(TRIP_A);
-      expect(screen.getByTestId('today-ribbon')).toHaveAccessibleName('Go to the latest day, Mon, Jun 15');
+      expect(screen.getByTestId('today-ribbon-label')).toHaveTextContent('Today: Day 2');
     });
   });
 
