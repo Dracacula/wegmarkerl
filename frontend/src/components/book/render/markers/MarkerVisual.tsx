@@ -1,29 +1,34 @@
 import type { ReactNode } from 'react';
 import type { CSSProperties } from 'react';
-import { MARKER_STYLE, RIBBON_SHAPE } from '../../config/markers';
+import { MARKER_SIZES, MARKER_STYLE } from '../../config/markers';
+import { RIBBON, RIBBON_STYLE } from '../../config/shell';
 import { CHAPTER_COLOUR_TOKENS, CHAPTER_INK_TOKENS } from '../../config/contentsDesigns';
 import type { JournalMarker } from '../../domain/bookMarkers';
 import { MARKER_CATALOG, TAB_COLOURS } from '../../domain/catalog';
 import type { MarkerEdge } from '../../domain/markerGeometry';
+import { DEFAULT_RIBBON_COLOUR, type ShownMarker } from '../../domain/markerLooks';
 import { StickyHint, StickyPaper, StickyText } from '../StickyPaper';
 
 const colourOf = (id: string | undefined): string => CHAPTER_COLOUR_TOKENS[id ?? ''] ?? CHAPTER_COLOUR_TOKENS[TAB_COLOURS[0]];
 const inkOf = (id: string | undefined): string => CHAPTER_INK_TOKENS[id ?? ''] ?? CHAPTER_INK_TOKENS[TAB_COLOURS[0]];
 
-export function RibbonVisual({ marker }: { marker: JournalMarker }) {
-  const shape = RIBBON_SHAPE[marker.edge as MarkerEdge] ?? RIBBON_SHAPE.top;
-  const brass = (marker.colour ?? 'brass') === 'brass';
+/** The shadow sits on a wrapper: the clip would cut it off. */
+export function RibbonVisual({ marker }: { marker: ShownMarker }) {
+  const { shadow, clip, stitch } = RIBBON_STYLE;
+  const brass = (marker.colour ?? DEFAULT_RIBBON_COLOUR) === DEFAULT_RIBBON_COLOUR;
+  const line = (place: CSSProperties) => <span className="absolute inset-x-0" style={{ ...place, height: stitch.h, background: stitch.colour }} />;
   return (
-    <span
-      aria-hidden="true"
-      className="absolute inset-0"
-      style={{
-        clipPath: shape.clip,
-        background: brass ? undefined : colourOf(marker.colour),
-        backgroundImage: brass ? `var(--book-ribbon)` : undefined,
-        filter: `drop-shadow(${MARKER_STYLE.ribbonShadow})`,
-      }}
-    />
+    <span aria-hidden="true" data-ribbon-colour={marker.colour} className="absolute inset-0" style={{ filter: shadow, ...(marker.today && { insetInline: (MARKER_SIZES.ribbon.along - RIBBON.w) / 2 }) }}>
+      <span className="absolute inset-0" style={{ background: brass ? 'var(--book-ribbon)' : colourOf(marker.colour), clipPath: marker.today ? clip.today : clip.page }}>
+        {marker.today && (
+          <>
+            {line({ top: stitch.head })}
+            {line({ bottom: stitch.tail[0] })}
+            {line({ bottom: stitch.tail[1] })}
+          </>
+        )}
+      </span>
+    </span>
   );
 }
 
@@ -68,4 +73,10 @@ export function StickyVisual({ marker, hints, title, body }: { marker: JournalMa
       </StickyPaper>
     </div>
   );
+}
+
+export function MarkerVisual({ marker, hints }: { marker: ShownMarker; hints?: { title: string; body: string } }) {
+  if (marker.kind === 'ribbon') return <RibbonVisual marker={marker} />;
+  if (marker.kind === 'tab') return <TabVisual marker={marker} />;
+  return <StickyVisual marker={marker} hints={hints} />;
 }

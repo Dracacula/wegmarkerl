@@ -1,3 +1,5 @@
+import { useRef, type MouseEvent, type PointerEvent } from 'react';
+
 export const PAGE = '[data-testid="book-page"]';
 export const TURN_LAYERS = '[data-testid="book-turn"], [data-testid="book-board"], [data-testid="book-fade"]';
 
@@ -10,4 +12,18 @@ export function itemUnderControl(target: Element, x: number, y: number): Element
   const hit = document.elementsFromPoint?.(x, y).find((node) => node.closest('[data-element-id]'));
   const page = hit?.closest<HTMLElement>(PAGE);
   return hit && page?.dataset.mode === 'design' && !page.closest(TURN_LAYERS) ? hit : null;
+}
+
+/** Spread `props` on such a control; `keeps` says whether a click is its own. A click from the keyboard always is. */
+export function useYieldingPress() {
+  const yielded = useRef(false);
+  return {
+    props: {
+      [YIELDS_TO_ITEMS]: 'true',
+      onPointerDown: (event: PointerEvent) => {
+        yielded.current = itemUnderControl(event.currentTarget, event.clientX, event.clientY) !== null;
+      },
+    },
+    keeps: (event: MouseEvent) => event.detail === 0 || !yielded.current,
+  };
 }

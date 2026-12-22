@@ -199,7 +199,7 @@ async function run(page, baseUrl, shot, touch, cdp, label) {
       assert.equal(placed.text, STICKY_TEXT, `${label}: the sticky text was not saved`);
       await page.reload();
       await page.getByTestId('book').waitFor({ timeout: LIMITS.waitMs });
-      for (let turns = 0; turns <= MAX_TURNS && (await page.locator(`[data-marker-id="${sticky.id}"]`).count()) === 0; turns += 1) {
+      for (let turns = 0; turns <= MAX_TURNS && (await page.locator('[data-marker-leaf-key]').filter({ has: page.locator(`[data-marker-id="${sticky.id}"]`) }).count()) === 0; turns += 1) {
         await page.keyboard.press('ArrowRight');
         await waitForTurnEnd(page);
         await page.waitForTimeout(SETTLE_MS);

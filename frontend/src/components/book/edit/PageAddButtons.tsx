@@ -2,7 +2,7 @@ import { useState, type CSSProperties } from 'react';
 import { ChevronLeft, LayoutGrid, Plus, StickyNote, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Popover } from '@/components/ui';
-import { ADD_PAGE_BUTTON, BOOK_SCALE_VAR, FOCUS, PAGE_RAIL } from '../config/shell';
+import { ADD_PAGE_BUTTON, BOOK_LAYERS, BOOK_SCALE_VAR, FOCUS, PAGE_RAIL } from '../config/shell';
 import { LAYOUTS } from '../domain/catalog';
 import { LayoutThumbnail } from './LayoutPicker';
 
@@ -89,10 +89,10 @@ export function PageAddButton({ placement, after, restorable, onAdd, onRestore }
             data-no-book-swipe="true"
             aria-label={label}
             title={label}
-            className={`relative z-[5] grid shrink-0 place-items-center rounded-full p-0 ${ADD_PAGE_BUTTON.rest} ${open ? ADD_PAGE_BUTTON.active : ADD_PAGE_BUTTON.hover} before:absolute before:left-1/2 before:top-1/2 before:size-[var(--add-hit)] before:-translate-x-1/2 before:-translate-y-1/2 before:content-[''] ${FOCUS}`}
+            className={`relative grid shrink-0 ${ADD_PAGE_BUTTON.hit[placement === 'spine' ? 'spine' : 'foreEdge']} place-items-center rounded-full p-0 ${ADD_PAGE_BUTTON.rest} ${open ? ADD_PAGE_BUTTON.active : ADD_PAGE_BUTTON.hover} before:absolute before:left-1/2 before:top-1/2 before:size-[var(--add-hit)] before:-translate-x-1/2 before:-translate-y-1/2 before:content-[''] ${FOCUS}`}
             style={{
               ...PLACEMENT_STYLE[placement],
-              '--add-hit': `${ADD_PAGE_BUTTON.touchHit}px`,
+              zIndex: BOOK_LAYERS.flags,
               width: ADD_PAGE_BUTTON.size,
               height: ADD_PAGE_BUTTON.size,
             } as CSSProperties}

@@ -17,7 +17,6 @@ const TOLERANCE_PX = 1.5;
 const PERSIST_TOLERANCE_PCT = 0.5;
 const MIN_HIT_PX = 44;
 const MAX_TURNS = 8;
-const FADE_SAMPLE_MS = 700;
 const SHOT_DIR = process.env.MARKERS_LAYER_SHOT_DIR ?? path.join(tmpdir(), 'ui-check-markers-layer');
 
 const STICKY = { id: 'flow-sticky', kind: 'sticky', x: 28, y: 46, w: 24, rotation: 0, tint: 'butter', text: 'Pack the good camera for the lake day' };
@@ -82,9 +81,9 @@ const centre = (box) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 }
 const position = (page) => page.getByTestId('book-position').innerText();
 const sticky = (page) => page.getByTestId('marker-sticky');
 
-async function showMarkerPage(page) {
+async function showMarkerPage(page, anchorPageId) {
   for (let turns = 0; turns <= MAX_TURNS; turns += 1) {
-    if ((await page.locator('[data-marker-id]').count()) >= 3) return;
+    if ((await page.getByTestId('sticky-paper').count()) > 0 && (await page.evaluate((id) => !!document.querySelector(`[data-testid="book-page"][data-page-id="${id}"]`), anchorPageId))) return;
     await page.keyboard.press('ArrowRight');
     await waitForTurnEnd(page);
     await page.waitForTimeout(SETTLE_MS);
@@ -116,7 +115,7 @@ async function run(page, baseUrl, shot, touch, cdp, label) {
   try {
     await page.reload();
     await page.getByTestId('book').waitFor({ timeout: LIMITS.waitMs });
-    await showMarkerPage(page);
+    await showMarkerPage(page, anchor.pageId);
 
     for (const kind of ['ribbon', 'tab', 'sticky']) assert.equal(await page.getByTestId(`marker-${kind}`).count(), 1, `${label}: the ${kind} is not drawn`);
     const leaf = await stableBox(leafOf(page));
@@ -130,26 +129,15 @@ async function run(page, baseUrl, shot, touch, cdp, label) {
     assert.match(family, /Kalam/i, `${label}: the sticky is not set in the handwriting font`);
     await shot(`${label}-markers-reading`);
 
-    // Turning away hides the layer, turning back brings it back.
-    await page.evaluate((ms) => {
-      window.__sawHidden = false;
-      const until = performance.now() + ms;
-      const tick = () => {
-        const layer = document.querySelector('[data-testid="marker-layer"]');
-        if (layer && getComputedStyle(layer).visibility === 'hidden') window.__sawHidden = true;
-        if (performance.now() < until) requestAnimationFrame(tick);
-      };
-      tick();
-    }, FADE_SAMPLE_MS);
+    // Turning away keeps every marker in the book; turning back shows them on their page again.
     await page.keyboard.press('ArrowRight');
     await waitForTurnEnd(page);
     await page.waitForTimeout(SETTLE_MS);
-    assert.equal(await page.locator('[data-marker-id]').count(), 0, `${label}: the markers stay on after turning away`);
-    assert.equal(await page.evaluate(() => window.__sawHidden), true, `${label}: the layer was not hidden while the page turned`);
+    assert.equal(await page.locator('[data-marker-id]').count(), 3, `${label}: markers went missing after turning away`);
     await page.keyboard.press('ArrowLeft');
     await waitForTurnEnd(page);
     await page.waitForTimeout(SETTLE_MS);
-    assert.equal(await page.locator('[data-marker-id]').count(), 3, `${label}: the markers did not come back`);
+    assert.match(await sticky(page).innerText(), /camera/, `${label}: the sticky did not come back`);
 
     await page.getByTestId('design-toggle').click();
     await page.locator('[data-testid="design-toggle"][aria-checked="true"]').waitFor({ timeout: LIMITS.waitMs });
@@ -218,7 +206,7 @@ async function run(page, baseUrl, shot, touch, cdp, label) {
     await settled(page, saves);
     await page.reload();
     await page.getByTestId('book').waitFor({ timeout: LIMITS.waitMs });
-    await showMarkerPage(page);
+    await showMarkerPage(page, anchor.pageId);
     const reloaded = await stickyShare(page);
     assert.ok(Math.abs(reloaded.x - placed.x) < PERSIST_TOLERANCE_PCT && Math.abs(reloaded.y - placed.y) < PERSIST_TOLERANCE_PCT, `${label}: the position did not survive a reload`);
   } catch (error) {

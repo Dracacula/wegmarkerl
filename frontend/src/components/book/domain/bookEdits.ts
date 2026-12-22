@@ -1,7 +1,7 @@
 import { BOOK_LIMITS } from '../config/stage';
 import { markerTextMax, type JournalMarker } from './bookMarkers';
 import { DIVIDERS, MARKER_CATALOG, TAB_COLOURS } from './catalog';
-import type { JournalBookChapterEntry, JournalBookContents, JournalBookCover, JournalBookDocument } from './bookDocument';
+import type { JournalBookChapterEntry, JournalBookContents, JournalBookCover, JournalBookDocument, JournalBookRibbon } from './bookDocument';
 
 export type CoverTextField = 'title' | 'nameLine';
 export type ContentsTextField = 'heading' | 'dedication';
@@ -122,6 +122,7 @@ export function withMarkerText(doc: JournalBookDocument, id: string, text: strin
   return marker ? withMarkerPatch(doc, id, { text: text.slice(0, markerTextMax(marker.kind)) }) : doc;
 }
 
-export function withRibbon(doc: JournalBookDocument, x: number): JournalBookDocument {
-  return doc.ribbon?.x === x ? doc : { ...doc, ribbon: { x } };
+export function withRibbon(doc: JournalBookDocument, patch: JournalBookRibbon): JournalBookDocument {
+  const ribbon = { ...doc.ribbon, ...patch };
+  return doc.ribbon?.x === ribbon.x && doc.ribbon?.colour === ribbon.colour ? doc : { ...doc, ribbon };
 }

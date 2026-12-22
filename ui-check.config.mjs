@@ -37,6 +37,7 @@ export default {
     'docs/design/2026-12-20-journal-phone-topbar/flows/top-bar-a.flow.mjs',
     'docs/design/2026-12-20-journal-phone-topbar/flows/page-sheet.flow.mjs',
     'docs/design/2026-12-22-journal-handling/flow.mjs',
+    'docs/design/2026-12-22-journal-markers-through-book/flow.mjs',
   ],
   ignoreRequests: [{ url: /\/api\/auth\/me$/, status: 401 }],
 };

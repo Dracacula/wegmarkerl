@@ -23,7 +23,7 @@ export const BOOK_TRAY_GROUPS: readonly TrayGroup[] = [
 ];
 
 /** Ids of the tabs a page adds to the toolbox. */
-export const TRAY_PAGE_TABS = { contents: 'page-contents', bookplate: 'page-bookplate', chapter: 'page-chapter-tab', markers: 'page-markers', marker: 'page-marker' } as const;
+export const TRAY_PAGE_TABS = { contents: 'page-contents', bookplate: 'page-bookplate', chapter: 'page-chapter-tab', markers: 'page-markers', marker: 'page-marker', ribbon: 'page-ribbon' } as const;
 
 export const TRAY = {
   /** One height in every tab, so the book never rescales. Its 1px top edge comes out of the row's bottom padding. */

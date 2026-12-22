@@ -14,6 +14,14 @@ export const EDITABLE_TARGET = 'input, textarea, select, [contenteditable=""], [
 const NEXT_KEYS = ['ArrowRight', 'PageDown'];
 const PREV_KEYS = ['ArrowLeft', 'PageUp'];
 
+/** What the marker layer needs to know of a running turn. */
+export interface MarkerTurn {
+  /** The leaf the book will be open at. */
+  to: number;
+  /** The side the turning sheet is drawn on. */
+  pivot: 'left' | 'right';
+}
+
 interface ActiveTurn {
   to: number;
   dir: TurnDirection;
@@ -115,8 +123,8 @@ export function useBookTurning({ sequence, mode, index, setLeafKey, paused, onKe
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [paused]);
 
-  /** The cover board shows the opening spread behind it while it swings. */
-  const shownIndex = turning?.board ? normalizeIndex(1, mode, length) : index;
+  /** While the cover board swings, the pages it opens to, or closes over, lie behind it. */
+  const shownIndex = turning?.board && turning.to !== 0 ? turning.to : index;
 
   const overlays = (renderLeaf: (leaf: BookLeaf | undefined) => ReactNode) => {
     const turnSide = turning && !turning.board && mode === 'spread' && turning.dir === 'prev' ? 'left' : 'right';
@@ -128,7 +136,7 @@ export function useBookTurning({ sequence, mode, index, setLeafKey, paused, onKe
           driver={turning.driver}
           drive={drive}
           front={renderLeaf(sequence[0])}
-          back={mode === 'spread' ? renderLeaf(sequence[1]) : null}
+          back={mode === 'spread' ? renderLeaf(spreadAt(sequence, shownIndex, mode).left) : null}
           onDone={finishTurn}
         />
       ) : (
@@ -153,5 +161,7 @@ export function useBookTurning({ sequence, mode, index, setLeafKey, paused, onKe
     };
   };
 
-  return { turning: turning !== null, shownIndex, goTo, step, gesture, overlays };
+  const markerTurn: MarkerTurn | null = turning && { to: turning.to, pivot: turning.board || mode === 'single' || turning.dir === 'next' ? 'right' : 'left' };
+
+  return { turning: turning !== null, markerTurn, restIndex: index, shownIndex, goTo, step, gesture, overlays };
 }

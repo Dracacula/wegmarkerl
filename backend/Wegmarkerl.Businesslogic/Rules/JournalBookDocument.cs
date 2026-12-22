@@ -91,10 +91,11 @@ public sealed class JournalMarkerDoc
     public string? Title { get; set; }
 }
 
-/// <summary>Where the book's one ribbon rests: percent of the page width from the spine, negative on the left page.</summary>
+/// <summary>The today ribbon: X is where it rests, percent of the page width from the spine, negative on the left page.</summary>
 public sealed class JournalBookRibbonDoc
 {
     public double? X { get; set; }
+    public string? Colour { get; set; }
 }
 
 /// <summary>Exactly one of a chapter (with an optional page) or a front-matter leaf.</summary>
@@ -202,10 +203,27 @@ public static class JournalBookDocumentValidator
         return JournalBookAttachmentReferences.PhotoIds(doc);
     }
 
-    private static string? ValidateRibbon(JournalBookRibbonDoc? ribbon) =>
-        ribbon is null || ribbon.X is { } x && double.IsFinite(x) && Math.Abs(x) <= MaxRibbonOffsetFromSpine
+    private static string? ValidateRibbon(JournalBookRibbonDoc? ribbon)
+    {
+        if (ribbon is null)
+        {
+            return null;
+        }
+
+        if (ribbon.X is null && ribbon.Colour is null)
+        {
+            return "Ribbon needs x or a colour.";
+        }
+
+        if (ribbon.X is { } x && !(double.IsFinite(x) && Math.Abs(x) <= MaxRibbonOffsetFromSpine))
+        {
+            return $"Ribbon x must be a number from -{MaxRibbonOffsetFromSpine} to {MaxRibbonOffsetFromSpine}.";
+        }
+
+        return ribbon.Colour is null || JournalCatalog.TabColours.Contains(ribbon.Colour)
             ? null
-            : $"Ribbon x must be a number from -{MaxRibbonOffsetFromSpine} to {MaxRibbonOffsetFromSpine}.";
+            : $"Unsupported ribbon colour '{ribbon.Colour}'.";
+    }
 
     private static string? ValidateCover(JournalBookCoverDoc cover, IReadOnlySet<Guid> readableImageIds)
     {

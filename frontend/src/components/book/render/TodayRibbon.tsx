@@ -1,69 +1,39 @@
-import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BOOK_FRAME, BOOK_LAYERS, BOOK_SCALE_VAR, FOCUS, RIBBON, RIBBON_STYLE } from '../config/shell';
+import { MARKER_STYLE } from '../config/markers';
+import { BOOK_FRAME, BOOK_LAYERS, FOCUS, RIBBON } from '../config/shell';
 import { PAGE_H, PAGE_W } from '../config/stage';
-import { shownRibbonPct, type RibbonPlacement } from '../domain/ribbonPlacement';
-import { PhoneRibbon } from './PhoneRibbon';
-import { RibbonBand, RibbonFrame, RibbonTip, ribbonFade } from './ribbonParts';
-import { useRibbonDrag } from './useRibbonDrag';
+import { markerExtent, type MarkerLook } from '../domain/markerLooks';
+import type { RibbonDrag } from './useRibbonDrag';
 
-export interface TodayRibbonProps {
-  placement: RibbonPlacement;
-  /** The saved position; absent is the rest place. */
-  x?: number;
-  dayNumber?: number;
-  design: boolean;
+interface TodayRibbonControlProps {
+  look: MarkerLook;
+  /** The frame shows two pages. */
+  spread: boolean;
+  label: string;
   selected: boolean;
-  turning: boolean;
   onSelect(): void;
-  onMove(x: number): void;
+  handlers: RibbonDrag['handlers'];
 }
 
-/** The book's one ribbon, lying on today's page. It only says which day that is; while designing it is selected and moved sideways. */
-export function TodayRibbon({ placement, x, dayNumber, design, selected, turning, onSelect, onMove }: TodayRibbonProps) {
+/** While designing, on its own open page: the ribbon the marker layer draws is selected and moved sideways through this. */
+export function TodayRibbonControl({ look, spread, label, selected, onSelect, handlers }: TodayRibbonControlProps) {
   const { t } = useTranslation();
-  const drag = useRibbonDrag({ design, selected, x, placement, onSelect, onMove });
-  const pct = shownRibbonPct(drag.x, placement);
-  const label = dayNumber === undefined ? t('book.ribbon.tip.today') : t('book.ribbon.tip.todayDay', { day: dayNumber });
-  const control = design
-    ? { type: 'button' as const, 'data-today-ribbon': '', 'aria-label': label, 'aria-pressed': selected, onClick: onSelect, ...drag.handlers }
-    : null;
-  const cursor = selected ? 'ew-resize' : 'default';
-
-  if (placement === 'single') {
-    return <PhoneRibbon pct={pct} label={label} control={control} cursor={cursor} selected={selected} turning={turning} />;
-  }
-
-  const spine = BOOK_FRAME.margin + PAGE_W;
-  const end: CSSProperties = { left: -RIBBON.hitPad, width: RIBBON.w + 2 * RIBBON.hitPad, pointerEvents: turning ? 'none' : 'auto' };
-  const unscaled = (origin: 'top' | 'bottom'): CSSProperties => ({ transform: `translateX(-50%) scale(calc(1 / var(${BOOK_SCALE_VAR}, 1)))`, transformOrigin: `50% ${origin}` });
-  const fade = ribbonFade(turning);
+  const { x, y, w, h } = markerExtent(look.marker);
+  const pad = RIBBON.hitPad;
   return (
-    <div
-      data-testid="today-ribbon-strip"
-      data-design={design ? 'true' : undefined}
-      className={`pointer-events-none absolute ${fade.className}`}
-      style={{ left: spine + (pct / 100) * PAGE_W, top: BOOK_FRAME.margin - RIBBON.rise, width: RIBBON.w, height: RIBBON.rise + PAGE_H + RIBBON.drop, zIndex: BOOK_LAYERS.todayRibbon, ...fade.style }}
+    <button
+      type="button"
+      data-today-ribbon=""
+      data-testid="today-ribbon"
+      aria-label={`${t('book.markers.name.ribbon')}: ${label}`}
+      aria-pressed={selected}
+      onClick={onSelect}
+      {...handlers}
+      className={`absolute border-0 bg-transparent p-0 ${FOCUS}`}
+      style={{ left: BOOK_FRAME.margin + (spread && look.side === 'right' ? PAGE_W : 0) + x - pad, top: BOOK_FRAME.margin + y, width: w + 2 * pad, height: Math.max(h, PAGE_H), zIndex: BOOK_LAYERS.todayRibbon, cursor: selected ? 'ew-resize' : 'default', touchAction: 'none' }}
     >
-      <RibbonBand style={{ inset: 0 }} />
-      {control ? (
-        <button {...control} data-testid="today-ribbon" className={`absolute border-0 bg-transparent p-0 ${FOCUS}`} style={{ ...end, top: 0, bottom: 0, cursor, touchAction: 'none' }} />
-      ) : (
-        <>
-          <span data-testid="today-ribbon-label" className="sr-only">
-            {label}
-          </span>
-          <span className="group">
-            <span data-testid="today-ribbon-head" data-turn-through="true" className="absolute" style={{ ...end, top: 0, height: RIBBON.rise }} />
-            <RibbonTip text={label} style={{ top: RIBBON.rise + RIBBON_STYLE.tipShift, ...unscaled('top') }} />
-          </span>
-          <span className="group">
-            <span data-testid="today-ribbon" data-turn-through="true" className="absolute" style={{ ...end, bottom: 0, height: RIBBON.drop }} />
-            <RibbonTip text={label} style={{ bottom: RIBBON.drop + RIBBON_STYLE.tipShift, ...unscaled('bottom') }} />
-          </span>
-        </>
-      )}
-      {selected && <RibbonFrame />}
-    </div>
+      <span aria-hidden="true" data-ribbon-hover="" className="pointer-events-none absolute" style={{ inset: `0 ${pad}px` }} />
+      {selected && <span aria-hidden="true" data-testid="ribbon-frame" className="pointer-events-none absolute" style={{ inset: `-3px ${pad - 4}px`, border: MARKER_STYLE.frame, borderRadius: 3 }} />}
+    </button>
   );
 }

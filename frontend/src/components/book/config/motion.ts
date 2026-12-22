@@ -35,6 +35,9 @@ export const COVER_BOARD = {
   minGrabPx: 80,
 } as const;
 
+/** How far past the page the fold still cuts what sticks out of it, in stage px: more than any marker overhangs. */
+export const MARKER_FOLD_BLEED = 160;
+
 export const TURN_STYLE = {
   paperBack: 'var(--book-grain), var(--book-paper-warm)',
   paperFront: 'var(--book-grain), var(--book-paper)',

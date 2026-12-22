@@ -294,19 +294,16 @@ describe('JournalBook', () => {
     expect(screen.queryByTestId('book-page')).toBeNull();
   });
 
-  it('the today ribbon is drawn on the page of the server date only', async () => {
+  it('on a phone the today ribbon opens today, also from the closed book', async () => {
     setViewport(false);
-    await mounted(TRIP_A);
-    await waitFor(() => expect(pageKeys().length).toBeGreaterThan(0));
-    expect(screen.queryByTestId('today-ribbon')).toBeNull();
-    await turnToPage([`${TRIP_A}:a-d0`]);
-    expect(screen.queryByTestId('today-ribbon')).toBeNull();
-    await turnToPage([`${TRIP_A}:a-d1`]);
-    expect(screen.getByTestId('today-ribbon')).toBeInTheDocument();
+    await mounted();
+    fireEvent.click(await screen.findByTestId('today-ribbon'));
+    await settled(pageKeys, [`${TRIP_A}:a-d1`]);
+    await waitFor(() => expect(screen.queryByTestId('today-ribbon')).toBeNull());
   });
 
   describe('the ribbon while designing', () => {
-    const stripLeft = () => parseFloat(screen.getByTestId('today-ribbon-strip').style.left);
+    const stripLeft = () => parseFloat(screen.getByTestId('today-ribbon-band').style.left);
     const selected = () => screen.queryByTestId('ribbon-frame') !== null;
     const select = () => fireEvent.click(screen.getByTestId('today-ribbon'));
 
@@ -340,6 +337,16 @@ describe('JournalBook', () => {
       select();
       fireEvent.pointerDown(screen.getByTestId('book'), { pointerId: 9, button: 0 });
       expect(selected()).toBe(false);
+    });
+
+    it('takes a colour from its toolbox tab and keeps its place', async () => {
+      await designing();
+      select();
+      const start = stripLeft();
+      fireEvent.click(await screen.findByTestId('marker-colour-navy'));
+      expect(document.querySelector('[data-testid="today-ribbon-band"] [data-ribbon-colour="navy"]')).not.toBeNull();
+      expect(stripLeft()).toBe(start);
+      expect(selected()).toBe(true);
     });
 
     it('gives its selection up to an element and takes it from one', async () => {
@@ -381,8 +388,6 @@ describe('JournalBook', () => {
     setViewport(false);
     await mounted(TRIP_A);
     await settled(pageKeys, [`${TRIP_A}:a-op`]);
-    await turnToPage([`${TRIP_A}:a-d0`]);
-    await turnToPage([`${TRIP_A}:a-d1`]);
     await waitFor(() => expect(screen.queryByTestId('book-turn')).toBeNull());
     const ribbon = screen.getByTestId('today-ribbon');
     const book = screen.getByTestId('book');
@@ -392,7 +397,8 @@ describe('JournalBook', () => {
     expect(await screen.findByTestId('book-turn')).toBeInTheDocument();
     fireEvent.pointerUp(book, { pointerId: 3 });
     await waitFor(() => expect(screen.queryByTestId('book-turn')).toBeNull());
-    expect(pageKeys()).not.toEqual(before);
+    expect(before).toEqual([`${TRIP_A}:a-op`]);
+    expect(pageKeys()).toEqual([`${TRIP_A}:a-d0`]);
   });
 
   it('a contents row turns to its chapter and the contents list the chapters of the book', async () => {

@@ -1,8 +1,8 @@
 import { TAB_STYLE } from './shell';
 
-/** Stage px. `along` runs parallel to the anchor edge, `depth` across it; `overhang` is how much of the depth lies past the page edge and stays under the catalog's overhang cap. */
+/** Stage px. A ribbon runs the full page height (`RIBBON`). `along` runs parallel to the anchor edge, `depth` across it; `overhang` is how much of the depth lies past the page edge and stays under the catalog's overhang cap. */
 export const MARKER_SIZES = {
-  ribbon: { along: 11, depth: 352, overhang: 8, tail: 6 },
+  ribbon: { along: 11 },
   tab: { along: 74, depth: 40, overhang: 16 },
 } as const;
 
@@ -24,7 +24,6 @@ export const MARKER_STYLE = {
   tabPadding: '5px 4px',
   tabRadius: { top: '0 0 6px 6px', right: '0 6px 6px 0', bottom: '6px 6px 0 0', left: '6px 0 0 6px' },
   tabShadow: '1px 1px 0 rgb(0 0 0/.14), 2px 2px 5px rgb(20 16 8/.18)',
-  ribbonShadow: '1px 0 2px rgb(0 0 0/.25)',
   stickyFont: "400 11.5px/1.25 var(--font-hand)",
   frame: '1.5px dashed var(--book-brass)',
   handleBorder: '2px solid var(--book-brass)',
@@ -34,10 +33,6 @@ export const MARKER_STYLE = {
   rotateLift: 2.2,
 } as const;
 
-/** A ribbon's swallowtail points away from the edge it hangs from; the band's gradient runs across its short side. */
-export const RIBBON_SHAPE = {
-  top: { clip: 'polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 6px), 0 100%)', angle: '90deg' },
-  bottom: { clip: 'polygon(0 0, 50% 6px, 100% 0, 100% 100%, 0 100%)', angle: '90deg' },
-  left: { clip: 'polygon(0 0, 100% 0, calc(100% - 6px) 50%, 100% 100%, 0 100%)', angle: '180deg' },
-  right: { clip: 'polygon(6px 50%, 0 0, 100% 0, 100% 100%, 0 100%)', angle: '180deg' },
-} as const;
+/** An overhang is a shortcut to its page. Screen px: at least `min` across; on a phone it reaches `inset` into the page, to `touch` in all. */
+export const MARKER_PRESS = { min: 24, touch: 44, inset: 24, sideDesk: 20 } as const;
+export const MARKER_TIP = { maxWidth: 240, lines: 2, gap: 8, font: '600 12px/1.3 var(--font-label)' } as const;

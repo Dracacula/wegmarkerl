@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, type CSSProperties, type MutableRefObject, typ
 import {
   AUTO_LIFT_PX,
   FOLLOW_EASE,
+  MARKER_FOLD_BLEED,
   SETTLE_AUTO_MS,
   SETTLE_DRAG_MS,
   SETTLE_DRAG_PX_PER_MS,
@@ -24,6 +25,7 @@ import {
   turnRelief,
   type Point,
 } from '../domain/turnGeometry';
+import { HIDDEN_POSE, markerPoser, type MarkerPose } from './markerTurn';
 import type { TurnDrive } from './turnDrive';
 
 export interface SpreadView {
@@ -48,6 +50,9 @@ interface TurnLayerProps {
 
 const PAGE = { w: PAGE_W, h: PAGE_H };
 const FILL: CSSProperties = { position: 'absolute', left: 0, top: 0, width: PAGE_W, height: PAGE_H };
+const flipX = (pts: readonly Point[]): Point[] => pts.map((p) => ({ x: PAGE_W - p.x, y: p.y }));
+/** Mirrors a page about its own upright middle. */
+const FLIP = `matrix(-1,0,0,1,${PAGE_W},0)`;
 const polygon = (pts: readonly Point[]) => `polygon(${pts.map((p) => `${p.x.toFixed(1)}px ${p.y.toFixed(1)}px`).join(',')})`;
 
 function faces(from: SpreadView, to: SpreadView, dir: TurnDirection, mode: BookMode) {
@@ -111,6 +116,15 @@ export function TurnLayer({ from, to, dir, driver, mode, grab, drive, renderLeaf
       gutter.style.opacity = flat.toFixed(3);
       if (single) backWrap.style.opacity = (1 - flat).toFixed(3);
     };
+    const progress = () => Math.min(1, Math.max(0, (start.x - held.x) / (start.x - end.x)));
+    const markers = markerPoser(root);
+    /** `flat` rides on the part still lying, `lifted` on the part turned over. A single page has no far side to land on: there the marker fades in at its new edge. */
+    const poseMarkers = (flat: MarkerPose, lifted: MarkerPose) => {
+      if (!single) return markers.pose(flat, lifted);
+      const turned = progress();
+      if (reverse) markers.pose({ opacity: 1 - turned }, flat);
+      else markers.pose(flat, { opacity: turned });
+    };
     const place = (wanted: Point, swing?: number) => {
       held = clampCorner(wanted, hinge, PAGE);
       land(swing ?? (rest.x - held.x) / (rest.x - far.x));
@@ -122,9 +136,17 @@ export function TurnLayer({ from, to, dir, driver, mode, grab, drive, renderLeaf
         frontEl.style.visibility = '';
         backWrap.style.display = 'none';
         cast.style.display = 'none';
+        poseMarkers({}, HIDDEN_POSE);
         return;
       }
       const fold = foldLine(held, rest);
+      const lying = frontClip(fold, PAGE, MARKER_FOLD_BLEED);
+      const raised = backClip(fold, PAGE, MARKER_FOLD_BLEED);
+      const over = `matrix(${backMatrix(fold).join(',')}) ${FLIP}`;
+      poseMarkers(
+        lying.length < 3 ? HIDDEN_POSE : { clip: polygon(mirrored ? flipX(lying) : lying) },
+        raised.length < 3 ? HIDDEN_POSE : { clip: polygon(mirrored ? raised : flipX(raised)), transform: mirrored ? `${FLIP} ${over} ${FLIP}` : over }
+      );
       const flat = frontClip(fold, PAGE);
       const lifted = backClip(fold, PAGE);
       frontEl.style.visibility = flat.length < 3 ? 'hidden' : '';
@@ -141,8 +163,8 @@ export function TurnLayer({ from, to, dir, driver, mode, grab, drive, renderLeaf
       const mx = (rest.x + held.x) / 2;
       const my = (rest.y + held.y) / 2;
       const half = Math.max(d / 2, 2);
-      backEl.style.transform = `matrix(${backMatrix(fold).join(',')}) matrix(-1,0,0,1,${PAGE_W},0)`;
-      backEl.style.clipPath = polygon(lifted.map((p) => ({ x: PAGE_W - p.x, y: p.y })));
+      backEl.style.transform = over;
+      backEl.style.clipPath = polygon(flipX(lifted));
       shade.style.width = `${half}px`;
       shade.style.transform = `translate(${PAGE_W - mx}px,${my}px) rotate(${Math.atan2(ny, -nx)}rad)`;
       cast.style.width = `${Math.min(TURN_STYLE.castLength, half)}px`;
@@ -150,7 +172,6 @@ export function TurnLayer({ from, to, dir, driver, mode, grab, drive, renderLeaf
     };
 
     const clientDirection = (end.x > start.x ? 1 : -1) * (mirrored ? -1 : 1);
-    const progress = () => Math.min(1, Math.max(0, (start.x - held.x) / (start.x - end.x)));
 
     let raf = 0;
     let settling: { from: Point; to: Point; ms: number; t0: number | null; complete: boolean } | null = null;
@@ -193,7 +214,10 @@ export function TurnLayer({ from, to, dir, driver, mode, grab, drive, renderLeaf
     place(start);
     if (driver === 'auto') settle(true);
     raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      markers.clear();
+    };
   }, [driver, grab, drive, mirrored, reverse, single]);
 
   const page = (leaf: BookLeaf | undefined) => (

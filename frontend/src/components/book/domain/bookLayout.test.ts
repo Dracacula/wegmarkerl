@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { LANDSCAPE_PHONE, LANDSCAPE_PHONE_MEDIA_QUERY } from '../config/shell';
+import { LANDSCAPE_PHONE, LANDSCAPE_PHONE_MEDIA_QUERY, RIBBON } from '../config/shell';
 import { PAGE_H, PAGE_W } from '../config/stage';
-import { bookLayout } from './bookLayout';
+import { bookLayout, footSpace } from './bookLayout';
 import { computeBookScale } from './stageScale';
 
 describe('bookLayout', () => {
@@ -32,6 +32,17 @@ describe('landscape phone', () => {
     const scale = computeBookScale(viewport, 'spread', { ...LANDSCAPE_PHONE.chrome.read, frameH: 8 });
     expect((2 * PAGE_W + 8) * scale).toBeGreaterThanOrEqual(0.6 * 844);
     expect((PAGE_H + 8) * scale).toBeLessThanOrEqual(viewport.h);
+  });
+
+  it('keeps the tails on the screen when the book has markers, and gives up no room without them', () => {
+    const viewport = { w: 844, h: 390 - LANDSCAPE_PHONE.headerH };
+    const foot = footSpace({ mode: 'spread', landscapePhone: true, markers: 1 });
+    const { read } = LANDSCAPE_PHONE.chrome;
+    const scale = computeBookScale(viewport, 'spread', { ...read, bottom: read.bottom + foot, frameH: 8 });
+    expect((PAGE_H + 8) * scale + RIBBON.drop * scale).toBeLessThanOrEqual(viewport.h);
+    expect((2 * PAGE_W + 8) * scale).toBeGreaterThanOrEqual(0.55 * 844);
+    expect(footSpace({ mode: 'spread', landscapePhone: true, markers: 0 })).toBe(0);
+    expect(footSpace({ mode: 'spread', landscapePhone: false, markers: 1 })).toBe(0);
   });
 
   it('keeps the spread inside the width left by the side tray', () => {

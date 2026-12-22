@@ -112,13 +112,16 @@ describe('reading chrome', () => {
   afterEach(() => vi.clearAllMocks());
 
   describe('today ribbon', () => {
-    it('lies on the spread of the server date and on no other', async () => {
+    it('is a shortcut to the page of the server date from any other page, and none on that page', async () => {
       setViewport(true);
       await mounted(TRIP_A);
-      expect(screen.queryByTestId('today-ribbon')).toBeNull();
-      fireEvent.keyDown(window, { key: 'ArrowRight' });
+      const shortcut = screen.getByRole('button', { name: 'Today: Day 2' });
+      const band = screen.getByTestId('today-ribbon-band');
+      fireEvent.click(shortcut);
       await settled([`${TRIP_A}:a-d1`, `padding-${TRIP_B}`]);
-      expect(screen.getByTestId('today-ribbon')).toBeInTheDocument();
+      expect(screen.queryByTestId('today-ribbon')).toBeNull();
+      expect(screen.getByTestId('today-ribbon-band')).toBe(band);
+      expect(screen.getByTestId('today-ribbon-label')).toHaveTextContent('Today: Day 2');
     });
 
     it.each(['2026-07-01', '2031-01-01', '2000-01-01'])('is absent from a book without a page for %s', async (today) => {
@@ -127,7 +130,7 @@ describe('reading chrome', () => {
       await mounted(TRIP_A);
       fireEvent.keyDown(window, { key: 'ArrowRight' });
       await settled([`${TRIP_A}:a-d1`, `padding-${TRIP_B}`]);
-      expect(screen.queryByTestId('today-ribbon')).toBeNull();
+      expect(screen.queryByTestId('today-ribbon-band')).toBeNull();
     });
   });
 

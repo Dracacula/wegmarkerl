@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MARKER_SIZES } from '../config/markers';
+import { RIBBON } from '../config/shell';
 import { PAGE_H, PAGE_W } from '../config/stage';
 import { MARKER_CATALOG } from './catalog';
 import {
@@ -84,7 +85,15 @@ describe('crossSpine', () => {
 });
 
 describe('edge markers', () => {
-  const kinds = ['ribbon', 'tab'] as const;
+  it('a ribbon runs from above the page to its tail below it, whatever edge it is asked for', () => {
+    const box = edgeBox('ribbon', 'top', 50, 34);
+    expect(box.y).toBe(-RIBBON.rise);
+    expect(box.y + box.h).toBe(PAGE_H + 34);
+    expect(edgeBox('ribbon', 'bottom', 50, 34)).toEqual(box);
+    expect(slideEdgeMarker('ribbon', { x: 98, y: 50 }).edge).toBe('top');
+  });
+
+  const kinds = ['tab'] as const;
 
   it.each(kinds)('%s sticks out past its edge by at most 45 % of its own depth', (kind) => {
     const { depth, overhang } = MARKER_SIZES[kind];
@@ -141,7 +150,7 @@ describe('sliding along and between edges', () => {
   });
 
   it('a drag far outside the page still lands on an edge with a valid offset', () => {
-    const slid = slideEdgeMarker('ribbon', { x: -300, y: 900 });
+    const slid = slideEdgeMarker('tab', { x: -300, y: 900 });
     expect(['left', 'bottom']).toContain(slid.edge);
     expect(slid.offset).toBeGreaterThanOrEqual(0);
     expect(slid.offset).toBeLessThanOrEqual(100);

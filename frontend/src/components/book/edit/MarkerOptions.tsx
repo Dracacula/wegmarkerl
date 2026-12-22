@@ -1,12 +1,12 @@
 import { RotateCcw, RotateCw, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { CHAPTER_COLOUR_TOKENS } from '../config/contentsDesigns';
 import { MARKER_ROTATE_STEP_DEG, MARKER_TINT, STICKY_PAPER } from '../config/markerKinds';
 import { MAX_TAB_TEXT_CHARS, type JournalMarker } from '../domain/bookMarkers';
-import { MARKER_CATALOG, TAB_COLOURS } from '../domain/catalog';
+import { MARKER_CATALOG } from '../domain/catalog';
 import { TRAY } from '../config/tray';
 import { STICKY_DESIGNS } from '../config/stickyDesigns';
 import { StickyDesignPicture } from '../render/StickyPaper';
+import { TabColourSwatches } from './TabColourSwatches';
 import { ActionControl, CONTROL_RING, ControlGroup, OptionRow, PictureTile, SwatchControl, SwitchOption, TRAY_SANS } from './TrayControls';
 import type { TrayPanelContext } from './TrayFrame';
 import type { BookEdits } from './useBookEdits';
@@ -35,11 +35,7 @@ export function MarkerOptions({ marker, edits, touch, wrap }: Props) {
         ))}
       </ControlGroup>
     ) : (
-      <ControlGroup title={t('book.markers.options.colour')} wrap={wrap} className={layout}>
-        {TAB_COLOURS.map((id) => (
-          <SwatchControl key={id} color={CHAPTER_COLOUR_TOKENS[id]} testId={`marker-colour-${id}`} label={t(`book.tabs.toolbox.colours.${id}`)} on={marker.colour === id} tint={MARKER_TINT} touch={touch} onPick={() => marker.colour !== id && set(marker.id, { colour: id })} />
-        ))}
-      </ControlGroup>
+      <TabColourSwatches value={marker.colour} onPick={(colour) => set(marker.id, { colour })} touch={touch} wrap={wrap} />
     );
 
   const design = marker.design ?? MARKER_CATALOG.stickyDesigns[0];

@@ -4,7 +4,7 @@ import type { LeafSide } from '../domain/markerAdd';
 import { MARKER_CATALOG } from '../domain/catalog';
 import { normalizeAngle } from '../domain/geometry';
 import { decide, type Input } from '../domain/gestures';
-import { clampSticky, nearestEdge, clampOffset, resizeSticky, slideEdgeMarker, spineSideOf, type EdgeKind, type MarkerEdge, type StickyBox } from '../domain/markerGeometry';
+import { clampSticky, markerEdgeAt, clampOffset, resizeSticky, slideEdgeMarker, spineSideOf, type EdgeKind, type MarkerEdge, type StickyBox } from '../domain/markerGeometry';
 import { MARKER_DROP_SLACK_PX, MARKER_GHOST } from '../config/markerKinds';
 import { lostOwnCapture } from '../pointerCapture';
 
@@ -196,7 +196,7 @@ export function useMarkerDrag(options: MarkerDragOptions) {
     }
     const point = pct(e, leaf);
     const kind = marker.kind as EdgeKind;
-    const edge = nearestEdge(point);
+    const edge = markerEdgeAt(kind, point);
     if (edge !== s.base.edge) {
       const next = slideEdgeMarker(kind, point);
       s.base = { ...next, pointer: point };

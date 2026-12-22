@@ -35,6 +35,8 @@ const MAX_OFFSET = 100;
 
 /** The longest text a marker of this kind keeps; a ribbon has none. */
 export const markerTextMax = (kind: JournalMarkerKind): number => (kind === 'sticky' ? MARKER_CATALOG.stickyTextMax : kind === 'tab' ? MAX_TAB_TEXT_CHARS : 0);
+/** Ribbons hang from the top; one saved on a side edge keeps to that side of the page. */
+const RIBBON_SIDE_OFFSET: Partial<Record<string, number>> = { left: 6, right: 94 };
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const isRecord = (raw: unknown): raw is Record<string, unknown> => !!raw && typeof raw === 'object' && !Array.isArray(raw);
@@ -75,8 +77,8 @@ function edgeMarker(base: Pick<JournalMarker, 'id' | 'kind' | 'anchor'>, raw: Re
   const label = base.kind === 'tab' ? text(raw.text, MAX_TAB_TEXT_CHARS) : undefined;
   return {
     ...base,
-    edge: raw.edge,
-    offset: clamp(raw.offset, 0, MAX_OFFSET),
+    edge: base.kind === 'ribbon' ? 'top' : raw.edge,
+    offset: (base.kind === 'ribbon' ? RIBBON_SIDE_OFFSET[raw.edge] : undefined) ?? clamp(raw.offset, 0, MAX_OFFSET),
     colour: oneOf(raw.colour, TAB_COLOURS, TAB_COLOURS[0]),
     ...(label !== undefined ? { text: label } : {}),
   };

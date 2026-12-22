@@ -5,7 +5,7 @@ import { useMediaQuery } from '@/lib/useMediaQuery';
 import type { JournalTripDto, SharedJournalDto } from '@/lib/types';
 import { coverLinenColor } from './config/frontMatter';
 import { DESK_BAR_H, SPREAD_MEDIA_QUERY } from './config/shell';
-import { PAGE_W } from './config/stage';
+import { footSpace } from './domain/bookLayout';
 import { canStep, chapterStrip, normalizeIndex } from './domain/bookNavigation';
 import { buildShareSequence, leafIndexOf, type BookLeaf } from './domain/bookSequence';
 import { parseChapterDocument } from './domain/chapterDocument';
@@ -16,10 +16,9 @@ import { BeginsOnNote } from './render/BeginsOnNote';
 import { FailedImagesProvider } from './render/FailedImages';
 import { BookActionsContext, type BookActions } from './render/BookActionsContext';
 import { BookShell } from './render/BookShell';
-import { MarkerLayer } from './render/MarkerLayer';
-import { ClosedBookMarkers } from './render/ClosedBookMarkers';
-import { peekingMarkers } from './domain/markerPeek';
-import { markerSlots } from './domain/markerPlacement';
+import { MarkerLayer, PageMarkers } from './render/MarkerLayer';
+import { placeMarkers } from './domain/markerLooks';
+import { markerLabel } from './render/markerLabel';
 import { sharedMarkers } from './domain/bookMarkers';
 import { CoverBoard } from './render/CoverBoard';
 import { CoverFace } from './render/CoverFace';
@@ -75,7 +74,7 @@ export function SharedJournalBook({ journal, shareToken, appHeader, app }: Share
   const length = sequence.length;
   const keyedIndex = leafIndexOf(sequence, leafKey);
   const index = normalizeIndex(keyedIndex >= 0 ? keyedIndex : 0, mode, length);
-  const { turning, shownIndex, goTo, step, gesture, overlays } = useBookTurning({ sequence, mode, index, setLeafKey, paused: lightbox !== null });
+  const { turning, markerTurn, restIndex, shownIndex, goTo, step, gesture, overlays } = useBookTurning({ sequence, mode, index, setLeafKey, paused: lightbox !== null });
 
   const actions = useMemo<BookActions>(
     () => ({ openLightbox: (images, imageIndex, origin) => setLightbox({ images, index: imageIndex, origin }) }),
@@ -105,9 +104,18 @@ export function SharedJournalBook({ journal, shareToken, appHeader, app }: Share
   };
 
   const { view, pageText, stack } = pagerState(t, sequence, shownIndex, mode);
-  const { leftVoid, leftOverlay, rightOverlay } = overlays(renderLeaf);
   const pageIdOf = (leaf: BookLeaf) => (leaf.tripId === journal.tripId && leaf.pageIndex !== undefined ? pages[leaf.pageIndex]?.id : undefined);
-  const shownMarkers = markerSlots(markers, sequence, { left: view.left, right: view.right, leftVoid }, pageIdOf);
+  const placed = placeMarkers(markers, sequence, pageIdOf, undefined, mode);
+  const paper = (leaf: BookLeaf | undefined) =>
+    turning && leaf ? (
+      <>
+        {renderLeaf(leaf)}
+        <PageMarkers placed={placed} leafKey={leaf.key} />
+      </>
+    ) : (
+      renderLeaf(leaf)
+    );
+  const { leftVoid, leftOverlay, rightOverlay } = overlays(paper);
 
   const stripItems = chapterStrip(sequence, journal.tripId, (leaf) => {
     const page = leaf.pageIndex !== undefined ? pages[leaf.pageIndex] : undefined;
@@ -117,7 +125,6 @@ export function SharedJournalBook({ journal, shareToken, appHeader, app }: Share
   const phoneBar = mode === 'single' && app !== undefined;
   const counter = stripItems.length > 0 ? <PageNav items={stripItems} currentKey={view.right?.key} onJump={goTo} title={journal.title} /> : null;
 
-  const closedBook = { peeks: peekingMarkers(markers, sequence, pageIdOf), shown: !turning && view.right?.kind === 'cover', offset: leftVoid ? PAGE_W : 0 };
   return (
     <FailedImagesProvider>
     <BookActionsContext.Provider value={actions}>
@@ -125,9 +132,9 @@ export function SharedJournalBook({ journal, shareToken, appHeader, app }: Share
       <div className="contents" style={{ '--book-linen': coverLinenColor(book.cover.linen) } as CSSProperties}>
         <BookShell
           mode={mode}
-          left={leftVoid ? null : renderLeaf(view.left)}
+          left={leftVoid ? null : paper(view.left)}
           leftVoid={leftVoid}
-          right={renderLeaf(view.right)}
+          right={paper(view.right)}
           stack={stack}
           header={
             phoneBar ? (
@@ -152,12 +159,19 @@ export function SharedJournalBook({ journal, shareToken, appHeader, app }: Share
           leftOverlay={leftOverlay}
           rightOverlay={rightOverlay}
           fixtures={null}
-          behindCase={<ClosedBookMarkers {...closedBook} />}
+          footSpace={footSpace({ mode, landscapePhone: false, markers: placed.length })}
           markers={
-            <>
-              <MarkerLayer slots={shownMarkers} interactive={false} turning={turning} />
-              <ClosedBookMarkers {...closedBook} over />
-            </>
+            <MarkerLayer
+              placed={placed}
+              openIndex={restIndex}
+              mode={mode}
+              leaves={view}
+              leftVoid={leftVoid}
+              turn={markerTurn}
+              interactive={false}
+              labelOf={(entry) => markerLabel(t, entry, sequence[entry.leafIndex])}
+              onOpen={(key) => goTo(leafIndexOf(sequence, key))}
+            />
           }
         />
       </div>

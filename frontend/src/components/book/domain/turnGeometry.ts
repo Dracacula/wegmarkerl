@@ -46,9 +46,10 @@ function frame(fold: FoldLine) {
   return { n: { x: dy / len, y: -dx / len }, m: { x: (fold.a.x + fold.b.x) / 2, y: (fold.a.y + fold.b.y) / 2 } };
 }
 
-function clipToSide(fold: FoldLine, page: PageSize, keepNegative: boolean): Point[] {
+function clipToSide(fold: FoldLine, page: PageSize, keepNegative: boolean, bleed: number): Point[] {
   const { n, m } = frame(fold);
-  const rect: Point[] = [{ x: 0, y: 0 }, { x: page.w, y: 0 }, { x: page.w, y: page.h }, { x: 0, y: page.h }];
+  const [right, bottom] = [page.w + bleed, page.h + bleed];
+  const rect: Point[] = [{ x: -bleed, y: -bleed }, { x: right, y: -bleed }, { x: right, y: bottom }, { x: -bleed, y: bottom }];
   const side = (p: Point) => (p.x - m.x) * n.x + (p.y - m.y) * n.y;
   const keeps = (s: number) => (keepNegative ? s <= 0 : s >= 0);
   const out: Point[] = [];
@@ -65,10 +66,10 @@ function clipToSide(fold: FoldLine, page: PageSize, keepNegative: boolean): Poin
   return out;
 }
 
-/** The part of the page still lying flat. */
-export const frontClip = (fold: FoldLine, page: PageSize): Point[] => clipToSide(fold, page, true);
+/** The part of the page still lying flat, with `bleed` around it for what sticks out past its edges. */
+export const frontClip = (fold: FoldLine, page: PageSize, bleed = 0): Point[] => clipToSide(fold, page, true, bleed);
 /** The part of the page that has lifted, in the page's own coordinates (before it is mirrored over the crease). */
-export const backClip = (fold: FoldLine, page: PageSize): Point[] => clipToSide(fold, page, false);
+export const backClip = (fold: FoldLine, page: PageSize, bleed = 0): Point[] => clipToSide(fold, page, false, bleed);
 
 /** Reflection across the crease as a CSS `matrix()`. Applying it twice gives the identity. */
 export function backMatrix(fold: FoldLine): Matrix6 {

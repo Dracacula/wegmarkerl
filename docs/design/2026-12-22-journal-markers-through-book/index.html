@@ -1,0 +1,655 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-ribbon="a" data-mark="a" data-today="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Journal markers through the book: design sheet</title>
+<style>
+@font-face{font-family:'Fraunces Variable';font-weight:100 900;src:local('Fraunces Variable'),url(../../../frontend/node_modules/@fontsource-variable/fraunces/files/fraunces-latin-wght-normal.woff2) format('woff2')}
+@font-face{font-family:'Plus Jakarta Sans Variable';font-weight:200 800;src:local('Plus Jakarta Sans Variable'),url(../../../frontend/node_modules/@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2) format('woff2')}
+@font-face{font-family:'Instrument Sans Variable';font-weight:400 700;src:local('Instrument Sans Variable'),url(../../../frontend/node_modules/@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2) format('woff2')}
+@font-face{font-family:'Kalam';font-weight:400;src:local('Kalam'),url(../../../frontend/node_modules/@fontsource/kalam/files/kalam-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Kalam';font-weight:700;src:local('Kalam Bold'),url(../../../frontend/node_modules/@fontsource/kalam/files/kalam-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:'Barlow Semi Condensed';font-weight:500;src:local('Barlow Semi Condensed Medium'),url(../../../frontend/node_modules/@fontsource/barlow-semi-condensed/files/barlow-semi-condensed-latin-500-normal.woff2) format('woff2')}
+
+/* Tokens copied from frontend/src/theme/tokens.css. Nothing here is new. */
+:root{
+--border-strong:rgb(21 34 43/.16);
+--book-desk:#E2DAC8;--book-desk-ink:#2A2920;--book-desk-muted:#675F4E;--book-desk-line:rgb(60 48 20/.16);
+--book-linen:#1B5E4B;--book-linen-edge:#124033;
+--book-tab-forest:#1B5E4B;--book-tab-forest-ink:#FFFFFF;--book-tab-navy:#22395C;--book-tab-navy-ink:#FFFFFF;--book-tab-oxblood:#7A2E2E;--book-tab-oxblood-ink:#FFFFFF;--book-tab-sand:#B9A57E;--book-tab-sand-ink:#2A2920;--book-tab-charcoal:#2F3438;--book-tab-charcoal-ink:#FFFFFF;--book-tab-brass:#B5873A;--book-tab-brass-ink:#2A2920;
+--book-paper:#FAF7F0;--book-paper-warm:#F3EDE0;--book-paper-edge:#E6DFCE;--book-deck:#CFC6AF;--book-print:#FFFEFA;
+--book-ink:#15222B;--book-ink-2:#3C505C;--book-ink-3:#5A6B78;--book-pencil:#8D979C;
+--book-brass:#B5873A;--book-brass-ink:#7A5514;--book-brass-soft:rgb(181 135 58/.14);
+--book-foil-hi:#F6E6B4;--book-foil-mid:#D2AC57;--book-foil-lo:#B08A36;--book-foil-frame:#7A5514;--book-foil-text:#35260A;
+--book-ribbon:linear-gradient(90deg,#8E6A22,#C9A14E 45%,#9F7A2C);
+--book-green:#1B5E4B;--book-green-ink:#174F40;--book-green-soft:rgb(27 94 75/.10);--book-on-green:#FFFFFF;
+--book-danger-ink:#9E2A1E;--book-danger-soft:rgb(184 59 46/.10);
+--book-ep-bg:#E9DFC6;--book-ep-dot:rgb(27 94 75/.32);--book-pin:radial-gradient(circle at 34% 28%,#FBEBB9,#C9A14E 52%,#7A5514);
+--book-tray:#FBF8F1;--book-pop:#FFFDF8;--book-kraft:#E9DCC0;
+--book-rule:rgb(21 34 43/.09);--book-rule-strong:rgb(21 34 43/.2);--book-tape:rgb(224 198 142/.74);
+--book-sticky-butter:#F4E3A1;--book-sticky-rose:#F3C9BD;--book-sticky-sage:#CFE0C8;--book-sticky-sky:#C9DDEA;--book-sticky-ink:#3A3320;
+--book-focus:#1B5E4B;--book-edge-shade:rgb(118 102 74/.10);--book-page-hi:rgb(255 253 246/.28);--book-gutter-mid:rgb(42 35 24/.09);--book-gutter-deep:rgb(28 24 18/.24);
+--book-shadow-photo:0 1px 2px rgb(40 30 10/.16),0 6px 14px -4px rgb(40 30 10/.24);
+--book-shadow-tray:0 -6px 16px -8px rgb(30 22 8/.3);
+--book-shadow-pop:0 0 0 1px rgb(60 48 20/.10),0 4px 10px -2px rgb(40 30 10/.12),0 16px 32px -8px rgb(40 30 10/.24);
+--book-plate-land:#F4EFE2;
+--radius-inner:4px;--radius-control:8px;--radius-card:12px;
+--font-sans:'Plus Jakarta Sans Variable','Instrument Sans Variable',ui-sans-serif,system-ui,sans-serif;
+--font-serif:'Fraunces Variable',Georgia,'Times New Roman',serif;
+--font-numeric:'Barlow Semi Condensed',var(--font-sans);
+--font-hand:'Kalam','Segoe Print','Bradley Hand',cursive;
+--font-label:'Instrument Sans Variable',ui-sans-serif,system-ui,sans-serif;
+--ease-out:cubic-bezier(.23,1,.32,1);
+--left-shade:linear-gradient(90deg,var(--book-edge-shade),transparent 6%,transparent 80%,var(--book-page-hi) 90%,var(--book-gutter-mid) 96%,var(--book-gutter-deep));
+--right-shade:linear-gradient(270deg,var(--book-edge-shade),transparent 6%,transparent 80%,var(--book-page-hi) 90%,var(--book-gutter-mid) 96%,var(--book-gutter-deep));
+}
+[data-theme=dark]{
+--border-strong:rgb(255 255 255/.16);
+--book-desk:#101816;--book-desk-ink:#E9E4D6;--book-desk-muted:#9AA29B;--book-desk-line:rgb(255 244 214/.13);
+--book-linen:#143C31;--book-linen-edge:#0A211A;
+--book-tab-forest:#2E7A63;--book-tab-navy:#4A6BA3;--book-tab-oxblood:#A24D4D;--book-tab-sand:#B9A57E;--book-tab-sand-ink:#1E1A12;--book-tab-charcoal:#69737A;--book-tab-brass:#D4A44C;--book-tab-brass-ink:#1E1A12;
+--book-paper:#25221A;--book-paper-warm:#2E2A20;--book-paper-edge:#3A3528;--book-deck:#11181C;--book-print:#E9E5DA;
+--book-ink:#EEE9DC;--book-ink-2:#CFC8B6;--book-ink-3:#A8A08C;--book-pencil:#857D6B;
+--book-brass:#D4A44C;--book-brass-ink:#E3BE74;--book-brass-soft:rgb(212 164 76/.16);
+--book-ribbon:linear-gradient(90deg,#7C5C1C,#B8923F 45%,#8C6A24);
+--book-green:#3F9C80;--book-green-ink:#7FCBB0;--book-green-soft:rgb(95 180 150/.14);--book-on-green:#06201A;
+--book-danger-ink:#F0998B;--book-danger-soft:rgb(224 112 95/.14);
+--book-ep-bg:#1E2B25;--book-ep-dot:rgb(212 164 76/.28);
+--book-tray:#201E17;--book-pop:#2B2820;--book-kraft:#3A3628;
+--book-rule:rgb(255 244 214/.10);--book-rule-strong:rgb(255 244 214/.22);--book-tape:rgb(214 184 122/.42);
+--book-sticky-butter:#6F6230;--book-sticky-rose:#76473F;--book-sticky-sage:#4A6450;--book-sticky-sky:#44606F;--book-sticky-ink:#F4EEDB;
+--book-focus:#7FCBB0;--book-edge-shade:rgb(0 0 0/.24);--book-page-hi:rgb(255 244 220/.045);--book-gutter-mid:rgb(0 0 0/.22);--book-gutter-deep:rgb(0 0 0/.55);
+--book-shadow-photo:0 1px 3px rgb(0 0 0/.4),0 8px 16px -4px rgb(0 0 0/.5);
+--book-shadow-tray:0 -6px 16px -8px rgb(0 0 0/.5);
+--book-shadow-pop:0 0 0 1px rgb(255 244 214/.11),0 16px 32px -8px rgb(0 0 0/.6);
+--book-plate-land:#27343B;
+}
+
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:64px}
+body{margin:0;background:var(--book-desk);color:var(--book-desk-ink);font:14px/1.5 var(--font-sans);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--book-focus);outline-offset:2px}
+.ic{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px 64px}
+.bar{position:sticky;top:0;z-index:50;background:var(--book-desk);border-bottom:1px solid var(--book-desk-line)}
+.bar-in{max-width:1180px;margin:0 auto;padding:8px 20px;display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap}
+.bar h1{font:600 18px/1.2 var(--font-serif);letter-spacing:-.01em;margin:0;margin-inline-end:auto}
+.jump{display:flex;gap:2px}
+.jump a{display:grid;place-items:center;width:28px;height:32px;border-radius:var(--radius-control);font:600 13px var(--font-label);color:var(--book-desk-muted);text-decoration:none}
+@media(hover:hover){.jump a:hover{background:var(--book-rule);color:var(--book-desk-ink)}}
+.lead{margin:20px 0 0;max-width:72ch;color:var(--book-desk-muted)}
+.lead b{color:var(--book-desk-ink);font-weight:600}
+.seg{display:inline-flex;gap:2px;padding:3px;border-radius:10px;background:var(--book-rule);max-width:100%;overflow-x:auto}
+.seg button{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:0;border-radius:var(--radius-control);background:none;font-weight:600;color:var(--book-ink-3);white-space:nowrap;flex:none}
+.bar .seg button,.dbar .seg button{color:var(--book-desk-muted)}
+.seg button[aria-pressed=true]{background:var(--book-pop);color:var(--book-ink);box-shadow:0 1px 2px rgb(40 30 10/.16)}
+.sw{position:relative;width:36px;height:20px;border:0;border-radius:999px;background:var(--border-strong);flex:none;padding:0;transition:background-color .12s}
+.sw::after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgb(0 0 0/.25);transition:transform .12s var(--ease-out)}
+.sw[aria-checked=true]{background:var(--book-green)}
+.sw[aria-checked=true]::after{transform:translateX(16px)}
+.swl{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:13px;color:var(--book-ink-2);min-height:32px}
+.btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:0;border-radius:var(--radius-control);background:var(--book-rule);font-weight:600;font-size:14px;color:var(--book-ink)}
+.panel{background:var(--book-tray);color:var(--book-ink);border-radius:var(--radius-card);box-shadow:var(--book-shadow-pop);padding:20px;margin-top:20px;container-type:inline-size}
+.panel>header{display:flex;align-items:center;gap:12px}
+.key{display:grid;place-items:center;width:28px;height:28px;flex:none;border-radius:var(--radius-control);background:var(--book-green);color:var(--book-on-green);font:700 14px var(--font-label)}
+h2{font:600 20px/1.2 var(--font-serif);letter-spacing:-.01em;margin:0;text-wrap:balance}
+h3{font:600 14px/1.3 var(--font-sans);margin:24px 0 8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ok{font:700 12px var(--font-label);color:var(--book-green-ink);background:var(--book-green-soft);border-radius:var(--radius-inner);padding:2px 6px;white-space:nowrap}
+.rec,.new{font:600 11.5px var(--font-label);border-radius:999px;padding:2px 8px;white-space:nowrap}
+.rec{color:var(--book-green-ink);background:var(--book-green-soft);box-shadow:inset 0 0 0 1px var(--book-green)}
+.new{color:var(--book-brass-ink);background:var(--book-brass-soft);box-shadow:inset 0 0 0 1px var(--book-brass)}
+.cap{font-size:12.5px;color:var(--book-ink-3);margin:8px 0 0;max-width:86ch}
+.cap b{color:var(--book-ink);font-weight:600}
+.pts{margin:12px 0 0;padding:0;list-style:none;max-width:92ch}
+.pts li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px;padding:5px 0;border-bottom:1px solid var(--book-rule);font-size:13px;color:var(--book-ink-2)}
+.pts li b{color:var(--book-ink);font-weight:600}
+.row{display:flex;gap:12px 16px;flex-wrap:wrap;align-items:center}
+.tools{margin-top:16px}
+.desk{background:var(--book-desk);border-radius:var(--radius-control);margin-top:12px;overflow:hidden}
+.scroll{overflow-x:auto;overscroll-behavior-x:contain}
+.status{min-height:21px;font:600 12.5px var(--font-label);color:var(--book-green-ink);margin-top:8px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin-top:12px}
+.card{border:1px solid var(--book-rule-strong);border-radius:var(--radius-control);padding:12px;min-width:0}
+.card h4{margin:0 0 8px;font:600 13px var(--font-sans);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.card .cap{margin:8px 0 0}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:start;padding:6px 12px 6px 0;border-bottom:1px solid var(--book-rule);vertical-align:top}
+th{font:600 12px var(--font-label);color:var(--book-ink-3)}
+td:first-child{font-weight:600;white-space:nowrap}
+code{font:500 12px var(--font-numeric);background:var(--book-rule);padding:1px 4px;border-radius:3px;white-space:nowrap}
+
+/* App bar above the book (stand-in for the real desk header, 56 px) */
+.dbar{height:56px;display:flex;align-items:center;gap:12px;padding:0 16px;border-bottom:1px solid var(--book-desk-line);color:var(--book-desk-ink)}
+.dbar b{font:600 15px var(--font-sans);margin-inline-end:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.dbar .circ{width:40px;height:40px;border-radius:50%;border:0;background:var(--book-rule);display:grid;place-items:center;flex:none}
+
+/* Book. --u is one stage unit (page 492 x 664). */
+.stage{--u:clamp(.5px,calc(100cqw / 1140),.9px);position:relative;padding:calc(40*var(--u) + 36px) calc(78*var(--u)) calc(48*var(--u) + 40px);width:max-content;margin:0 auto;user-select:none;-webkit-user-select:none;touch-action:pan-y;border-radius:var(--radius-control)}
+.spread{position:relative;width:calc(984*var(--u));height:calc(664*var(--u));perspective:calc(2600*var(--u))}
+.case{position:absolute;inset:calc(-4*var(--u));border-radius:8px;background:linear-gradient(155deg,rgb(255 255 255/.09),transparent 42%,rgb(0 0 0/.22)),var(--book-linen);box-shadow:inset 0 1px 0 rgb(255 255 255/.12),inset 0 0 0 1px rgb(0 0 0/.28),0 1px 0 var(--book-linen-edge),0 3px 0 var(--book-linen-edge),0 14px 24px -8px rgb(16 12 4/.5)}
+.spread.closed .case{left:calc(488*var(--u));border-radius:3px 8px 8px 3px}
+.pg{position:absolute;top:0;left:0;width:calc(492*var(--u));height:100%;z-index:500;overflow:hidden}
+.pg.r{left:calc(492*var(--u));box-shadow:1px 0 0 var(--book-paper-edge),2px 1px 0 var(--book-deck)}
+.pg.l{box-shadow:-1px 0 0 var(--book-paper-edge),-2px 1px 0 var(--book-deck)}
+.pg[hidden]{display:none}
+.face{position:absolute;inset:0;background:var(--right-shade),var(--book-paper)}
+.face.L{background:var(--left-shade),var(--book-paper)}
+.face.ep{background:radial-gradient(var(--book-ep-dot) calc(1.2*var(--u)),transparent 0) 0 0/calc(16*var(--u)) calc(16*var(--u)),var(--book-ep-bg)}
+.face.cv{background:linear-gradient(155deg,rgb(255 255 255/.09),transparent 42%,rgb(0 0 0/.22)),var(--book-linen);display:grid;place-items:center}
+.plate{display:grid;gap:calc(6*var(--u));text-align:center;padding:calc(18*var(--u)) calc(30*var(--u));background:linear-gradient(160deg,var(--book-foil-hi),var(--book-foil-mid) 55%,var(--book-foil-lo));box-shadow:0 0 0 1px var(--book-foil-frame),0 1px 2px rgb(40 30 10/.35);color:var(--book-foil-text);border-radius:2px}
+.plate b{font:600 calc(34*var(--u))/1 var(--font-serif);letter-spacing:-.01em}
+.plate span{font:600 calc(12*var(--u))/1 var(--font-label)}
+.it{position:absolute;left:calc(var(--x)*var(--u));top:calc(var(--y)*var(--u));width:calc(var(--w)*var(--u));height:calc(var(--h)*var(--u))}
+.gk{background:repeating-linear-gradient(to bottom,transparent 0 calc(14*var(--u)),color-mix(in srgb,var(--book-ink-3) 42%,transparent) 0 calc(18*var(--u)),transparent 0 calc(26*var(--u)))}
+.ttl{font:600 calc(40*var(--u))/1 var(--font-serif);letter-spacing:-.015em;color:var(--book-ink);height:auto;width:auto;white-space:nowrap}
+.sub{font:600 calc(13*var(--u))/1 var(--font-label);color:var(--book-brass-ink);height:auto;width:auto;white-space:nowrap}
+.fol{font:500 calc(13*var(--u))/1 var(--font-numeric);color:var(--book-ink-3);height:auto;width:auto}
+.ph{background:var(--book-print);padding:calc(8*var(--u));box-shadow:var(--book-shadow-photo)}
+.ph i{display:block;height:100%;background:linear-gradient(160deg,var(--book-plate-land),var(--book-kraft))}
+.toc{height:auto;display:grid;gap:calc(18*var(--u));font:500 calc(15*var(--u))/1 var(--font-serif);color:var(--book-ink-2)}
+.toc span{display:flex;gap:calc(8*var(--u));align-items:baseline}
+.toc span::after{content:attr(data-p);order:3;font:500 calc(13*var(--u))/1 var(--font-numeric);color:var(--book-ink-3)}
+.toc span::before{content:"";order:2;flex:1;border-bottom:1px dotted var(--book-rule-strong)}
+
+/* Turning leaf (desktop). Front and back are swapped at 90 degrees. */
+.leaf{position:absolute;left:50%;top:0;width:50%;height:100%;z-index:580;transform-origin:0 50%;display:none}
+.leaf.on{display:block}
+.leaf.board{box-shadow:0 0 0 calc(4*var(--u)) var(--book-linen)}
+.leaf>div{position:absolute;inset:0;overflow:hidden}
+.leaf .lb{transform:scaleX(-1);display:none}
+.leaf.bk .lb{display:block}.leaf.bk .lf{display:none}
+.leaf>i{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgb(20 16 8/.3),rgb(20 16 8/.12) 9%,rgb(20 16 8/.03) 36%,rgb(20 16 8/.08));opacity:var(--sh,0)}
+@keyframes fadein{from{opacity:0}}
+.fade .face{animation:fadein 180ms linear}
+
+/* Chapter tabs: unchanged, always on the right fore-edge */
+.ctabs{position:absolute;left:calc(100% - 9*var(--u));top:calc(34*var(--u));z-index:50;display:flex;flex-direction:column;gap:calc(5*var(--u))}
+.ctab{writing-mode:vertical-rl;height:calc(84*var(--u));width:calc(60*var(--u));padding:calc(12*var(--u)) calc(6*var(--u)) calc(12*var(--u)) calc(16*var(--u));border:0;border-radius:0 calc(7*var(--u)) calc(7*var(--u)) 0;background:var(--c);color:var(--i);font:600 calc(11.5*var(--u))/1.15 var(--font-label);text-align:center;box-shadow:1px 1px 0 var(--book-deck),2px 2px 5px rgb(20 16 8/.18);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.ctab[aria-pressed=true]{box-shadow:3px 0 0 var(--book-brass),4px 1px 0 var(--book-deck),5px 2px 6px rgb(20 16 8/.22)}
+.phone .ctabs{display:none}
+
+/* Markers: one node each, for good. Mirrored = rotateY(180deg) about the spine. */
+.mk{position:absolute;left:calc(var(--x)*var(--u));top:calc(var(--y)*var(--u));width:calc(var(--w)*var(--u));height:calc(var(--h)*var(--u));padding:0;border:0;background:none;border-radius:2px;transform-origin:calc(var(--ax)*var(--u)) 50%;cursor:pointer;color:inherit;font:inherit;text-align:start;display:block;-webkit-tap-highlight-color:transparent}
+.mk::before{content:"";position:absolute;inset:-10px}
+.mk.own{cursor:default}
+[data-mode=read] .mk.own{pointer-events:none}
+[data-mode=design] .mk.own.sel{outline:1.5px dashed var(--book-brass);outline-offset:3px;z-index:1000!important}
+@media(hover:hover){[data-mode=design] .mk.own:not(.sel):hover{outline:1px solid var(--book-brass);outline-offset:3px}}
+.hd4{position:absolute;inset:-8px;pointer-events:none;display:none}
+.hd4::before,.hd4::after,.hd4 s::before,.hd4 s::after{content:"";position:absolute;width:10px;height:10px;background:var(--book-pop);border:2px solid var(--book-brass);border-radius:2px;box-shadow:0 1px 2px rgb(40 30 10/.35)}
+.hd4::before{left:0;top:0}.hd4::after{right:0;top:0}.hd4 s::before{left:0;bottom:0}.hd4 s::after{right:0;bottom:0}
+[data-mode=design] .mk.own.sel>.hd4{display:block}
+/* ribbon */
+.mk-rib{filter:drop-shadow(1px 0 2px rgb(0 0 0/.25))}
+.mk-rib::before{inset:auto -16px -8px;height:calc(var(--drop)*var(--u) + 8px)}
+.mk-rib::after{content:"";position:absolute;inset:-8px -16px auto;height:calc(10*var(--u) + 8px)}
+.rb{position:absolute;inset:0;background:var(--c);clip-path:polygon(0 0,100% 0,100% calc(100% - 7*var(--u)),50% 100%,0 calc(100% - 7*var(--u)))}
+.mk-rib.today .rb,[data-mark=b] .rb{clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 7*var(--u)),0 100%)}
+.mk-rib.today .rb::after{content:"";position:absolute;inset:0;--s:calc(2*var(--u));background:linear-gradient(var(--book-foil-hi) 0 0) 0 calc(3*var(--u))/100% var(--s) no-repeat,linear-gradient(var(--book-foil-hi) 0 0) 0 calc(100% - 15*var(--u))/100% var(--s) no-repeat,linear-gradient(var(--book-foil-hi) 0 0) 0 calc(100% - 20*var(--u))/100% var(--s) no-repeat}
+[data-today=off] .mk.today{display:none}
+/* marker tab */
+.tb{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden;background:var(--c);color:var(--i);border-radius:0 calc(6*var(--u)) calc(6*var(--u)) 0;box-shadow:1px 1px 0 rgb(0 0 0/.14),2px 2px 5px rgb(20 16 8/.18);font:600 calc(11.5*var(--u))/1.15 var(--font-label);padding:calc(5*var(--u)) calc(4*var(--u));writing-mode:vertical-rl;text-align:center}
+.mk-tab[data-edge=left] .tb{border-radius:calc(6*var(--u)) 0 0 calc(6*var(--u))}
+.mk.back .tb span{visibility:hidden}
+/* sticky: the app's renderer. --k is one unit of the note. */
+.st{--paper:var(--book-sticky-butter);--k:var(--u);position:absolute;inset:0;display:block;rotate:var(--r,0deg);color:var(--book-sticky-ink);font:400 calc(11.5*var(--k))/1.25 var(--font-hand);filter:drop-shadow(0 1px 1px rgb(40 30 10/.2)) drop-shadow(0 6px 5px rgb(40 30 10/.26));--lines:7}
+.st[data-p=rose]{--paper:var(--book-sticky-rose)}.st[data-p=sage]{--paper:var(--book-sticky-sage)}.st[data-p=sky]{--paper:var(--book-sticky-sky)}
+.st-p{position:absolute;inset:0;background:var(--paper);padding:calc(9*var(--k)) calc(8*var(--k));display:flex;flex-direction:column;overflow:hidden}
+.st-h{flex:none;margin:calc(-9*var(--k)) calc(-8*var(--k)) calc(6*var(--k));padding:calc(5*var(--k)) calc(8*var(--k)) calc(3*var(--k));background:color-mix(in srgb,var(--paper),var(--book-sticky-ink) 12%);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-b{flex:1;min-height:0;overflow:hidden;display:block}
+.st-t{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:var(--lines);overflow:hidden;overflow-wrap:anywhere}
+.st[data-h="1"]{--lines:5}.st[data-h="0"] .st-h{display:none}
+.st[data-d=taped]::before{content:"";position:absolute;z-index:1;left:50%;top:calc(-6*var(--k));width:calc(44*var(--k));height:calc(13*var(--k));translate:-50% 0;rotate:-3deg;background:var(--book-tape)}
+.st[data-d=lined] .st-b{background:repeating-linear-gradient(transparent 0 calc(1.25em - 1px),color-mix(in srgb,var(--book-sticky-ink) 24%,transparent) 0 1.25em)}
+.st[data-d=folded] .st-p{clip-path:polygon(0 0,100% 0,100% calc(100% - 18*var(--k)),calc(100% - 18*var(--k)) 100%,0 100%)}
+.st[data-d=folded]::after{content:"";position:absolute;right:0;bottom:0;width:calc(18*var(--k));height:calc(18*var(--k));background:linear-gradient(135deg,color-mix(in srgb,var(--paper),var(--book-sticky-ink) 24%) 50%,transparent 50%)}
+.st[data-d=pinned]::before{content:"";position:absolute;z-index:1;left:50%;top:calc(4*var(--k));width:calc(11*var(--k));height:calc(11*var(--k));translate:-50% 0;border-radius:50%;background:var(--book-pin);box-shadow:0 calc(2*var(--k)) calc(2*var(--k)) rgb(40 30 10/.35)}
+.st[data-d=pinned][data-h="0"] .st-p{padding-top:calc(20*var(--k))}
+.st[data-d=pinned]{--lines:6}
+.st[data-d=torn] .st-p{clip-path:polygon(0 4%,5% 1%,11% 3.5%,18% .5%,25% 3%,33% 1%,41% 3.5%,50% .5%,58% 3%,66% 1%,74% 3.5%,82% .5%,90% 3%,96% 1%,100% 3.5%,100% 100%,0 100%)}
+/* blank back: paper only */
+.mk.back .st-h,.mk.back .st-t{visibility:hidden}
+.mk.back .st-h{background:none}
+.mk.back .st::before,.mk.back .st::after{display:none}
+.mk.back .st[data-d=lined] .st-b{background:none}
+
+/* Page corner: the only place on paper that turns the page */
+.hit{position:absolute;right:0;bottom:0;width:44px;height:44px;z-index:640;border:0;background:none;padding:0;border-radius:var(--radius-inner);cursor:pointer;touch-action:none}
+.hit.prev{right:auto;left:0}
+.hit[hidden]{display:none}
+.hit.whole{left:50%;top:0;width:50%;height:100%}
+.phone .hit.whole{left:24px;right:24px;width:auto}
+.curl{--c:12px;position:absolute;right:0;bottom:0;width:var(--c);height:var(--c);background:linear-gradient(315deg,var(--book-paper-edge) 0 50%,var(--book-paper-warm) 50% 62%,var(--book-paper) 100%);box-shadow:-2px -2px 5px -1px rgb(40 30 10/.3);border-top-left-radius:3px;transition:width .16s var(--ease-out),height .16s var(--ease-out)}
+.hit.prev .curl{right:auto;left:0;transform:scaleX(-1)}
+.hit.whole .curl{display:none}
+@media(hover:hover){.hit:hover .curl{--c:28px}}
+.hit:focus-visible .curl{--c:28px}
+
+.tip{position:absolute;z-index:700;left:0;top:0;max-width:min(240px,calc(100% - 12px));background:var(--book-pop);color:var(--book-ink);font:600 12px/1.3 var(--font-label);padding:6px 8px;border-radius:var(--radius-control);box-shadow:var(--book-shadow-pop);pointer-events:none;text-wrap:balance}
+.tip>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.tip[hidden]{display:none}
+.tip.st0{position:static;width:max-content}
+
+/* Phone */
+.phone{width:390px;max-width:none;margin:12px auto 0;background:var(--book-desk);border-radius:var(--radius-card);overflow:hidden;container-type:inline-size;box-shadow:0 0 0 1px var(--book-desk-line)}
+.phone .stage{--u:calc((100cqw - 40px) / 492);padding:24px 20px 36px;width:auto;margin:0;border-radius:0;overflow:hidden}
+.phone .spread{width:calc(492*var(--u))}
+.phone .pg{pointer-events:none}
+.phone .pg::after{content:"";position:absolute;inset:0 24px;pointer-events:auto}
+.phone .mk::before{inset:-10px -24px}.phone .mk-st[data-side=y]::before{inset:-12px -4px}
+.phone .mk-rib::before{inset:auto -18px -8px;height:36px}
+.phone .mk-rib::after{inset:-24px -18px auto;height:24px}
+[data-hits=on] .mk:not(.own)::before,[data-hits=on] .mk-rib:not(.own)::after{background:var(--book-green-soft);outline:1px dashed var(--book-green)}
+.pwrap{display:flex;gap:16px 32px;flex-wrap:wrap;align-items:flex-start}
+.pwrap>div:last-child{flex:1;min-width:min(100%,280px)}
+
+/* Toolbox (the app's tray) */
+.tray{background:var(--book-tray);color:var(--book-ink);box-shadow:var(--book-shadow-tray);display:flex;flex-direction:column;min-width:0;height:150px}
+.tray-tabs{flex:none;height:40px;display:flex;align-items:center;padding:0 20px;border-bottom:1px solid var(--book-rule);overflow-x:auto;scrollbar-width:none}
+.tray-tabs .seg{padding:2px;overflow:visible;max-width:none}
+.tray-tabs .seg button{height:30px}
+.tray-sc{flex:1;display:flex;gap:10px;padding:10px 20px 12px;overflow-x:auto;align-items:flex-start}
+.og{display:flex;flex-direction:column;gap:6px;flex:none}
+.og>span{font:600 11px/11px var(--font-label);color:var(--book-ink-3);display:flex;gap:6px;align-items:center;min-height:11px}
+.og>div{display:flex;gap:12px;align-items:center;min-height:60px}
+.swatch{width:22px;height:22px;border-radius:50%;border:0;padding:0;flex:none;background:var(--c);box-shadow:inset 0 0 0 1px rgb(0 0 0/.14);position:relative}
+.swatch::before{content:"";position:absolute;inset:-6px}
+.swatch[aria-pressed=true]{outline:2px solid var(--book-green);outline-offset:2px}
+.del{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:0;border-radius:var(--radius-control);background:var(--book-danger-soft);color:var(--book-danger-ink);font-weight:600;flex:none}
+.del[hidden]{display:none}
+.vsep{flex:none;width:1px;align-self:stretch;background:var(--book-rule);margin:0 8px}
+
+/* Crops for colour and states */
+.cx{position:relative;height:170px;background:var(--book-desk);border-radius:var(--radius-control);overflow:hidden;--u:1px}
+.cx .cv2{position:absolute;left:50%;top:0;width:300px;height:100%;translate:-50% 0}
+.cx .pp{position:absolute;z-index:2;background:var(--right-shade),var(--book-paper);box-shadow:1px 0 0 var(--book-paper-edge),2px 1px 0 var(--book-deck),0 0 0 4px var(--book-linen)}
+.cx .mk{cursor:default;z-index:1}
+.cx .mk::before,.cx .mk::after{display:none}
+.cx .lbl{position:absolute;z-index:3;font:600 11px/1.2 var(--font-label);color:var(--book-desk-muted);text-align:center;translate:-50% 0;white-space:nowrap}
+.cx .fz{outline:2px solid var(--book-focus);outline-offset:2px}
+.tips{display:flex;flex-direction:column;gap:10px;align-items:flex-start;padding:14px;background:var(--book-desk);border-radius:var(--radius-control);min-height:170px;justify-content:center}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:8px 32px;margin-top:12px}
+.legend ul{margin:0;padding:0;list-style:none}
+.legend li{padding:5px 0;border-bottom:1px solid var(--book-rule);font-size:13px;color:var(--book-ink-2)}
+.legend li b{color:var(--book-ink);font-weight:600}
+@media(max-width:600px){.wrap{padding:0 12px 48px}.bar-in{padding:8px 12px}.panel{padding:16px 12px}.jump{order:3;width:100%;justify-content:space-between}.phone{margin-inline:-24px;width:calc(100% + 48px);border-radius:0}.tray-tabs,.tray-sc{padding-inline:12px}.pts li{grid-template-columns:36px minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6"/></symbol>
+</svg>
+
+<div class="bar"><div class="bar-in">
+  <h1>Markers through the book</h1>
+  <nav class="jump" aria-label="Panels"><a href="#p1">1</a><a href="#p2">2</a><a href="#p3">3</a><a href="#p4">4</a><a href="#p5">5</a><a href="#choices">?</a></nav>
+  <div class="seg" data-act="theme"><button data-v="light" aria-pressed="true">Light</button><button data-v="dark" aria-pressed="false">Dark</button></div>
+</div></div>
+
+<div class="wrap">
+<p class="lead"><b>Design sheet, 22 December 2026.</b> Every ribbon, note and tab belongs to one page for good. On its own page you see all of it. On every other page you see only the part that sticks out, on the side where its sheet lies, and pressing that part opens its page. The look of the book stays. The books below are live: press, turn, switch. Answer with the labels, for example "A, 3a yes".</p>
+
+<!-- 1 -->
+<section class="panel" id="p1">
+<header><span class="key">1</span><h2>Live book, desktop spread</h2></header>
+<div class="row tools">
+  <div class="seg" data-act="ribbon"><button data-v="a" aria-pressed="true">A: head and tail</button><button data-v="b" aria-pressed="false">B: band over every page</button></div>
+  <span class="cap" style="margin:0">Press a tail, a note or a tab. Press the page corner. Arrow keys turn when the book has focus.</span>
+</div>
+<div class="desk"><div class="dbar"><button class="circ" aria-label="Back to trip"><svg class="ic"><use href="#i-back"/></svg></button><b>Portugal</b><div class="seg" data-act="mode" data-book="0"><button data-v="read" aria-pressed="true">Read</button><button data-v="design" aria-pressed="false">Design</button></div></div>
+<div class="scroll"><div class="stage" id="s1" data-mode="read" tabindex="0" role="group" aria-label="Journal. Arrow keys turn the pages."><div class="spread"></div><div class="tip" hidden><span></span></div></div></div></div>
+<p class="status" id="st1" role="status"></p>
+<div class="cols">
+  <div class="card"><h4><span class="ok">A</span> Head and tail on other pages <span class="rec">Recommended</span></h4><p class="cap">The band lies on its own page only. Elsewhere you see 10 units of head and the tail. It never covers another page, and it is what a real ribbon does.</p></div>
+  <div class="card"><h4><span class="ok">B</span> Band over every page</h4><p class="cap">Every ribbon crosses every spread. With four ribbons, four lines run through the text and photos of each page.</p></div>
+</div>
+<ul class="pts">
+<li><span class="ok">1a</span><span><b>Jumps turn as one block.</b> Pressing a marker five pages away turns all sheets between as one, in one 620 ms turn. Their markers travel with them. <span class="rec">Recommended</span> The other way: page by page, which takes seconds.</span></li>
+<li><span class="ok">1b</span><span><b>Chapter tabs stay where they are,</b> on the right fore-edge. They are an index, not glued to a sheet. Markers and notes lie over them. <span class="rec">Recommended</span></span></li>
+<li><span class="ok">1c</span><span><b>Design mode:</b> an overhang still opens its page. On its own page a marker is selected, as today. Try it: switch to Design, press the tail of the brass ribbon, then press the ribbon.</span></li>
+</ul>
+</section>
+
+<!-- 2 -->
+<section class="panel" id="p2">
+<header><span class="key">2</span><h2>Closed book</h2></header>
+<div class="row tools"><button class="btn" id="close2">Close the book</button><span class="cap" style="margin:0">Same book, same markers. Press anything that sticks out. The cover opens straight to that page.</span></div>
+<div class="desk"><div class="scroll"><div class="stage" id="s2" data-mode="read" tabindex="0" role="group" aria-label="Closed journal. Arrow keys turn the pages."><div class="spread"></div><div class="tip" hidden><span></span></div></div></div></div>
+<p class="status" id="st2" role="status"></p>
+<ul class="pts">
+<li><span class="ok">2a</span><span><b>Top, right and bottom only.</b> Nothing shows left of the spine. A marker that hangs towards the spine stays hidden while the book is closed. <span class="rec">Recommended</span></span></li>
+<li><span class="ok">2b</span><span><b>Markers of left pages show their blank back,</b> mirrored, because those pages lie face down. This is the rule the closed book already uses.</span></li>
+</ul>
+</section>
+
+<!-- 3 -->
+<section class="panel" id="p3">
+<header><span class="key">3</span><h2>Phone, 390 wide</h2></header>
+<div class="pwrap">
+<div class="phone" id="phone"><div class="dbar"><button class="circ" aria-label="Back to trip"><svg class="ic"><use href="#i-back"/></svg></button><b>Portugal</b><div class="seg" data-act="mode" data-book="2"><button data-v="read" aria-pressed="true">Read</button><button data-v="design" aria-pressed="false">Design</button></div></div>
+<div class="stage" id="s3" data-mode="read" tabindex="0" role="group" aria-label="Journal, one page. Arrow keys turn the pages."><div class="spread"></div><div class="tip" hidden><span></span></div></div></div>
+<div>
+<p class="status" id="st3" role="status" style="margin-top:0"></p>
+<label class="swl"><button class="sw" role="switch" aria-checked="false" data-act="hits"></button>Show press areas</label>
+<ul class="pts">
+<li><span class="ok">3a</span><span><b>Press areas.</b> At the sides: the 20 px of desk plus the outer 24 px of the page, so 44 px wide and at least 44 px high. The open page's own items win where they overlap. Tails: 44 by 36 px below the page, never on the page (as the today ribbon now). Heads: 44 by 24 px. <span class="rec">Recommended</span> <span class="new">new</span></span></li>
+<li><span class="ok">3b</span><span><b>Sides.</b> Later pages peek right, read pages peek left. Going from a right page to its back turns the sheet, so its markers change sides. Going from a left page to the facing right page turns nothing, so nothing moves.</span></li>
+<li><span class="ok">3c</span><span><b>Swipe or press the corner</b> to turn, as now. Notes wider than the 20 px of desk are cut at the screen edge.</span></li>
+</ul>
+</div>
+</div>
+</section>
+
+<!-- 4 -->
+<section class="panel" id="p4">
+<header><span class="key">4</span><h2>Ribbon colour, and telling today's ribbon apart</h2></header>
+<div class="row tools">
+  <div class="seg" data-act="pick" id="pick"><button data-v="today" aria-pressed="true">Today ribbon</button><button data-v="r1" aria-pressed="false">Ribbon, page 2</button><button data-v="r2" aria-pressed="false">Ribbon, page 7</button><button data-v="r3" aria-pressed="false">Ribbon, page 8</button></div>
+  <div class="seg" data-act="mark"><button data-v="a" aria-pressed="true">4a shape and stitch</button><button data-v="b" aria-pressed="false">4b stitch only</button></div>
+</div>
+<div class="desk">
+  <div class="cx" style="--u:1.5px;height:150px"><div class="cv2" style="width:420px">
+    <div class="pp" style="left:-900px;right:-900px;top:-20px;height:86px"></div>
+    <span class="mk mk-rib today" data-rid="today" style="--x:40;--y:-10;--w:13;--h:94;--drop:40"><span class="rb"></span></span>
+    <span class="mk mk-rib" data-rid="r1" style="--x:104;--y:-10;--w:11;--h:84;--drop:30"><span class="rb"></span></span>
+    <span class="mk mk-rib" data-rid="r2" style="--x:160;--y:-10;--w:11;--h:78;--drop:24"><span class="rb"></span></span>
+    <span class="mk mk-rib" data-rid="r3" style="--x:216;--y:-10;--w:11;--h:88;--drop:34"><span class="rb"></span></span>
+    <span class="lbl" style="left:70px;top:126px">Today</span><span class="lbl" style="left:164px;top:126px">Page 2</span><span class="lbl" style="left:248px;top:126px">Page 7</span><span class="lbl" style="left:332px;top:126px">Page 8</span>
+  </div></div>
+  <div class="tray"><div class="tray-tabs"><div class="seg"><button aria-pressed="false" tabindex="-1">Layout</button><button aria-pressed="false" tabindex="-1">Decor</button><button aria-pressed="false" tabindex="-1">Markers</button><button aria-pressed="true" id="tb-tab">Today ribbon</button></div></div>
+  <div class="tray-sc"><div class="og"><span>Colour <span class="new" id="tb-new">new for today's ribbon</span></span><div id="swatches" role="group" aria-label="Ribbon colour"></div></div><div class="vsep"></div><div class="og"><span>&nbsp;</span><div><button class="del" id="tb-del" hidden><svg class="ic" style="width:15px;height:15px"><use href="#i-trash"/></svg>Delete</button><span class="cap" id="tb-hint" style="margin:0">Starts brass. Cannot be deleted.</span></div></div></div></div>
+</div>
+<p class="cap">Pick a ribbon, then a colour. All three books above follow. Set a page ribbon to brass to see the same-colour case.</p>
+<div class="cols">
+  <div class="card"><h4><span class="ok">4a</span> Shape and stitch <span class="rec">Recommended</span></h4><p class="cap">Today's ribbon is the only swallowtail, is 2 units wider (13, as now), has the longest tail (40, as now) and carries two pale stitch lines on the tail and one on the head. Page ribbons end in a point. <span class="new">new</span> point, stitch</p></div>
+  <div class="card"><h4><span class="ok">4b</span> Stitch only</h4><p class="cap">All ribbons keep the swallowtail they have now. Only the stitch lines and the width mark today. Weaker at phone size.</p></div>
+  <div class="card"><h4><span class="ok">4c</span> Where the colour is saved</h4><p class="cap">With your own journal book, next to the saved ribbon position. <span class="rec">Recommended</span> The tip and the screen-reader name always say "Today", whatever the colour.</p></div>
+</div>
+</section>
+
+<!-- 5 -->
+<section class="panel" id="p5">
+<header><span class="key">5</span><h2>States</h2></header>
+<div class="row tools">
+  <label class="swl"><button class="sw" role="switch" aria-checked="true" data-act="today"></button>Trip has a today</label>
+  <label class="swl"><button class="sw" role="switch" aria-checked="false" data-act="lang"></button>German tips</label>
+  <label class="swl"><button class="sw" role="switch" aria-checked="false" data-act="reduced" id="sw-red"></button>Reduce motion</label>
+  <label class="swl"><button class="sw" role="switch" aria-checked="false" data-act="slow"></button>Slow turns (3x)</label>
+</div>
+<p class="cap">These switches act on the three live books above.</p>
+<div class="cols">
+  <div class="card"><h4><span class="ok">5a</span> Tails close together <span class="rec">Recommended</span></h4>
+    <div class="cx" style="--u:1.2px"><div class="cv2">
+      <div class="pp" style="left:-900px;right:-900px;top:-20px;height:110px"></div>
+      <span class="mk mk-rib today" style="--x:30;--y:-10;--w:13;--h:125;--drop:40;--c:var(--book-ribbon)"><span class="rb"></span></span>
+      <span class="mk mk-rib" style="--x:64;--y:-10;--w:11;--h:115;--drop:30;--c:var(--book-ribbon)"><span class="rb"></span></span>
+      <span class="mk mk-rib" style="--x:98;--y:-10;--w:11;--h:109;--drop:24;--c:var(--book-tab-navy)"><span class="rb"></span></span>
+      <span class="mk mk-rib" style="--x:170;--y:-10;--w:11;--h:119;--drop:34;--c:var(--book-tab-oxblood)"><span class="rb"></span></span>
+      <span class="mk mk-rib" style="--x:177;--y:-10;--w:11;--h:109;--drop:24;--c:var(--book-tab-forest)"><span class="rb"></span></span>
+      <span class="mk mk-rib" style="--x:184;--y:-10;--w:11;--h:115;--drop:30;--c:var(--book-tab-sand)"><span class="rb"></span></span>
+      <span class="lbl" style="left:86px;top:150px">34 apart: the rule</span><span class="lbl" style="left:222px;top:150px">older data</span>
+    </div></div>
+    <p class="cap">When you place or move a ribbon it snaps to the nearest place 34 units (24 px on a phone) from every other ribbon, measured as placed and mirrored, because a turned page shows its ribbon mirrored. Each ribbon also has its own tail length, so tails that still touch show separate ends. <span class="new">new</span> 34 spacing, tail lengths 24, 30, 34</p></div>
+  <div class="card"><h4><span class="ok">5b</span> Many notes on one side, a note over a chapter tab</h4>
+    <div class="cx" style="--u:.62px"><div class="cv2">
+      <div class="pp" style="left:-900px;width:1130px;top:-20px;bottom:-20px"></div>
+      <span class="ctab" style="position:absolute;left:221px;top:14px;--c:var(--book-tab-navy);--i:#fff">Old town</span>
+      <span class="ctab" style="position:absolute;left:221px;top:70px;--c:var(--book-tab-oxblood);--i:#fff">Coast</span>
+      <span class="mk back" style="--x:290;--y:150;--w:120;--h:120"><span class="st" data-p="sky" data-d="plain" data-h="0" style="--r:-4deg"><span class="st-p"></span></span></span>
+      <span class="mk" style="--x:300;--y:88;--w:120;--h:120"><span class="st" data-p="sage" data-d="lined" data-h="0" style="--r:3deg"><span class="st-p"><span class="st-b"><span class="st-t">Ask for the window table</span></span></span></span></span>
+      <span class="mk back" style="--x:286;--y:36;--w:120;--h:120"><span class="st" data-p="rose" data-d="plain" data-h="0" style="--r:-2deg"><span class="st-p"></span></span></span>
+      <span class="mk" style="--x:306;--y:-34;--w:120;--h:120"><span class="st" data-p="butter" data-d="plain" data-h="0" style="--r:4deg"><span class="st-p"><span class="st-b"><span class="st-t">Adapter!</span></span></span></span></span>
+    </div></div>
+    <p class="cap">Notes keep their place and stack in page order: the earlier page lies on top. Nothing is moved apart for you. A covered note is still reached with Tab and by turning. A note lies over a chapter tab; the tab stays pressable on its free part. <span class="rec">Recommended</span></p></div>
+  <div class="card"><h4><span class="ok">5c</span> Tip on hover and on focus</h4>
+    <div class="tips"><div class="tip st0"><span>Today: Day 3</span></div><div class="tip st0"><span>Go to page 6</span></div><div class="tip st0" lang="de"><span>Heute: Tag 3, Küstenwanderung nach Azenhas do Mar</span></div><div class="tip st0" lang="de"><span>Gehe zu Seite 6</span></div></div>
+    <p class="cap">The app's tip. It names the target and is also the screen-reader name. Long text wraps to two lines at 240 px, then ends in an ellipsis. <span class="new">new</span> 240 max width, line height 1.3 (was one line)</p></div>
+  <div class="card"><h4><span class="ok">5d</span> Keyboard focus</h4>
+    <div class="cx" style="--u:1.2px"><div class="cv2">
+      <div class="pp" style="left:-900px;width:1110px;top:-20px;height:110px"></div>
+      <span class="mk mk-rib fz" style="--x:80;--y:-10;--w:11;--h:115;--drop:30;--c:var(--book-tab-navy)"><span class="rb"></span></span>
+      <span class="mk mk-tab fz" style="--x:151;--y:8;--w:40;--h:74"><span class="tb" style="--c:var(--book-tab-charcoal);--i:#fff"><span>Food</span></span></span>
+    </div></div>
+    <p class="cap">Tab walks the chapter tabs, then the markers in page order, then the page corners. The app's ring (2 px, 2 px offset) hugs the part that sticks out. Enter opens the page. Arrow keys turn.</p></div>
+  <div class="card"><h4><span class="ok">5e</span> No trip day today</h4><p class="cap">There is no today ribbon and no gap where it was. Page ribbons, notes and tabs are unchanged. Switch "Trip has a today" off to see it.</p>
+    <h4 style="margin-top:16px"><span class="ok">5f</span> Reduced motion</h4><p class="cap">The turn becomes a 180 ms fade of the pages (the app's value). Markers of the turned sheets are simply on the other side. Nothing else changes. The sheet starts in this state when your system asks for less motion.</p></div>
+</div>
+</section>
+
+<section class="panel" id="legend">
+<header><span class="key" style="background:var(--book-brass);color:#35260A">i</span><h2>Values used</h2></header>
+<div class="legend">
+<div><h3 style="margin-top:8px">Reused from the app</h3><ul>
+<li><b>Fonts:</b> Fraunces (titles), Plus Jakarta Sans (UI), Instrument Sans 600 11.5 (tabs), 600 12 (tip), Kalam 11.5 / 1.25 (sticky), Barlow Semi Condensed (numbers)</li>
+<li><b>Radii:</b> 4, 8, 12. Chapter tab <code>0 7px 7px 0</code>, marker tab 6, handle 2</li>
+<li><b>Controls:</b> 56 px bar, 32 px buttons, segmented tabs, switch 36 by 20, swatch 22 with 34 target, toolbox 150 high, 44 px touch target</li>
+<li><b>Ribbon:</b> today 13 wide, page ribbon 11, rise 10, today tail 40, press pad 16, brass gradient, shadow <code>1px 0 2px</code></li>
+<li><b>Marker tab:</b> 74 by 40, 16 out. <b>Sticky:</b> 120, six designs, four papers, the app's shadow</li>
+<li><b>Colours:</b> the six tab colours (forest, navy, oxblood, sand, charcoal, brass) for ribbons and tabs</li>
+<li><b>Selection:</b> <code>1.5px dashed brass</code>, handles, focus ring 2 px with 2 px offset</li>
+<li><b>Motion:</b> 620 ms turn, 180 ms reduced fade, 160 ms corner. <b>Rule kept:</b> blank mirrored back, as on today's closed book</li>
+</ul></div>
+<div><h3 style="margin-top:8px">New, with the reason</h3><ul>
+<li><span class="new">new</span> <b>1</b> A layer under the page block for overhangs: today every marker is drawn above the pages</li>
+<li><span class="new">new</span> <b>1</b> Page ribbons run the full page height (were 352 long, 8 out): asked for</li>
+<li><span class="new">new</span> <b>4</b> Colour for the today ribbon, with the six existing swatches. Default stays brass</li>
+<li><span class="new">new</span> <b>4a</b> Pointed end on page ribbons: the swallowtail then means "today"</li>
+<li><span class="new">new</span> <b>4a</b> Stitch lines, 2 units, in <code>--book-foil-hi</code>: a mark that does not depend on the ribbon colour</li>
+<li><span class="new">new</span> <b>5a</b> Tail lengths 24, 30, 34 for page ribbons and 34 units between ribbons: tails stay apart</li>
+<li><span class="new">new</span> <b>5c</b> Tip may wrap: 240 max width, two lines, line height 1.3: German does not fit one line</li>
+<li><span class="new">new</span> <b>3a</b> Phone press area reaches 24 px into the page margin: 20 px of desk alone is too small</li>
+</ul></div>
+</div>
+</section>
+
+<section class="panel" id="choices">
+<header><span class="key" style="background:var(--book-brass);color:#35260A">?</span><h2>Your choices</h2></header>
+<div class="scroll"><table>
+<tr><th>Label</th><th>Question</th><th>Recommended</th></tr>
+<tr><td>A / B</td><td>Ribbon on other pages: head and tail only, or the band over every page</td><td>A</td></tr>
+<tr><td>1a</td><td>A jump turns all sheets between as one block</td><td>Yes</td></tr>
+<tr><td>1b</td><td>Chapter tabs stay on the right fore-edge</td><td>Yes</td></tr>
+<tr><td>2a</td><td>Closed book: nothing shows past the spine</td><td>Yes</td></tr>
+<tr><td>3a</td><td>Phone press areas: 20 px desk plus 24 px page margin; tails 44 by 36 below</td><td>Yes</td></tr>
+<tr><td>4a / 4b</td><td>Today's ribbon: swallowtail plus stitch against pointed page ribbons, or stitch only</td><td>4a</td></tr>
+<tr><td>4c</td><td>Today ribbon colour is saved with the journal, for all members</td><td>Yes</td></tr>
+<tr><td>5a</td><td>Ribbons keep 34 units apart and have their own tail length</td><td>Yes</td></tr>
+<tr><td>5b</td><td>Notes are never moved apart; they stack in page order</td><td>Yes</td></tr>
+<tr><td>5c</td><td>Tips wrap to two lines at 240 px</td><td>Yes</td></tr>
+</table></div>
+<p class="cap">Not built in this mock: dragging a page by hand (it stays as it is now, press the corner here), moving and editing markers, and the real toolbox tabs.</p>
+</section>
+</div>
+
+<script>
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const PW=492,PH=664,LAST=10;
+const G={lang:'en',reduced:matchMedia('(prefers-reduced-motion:reduce)').matches,slow:1,pick:'today'};
+const COL={forest:'var(--book-tab-forest)',navy:'var(--book-tab-navy)',oxblood:'var(--book-tab-oxblood)',sand:'var(--book-tab-sand)',charcoal:'var(--book-tab-charcoal)',brass:'var(--book-tab-brass)'};
+const INK={forest:'#fff',navy:'#fff',oxblood:'#fff',sand:'var(--book-tab-sand-ink)',charcoal:'#fff',brass:'var(--book-tab-brass-ink)'};
+const ribFill=c=>c==='brass'?'var(--book-ribbon)':COL[c];
+const CH=[{n:'Arrival',day:1,p:1,c:'forest'},{n:'Old town',day:2,p:3,c:'navy'},{n:'Coast',day:3,p:5,c:'oxblood'},{n:'Home',day:4,p:7,c:'sand'}];
+/* Each marker sits on one leaf. x and y are page units on its own face. */
+const MARKERS=[
+ {id:'today',kind:'rib',today:1,leaf:7,x:457,w:13,drop:40,colour:'brass'},
+ {id:'r1',kind:'rib',leaf:4,x:110,w:11,drop:30,colour:'oxblood'},
+ {id:'r2',kind:'rib',leaf:9,x:60,w:11,drop:24,colour:'navy'},
+ {id:'r3',kind:'rib',leaf:10,x:330,w:11,drop:34,colour:'forest'},
+ {id:'s1',kind:'st',leaf:2,x:186,y:-30,r:-3,d:'taped',p:'butter',h:0,text:'Adapter and sun cream!'},
+ {id:'s2',kind:'st',leaf:5,x:-30,y:470,r:2,d:'folded',p:'rose',h:1,title:'Ferry',text:'09:40 from the pier. Be early.'},
+ {id:'s3',kind:'st',leaf:6,x:402,y:128,r:3,d:'pinned',p:'sage',h:0,text:'Ask for the table by the window'},
+ {id:'s4',kind:'st',leaf:8,x:186,y:574,r:-2,d:'torn',p:'sky',h:1,title:'Tomorrow',text:'Train 8:12, platform 3'},
+ {id:'t1',kind:'tab',leaf:3,edge:'left',x:-16,y:300,colour:'sand',text:'Tickets'},
+ {id:'t2',kind:'tab',leaf:8,edge:'right',x:468,y:390,colour:'charcoal',text:'Food'},
+];
+for(const m of MARKERS){if(m.kind==='rib'){m.y=-10;m.h=PH+10+m.drop}else if(m.kind==='st'){m.w=120;m.h=120}else{m.w=40;m.h=74}m.rank={rib:0,tab:1,st:2}[m.kind]}
+const label=m=>m.today?(G.lang==='de'?'Heute: Tag 3, Küstenwanderung nach Azenhas do Mar':'Today: Day 3'):(G.lang==='de'?`Gehe zu Seite ${m.leaf-2}`:m.leaf===2?'Go to the contents':`Go to page ${m.leaf-2}`);
+const esc=s=>s.replace(/[&<]/g,c=>c==='&'?'&amp;':'&lt;');
+
+function pageHTML(L){
+  if(L===0)return `<div class="face cv"><div class="plate"><b>Portugal</b><span>20 to 23 December 2026</span></div></div>`;
+  if(L===1)return `<div class="face ep"></div>`;
+  const side=L%2?'L':'R';
+  if(L===2)return `<div class="face R"><div class="it ttl" style="--x:44;--y:56">Contents</div><div class="it toc" style="--x:44;--y:150;--w:400">${CH.map(c=>`<span data-p="${c.p}">Day ${c.day}: ${c.n}</span>`).join('')}</div></div>`;
+  const n=L-2,ch=CH.find(c=>c.p===n),top=ch?150:60,v=n%3;
+  return `<div class="face ${side}">${ch?`<div class="it sub" style="--x:44;--y:50">${ch.n}${ch.day===3?' · today':''}</div><div class="it ttl" style="--x:44;--y:74">Day ${ch.day}</div>`:''}`+
+   (v===0?`<div class="it gk" style="--x:44;--y:${top};--w:404;--h:${260-top+60}"></div><div class="it ph" style="--x:120;--y:${top+200};--w:250;--h:180"><i></i></div>`
+   :v===1?`<div class="it ph" style="--x:44;--y:${top};--w:404;--h:230"><i></i></div><div class="it gk" style="--x:44;--y:${top+254};--w:404;--h:${330-top}"></div>`
+   :`<div class="it gk" style="--x:44;--y:${top};--w:190;--h:230"></div><div class="it ph" style="--x:254;--y:${top};--w:194;--h:230"><i></i></div><div class="it gk" style="--x:44;--y:${top+254};--w:404;--h:${330-top}"></div>`)+
+   `<div class="it fol" style="--x:${side==='L'?44:440};--y:626">${n}</div></div>`;
+}
+function markerHTML(m){
+  if(m.kind==='rib')return `<span class="rb"></span><i class="hd4"><s></s></i>`;
+  if(m.kind==='tab')return `<span class="tb"><span>${esc(m.text)}</span></span><i class="hd4"><s></s></i>`;
+  return `<span class="st" data-p="${m.p}" data-d="${m.d}" data-h="${m.h}" style="--r:${m.r}deg"><span class="st-p"><span class="st-h">${esc(m.title||'')}</span><span class="st-b"><span class="st-t">${esc(m.text)}</span></span></span></span><i class="hd4"><s></s></i>`;
+}
+function paint(el,m){if(m.kind==='rib')el.style.setProperty('--c',ribFill(m.colour));else if(m.kind==='tab'){el.style.setProperty('--c',COL[m.colour]);el.style.setProperty('--i',INK[m.colour])}}
+
+const books=[];
+function makeBook(stage,statusEl,{phone=false,start=0}={}){
+  const spread=$('.spread',stage),tip=$('.tip',stage),MAX=phone?LAST:5,AX=phone?PW/2:PW;
+  const Z={own:520,turnUnder:phone?480:560,turnTop:600,ribB:620,pTop:560,pBot:520};
+  const B={stage,phone,cur:start,busy:false,mk:{},sel:null,turns:0};
+  spread.innerHTML=`<div class="case"></div><div class="ctabs">${CH.map((c,i)=>`<button class="ctab" data-ch="${i}" aria-pressed="false" style="--c:${COL[c.c]};--i:${INK[c.c]}">${c.n}</button>`).join('')}</div><div class="pg l p0"></div><div class="pg r p1"></div><div class="leaf"><div class="lf"></div><div class="lb"></div><i></i></div><button class="hit prev"><i class="curl"></i></button><button class="hit next"><i class="curl"></i></button>`;
+  const pg0=$('.p0',spread),pg1=$('.p1',spread),leaf=$('.leaf',spread),lf=$('.lf',leaf),lb=$('.lb',leaf),hp=$('.hit.prev',spread),hn=$('.hit.next',spread);
+  if(phone){pg1.className='pg p1';pg0.className='pg p0'}
+  const home=m=>phone?m.x:(m.leaf%2?m.x:PW+m.x);
+  for(const m of [...MARKERS].sort((a,b)=>a.leaf-b.leaf)){
+    const el=document.createElement('button');el.className=`mk mk-${m.kind}${m.today?' today':''}`;el.dataset.rid=m.id;if(m.edge)el.dataset.edge=m.edge;if(m.kind==='st')el.dataset.side=m.x<0||m.x>372?'x':'y';
+    el.style.cssText=`--x:${home(m)};--y:${m.y};--w:${m.w};--h:${m.h};--ax:${AX-home(m)}${m.drop?`;--drop:${m.drop}`:''}`;
+    el.innerHTML=markerHTML(m);paint(el,m);
+    el.addEventListener('click',e=>{e.stopPropagation();press(m)});
+    el.addEventListener('pointerenter',e=>showTip(m,e));el.addEventListener('pointerleave',hideTip);
+    el.addEventListener('focus',e=>el.matches(':focus-visible')&&showTip(m,e));el.addEventListener('blur',hideTip);
+    hn.before(el);B.mk[m.id]=el;
+  }
+  const pos=c=>phone?Math.ceil(c/2):c;
+  const left=c=>c>0?2*c-1:null,right=c=>2*c;
+  const isOwn=(m,c)=>phone?m.leaf===c:(c===0?m.leaf===0:m.leaf===2*c-1||m.leaf===2*c);
+  const flipped=(m,c)=>m.leaf%2===0?m.leaf<2*pos(c):m.leaf>2*pos(c);
+  const ang=(m,c)=>flipped(m,c)?(m.leaf%2===0?-180:180):0;
+  const onRight=(m,c)=>phone?m.leaf>c:(m.leaf%2===0)!==flipped(m,c);
+  const under=(m,c)=>(onRight(m,c)?400-3*m.leaf:100+3*m.leaf)+m.rank;
+  const restZ=(m,c)=>isOwn(m,c)?Z.own+m.rank:(m.kind==='rib'&&document.documentElement.dataset.ribbon==='b'?Z.ribB:under(m,c));
+  const setPg=(el,L)=>{el.hidden=L==null;el.innerHTML=L==null?'':pageHTML(L)};
+  const target=m=>phone?m.leaf:Math.ceil(m.leaf/2);
+
+  function rest(){
+    const c=B.cur;leaf.classList.remove('on','bk','board');
+    if(phone){setPg(pg0,c);setPg(pg1,null);pg1.style.cssText='';pg1.style.zIndex=540}else{setPg(pg0,left(c));setPg(pg1,right(c))}
+    spread.classList.toggle('closed',!phone&&c===0);
+    for(const m of MARKERS){const el=B.mk[m.id],f=flipped(m,c),own=isOwn(m,c);
+      el.style.transform=f?'scaleX(-1)':'none';el.style.clipPath='';el.style.zIndex=restZ(m,c);
+      el.classList.toggle('back',f);el.classList.toggle('own',own);el.classList.toggle('sel',own&&B.sel===m.id);
+      const design=stage.dataset.mode==='design';
+      el.tabIndex=own&&!design?-1:0;el.setAttribute('aria-label',own?(m.kind==='rib'?(m.today?'Today ribbon':'Ribbon'):m.kind==='tab'?`Tab: ${m.text}`:`Sticky note: ${m.text}`):label(m));
+      if(own&&!design)el.setAttribute('aria-disabled','true');else el.removeAttribute('aria-disabled');
+    }
+    hp.hidden=c===0;hn.hidden=c===MAX;hn.classList.toggle('whole',c===0);
+    hp.setAttribute('aria-label','Previous page');hn.setAttribute('aria-label',c===0?'Open the journal':'Next page');
+    const n=phone?c-2:null,openCh=phone?CH.filter(x=>x.p<=n).pop():CH.filter(x=>x.p<=2*c-2).pop();
+    $$('.ctab',spread).forEach((t,i)=>t.setAttribute('aria-pressed',String(CH[i]===openCh)));
+    statusEl.textContent=phone?(c===0?'Cover':c===1?'Inside cover':c===2?'Contents':`Page ${c-2} of 8`):(c===0?'Closed':c===1?'Inside cover and contents':`Pages ${2*c-3} and ${2*c-2} of 8`);
+  }
+  function go(to){
+    to=Math.max(0,Math.min(MAX,to));if(to===B.cur||B.busy)return;hideTip();
+    const from=B.cur,fwd=to>from;B.cur=to;B.sel=null;B.turns++;
+    if(G.reduced){rest();spread.classList.remove('fade');void spread.offsetWidth;spread.classList.add('fade');return}
+    B.busy=true;spread.classList.remove('fade');
+    const trav=MARKERS.filter(m=>flipped(m,from)!==flipped(m,to)),travIds=new Set(trav.map(m=>m.id));
+    const W=spread.getBoundingClientRect().width/(phone?1:2),u=W/PW;
+    let stat,topLeaf=null;
+    if(phone){topLeaf=fwd?from:to;setPg(pg1,topLeaf);setPg(pg0,fwd?to:from);pg1.style.zIndex=540;stat=L=>L===topLeaf?Z.pTop:L===(fwd?to:from)?Z.pBot:null}
+    else{const L=fwd?left(from):left(to),R=fwd?right(to):right(from),set=[L,R];
+      setPg(pg0,L);setPg(pg1,R);spread.classList.toggle('closed',L==null);
+      lf.innerHTML=pageHTML(fwd?right(from):right(to));lb.innerHTML=pageHTML(fwd?left(to):left(from));
+      leaf.classList.add('on');leaf.classList.toggle('board',from===0||to===0);stat=L=>set.includes(L)?Z.own:null}
+    for(const m of MARKERS)if(!travIds.has(m.id)){const z=stat(m.leaf);B.mk[m.id].style.zIndex=z!=null?z+m.rank:restZ(m,to)}
+    const foc=document.activeElement===hp||document.activeElement===hn?document.activeElement:null;if(foc)stage.focus({preventScroll:true});
+    for(const h of [hp,hn])h.hidden=true;
+    const t0=performance.now(),D=620*G.slow;
+    function frame(now){
+      const p=Math.min(1,(now-t0)/D),e=p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2,a=e*180,first=a<90;
+      let edge=0;
+      if(phone){const d=fwd?e*W:(1-e)*W;edge=W-d;pg1.style.transform=`translateX(${-d}px)`;pg1.style.clipPath=`inset(0 0 0 ${d}px)`}
+      else{leaf.style.transform=`rotateY(${fwd?-a:a-180}deg)`;leaf.classList.toggle('bk',fwd?!first:first);leaf.style.setProperty('--sh',Math.sin(a*Math.PI/180).toFixed(3))}
+      for(const m of MARKERS){const el=B.mk[m.id];
+        if(travIds.has(m.id)){const A0=ang(m,from),g=A0+(ang(m,to)-A0)*e;
+          el.style.transform=`rotateY(${g}deg)`;el.classList.toggle('back',Math.abs(g)>=90);
+          const onTop=isOwn(m,first?from:to);
+          el.style.zIndex=onTop?(phone?stat(m.leaf):Z.turnTop)+m.rank:Z.turnUnder;
+        }else if(phone&&m.leaf===topLeaf){/* static marker of the sliding page: its on-page part goes with the page */
+          const eL=edge-m.x*u,yT=-m.y*u,yB=(PH-m.y)*u,F=3000;
+          el.style.clipPath=`polygon(${-F}px ${-F}px,${F}px ${-F}px,${F}px ${yT}px,${eL}px ${yT}px,${eL}px ${yB}px,${F}px ${yB}px,${F}px ${F}px,${-F}px ${F}px)`;
+        }
+      }
+      if(p<1)requestAnimationFrame(frame);else{B.busy=false;rest();if(foc&&!foc.hidden&&document.activeElement===stage)foc.focus({preventScroll:true})}
+    }
+    requestAnimationFrame(frame);
+  }
+  function press(m){
+    if(B.busy)return;
+    if(!isOwn(m,B.cur)){go(target(m));return}
+    if(stage.dataset.mode==='design'){B.sel=m.id;rest();if(m.kind==='rib')setPick(m.id)}
+  }
+  function showTip(m,e){
+    if(B.busy||isOwn(m,B.cur))return;
+    const el=B.mk[m.id],sr=stage.getBoundingClientRect(),r=el.getBoundingClientRect(),s=spread.getBoundingClientRect();
+    const br={left:!phone&&B.cur===0?s.left+s.width/2:s.left,right:s.right,top:s.top,bottom:s.bottom};
+    let cx=r.left+r.width/2,ty,above;
+    if(m.kind==='rib'){above=e&&e.type==='pointerenter'&&e.clientY<s.top+s.height/2;ty=above?r.top-8:r.bottom+8}
+    else if(r.bottom>br.bottom+2){above=false;ty=r.bottom+8}
+    else{above=true;ty=r.top-8;if(r.top>=br.top-2)cx=r.right>br.right+2?(br.right+r.right)/2:(br.left+r.left)/2}
+    tip.firstChild.textContent=label(m);tip.lang=G.lang;tip.hidden=false;
+    const tw=tip.offsetWidth,th=tip.offsetHeight;
+    tip.style.left=Math.max(6,Math.min(sr.width-tw-6,cx-sr.left-tw/2))+'px';
+    tip.style.top=Math.max(4,Math.min(sr.height-th-4,above?ty-sr.top-th:ty-sr.top))+'px';
+  }
+  function hideTip(){tip.hidden=true}
+  hp.addEventListener('click',e=>{e.stopPropagation();go(B.cur-1)});hn.addEventListener('click',e=>{e.stopPropagation();go(B.cur+1)});
+  $$('.ctab',spread).forEach((t,i)=>t.addEventListener('click',e=>{e.stopPropagation();const L=CH[i].p+2;go(phone?L:Math.ceil(L/2))}));
+  stage.addEventListener('keydown',e=>{if(e.key==='ArrowRight'){e.preventDefault();go(B.cur+1)}else if(e.key==='ArrowLeft'){e.preventDefault();go(B.cur-1)}});
+  stage.addEventListener('click',()=>{if(B.sel){B.sel=null;rest()}});
+  if(phone){let sx=null;stage.addEventListener('pointerdown',e=>{sx=e.clientX});stage.addEventListener('pointerup',e=>{if(sx==null)return;const dx=e.clientX-sx;sx=null;if(Math.abs(dx)>40)go(B.cur+(dx<0?1:-1))})}
+  Object.assign(B,{go,rest,isOwn,flipped});rest();books.push(B);return B;
+}
+makeBook($('#s1'),$('#st1'),{start:3});
+makeBook($('#s2'),$('#st2'),{start:0});
+makeBook($('#s3'),$('#st3'),{phone:true,start:6});
+window.books=books;window.MARKERS=MARKERS;
+
+/* Sheet controls */
+const restAll=()=>books.forEach(b=>!b.busy&&b.rest());
+function setPick(id){G.pick=id;$$('#pick button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===id)));renderTray()}
+function renderTray(){
+  const m=MARKERS.find(x=>x.id===G.pick);
+  $('#tb-tab').textContent=m.today?'Today ribbon':'Ribbon';$('#tb-new').hidden=!m.today;$('#tb-del').hidden=!!m.today;$('#tb-hint').hidden=!m.today;
+  $('#swatches').innerHTML=Object.keys(COL).map(c=>`<button class="swatch" data-c="${c}" aria-label="${c[0].toUpperCase()+c.slice(1)}" aria-pressed="${m.colour===c}" style="--c:${COL[c]}"></button>`).join('');
+}
+$('#swatches').addEventListener('click',e=>{const b=e.target.closest('.swatch');if(!b)return;const m=MARKERS.find(x=>x.id===G.pick);m.colour=b.dataset.c;paintAll();renderTray()});
+function paintAll(){for(const m of MARKERS)$$(`[data-rid="${m.id}"]`).forEach(el=>paint(el,m))}
+const ACT={
+  theme:v=>document.documentElement.dataset.theme=v,
+  ribbon:v=>{document.documentElement.dataset.ribbon=v;restAll()},
+  mark:v=>document.documentElement.dataset.mark=v,
+  mode:(v,seg)=>{const b=books[+seg.dataset.book];b.stage.dataset.mode=v;b.sel=null;b.rest()},
+  pick:v=>setPick(v),
+};
+$$('.seg[data-act]').forEach(seg=>seg.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$$('button',seg).forEach(x=>x.setAttribute('aria-pressed',String(x===b)));ACT[seg.dataset.act](b.dataset.v,seg)}));
+const SW={
+  hits:on=>$('#phone').dataset.hits=on?'on':'off',
+  today:on=>document.documentElement.dataset.today=on?'on':'off',
+  lang:on=>{G.lang=on?'de':'en';restAll()},
+  reduced:on=>G.reduced=on,
+  slow:on=>G.slow=on?3:1,
+};
+$$('.sw[data-act]').forEach(s=>s.addEventListener('click',()=>{const on=s.getAttribute('aria-checked')!=='true';s.setAttribute('aria-checked',String(on));SW[s.dataset.act](on)}));
+$('#sw-red').setAttribute('aria-checked',String(G.reduced));
+$('#close2').addEventListener('click',()=>books[1].go(0));
+paintAll();renderTray();
+</script>
+</body>
+</html>

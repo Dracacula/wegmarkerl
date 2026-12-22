@@ -28,6 +28,8 @@ interface Options {
   view: { left?: BookLeaf; right?: BookLeaf };
   sequence: readonly BookLeaf[];
   pageIdOf(leaf: BookLeaf): string | undefined;
+  /** A ribbon at the nearest place free of other ribbons; with `dir`, the next one that way. Other markers stay as they are. */
+  settle(marker: JournalMarker, dir?: 1 | -1): JournalMarker;
   /** A marker was selected: whatever else was selected is let go. */
   onSelected(): void;
 }
@@ -43,7 +45,7 @@ const enterIsTaken = (target: EventTarget | null) => target instanceof Element &
 const KIND_ICON = { ribbon: Ribbon, tab: Bookmark, sticky: StickyNote } as const;
 
 /** The book's markers while designing: selection, drag, tap and drop adds, the Markers tab, the selected marker's tab, in-place sticky text and keys. */
-export function useMarkerSession({ design, list, edits, history, view, sequence, pageIdOf, onSelected }: Options) {
+export function useMarkerSession({ design, list, edits, history, view, sequence, pageIdOf, settle, onSelected }: Options) {
   const { t } = useTranslation();
   const [markerId, setMarkerId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -73,7 +75,7 @@ export function useMarkerSession({ design, list, edits, history, view, sequence,
   const place = (box: StickyBox, leafKey: string) => placeSticky(box, leafKey, { sequence, visible: [view.left?.key, view.right?.key], pageIdOf });
 
   const add = (marker: JournalMarker) => {
-    edits.markers.add(marker);
+    edits.markers.add(settle(marker));
     select(marker.id);
   };
 
@@ -99,7 +101,11 @@ export function useMarkerSession({ design, list, edits, history, view, sequence,
     markers: list,
     selectedId: markerId,
     select,
-    patch: edits.markers.patch,
+    patch: (id, patch) => {
+      const moved = list.find((m) => m.id === id);
+      const next = moved && settle({ ...moved, ...patch });
+      edits.markers.patch(id, next?.kind === 'ribbon' ? { ...patch, offset: next.offset } : patch);
+    },
     begin: edits.begin,
     commit: edits.markers.commit,
     cancelEdit: () => void edits.cancel(),
@@ -161,7 +167,11 @@ export function useMarkerSession({ design, list, edits, history, view, sequence,
       const { box, anchor } = place({ x: (marker.x ?? 0) + delta[0] * MARKER_NUDGE_PCT, y: (marker.y ?? 0) + delta[1] * MARKER_NUDGE_PCT, w: marker.w ?? 0 }, markerLeaf);
       edits.markers.patch(marker.id, { x: box.x, y: box.y, ...(anchor && { anchor }) });
       edits.markers.raise(marker.id);
-    } else edits.markers.patch(marker.id, nudgeMarker(marker, delta[0], delta[1], MARKER_NUDGE_PCT));
+    } else {
+      const patch = nudgeMarker(marker, delta[0], delta[1], MARKER_NUDGE_PCT);
+      const dir = Math.sign(delta[0]) as 1 | -1 | 0;
+      edits.markers.patch(marker.id, marker.kind === 'ribbon' && dir !== 0 ? { ...patch, offset: settle({ ...marker, ...patch }, dir).offset } : patch);
+    }
     nudgeTimer.current = setTimeout(() => {
       nudgeTimer.current = null;
       history.commit('marker');

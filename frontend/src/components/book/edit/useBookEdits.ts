@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { TEXT_EDIT } from '../config/frontMatter';
 import type { JournalMarker } from '../domain/bookMarkers';
-import type { JournalBookContents, JournalBookCover, JournalBookDocument } from '../domain/bookDocument';
+import type { JournalBookContents, JournalBookCover, JournalBookDocument, JournalBookRibbon } from '../domain/bookDocument';
 import { withMarker, withRibbon, withMarkerPatch, withMarkerRaised, withMarkerText, withMarkerTitle, withoutMarker, withBookplateDesign, withBookplateName, withBookplateNote, withChapterEntry, withChapterTab, withContentsLook, withContentsText, withCover, withCoverText } from '../domain/bookEdits';
 import { BOOK_SCOPE_ID } from '../domain/bookScope';
 import type { UseBookResult } from '../state/useBook';
@@ -50,8 +50,8 @@ export interface BookEdits {
     raise(id: string): void;
   };
   ribbon: {
-    /** Where a drag let it go: one undo step. */
-    set(x: number): void;
+    /** Where a drag let it go, or a picked colour: one undo step. */
+    set(patch: JournalBookRibbon): void;
     /** Arrow presses run together until `settle`. */
     nudge(x: number): void;
   };
@@ -154,8 +154,8 @@ export function useBookEdits({ book, history, pickPhoto }: Options): BookEdits {
         raise: (id) => live.current.book.update((doc) => withMarkerRaised(doc, id)),
       },
       ribbon: {
-        set: (x) => apply('ribbon', (doc) => withRibbon(doc, x)),
-        nudge: (x) => type((doc) => withRibbon(doc, x)),
+        set: (patch) => apply('ribbon', (doc) => withRibbon(doc, patch)),
+        nudge: (x) => type((doc) => withRibbon(doc, { x })),
       },
       settle,
       begin,

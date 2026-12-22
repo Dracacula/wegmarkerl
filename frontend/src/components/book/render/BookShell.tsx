@@ -5,6 +5,7 @@ import {
   BOARD_RADIUS,
   BOOK_FRAME,
   BOOK_FRAME_STYLE,
+  BOOK_LAYERS,
   BOOK_SCALE_VAR,
   LANDSCAPE_PHONE,
   PAGE_FLAG,
@@ -32,8 +33,6 @@ interface BookShellProps {
   closed: boolean;
   /** Fore-edge tabs and the ribbon sit on the book frame. */
   fixtures: ReactNode;
-  /** Lies first in the frame, under the case and both leaves. */
-  behindCase?: ReactNode;
   /** Ribbons, tabs and sticky notes: they lie over both leaves, under the page curls. */
   markers?: ReactNode;
   /** A running page turn or fade lies over the leaf whose side it belongs to. */
@@ -53,7 +52,7 @@ interface BookShellProps {
   tray?: ReactNode;
   /** A phone held sideways: the spread is fitted to the height with almost no air around it. */
   landscapePhone?: boolean;
-  /** Room under the page that a fixture hangs into (the phone ribbon's tail), so it stays on the desk. */
+  /** Room under the page that a fixture hangs into (ribbon tails on a phone), so it stays on the desk. */
   footSpace?: number;
   header?: ReactNode;
   /** A question for the reader on the desk under the header: the book gives its height up while it shows. */
@@ -88,8 +87,9 @@ function FlagBand({ side, flag, slip }: { side: 'left' | 'right'; flag: ReactNod
   return (
     <div
       data-testid={`book-band-${side}`}
-      className="absolute z-[2] flex items-end"
+      className="absolute flex items-end"
       style={{
+        zIndex: BOOK_LAYERS.flags,
         bottom: `calc(100% - ${PAGE_FLAG.overlap}px)`,
         [side]: PAGE_FLAG.inset,
         width: `calc(${PAGE_W - 2 * PAGE_FLAG.inset}px * var(${BOOK_SCALE_VAR}, 1))`,
@@ -125,7 +125,7 @@ function SlipSlot({ side, design, spread, children }: { side: 'left' | 'right'; 
 }
 
 export function BookShell(props: BookShellProps) {
-  const { mode, left, right, stack, pageLabel, canPrev, canNext, onPrev, onNext, closed, fixtures, markers, behindCase, leftOverlay, rightOverlay, gesture, hasSelection = false, turning, designing, leftVoid, tray, landscapePhone = false, footSpace = 0, header, banner, leftFlag, rightFlag, leftSlip, rightSlip } = props;
+  const { mode, left, right, stack, pageLabel, canPrev, canNext, onPrev, onNext, closed, fixtures, markers, leftOverlay, rightOverlay, gesture, hasSelection = false, turning, designing, leftVoid, tray, landscapePhone = false, footSpace = 0, header, banner, leftFlag, rightFlag, leftSlip, rightSlip } = props;
   const { t, i18n } = useTranslation();
   const { ref, viewport } = useDeskViewport();
   const headerBox = useBoxHeight(header != null);
@@ -195,7 +195,6 @@ export function BookShell(props: BookShellProps) {
                 borderRadius: BOARD_RADIUS.open,
               }}
             >
-              {behindCase}
               {leftVoid && (
                 <span
                   aria-hidden="true"

@@ -5,8 +5,7 @@ import '../../../i18n';
 import type { JournalMarker } from '../domain/bookMarkers';
 import type { BookLeaf } from '../domain/bookSequence';
 import { placeSticky, pageSideOf } from '../domain/spine';
-import { markerSlots } from '../domain/markerPlacement';
-import { MarkerLayer } from '../render/MarkerLayer';
+import { TestMarkerLayer } from '../render/markerLayer.testutil';
 import { useMarkerDrag } from './useMarkerDrag';
 
 beforeAll(() => {
@@ -53,10 +52,9 @@ function setup() {
         place: (box, key) => placeSticky(box, key, { sequence, visible: ['l', 'r'], pageIdOf }),
       },
     });
-    const slots = markerSlots(markers, sequence, { left: sequence[1], right: sequence[2], leftVoid: false }, pageIdOf);
     return (
       <section data-testid="book" {...handlers}>
-        <MarkerLayer slots={slots} interactive selectedId="s1" />
+        <TestMarkerLayer markers={markers} sequence={sequence} pageIdOf={pageIdOf} openIndex={1} leaves={{ left: sequence[1], right: sequence[2] }} selectedId="s1" />
       </section>
     );
   }

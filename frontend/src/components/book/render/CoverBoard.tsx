@@ -5,6 +5,7 @@ import { BOARD_RADIUS, BOOK_FRAME, BOOK_FRAME_STYLE, BOOK_LAYERS } from '../conf
 import { coverSlideOffset, easeInOutQuad, easeOutCubic, shouldComplete, turnFlatness } from '../domain/turnGeometry';
 import type { BookMode } from '../domain/stageScale';
 import type { TurnDriver } from './TurnLayer';
+import { markerPoser } from './markerTurn';
 import type { TurnDrive } from './turnDrive';
 
 /** The board covers its page block plus the margin on every side; its layout box stays the page size. */
@@ -53,6 +54,9 @@ const SHADE: CSSProperties = { position: 'absolute', inset: 0, borderRadius: 'in
 /** The inside face ends at the spine, not a board margin past it, and is square there like the open case. */
 const BACK: CSSProperties = { ...FACE, right: BOOK_FRAME.margin, borderRadius: `${BOARD_RADIUS.open} 0 0 ${BOARD_RADIUS.open}`, transformOrigin: `${BOARD_W / 2}px 50%` };
 const backTransform = (depth: number) => `rotateY(180deg) translateZ(${depth}px)`;
+/** The board's swing about the spine, for a page-sized box with its origin in the top left corner; `back` lies on the inside of the board. */
+const onBoard = (deg: number, back: boolean) =>
+  `translateY(${PAGE_H / 2}px) perspective(${COVER_BOARD.perspective}px) rotateY(${deg.toFixed(2)}deg)${back ? ` translateX(${PAGE_W / 2}px) rotateY(180deg) translateX(${-PAGE_W / 2}px)` : ''} translateY(${-PAGE_H / 2}px)`;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 export function CoverBoardTurn({ dir, mode, driver, drive, front, back, onDone }: CoverBoardTurnProps) {
@@ -93,11 +97,16 @@ export function CoverBoardTurn({ dir, mode, driver, drive, front, back, onDone }
       edges.forEach((el) => (el.style.opacity = flat.toFixed(3)));
       if (mode === 'single') root.style.opacity = (1 - flat).toFixed(3);
     };
+    const markers = markerPoser(root);
     let angle = start;
     const set = (deg: number, openness = deg / open) => {
       angle = deg;
       land(openness);
       if (frameEl) frameEl.style.transform = `translateX(${coverSlideOffset(deg, open, PAGE_W).toFixed(2)}px)`;
+      const outside = { transform: onBoard(deg, false) };
+      const inside = mode === 'single' ? { opacity: clamp(deg / open, 0, 1) } : { transform: onBoard(deg, true) };
+      if (dir === 'open') markers.pose(outside, inside);
+      else markers.pose(inside, outside);
       const r = (deg * Math.PI) / 180;
       const s = Math.sin(-r);
       board.style.transform = `rotateY(${deg.toFixed(2)}deg)`;
@@ -153,6 +162,7 @@ export function CoverBoardTurn({ dir, mode, driver, drive, front, back, onDone }
     raf = requestAnimationFrame(frame);
     return () => {
       cancelAnimationFrame(raf);
+      markers.clear();
       if (frameEl) frameEl.style.transform = '';
     };
   }, [dir, mode, driver, drive]);

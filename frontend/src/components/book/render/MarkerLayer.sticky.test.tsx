@@ -4,16 +4,18 @@ import { setAppLocale } from '@/i18n';
 import { BOOK_LAYERS } from '../config/shell';
 import type { JournalMarker } from '../domain/bookMarkers';
 import type { BookLeaf } from '../domain/bookSequence';
-import { markerSlots } from '../domain/markerPlacement';
-import { MarkerLayer, type MarkerEditing } from './MarkerLayer';
+import { SPINE_CLIP } from './markerBox';
+import type { MarkerEditing } from './MarkerLayer';
+import { TestMarkerLayer } from './markerLayer.testutil';
 
 beforeAll(() => setAppLocale('en'));
 
 const note = (id: string, extra: Partial<JournalMarker> = {}) =>
   ({ id, kind: 'sticky', anchor: { frontMatter: 'cover' }, x: 10, y: 10, w: 24, rotation: 0, text: 'body', tint: 'butter', ...extra }) as JournalMarker;
-const show = (markers: JournalMarker[], props: Partial<Parameters<typeof MarkerLayer>[0]> = {}) =>
-  render(<MarkerLayer slots={[{ index: 0, leafKey: 'cover', markers }]} interactive {...props} />);
-const zOf = (id: string) => Number(document.querySelector<HTMLElement>(`[data-marker-id="${id}"]`)!.style.zIndex);
+const show = (markers: JournalMarker[], props: Partial<Parameters<typeof TestMarkerLayer>[0]> = {}) =>
+  render(<TestMarkerLayer markers={markers} {...props} />);
+const slotOf = (id: string) => document.querySelector(`[data-marker-id="${id}"]`)!.closest<HTMLElement>('[data-marker-slot]')!;
+const zOf = (id: string) => Number(slotOf(id).style.zIndex);
 
 describe('sticky markers', () => {
   it('draws the design and the header of the note', () => {
@@ -61,14 +63,13 @@ describe('stacking', () => {
   const on = (id: string, pageId: string) => note(id, { anchor: { chapterTripId: 't', pageId } });
 
   it('the later note of the document lies on top, whichever page it is on', () => {
-    const slots = markerSlots([on('onRight', 'r'), on('onLeft', 'l')], sequence, { left: sequence[1], right: sequence[2], leftVoid: false }, pageIdOf);
-    render(<MarkerLayer slots={slots} interactive={false} />);
+    render(<TestMarkerLayer markers={[on('onRight', 'r'), on('onLeft', 'l')]} sequence={sequence} pageIdOf={pageIdOf} openIndex={1} leaves={{ left: sequence[1], right: sequence[2] }} interactive={false} />);
     expect(zOf('onLeft')).toBeGreaterThan(zOf('onRight'));
   });
 
   it('stickies lie over ribbons and tabs, the selected one over the other stickies', () => {
     const ribbon = { id: 'rb', kind: 'ribbon', anchor: { frontMatter: 'cover' }, edge: 'top', offset: 50 } as JournalMarker;
-    render(<MarkerLayer slots={[{ index: 0, leafKey: 'cover', markers: [note('a'), ribbon, note('b')] }]} interactive selectedId="a" />);
+    render(<TestMarkerLayer markers={[note('a'), ribbon, note('b')]} selectedId="a" />);
     expect(zOf('a')).toBeGreaterThan(zOf('b'));
     expect(zOf('b')).toBeGreaterThan(zOf('rb'));
   });
@@ -82,9 +83,14 @@ describe('stacking', () => {
   });
 
   it('one page on screen hides what lies past the spine, the cover hides nothing', () => {
-    const single = markerSlots([on('a', 'l')], sequence, { right: sequence[1], leftVoid: false }, pageIdOf);
-    expect(single[0].clip).toBe('right');
-    expect(markerSlots([note('a')], sequence, { right: sequence[0], leftVoid: false }, pageIdOf)[0].clip).toBeUndefined();
-    expect(markerSlots([on('a', 'l')], sequence, { left: sequence[1], right: sequence[2], leftVoid: false }, pageIdOf)[0].clip).toBeUndefined();
+    const clipOf = (id: string) => slotOf(id).querySelector<HTMLElement>('[data-marker-leaf]')!.style.clipPath;
+    const one = render(<TestMarkerLayer markers={[on('a', 'l')]} sequence={sequence} mode="single" openIndex={1} leaves={{ right: sequence[1] }} />);
+    expect(clipOf('a')).toBe(SPINE_CLIP.left);
+    one.unmount();
+    const cover = render(<TestMarkerLayer markers={[note('a')]} sequence={sequence} />);
+    expect(clipOf('a')).toBe('');
+    cover.unmount();
+    render(<TestMarkerLayer markers={[on('a', 'l')]} sequence={sequence} openIndex={1} leaves={{ left: sequence[1], right: sequence[2] }} />);
+    expect(clipOf('a')).toBe('');
   });
 });

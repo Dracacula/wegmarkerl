@@ -235,7 +235,7 @@ describe('tray in design mode', () => {
     fireEvent.click(screen.getByTestId('marker-tile-sticky'));
     await screen.findByTestId('marker-sticky');
     fireEvent.click(screen.getByTestId('contents-tab'));
-    await waitFor(() => expect(screen.queryByTestId('marker-sticky')).toBeNull(), { timeout: 3000 });
+    await waitFor(() => expect(document.querySelector('[data-marker-slot][data-marker-open] [data-testid="marker-sticky"]')).toBeNull(), { timeout: 3000 });
     expect(screen.queryByTestId('tray-tab-page-marker')).toBeNull();
     fireEvent.keyDown(document.body, { key: 'Delete' });
     fireEvent.click(screen.getByTestId('chapter-tab'));

@@ -343,30 +343,24 @@ async function reopen(page, pageId) {
   await page.waitForTimeout(RESCALE_WAIT_MS);
 }
 
-/** The closed cover shows what hangs over the edge of the inside pages; nothing of it takes a press, and it goes when the book opens. */
+/** The closed cover shows what hangs over the edge of the inside pages, over the chapter tabs, and a press there opens that page. */
 async function closedBookShowsOverhang(page, baseUrl, label, shot) {
   await openBook(page, baseUrl);
   await page.getByTestId('book-cover-face').waitFor({ timeout: LIMITS.waitMs });
   await page.waitForTimeout(RESCALE_WAIT_MS);
-  for (const [layer, id] of [['closed-book-stickies', PEEK_STICKY.id], ['closed-book-markers', PEEK_TAB_ID]]) {
-    const state = await page.getByTestId(layer).locator(`[data-peek-id="${id}"]`).evaluate((el) => {
+  for (const id of [PEEK_STICKY.id, PEEK_TAB_ID]) {
+    const state = await page.locator(`[data-marker-id="${id}"]`).first().evaluate((el, marker) => {
       const r = el.getBoundingClientRect();
       const cover = document.querySelector('[data-testid="book-cover-face"]').getBoundingClientRect();
-      const hit = document.elementFromPoint(r.right - 2, r.y + r.height / 2);
-      return { visibility: getComputedStyle(el).visibility, past: r.right - cover.right, takesPress: el.contains(hit) };
-    });
-    assert.ok(state.visibility === 'visible' && state.past > 0 && !state.takesPress, `${label}: ${layer} does not show ${id} inert past the cover: ${JSON.stringify(state)}`);
+      const hit = document.elementFromPoint(Math.min(r.right, innerWidth) - 3, r.y + r.height / 2);
+      return { visibility: getComputedStyle(el).visibility, past: r.right - cover.right, opens: hit?.closest('[data-marker-opens]')?.dataset.markerOpens === marker };
+    }, id);
+    assert.ok(state.visibility === 'visible' && state.past > 0 && state.opens, `${label}: ${id} does not stick out of the closed book as a shortcut: ${JSON.stringify(state)}`);
   }
-  const above = await page.evaluate(() => {
-    const layer = (el) => Number(el && getComputedStyle(el).zIndex) || 0;
-    const notes = layer(document.querySelector('[data-testid="closed-book-stickies"]'));
-    return notes > layer(document.querySelector('[data-testid="chapter-tab"]')?.closest('[style*="z-index"]'));
-  });
-  assert.ok(above, `${label}: the closed book's notes are not over the chapter tabs`);
   await shot(`${label}-closed-book`);
   await turn(page, 'next');
   await page.waitForTimeout(RESCALE_WAIT_MS);
-  for (const layer of ['closed-book-stickies', 'closed-book-markers']) assert.equal(await page.getByTestId(layer).isVisible(), false, `${label}: ${layer} still shows on the open book`);
+  for (const id of [PEEK_STICKY.id, PEEK_TAB_ID]) assert.ok((await page.locator(`[data-marker-id="${id}"]`).count()) > 0, `${label}: ${id} is gone on the open book`);
 }
 
 async function stickyAndRibbon(page, baseUrl, input, label, shot, saves, touch) {
@@ -378,7 +372,7 @@ async function stickyAndRibbon(page, baseUrl, input, label, shot, saves, touch) 
   const original = await bookDto(page);
   const doc = JSON.parse(original.documentJson);
   delete doc.ribbon;
-  const peekTab = { id: PEEK_TAB_ID, kind: 'tab', anchor: { frontMatter: 'contents' }, edge: 'right', offset: 40, colour: 'navy', text: 'Peek' };
+  const peekTab = { id: PEEK_TAB_ID, kind: 'tab', anchor: { frontMatter: 'contents' }, edge: 'right', offset: 66, colour: 'navy', text: 'Peek' };
   doc.markers = [{ ...STICKY, x: touch ? 30 : SPINE_START_X, anchor: { chapterTripId: first.tripId, pageId: first.pageId } }, PEEK_STICKY, peekTab];
   assert.equal(await putBook(page, original.revision, JSON.stringify(doc)), 200, `${label}: the fixture book was refused`);
   await closedBookShowsOverhang(page, baseUrl, label, shot);
@@ -428,8 +422,6 @@ async function stickyAndRibbon(page, baseUrl, input, label, shot, saves, touch) 
   await ribbonOnToday(page, baseUrl, input, label, shot, saves, touch);
 }
 
-const ribbonParts = (page) => page.locator('[data-testid^="today-ribbon"]');
-
 const todayTrip = (page) =>
   page.evaluate(async () => {
     const { trips, today } = await (await fetch('/api/atlas/journal', { credentials: 'include' })).json();
@@ -440,14 +432,15 @@ const todayTrip = (page) =>
     return null;
   });
 
-/** The ribbon is drawn on today's page only, marks it without being a control, and while designing is selected, then dragged, and stays there. */
+/** The ribbon's band lies on today's page only, its ends show everywhere; while designing it is selected, then dragged, and stays there. */
 async function ribbonOnToday(page, baseUrl, input, label, shot, saves, touch) {
   const today = await todayTrip(page);
   assert.ok(today, `${label}: demo precondition: no chapter covers today`);
   await openBook(page, baseUrl, `/journal/${today.tripId}`);
   await page.getByTestId('book-page').first().waitFor({ timeout: LIMITS.waitMs });
   await page.waitForTimeout(RESCALE_WAIT_MS);
-  assert.equal(await ribbonParts(page).count(), 0, `${label}: a ribbon is drawn on a page that is not today`);
+  assert.equal(await page.getByTestId('today-ribbon-label').count(), 0, `${label}: the ribbon's band is drawn on a page that is not today`);
+  assert.equal(await page.getByTestId('today-ribbon').count(), 1, `${label}: the ribbon's tail does not show on another page`);
   let turns = 0;
   for (; turns < LIMITS.maxTurns && (await page.getByTestId('today-ribbon-label').count()) === 0; turns += 1) await turn(page, 'next');
   await page.waitForTimeout(RESCALE_WAIT_MS);
@@ -457,10 +450,9 @@ async function ribbonOnToday(page, baseUrl, input, label, shot, saves, touch) {
   const todayPages = (await pagesInView(page)).map((p) => p.pageId).filter(Boolean);
 
   await setDesign(page, true);
-  const grip = touch ? 'today-ribbon-head' : 'today-ribbon';
   const handle = async () => {
-    const box = await stableBox(page.getByTestId(grip));
-    return { x: box.x + box.width / 2, y: box.y + (touch ? box.height / 2 : box.height * 0.8) };
+    const box = await stableBox(page.locator('button[data-today-ribbon]'));
+    return { x: box.x + box.width / 2, y: box.y + box.height * 0.45 };
   };
   /** The page under the ribbon: its id and the ribbon's place on it. */
   const place = async () => {
@@ -477,7 +469,7 @@ async function ribbonOnToday(page, baseUrl, input, label, shot, saves, touch) {
   const dir = touch ? -1 : rest.share < 0.5 ? 1 : -1;
   let at = await handle();
   await input.drag(at, { x: at.x + dir * RIBBON_SHIFT_PX, y: at.y });
-  assert.equal(await page.getByTestId(grip).getAttribute('aria-pressed'), 'true', `${label}: a press did not select the ribbon`);
+  assert.equal(await page.locator('button[data-today-ribbon]').getAttribute('aria-pressed'), 'true', `${label}: a press did not select the ribbon`);
   assert.ok(Math.abs((await place()).share - rest.share) < 0.005, `${label}: dragging an unselected ribbon moved it`);
   at = await handle();
   await input.drag(at, { x: at.x + dir * RIBBON_SHIFT_PX, y: at.y });

@@ -257,7 +257,7 @@
 @media (hover: hover) and (pointer: fine) {
   [data-testid='book-page'][data-mode='design'] [data-element-id]:not([data-selected]):hover,
   [data-testid='marker-layer'] [data-marker-id][role='button']:not([data-selected]):hover,
-  [data-testid='today-ribbon-strip'][data-design]:not(:has([aria-pressed='true'])):has(button:hover) {
+  [data-today-ribbon]:not([aria-pressed='true']):hover > [data-ribbon-hover] {
     outline: var(--book-hover-line) solid var(--book-brass);
     outline-offset: var(--book-hover-offset);
   }

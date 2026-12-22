@@ -1,25 +1,39 @@
-import type { CSSProperties } from 'react';
+import { useCallback, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { MARKER_FADE_MS, MARKER_HIT_PX, MARKER_STYLE } from '../config/markers';
+import { MARKER_HIT_PX, MARKER_STYLE } from '../config/markers';
 import { STICKY_SHAPE } from '../config/stickyDesigns';
 import { BOOK_FRAME, BOOK_LAYERS, BOOK_SCALE_VAR, FOCUS } from '../config/shell';
 import { PAGE_H, PAGE_W } from '../config/stage';
 import type { JournalMarker } from '../domain/bookMarkers';
-import type { MarkerSlot } from '../domain/markerPlacement';
 import { MARKER_CATALOG } from '../domain/catalog';
+import type { LeafSide } from '../domain/markerAdd';
+import { lookAt, movingBetween, type MarkerLook, type PeekSide, type PlacedMarker, type ShownMarker } from '../domain/markerLooks';
+import type { BookMode } from '../domain/stageScale';
 import { EditableText } from '../edit/EditableText';
-import { markerBox, SPINE_CLIP } from './markerBox';
-import { RibbonVisual, StickyVisual, TabVisual } from './markers/MarkerVisual';
+import { aroundClip, markerBox, SPINE_CLIP } from './markerBox';
+import { MARKER_TURN_LAYER, turnPoseStyle, type MarkerPhase } from './markerTurn';
+import { MarkerPress, MarkerTip } from './MarkerPress';
+import { MarkerVisual, StickyVisual } from './markers/MarkerVisual';
+import type { MarkerTurn } from './useBookTurning';
 
 interface MarkerLayerProps {
-  slots: readonly MarkerSlot[];
-  /** Design mode: markers take presses. Elsewhere the layer is inert. */
+  placed: readonly PlacedMarker[];
+  /** The leaf the book is open at; during a turn, the one it comes from. */
+  openIndex: number;
+  mode: BookMode;
+  /** The leaves on screen: a marker dropped on one anchors there. */
+  leaves: { left?: { key: string }; right?: { key: string } };
+  /** The frame is two pages wide with an empty left half. */
+  leftVoid: boolean;
+  turn: MarkerTurn | null;
+  /** Design mode: markers of the open pages take presses. */
   interactive: boolean;
   selectedId?: string | null;
-  /** A page is turning: the markers fade out and take no presses. */
-  turning?: boolean;
   /** The sticky whose text is being written in place, and how the book takes it. */
   editing?: MarkerEditing | null;
+  /** What a press on a marker of a covered page opens, in words. */
+  labelOf(entry: PlacedMarker): string;
+  onOpen(leafKey: string): void;
 }
 
 export interface MarkerEditing {
@@ -105,33 +119,23 @@ function StickyEditor({ marker, editing }: { marker: JournalMarker; editing: Mar
   );
 }
 
-function MarkerView({ marker, interactive, selected, editing, rank }: { marker: JournalMarker; interactive: boolean; selected: boolean; editing?: MarkerEditing | null; rank: number }) {
+function MarkerView({ marker, look, interactive, selected, editing }: { marker: JournalMarker; look: ShownMarker; interactive: boolean; selected: boolean; editing?: MarkerEditing | null }) {
   const { t } = useTranslation();
   const sticky = marker.kind === 'sticky';
-  const box = markerBox(marker);
-  const label = t(`book.markers.${marker.kind}`);
   return (
     <div
-      data-testid={`marker-${marker.kind}`}
-      data-marker-id={marker.id}
+      data-testid={look.today ? 'today-ribbon-band' : `marker-${marker.kind}`}
+      data-marker-id={look.today ? undefined : marker.id}
       data-marker-kind={marker.kind}
       data-selected={selected ? 'true' : undefined}
       role={interactive ? 'button' : undefined}
-      aria-label={interactive ? label : undefined}
+      aria-label={interactive ? t(`book.markers.${marker.kind}`) : undefined}
       aria-pressed={interactive ? selected : undefined}
       tabIndex={interactive ? (selected ? 0 : -1) : undefined}
       className={`absolute ${FOCUS}`}
-      style={{ ...box, zIndex: sticky ? BOOK_LAYERS.stickies + (selected ? MARKER_CATALOG.max : rank) : BOOK_LAYERS.markers, pointerEvents: interactive ? 'auto' : 'none', touchAction: 'none', cursor: interactive ? 'grab' : undefined }}
+      style={{ ...markerBox(look), pointerEvents: interactive ? 'auto' : 'none', touchAction: 'none', cursor: interactive ? 'grab' : undefined }}
     >
-      {marker.kind === 'ribbon' ? (
-        <RibbonVisual marker={marker} />
-      ) : marker.kind === 'tab' ? (
-        <TabVisual marker={marker} />
-      ) : editing ? (
-        <StickyEditor marker={marker} editing={editing} />
-      ) : (
-        <StickyVisual marker={marker} hints={interactive ? { title: t('book.stickyTitle'), body: t('book.markers.options.stickyPlaceholder') } : undefined} />
-      )}
+      {editing ? <StickyEditor marker={marker} editing={editing} /> : <MarkerVisual marker={look} hints={interactive ? { title: t('book.stickyTitle'), body: t('book.markers.options.stickyPlaceholder') } : undefined} />}
       {interactive && <HitPad />}
       {selected && (
         <>
@@ -148,25 +152,95 @@ function MarkerView({ marker, interactive, selected, editing, rank }: { marker: 
   );
 }
 
-/** Ribbons, tabs and sticky notes of the book. They lie over both leaves in stage px, so a marker may overhang a page edge, and under the toolbox and the turn arrows. */
-export function MarkerLayer({ slots, interactive, selectedId, turning = false, editing }: MarkerLayerProps) {
+/** Covered notes lie by page, the nearest on top; whatever belongs to the open pages lies over all covered markers and their press areas. */
+function layerOf(entry: PlacedMarker, look: MarkerLook, openIndex: number, selected: boolean): number {
+  const { max } = MARKER_CATALOG;
+  if (look.marker.kind !== 'sticky') return look.marker.today && look.open ? BOOK_LAYERS.todayRibbon : look.open ? BOOK_LAYERS.stickies + max : BOOK_LAYERS.markers;
+  if (look.open) return BOOK_LAYERS.stickies + max + 1 + (selected ? max : entry.rank);
+  return BOOK_LAYERS.stickies + Math.max(0, max - 1 - Math.abs(entry.leafIndex - openIndex));
+}
+
+/** What sticks out at a side edge lies over the chapter tabs at all times; the rest lets a lifted page pass over it. */
+const reachesTabs = ({ sides }: MarkerLook): boolean => sides.includes('left') || sides.includes('right');
+
+const PAGE_BOX: CSSProperties = { top: BOOK_FRAME.margin, width: PAGE_W, height: PAGE_H };
+
+/**
+ * Every marker of the book, once, for as long as the book is on screen: a page turn restyles a marker and never makes a new one.
+ * On an open page it shows in full, elsewhere only past the page edge. While pages turn, what lies on paper is drawn by the pages
+ * (`PageMarkers`) and this layer keeps the overhangs; a marker of the turning sheet gets a second look for the side it lands on.
+ */
+export function MarkerLayer({ placed, openIndex, mode, leaves, leftVoid, turn, interactive, selectedId, editing, labelOf, onOpen }: MarkerLayerProps) {
+  const [tip, setTip] = useState<{ id: string; edge: PeekSide } | null>(null);
+  if (tip && turn) setTip(null);
+  const dismissTip = useCallback(() => setTip(null), []);
+  const twoWide = mode === 'spread' && (openIndex > 0 || leftVoid);
+  const leftOf = (side: LeafSide) => BOOK_FRAME.margin + (side === 'right' && twoWide ? PAGE_W : 0);
+  const moves = turn ? movingBetween(openIndex, turn.to) : () => false;
+  const entries = placed.map((entry) => ({ entry, look: lookAt(entry, openIndex, mode), moving: moves(entry) }));
+  const inPageOrder = [...entries].sort((a, b) => a.entry.leafIndex - b.entry.leafIndex);
+  const tipped = tip && entries.find(({ entry }) => entry.marker.id === tip.id);
+  const ribbonsAt = (side: LeafSide) => entries.filter(({ look }) => look.side === side && look.marker.kind === 'ribbon').map(({ look }) => look.marker.offset ?? 0);
+
+  const clipOf = (look: MarkerLook, at: number, uncovered: boolean) => {
+    if (!look.open || turn) return aroundClip(look.side, { underCover: at === 0 && !look.open, uncovered });
+    return mode === 'single' && at !== 0 ? SPINE_CLIP[look.side] : undefined;
+  };
+
+  const slot = (entry: PlacedMarker, look: MarkerLook, moving: boolean, phase: MarkerPhase) => {
+    const live = phase === 'from' && look.open && !turn;
+    const selected = live && interactive && entry.marker.id === selectedId;
+    const uncovered = turn !== null && !moving && (look.open || lookAt(entry, turn.to, mode).open);
+    return (
+      <div
+        key={phase}
+        data-marker-slot={phase}
+        data-marker-open={look.open ? 'true' : undefined}
+        data-marker-side={look.side}
+        className="pointer-events-none absolute"
+        style={{ ...PAGE_BOX, left: leftOf(moving && turn ? turn.pivot : look.side), zIndex: turn && phase === 'from' && !reachesTabs(look) ? BOOK_LAYERS.curl : layerOf(entry, look, openIndex, selected), ...(moving && turnPoseStyle(phase)) }}
+      >
+        <div data-marker-leaf={live ? look.side : undefined} data-marker-leaf-key={live ? entry.leafKey : undefined} className="pointer-events-none absolute inset-0" style={{ clipPath: clipOf(look, phase === 'from' ? openIndex : turn!.to, uncovered) }}>
+          <MarkerView marker={entry.marker} look={look.marker} interactive={live && interactive && !entry.marker.today} selected={selected} editing={live && editing?.id === entry.marker.id ? editing : null} />
+        </div>
+      </div>
+    );
+  };
+
   return (
-    <div
-      data-testid="marker-layer"
-      className="pointer-events-none absolute inset-0 transition-opacity motion-reduce:transition-none"
-      style={{ opacity: turning ? 0 : 1, visibility: turning ? 'hidden' : 'visible', transitionDuration: `${MARKER_FADE_MS}ms` }}
-    >
-      {slots.map((slot) => (
-        <div
-          key={slot.index}
-          data-marker-leaf={slot.index}
-          data-marker-leaf-key={slot.leafKey}
-          className="pointer-events-none absolute"
-          style={{ left: BOOK_FRAME.margin + slot.index * PAGE_W, top: BOOK_FRAME.margin, width: PAGE_W, height: PAGE_H, ...(slot.clip && { clipPath: SPINE_CLIP[slot.clip], zIndex: BOOK_LAYERS.stickies }) }}
-        >
-          {slot.markers.map((marker, at) => (
-            <MarkerView key={marker.id} rank={slot.ranks?.[marker.id] ?? at} marker={marker} interactive={interactive} selected={interactive && marker.id === selectedId} editing={editing?.id === marker.id ? editing : null} />
-          ))}
+    <div data-testid="marker-layer" {...{ [MARKER_TURN_LAYER]: '' }} className="pointer-events-none absolute inset-0">
+      {(['left', 'right'] as const).map(
+        (side) => leaves[side] && <div key={side} data-marker-leaf={side} data-marker-leaf-key={leaves[side].key} className="pointer-events-none absolute" style={{ ...PAGE_BOX, left: leftOf(side) }} />
+      )}
+      {entries.map(({ entry, look, moving }) => (
+        <div key={entry.marker.id} className="contents">
+          {slot(entry, look, moving, 'from')}
+          {turn && moving && slot(entry, lookAt(entry, turn.to, mode), moving, 'to')}
+        </div>
+      ))}
+      {inPageOrder.map(
+        ({ entry, look }) =>
+          !look.open &&
+          look.sides.length > 0 && (
+            <div key={entry.marker.id} className="pointer-events-none absolute" style={{ ...PAGE_BOX, left: leftOf(look.side), zIndex: layerOf(entry, look, openIndex, false) }}>
+              <MarkerPress look={look} neighbours={ribbonsAt(look.side)} mode={mode} label={labelOf(entry)} disabled={turn !== null} onOpen={() => onOpen(entry.leafKey)} onTip={(edge) => setTip(edge && { id: entry.marker.id, edge })} />
+            </div>
+          )
+      )}
+      {tip && tipped && !turn && !tipped.look.open && tipped.look.sides.includes(tip.edge) && <MarkerTip look={tipped.look} edge={tip.edge} label={labelOf(tipped.entry)} left={leftOf(tipped.look.side)} onDismiss={dismissTip} />}
+    </div>
+  );
+}
+
+/** The markers of one page as part of the paper: drawn while pages turn, so the fold cuts them with the page. */
+export function PageMarkers({ placed, leafKey }: { placed: readonly PlacedMarker[]; leafKey: string }) {
+  const own = placed.filter((entry) => entry.leafKey === leafKey).sort((a, b) => Number(a.marker.kind === 'sticky') - Number(b.marker.kind === 'sticky'));
+  if (own.length === 0) return null;
+  return (
+    <div data-testid="page-markers" aria-hidden="true" className="pointer-events-none absolute inset-0 z-[2] overflow-hidden">
+      {own.map(({ marker }) => (
+        <div key={marker.id} className="absolute" style={markerBox(marker)}>
+          <MarkerVisual marker={marker} />
         </div>
       ))}
     </div>

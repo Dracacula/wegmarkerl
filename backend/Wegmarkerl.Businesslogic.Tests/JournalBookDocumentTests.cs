@@ -372,6 +372,21 @@ public sealed class JournalBookDocumentTests
         return doc;
     }
 
+    [Theory]
+    [InlineData(12.0, null, true)]
+    [InlineData(null, "navy", true)]
+    [InlineData(-100.0, "brass", true)]
+    [InlineData(null, null, false)]
+    [InlineData(null, "pink", false)]
+    [InlineData(null, "", false)]
+    [InlineData(101.0, "navy", false)]
+    public void Ribbon_TakesAPlaceAColourOrBoth(double? x, string? colour, bool valid)
+    {
+        var doc = JournalBookDocument.CreateDefault();
+        doc.Ribbon = new JournalBookRibbonDoc { X = x, Colour = colour };
+        Assert.Equal(valid, Check(doc).IsValid);
+    }
+
     [Fact]
     public void Markers_AtMost60()
     {

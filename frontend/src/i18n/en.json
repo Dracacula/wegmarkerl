@@ -818,6 +818,7 @@
     "stickyTitle": "Title",
     "stickyDesigns": { "plain": "Plain", "taped": "Taped", "lined": "Lined", "folded": "Folded", "pinned": "Pinned", "torn": "Torn" },
     "markers": {
+      "open": { "page": "Go to page {{page}}", "cover": "Go to the cover", "insideCover": "Go to the inside cover", "contents": "Go to the contents" },
       "ribbon": "Ribbon",
       "tab": "Tab",
       "sticky": "Sticky note",
@@ -921,6 +922,7 @@
       "listsItself": "Lists itself"
     },
     "ribbon": {
+      "tab": "Today ribbon",
       "today": "Today",
       "tip": {
         "today": "Today",

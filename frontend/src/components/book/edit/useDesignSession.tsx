@@ -35,7 +35,7 @@ import type { JournalTripDto } from '@/lib/types';
 interface Options {
   book: Pick<UseBookResult, 'chapter' | 'history' | 'sequence' | 'trips'>;
   /** The book's markers, the edits that change them, and the leaves on screen they are added to. */
-  markers: { list: readonly JournalMarker[]; edits: BookEdits; view: { left?: BookLeaf; right?: BookLeaf }; pageIdOf(leaf: BookLeaf): string | undefined };
+  markers: { list: readonly JournalMarker[]; edits: BookEdits; view: { left?: BookLeaf; right?: BookLeaf }; pageIdOf(leaf: BookLeaf): string | undefined; settle(marker: JournalMarker, dir?: 1 | -1): JournalMarker };
   onHoldEdge(dir: 'next' | 'prev'): void;
   /** Pages on screen, left to right: the tray works on one of them. */
   visible: readonly PageRef[];
@@ -165,7 +165,7 @@ export function useDesignSession({ book, markers, onHoldEdge, visible, trayVaria
   };
 
   const releaseElement = useCallback(() => setSelected(null), []);
-  const markerSession = useMarkerSession({ design, list: markers.list, edits: markers.edits, history, view: markers.view, sequence, pageIdOf: markers.pageIdOf, onSelected: releaseElement });
+  const markerSession = useMarkerSession({ design, list: markers.list, edits: markers.edits, history, view: markers.view, sequence, pageIdOf: markers.pageIdOf, settle: markers.settle, onSelected: releaseElement });
   const ribbonSession = useRibbonSession({
     ...ribbon,
     design,
@@ -175,7 +175,7 @@ export function useDesignSession({ book, markers, onHoldEdge, visible, trayVaria
       markerSession.reset();
     },
   });
-  const allTabs = [...markerSession.tabs, ...(pageTabs ?? [])];
+  const allTabs = [...ribbonSession.tabs, ...markerSession.tabs, ...(pageTabs ?? [])];
 
   const tray = useTraySession({ book, design, variant: trayVariant, selected, focus, visible, select: setSelected, pickPhoto, layoutsRequest, element, elementRequest, setOption: actions.setOption, pageTabs: allTabs });
 

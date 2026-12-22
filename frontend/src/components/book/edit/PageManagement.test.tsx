@@ -176,7 +176,7 @@ describe('page flags', () => {
     const spine = screen.getByTestId('add-page-spine');
     expect(spine.style.transform).toContain('scale(calc(1 / var(--book-scale, 1)))');
     expect(spine.style.width).toBe('28px');
-    expect(spine.style.getPropertyValue('--add-hit')).toBe('44px');
+    expect(spine.className).toContain('pointer-coarse:[--add-hit:44px]');
   });
 
   it('flags are gone again in read mode', async () => {

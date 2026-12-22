@@ -231,7 +231,8 @@ async function desktop(page, shot) {
     const plus = await page.getByTestId(id).boundingBox();
     assert.ok(plus.width >= MIN_PLUS_SIZE_PX - SUBPIXEL_PX && plus.height >= MIN_PLUS_SIZE_PX - SUBPIXEL_PX, `${id} is ${plus.width} x ${plus.height}px: too small`);
     const hit = await page.getByTestId(id).evaluate((el) => parseFloat(getComputedStyle(el, '::before').width) * Number(new DOMMatrix(getComputedStyle(el).transform).a));
-    assert.ok(hit >= MIN_PLUS_HIT_PX - 1, `${id} has a ${hit}px touch target`);
+    // With a mouse the spine button takes presses on itself only: the today ribbon's tail hangs right beside it.
+    assert.ok(hit >= (id === 'add-page-spine' ? MIN_PLUS_SIZE_PX : MIN_PLUS_HIT_PX) - 1, `${id} has a ${hit}px touch target`);
   }
   const frame = await page.getByTestId('book-frame').boundingBox();
   const spine = await page.getByTestId('add-page-spine').boundingBox();

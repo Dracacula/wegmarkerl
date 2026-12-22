@@ -5,7 +5,7 @@ import '../../../i18n';
 import type { JournalMarker } from '../domain/bookMarkers';
 import { MARKER_CATALOG } from '../domain/catalog';
 import { clampSticky } from '../domain/markerGeometry';
-import { MarkerLayer } from '../render/MarkerLayer';
+import { TestMarkerLayer } from '../render/markerLayer.testutil';
 import { newTurnDrive } from '../render/turnDrive';
 import { useTurnGesture } from '../render/useTurnGesture';
 import { useMarkerDrag } from './useMarkerDrag';
@@ -81,7 +81,7 @@ function setup({ enabled = true, selected = null as string | null } = {}) {
         <button type="button" data-testid="tile" data-marker-tile="sticky">
           Sticky note
         </button>
-        <MarkerLayer slots={[{ index: 0, leafKey: 'cover', markers }]} interactive={enabled} selectedId={selectedId} />
+        <TestMarkerLayer markers={markers} interactive={enabled} selectedId={selectedId} />
       </section>
     );
   }
@@ -252,7 +252,7 @@ describe('useMarkerDrag', () => {
     expect(stickyX(latest)).toBeCloseTo(100 - 20 + CAP * 20);
   });
 
-  it('slides a ribbon along its edge and moves it to another edge when dragged near it', () => {
+  it('slides a ribbon along the top and keeps it hanging there wherever it is dragged', () => {
     const { latest } = setup({ selected: 'r1' });
     const node = screen.getByTestId('marker-ribbon');
     press(node, 246, 100);
@@ -263,7 +263,7 @@ describe('useMarkerDrag', () => {
     move(480, 330);
     move(485, 330);
     release(485, 330);
-    expect(latest.markers.find((m) => m.id === 'r1')).toMatchObject({ edge: 'right' });
+    expect(latest.markers.find((m) => m.id === 'r1')).toMatchObject({ edge: 'top' });
   });
 
   it('rotates a selected sticky with its handle, within the catalog limit', () => {

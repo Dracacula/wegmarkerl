@@ -117,9 +117,8 @@ describe('SharedJournalBook', () => {
 
   it('lets a sticky peek out of the closed cover, from the markers it was given', async () => {
     open(journal({ tripId: '00000000-0000-4000-8000-0000000000b1', markers: [{ ...sticky('here', 'op'), x: -8 }] }));
-    const layer = await screen.findByTestId('closed-book-stickies');
-    expect(layer.querySelectorAll('[data-peek-id]')).toHaveLength(1);
-    expect(layer).toHaveAttribute('aria-hidden', 'true');
+    fireEvent.click(await screen.findByTestId('marker-press'));
+    await waitFor(() => expect(kinds()).toEqual(['opener', 'day']));
   });
 
   it('shows begins-on line when beginsOn is set', async () => {

@@ -818,6 +818,7 @@
     "stickyTitle": "Titel",
     "stickyDesigns": { "plain": "Schlicht", "taped": "Geklebt", "lined": "Liniert", "folded": "Gefaltet", "pinned": "Gepinnt", "torn": "Gerissen" },
     "markers": {
+      "open": { "page": "Zu Seite {{page}}", "cover": "Zum Einband", "insideCover": "Zur Innenseite des Einbands", "contents": "Zum Inhalt" },
       "ribbon": "Lesezeichen",
       "tab": "Reiter",
       "sticky": "Haftnotiz",
@@ -921,6 +922,7 @@
       "listsItself": "Listet sich selbst"
     },
     "ribbon": {
+      "tab": "Heute-Lesezeichen",
       "today": "Heute",
       "tip": {
         "today": "Heute",

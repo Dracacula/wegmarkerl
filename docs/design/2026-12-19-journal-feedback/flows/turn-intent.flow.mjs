@@ -12,7 +12,8 @@ const STILL_PX = 1;
 /** The book follows the tray's new height a moment after a press (`DOUBLE_PRESS_MS`). */
 const RESCALE_WAIT_MS = 700;
 const SPOT_GRID = 14;
-const EDGE_INSET_PX = 12;
+/** Both inside the edge-tap zone; markers that stick out take the outer 24 px of the page where they are. */
+const EDGE_INSETS_PX = [12, 32];
 /** The browser moves a tap this close to a button onto the button. */
 const CONTROL_CLEARANCE_PX = 24;
 const TURN_LAYERS = '[data-testid="book-turn"], [data-testid="book-board"], [data-testid="book-fade"]';
@@ -201,7 +202,7 @@ async function run(page, input) {
 
   if (input.kind === 'touch') {
     const before = await pageKeys(page);
-    const edge = await outerEdgeSpot(page, EDGE_INSET_PX);
+    const edge = (await outerEdgeSpot(page, EDGE_INSETS_PX[0])) ?? (await outerEdgeSpot(page, EDGE_INSETS_PX[1]));
     assert.ok(edge, 'touch: no empty paper at the outer edge');
     await input.tap(edge.x, edge.y);
     await waitForTurnEnd(page);

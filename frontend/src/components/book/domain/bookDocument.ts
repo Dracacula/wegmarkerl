@@ -43,9 +43,10 @@ export interface JournalBookContents {
   decor: JournalElement[];
 }
 
-/** Rest place of the book's one ribbon: percent of the page width from the spine, negative on the left page. */
+/** The today ribbon: `x` is its rest place, percent of the page width from the spine, negative on the left page. */
 export interface JournalBookRibbon {
-  x: number;
+  x?: number;
+  colour?: string;
 }
 
 export const RIBBON_X_LIMIT = 100;
@@ -98,8 +99,13 @@ function decorList(raw: unknown): JournalElement[] {
 }
 
 function ribbonOf(raw: unknown): JournalBookRibbon | undefined {
-  const x = isRecord(raw) ? raw.x : undefined;
-  return typeof x === 'number' && Number.isFinite(x) && Math.abs(x) <= RIBBON_X_LIMIT ? { x } : undefined;
+  if (!isRecord(raw)) return undefined;
+  const { x, colour } = raw;
+  const ribbon: JournalBookRibbon = {
+    ...(typeof x === 'number' && Number.isFinite(x) && Math.abs(x) <= RIBBON_X_LIMIT ? { x } : {}),
+    ...(typeof colour === 'string' && TAB_COLOURS.includes(colour) ? { colour } : {}),
+  };
+  return Object.keys(ribbon).length > 0 ? ribbon : undefined;
 }
 
 export function parseBookDocument(json: string | null | undefined): JournalBookDocument {

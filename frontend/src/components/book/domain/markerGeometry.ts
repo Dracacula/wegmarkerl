@@ -1,4 +1,5 @@
 import { MARKER_SIZES } from '../config/markers';
+import { RIBBON } from '../config/shell';
 import { PAGE_H, PAGE_W } from '../config/stage';
 import type { JournalMarker } from './bookMarkers';
 import type { LeafSide } from './markerAdd';
@@ -53,7 +54,7 @@ export function crossSpine(box: StickyBox, pageSide: LeafSide): { side: LeafSide
 }
 
 /** Edge-marker extents on a page in stage px; the depth never overhangs by more than the cap allows. */
-function extents(kind: EdgeKind, edge: MarkerEdge) {
+function extents(kind: 'tab', edge: MarkerEdge) {
   const { along, depth, overhang } = MARKER_SIZES[kind];
   const past = Math.min(overhang, maxOverhangFraction * depth);
   return horizontalEdge(edge) ? { w: along, h: depth, past, span: PAGE_W } : { w: depth, h: along, past, span: PAGE_H };
@@ -67,7 +68,12 @@ export function clampOffset(kind: EdgeKind, edge: MarkerEdge, offset: number): n
   return clamp(Number.isFinite(offset) ? offset : 50, half, 100 - half);
 }
 
-export function edgeBox(kind: EdgeKind, edge: MarkerEdge, offset: number): StageBox {
+/** A ribbon runs over the whole page, from above its top edge to `tail` below its bottom edge. */
+export function edgeBox(kind: EdgeKind, edge: MarkerEdge, offset: number, tail: number = RIBBON.tails[0]): StageBox {
+  if (kind === 'ribbon') {
+    const w = MARKER_SIZES.ribbon.along;
+    return { x: (clampOffset(kind, 'top', offset) / 100) * PAGE_W - w / 2, y: -RIBBON.rise, w, h: RIBBON.rise + PAGE_H + tail };
+  }
   const { w, h, past, span } = extents(kind, edge);
   const along = (clampOffset(kind, edge, offset) / 100) * span;
   switch (edge) {
@@ -92,9 +98,12 @@ export function nearestEdge(point: { x: number; y: number }): MarkerEdge {
   return (Object.keys(distance) as MarkerEdge[]).reduce((best, edge) => (distance[edge] < distance[best] ? edge : best));
 }
 
+/** A ribbon always hangs from the top; a tab goes to the nearest edge. */
+export const markerEdgeAt = (kind: EdgeKind, point: { x: number; y: number }): MarkerEdge => (kind === 'ribbon' ? 'top' : nearestEdge(point));
+
 /** Where a dragged edge marker lands: on the edge nearest the pointer, at the pointer's place along it. */
 export function slideEdgeMarker(kind: EdgeKind, point: { x: number; y: number }): { edge: MarkerEdge; offset: number } {
-  const edge = nearestEdge(point);
+  const edge = markerEdgeAt(kind, point);
   return { edge, offset: clampOffset(kind, edge, horizontalEdge(edge) ? point.x : point.y) };
 }
 

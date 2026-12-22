@@ -69,10 +69,10 @@ export const STRIP_GAP = 8;
 
 /**
  * Stacking inside the book, bottom to top. Paper and page items lie below all of these, in their page's own context (`isolate`);
- * `markers` holds marker tabs and ribbons; sticky notes start at `stickies` and count up among themselves;
- * the turning sheet and the toolbox lie above.
+ * `todayRibbon` is that ribbon on its own open page; `markers` holds marker tabs and ribbons; sticky notes start at `stickies` and count up among themselves;
+ * the page flags and add-page buttons lie over them, so an overhang never takes their press.
  */
-export const BOOK_LAYERS = { todayRibbon: 3, curl: 4, turn: 5, chapterTabs: 6, markers: 7, stickies: 8, selection: 1000 } as const;
+export const BOOK_LAYERS = { todayRibbon: 3, curl: 4, turn: 5, chapterTabs: 6, markers: 7, stickies: 8, flags: 500, selection: 1000 } as const;
 
 /** Page-stack edges, as many steps as the pages on that side justify. */
 export const PAGE_STACK = { maxSteps: 8 } as const;
@@ -92,34 +92,30 @@ export const TABS = {
   z: BOOK_LAYERS.chapterTabs,
 } as const;
 
-const PHONE_RIBBON_HIT = 44;
-
-/** The today ribbon. Desk values are page units; `phone` values are screen px. */
+/** The ribbons. Page units; `foot` is screen px. */
 export const RIBBON = {
+  /** The today ribbon's width; a page ribbon is `MARKER_SIZES.ribbon.along` wide. */
   w: 13,
-  /** How far it shows above the top edge and hangs below the bottom edge of the pages. */
+  /** How far a ribbon shows above the top edge, and today's hangs below the bottom edge. */
   rise: 10,
   drop: 40,
-  /** Rest place: its left edge this far from the spine. */
+  /** Page ribbons are shorter than today's and take these in turn, so neighbours end at different heights. */
+  tails: [24, 30, 34],
+  /** Least distance between two ribbons, centre to centre. */
+  gap: 34,
+  /** Rest place of today's: its left edge this far from the spine. */
   restPx: 22,
-  /** It stays this far inside the outer page edges, and this far clear of the spine fold. */
+  /** A ribbon stays this far inside the outer page edges, and this far clear of the spine fold. */
   edgePx: 8,
   foldPx: 4,
-  /** The hover and design press areas are widened by this on each side. */
+  /** The press area is widened by this on each side. */
   hitPad: 16,
   nudgePx: 5,
   /** Screen px a press may wander before it drags. */
   dragThresholdPx: 3,
-  /** Phone: a head tab over the page's top edge and a foot tail under it; the page content between them stays free. `x` is a fraction of the page width. */
-  phone: {
-    x: 0.55,
-    hit: PHONE_RIBBON_HIT,
-    headRise: 24,
-    /** Percent of the page width it keeps from either side edge. */
-    edgePct: 6,
-    /** The target hangs below the page and ends one strip gap short of the strip's first box; it never reaches into the page. */
-    tailBelow: PHONE_RIBBON_HIT - STRIP_GAP,
-  },
+  /** Room a phone keeps free under the page for tails, upright and held sideways. */
+  foot: 36,
+  footSideways: 24,
 } as const;
 
 export const LIGHTBOX = { maxImageVh: 82 } as const;
@@ -149,11 +145,13 @@ export const tabPadding = (tail = 0): string =>
 export const RIBBON_STYLE = {
   /** A filter, not a box shadow: the swallowtail clip would cut that off. */
   shadow: 'drop-shadow(1px 0 2px rgb(0 0 0/.25))',
-  tipShift: 8,
-  tipFont: '600 12px/1 var(--font-label)',
-  tabFont: '600 11.5px/1 var(--font-label)',
-  tabShadow: '1px 1px 0 rgb(0 0 0/.14)',
-  clip: 'polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 7px), 0 100%)',
+  /** Today's ribbon is the only swallowtail; a page ribbon ends in a point. */
+  clip: {
+    today: 'polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 7px), 0 100%)',
+    page: 'polygon(0 0, 100% 0, 100% calc(100% - 6px), 50% 100%, 0 calc(100% - 6px))',
+  },
+  /** Stitch lines tell today's ribbon apart when another has its colour: distances from its own top and bottom edge. */
+  stitch: { colour: 'var(--book-foil-hi)', h: 2, head: 4, tail: [14, 19] },
 } as const;
 
 export const BOOK_FRAME_STYLE = {
@@ -169,11 +167,12 @@ export const BOOK_FRAME_STYLE = {
     'linear-gradient(270deg, var(--book-edge-shade), transparent 6%, transparent 80%, var(--book-page-hi) 90%, var(--book-gutter-mid) 96%, var(--book-gutter-deep))',
 } as const;
 
-/** Pencil-ring "+" on the spine and on the fore-edge (panel C1). It keeps `size` on screen; on touch the hit area reaches `touchHit`. Centres are in page units. */
+/** Pencil-ring "+" on the spine and on the fore-edge (panel C1). It keeps `size` on screen; the hit area reaches 44 px. Centres are in page units. */
 export const ADD_PAGE_BUTTON = {
   size: 28,
   iconSize: 16,
-  touchHit: 44,
+  /** At the spine a mouse gets the button only, or its press area would cover the today ribbon's tail. */
+  hit: { spine: '[--add-hit:28px] pointer-coarse:[--add-hit:44px]', foreEdge: '[--add-hit:44px]' },
   spine: { left: '50%', top: 'calc(100% + 1px)' },
   foreEdge: { left: 'calc(100% + 44px)', top: 'calc(100% - 26px)' },
   rest: 'border-[1.5px] border-dashed border-[var(--book-pencil)] bg-[var(--book-paper)] text-[var(--book-ink-2)] transition-colors motion-reduce:transition-none',

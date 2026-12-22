@@ -1,13 +1,15 @@
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { BOOK_SCALE_VAR, RIBBON } from '../config/shell';
 import { PAGE_W } from '../config/stage';
-import { movedRibbonX, type RibbonPlacement } from '../domain/ribbonPlacement';
+import type { LeafSide } from '../domain/markerAdd';
+import { movedRibbonX } from '../domain/ribbonPlacement';
 
 interface Options {
   design: boolean;
   selected: boolean;
   x: number | undefined;
-  placement: RibbonPlacement;
+  /** The page that is today. */
+  side: LeafSide;
   onSelect(): void;
   onMove(x: number): void;
 }
@@ -16,7 +18,7 @@ const bookScale = (node: Element) =>
   Number(node.closest<HTMLElement>(`[style*="${BOOK_SCALE_VAR}"]`)?.style.getPropertyValue(BOOK_SCALE_VAR)) || 1;
 
 /** The first press selects the ribbon; the next one drags it sideways and reports where it was let go. */
-export function useRibbonDrag({ design, selected, x, placement, onSelect, onMove }: Options) {
+export function useRibbonDrag({ design, selected, x, side, onSelect, onMove }: Options) {
   const session = useRef<{ pointerId: number; startX: number; scale: number; next?: number } | null>(null);
   const [dragged, setDragged] = useState<number>();
 
@@ -46,9 +48,7 @@ export function useRibbonDrag({ design, selected, x, placement, onSelect, onMove
             if (!current || current.pointerId !== event.pointerId) return;
             const dx = event.clientX - current.startX;
             if (current.next === undefined && Math.abs(dx) < RIBBON.dragThresholdPx) return;
-            const units = placement === 'single' ? PAGE_W * current.scale : PAGE_W;
-            const moved = placement === 'single' ? dx : dx / current.scale;
-            current.next = movedRibbonX(x, placement, (moved / units) * 100);
+            current.next = movedRibbonX(x, side, (dx / current.scale / PAGE_W) * 100);
             setDragged(current.next);
           },
           onPointerUp: (event: ReactPointerEvent) => end(event, true),
@@ -58,3 +58,5 @@ export function useRibbonDrag({ design, selected, x, placement, onSelect, onMove
       : {},
   };
 }
+
+export type RibbonDrag = ReturnType<typeof useRibbonDrag>;
