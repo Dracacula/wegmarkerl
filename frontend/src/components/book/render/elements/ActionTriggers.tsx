@@ -23,8 +23,9 @@ export function LightboxTrigger({
   const actions = useBookActions();
   const { t } = useTranslation();
   const failed = useFailedImages();
+  const hasFailed = ({ url, preview }: LightboxImage) => failed !== null && (failed.has(url) || (preview !== undefined && failed.has(preview)));
   const current = images[index];
-  if (!actions || mode === 'design' || (current && failed?.has(current.url))) return <>{children}</>;
+  if (!actions || mode === 'design' || (current && hasFailed(current))) return <>{children}</>;
   const label = images[index]?.label.trim();
   return (
     <button
@@ -33,7 +34,7 @@ export function LightboxTrigger({
       className={cn(TRIGGER_CLASS, 'cursor-zoom-in')}
       aria-label={label ? t('book.lightbox.openNamed', { label }) : t('book.lightbox.open')}
       onClick={(event) => {
-        const shown = images.filter((image) => !failed?.has(image.url));
+        const shown = images.filter((image) => !hasFailed(image));
         actions.openLightbox(shown, shown.indexOf(images[index]), event.currentTarget);
       }}
     >

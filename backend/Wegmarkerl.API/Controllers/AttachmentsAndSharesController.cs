@@ -1,3 +1,4 @@
+using Wegmarkerl.Businesslogic.Storage;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
@@ -99,11 +100,12 @@ public sealed class AttachmentsAndSharesController(
 
     [Authorize]
     [HttpGet("attachments/{attachmentId:guid}")]
-    public async Task<IActionResult> Download(Guid attachmentId, CancellationToken ct)
+    public async Task<IActionResult> Download(Guid attachmentId, [FromQuery] string? size, CancellationToken ct)
     {
         var (stream, contentType, fileName) = await attachments.OpenAuthorizedAsync(
             attachmentId,
             SessionAuthHelper.GetRequiredUserId(User),
+            PhotoRenditions.ParseSize(size),
             ct);
         return StreamAttachment(stream, contentType, fileName);
     }
@@ -178,9 +180,9 @@ public sealed class AttachmentsAndSharesController(
 
     [EnableRateLimiting("public")]
     [HttpGet("shares/{token}/attachments/{attachmentId:guid}")]
-    public async Task<IActionResult> DownloadShared(string token, Guid attachmentId, CancellationToken ct)
+    public async Task<IActionResult> DownloadShared(string token, Guid attachmentId, [FromQuery] string? size, CancellationToken ct)
     {
-        var (stream, contentType, fileName) = await attachments.OpenSharedAuthorizedAsync(token, attachmentId, ct);
+        var (stream, contentType, fileName) = await attachments.OpenSharedAuthorizedAsync(token, attachmentId, PhotoRenditions.ParseSize(size), ct);
         return StreamAttachment(stream, contentType, fileName);
     }
 

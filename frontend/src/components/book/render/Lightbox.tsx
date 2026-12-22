@@ -1,4 +1,4 @@
-import { useRef, type CSSProperties, type KeyboardEvent } from 'react';
+import { useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -21,6 +21,48 @@ interface LightboxProps {
 
 const BUTTON_CLASS =
   'inline-flex h-11 w-11 items-center justify-center rounded-full bg-[var(--book-pop)] text-[var(--book-desk-ink)] shadow-[var(--book-shadow-pop)] outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--book-focus)] disabled:opacity-40';
+
+const PHOTO_CLASS = 'rounded-[3px] object-contain shadow-[var(--book-shadow-pop)]';
+const PHOTO_MAX: CSSProperties = { maxWidth: `min(${LIGHTBOX.maxImageVw}vw, ${LIGHTBOX.maxImagePx}px)`, maxHeight: `${LIGHTBOX.maxImageVh}vh` };
+
+/** The room the original will take, known from the small version's proportions, so nothing jumps when it arrives. */
+const roomFor = (ratio: number): CSSProperties => ({
+  width: `min(${LIGHTBOX.maxImageVw}vw, ${LIGHTBOX.maxImagePx}px, ${(LIGHTBOX.maxImageVh * ratio).toFixed(2)}vh)`,
+  aspectRatio: ratio,
+});
+
+/** The small version stands in, scaled up, until the original has loaded. */
+function LightboxPhoto({ image, alt }: { image: LightboxImage; alt: string }) {
+  const [settled, setSettled] = useState(!image.preview);
+  const [room, setRoom] = useState<CSSProperties>();
+  return (
+    <div className="relative flex items-center justify-center [&>[data-placeholder]]:h-[40vh] [&>[data-placeholder]]:w-[min(80vw,28rem)]">
+      {!settled && (
+        <img
+          data-testid="lightbox-preview"
+          src={image.preview}
+          alt=""
+          className={PHOTO_CLASS}
+          style={room ?? PHOTO_MAX}
+          draggable={false}
+          onLoad={({ currentTarget: { naturalWidth, naturalHeight } }) => {
+            // Smaller than any small version is made: this is the original already, which is never blown up.
+            if (naturalHeight > 0 && Math.max(naturalWidth, naturalHeight) >= LIGHTBOX.scaledFromPx) setRoom(roomFor(naturalWidth / naturalHeight));
+          }}
+        />
+      )}
+      <BookImage
+        src={image.url}
+        alt={alt}
+        className={settled ? PHOTO_CLASS : 'absolute inset-0 h-full w-full opacity-0'}
+        style={settled ? PHOTO_MAX : undefined}
+        draggable={false}
+        onLoad={() => setSettled(true)}
+        onError={() => setSettled(true)}
+      />
+    </div>
+  );
+}
 
 /** Radix traps focus and closes on Escape; focus goes back to the photo that opened it. */
 export function Lightbox({ state, onIndexChange, onClose }: LightboxProps) {
@@ -57,16 +99,10 @@ export function Lightbox({ state, onIndexChange, onClose }: LightboxProps) {
         >
           <Dialog.Title className="sr-only">{t('book.lightbox.title')}</Dialog.Title>
           <div
-            className="flex items-center justify-center [&>[data-placeholder]]:h-[40vh] [&>[data-placeholder]]:w-[min(80vw,28rem)]"
+            className="flex items-center justify-center"
             style={{ '--ju': `${STAGE_UNIT_PX}px` } as CSSProperties}
           >
-            <BookImage
-              src={image.url}
-              alt={image.label || t('book.lightbox.title')}
-              className="max-w-[min(92vw,1200px)] rounded-[3px] object-contain shadow-[var(--book-shadow-pop)]"
-              style={{ maxHeight: `${LIGHTBOX.maxImageVh}vh` }}
-              draggable={false}
-            />
+            <LightboxPhoto key={image.url} image={image} alt={image.label || t('book.lightbox.title')} />
           </div>
           {image.label.trim() && (
             <p

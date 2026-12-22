@@ -1,9 +1,9 @@
 import { useTranslation } from 'react-i18next';
-import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { ELEMENT_LIMITS } from '../../config/stage';
 import type { PhotoStripElement } from '../../domain/chapterDocument';
 import { useIsUpcoming } from '../useIsUpcoming';
+import { photoImage } from '../../domain/photoImage';
 import { BookImage } from './BookImage';
 import { LightboxTrigger } from './ActionTriggers';
 import { canEditInPlace, patcherFor, type ElementViewProps } from './viewTypes';
@@ -20,7 +20,7 @@ export function PhotoStripView(props: ElementViewProps<PhotoStripElement>) {
   const resolvedIds =
     element.attachmentIds.length > 0 ? element.attachmentIds.slice(0, 3) : fallbackIds;
 
-  const group = resolvedIds.map((id) => ({ url: api.attachments.url(id, shareToken), label: element.caption ?? '' }));
+  const group = resolvedIds.map((id) => photoImage(id, element.caption ?? '', 'thumb', shareToken));
 
   const surfaceClass =
     stripStyle === 'dark'
@@ -62,7 +62,7 @@ export function PhotoStripView(props: ElementViewProps<PhotoStripElement>) {
             >
               <LightboxTrigger images={group} index={slotIdx} mode={mode}>
                 <BookImage
-                  src={api.attachments.url(attId, shareToken)}
+                  src={group[slotIdx].preview}
                   alt={element.caption ?? ''}
                   className="h-full w-full object-cover"
                   draggable={false}

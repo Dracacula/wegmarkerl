@@ -20,12 +20,16 @@ public sealed class LocalFileStorage : IFileStorage
         ["application/pdf"] = ".pdf"
     };
 
+    private const string DerivedFolder = "derived";
+
     private readonly string _rootFullPath;
+    private readonly string _derivedFullPath;
 
     public LocalFileStorage(LocalFileStorageOptions options)
     {
         _rootFullPath = Path.GetFullPath(options.RootPath);
-        Directory.CreateDirectory(_rootFullPath);
+        _derivedFullPath = Path.Combine(_rootFullPath, DerivedFolder);
+        Directory.CreateDirectory(_derivedFullPath);
     }
 
     public async Task<StoredFileResult> SaveAsync(
@@ -153,12 +157,57 @@ public sealed class LocalFileStorage : IFileStorage
 
     public Task DeleteAsync(string storageKey, CancellationToken cancellationToken = default)
     {
-        var fullPath = ResolveSafePath(storageKey);
-        if (File.Exists(fullPath))
-        {
-            File.Delete(fullPath);
-        }
+        DeleteIfExists(ResolveSafePath(storageKey));
+        DeleteDerived(storageKey);
         return Task.CompletedTask;
+    }
+
+    public Stream? OpenDerived(string storageKey, string variant)
+    {
+        try
+        {
+            return new FileStream(DerivedPath(storageKey, variant), FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 81920, useAsync: true);
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return null;
+        }
+    }
+
+    public async Task SaveDerivedAsync(string storageKey, string variant, ReadOnlyMemory<byte> content, CancellationToken cancellationToken = default)
+    {
+        var path = DerivedPath(storageKey, variant);
+        var partial = $"{path}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            await File.WriteAllBytesAsync(partial, content, cancellationToken);
+            File.Move(partial, path, overwrite: true);
+        }
+        finally
+        {
+            DeleteIfExists(partial);
+        }
+
+        // The original may have been deleted while this was being made: nothing else would ever remove it.
+        if (!File.Exists(ResolveSafePath(storageKey)))
+        {
+            DeleteDerived(storageKey);
+        }
+    }
+
+    private string DerivedPath(string storageKey, string variant)
+    {
+        ResolveSafePath(storageKey);
+        ResolveSafePath(variant);
+        return Path.Combine(_derivedFullPath, $"{storageKey}.{variant}");
+    }
+
+    private void DeleteDerived(string storageKey)
+    {
+        foreach (var path in Directory.EnumerateFiles(_derivedFullPath, $"{storageKey}.*"))
+        {
+            DeleteIfExists(path);
+        }
     }
 
     private string ResolveSafePath(string storageKey)

@@ -191,6 +191,9 @@ async function request<T>(
   return res.json() as Promise<T>;
 }
 
+/** `thumb` is 640 px on its long edge, for a photo among others; `page` 1280 px, for one that fills a journal page. */
+export type PhotoSize = 'thumb' | 'page';
+
 export const api = {
   auth: {
     status: () => request<AuthStatusDto>('/api/auth/status'),
@@ -505,10 +508,13 @@ export const api = {
         body: form,
       });
     },
-    url: (attachmentId: string, shareToken?: string) =>
-      shareToken
+    /** Without a size: the original. */
+    url: (attachmentId: string, shareToken?: string, size?: PhotoSize) => {
+      const path = shareToken
         ? `/api/shares/${encodeURIComponent(shareToken)}/attachments/${attachmentId}`
-        : `/api/attachments/${attachmentId}`,
+        : `/api/attachments/${attachmentId}`;
+      return size ? `${path}?size=${size}` : path;
+    },
     delete: (tripId: string, attachmentId: string) =>
       request<void>(`/api/trips/${tripId}/attachments/${attachmentId}`, {
         method: 'DELETE',

@@ -86,7 +86,7 @@ export function SharedJournalBook({ journal, shareToken, appHeader, app }: Share
     if (leaf.kind === 'cover') {
       return (
         <CoverBoard>
-          <CoverFace book={book} displayName="" photoUrl={coverPhotoId ? api.attachments.url(coverPhotoId, shareToken) : undefined} />
+          <CoverFace book={book} displayName="" photoUrl={coverPhotoId ? api.attachments.url(coverPhotoId, shareToken, 'page') : undefined} />
         </CoverBoard>
       );
     }

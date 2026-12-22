@@ -5,6 +5,8 @@ const TURN_LAYERS = '[data-testid="book-turn"], [data-testid="book-board"], [dat
 const TRIGGER = 'button[aria-label^="Open photo"]';
 const MISSING = '[data-testid="book-image-missing"]';
 const MIN_GROUP = 2;
+/** Pages show a small version, the viewer the original of the same photo. */
+const originalOf = (url) => url.split('?')[0];
 
 /** The photo groups (gallery, strip) on the visible pages: element id and the image URLs a reader can open. */
 const visibleGroups = (page) =>
@@ -54,11 +56,11 @@ export default async ({ page, baseUrl, viewport, shot }) => {
   const seen = [];
   for (let step = 0; step < readable.length; step += 1) {
     assert.equal(await dialog.locator(MISSING).count(), 0, 'the viewer stepped onto the failed photo');
-    seen.push(await dialog.locator('img').getAttribute('src'));
+    seen.push(await dialog.locator('img:not([data-testid="lightbox-preview"])').getAttribute('src'));
     const next = dialog.getByRole('button', { name: 'Next photo' });
     if (step < readable.length - 1) await next.click();
   }
-  assert.deepEqual(seen, readable, 'the viewer does not walk the readable photos in order');
+  assert.deepEqual(seen, readable.map(originalOf), 'the viewer does not walk the readable photos in order');
   await shot(`failed-photo-viewer-${viewport.name ?? viewport.width}`);
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'hidden', timeout: LIMITS.waitMs });

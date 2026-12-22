@@ -23,7 +23,7 @@ export function useCoverToolbox({ active, cover, displayName, edits, variant }: 
     <CoverToolbox
       cover={cover}
       displayName={displayName}
-      photoUrl={cover.photoAttachmentId ? api.attachments.url(cover.photoAttachmentId) : undefined}
+      photoUrl={cover.photoAttachmentId ? api.attachments.url(cover.photoAttachmentId, undefined, 'thumb') : undefined}
       edits={edits}
       variant={variant}
       request={request}

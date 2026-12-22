@@ -1,7 +1,10 @@
 import { createContext, useContext } from 'react';
 
 export interface LightboxImage {
+  /** The original: loaded only when the photo is opened large. */
   url: string;
+  /** The version on the page, shown until the original is there. */
+  preview?: string;
   label: string;
 }
 

@@ -1,8 +1,6 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
-import type { JournalImageDto } from '@/lib/types';
 import type { GalleryElement } from '../../domain/chapterDocument';
 import { imagesForScope } from '../../domain/dayScope';
 import { PAGE_CHROME } from '../../config/pageChrome';
@@ -10,6 +8,7 @@ import type { LightboxImage } from '../BookActionsContext';
 import type { StageMode } from '../PageRenderContext';
 import { useIsUpcoming } from '../useIsUpcoming';
 import { HatchedPlaceholder } from './HatchedPlaceholder';
+import { photoImage } from '../../domain/photoImage';
 import { BookImage } from './BookImage';
 import { LightboxTrigger } from './ActionTriggers';
 import type { ElementViewProps } from './viewTypes';
@@ -19,19 +18,17 @@ const FRAME_CLASS =
   'relative overflow-hidden rounded-[2px] border border-[var(--book-rule)] bg-[var(--book-print)] shadow-[var(--book-shadow-photo)]';
 
 interface GalleryImageProps {
-  image: JournalImageDto;
-  group: readonly LightboxImage[];
+  group: readonly Required<LightboxImage>[];
   index: number;
   mode: StageMode;
-  shareToken?: string;
 }
 
-function GalleryImage({ image, group, index, mode, shareToken }: GalleryImageProps) {
+function GalleryImage({ group, index, mode }: GalleryImageProps) {
   return (
     <LightboxTrigger images={group} index={index} mode={mode}>
       <BookImage
-        src={api.attachments.url(image.id, shareToken)}
-        alt={image.label}
+        src={group[index].preview}
+        alt={group[index].label}
         className="block h-full w-full object-cover"
         draggable={false}
         loading="lazy"
@@ -67,7 +64,7 @@ export function GalleryView({ element, trip, today, mode, shareToken }: ElementV
     layout === 'filmstrip' ? PAGE_CHROME.maxFilmstripImages : PAGE_CHROME.maxGalleryImages
   );
 
-  const group = visible.map((img) => ({ url: api.attachments.url(img.id, shareToken), label: img.label }));
+  const group = visible.map((img) => photoImage(img.id, img.label, visible.length === 1 ? 'page' : 'thumb', shareToken));
 
   if (upcoming) {
     return (
@@ -104,7 +101,7 @@ export function GalleryView({ element, trip, today, mode, shareToken }: ElementV
         <div className="grid min-h-0 flex-1 grid-cols-3" style={{ gap: 'calc(1.0 * var(--ju))' }}>
           {visible.map((img, position) => (
             <div key={img.id} className="overflow-hidden rounded-[1px] bg-black">
-              <GalleryImage image={img} group={group} index={position} mode={mode} shareToken={shareToken} />
+              <GalleryImage group={group} index={position} mode={mode} />
             </div>
           ))}
         </div>
@@ -127,7 +124,7 @@ export function GalleryView({ element, trip, today, mode, shareToken }: ElementV
             className={cn(FRAME_CLASS, idx === 0 ? 'col-span-3 row-span-2' : 'col-span-2 row-span-1')}
             style={{ padding: 'calc(0.6 * var(--ju))' }}
           >
-            <GalleryImage image={img} group={group} index={idx} mode={mode} shareToken={shareToken} />
+            <GalleryImage group={group} index={idx} mode={mode} />
           </div>
         ))}
       </div>
@@ -143,7 +140,7 @@ export function GalleryView({ element, trip, today, mode, shareToken }: ElementV
     >
       {visible.map((img, position) => (
         <div key={img.id} className={FRAME_CLASS} style={{ padding: 'calc(0.7 * var(--ju))' }}>
-          <GalleryImage image={img} group={group} index={position} mode={mode} shareToken={shareToken} />
+          <GalleryImage group={group} index={position} mode={mode} />
         </div>
       ))}
     </div>

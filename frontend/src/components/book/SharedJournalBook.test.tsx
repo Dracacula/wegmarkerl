@@ -186,7 +186,7 @@ describe('SharedJournalBook', () => {
   it('cover photo comes through the share token', () => {
     open(journal({ cover: cover({ photoAttachmentId: 'att-1' }) }));
     const window = screen.getByTestId('book-cover-window');
-    expect(within(window).getByRole('img')).toHaveAttribute('src', `/api/shares/${TOKEN}/attachments/att-1`);
+    expect(within(window).getByRole('img')).toHaveAttribute('src', `/api/shares/${TOKEN}/attachments/att-1?size=page`);
   });
 
   it('a missing cover falls back to the catalog defaults and the trip title', () => {

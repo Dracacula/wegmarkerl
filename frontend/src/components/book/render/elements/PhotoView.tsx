@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
-import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import type { PhotoElement } from '../../domain/chapterDocument';
+import { photoImage } from '../../domain/photoImage';
 import { BookImage } from './BookImage';
 import { LightboxTrigger } from './ActionTriggers';
 import { HatchedPlaceholder } from './HatchedPlaceholder';
@@ -21,7 +21,7 @@ export function PhotoView(props: ElementViewProps<PhotoElement>) {
     return <HatchedPlaceholder testId={`book-photo-${element.id}`} kind="empty" label={t('book.page.photoHere')} />;
   }
 
-  const photoUrl = api.attachments.url(element.attachmentId, shareToken);
+  const photo = photoImage(element.attachmentId, element.caption ?? '', 'page', shareToken);
   const polaroid = element.frame === 'polaroid';
   const taped = element.frame === 'taped';
   const deckle = element.frame === 'deckle';
@@ -52,9 +52,9 @@ export function PhotoView(props: ElementViewProps<PhotoElement>) {
     >
       {taped && <TapeStrip className="left-1/2 z-[2] h-[11%] w-[36%] -translate-x-1/2 -rotate-2" />}
       <div className="min-h-0 flex-1 overflow-hidden bg-[var(--book-paper-warm)]">
-        <LightboxTrigger images={[{ url: photoUrl, label: element.caption ?? '' }]} index={0} mode={mode}>
+        <LightboxTrigger images={[photo]} index={0} mode={mode}>
           <BookImage
-            src={photoUrl}
+            src={photo.preview}
             alt={element.caption ?? ''}
             className="block h-full w-full object-cover"
             draggable={false}

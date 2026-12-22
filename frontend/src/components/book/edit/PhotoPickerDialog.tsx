@@ -90,7 +90,7 @@ export function PhotoPickerDialog({ request, trip, photos, ofDay, fromAllTrips =
                 onClick={() => request?.onPick(photo.id)}
                 className="block aspect-square w-full overflow-hidden rounded-md border-0 bg-[var(--book-paper-warm)] p-0 outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--book-focus)]"
               >
-                <img src={api.attachments.url(photo.id)} alt={photo.label} loading="lazy" className="block h-full w-full object-cover" />
+                <img src={api.attachments.url(photo.id, undefined, 'thumb')} alt={photo.label} loading="lazy" className="block h-full w-full object-cover" />
               </button>
             </li>
           ))}

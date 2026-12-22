@@ -118,7 +118,7 @@ export const RIBBON = {
   footSideways: 24,
 } as const;
 
-export const LIGHTBOX = { maxImageVh: 82 } as const;
+export const LIGHTBOX = { maxImageVh: 82, maxImageVw: 92, maxImagePx: 1200, scaledFromPx: 640 } as const;
 
 export const TAB_STYLE = {
   padY: 12,

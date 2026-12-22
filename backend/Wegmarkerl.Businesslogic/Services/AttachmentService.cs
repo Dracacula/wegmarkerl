@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Wegmarkerl.Businesslogic.Helpers;
 using Wegmarkerl.Businesslogic.Interfaces;
+using Wegmarkerl.Businesslogic.Storage;
 using Wegmarkerl.Businesslogic.Rules;
 using Wegmarkerl.DataAccess.Interfaces;
 using Wegmarkerl.Entities;
@@ -14,7 +15,8 @@ public sealed class AttachmentService(
     IWegmarkerlDbContext db,
     ITripAuthorizationService auth,
     IFileStorage fileStorage,
-    ISettingsStore settingsStore)
+    ISettingsStore settingsStore,
+    PhotoRenditions renditions)
 {
     private const int MaxJournalCleanupAttempts = 4;
 
@@ -183,19 +185,21 @@ public sealed class AttachmentService(
     public async Task<(Stream Stream, string ContentType, string FileName)> OpenAuthorizedAsync(
         Guid attachmentId,
         Guid userId,
+        PhotoSize? size = null,
         CancellationToken cancellationToken = default)
     {
         var attachment = await auth.AuthorizeAttachmentAsync(attachmentId, userId, cancellationToken);
-        return await OpenStorageStreamAsync(attachment, cancellationToken);
+        return await OpenStorageStreamAsync(attachment, size, cancellationToken);
     }
 
     public async Task<(Stream Stream, string ContentType, string FileName)> OpenSharedAuthorizedAsync(
         string shareToken,
         Guid attachmentId,
+        PhotoSize? size = null,
         CancellationToken cancellationToken = default)
     {
         var attachment = await auth.AuthorizeSharedAttachmentAsync(shareToken, attachmentId, cancellationToken);
-        return await OpenStorageStreamAsync(attachment, cancellationToken);
+        return await OpenStorageStreamAsync(attachment, size, cancellationToken);
     }
 
     public async Task DeleteAsync(
@@ -455,11 +459,18 @@ public sealed class AttachmentService(
 
     private async Task<(Stream Stream, string ContentType, string FileName)> OpenStorageStreamAsync(
         Attachment attachment,
+        PhotoSize? size,
         CancellationToken cancellationToken)
     {
         if (string.IsNullOrEmpty(attachment.StorageKey))
         {
             throw new NotFoundException("Attachment has no stored binary file.");
+        }
+
+        if (size is not null &&
+            await renditions.OpenAsync(attachment.StorageKey, attachment.ContentType, size.Value, cancellationToken) is { } smaller)
+        {
+            return (smaller, PhotoRenditions.ContentType, Path.ChangeExtension(attachment.FileName ?? "photo", PhotoRenditions.Extension));
         }
 
         var stream = await fileStorage.OpenReadAsync(attachment.StorageKey, cancellationToken);

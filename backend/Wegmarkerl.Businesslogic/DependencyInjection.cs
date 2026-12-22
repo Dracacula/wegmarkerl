@@ -23,6 +23,7 @@ public static class DependencyInjection
         var uploadsRoot = configuration["Storage:UploadsPath"] ?? Path.Combine(AppContext.BaseDirectory, "data", "uploads");
         services.AddSingleton(new LocalFileStorageOptions { RootPath = uploadsRoot });
         services.AddSingleton<IFileStorage, LocalFileStorage>();
+        services.AddSingleton<PhotoRenditions>();
 
         var tilesRoot = configuration["Storage:TilesPath"] ?? Path.Combine(AppContext.BaseDirectory, "data", "tiles");
         services.AddSingleton(new SelfHostedTilesOptions { RootPath = tilesRoot });

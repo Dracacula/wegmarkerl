@@ -57,7 +57,13 @@ public interface IFileStorage
         CancellationToken cancellationToken = default);
 
     Task<Stream> OpenReadAsync(string storageKey, CancellationToken cancellationToken = default);
+
+    /// <summary>Deletes the file and everything derived from it.</summary>
     Task DeleteAsync(string storageKey, CancellationToken cancellationToken = default);
+
+    /// <summary>A file made from a stored one, such as a smaller picture; null until it has been saved.</summary>
+    Stream? OpenDerived(string storageKey, string variant);
+    Task SaveDerivedAsync(string storageKey, string variant, ReadOnlyMemory<byte> content, CancellationToken cancellationToken = default);
 }
 
 public interface IPasswordHasher

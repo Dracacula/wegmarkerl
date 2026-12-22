@@ -284,7 +284,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
   const front: FrontMatter = {
     book: book.doc,
     displayName,
-    coverPhotoUrl: coverPhotoId ? api.attachments.url(coverPhotoId) : undefined,
+    coverPhotoUrl: coverPhotoId ? api.attachments.url(coverPhotoId, undefined, 'page') : undefined,
     trips,
     today,
     rows: contentsRows(sequence, book.doc, openTripId, { includeHidden: true }),

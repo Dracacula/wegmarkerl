@@ -107,7 +107,7 @@ Provider calls are limited per user (`RateLimiting:StopRoutingPermitLimit`, defa
 ## Attachments (`/api/trips/{tripId}/attachments`)
 - `POST /api/trips/{tripId}/attachments` (`multipart/form-data`: `ownerType`, `ownerId`, `kind`, `label`, `bookingCode?`, `file?`, `externalUrl?`) → `201 AttachmentDto`
   - JPEG (APP1 EXIF/XMP, APP13, COM), PNG (eXIf, tEXt, zTXt, iTXt), WebP (`EXIF`/`XMP ` RIFF chunks; VP8X flags and RIFF size are fixed up), and GIF (comment and XMP/application blocks, keeping the animation loop block) metadata is stripped before storage. The same stripping applies to image attachments restored via `POST /api/trips/import`.
-- `GET /api/attachments/{attachmentId}` → streams file (checks user session membership)
+- `GET /api/attachments/{attachmentId}?size=thumb|page` → streams file (checks user session membership). Without `size`: the original. `thumb` (640 px long edge) and `page` (1280 px) answer a smaller `image/webp`, made on first request; an image that is already small enough, animated GIFs, PDFs and unreadable images come as the original. Any other `size` → `400`. The share-link route takes the same `size`, under the same access rules.
 - `DELETE /api/trips/{tripId}/attachments/{attachmentId}` → `204` (an image placed as a `photo` or in a `photo-strip` of the trip's chapters is removed from those documents in the same save, bumping their `revision`)
 
 ## Collaborators & Invites (`/api/trips/{tripId}/members`)
@@ -142,7 +142,7 @@ Matched case-insensitively against the signed-in account's email. Only accounts 
     - `cover` is `{ title, nameLine, linen, foil, emblem, front, photoAttachmentId }` from the book of the chapter's owner (for the shared chapter: the book of the member who created the link), with catalog defaults when the owner has no book; `title` and `nameLine` are `null` when never written. A cover photo of another trip, or of an upcoming day, becomes `front: "label"` with `photoAttachmentId: null`. The inside cover and contents page are not shared.
     - Ticket elements carry no `bookingRef` unless the link has `includeTickets`, whether the element was auto-made or made by the user.
   - `GET /api/shares/{token}/attachments/{attachmentId}` on a journal-scope link serves only images in the link's allowed set (`photo`, `photo-strip` and matching `gallery` elements of shown pages, plus the cover photo). Any other attachment, including images of upcoming days and tickets, answers `404`.
-- `GET /api/shares/{token}/attachments/{attachmentId}` → streams file ONLY if attachment belongs to an entity inside the share token's scope and passes ticket/privacy rules (`Journal` links, personal ones included, authorize only the images the link's shown pages display: `photo`, `photo-strip` and matching `gallery` elements, plus the cover photo; see the journal link rules above)
+- `GET /api/shares/{token}/attachments/{attachmentId}?size=thumb|page` → streams file ONLY if attachment belongs to an entity inside the share token's scope and passes ticket/privacy rules (`Journal` links, personal ones included, authorize only the images the link's shown pages display: `photo`, `photo-strip` and matching `gallery` elements, plus the cover photo; see the journal link rules above)
 
 ## Packing List (`/api/trips/{tripId}/packing` & `/api/packing/lists`)
 Private per trip member; every member including `Viewer` may read and edit their own list. Excluded from `TripDetailDto`, share links, and trip ZIP exports. Creates use client-generated GUIDs (`PUT`) so writes are repeatable.
