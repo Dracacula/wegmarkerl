@@ -8,6 +8,7 @@ import { FOCUS } from '../config/shell';
 import type { ChapterSharing } from '../domain/chapterSharing';
 import type { FillMode } from '../domain/chapterTypes';
 import type { MembershipOutcome } from '../state/useChapterMembership';
+import { radioArrowTarget } from './radioArrowTarget';
 import { LABEL, SUBTLE } from './sharingStyles';
 
 interface Props {
@@ -47,10 +48,8 @@ function SharedSwitch({ enabled, busy, onChange }: { enabled: boolean; busy: boo
 function MembershipChoice({ owner, value, busy, onChange }: { owner: string | null | undefined; value: Membership; busy: boolean; onChange(next: Membership): void }) {
   const { t } = useTranslation();
   const move = (event: KeyboardEvent, from: number) => {
-    const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0;
-    if (step === 0) return;
-    event.preventDefault();
-    const next = CHOICES[(from + step + CHOICES.length) % CHOICES.length];
+    const next = radioArrowTarget(event, CHOICES, from);
+    if (!next) return;
     onChange(next);
     event.currentTarget.parentElement?.querySelector<HTMLElement>(`[data-testid="chapter-choice-${next}"]`)?.focus();
   };
@@ -91,6 +90,11 @@ function MembershipChoice({ owner, value, busy, onChange }: { owner: string | nu
       <p className={`m-0 mt-2.5 ${SUBTLE}`}>{t('book.chapterSettings.choiceHint')}</p>
     </div>
   );
+}
+
+export function chapterSettingsSubtitle(t: (key: string, options?: Record<string, unknown>) => string, sharing: ChapterSharing, chapterName: string): string {
+  const { sharedSwitch, membershipChoice } = sharing.settings;
+  return sharedSwitch || membershipChoice ? chapterName : t('book.chapterSettings.yourChapter', { title: chapterName });
 }
 
 export function ChapterSettingsBody({ trip, sharing, fillMode, setSharedEnabled, chooseMembership, onOpenFill }: Props) {

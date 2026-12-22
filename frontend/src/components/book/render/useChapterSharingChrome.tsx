@@ -8,13 +8,13 @@ import { useChapterLinks } from '../state/useChapterLinks';
 import { useChapterMembership } from '../state/useChapterMembership';
 import type { UseBookResult } from '../state/useBook';
 import type { ChapterSurfaceName } from './ChapterSurfaceName';
-import { ChapterSettingsBody } from './ChapterSettingsBody';
-import { chapterSettingsSubtitle, ChapterSettingsPopover } from './ChapterSettingsPopover';
+import { ChapterSettingsBody, chapterSettingsSubtitle } from './ChapterSettingsBody';
+import { ChapterSettingsPopover } from './ChapterSettingsPopover';
 import { ChapterSheet } from './ChapterSurface';
 import type { DeskAction } from './DeskActions';
 import { tripHref as tripHrefOf } from './OpenTripLink';
 import { OptInBanner } from './OptInBanner';
-import { ShareChapterBody } from './ShareChapterBody';
+import { keepOnEscape, ShareChapterBody } from './ShareChapterBody';
 import { ShareChapterPopover, type ShareSettings } from './ShareChapterPopover';
 import { focusBook } from '../selectors';
 
@@ -54,7 +54,7 @@ export function useChapterSharingChrome({ book, leaves, mode, design, openFillMo
   const desk = mode === 'spread';
 
   const access = sharing.share;
-  const deskSettings: ShareSettings | undefined = sharing.hasSettings ? { ...membership, sharing, fillMode, onOpenFill: (returnFocusTo) => openFillMode(tripId, returnFocusTo) } : undefined;
+  const settings: ShareSettings = { ...membership, sharing, fillMode, onOpenFill: (returnFocusTo) => openFillMode(tripId, returnFocusTo) };
   const shareAction: DeskAction[] =
     desk && access !== 'none'
       ? [
@@ -71,7 +71,7 @@ export function useChapterSharingChrome({ book, leaves, mode, design, openFillMo
                 iconOnly={folded}
                 open={open === 'share'}
                 onOpenChange={(next) => setSurface(next ? 'share' : null)}
-                settings={deskSettings}
+                settings={sharing.hasSettings ? settings : undefined}
                 tripHref={tripHref}
               />
             ),
@@ -86,15 +86,12 @@ export function useChapterSharingChrome({ book, leaves, mode, design, openFillMo
             render: () => (
               <ChapterSettingsPopover
                 trip={trip}
-                sharing={sharing}
-                fillMode={fillMode}
                 chapterName={chapterName}
                 design={design}
                 open={open === 'settings'}
                 onOpenChange={(next) => setSurface(next ? 'settings' : null)}
-                onOpenFill={(returnFocusTo) => openFillMode(tripId, returnFocusTo)}
                 tripHref={tripHref}
-                {...membership}
+                {...settings}
               />
             ),
           },
@@ -111,25 +108,18 @@ export function useChapterSharingChrome({ book, leaves, mode, design, openFillMo
   const sheets: ReactNode = desk ? undefined : (
     <>
       {access !== 'none' && (
-        <ChapterSheet open={open === 'share'} onOpenChange={(next) => !next && close()} title={t('book.share.title')} subtitle={chapterName} testId="share-sheet" onEscapeKeyDown={(event) => {
-          if (links.confirmingId === null) return;
-          event.preventDefault();
-          links.keep();
-        }}>
+        <ChapterSheet open={open === 'share'} onOpenChange={(next) => !next && close()} title={t('book.share.title')} subtitle={chapterName} testId="share-sheet" onEscapeKeyDown={keepOnEscape(links)}>
           <ShareChapterBody trip={trip} access={access} links={links} today={book.today} sheet onOpenSettings={() => setSurface('settings')} />
         </ChapterSheet>
       )}
       {sharing.hasSettings && (
         <ChapterSheet open={open === 'settings'} onOpenChange={(next) => !next && close()} title={t('book.chapterSettings.title')} subtitle={chapterSettingsSubtitle(t, sharing, chapterName)} testId="chapter-settings-sheet">
           <ChapterSettingsBody
+            {...settings}
             trip={trip}
-            sharing={sharing}
-            fillMode={fillMode}
-            setSharedEnabled={membership.setSharedEnabled}
-            chooseMembership={membership.chooseMembership}
             onOpenFill={() => {
               close();
-              openFillMode(tripId, null);
+              settings.onOpenFill(null);
             }}
           />
         </ChapterSheet>

@@ -40,6 +40,14 @@ function Explanation({ trip, access, sheet, onOpenSettings }: Pick<Props, 'trip'
   );
 }
 
+export function keepOnEscape(links: ChapterLinks) {
+  return (event: KeyboardEvent) => {
+    if (links.confirmingId === null) return;
+    event.preventDefault();
+    links.keep();
+  };
+}
+
 export function ShareChapterBody({ trip, access, links, today, sheet, onOpenSettings }: Props) {
   if (access !== 'create') return <Explanation trip={trip} access={access} sheet={sheet} onOpenSettings={onOpenSettings} />;
   return (

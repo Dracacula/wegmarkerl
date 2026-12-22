@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { EyeOff, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, MenuItem } from '@/components/ui/dropdown-menu';
@@ -22,6 +22,7 @@ import { TRUNCATE } from './contents/parts';
 import type { ContentsDayEntry, ContentsEntry } from './contents/types';
 import type { StageMode } from './PageRenderContext';
 import { FOCUS } from '../config/shell';
+import { lineClamp } from './lineClamp';
 
 interface ContentsPageProps {
   rows: readonly ContentsRow[];
@@ -38,7 +39,7 @@ interface ContentsPageProps {
 }
 
 const MONTH_YEAR: Intl.DateTimeFormatOptions = { month: 'long', year: 'numeric' };
-const CLAMP2: CSSProperties = { display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: CONTENTS_STYLE.dedicationLines, overflow: 'hidden' };
+const CLAMP2 = lineClamp(CONTENTS_STYLE.dedicationLines);
 
 /** Chapters only, in book order; the open chapter folds out its days. Planned ones are written in pencil. */
 export function ContentsPage({ rows, trips, book, today, pageIndex, mode, edits, onJump }: ContentsPageProps) {

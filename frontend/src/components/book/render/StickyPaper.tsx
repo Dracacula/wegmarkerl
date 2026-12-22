@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode }
 import { DESCENDER_ROOM } from '../config/pageType';
 import { STICKY_SHAPE, stickyBandFill, stickyDesignSpec, type StickyLength } from '../config/stickyDesigns';
 import type { StickyDesign } from '../domain/chapterTypes';
+import { lineClamp } from './lineClamp';
 
 const lengthIn = (unit: number): StickyLength => (n) => `${Math.round(n * unit * 100) / 100}px`;
 
@@ -88,7 +89,7 @@ export function StickyText({ children }: { children: ReactNode }) {
   });
   return (
     <div ref={ref} className="h-full overflow-hidden">
-      <div className="overflow-hidden whitespace-pre-wrap [overflow-wrap:anywhere]" style={lines ? { display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: lines } : undefined}>
+      <div className="overflow-hidden whitespace-pre-wrap [overflow-wrap:anywhere]" style={lines ? lineClamp(lines) : undefined}>
         {children}
       </div>
     </div>

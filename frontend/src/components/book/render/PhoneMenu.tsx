@@ -8,6 +8,7 @@ import { ChapterSheet } from './ChapterSurface';
 import type { SaveState } from './saveState';
 import { OpenTripLink } from './OpenTripLink';
 import { SHEET_ICON, SHEET_ROW } from './sheetRows';
+import { chromeButtonStyle } from './chromeButtonStyle';
 
 export interface PhoneMenuChapter {
   share: boolean;
@@ -84,7 +85,7 @@ export function PhoneMenu({ save, design, failures, chapter, settings }: Props) 
         title={label}
         onClick={() => setOpen(true)}
         className={`${PHONE_CIRCLE} ${FOCUS}`}
-        style={{ background: open ? 'var(--book-brass-soft)' : 'var(--book-pop)', color: 'var(--book-ink)', boxShadow: open ? '0 0 0 1.5px var(--book-brass)' : '0 0 0 1px var(--book-rule-strong)' }}
+        style={chromeButtonStyle({ open, tintOpen: true })}
       >
         <Ellipsis aria-hidden="true" width={20} height={20} />
         {failed && <span data-testid="phone-menu-dot" aria-hidden="true" className="absolute right-0 top-0 size-2.5 rounded-full" style={{ background: 'var(--book-danger-ink)', boxShadow: '0 0 0 2px var(--book-pop)' }} />}

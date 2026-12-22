@@ -7,6 +7,8 @@ import { CHAPTER_LIMITS } from '../config/stage';
 import type { UseBookResult } from '../state/useBook';
 import { formatPageDate } from './pageDates';
 import { SyncNotice } from './SyncNotice';
+import { chromeButtonStyle } from './chromeButtonStyle';
+import { FIELD_STYLE } from './sharingStyles';
 
 type QuickAddBook = Pick<UseBookResult, 'quickAddTarget' | 'quickAdd' | 'uploadPhoto' | 'chapter' | 'today'>;
 
@@ -76,7 +78,7 @@ function QuickAddBody({ book }: { book: QuickAddBook }) {
             data-testid="quick-add-text"
             onChange={(e) => setText(e.target.value)}
             className={`w-full resize-none rounded-lg border-0 p-2 text-[13px] ${FOCUS}`}
-            style={{ background: 'var(--book-paper-warm)', color: 'var(--book-ink)', boxShadow: 'inset 0 0 0 1px var(--book-rule-strong)' }}
+            style={FIELD_STYLE}
           />
           <div className="flex gap-1.5">
             <button type="button" data-testid="quick-add-submit" disabled={!text.trim()} onClick={addNote} className={`${PAD_BUTTON} justify-center disabled:opacity-50`} style={{ background: 'var(--book-brass-soft)' }}>
@@ -123,7 +125,7 @@ export function QuickAdd({ book, iconOnly = false, touch = false }: { book: Quic
           aria-label={label}
           title={label}
           className={`${touch ? PHONE_CIRCLE : `${DESK_BUTTON} ${iconOnly ? 'w-8 p-0' : 'px-3.5'}`} ${FOCUS}`}
-          style={{ background: 'var(--book-pop)', color: 'var(--book-ink)', boxShadow: '0 0 0 1px var(--book-rule-strong)' }}
+          style={chromeButtonStyle()}
         >
           <Plus aria-hidden="true" width={16} height={16} className="shrink-0 text-[var(--book-brass-ink)]" />
           {!iconOnly && <span className="min-w-0 truncate whitespace-nowrap">{label}</span>}

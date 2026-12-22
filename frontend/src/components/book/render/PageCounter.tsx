@@ -2,6 +2,7 @@ import { forwardRef } from 'react';
 import { List } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { FOCUS, PHONE_CIRCLE } from '../config/shell';
+import { chromeButtonStyle } from './chromeButtonStyle';
 
 export interface PagePosition {
   current: number;
@@ -26,11 +27,7 @@ export const PageCounter = forwardRef<HTMLButtonElement, Props>(function PageCou
       aria-label={position ? t('book.sheet.counter', { current: position.current, total: position.total }) : t('book.sheet.counterNone')}
       onClick={onOpen}
       className={`${PHONE_CIRCLE} mx-0.5 gap-1 px-2.5 font-numeric text-[14px] font-semibold tabular-nums ${FOCUS}`}
-      style={{
-        background: open ? 'var(--book-brass-soft)' : 'var(--book-pop)',
-        color: 'var(--book-ink)',
-        boxShadow: open ? '0 0 0 1.5px var(--book-brass)' : '0 0 0 1px var(--book-rule-strong)',
-      }}
+      style={chromeButtonStyle({ open, tintOpen: true })}
     >
       {position ? (
         <>

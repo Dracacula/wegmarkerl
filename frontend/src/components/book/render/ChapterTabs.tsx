@@ -4,12 +4,10 @@ import { dividerStyleOf } from '../config/chapterTabs';
 import { CHAPTER_COLOUR_TOKENS, CHAPTER_INK_TOKENS } from '../config/contentsDesigns';
 import { clippedTabMark, TAB_STYLE, TABS, tabPadding, UNDER_COVER_CLIP, FOCUS } from '../config/shell';
 import type { TabItem } from '../domain/bookNavigation';
+import { lineClamp } from './lineClamp';
 
 const LABEL_STYLE: CSSProperties = {
-  display: '-webkit-box',
-  WebkitBoxOrient: 'vertical',
-  WebkitLineClamp: TABS.labelLines,
-  overflow: 'hidden',
+  ...lineClamp(TABS.labelLines),
   overflowWrap: 'anywhere',
   lineHeight: TABS.labelLineHeight,
   maxHeight: TABS.labelMax,

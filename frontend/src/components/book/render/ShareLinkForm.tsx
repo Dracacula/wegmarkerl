@@ -3,6 +3,7 @@ import { EyeOff, Link2, TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { SHARE_LINKS } from '../config/sharing';
 import { addDays } from '../domain/chapterSharing';
+import { radioArrowTarget } from './radioArrowTarget';
 import { FIELD, FIELD_STYLE, LABEL, PILL_GREEN, SUBTLE, WIDE_BUTTON } from './sharingStyles';
 import { FOCUS } from '../config/shell';
 
@@ -36,10 +37,8 @@ export function ShareLinkForm({ today, sheet, creating, failed, create }: Props)
   };
 
   const move = (event: KeyboardEvent<HTMLButtonElement>, from: number) => {
-    const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0;
-    if (step === 0) return;
-    event.preventDefault();
-    const next = OPTIONS[(from + step + OPTIONS.length) % OPTIONS.length];
+    const next = radioArrowTarget(event, OPTIONS, from);
+    if (next === null) return;
     setExpiry(next);
     event.currentTarget.parentElement?.querySelector<HTMLElement>(`[data-expiry="${next}"]`)?.focus();
   };

@@ -1,9 +1,9 @@
-import { findDay } from '../domain/dayScope';
 import { chapterStrip, contentsIndex, type TabItem } from '../domain/bookNavigation';
 import type { PageTools } from '../state/editingApi';
 import type { BookLeaf } from '../domain/bookSequence';
 import type { UseBookResult } from '../state/useBook';
 import type { BookAppChrome } from './BookAppChrome';
+import { pageDayNumber } from './pageDayNumber';
 import { PageNav } from './PageNav';
 import { PhoneHeader } from './PhoneHeader';
 import { PhoneMenu, type PhoneMenuChapter } from './PhoneMenu';
@@ -34,11 +34,7 @@ export function phoneChrome({ enabled, book, leaf, fallback, design, tabs, goTo,
   const trip = leaf?.tripId ? book.trips.find((candidate) => candidate.tripId === leaf.tripId) : undefined;
   const doc = trip ? book.chapter(trip.tripId)?.doc : undefined;
 
-  const dayNumberOf = (candidate: BookLeaf): number | null => {
-    const dayPage = candidate.pageIndex !== undefined ? doc?.pages[candidate.pageIndex] : undefined;
-    return dayPage?.dayNumber ?? (trip ? (findDay(trip, dayPage?.dayId)?.dayNumber ?? null) : null);
-  };
-  const items = trip ? chapterStrip(book.sequence, trip.tripId, dayNumberOf) : [];
+  const items = trip ? chapterStrip(book.sequence, trip.tripId, (candidate) => pageDayNumber(trip, candidate.pageIndex !== undefined ? doc?.pages[candidate.pageIndex] : undefined)) : [];
   const save = saveState(book, chapters.map((entry) => entry.tripId));
 
   return {

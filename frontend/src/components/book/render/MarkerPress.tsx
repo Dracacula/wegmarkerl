@@ -6,6 +6,7 @@ import { markerExtent, roomBesideRibbon, type MarkerLook, type PeekSide } from '
 import type { BookMode } from '../domain/stageScale';
 import { useYieldingPress } from '../yieldToItem';
 import { focusBook } from '../selectors';
+import { lineClamp } from './lineClamp';
 
 interface TipTarget {
   look: MarkerLook;
@@ -131,7 +132,7 @@ export function MarkerTip({ look, edge, label, left, onDismiss }: TipTarget & { 
         className="absolute w-max rounded-[var(--radius-control)] bg-[var(--book-pop)] px-2 py-1.5 text-[var(--book-ink)] shadow-[var(--book-shadow-pop)]"
         style={{ ...box, ...(!upright && { left: `clamp(${half}, ${centre}px, calc(${PAGE_W}px - ${half}))` }), maxWidth: MARKER_TIP.maxWidth, font: MARKER_TIP.font, transform: `translate(${shift}) ${UNSCALE}`, transformOrigin: upright ? origin : `50% ${origin === 'top' ? '0' : '100%'}` }}
       >
-        <span style={{ display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: MARKER_TIP.lines, overflow: 'hidden', overflowWrap: 'anywhere' }}>{label}</span>
+        <span style={{ ...lineClamp(MARKER_TIP.lines), overflowWrap: 'anywhere' }}>{label}</span>
       </span>
     </div>
   );

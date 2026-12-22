@@ -1,7 +1,9 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { DialogContent, DialogDescription, DialogRoot, DialogTitle, PopoverContent, PopoverRoot, PopoverTrigger } from '@/components/ui';
 import { SHARE_SURFACE } from '../config/sharing';
 import { CHROME_TITLE } from '../config/shell';
+import { OpenTripLink } from './OpenTripLink';
+import { useSurfaceOffset } from './useSurfaceOffset';
 
 const PAPER = { background: 'var(--book-pop)', color: 'var(--book-ink)', boxShadow: 'var(--book-shadow-pop)', fontFamily: 'var(--font-sans)' } as const;
 
@@ -43,22 +45,40 @@ interface SurfaceProps {
   onEscapeKeyDown?(event: KeyboardEvent): void;
 }
 
-interface PopoverProps extends SurfaceProps {
+type LeaveFor = (open: (returnFocusTo: HTMLElement | null) => void) => void;
+
+interface PopoverProps extends Omit<SurfaceProps, 'children'> {
   open: boolean;
   onOpenChange(open: boolean): void;
   trigger: ReactNode;
-  /** Distance from the trigger, so a popover opened in design mode starts below the page flags. */
-  sideOffset: number;
+  design: boolean;
+  tripHref?: string;
+  /** `leaveFor` closes the popover for another surface, which returns focus to the trigger. */
+  children(leaveFor: LeaveFor): ReactNode;
 }
 
 /** Hangs from its own header button. Focus stays inside while it is open and returns to the button on close. */
-export function ChapterPopover({ open, onOpenChange, trigger, sideOffset, title, subtitle, testId, onEscapeKeyDown, children }: PopoverProps) {
+export function ChapterPopover({ open, onOpenChange, trigger, design, tripHref, title, subtitle, testId, onEscapeKeyDown, children }: PopoverProps) {
+  const surface = useSurfaceOffset(design);
+  const leaveFor: LeaveFor = (openNext) => {
+    onOpenChange(false);
+    openNext(surface.trigger.current);
+  };
   return (
-    <PopoverRoot open={open} onOpenChange={onOpenChange} modal>
-      <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+    <PopoverRoot
+      open={open}
+      onOpenChange={(next) => {
+        if (next) surface.measure();
+        onOpenChange(next);
+      }}
+      modal
+    >
+      <PopoverTrigger asChild ref={surface.trigger as RefObject<HTMLButtonElement>}>
+        {trigger}
+      </PopoverTrigger>
       <PopoverContent
         align="end"
-        sideOffset={sideOffset}
+        sideOffset={surface.offset}
         data-testid={testId}
         aria-label={title}
         onEscapeKeyDown={onEscapeKeyDown}
@@ -66,7 +86,12 @@ export function ChapterPopover({ open, onOpenChange, trigger, sideOffset, title,
         style={{ ...PAPER, width: SHARE_SURFACE.popoverWidth }}
       >
         <Heading title={title} subtitle={subtitle} inSheet={false} />
-        {children}
+        {children(leaveFor)}
+        {tripHref && (
+          <div className="mt-3 border-0 border-t border-solid border-[var(--book-rule)] pt-2">
+            <OpenTripLink href={tripHref} testId="open-trip" onNavigate={() => onOpenChange(false)} />
+          </div>
+        )}
       </PopoverContent>
     </PopoverRoot>
   );
