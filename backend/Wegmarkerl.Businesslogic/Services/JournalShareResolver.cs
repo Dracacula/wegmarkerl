@@ -20,6 +20,16 @@ internal sealed record ResolvedJournalShare(
 /// </summary>
 internal static class JournalShareResolver
 {
+    public static IQueryable<Trip> IncludeShareGraph(this IQueryable<Trip> trips) =>
+        trips
+            .Include(t => t.Days)
+                .ThenInclude(d => d.Stops)
+            .Include(t => t.Days)
+                .ThenInclude(d => d.Legs)
+            .Include(t => t.Days)
+                .ThenInclude(d => d.Weather)
+            .Include(t => t.Attachments);
+
     /// <param name="trip">Loaded with days, their stops and legs, and attachments.</param>
     /// <returns>Null when the link's chapter no longer exists, or a link without a chapter whose creator is no longer an Owner.</returns>
     public static async Task<ResolvedJournalShare?> ResolveAsync(

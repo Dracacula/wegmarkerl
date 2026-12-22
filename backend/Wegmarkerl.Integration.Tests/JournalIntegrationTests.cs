@@ -572,8 +572,8 @@ public sealed class JournalIntegrationTests
             using (var memoryCache = new MemoryCache(new MemoryCacheOptions()))
             {
                 var clock = new MutableTimeProvider(now.AddSeconds(5));
-                var auth = new TripAuthorizationService(racingDb, new ShareTokenCache(memoryCache));
-                var service = new AtlasService(racingDb, new CountryLookup(), auth, clock);
+                var auth = new TripAuthorizationService(racingDb, new ShareTokenCache(memoryCache), clock);
+                var service = new AtlasService(racingDb, new CountryLookup(), auth, clock, new JournalService(racingDb, auth, clock));
 
                 await service.SaveJournalNoteAsync(tripId, userId, "Winning latest note");
                 await service.SaveJournalNoteAsync(tripId, userId, "Updated after race");

@@ -11,9 +11,8 @@ namespace Wegmarkerl.Businesslogic.Services;
 public sealed class TripAuthorizationService(
     IWegmarkerlDbContext db,
     ShareTokenCache shareTokens,
-    TimeProvider? timeProvider = null) : ITripAuthorizationService
+    TimeProvider timeProvider) : ITripAuthorizationService
 {
-    private readonly TimeProvider _time = timeProvider ?? TimeProvider.System;
     public async Task<TripRole?> GetRoleAsync(Guid tripId, Guid userId, CancellationToken cancellationToken = default)
     {
         var member = await db.TripMembers
@@ -119,17 +118,11 @@ public sealed class TripAuthorizationService(
 
         var trip = await db.Trips
             .AsNoTracking()
-            .Include(t => t.Days)
-                .ThenInclude(d => d.Stops)
-            .Include(t => t.Days)
-                .ThenInclude(d => d.Legs)
-            .Include(t => t.Days)
-                .ThenInclude(d => d.Weather)
-            .Include(t => t.Attachments)
+            .IncludeShareGraph()
             .FirstOrDefaultAsync(t => t.Id == share.TripId, cancellationToken)
             ?? throw new NotFoundException("Trip not found.");
 
-        var today = _time.LocalToday();
+        var today = timeProvider.LocalToday();
 
         IReadOnlySet<Guid>? journalAllowedImageIds = null;
         if (share.ScopeType == ShareScopeType.Journal)

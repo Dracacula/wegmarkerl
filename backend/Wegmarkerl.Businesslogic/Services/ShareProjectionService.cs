@@ -15,11 +15,9 @@ public sealed class ShareProjectionService(
     ITripAuthorizationService auth,
     ITokenGenerator tokenGenerator,
     ShareTokenCache shareTokens,
-    JournalService? journalService = null,
-    TimeProvider? timeProvider = null)
+    JournalService journalService,
+    TimeProvider timeProvider)
 {
-    private readonly TimeProvider _time = timeProvider ?? TimeProvider.System;
-    private readonly JournalService _journalService = journalService ?? new JournalService(db, auth, timeProvider ?? TimeProvider.System);
 
     /// <summary>
     /// True when the token belongs to an active (not revoked, not expired) share link.
@@ -297,8 +295,8 @@ public sealed class ShareProjectionService(
             }
             else
             {
-                var autoFill = await _journalService.BuildAutoFillContextAsync(tripId, actingUserId, cancellationToken);
-                var (ensuredChapter, _) = await _journalService.EnsureAndGetActiveChapterAsync(
+                var autoFill = await journalService.BuildAutoFillContextAsync(tripId, actingUserId, cancellationToken);
+                var (ensuredChapter, _) = await journalService.EnsureAndGetActiveChapterAsync(
                     tripId,
                     actingUserId,
                     role,
@@ -378,13 +376,7 @@ public sealed class ShareProjectionService(
 
         var trip = await db.Trips
             .AsNoTracking()
-            .Include(t => t.Days)
-                .ThenInclude(d => d.Stops)
-            .Include(t => t.Days)
-                .ThenInclude(d => d.Legs)
-            .Include(t => t.Days)
-                .ThenInclude(d => d.Weather)
-            .Include(t => t.Attachments)
+            .IncludeShareGraph()
             .FirstOrDefaultAsync(t => t.Id == share.TripId, cancellationToken)
             ?? throw new NotFoundException("Trip not found.");
 
@@ -457,7 +449,7 @@ public sealed class ShareProjectionService(
         IReadOnlyDictionary<Guid, string> categoryNameById,
         CancellationToken cancellationToken)
     {
-        var today = _time.LocalToday();
+        var today = timeProvider.LocalToday();
         var now = DateTimeOffset.UtcNow;
 
         var resolved = await JournalShareResolver.ResolveAsync(db, trip, share, today, cancellationToken);

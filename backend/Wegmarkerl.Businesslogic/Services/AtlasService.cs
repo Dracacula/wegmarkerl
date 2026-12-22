@@ -15,13 +15,11 @@ public sealed class AtlasService(
     CountryLookup countryLookup,
     ITripAuthorizationService auth,
     TimeProvider timeProvider,
-    JournalService? journalService = null)
+    JournalService journalService)
 {
     public const int MaxStrokesUtf8Bytes = 32_768;
     public const int MaxJournalNoteLength = 2000;
     private const int MaxSaveAttempts = 3;
-
-    private readonly JournalService _journalService = journalService ?? new JournalService(db, auth, timeProvider);
 
     public async Task<AtlasResponseDto> GetAtlasAsync(Guid userId, CancellationToken cancellationToken = default)
     {
@@ -603,7 +601,7 @@ public sealed class AtlasService(
                 })
                 .ToList();
 
-            var (activeChapter, activeDoc) = await _journalService.EnsureAndGetActiveChapterAsync(
+            var (activeChapter, activeDoc) = await journalService.EnsureAndGetActiveChapterAsync(
                 trip.TripId,
                 userId,
                 trip.Role,
@@ -674,7 +672,7 @@ public sealed class AtlasService(
             {
                 if (existing is null)
                 {
-                    await _journalService.SyncLegacyNoteToExistingChapterAsync(tripId, userId, normalized, cancellationToken);
+                    await journalService.SyncLegacyNoteToExistingChapterAsync(tripId, userId, normalized, cancellationToken);
                     return;
                 }
 
@@ -700,7 +698,7 @@ public sealed class AtlasService(
             try
             {
                 await db.SaveChangesAsync(cancellationToken);
-                await _journalService.SyncLegacyNoteToExistingChapterAsync(tripId, userId, normalized, cancellationToken);
+                await journalService.SyncLegacyNoteToExistingChapterAsync(tripId, userId, normalized, cancellationToken);
                 return;
             }
             catch (DbUpdateException)
