@@ -1,11 +1,8 @@
 using System.IO.Compression;
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Serialization;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Wegmarkerl.Businesslogic.Rules;
@@ -13,63 +10,14 @@ using Wegmarkerl.DataAccess.Persistence;
 using Wegmarkerl.Entities.DTOs;
 using Wegmarkerl.Entities.Enums;
 using Xunit;
+using static Wegmarkerl.Integration.Tests.TestApi;
+using static Wegmarkerl.Integration.Tests.TestFiles;
 
 namespace Wegmarkerl.Integration.Tests;
 
 public sealed class JournalBookTests
 {
     private const string BookUrl = "/api/atlas/journal/book";
-
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
-    {
-        Converters = { new JsonStringEnumConverter() }
-    };
-
-    private static readonly byte[] MinimalPngBytes = Convert.FromBase64String(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=");
-
-    private static readonly byte[] MinimalPdfBytes = Encoding.ASCII.GetBytes("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF");
-
-    private static HttpClient CreateCookieClient(WebApplicationFactory<Program> app) =>
-        app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = true });
-
-    private static async Task<UserMeDto> RegisterAsync(HttpClient client, string email, string displayName, bool first = false)
-    {
-        var resp = await client.PostAsJsonAsync(
-            "/api/auth/register",
-            new RegisterRequest(email, displayName, "VeryStrongPass!1", SetupToken: first ? TestSetup.Token : null));
-        Assert.Equal(HttpStatusCode.Created, resp.StatusCode);
-        var me = (await resp.Content.ReadFromJsonAsync<UserMeDto>(JsonOptions))!;
-        client.DefaultRequestHeaders.Remove("X-CSRF-Token");
-        client.DefaultRequestHeaders.Add("X-CSRF-Token", me.CsrfToken);
-        return me;
-    }
-
-    private static async Task<TripDetailDto> CreateTripAsync(HttpClient client, string title)
-    {
-        var resp = await client.PostAsJsonAsync(
-            "/api/trips",
-            new CreateTripRequest(title, null, new DateOnly(2026, 5, 10), new DateOnly(2026, 5, 12), false));
-        Assert.Equal(HttpStatusCode.Created, resp.StatusCode);
-        return (await resp.Content.ReadFromJsonAsync<TripDetailDto>(JsonOptions))!;
-    }
-
-    private static async Task<AttachmentDto> UploadAsync(
-        HttpClient client, Guid tripId, AttachmentKind kind, string fileName, string contentType, byte[] content)
-    {
-        using var form = new MultipartFormDataContent();
-        form.Add(new StringContent(AttachmentOwnerType.Trip.ToString()), "ownerType");
-        form.Add(new StringContent(tripId.ToString()), "ownerId");
-        form.Add(new StringContent(kind.ToString()), "kind");
-        form.Add(new StringContent(fileName), "label");
-        var fileContent = new ByteArrayContent(content);
-        fileContent.Headers.ContentType = new MediaTypeHeaderValue(contentType);
-        form.Add(fileContent, "file", fileName);
-
-        var resp = await client.PostAsync($"/api/trips/{tripId}/attachments", form);
-        Assert.Equal(HttpStatusCode.Created, resp.StatusCode);
-        return (await resp.Content.ReadFromJsonAsync<AttachmentDto>(JsonOptions))!;
-    }
 
     private static Task<AttachmentDto> UploadImageAsync(HttpClient client, Guid tripId) =>
         UploadAsync(client, tripId, AttachmentKind.Image, "photo.png", "image/png", MinimalPngBytes);
@@ -95,15 +43,15 @@ public sealed class JournalBookTests
     private static JournalBookDocument ParseDoc(JournalBookDto dto) =>
         JsonSerializer.Deserialize<JournalBookDocument>(dto.DocumentJson, JournalDocumentJson.SerializerOptions)!;
 
-    private static string ReadZipEntryText(byte[] zipBytes, string entryName)
-    {
-        using var ms = new MemoryStream(zipBytes);
-        using var archive = new ZipArchive(ms, ZipArchiveMode.Read);
-        var entry = archive.GetEntry(entryName);
-        Assert.NotNull(entry);
-        using var reader = new StreamReader(entry!.Open(), Encoding.UTF8);
-        return reader.ReadToEnd();
-    }
+    private static Task<UserMeDto> RegisterAsync(HttpClient client, string email, string displayName, bool first = false) =>
+        TestApi.RegisterAsync(client, email, displayName, first ? TestSetup.Token : null);
+
+    private static Task<TripDetailDto> CreateTripAsync(HttpClient client, string title) =>
+        TestApi.CreateTripAsync(client, title, new DateOnly(2026, 5, 10), new DateOnly(2026, 5, 12));
+
+    private static Task<AttachmentDto> UploadAsync(
+        HttpClient client, Guid tripId, AttachmentKind kind, string fileName, string contentType, byte[] content) =>
+        UploadFileAsync(client, tripId, AttachmentOwnerType.Trip, tripId, kind, fileName, fileName, contentType, content);
 
     [Fact]
     public async Task GetBook_NoRow_ReturnsDefaultRevision0_AndInsertsNothing()

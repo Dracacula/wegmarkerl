@@ -4,12 +4,10 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Wegmarkerl.Businesslogic.Rules;
 using Wegmarkerl.Businesslogic.Services;
 using Wegmarkerl.DataAccess.Persistence;
@@ -17,27 +15,15 @@ using Wegmarkerl.Entities;
 using Wegmarkerl.Entities.DTOs;
 using Wegmarkerl.Entities.Enums;
 using Xunit;
+using static Wegmarkerl.Integration.Tests.TestApi;
+using static Wegmarkerl.Integration.Tests.TestClock;
+using static Wegmarkerl.Integration.Tests.TestFiles;
 
 namespace Wegmarkerl.Integration.Tests;
 
 public sealed class DayWeatherTests
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
-    {
-        Converters = { new JsonStringEnumConverter() }
-    };
-
-    private static readonly byte[] MinimalPngBytes = Convert.FromBase64String(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=");
-
     private static readonly DateTimeOffset July1 = new(2026, 7, 1, 10, 0, 0, TimeSpan.Zero);
-
-    private sealed class MutableTimeProvider(DateTimeOffset initialUtc) : TimeProvider
-    {
-        public DateTimeOffset CurrentUtc { get; set; } = initialUtc;
-        public override DateTimeOffset GetUtcNow() => CurrentUtc;
-        public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
-    }
 
     /// <summary>Runs a hook once, just before the next SaveChanges, to land a competing write between a request's read and its write.</summary>
     private sealed class RaceInterceptor : SaveChangesInterceptor
@@ -62,55 +48,6 @@ public sealed class DayWeatherTests
         }
     }
 
-    private static (WebApplicationFactory<Program> App, MutableTimeProvider Clock) CreateApp(
-        WegmarkerlWebApplicationFactory baseFactory,
-        DateTimeOffset initialUtc,
-        RaceInterceptor? race = null)
-    {
-        var clock = new MutableTimeProvider(initialUtc);
-        var app = baseFactory.WithWebHostBuilder(builder =>
-            builder.ConfigureServices(services =>
-            {
-                services.RemoveAll<TimeProvider>();
-                services.AddSingleton<TimeProvider>(clock);
-                if (race is not null)
-                {
-                    services.ConfigureDbContext<WegmarkerlDbContext>(options => options.AddInterceptors(race));
-                }
-            }));
-        return (app, clock);
-    }
-
-    private static HttpClient CreateCookieClient(WebApplicationFactory<Program> app) =>
-        app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = true });
-
-    private static async Task<UserMeDto> RegisterAsync(HttpClient client, string email)
-    {
-        var resp = await client.PostAsJsonAsync(
-            "/api/auth/register",
-            new RegisterRequest(email, "Weather Writer", "VeryStrongPass!1", SetupToken: TestSetup.Token));
-        Assert.Equal(HttpStatusCode.Created, resp.StatusCode);
-        var me = (await resp.Content.ReadFromJsonAsync<UserMeDto>(JsonOptions))!;
-        client.DefaultRequestHeaders.Remove("X-CSRF-Token");
-        client.DefaultRequestHeaders.Add("X-CSRF-Token", me.CsrfToken);
-        return me;
-    }
-
-    private static async Task<TripDetailDto> CreateTripAsync(HttpClient client, DateOnly start, DateOnly end)
-    {
-        var resp = await client.PostAsJsonAsync("/api/trips", new CreateTripRequest("Danube Week", null, start, end, false));
-        Assert.Equal(HttpStatusCode.Created, resp.StatusCode);
-        return (await resp.Content.ReadFromJsonAsync<TripDetailDto>(JsonOptions))!;
-    }
-
-    private static async Task CreateStopAsync(HttpClient client, Guid tripId, Guid dayId, string title, double lat, double lon)
-    {
-        var resp = await client.PostAsJsonAsync(
-            $"/api/trips/{tripId}/days/{dayId}/stops",
-            new CreateStopRequest(title, null, null, null, null, lat, lon, null, null, null, null, null, false));
-        Assert.Equal(HttpStatusCode.Created, resp.StatusCode);
-    }
-
     private static async Task<DayWeatherDto> FetchWeatherAsync(HttpClient client, Guid tripId, Guid dayId)
     {
         var resp = await client.GetAsync($"/api/trips/{tripId}/days/{dayId}/weather");
@@ -132,15 +69,6 @@ public sealed class DayWeatherTests
         await db.Database.ExecuteSqlRawAsync(sql);
     }
 
-    private static string ReadZipEntryText(byte[] zipBytes, string entryName)
-    {
-        using var archive = new ZipArchive(new MemoryStream(zipBytes), ZipArchiveMode.Read);
-        var entry = archive.GetEntry(entryName);
-        Assert.NotNull(entry);
-        using var reader = new StreamReader(entry!.Open(), Encoding.UTF8);
-        return reader.ReadToEnd();
-    }
-
     private static async Task<(HttpClient Client, UserMeDto Me, TripDetailDto Trip, MutableTimeProvider Clock, WebApplicationFactory<Program> App)>
         SeedTripAsync(WegmarkerlWebApplicationFactory baseFactory, DateTimeOffset now, string email, RaceInterceptor? race = null)
     {
@@ -152,6 +80,24 @@ public sealed class DayWeatherTests
         await CreateStopAsync(client, trip.Id, trip.Days[1].Id, "Bratislava", 48.1486, 17.1077);
         return (client, me, trip, clock, app);
     }
+
+    private static (WebApplicationFactory<Program> App, MutableTimeProvider Clock) CreateApp(
+        WegmarkerlWebApplicationFactory baseFactory,
+        DateTimeOffset initialUtc,
+        RaceInterceptor? race = null) =>
+        TestClock.CreateApp(baseFactory, initialUtc, configure: services =>
+        {
+            if (race is not null)
+            {
+                services.ConfigureDbContext<WegmarkerlDbContext>(options => options.AddInterceptors(race));
+            }
+        });
+
+    private static Task<UserMeDto> RegisterAsync(HttpClient client, string email) =>
+        TestApi.RegisterAsync(client, email, "Weather Writer");
+
+    private static Task<TripDetailDto> CreateTripAsync(HttpClient client, DateOnly start, DateOnly end) =>
+        TestApi.CreateTripAsync(client, "Danube Week", start, end);
 
     [Fact]
     public async Task MemberFetch_StoresTodaysWeather()

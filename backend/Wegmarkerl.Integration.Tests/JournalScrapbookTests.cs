@@ -4,7 +4,6 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,125 +13,14 @@ using Wegmarkerl.DataAccess.Persistence;
 using Wegmarkerl.Entities.DTOs;
 using Wegmarkerl.Entities.Enums;
 using Xunit;
+using static Wegmarkerl.Integration.Tests.TestApi;
+using static Wegmarkerl.Integration.Tests.TestClock;
+using static Wegmarkerl.Integration.Tests.TestFiles;
 
 namespace Wegmarkerl.Integration.Tests;
 
 public sealed class JournalScrapbookTests
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
-    {
-        Converters = { new JsonStringEnumConverter() }
-    };
-
-    private static readonly byte[] MinimalPngBytes = Convert.FromBase64String(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=");
-
-    private static readonly byte[] MinimalPdfBytes = Encoding.ASCII.GetBytes("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF");
-
-    private sealed class MutableTimeProvider(DateTimeOffset initialUtc, TimeZoneInfo? localZone = null) : TimeProvider
-    {
-        public DateTimeOffset CurrentUtc { get; set; } = initialUtc;
-        public override DateTimeOffset GetUtcNow() => CurrentUtc;
-        public override TimeZoneInfo LocalTimeZone => localZone ?? TimeZoneInfo.Utc;
-    }
-
-    private static (WebApplicationFactory<Program> App, MutableTimeProvider Clock) CreateApp(
-        WegmarkerlWebApplicationFactory baseFactory,
-        DateTimeOffset initialUtc,
-        TimeZoneInfo? localZone = null)
-    {
-        var clock = new MutableTimeProvider(initialUtc, localZone);
-        var app = baseFactory.WithWebHostBuilder(builder =>
-        {
-            builder.ConfigureServices(services =>
-            {
-                services.RemoveAll<TimeProvider>();
-                services.AddSingleton<TimeProvider>(clock);
-            });
-        });
-        return (app, clock);
-    }
-
-    private static HttpClient CreateCookieClient(WebApplicationFactory<Program> app) =>
-        app.CreateClient(new WebApplicationFactoryClientOptions
-        {
-            AllowAutoRedirect = false,
-            HandleCookies = true
-        });
-
-    private static async Task<UserMeDto> RegisterAndAttachCsrfAsync(
-        HttpClient client,
-        string email,
-        string displayName,
-        string? setupToken = null)
-    {
-        var resp = await client.PostAsJsonAsync(
-            "/api/auth/register",
-            new RegisterRequest(email, displayName, "VeryStrongPass!1", SetupToken: setupToken ?? TestSetup.Token));
-        Assert.Equal(HttpStatusCode.Created, resp.StatusCode);
-        var me = (await resp.Content.ReadFromJsonAsync<UserMeDto>(JsonOptions))!;
-        client.DefaultRequestHeaders.Remove("X-CSRF-Token");
-        client.DefaultRequestHeaders.Add("X-CSRF-Token", me.CsrfToken);
-        return me;
-    }
-
-    private static async Task<TripDetailDto> CreateTripAsync(
-        HttpClient client,
-        string title,
-        DateOnly? start,
-        DateOnly? end,
-        bool createDefaultJourneys = false)
-    {
-        var resp = await client.PostAsJsonAsync(
-            "/api/trips",
-            new CreateTripRequest(title, null, start, end, createDefaultJourneys));
-        Assert.Equal(HttpStatusCode.Created, resp.StatusCode);
-        return (await resp.Content.ReadFromJsonAsync<TripDetailDto>(JsonOptions))!;
-    }
-
-    private static async Task<StopMutationResponse> CreateStopAsync(
-        HttpClient client,
-        Guid tripId,
-        Guid dayId,
-        string title,
-        double? lat,
-        double? lon,
-        string? notes = null,
-        bool isPrivateNotes = false,
-        string? bookingRef = null)
-    {
-        var resp = await client.PostAsJsonAsync(
-            $"/api/trips/{tripId}/days/{dayId}/stops",
-            new CreateStopRequest(title, null, null, null, null, lat, lon, null, null, bookingRef, null, notes, isPrivateNotes));
-        Assert.Equal(HttpStatusCode.Created, resp.StatusCode);
-        return (await resp.Content.ReadFromJsonAsync<StopMutationResponse>(JsonOptions))!;
-    }
-
-    private static async Task<AttachmentDto> UploadFileAsync(
-        HttpClient client,
-        Guid tripId,
-        AttachmentOwnerType ownerType,
-        Guid ownerId,
-        AttachmentKind kind,
-        string label,
-        string fileName,
-        string contentType,
-        byte[] content)
-    {
-        using var form = new MultipartFormDataContent();
-        form.Add(new StringContent(ownerType.ToString()), "ownerType");
-        form.Add(new StringContent(ownerId.ToString()), "ownerId");
-        form.Add(new StringContent(kind.ToString()), "kind");
-        form.Add(new StringContent(label), "label");
-        var fileContent = new ByteArrayContent(content);
-        fileContent.Headers.ContentType = new MediaTypeHeaderValue(contentType);
-        form.Add(fileContent, "file", fileName);
-
-        var resp = await client.PostAsync($"/api/trips/{tripId}/attachments", form);
-        Assert.Equal(HttpStatusCode.Created, resp.StatusCode);
-        return (await resp.Content.ReadFromJsonAsync<AttachmentDto>(JsonOptions))!;
-    }
-
     private static async Task<TripDetailDto> ImportTripZipAsync(HttpClient client, byte[] zipBytes)
     {
         using var form = new MultipartFormDataContent();
@@ -153,7 +41,7 @@ public sealed class JournalScrapbookTests
         var (app, clock) = CreateApp(baseFactory, new DateTimeOffset(2026, 7, 1, 10, 0, 0, TimeSpan.Zero));
         using var _app = app;
         var client = CreateCookieClient(app);
-        await RegisterAndAttachCsrfAsync(client, "advent@scrapbook.test", "Advent", TestSetup.Token);
+        await RegisterAsync(client, "advent@scrapbook.test", "Advent", TestSetup.Token);
 
         // 4-day trip: Day 1 (Jul 1) in Austria, Day 4 (Jul 4) in Italy.
         var trip = await CreateTripAsync(client, "Alps to Venice", new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 4));
@@ -195,7 +83,7 @@ public sealed class JournalScrapbookTests
         var (app, clock) = CreateApp(baseFactory, new DateTimeOffset(2026, 7, 1, 10, 0, 0, TimeSpan.Zero));
         using var _app = app;
         var client = CreateCookieClient(app);
-        await RegisterAndAttachCsrfAsync(client, "autofill@scrapbook.test", "Writer", TestSetup.Token);
+        await RegisterAsync(client, "autofill@scrapbook.test", "Writer", TestSetup.Token);
 
         var trip = await CreateTripAsync(client, "Danube Week", new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 3));
         await CreateStopAsync(client, trip.Id, trip.Days[0].Id, "Vienna", 48.2082, 16.3738);
@@ -258,7 +146,7 @@ public sealed class JournalScrapbookTests
         var (app, _) = CreateApp(baseFactory, new DateTimeOffset(2026, 7, 1, 10, 0, 0, TimeSpan.Zero));
         using var _app = app;
         var client = CreateCookieClient(app);
-        await RegisterAndAttachCsrfAsync(client, "tickets@scrapbook.test", "Traveller", TestSetup.Token);
+        await RegisterAsync(client, "tickets@scrapbook.test", "Traveller", TestSetup.Token);
 
         var trip = await CreateTripAsync(client, "Rail Week", new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 3));
         var from = (await CreateStopAsync(client, trip.Id, trip.Days[0].Id, "Wien", 48.2082, 16.3738)).Stop;
@@ -321,7 +209,7 @@ public sealed class JournalScrapbookTests
         var (app, clock) = CreateApp(baseFactory, new DateTimeOffset(2026, 7, 1, 10, 0, 0, TimeSpan.Zero));
         using var _app = app;
         var client = CreateCookieClient(app);
-        await RegisterAndAttachCsrfAsync(client, "stamps@scrapbook.test", "Stamper", TestSetup.Token);
+        await RegisterAsync(client, "stamps@scrapbook.test", "Stamper", TestSetup.Token);
 
         var trip = await CreateTripAsync(client, "Alps to Venice", new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 4));
         await CreateStopAsync(client, trip.Id, trip.Days[0].Id, "Vienna", 48.2082, 16.3738); // AT unlocked Jul 1
@@ -380,7 +268,7 @@ public sealed class JournalScrapbookTests
         var (app, _) = CreateApp(baseFactory, new DateTimeOffset(2026, 7, 2, 10, 0, 0, TimeSpan.Zero));
         using var _app = app;
         var client = CreateCookieClient(app);
-        await RegisterAndAttachCsrfAsync(client, "undo@scrapbook.test", "Undoer", TestSetup.Token);
+        await RegisterAsync(client, "undo@scrapbook.test", "Undoer", TestSetup.Token);
 
         var trip = await CreateTripAsync(client, "Danube Week", new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 3));
         var stop = (await CreateStopAsync(client, trip.Id, trip.Days[0].Id, "Vienna", 48.2082, 16.3738)).Stop;
@@ -430,7 +318,7 @@ public sealed class JournalScrapbookTests
         var (app, clock) = CreateApp(baseFactory, new DateTimeOffset(2026, 7, 2, 10, 0, 0, TimeSpan.Zero));
         using var _app = app;
         var client = CreateCookieClient(app);
-        await RegisterAndAttachCsrfAsync(client, "undo-locked@scrapbook.test", "Undoer", TestSetup.Token);
+        await RegisterAsync(client, "undo-locked@scrapbook.test", "Undoer", TestSetup.Token);
 
         var trip = await CreateTripAsync(client, "Danube Week", new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 3));
         await CreateStopAsync(client, trip.Id, trip.Days[0].Id, "Vienna", 48.2082, 16.3738);
@@ -482,7 +370,7 @@ public sealed class JournalScrapbookTests
         WebApplicationFactory<Program> app, MutableTimeProvider clock, string email, bool legacyStamp)
     {
         var client = CreateCookieClient(app);
-        var me = await RegisterAndAttachCsrfAsync(client, email, "Undoer", TestSetup.Token);
+        var me = await RegisterAsync(client, email, "Undoer", TestSetup.Token);
         var trip = await CreateTripAsync(client, "Danube Week", new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 3));
         await CreateStopAsync(client, trip.Id, trip.Days[0].Id, "Vienna", 48.2082, 16.3738);
         var day1Key = trip.Days[0].Id.ToString();
@@ -599,7 +487,7 @@ public sealed class JournalScrapbookTests
         var (app, _) = CreateApp(baseFactory, new DateTimeOffset(2026, 7, 1, 10, 0, 0, TimeSpan.Zero));
         using var _app = app;
         var client = CreateCookieClient(app);
-        var me = await RegisterAndAttachCsrfAsync(client, "legacy@scrapbook.test", "Legacy", TestSetup.Token);
+        var me = await RegisterAsync(client, "legacy@scrapbook.test", "Legacy", TestSetup.Token);
         var trip = await CreateTripAsync(client, "Old Book", new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 3));
 
         var generatedKeys = string.Join(",", trip.Days.Select(d => $"\"{d.Id}\"").Prepend("\"intro\""));
@@ -652,9 +540,9 @@ public sealed class JournalScrapbookTests
         var editorClient = CreateCookieClient(app);
         var viewerClient = CreateCookieClient(app);
 
-        await RegisterAndAttachCsrfAsync(ownerClient, "owner@collab.test", "Owner", TestSetup.Token);
-        var editor = await RegisterAndAttachCsrfAsync(editorClient, "editor@collab.test", "Editor");
-        var viewer = await RegisterAndAttachCsrfAsync(viewerClient, "viewer@collab.test", "Viewer");
+        await RegisterAsync(ownerClient, "owner@collab.test", "Owner", TestSetup.Token);
+        var editor = await RegisterAsync(editorClient, "editor@collab.test", "Editor");
+        var viewer = await RegisterAsync(viewerClient, "viewer@collab.test", "Viewer");
 
         var trip = await CreateTripAsync(ownerClient, "Shared Alps", new DateOnly(2026, 8, 1), new DateOnly(2026, 8, 3));
         await CreateStopAsync(ownerClient, trip.Id, trip.Days[0].Id, "Innsbruck", 47.2692, 11.4041);
@@ -757,10 +645,10 @@ public sealed class JournalScrapbookTests
         var viewerClient = CreateCookieClient(app);
         var anonClient = CreateCookieClient(app);
 
-        await RegisterAndAttachCsrfAsync(ownerClient, "owner@jshare.test", "Alice Owner", TestSetup.Token);
-        var editor = await RegisterAndAttachCsrfAsync(editorClient, "editor@jshare.test", "Bob Editor");
-        var editor2 = await RegisterAndAttachCsrfAsync(editor2Client, "editor2@jshare.test", "Cara Editor");
-        var viewer = await RegisterAndAttachCsrfAsync(viewerClient, "viewer@jshare.test", "Dave Viewer");
+        await RegisterAsync(ownerClient, "owner@jshare.test", "Alice Owner", TestSetup.Token);
+        var editor = await RegisterAsync(editorClient, "editor@jshare.test", "Bob Editor");
+        var editor2 = await RegisterAsync(editor2Client, "editor2@jshare.test", "Cara Editor");
+        var viewer = await RegisterAsync(viewerClient, "viewer@jshare.test", "Dave Viewer");
 
         var trip = await CreateTripAsync(ownerClient, "Baltic Rail", new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 3));
         var day1 = trip.Days[0];
@@ -947,7 +835,7 @@ public sealed class JournalScrapbookTests
 
         var ownerClient = CreateCookieClient(app);
         var anonClient = CreateCookieClient(app);
-        await RegisterAndAttachCsrfAsync(ownerClient, "owner@fullshare.test", "Owner", TestSetup.Token);
+        await RegisterAsync(ownerClient, "owner@fullshare.test", "Owner", TestSetup.Token);
 
         var trip = await CreateTripAsync(ownerClient, "Kyoto Autumn", new DateOnly(2026, 8, 1), new DateOnly(2026, 8, 3));
         var stop = (await CreateStopAsync(ownerClient, trip.Id, trip.Days[0].Id, "Fushimi Inari", 34.9671, 135.7727)).Stop;
@@ -1003,9 +891,9 @@ public sealed class JournalScrapbookTests
         var editorClient = CreateCookieClient(app);
         var viewerClient = CreateCookieClient(app);
 
-        await RegisterAndAttachCsrfAsync(ownerClient, "owner@backup.test", "Owner Admin", TestSetup.Token);
-        var editor = await RegisterAndAttachCsrfAsync(editorClient, "editor@backup.test", "Opted Out Editor");
-        var viewer = await RegisterAndAttachCsrfAsync(viewerClient, "viewer@backup.test", "Viewer");
+        await RegisterAsync(ownerClient, "owner@backup.test", "Owner Admin", TestSetup.Token);
+        var editor = await RegisterAsync(editorClient, "editor@backup.test", "Opted Out Editor");
+        var viewer = await RegisterAsync(viewerClient, "viewer@backup.test", "Viewer");
 
         var trip = await CreateTripAsync(ownerClient, "Lisbon Sun", new DateOnly(2026, 8, 1), new DateOnly(2026, 8, 2));
         var day1 = trip.Days[0];
@@ -1123,7 +1011,7 @@ public sealed class JournalScrapbookTests
         var (app, clock) = CreateApp(baseFactory, new DateTimeOffset(2026, 7, 1, 10, 0, 0, TimeSpan.Zero));
         using var _app = app;
         var client = CreateCookieClient(app);
-        await RegisterAndAttachCsrfAsync(client, "hidden-photo@scrapbook.test", "Writer", TestSetup.Token);
+        await RegisterAsync(client, "hidden-photo@scrapbook.test", "Writer", TestSetup.Token);
         var trip = await CreateTripAsync(client, "Danube Week", new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 3));
         await CreateStopAsync(client, trip.Id, trip.Days[0].Id, "Vienna", 48.2082, 16.3738);
         var futureStop = await CreateStopAsync(client, trip.Id, trip.Days[2].Id, "Budapest", 47.4979, 19.0402);
@@ -1200,7 +1088,7 @@ public sealed class JournalScrapbookTests
         using var _app = app;
         var client = CreateCookieClient(app);
         var anon = CreateCookieClient(app);
-        await RegisterAndAttachCsrfAsync(client, "payload@share.test", "Sharer", TestSetup.Token);
+        await RegisterAsync(client, "payload@share.test", "Sharer", TestSetup.Token);
         var trip = await CreateTripAsync(client, "Baltic Loop", new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 3));
         await CreateStopAsync(client, trip.Id, trip.Days[0].Id, "Tallinn Old Town", 59.4370, 24.7536);
         await CreateStopAsync(client, trip.Id, trip.Days[1].Id, "Riga Cathedral", 56.9496, 24.1052);
@@ -1239,7 +1127,7 @@ public sealed class JournalScrapbookTests
         using var _app = app;
         var client = CreateCookieClient(app);
         var anon = CreateCookieClient(app);
-        await RegisterAndAttachCsrfAsync(client, "undated@share.test", "Sharer", TestSetup.Token);
+        await RegisterAsync(client, "undated@share.test", "Sharer", TestSetup.Token);
         var trip = await CreateTripAsync(client, "Someday", null, null);
         await CreateStopAsync(client, trip.Id, trip.Days[0].Id, "Secret Cabin", 59.4370, 24.7536);
         var photo = await UploadFileAsync(client, trip.Id, AttachmentOwnerType.Day, trip.Days[0].Id, AttachmentKind.Image, "Cabin", "c.png", "image/png", MinimalPngBytes);
@@ -1265,7 +1153,7 @@ public sealed class JournalScrapbookTests
         using var _app = app;
         var client = CreateCookieClient(app);
         var anon = CreateCookieClient(app);
-        await RegisterAndAttachCsrfAsync(client, "upcoming@share.test", "Sharer", TestSetup.Token);
+        await RegisterAsync(client, "upcoming@share.test", "Sharer", TestSetup.Token);
         var trip = await CreateTripAsync(client, "Three Days", new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 3));
         var futurePhoto = await UploadFileAsync(client, trip.Id, AttachmentOwnerType.Day, trip.Days[2].Id, AttachmentKind.Image, "Later", "l.png", "image/png", MinimalPngBytes);
         var share = await CreateJournalShareAsync(client, trip.Id);
@@ -1284,7 +1172,7 @@ public sealed class JournalScrapbookTests
         using var _app = app;
         var client = CreateCookieClient(app);
         var anon = CreateCookieClient(app);
-        await RegisterAndAttachCsrfAsync(client, "strip@share.test", "Sharer", TestSetup.Token);
+        await RegisterAsync(client, "strip@share.test", "Sharer", TestSetup.Token);
         var trip = await CreateTripAsync(client, "Strip Trip", new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 3));
         var stripPhoto = await UploadFileAsync(client, trip.Id, AttachmentOwnerType.Trip, trip.Id, AttachmentKind.Image, "Strip", "s.png", "image/png", MinimalPngBytes);
         var loosePhoto = await UploadFileAsync(client, trip.Id, AttachmentOwnerType.Trip, trip.Id, AttachmentKind.Image, "Loose", "o.png", "image/png", MinimalPngBytes);
@@ -1319,7 +1207,7 @@ public sealed class JournalScrapbookTests
         using var _app = app;
         var client = CreateCookieClient(app);
         var anon = CreateCookieClient(app);
-        await RegisterAndAttachCsrfAsync(client, "cover@share.test", "Sharer", TestSetup.Token);
+        await RegisterAsync(client, "cover@share.test", "Sharer", TestSetup.Token);
         var shared = await CreateTripAsync(client, "Shared Trip", new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 3));
         var other = await CreateTripAsync(client, "Other Trip", new DateOnly(2026, 8, 1), new DateOnly(2026, 8, 3));
         var ownCover = await UploadFileAsync(client, shared.Id, AttachmentOwnerType.Trip, shared.Id, AttachmentKind.Image, "Own", "a.png", "image/png", MinimalPngBytes);
@@ -1354,7 +1242,7 @@ public sealed class JournalScrapbookTests
         using var _app = app;
         var client = CreateCookieClient(app);
         var anon = CreateCookieClient(app);
-        await RegisterAndAttachCsrfAsync(client, "nobook@share.test", "Sharer", TestSetup.Token);
+        await RegisterAsync(client, "nobook@share.test", "Sharer", TestSetup.Token);
         var trip = await CreateTripAsync(client, "Plain", new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 2));
         var share = await CreateJournalShareAsync(client, trip.Id);
 
@@ -1374,7 +1262,7 @@ public sealed class JournalScrapbookTests
         using var _app = app;
         var client = CreateCookieClient(app);
         var anon = CreateCookieClient(app);
-        await RegisterAndAttachCsrfAsync(client, "before@share.test", "Sharer", TestSetup.Token);
+        await RegisterAsync(client, "before@share.test", "Sharer", TestSetup.Token);
         var trip = await CreateTripAsync(client, "Autumn", new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 3));
         await CreateStopAsync(client, trip.Id, trip.Days[0].Id, "Vienna Hotel", 48.2082, 16.3738);
         var share = await CreateJournalShareAsync(client, trip.Id);
@@ -1403,8 +1291,8 @@ public sealed class JournalScrapbookTests
         var ownerClient = CreateCookieClient(app);
         var memberClient = CreateCookieClient(app);
         var anon = CreateCookieClient(app);
-        await RegisterAndAttachCsrfAsync(ownerClient, "owner@private.share.test", "Owner", TestSetup.Token);
-        var member = await RegisterAndAttachCsrfAsync(memberClient, "member@private.share.test", "Member");
+        await RegisterAsync(ownerClient, "owner@private.share.test", "Owner", TestSetup.Token);
+        var member = await RegisterAsync(memberClient, "member@private.share.test", "Member");
         var trip = await CreateTripAsync(ownerClient, "Private Things", new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 3));
         await TestMembers.AddViaInvitationAsync(ownerClient, memberClient, trip.Id, member.Email, TripRole.Editor);
         await CreateStopAsync(
@@ -1433,7 +1321,7 @@ public sealed class JournalScrapbookTests
         using var _app = app;
         var client = CreateCookieClient(app);
         var anon = CreateCookieClient(app);
-        await RegisterAndAttachCsrfAsync(client, "stamp@share.test", "Sharer", TestSetup.Token);
+        await RegisterAsync(client, "stamp@share.test", "Sharer", TestSetup.Token);
 
         // An earlier trip already unlocked Italy in the user's Atlas.
         var earlier = await CreateTripAsync(client, "Venice 2024", new DateOnly(2024, 5, 1), new DateOnly(2024, 5, 2));
@@ -1465,7 +1353,7 @@ public sealed class JournalScrapbookTests
         using var _app = app;
         var client = CreateCookieClient(app);
         var anon = CreateCookieClient(app);
-        await RegisterAndAttachCsrfAsync(client, "stamp2@share.test", "Sharer", TestSetup.Token);
+        await RegisterAsync(client, "stamp2@share.test", "Sharer", TestSetup.Token);
         var trip = await CreateTripAsync(client, "Tallinn Start", new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 3));
         await CreateStopAsync(client, trip.Id, trip.Days[0].Id, "Tallinn", 59.4370, 24.7536);
         await CreateStopAsync(client, trip.Id, trip.Days[2].Id, "Vilnius", 54.6872, 25.2797);
@@ -1505,7 +1393,7 @@ public sealed class JournalScrapbookTests
         var (app, _) = CreateApp(baseFactory, new DateTimeOffset(2026, 9, 2, 12, 0, 0, TimeSpan.Zero));
         var client = CreateCookieClient(app);
         var anon = CreateCookieClient(app);
-        await RegisterAndAttachCsrfAsync(client, email, "Sharer", TestSetup.Token);
+        await RegisterAsync(client, email, "Sharer", TestSetup.Token);
         var trip = await CreateTripAsync(client, "Legacy Trip", new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 3));
         await CreateStopAsync(client, trip.Id, trip.Days[0].Id, "Tallinn", 59.4370, 24.7536);
         if (legacyNote is not null)
@@ -1570,7 +1458,7 @@ public sealed class JournalScrapbookTests
         using var _app = app;
         var client = CreateCookieClient(app);
         var anon = app.CreateClient();
-        await RegisterAndAttachCsrfAsync(client, "retired@scrapbook.test", "Retired");
+        await RegisterAsync(client, "retired@scrapbook.test", "Retired");
         var trip = await CreateTripAsync(client, "Algarve", new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 3));
         var tomorrow = trip.Days.OrderBy(d => d.SortOrder).Last();
         string pageId = string.Empty;
@@ -1699,7 +1587,7 @@ public sealed class JournalScrapbookTests
         using var _app = app;
         var client = CreateCookieClient(app);
         var anon = CreateCookieClient(app);
-        var me = await RegisterAndAttachCsrfAsync(client, "v1share@share.test", "Legacy", TestSetup.Token);
+        var me = await RegisterAsync(client, "v1share@share.test", "Legacy", TestSetup.Token);
         var trip = await CreateTripAsync(client, "Old Book", new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 3));
 
         var generatedKeys = string.Join(",", trip.Days.Select(d => $"\"{d.Id}\"").Prepend("\"intro\""));
@@ -1744,7 +1632,7 @@ public sealed class JournalScrapbookTests
         using var _app = app;
         var client = CreateCookieClient(app);
         var anon = CreateCookieClient(app);
-        await RegisterAndAttachCsrfAsync(client, "pnr@share.test", "Sharer", TestSetup.Token);
+        await RegisterAsync(client, "pnr@share.test", "Sharer", TestSetup.Token);
         var trip = await CreateTripAsync(client, "Rail", new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 3));
         await SaveChapterDocumentAsync(client, trip.Id, doc =>
         {
@@ -1794,7 +1682,7 @@ public sealed class JournalScrapbookTests
         var (app, _) = CreateApp(baseFactory, new DateTimeOffset(2026, 6, 15, 10, 0, 0, TimeSpan.Zero));
         using var _app = app;
         var client = CreateCookieClient(app);
-        await RegisterAndAttachCsrfAsync(client, "planned@scrapbook.test", "Planner", TestSetup.Token);
+        await RegisterAsync(client, "planned@scrapbook.test", "Planner", TestSetup.Token);
         var trip = await CreateTripAsync(client, "Summer Plan", new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 3));
         await CreateStopAsync(client, trip.Id, trip.Days[0].Id, "Vienna", 48.2082, 16.3738);
 
@@ -1819,7 +1707,7 @@ public sealed class JournalScrapbookTests
         var (app, _) = CreateApp(baseFactory, new DateTimeOffset(2026, 6, 15, 10, 0, 0, TimeSpan.Zero));
         using var _app = app;
         var client = CreateCookieClient(app);
-        await RegisterAndAttachCsrfAsync(client, "undated@scrapbook.test", "Dreamer", TestSetup.Token);
+        await RegisterAsync(client, "undated@scrapbook.test", "Dreamer", TestSetup.Token);
 
         var zeta = await CreateTripAsync(client, "Zeta Someday", null, null);
         var alpha = await CreateTripAsync(client, "Alpha Someday", null, null);
@@ -1858,7 +1746,7 @@ public sealed class JournalScrapbookTests
         var (app, _) = CreateApp(baseFactory, new DateTimeOffset(2026, 6, 15, 20, 0, 0, TimeSpan.Zero), zone);
         using var _app = app;
         var client = CreateCookieClient(app);
-        await RegisterAndAttachCsrfAsync(client, "today@scrapbook.test", "Clock", TestSetup.Token);
+        await RegisterAsync(client, "today@scrapbook.test", "Clock", TestSetup.Token);
         var trip = await CreateTripAsync(client, "Starts Local Today", new DateOnly(2026, 6, 16), new DateOnly(2026, 6, 17));
 
         var journal = await GetJournalAsync(client);
@@ -1880,7 +1768,7 @@ public sealed class JournalScrapbookTests
         var (app, _) = CreateApp(baseFactory, new DateTimeOffset(2026, 6, 15, 10, 0, 0, TimeSpan.Zero));
         using var _app = app;
         var client = CreateCookieClient(app);
-        await RegisterAndAttachCsrfAsync(client, "reconcile@scrapbook.test", "Planner", TestSetup.Token);
+        await RegisterAsync(client, "reconcile@scrapbook.test", "Planner", TestSetup.Token);
         var trip = await CreateTripAsync(client, "Growing Plan", new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 2));
 
         var before = Assert.Single((await GetJournalAsync(client)).Trips);
@@ -1908,7 +1796,7 @@ public sealed class JournalScrapbookTests
         var (app, _) = CreateApp(baseFactory, new DateTimeOffset(2026, 6, 15, 10, 0, 0, TimeSpan.Zero));
         using var _app = app;
         var client = CreateCookieClient(app);
-        await RegisterAndAttachCsrfAsync(client, "stable@scrapbook.test", "Steady", TestSetup.Token);
+        await RegisterAsync(client, "stable@scrapbook.test", "Steady", TestSetup.Token);
         var planned = await CreateTripAsync(client, "Planned", new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 3));
         await CreateStopAsync(client, planned.Id, planned.Days[0].Id, "Vienna", 48.2082, 16.3738);
         await CreateTripAsync(client, "Someday", null, null);
@@ -1932,7 +1820,7 @@ public sealed class JournalScrapbookTests
         var (app, _) = CreateApp(baseFactory, new DateTimeOffset(2026, 6, 15, 10, 0, 0, TimeSpan.Zero));
         using var _app = app;
         var client = CreateCookieClient(app);
-        await RegisterAndAttachCsrfAsync(client, "stale@scrapbook.test", "Editor", TestSetup.Token);
+        await RegisterAsync(client, "stale@scrapbook.test", "Editor", TestSetup.Token);
         var trip = await CreateTripAsync(client, "Stale Plan", new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 2));
 
         var held = Assert.Single((await GetJournalAsync(client)).Trips).ActiveChapter!;
@@ -1952,16 +1840,6 @@ public sealed class JournalScrapbookTests
         var conflict = (await staleSave.Content.ReadFromJsonAsync<JournalConflictResponseDto>(JsonOptions))!;
         Assert.Equal(filled.Revision, conflict.LatestChapter.Revision);
         Assert.Equal(filled.DocumentJson, conflict.LatestChapter.DocumentJson);
-    }
-
-    private static string ReadZipEntryText(byte[] zipBytes, string entryName)
-    {
-        using var ms = new MemoryStream(zipBytes);
-        using var archive = new ZipArchive(ms, ZipArchiveMode.Read);
-        var entry = archive.GetEntry(entryName);
-        Assert.NotNull(entry);
-        using var reader = new StreamReader(entry!.Open(), Encoding.UTF8);
-        return reader.ReadToEnd();
     }
 
     private static byte[] StripJournalChapterFromZip(byte[] sourceZip)

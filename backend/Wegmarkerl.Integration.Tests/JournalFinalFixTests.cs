@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -13,38 +12,14 @@ using Wegmarkerl.Businesslogic.Rules;
 using Wegmarkerl.Entities.DTOs;
 using Wegmarkerl.Entities.Enums;
 using Xunit;
+using static Wegmarkerl.Integration.Tests.TestApi;
+using static Wegmarkerl.Integration.Tests.TestFiles;
 
 namespace Wegmarkerl.Integration.Tests;
 
 /// <summary>Final-review fixes for the journal: link resolution, shared-journal switch, attachment cleanup.</summary>
 public sealed class JournalFinalFixTests
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
-    {
-        Converters = { new JsonStringEnumConverter() }
-    };
-
-    private static async Task<UserMeDto> RegisterAsync(HttpClient client, string email, string name)
-    {
-        var resp = await client.PostAsJsonAsync(
-            "/api/auth/register",
-            new RegisterRequest(email, name, "VeryStrongPass!1", SetupToken: TestSetup.Token));
-        Assert.Equal(HttpStatusCode.Created, resp.StatusCode);
-        var me = (await resp.Content.ReadFromJsonAsync<UserMeDto>(JsonOptions))!;
-        client.DefaultRequestHeaders.Remove("X-CSRF-Token");
-        client.DefaultRequestHeaders.Add("X-CSRF-Token", me.CsrfToken);
-        return me;
-    }
-
-    private static async Task<TripDetailDto> CreateTripAsync(HttpClient client, string title)
-    {
-        var resp = await client.PostAsJsonAsync(
-            "/api/trips",
-            new CreateTripRequest(title, null, new DateOnly(2025, 8, 1), new DateOnly(2025, 8, 3), false));
-        Assert.Equal(HttpStatusCode.Created, resp.StatusCode);
-        return (await resp.Content.ReadFromJsonAsync<TripDetailDto>(JsonOptions))!;
-    }
-
     private static async Task<JournalChapterDto> ActiveChapterAsync(HttpClient client, Guid tripId)
     {
         var journal = (await (await client.GetAsync("/api/atlas/journal")).Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions))!;
@@ -87,6 +62,16 @@ public sealed class JournalFinalFixTests
         Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
         return await resp.Content.ReadAsStringAsync();
     }
+
+    private static Task<TripDetailDto> CreateTripAsync(HttpClient client, string title) =>
+        TestApi.CreateTripAsync(client, title, new DateOnly(2025, 8, 1), new DateOnly(2025, 8, 3));
+
+    private static Task<AttachmentDto> UploadAsync(
+        HttpClient client, Guid tripId, Guid ownerId, AttachmentKind kind, string label, string contentType, byte[] bytes) =>
+        UploadFileAsync(client, tripId, AttachmentOwnerType.Stop, ownerId, kind, label, $"{label}.bin", contentType, bytes);
+
+    private static async Task<Guid> CreateStopAsync(HttpClient client, TripDetailDto trip) =>
+        (await TestApi.CreateStopAsync(client, trip.Id, trip.Days[0].Id, "Alfama", 38.7117, -9.1303)).Stop.Id;
 
     [Fact]
     public async Task JournalLink_OfDeletedEditor_NoLongerServesTheOwnersChapter()
@@ -355,38 +340,8 @@ public sealed class JournalFinalFixTests
         Assert.Contains("SHARED_WORK", carolAfterOff.DocumentJson);
     }
 
-    private static readonly byte[] MinimalPngBytes = Convert.FromBase64String(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=");
-
-    private static readonly byte[] MinimalPdfBytes = System.Text.Encoding.ASCII.GetBytes("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF");
-
     private static Task<AttachmentDto> UploadImageAsync(HttpClient client, Guid tripId, Guid ownerId, string label) =>
         UploadAsync(client, tripId, ownerId, AttachmentKind.Image, label, "image/png", MinimalPngBytes);
-
-    private static async Task<AttachmentDto> UploadAsync(
-        HttpClient client, Guid tripId, Guid ownerId, AttachmentKind kind, string label, string contentType, byte[] bytes)
-    {
-        using var form = new MultipartFormDataContent();
-        form.Add(new StringContent(nameof(AttachmentOwnerType.Stop)), "ownerType");
-        form.Add(new StringContent(ownerId.ToString()), "ownerId");
-        form.Add(new StringContent(kind.ToString()), "kind");
-        form.Add(new StringContent(label), "label");
-        var file = new ByteArrayContent(bytes);
-        file.Headers.ContentType = new MediaTypeHeaderValue(contentType);
-        form.Add(file, "file", $"{label}.bin");
-        var resp = await client.PostAsync($"/api/trips/{tripId}/attachments", form);
-        Assert.Equal(HttpStatusCode.Created, resp.StatusCode);
-        return (await resp.Content.ReadFromJsonAsync<AttachmentDto>(JsonOptions))!;
-    }
-
-    private static async Task<Guid> CreateStopAsync(HttpClient client, TripDetailDto trip)
-    {
-        var resp = await client.PostAsJsonAsync(
-            $"/api/trips/{trip.Id}/days/{trip.Days[0].Id}/stops",
-            new CreateStopRequest("Alfama", null, null, null, null, 38.7117, -9.1303, null, null, null, null, null, false));
-        Assert.Equal(HttpStatusCode.Created, resp.StatusCode);
-        return (await resp.Content.ReadFromJsonAsync<StopMutationResponse>(JsonOptions))!.Stop.Id;
-    }
 
     private static JournalElementDoc Photo(string id, Guid attachmentId) => new()
     {
