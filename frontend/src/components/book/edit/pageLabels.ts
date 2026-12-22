@@ -19,6 +19,13 @@ export function pageHeading(page: JournalPageDocV2, trip: JournalTripDto, t: TFu
   return name ? t('book.pages.dayHeading', { number: page.dayNumber ?? '', title: name }) : pageFlagTitle(page, t);
 }
 
+export function pageTargetTitle(page: JournalPageDocV2, trip: JournalTripDto, t: TFunction): string {
+  if (page.kind === 'opener') return trip.title;
+  if (page.kind === 'custom') return t('book.design.move.custom');
+  const day = (trip.days ?? []).find((d) => d.dayId === page.dayId);
+  return day?.title.trim() || t('book.page.day', { number: page.dayNumber ?? day?.dayNumber ?? '' });
+}
+
 export function pageDialogLabel(page: JournalPageDocV2, trip: JournalTripDto, t: TFunction): string {
   const name = page.kind === 'day' ? dayName(page, trip, t) : null;
   return name ? t('book.pages.dayIn', { number: page.dayNumber ?? '', title: name }) : pageFlagTitle(page, t);
