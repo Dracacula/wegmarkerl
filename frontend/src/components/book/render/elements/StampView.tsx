@@ -11,6 +11,7 @@ import { useIsDark } from '../useIsDark';
 import { CountryTrigger } from './ActionTriggers';
 import { NO_DATE_LABEL, StampStyleSvg } from './StampGraphics';
 import { StampFoil } from './StampFoil';
+import type { StageMode } from '../PageRenderContext';
 import type { ElementViewProps } from './viewTypes';
 import { ELEMENT_DEFAULTS } from '../../config/elementStyles';
 
@@ -50,6 +51,36 @@ function useUnlockPress(locked: boolean) {
   return ref;
 }
 
+function InkedStamp({
+  code,
+  name,
+  ink,
+  recordedInk,
+  design,
+  mode,
+  dateLabel,
+  tripLabel,
+  isDarkPaper,
+}: {
+  code: string;
+  name: string;
+  ink: ArchivalInkId;
+  recordedInk?: ArchivalInkId;
+  design: StampDesignId;
+  mode: StageMode;
+  dateLabel: string;
+  tripLabel: string;
+  isDarkPaper: boolean;
+}) {
+  return (
+    <div data-testid={`book-stamp-ink-${code}`} data-stamp-state="scratched" data-stamp-style={design} data-stamp-ink={recordedInk} className="flex h-full w-full items-center justify-center">
+      <CountryTrigger code={code} name={name} mode={mode}>
+        <StampStyleSvg countryCode={code} countryName={name} dateLabel={dateLabel} stampStyle={design} tripLabel={tripLabel} inkColor={ink} isDarkPaper={isDarkPaper} />
+      </CountryTrigger>
+    </div>
+  );
+}
+
 export function StampView({ element, trip, mode }: ElementViewProps<StampElement>) {
   const { i18n } = useTranslation();
   const locale = i18n.language;
@@ -68,19 +99,16 @@ export function StampView({ element, trip, mode }: ElementViewProps<StampElement
     if (!element.countryCode) return null;
     const code = element.countryCode.toUpperCase();
     return (
-      <div data-testid={`book-stamp-ink-${code}`} data-stamp-state="scratched" data-stamp-style={design} className="flex h-full w-full items-center justify-center">
-        <CountryTrigger code={code} name={getCountryName(code, locale) || code} mode={mode}>
-          <StampStyleSvg
-            countryCode={code}
-            countryName={getCountryName(code, locale) || code}
-            dateLabel={dateLabel}
-            stampStyle={design}
-            tripLabel={tripLabel}
-            inkColor={element.inkColor ?? ELEMENT_DEFAULTS.stamp.inkColor}
-            isDarkPaper={isDark}
-          />
-        </CountryTrigger>
-      </div>
+      <InkedStamp
+        code={code}
+        name={getCountryName(code, locale) || code}
+        ink={element.inkColor ?? ELEMENT_DEFAULTS.stamp.inkColor}
+        design={design}
+        mode={mode}
+        dateLabel={dateLabel}
+        tripLabel={tripLabel}
+        isDarkPaper={isDark}
+      />
     );
   }
 
@@ -100,32 +128,23 @@ export function StampView({ element, trip, mode }: ElementViewProps<StampElement
           );
         }
 
-        const stampStyle: StampDesignId = design;
         const seed = hashSeed(`${trip.tripId}:${code}`);
         const defaultInk: ArchivalInkId = seed % 3 === 0 ? 'terracotta' : seed % 3 === 1 ? 'navy' : 'forest';
         const inkColor: ArchivalInkId = element.inkColor ?? defaultInk;
 
         return (
-          <div
+          <InkedStamp
             key={code}
-            data-testid={`book-stamp-ink-${code}`}
-            data-stamp-state="scratched"
-            data-stamp-style={stampStyle}
-            data-stamp-ink={inkColor}
-            className="flex h-full w-full items-center justify-center"
-          >
-            <CountryTrigger code={code} name={countryName} mode={mode}>
-              <StampStyleSvg
-                countryCode={code}
-                countryName={countryName}
-                dateLabel={dateLabel}
-                stampStyle={stampStyle}
-                tripLabel={tripLabel}
-                inkColor={inkColor}
-                isDarkPaper={isDark}
-              />
-            </CountryTrigger>
-          </div>
+            code={code}
+            name={countryName}
+            ink={inkColor}
+            recordedInk={inkColor}
+            design={design}
+            mode={mode}
+            dateLabel={dateLabel}
+            tripLabel={tripLabel}
+            isDarkPaper={isDark}
+          />
         );
       })}
     </div>

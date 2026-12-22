@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { StampDesignId } from '../../config/stampDesigns';
 import { STAMP_SILHOUETTES } from '../../config/stampSilhouettes';
 import { fitScale, splitLabel } from '../../domain/foilLayout';
-import { STAMP_CHAR_EM, STAMP_FONT, StampShapeEl, StampRules, viewBoxOf } from './StampShapes';
+import { STAMP_CHAR_EM, STAMP_FONT, STAMP_NAME_MAX, StampShapeEl, StampRules, viewBoxOf } from './StampShapes';
 
 const FOIL_STOPS = [
   { offset: 0, color: 'var(--book-foil-hi)' },
@@ -11,7 +11,6 @@ const FOIL_STOPS = [
   { offset: 1, color: 'var(--book-foil-lo)' },
 ] as const;
 const FRAME_OPACITY = 0.55;
-const MAX_NAME_CHARS = 18;
 
 /** A country not yet unlocked: brass foil cut to the chosen design's silhouette, with the way to unlock it. */
 export function StampFoil({ countryCode, countryName, design }: { countryCode: string; countryName: string; design: StampDesignId }) {
@@ -23,7 +22,7 @@ export function StampFoil({ countryCode, countryName, design }: { countryCode: s
   const gradId = `foil-g-${uid}`;
   const liftId = `foil-lift-${uid}`;
 
-  const name = countryName.toUpperCase().slice(0, MAX_NAME_CHARS);
+  const name = countryName.toUpperCase().slice(0, STAMP_NAME_MAX);
   const nameK = fitScale({ text: name, size: foil.name.size, spacing: foil.name.spacing, charEm: STAMP_CHAR_EM.label, maxWidth: foil.name.maxWidth });
   const lines = splitLabel(t('book.stamp.foil.unlock'), foil.unlock.lines);
   const unlockK = Math.min(...lines.map((text) => fitScale({ text, size: foil.unlock.size, spacing: 0, charEm: STAMP_CHAR_EM.display, maxWidth: foil.unlock.maxWidth })));
