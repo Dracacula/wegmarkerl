@@ -9,7 +9,7 @@ type ElementInputProps = { value: string | null | undefined; onValue(value: stri
 
 const stopDrag = (e: PointerEvent) => e.stopPropagation();
 
-/** A field typed straight onto an element. The press must not reach the element, which would drag it. */
+/** The press must not reach the element, which would start dragging it. */
 export function ElementInput({ value, onValue, ...props }: ElementInputProps) {
   const shared = { value: value ?? '', onPointerDown: stopDrag };
   if (props.multiline) {

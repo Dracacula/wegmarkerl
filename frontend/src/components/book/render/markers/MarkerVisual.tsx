@@ -12,7 +12,6 @@ import { StickyHint, StickyPaper, StickyText } from '../StickyPaper';
 const colourOf = (id: string | undefined): string => CHAPTER_COLOUR_TOKENS[id ?? ''] ?? CHAPTER_COLOUR_TOKENS[TAB_COLOURS[0]];
 const inkOf = (id: string | undefined): string => CHAPTER_INK_TOKENS[id ?? ''] ?? CHAPTER_INK_TOKENS[TAB_COLOURS[0]];
 
-/** A page ribbon in brass stays brass. On the today ribbon brass is the metal of the cover, whatever that is. */
 function ribbonPaint({ today, colour }: ShownMarker): string {
   if (colour && colour !== 'brass') return colourOf(colour);
   return today ? 'var(--book-ribbon)' : 'var(--book-ribbon-brass)';

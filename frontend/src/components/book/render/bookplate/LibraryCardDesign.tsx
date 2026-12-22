@@ -5,7 +5,6 @@ import type { BookplateDesignProps } from './types';
 
 const LINE = 'color-mix(in srgb, var(--book-ink-3) 55%, transparent)';
 
-/** An index card: OWNER under a red head rule, then ruled lines for the name and the note. */
 export function LibraryCardDesign({ name, note }: BookplateDesignProps) {
   const { t } = useTranslation();
   return (

@@ -4,7 +4,6 @@ import { CoverEmblem } from '../CoverEmblem';
 import { handLine } from './parts';
 import type { BookplateDesignProps } from './types';
 
-/** A double-ruled paper plate with the compass. */
 export function ExLibrisDesign({ name }: BookplateDesignProps) {
   const { t } = useTranslation();
   return (

@@ -8,7 +8,6 @@ import type { ContentsDesignProps, ContentsEntry } from './types';
 
 const folioOf = (pageNumber: number | null) => (pageNumber === null ? '' : String(pageNumber).padStart(2, '0'));
 
-/** Big folios, a colour key on the fore-edge, and the days collapsed to a range. */
 export function IndexDesign({ entries, item, title, editing, onPress, onJump }: ContentsDesignProps) {
   const { t } = useTranslation();
 

@@ -12,7 +12,6 @@ function Leader() {
 
 const FOLIO = 'font-numeric shrink-0 text-right font-semibold tabular-nums text-[var(--book-ink-2)]';
 
-/** Dotted leaders to the folio; the open chapter's days fold out beneath it. */
 export function LedgerDesign({ entries, item, title, editing, onPress, onJump }: ContentsDesignProps) {
   const { t } = useTranslation();
 

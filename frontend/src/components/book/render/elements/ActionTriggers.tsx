@@ -9,7 +9,6 @@ import { FOCUS } from '../../config/shell';
 const TRIGGER_CLASS =
   `block h-full w-full border-0 bg-transparent p-0 text-inherit ${FOCUS}`;
 
-/** A reader's photo opens full size; while designing, a click belongs to the element. */
 export function LightboxTrigger({
   images,
   index,
@@ -44,7 +43,6 @@ export function LightboxTrigger({
   );
 }
 
-/** Only the owner's own read view can leave for the Atlas: a share link provides no `openCountry`. */
 export function CountryTrigger({
   code,
   name,

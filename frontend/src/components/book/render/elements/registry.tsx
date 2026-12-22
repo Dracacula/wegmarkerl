@@ -21,7 +21,6 @@ export type { ElementViewProps } from './viewTypes';
 
 type ViewMap = { [K in JournalElementType]: ComponentType<ElementViewProps<Extract<JournalElement, { type: K }>>> };
 
-/** One view per element type; read, design and share all render through it. */
 export const ELEMENT_VIEWS: ViewMap = {
   map: MapView,
   stamp: StampView,

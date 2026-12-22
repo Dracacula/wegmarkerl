@@ -34,7 +34,6 @@ function formatStampDate(iso: string | null | undefined): string {
   return `${m[3]} ${MONTHS[month]} ${m[1]}`;
 }
 
-/** Unlocking presses the stamp in for a moment; a stamp that is already inked on mount stays still. */
 function useUnlockPress(locked: boolean) {
   const ref = useRef<HTMLDivElement>(null);
   const wasLocked = useRef(locked);

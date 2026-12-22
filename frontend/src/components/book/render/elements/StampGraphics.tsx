@@ -14,7 +14,6 @@ export interface StampGraphicProps {
   stampStyle: StampDesignId;
   inkColor: ArchivalInkId;
   isDarkPaper: boolean;
-  /** The trip's name, printed on the visa box. */
   tripLabel?: string;
   className?: string;
 }

@@ -54,7 +54,6 @@ export const STICKER_COLOR_VARIANTS: Record<
 };
 
 export const STICKER_CATALOG: readonly StickerCatalogItem[] = [
-  // Tapes & Pins
   {
     id: 'washi-tape',
     labelKey: 'book.elements.stickers.items.washiTape',
@@ -104,7 +103,6 @@ export const STICKER_CATALOG: readonly StickerCatalogItem[] = [
     defaultAspect: STICKER_DEFAULT_ASPECTS.paperclip,
     defaultColorVariant: STICKER_DEFAULT_COLORS.paperclip,
   },
-  // Travel & Nature
   {
     id: 'compass-rose',
     labelKey: 'book.elements.stickers.items.compassRose',
@@ -209,7 +207,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
         viewBox: '0 0 120 40',
         body: (
           <g>
-            {/* Translucent washi strip with softly serrated cut ends */}
             <path
               d="M6 7 L114 6 L112 12 L116 17 L112 23 L115 29 L113 34 L7 35 L9 29 L5 23 L9 17 L5 12 Z"
               fill="currentColor"
@@ -219,7 +216,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
               strokeWidth="1.2"
               strokeLinejoin="round"
             />
-            {/* Delicate diagonal paper weave stripes */}
             <g
               stroke="currentColor"
               strokeOpacity="0.24"
@@ -254,7 +250,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
         viewBox: '0 0 104 40',
         body: (
           <g>
-            {/* Hand-torn kraft masking tape silhouette */}
             <path
               d="M9 8 L96 7 L93 11 L98 15 L94 20 L99 24 L94 28 L97 33 L8 34 L12 29 L6 25 L11 20 L7 15 L12 11 Z"
               fill="currentColor"
@@ -264,7 +259,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
               strokeWidth="1.2"
               strokeLinejoin="round"
             />
-            {/* Subtle horizontal masking paper creases */}
             <path
               d="M16 14 Q52 12.5 88 14.5"
               fill="none"
@@ -298,7 +292,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
         viewBox: '0 0 48 48',
         body: (
           <g>
-            {/* Cast shadow beneath pinhead */}
             <ellipse
               cx="26.5"
               cy="28"
@@ -307,7 +300,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
               fill="currentColor"
               fillOpacity="0.16"
             />
-            {/* Steel pin needle peeking out */}
             <line
               x1="28"
               y1="28"
@@ -318,7 +310,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
               strokeWidth="2.1"
               strokeLinecap="round"
             />
-            {/* Machined brass outer disc */}
             <circle
               cx="22"
               cy="22"
@@ -328,7 +319,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
               stroke="currentColor"
               strokeWidth="2"
             />
-            {/* Inner recessed ring */}
             <circle
               cx="22"
               cy="22"
@@ -339,7 +329,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
               strokeOpacity="0.7"
               strokeWidth="1.2"
             />
-            {/* Turned brass highlight arc */}
             <path
               d="M16.5 17.5 A7 7 0 0 1 25.5 15.5"
               fill="none"
@@ -358,7 +347,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
         viewBox: '0 0 44 80',
         body: (
           <g>
-            {/* Subtle contact shadow */}
             <path
               d="M17.5 22 L17.5 58 A9 9 0 0 0 35.5 58 L35.5 19 A12 12 0 0 0 11.5 19 L11.5 54"
               fill="none"
@@ -367,7 +355,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
               strokeWidth="4.2"
               strokeLinecap="round"
             />
-            {/* Wire paperclip */}
             <path
               d="M15.5 24 L15.5 57 A7.5 7.5 0 0 0 30.5 57 L30.5 19 A10.5 10.5 0 0 0 9.5 19 L9.5 54 A13.5 13.5 0 0 0 36.5 54 L36.5 27"
               fill="none"
@@ -385,7 +372,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
         viewBox: '0 0 80 80',
         body: (
           <g>
-            {/* Outer cartographic rings */}
             <circle
               cx="40"
               cy="40"
@@ -405,7 +391,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
               strokeWidth="1"
               strokeDasharray="2 3"
             />
-            {/* Minor ordinal points */}
             <polygon
               points="40,40 54,26 44,44"
               fill="currentColor"
@@ -438,7 +423,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
               strokeWidth="1"
               strokeLinejoin="round"
             />
-            {/* Primary N/E/S/W two-tone star needles */}
             <polygon
               points="40,12 45,35 40,40"
               fill="currentColor"
@@ -500,7 +484,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
               strokeLinejoin="round"
             />
             <circle cx="40" cy="40" r="3" fill="currentColor" />
-            {/* Crisp hand-drawn North indicator */}
             <path
               d="M37.3 7.5 L37.3 2.5 L42.7 7.5 L42.7 2.5"
               fill="none"
@@ -518,7 +501,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
         viewBox: '0 0 108 60',
         body: (
           <g>
-            {/* Notched vintage railway ticket stub */}
             <path
               d="M8 10 H100 V23 A7 7 0 0 0 100 37 V50 H8 V37 A7 7 0 0 0 8 23 Z"
               fill="currentColor"
@@ -527,7 +509,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
               strokeWidth="1.8"
               strokeLinejoin="round"
             />
-            {/* Inner double frame */}
             <rect
               x="14"
               y="15"
@@ -539,7 +520,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
               strokeOpacity="0.55"
               strokeWidth="1.1"
             />
-            {/* Perforated stub divider */}
             <line
               x1="74"
               y1="11"
@@ -550,7 +530,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
               strokeWidth="1.3"
               strokeDasharray="2.5 2.5"
             />
-            {/* Typographic ticket rules */}
             <line
               x1="21"
               y1="23"
@@ -580,7 +559,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
               strokeWidth="1.3"
               strokeLinecap="round"
             />
-            {/* Stub punch & wheel badge */}
             <circle
               cx="84"
               cy="30"
@@ -600,7 +578,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
         viewBox: '0 0 77 70',
         body: (
           <g>
-            {/* Scallop shell silhouette */}
             <path
               d="M38.5 56 C30 56 26 52 24 47 C13 44 8 34 11 24 C14 14 25 8 38.5 8 C52 8 63 14 66 24 C69 34 64 44 53 47 C51 52 47 56 38.5 56 Z"
               fill="currentColor"
@@ -609,7 +586,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
               strokeWidth="1.9"
               strokeLinejoin="round"
             />
-            {/* Shell hinge base */}
             <path
               d="M27 54 L23 61 H54 L50 54"
               fill="currentColor"
@@ -618,7 +594,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
               strokeWidth="1.7"
               strokeLinejoin="round"
             />
-            {/* Radiating ribs */}
             <g
               fill="none"
               stroke="currentColor"
@@ -631,7 +606,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
               <path d="M33 51 C24 41 16 31 13 22" />
               <path d="M44 51 C53 41 61 31 64 22" />
             </g>
-            {/* Delicate growth arcs */}
             <path
               d="M21 31 Q38.5 24 56 31"
               fill="none"
@@ -649,7 +623,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
         viewBox: '0 0 105 70',
         body: (
           <g>
-            {/* Secondary alpine ridge */}
             <path
               d="M8 58 L32 27 L49 46 L68 16 L97 58 Z"
               fill="currentColor"
@@ -658,7 +631,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
               strokeWidth="2"
               strokeLinejoin="round"
             />
-            {/* Shaded east faces for woodcut depth */}
             <polygon
               points="68,16 77,32 71,34 83,58 97,58"
               fill="currentColor"
@@ -669,7 +641,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
               fill="currentColor"
               fillOpacity="0.18"
             />
-            {/* Snow cap ridges */}
             <path
               d="M60 28 L65 31 L69 27 L73 30 L76 28"
               fill="none"
@@ -686,7 +657,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
               strokeLinecap="round"
               strokeLinejoin="round"
             />
-            {/* Summit cross */}
             <path
               d="M68 16 V9 M65.5 11.5 H70.5"
               fill="none"
@@ -694,7 +664,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
               strokeWidth="1.5"
               strokeLinecap="round"
             />
-            {/* Contour baseline */}
             <path
               d="M5 58 H100"
               fill="none"
@@ -719,7 +688,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
         viewBox: '0 0 62 80',
         body: (
           <g>
-            {/* Layered alpine spruce silhouette */}
             <path
               d="M31 8 L45 28 H37 L49 45 H39 L53 62 H9 L23 45 H13 L25 28 H17 Z"
               fill="currentColor"
@@ -728,13 +696,11 @@ function renderStickerSvgContent(stickerId: StickerId): {
               strokeWidth="1.9"
               strokeLinejoin="round"
             />
-            {/* Right-side woodcut shading */}
             <path
               d="M31 8 L45 28 H37 L49 45 H39 L53 62 H31 Z"
               fill="currentColor"
               fillOpacity="0.14"
             />
-            {/* Trunk */}
             <rect
               x="28"
               y="62"
@@ -746,7 +712,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
               stroke="currentColor"
               strokeWidth="1.6"
             />
-            {/* Ground line */}
             <path
               d="M17 72 H45"
               fill="none"
@@ -764,7 +729,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
         viewBox: '0 0 80 80',
         body: (
           <g>
-            {/* Alternating long and short woodcut rays */}
             <g
               stroke="currentColor"
               strokeLinecap="round"
@@ -794,7 +758,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
               <line x1="10" y1="53" x2="19" y2="49" />
               <line x1="10" y1="27" x2="19" y2="31" />
             </g>
-            {/* Sun disc */}
             <circle
               cx="40"
               cy="40"
@@ -823,7 +786,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
         viewBox: '0 0 77 70',
         body: (
           <g>
-            {/* Rising steam curls */}
             <path
               d="M27 21 C24 16 30 13 27 8"
               fill="none"
@@ -840,7 +802,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
               strokeWidth="1.6"
               strokeLinecap="round"
             />
-            {/* Cup handle */}
             <path
               d="M52 30 H58 A6.5 6.5 0 0 1 58 43 H51"
               fill="none"
@@ -849,7 +810,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
               strokeLinecap="round"
               strokeLinejoin="round"
             />
-            {/* Cup body */}
             <path
               d="M15 26 H53 V39 C53 49 46 54 34 54 C22 54 15 49 15 39 Z"
               fill="currentColor"
@@ -858,7 +818,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
               strokeWidth="2"
               strokeLinejoin="round"
             />
-            {/* Espresso crema line */}
             <line
               x1="19"
               y1="31"
@@ -869,7 +828,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
               strokeWidth="1.3"
               strokeLinecap="round"
             />
-            {/* Saucer */}
             <path
               d="M9 57 Q34 64 59 57"
               fill="none"
@@ -894,7 +852,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
         viewBox: '0 0 94 70',
         body: (
           <g>
-            {/* Top shutter & advance dials */}
             <rect
               x="16"
               y="14"
@@ -914,7 +871,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
               strokeWidth="1.8"
               strokeLinejoin="round"
             />
-            {/* Camera body */}
             <rect
               x="10"
               y="20"
@@ -926,7 +882,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
               stroke="currentColor"
               strokeWidth="2"
             />
-            {/* Leatherette grip band */}
             <line
               x1="10"
               y1="30"
@@ -936,7 +891,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
               strokeOpacity="0.45"
               strokeWidth="1.2"
             />
-            {/* Viewfinder window */}
             <rect
               x="67"
               y="23"
@@ -948,7 +902,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
               stroke="currentColor"
               strokeWidth="1.2"
             />
-            {/* Twin-ring rangefinder lens */}
             <circle
               cx="47"
               cy="42"
@@ -984,7 +937,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
         viewBox: '0 0 116 70',
         body: (
           <g>
-            {/* Tie string loop */}
             <path
               d="M17 35 C6 35 4 21 15 21 C22 21 25 27 28 31"
               fill="none"
@@ -993,7 +945,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
               strokeWidth="1.8"
               strokeLinecap="round"
             />
-            {/* Chamfered luggage tag body */}
             <path
               d="M27 23 L39 14 H104 A4 4 0 0 1 108 18 V52 A4 4 0 0 1 104 56 H39 L27 47 Z"
               fill="currentColor"
@@ -1002,7 +953,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
               strokeWidth="2"
               strokeLinejoin="round"
             />
-            {/* Stitched inner border */}
             <path
               d="M32 25.5 L41 19 H102 V51 H41 L32 44.5 Z"
               fill="none"
@@ -1011,7 +961,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
               strokeWidth="1.1"
               strokeDasharray="3 2.5"
             />
-            {/* Brass eyelet grommet */}
             <circle
               cx="42"
               cy="35"
@@ -1022,7 +971,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
               strokeWidth="1.6"
             />
             <circle cx="42" cy="35" r="2" fill="none" stroke="currentColor" strokeWidth="1" />
-            {/* Ruled address lines */}
             <line
               x1="54"
               y1="28"
@@ -1061,7 +1009,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
         viewBox: '0 0 108 60',
         body: (
           <g>
-            {/* Organic hand-inked curved annotation swoop */}
             <path
               d="M10 44 C28 16, 62 12, 92 28"
               fill="none"
@@ -1069,7 +1016,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
               strokeWidth="2.6"
               strokeLinecap="round"
             />
-            {/* Secondary fountain-pen dry ink accent */}
             <path
               d="M15 41 C31 20, 60 16, 86 28"
               fill="none"
@@ -1079,7 +1025,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
               strokeLinecap="round"
               strokeDasharray="6 5"
             />
-            {/* Hand-drawn arrowhead */}
             <path
               d="M78 16 L94 29 L75 36"
               fill="none"
@@ -1088,7 +1033,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
               strokeLinecap="round"
               strokeLinejoin="round"
             />
-            {/* Small ink dot tail accent */}
             <circle cx="7" cy="48" r="2" fill="currentColor" fillOpacity="0.7" />
           </g>
         ),
@@ -1184,16 +1128,13 @@ function renderStickerSvgContent(stickerId: StickerId): {
         viewBox: '0 0 136 80',
         body: (
           <g fill="none" stroke="currentColor" strokeLinecap="round">
-            {/* Wavy cancellation lines */}
             <path d="M8 28 Q20 22 32 28 T56 28" strokeWidth="1.7" strokeOpacity="0.72" />
             <path d="M8 38 Q20 32 32 38 T56 38" strokeWidth="1.7" strokeOpacity="0.72" />
             <path d="M8 48 Q20 42 32 48 T56 48" strokeWidth="1.7" strokeOpacity="0.72" />
             <path d="M8 58 Q20 52 32 58 T56 58" strokeWidth="1.7" strokeOpacity="0.72" />
-            {/* Double circular postmark ring */}
             <circle cx="92" cy="40" r="30" strokeWidth="2.1" strokeOpacity="0.82" />
             <circle cx="92" cy="40" r="24" strokeWidth="1.2" strokeDasharray="3 2" strokeOpacity="0.7" />
             <circle cx="92" cy="40" r="14" strokeWidth="1.4" strokeOpacity="0.78" />
-            {/* Mini globe inside stamp */}
             <ellipse cx="92" cy="40" rx="6.5" ry="14" strokeWidth="1.1" strokeOpacity="0.7" />
             <line x1="78" y1="40" x2="106" y2="40" strokeWidth="1.1" strokeOpacity="0.7" />
             <path d="M81 33 Q92 36 103 33" strokeWidth="1" strokeOpacity="0.65" />
@@ -1207,7 +1148,6 @@ function renderStickerSvgContent(stickerId: StickerId): {
         viewBox: '0 0 60 72',
         body: (
           <g>
-            {/* Pin shaft */}
             <line
               x1="22"
               y1="10"
@@ -1217,9 +1157,7 @@ function renderStickerSvgContent(stickerId: StickerId): {
               strokeWidth="2.4"
               strokeLinecap="round"
             />
-            {/* Pin head */}
             <circle cx="22.5" cy="9.5" r="3.2" fill="currentColor" />
-            {/* Pennant flag */}
             <path
               d="M22 14 L52 21 L44 30 L50 39 L18 33 Z"
               fill="currentColor"

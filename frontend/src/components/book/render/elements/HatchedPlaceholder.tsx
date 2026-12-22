@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { Image as ImageIcon } from 'lucide-react';
 import { pageType } from '../../config/pageType';
 
-/** Pencil-dashed hatched area for content that does not exist yet (sheet e). */
 export function HatchedPlaceholder({
   kind,
   label,

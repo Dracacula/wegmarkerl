@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { useFailedImages } from '../FailedImages';
 import { HatchedPlaceholder } from './HatchedPlaceholder';
 
-/** A photo on a page. An image that fails to load (deleted, or not readable) leaves a quiet placeholder instead of a broken icon. */
 export function BookImage({ src, onError, ...rest }: ImgHTMLAttributes<HTMLImageElement>) {
   const { t } = useTranslation();
   const failed = useFailedImages();

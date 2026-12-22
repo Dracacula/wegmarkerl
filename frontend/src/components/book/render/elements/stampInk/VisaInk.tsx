@@ -4,7 +4,6 @@ import { NO_DATE_LABEL, type InkProps } from './types';
 import { StampSvg } from './StampSvg';
 
 const ROSE = { x: 119, y: 36, scale: 22 / 48 };
-/** Same stamp-ink wobble the other designs get from their dashes. */
 const ROUGH = { baseFrequency: 0.9, octaves: 2, scale: 1.6 };
 
 function fitted(text: string, size: number, spacing: number, maxWidth: number) {

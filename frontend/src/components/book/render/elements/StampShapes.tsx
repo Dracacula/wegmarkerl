@@ -1,18 +1,15 @@
 import type { SVGProps } from 'react';
 import type { StampRule, StampShape, StampSilhouette } from '../../config/stampSilhouettes';
 
-/** Faces of the stamp text: the passport-stamp label face and the display serif of the foil. */
 export const STAMP_NAME_MAX = 18;
 
 export const STAMP_FONT = { label: 'var(--font-numeric)', display: 'var(--font-serif)' } as const;
-/** Average glyph width of those faces in em, used to fit text into its room. */
 export const STAMP_CHAR_EM = { label: 0.5, display: 0.5 } as const;
 
 export const viewBoxOf = (s: StampSilhouette) => `0 0 ${s.viewBox.w} ${s.viewBox.h}`;
 
 type Paint = Omit<SVGProps<SVGElement>, 'ref'>;
 
-/** One silhouette shape, drawn with whatever paint the caller gives it (ink strokes, foil fill). */
 export function StampShapeEl({ shape, ...paint }: { shape: StampShape } & Paint) {
   switch (shape.kind) {
     case 'rect':

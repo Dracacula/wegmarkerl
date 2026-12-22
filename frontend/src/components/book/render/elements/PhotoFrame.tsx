@@ -10,13 +10,11 @@ export const CAPTION_STYLE = { fontSize: 'calc(2.9 * var(--ju))', fontFamily: 'v
 
 interface Props extends HTMLAttributes<HTMLDivElement> {
   frame: FrameId | undefined;
-  /** The part of the frame the photo shows through. */
   openingRef?: Ref<HTMLDivElement>;
   caption?: ReactNode;
   children: ReactNode;
 }
 
-/** The print around a photo, on the page and in the fit step. */
 export function PhotoFrame({ frame, openingRef, caption, children, ...rest }: Props) {
   const polaroid = frame === 'polaroid';
   const deckle = frame === 'deckle';
@@ -50,6 +48,5 @@ export function PhotoFrame({ frame, openingRef, caption, children, ...rest }: Pr
   );
 }
 
-/** Whether the frame has room for a caption line, given what the element holds. */
 export const hasCaptionLine = (element: { frame?: FrameId; showCaption?: boolean; caption?: string }, editable: boolean): boolean =>
   element.showCaption !== false && (element.frame === 'polaroid' || element.frame === 'deckle' || editable || Boolean(element.caption?.trim()));

@@ -12,7 +12,6 @@ const FOIL_STOPS = [
 ] as const;
 const FRAME_OPACITY = 0.55;
 
-/** A country not yet unlocked: brass foil cut to the chosen design's silhouette, with the way to unlock it. */
 export function StampFoil({ countryCode, countryName, design }: { countryCode: string; countryName: string; design: StampDesignId }) {
   const { t } = useTranslation();
   const uid = useId().replace(/:/g, '');

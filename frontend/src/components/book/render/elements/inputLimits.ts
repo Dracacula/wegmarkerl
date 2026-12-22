@@ -1,4 +1,3 @@
-/** Field limits that `ELEMENT_LIMITS` has no matching number for. */
 export const INPUT_LIMITS = {
   photoCaptionChars: 120,
   ticketCarrierChars: 50,

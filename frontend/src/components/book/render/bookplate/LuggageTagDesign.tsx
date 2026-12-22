@@ -3,7 +3,6 @@ import { LUGGAGE_TAG_STYLE as S } from '../../config/bookplateDesigns';
 import { handLine } from './parts';
 import type { BookplateDesignProps } from './types';
 
-/** A kraft tag with a brass eyelet and thread, and a second line for where to return the book. */
 export function LuggageTagDesign({ name, note }: BookplateDesignProps) {
   const { t } = useTranslation();
   const eyeletX = S.box.width / 2;

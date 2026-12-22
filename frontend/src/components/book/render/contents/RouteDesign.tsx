@@ -10,7 +10,6 @@ const entryHeight = (entry: ContentsEntry) => CONTENTS_STYLE.chapterRowH + (entr
 const textPad = ROUTE_STYLE.indent + CONTENTS_STYLE.rowBleed;
 const pointAt = (size: number): CSSProperties => ({ position: 'absolute', left: CONTENTS_STYLE.rowBleed + ROUTE_STYLE.lineLeft - size / 2, width: size, height: size, borderRadius: '50%' });
 
-/** A dashed travel line with a waypoint per chapter in its tab colour; the days are numbered stops along it. */
 export function RouteDesign({ entries, item, title, editing, onPress, onJump }: ContentsDesignProps) {
   const { t } = useTranslation();
   if (entries.length === 0) return null;

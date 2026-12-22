@@ -6,7 +6,6 @@ import type { ContentsDayEntry, ContentsEntry } from './types';
 
 export const TRUNCATE: CSSProperties = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
 
-/** A row's button reaches a little past the list, so its hover and focus read as a row and the text stays on the margin. */
 export const rowBox = (height: number): CSSProperties => ({
   height,
   margin: `0 -${CONTENTS_STYLE.rowBleed}px`,
@@ -22,7 +21,6 @@ export function TodayBadge() {
   );
 }
 
-/** "+N more": opens the chapter whose days did not fit. */
 export function MoreButton({ count, onPress, className = '', style }: { count: number; onPress(): void; className?: string; style?: CSSProperties }) {
   const { t } = useTranslation();
   return (
@@ -36,7 +34,6 @@ export const HIDDEN_TITLE = 'text-[var(--book-pencil)] line-through';
 
 export const isPlanned = (entry: ContentsEntry) => entry.planned && !entry.hidden;
 
-/** A chapter's row: a button, unless its title is being typed. */
 export function ChapterPress({ typing, onPress, className, style, children }: { typing: boolean; onPress(): void; className: string; style: CSSProperties; children: ReactNode }) {
   return typing ? (
     <div className={className} style={style}>
