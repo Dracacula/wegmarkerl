@@ -104,15 +104,6 @@ export default defineConfig(({ mode }) => {
         },
       }),
     ],
-    build: {
-      rollupOptions: {
-        output: {
-          manualChunks: {
-            maplibre: ['maplibre-gl'],
-          },
-        },
-      },
-    },
     server: {
       port: 5173,
       fs: { allow: [searchForWorkspaceRoot(process.cwd()), sharedDir] },

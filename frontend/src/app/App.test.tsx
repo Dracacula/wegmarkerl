@@ -13,11 +13,11 @@ vi.mock('@/pages/SharedTripViewer', () => ({
 describe('App routes', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it('shows the app crash screen, not the router default, when a route throws while rendering', () => {
+  it('shows the app crash screen, not the router default, when a route throws while rendering', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     render(<RouterProvider router={createMemoryRouter(appRouteObjects, { initialEntries: ['/s/abc'] })} />);
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong');
     expect(screen.queryByText(/Unexpected Application Error/i)).toBeNull();
   });
 });

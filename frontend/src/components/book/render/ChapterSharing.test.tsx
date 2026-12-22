@@ -21,7 +21,7 @@ vi.mock('@/lib/api', async (importOriginal) => {
     },
   };
 });
-vi.mock('@/components/atlas/countriesData', () => ({ loadCountriesData: () => new Promise(() => {}) }));
+vi.mock('@/components/atlas/countriesData', () => ({ loadCountriesData: () => new Promise(() => {}), loadedCountriesData: () => null }));
 vi.mock('./mapPlate', () => ({ drawJournalMapPlate: vi.fn() }));
 
 const TRIP = '00000000-0000-4000-8000-0000000000c1';

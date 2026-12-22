@@ -32,6 +32,12 @@ interface RawCountriesPayload {
 const COUNTRIES_DATA_URL = '/data/countries.json';
 
 let cachedPromise: Promise<CountriesDataset> | null = null;
+let loadedDataset: CountriesDataset | null = null;
+
+/** The dataset once it has loaded, for callers that must draw in their first frame. */
+export function loadedCountriesData(): CountriesDataset | null {
+  return loadedDataset;
+}
 
 export function loadCountriesData(): Promise<CountriesDataset> {
   if (cachedPromise) {
@@ -49,12 +55,13 @@ export function loadCountriesData(): Promise<CountriesDataset> {
       for (const country of countries) {
         byCode.set(country.code, country);
       }
-      return {
+      loadedDataset = {
         version: raw.version,
         source: raw.source,
         countries,
         byCode,
-      } satisfies CountriesDataset;
+      };
+      return loadedDataset;
     })
     .catch((error: unknown) => {
       // Allow retrying on subsequent calls if a transient network failure occurred.
@@ -70,4 +77,5 @@ export function loadCountriesData(): Promise<CountriesDataset> {
 
 export function clearCountriesDataCache(): void {
   cachedPromise = null;
+  loadedDataset = null;
 }

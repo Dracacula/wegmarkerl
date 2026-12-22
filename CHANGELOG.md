@@ -82,6 +82,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A journal note you wrote before the journal book existed (the old single note per trip) no longer shows up on share links after it moves into your book. It stays private until you edit that note's text in the book; spill pages made only of it are left out too.
 
 ### Changed
+- The app loads much faster, above all on a phone: scripts, styles and the map outlines are sent compressed, the map library loads only where there is a map, and trip, share and admin pages load on demand.
+- Turning a journal page takes less work, so it runs smoother on phones, and a page's map is there from the first frame.
 - Designing the journal: a first press only selects an item; moving, resizing and writing need it selected. The browser no longer marks text or pictures while you drag, resize or turn a page.
 - The journal's toolbox keeps one height in every tab, with tiles and thumbnails of one size in a row that scrolls sideways, so the book no longer changes size.
 - The journal toolbox has a 1 px hairline edge and a soft shadow instead of the coloured top border, and is as tall as its tab needs (up to 210 px on desktop, 40 % of the screen on a phone, then it scrolls), so the book gets the freed space; the phone cover toolbox wraps its groups onto rows instead of cutting "Silver" at the screen edge. The element toolbar uses distinct icons (bring forward and send backward as up and down arrows, move to page as a file-in icon) grouped by hairlines, and sheets, menus, popovers and the toolbox use the app sans for titles and rows (page numbers in Barlow Semi Condensed), keeping Fraunces and Kalam on paper and cover only.

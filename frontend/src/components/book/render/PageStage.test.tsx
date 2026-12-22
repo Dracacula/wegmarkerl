@@ -16,7 +16,7 @@ import { PageStage } from './PageStage';
 import { ELEMENT_VIEWS } from './elements/registry';
 
 vi.mock('@/components/atlas/countriesData', () => ({
-  loadCountriesData: () => new Promise(() => {}),
+  loadCountriesData: () => new Promise(() => {}), loadedCountriesData: () => null,
 }));
 vi.mock('./mapPlate', () => ({ drawJournalMapPlate: vi.fn() }));
 

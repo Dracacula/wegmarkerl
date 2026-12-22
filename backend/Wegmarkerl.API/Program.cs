@@ -45,6 +45,7 @@ builder.Services.AddControllers(options =>
     .ConfigureApiBehaviorOptions(options => options.SuppressMapClientErrors = true);
 
 builder.Services.AddProblemDetails();
+builder.Services.AddStaticAssetCompression();
 builder.Services.AddMemoryCache(options => options.SizeLimit = 10_000);
 
 builder.Services.AddSingleton(new OutboundUrlOptions
@@ -312,6 +313,7 @@ using (var scope = app.Services.CreateScope())
 app.UseForwardedHeaders();
 app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseMiddleware<ExceptionHandlingMiddleware>();
+app.UseStaticAssetCompression();
 app.UseStaticFiles(new StaticFileOptions
 {
     OnPrepareResponse = ctx =>

@@ -109,7 +109,7 @@ export function TurnLayer({ from, to, dir, driver, mode, grab, drive, renderLeaf
     const land = (swing: number) => {
       const flat = turnFlatness(swing);
       const relief = turnRelief(swing);
-      root.style.setProperty('--turn-relief', relief.toFixed(3));
+      backWrap.style.filter = TURN_STYLE.backFilter(relief);
       shade.style.opacity = relief.toFixed(3);
       cast.style.opacity = relief.toFixed(3);
       tint.style.opacity = (1 - flat).toFixed(3);
@@ -245,7 +245,7 @@ export function TurnLayer({ from, to, dir, driver, mode, grab, drive, renderLeaf
           {page(front)}
           {gutterShade('turn-front-gutter', 'rightShade')}
         </div>
-        <div ref={backWrapRef} style={{ ...FILL, zIndex: 4, filter: TURN_STYLE.backFilter }}>
+        <div ref={backWrapRef} style={{ ...FILL, zIndex: 4 }}>
           <div
             ref={backRef}
             data-testid="turn-back"

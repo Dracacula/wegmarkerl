@@ -28,19 +28,28 @@ import { AuthPage } from '@/pages/AuthPage';
 import { InviteAcceptPage } from '@/pages/InviteAcceptPage';
 import { ResetPasswordPage } from '@/pages/ResetPasswordPage';
 import { TripsDashboard } from '@/pages/TripsDashboard';
-import { TripWorkspace } from '@/pages/TripWorkspace';
-import { SharedTripViewer } from '@/pages/SharedTripViewer';
-import { AdminSettingsPage } from '@/pages/AdminSettingsPage';
 import { ErrorBoundary } from './ErrorBoundary';
 
 const AtlasPage = lazy(() => import('@/pages/AtlasPage'));
 const JournalPage = lazy(() => import('@/pages/JournalPage'));
+const TripWorkspace = lazy(() => import('@/pages/TripWorkspace').then((m) => ({ default: m.TripWorkspace })));
+const SharedTripViewer = lazy(() => import('@/pages/SharedTripViewer').then((m) => ({ default: m.SharedTripViewer })));
+const AdminSettingsPage = lazy(() => import('@/pages/AdminSettingsPage').then((m) => ({ default: m.AdminSettingsPage })));
 
 function AtlasRouteFallback() {
   const { t } = useTranslation();
   return (
     <div className="min-h-[100dvh] flex items-center justify-center text-sm text-[var(--ink-muted)] bg-[var(--canvas)]">
       {t('atlas.loading')}
+    </div>
+  );
+}
+
+function AppLoading() {
+  const { t } = useTranslation();
+  return (
+    <div className="min-h-[100dvh] flex items-center justify-center text-sm text-[var(--ink-muted)] bg-[var(--canvas)]">
+      {t('app.loading')}
     </div>
   );
 }
@@ -53,16 +62,9 @@ function RequireAuth({
   requireAdmin?: boolean;
 }) {
   const { user, loading } = useAuth();
-  const { t } = useTranslation();
   const location = useLocation();
 
-  if (loading) {
-    return (
-      <div className="min-h-[100dvh] flex items-center justify-center text-sm text-[var(--ink-muted)] bg-[var(--canvas)]">
-        {t('app.loading')}
-      </div>
-    );
-  }
+  if (loading) return <AppLoading />;
 
   if (!user) {
     return (
@@ -119,7 +121,7 @@ function LegacyJournalRedirect() {
 function AppRoutes() {
   return (
     <Routes>
-      <Route path="/s/:token" element={<SharedTripViewer />} />
+      <Route path="/s/:token" element={<Suspense fallback={<AppLoading />}><SharedTripViewer /></Suspense>} />
 
       <Route path="/login" element={<LoginRoute />} />
       <Route path="/invite/:token" element={<InviteAcceptPage />} />
@@ -139,7 +141,9 @@ function AppRoutes() {
         path="/trips/:tripId"
         element={
           <RequireAuth>
-            <TripWorkspace />
+            <Suspense fallback={<AppLoading />}>
+              <TripWorkspace />
+            </Suspense>
           </RequireAuth>
         }
       />
@@ -179,7 +183,9 @@ function AppRoutes() {
         path="/admin"
         element={
           <RequireAuth requireAdmin>
-            <AdminSettingsPage />
+            <Suspense fallback={<AppLoading />}>
+              <AdminSettingsPage />
+            </Suspense>
           </RequireAuth>
         }
       />

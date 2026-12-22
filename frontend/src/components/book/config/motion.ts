@@ -46,8 +46,8 @@ export const TURN_STYLE = {
   cast: 'linear-gradient(90deg, rgb(20 16 8/.4), rgb(20 16 8/.12) 35%, transparent)',
   shade: 'linear-gradient(90deg, rgb(20 16 8/.3), rgb(20 16 8/.12) 9%, rgb(20 16 8/.03) 36%, rgb(20 16 8/.08))',
   backTint: 'rgb(120 96 50/.07)',
-  backFilter:
-    'drop-shadow(0 0 1px rgb(20 16 8/calc(.55 * var(--turn-relief, 1)))) drop-shadow(-3px 8px 12px rgb(20 16 8/calc(.34 * var(--turn-relief, 1))))',
+  backFilter: (relief: number) =>
+    `drop-shadow(0 0 1px rgb(20 16 8/${(0.55 * relief).toFixed(3)})) drop-shadow(-3px 8px 12px rgb(20 16 8/${(0.34 * relief).toFixed(3)}))`,
   boardFace:
     'var(--book-weave), linear-gradient(155deg, rgb(255 255 255/.09), transparent 42%, rgb(0 0 0/.22)), var(--book-linen)',
   boardShadow: 'linear-gradient(90deg, rgb(20 16 8/.55), rgb(20 16 8/.2))',

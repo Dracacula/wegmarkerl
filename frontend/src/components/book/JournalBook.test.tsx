@@ -21,7 +21,7 @@ vi.mock('@/lib/api', async (importOriginal) => {
   };
 });
 vi.mock('@/components/atlas/countriesData', () => ({
-  loadCountriesData: () => new Promise(() => {}),
+  loadCountriesData: () => new Promise(() => {}), loadedCountriesData: () => null,
 }));
 vi.mock('./render/mapPlate', () => ({ drawJournalMapPlate: vi.fn() }));
 

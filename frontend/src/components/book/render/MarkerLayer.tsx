@@ -11,7 +11,7 @@ import { lookAt, movingBetween, type MarkerLook, type PeekSide, type PlacedMarke
 import type { BookMode } from '../domain/stageScale';
 import { EditableText } from '../edit/EditableText';
 import { aroundClip, markerBox, SPINE_CLIP } from './markerBox';
-import { MARKER_TURN_LAYER, turnPoseStyle, type MarkerPhase } from './markerTurn';
+import { MARKER_TURN_LAYER, MARKER_TURN_SLOT, TURNING_SLOT_STYLE, type MarkerPhase } from './markerTurn';
 import { MarkerPress, MarkerTip } from './MarkerPress';
 import { MarkerVisual, StickyVisual } from './markers/MarkerVisual';
 import type { MarkerTurn } from './useBookTurning';
@@ -195,10 +195,11 @@ export function MarkerLayer({ placed, openIndex, mode, leaves, leftVoid, turn, i
       <div
         key={phase}
         data-marker-slot={phase}
+        {...{ [MARKER_TURN_SLOT]: moving ? phase : undefined }}
         data-marker-open={look.open ? 'true' : undefined}
         data-marker-side={look.side}
         className="pointer-events-none absolute"
-        style={{ ...PAGE_BOX, left: leftOf(moving && turn ? turn.pivot : look.side), zIndex: turn && phase === 'from' && !reachesTabs(look) ? BOOK_LAYERS.curl : layerOf(entry, look, openIndex, selected), ...(moving && turnPoseStyle(phase)) }}
+        style={{ ...PAGE_BOX, left: leftOf(moving && turn ? turn.pivot : look.side), zIndex: turn && phase === 'from' && !reachesTabs(look) ? BOOK_LAYERS.curl : layerOf(entry, look, openIndex, selected), ...(moving && TURNING_SLOT_STYLE) }}
       >
         <div data-marker-leaf={live ? look.side : undefined} data-marker-leaf-key={live ? entry.leafKey : undefined} className="pointer-events-none absolute inset-0" style={{ clipPath: clipOf(look, phase === 'from' ? openIndex : turn!.to, uncovered) }}>
           <MarkerView marker={entry.marker} look={look.marker} interactive={live && interactive && !entry.marker.today} selected={selected} editing={live && editing?.id === entry.marker.id ? editing : null} />

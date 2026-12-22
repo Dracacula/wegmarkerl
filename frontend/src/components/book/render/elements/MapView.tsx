@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import { cn } from '@/lib/utils';
 import type { MapElement } from '../../domain/chapterDocument';
 import { tripForDay } from '../../domain/dayScope';
@@ -14,10 +14,16 @@ export function MapView({ element, trip }: ElementViewProps<MapElement>) {
   const isDark = useIsDark();
   const scoped = useMemo(() => tripForDay(trip, element.dayId), [trip, element.dayId]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !dataset) return;
-    const draw = () => drawJournalMapPlate(canvas, { dataset, trip: scoped, isDark });
+    let drawn = '';
+    const draw = () => {
+      const size = `${canvas.clientWidth}x${canvas.clientHeight}`;
+      if (size === drawn) return;
+      drawn = size;
+      drawJournalMapPlate(canvas, { dataset, trip: scoped, isDark });
+    };
     draw();
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(draw) : null;
     observer?.observe(canvas);

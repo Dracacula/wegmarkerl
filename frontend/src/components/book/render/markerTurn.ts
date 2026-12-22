@@ -9,34 +9,35 @@ export interface MarkerPose {
 export type MarkerPhase = 'from' | 'to';
 
 export const MARKER_TURN_LAYER = 'data-marker-turn';
+/** Set on a slot whose marker travels with the sheet, to the phase it shows. */
+export const MARKER_TURN_SLOT = 'data-marker-moving';
 export const HIDDEN_POSE: MarkerPose = { opacity: 0 };
 
-const names = (phase: MarkerPhase) => ({ clip: `--marker-${phase}-clip`, transform: `--marker-${phase}-transform`, opacity: `--marker-${phase}-opacity` });
+export const TURNING_SLOT_STYLE: CSSProperties = { transformOrigin: '0 0', backfaceVisibility: 'hidden' };
 
-/** The turning sheet writes the poses as variables, so its markers follow it without React rendering a frame. */
-export const turnPoseStyle = (phase: MarkerPhase): CSSProperties => {
-  const vars = names(phase);
-  return { clipPath: `var(${vars.clip}, none)`, transform: `var(${vars.transform}, none)`, opacity: `var(${vars.opacity}, 1)`, transformOrigin: '0 0', backfaceVisibility: 'hidden' };
+const applyPose = (slot: HTMLElement, { clip, transform, opacity }: MarkerPose) => {
+  slot.style.clipPath = clip ?? '';
+  slot.style.transform = transform ?? '';
+  slot.style.opacity = opacity === undefined ? '' : String(opacity);
 };
 
-/** Finds the marker layer of the book this sheet turns in. */
+/**
+ * Lets the markers of the turning sheet follow it without React rendering a frame. The poses go straight onto the travelling
+ * slots: as inherited variables on the layer they would restyle every marker of the book on every frame.
+ */
 export function markerPoser(sheet: Element): { pose(from: MarkerPose, to: MarkerPose): void; clear(): void } {
   const layer = sheet.closest('[data-testid="book-frame"]')?.querySelector<HTMLElement>(`[${MARKER_TURN_LAYER}]`);
-  const write = (phase: MarkerPhase, pose: MarkerPose) => {
-    for (const [key, name] of Object.entries(names(phase))) {
-      const value = pose[key as keyof MarkerPose];
-      if (value === undefined) layer?.style.removeProperty(name);
-      else layer?.style.setProperty(name, String(value));
-    }
-  };
+  const posed = new Set<HTMLElement>();
   return {
     pose: (from, to) => {
-      write('from', from);
-      write('to', to);
+      layer?.querySelectorAll<HTMLElement>(`[${MARKER_TURN_SLOT}]`).forEach((slot) => {
+        posed.add(slot);
+        applyPose(slot, slot.getAttribute(MARKER_TURN_SLOT) === 'from' ? from : to);
+      });
     },
     clear: () => {
-      write('from', {});
-      write('to', {});
+      posed.forEach((slot) => applyPose(slot, {}));
+      posed.clear();
     },
   };
 }
