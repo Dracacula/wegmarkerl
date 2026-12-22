@@ -12,6 +12,7 @@ const MID_TURN_MS = 330;
 const STILL_PX = 0.5;
 const MIN_PRESS_PX = 24;
 const TURNS = 8;
+const EDGE_REACH_PX = 1;
 const SHOT_DIR = process.env.THROUGH_BOOK_SHOT_DIR ?? path.join(tmpdir(), 'ui-check-markers-through-book');
 
 const bookDto = (page) => page.evaluate(async () => (await fetch('/api/atlas/journal/book', { credentials: 'include' })).json());
@@ -50,6 +51,25 @@ async function fixtures(page) {
       { id: 'flow-tab-3', kind: 'tab', anchor: anchor(3), edge: 'right', offset: 96, colour: 'charcoal', text: 'Food' },
     ],
   };
+}
+
+/** Chapter tabs start exactly where the paper ends, or the board of the closed book, like the notes that lie over them. */
+async function assertTabsStartAtTheEdge(page, label) {
+  const wrong = await page.evaluate((reach) => {
+    const TAB = '[data-testid="chapter-tab"], [data-testid="contents-tab"], [data-testid="chapter-flag"]';
+    const closed = document.querySelector('[data-testid="book-leaf-right"] [data-testid="book-page"]') === null;
+    const edge = document.querySelector(closed ? '[data-testid="book-case"]' : '[data-testid="book-leaf-right"]').getBoundingClientRect().right;
+    const tabs = [...document.querySelectorAll(TAB)];
+    if (tabs.length === 0) return ['no tabs'];
+    return tabs.flatMap((tab, i) => {
+      const { top, height } = tab.getBoundingClientRect();
+      const at = (x) => document.elementFromPoint(x, top + height / 2);
+      const inside = at(edge - reach)?.closest(TAB) ? [`tab ${i} lies on the ${closed ? 'cover' : 'page'}`] : [];
+      const outside = at(edge + reach)?.closest(`${TAB}, [data-testid="marker-press"], [data-testid="marker-layer"]`) ? [] : [`a gap before tab ${i}`];
+      return [...inside, ...outside];
+    });
+  }, EDGE_REACH_PX);
+  assert.deepEqual(wrong, [], label);
 }
 
 const position = (page) => page.getByTestId('book-position').textContent();
@@ -107,6 +127,7 @@ async function run(page, baseUrl, shot, touch, label) {
       await waitForTurnEnd(page);
     }
     await page.waitForTimeout(SETTLE_MS);
+    await assertTabsStartAtTheEdge(page, `${label}: closed book`);
     await shot(`${label}-closed`);
     const total = await tagNodes(page);
     assert.ok(total >= markers.length, `${label}: only ${total} of ${markers.length} markers are on the closed book`);
@@ -131,6 +152,7 @@ async function run(page, baseUrl, shot, touch, label) {
       await waitForTurnEnd(page);
       await page.waitForTimeout(SETTLE_MS);
       assert.equal(await keptNodes(page), total, `${label}: turn ${i} made markers anew`);
+      await assertTabsStartAtTheEdge(page, `${label}: after turn ${i}`);
       if (i < 4) await shot(`${label}-after-turn-${i}`);
     }
 

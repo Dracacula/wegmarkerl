@@ -182,15 +182,14 @@ export function MarkerLayer({ placed, openIndex, mode, leaves, leftVoid, turn, i
   const tipped = tip && entries.find(({ entry }) => entry.marker.id === tip.id);
   const ribbonsAt = (side: LeafSide) => entries.filter(({ look }) => look.side === side && look.marker.kind === 'ribbon').map(({ look }) => look.marker.offset ?? 0);
 
-  const clipOf = (look: MarkerLook, at: number, uncovered: boolean) => {
-    if (!look.open || turn) return aroundClip(look.side, { underCover: at === 0 && !look.open, uncovered });
+  const clipOf = (look: MarkerLook, at: number) => {
+    if (!look.open || turn) return aroundClip(look.side, at === 0 && !look.open);
     return mode === 'single' && at !== 0 ? SPINE_CLIP[look.side] : undefined;
   };
 
   const slot = (entry: PlacedMarker, look: MarkerLook, moving: boolean, phase: MarkerPhase) => {
     const live = phase === 'from' && look.open && !turn;
     const selected = live && interactive && entry.marker.id === selectedId;
-    const uncovered = turn !== null && !moving && (look.open || lookAt(entry, turn.to, mode).open);
     return (
       <div
         key={phase}
@@ -201,7 +200,7 @@ export function MarkerLayer({ placed, openIndex, mode, leaves, leftVoid, turn, i
         className="pointer-events-none absolute"
         style={{ ...PAGE_BOX, left: leftOf(moving && turn ? turn.pivot : look.side), zIndex: turn && phase === 'from' && !reachesTabs(look) ? BOOK_LAYERS.curl : layerOf(entry, look, openIndex, selected), ...(moving && TURNING_SLOT_STYLE) }}
       >
-        <div data-marker-leaf={live ? look.side : undefined} data-marker-leaf-key={live ? entry.leafKey : undefined} className="pointer-events-none absolute inset-0" style={{ clipPath: clipOf(look, phase === 'from' ? openIndex : turn!.to, uncovered) }}>
+        <div data-marker-leaf={live ? look.side : undefined} data-marker-leaf-key={live ? entry.leafKey : undefined} className="pointer-events-none absolute inset-0" style={{ clipPath: clipOf(look, phase === 'from' ? openIndex : turn!.to) }}>
           <MarkerView marker={entry.marker} look={look.marker} interactive={live && interactive && !entry.marker.today} selected={selected} editing={live && editing?.id === entry.marker.id ? editing : null} />
         </div>
       </div>

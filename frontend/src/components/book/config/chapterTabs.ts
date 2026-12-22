@@ -30,6 +30,8 @@ export const PHONE_FLAGS = {
   gap: 5,
   radius: '0 3px 3px 0',
   shadow: '1px 1px 0 var(--book-deck)',
+  /** Ring and shadow stay off the paper the flag comes out of. */
+  clip: 'inset(-6px -6px -6px 0)',
   /** The open chapter's flag reaches out further, so it differs on every colour and theme. */
   activeShadow: '1px 1px 0 var(--book-deck), 0 0 0 1.5px var(--book-desk-ink)',
 } as const;

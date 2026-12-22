@@ -442,8 +442,8 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
           }
           fixtures={
             <>
-              {mode === 'single' && tabItems.length > 1 && <PhoneChapterFlags items={tabItems} inert={design.selectedId !== undefined || design.markerId !== null || design.ribbon.selected} behindRibbon={design.design && todayOpen} onOpen={() => setChapterListRequest((n) => n + 1)} />}
-              {mode === 'spread' && <ChapterTabs items={tabItems} hidden={hidden} onSelect={selectTab} onMore={() => goTo(contentsIndex(sequence))} />}
+              {mode === 'single' && tabItems.length > 1 && <PhoneChapterFlags items={tabItems} inert={design.selectedId !== undefined || design.markerId !== null || design.ribbon.selected} behindRibbon={design.design && todayOpen} underCover={restIndex === 0} onOpen={() => setChapterListRequest((n) => n + 1)} />}
+              {mode === 'spread' && <ChapterTabs items={tabItems} hidden={hidden} underCover={restIndex === 0} onSelect={selectTab} onMore={() => goTo(contentsIndex(sequence))} />}
               {design.design && !turning && mode === 'spread' && (
                 <>
                   {pages.addButton(view.left, 'spine')}

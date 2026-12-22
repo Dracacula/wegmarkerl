@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { dividerStyleOf } from '../config/chapterTabs';
 import { CHAPTER_COLOUR_TOKENS, CHAPTER_INK_TOKENS } from '../config/contentsDesigns';
-import { clippedTabMark, TAB_STYLE, TABS, tabPadding } from '../config/shell';
+import { clippedTabMark, TAB_STYLE, TABS, tabPadding, UNDER_COVER_CLIP } from '../config/shell';
 import type { TabItem } from '../domain/bookNavigation';
 
 const LABEL_STYLE: CSSProperties = {
@@ -18,6 +18,8 @@ const LABEL_STYLE: CSSProperties = {
 interface ChapterTabsProps {
   items: readonly TabItem[];
   hidden: number;
+  /** The book is closed: the cover's board lies over the paper edge the tabs start at. */
+  underCover?: boolean;
   onSelect(item: TabItem): void;
   onMore(): void;
 }
@@ -25,12 +27,12 @@ interface ChapterTabsProps {
 const FOCUS = 'outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--book-focus)]';
 
 /** Fore-edge index tabs, one per chapter; Contents comes first. */
-export function ChapterTabs({ items, hidden, onSelect, onMore }: ChapterTabsProps) {
+export function ChapterTabs({ items, hidden, underCover = false, onSelect, onMore }: ChapterTabsProps) {
   const { t } = useTranslation();
   return (
     <div
       className="absolute flex flex-col"
-      style={{ top: TABS.top, left: `calc(100% - ${TABS.overlap}px)`, gap: TABS.gap, zIndex: TABS.z }}
+      style={{ top: TABS.top, left: `calc(100% - ${TABS.overlap}px)`, gap: TABS.gap, zIndex: TABS.z, clipPath: underCover ? UNDER_COVER_CLIP : undefined }}
     >
       {items.map((item) => {
         const coloured = item.kind === 'chapter' && item.colour !== undefined;
@@ -84,8 +86,8 @@ export function ChapterTabs({ items, hidden, onSelect, onMore }: ChapterTabsProp
           type="button"
           data-testid="more-tabs"
           onClick={onMore}
-          className={`ml-3.5 text-[var(--book-desk-muted)] ${FOCUS}`}
-          style={{ writingMode: 'vertical-rl', font: TAB_STYLE.moreFont, padding: '4px 0' }}
+          className={`text-[var(--book-desk-muted)] ${FOCUS}`}
+          style={{ writingMode: 'vertical-rl', font: TAB_STYLE.moreFont, padding: '4px 0', marginLeft: TABS.moreInset }}
         >
           {t('book.tabs.more', { count: hidden })}
         </button>

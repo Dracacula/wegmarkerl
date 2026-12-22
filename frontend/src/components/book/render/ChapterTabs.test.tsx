@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { setAppLocale } from '@/i18n';
 import { DIVIDER_STYLES, PHONE_FLAGS } from '../config/chapterTabs';
-import { BOOK_LAYERS, TABS } from '../config/shell';
+import { BOOK_FRAME, BOOK_LAYERS, TABS } from '../config/shell';
 import type { TabItem } from '../domain/bookNavigation';
 import { ChapterEdgeBand } from './ChapterEdgeBand';
 import { ChapterTabs } from './ChapterTabs';
@@ -92,6 +92,15 @@ describe('fore-edge chapter tabs', () => {
     expect(onSelect).toHaveBeenCalledWith(items[2]);
   });
 
+  it('starts at the paper edge and tucks under the closed cover, like the markers over it', () => {
+    const { rerender } = render(<ChapterTabs items={items} hidden={0} onSelect={vi.fn()} onMore={vi.fn()} />);
+    const strip = screen.getByTestId('contents-tab').parentElement!;
+    expect(strip.style.left).toBe(`calc(100% - ${BOOK_FRAME.margin}px)`);
+    expect(strip.style.clipPath).toBe('');
+    rerender(<ChapterTabs items={items} hidden={0} underCover onSelect={vi.fn()} onMore={vi.fn()} />);
+    expect(strip.style.clipPath).toMatch(new RegExp(` ${BOOK_FRAME.margin}px\\)$`));
+  });
+
   it('sits above the today ribbon, on the book layer for chapter tabs', () => {
     mount();
     expect(screen.getAllByTestId('chapter-tab')[0].parentElement!.style.zIndex).toBe(String(TABS.z));
@@ -111,6 +120,14 @@ describe('phone chapter flags', () => {
     expect(screen.getAllByTestId('chapter-flag')[1].style.background).toContain('--book-tab-navy');
     fireEvent.click(strip);
     expect(onOpen).toHaveBeenCalledOnce();
+  });
+
+  it('reaches back to the paper edge, but not over the closed cover', () => {
+    const { rerender } = render(<PhoneChapterFlags items={items} onOpen={vi.fn()} />);
+    expect(screen.getAllByTestId('chapter-flag')[0].style.width).toContain(`${BOOK_FRAME.margin}px`);
+    for (const flag of screen.getAllByTestId('chapter-flag')) expect(flag.style.clipPath).toMatch(/ 0(px)?\)$/);
+    rerender(<PhoneChapterFlags items={items} underCover onOpen={vi.fn()} />);
+    expect(screen.getAllByTestId('chapter-flag')[0].style.width).toBe(`${PHONE_FLAGS.width}px`);
   });
 
   describe('over an item near the page edge', () => {

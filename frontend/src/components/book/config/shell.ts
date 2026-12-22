@@ -80,7 +80,8 @@ export const PAGE_STACK = { maxSteps: 8 } as const;
 
 export const TABS = {
   top: 34,
-  overlap: 9,
+  /** The strip starts where the paper ends; the closed cover's board covers this much of it. */
+  overlap: BOOK_FRAME.margin,
   gap: 5,
   minHeight: 74,
   maxHeight: 92,
@@ -88,9 +89,13 @@ export const TABS = {
   labelLines: 3,
   labelMax: 68,
   labelLineHeight: 1.15,
+  moreInset: 9,
   maxVisible: 6,
   z: BOOK_LAYERS.chapterTabs,
 } as const;
+
+/** Cuts the chapter tabs where the closed board ends; the other sides stay open for shadows and the focus ring. */
+export const UNDER_COVER_CLIP = `inset(-100% -100% -100% ${TABS.overlap}px)`;
 
 /** The ribbons. Page units; `foot` is screen px. */
 export const RIBBON = {
@@ -122,8 +127,8 @@ export const LIGHTBOX = { maxImageVh: 82, maxImageVw: 92, maxImagePx: 1200, scal
 
 export const TAB_STYLE = {
   padY: 12,
-  padLeft: 7,
-  padRight: 6,
+  padLeft: 4,
+  padRight: 4,
   radius: '0 7px 7px 0',
   font: '600 11.5px var(--font-label)',
   moreFont: '500 11.5px var(--font-label)',

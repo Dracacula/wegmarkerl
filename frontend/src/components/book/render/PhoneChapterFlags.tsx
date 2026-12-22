@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { PHONE_FLAGS } from '../config/chapterTabs';
 import { CHAPTER_COLOUR_TOKENS } from '../config/contentsDesigns';
-import { BOOK_LAYERS, BOOK_SCALE_VAR, FOCUS } from '../config/shell';
+import { BOOK_FRAME, BOOK_LAYERS, BOOK_SCALE_VAR, FOCUS } from '../config/shell';
 import type { TabItem } from '../domain/bookNavigation';
 import { useYieldingPress } from '../yieldToItem';
 
@@ -12,10 +12,12 @@ interface Props {
   inert?: boolean;
   /** While designing, the today ribbon on the open page may lie under the strip's press area and goes first. */
   behindRibbon?: boolean;
+  /** The book is closed: its board covers the paper edge the flags start at. */
+  underCover?: boolean;
 }
 
 /** The chapter tabs on a phone: one strip of colour flags beside the page. A tap anywhere on it opens the chapter list, which names them. */
-export function PhoneChapterFlags({ items, onOpen, inert = false, behindRibbon = false }: Props) {
+export function PhoneChapterFlags({ items, onOpen, inert = false, behindRibbon = false, underCover = false }: Props) {
   const { t } = useTranslation();
   const press = useYieldingPress();
   return (
@@ -41,10 +43,11 @@ export function PhoneChapterFlags({ items, onOpen, inert = false, behindRibbon =
             data-active={item.active ? 'true' : undefined}
             className="block"
             style={{
-              width: PHONE_FLAGS.width,
+              width: underCover ? PHONE_FLAGS.width : `calc(${PHONE_FLAGS.width}px + ${BOOK_FRAME.margin}px * var(${BOOK_SCALE_VAR}, 1))`,
               height: PHONE_FLAGS.flagH,
               borderRadius: PHONE_FLAGS.radius,
               background: item.colour ? CHAPTER_COLOUR_TOKENS[item.colour] : 'var(--book-paper-warm)',
+              clipPath: PHONE_FLAGS.clip,
               boxShadow: item.active ? PHONE_FLAGS.activeShadow : PHONE_FLAGS.shadow,
             }}
           />
