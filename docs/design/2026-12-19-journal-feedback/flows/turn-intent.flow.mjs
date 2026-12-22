@@ -8,6 +8,7 @@ const DRAG_DELTA = { x: 36, y: 48 };
 const DRAG_TOLERANCE_PX = 12;
 const STEP_MS = 16;
 const SETTLE_MS = 250;
+const STILL_PX = 1;
 /** The book follows the tray's new height a moment after a press (`DOUBLE_PRESS_MS`). */
 const RESCALE_WAIT_MS = 700;
 const SPOT_GRID = 14;
@@ -150,14 +151,20 @@ async function run(page, input) {
   const start = await stableBox(note);
   const placed = await placeOnPage(note);
 
-  // Design mode: a drag on an unselected element moves it and never turns.
-  const from = centre(start);
+  // Design mode: a drag on an unselected element only selects it, the next one moves it, and neither turns.
+  const first = centre(start);
+  await input.drag(first, { x: first.x + DRAG_DELTA.x, y: first.y + DRAG_DELTA.y });
+  await page.waitForTimeout(RESCALE_WAIT_MS);
+  const unmoved = movedOnPage(placed, await placeOnPage(note));
+  assert.ok(Math.abs(unmoved.x) <= STILL_PX && Math.abs(unmoved.y) <= STILL_PX, `${label}: dragging an unselected note moved it by ${JSON.stringify(unmoved)}`);
+  await page.getByTestId('item-tag').waitFor({ timeout: LIMITS.waitMs });
+  await expectNoTurn(page, keys, `${label}: dragging an unselected element`);
+  const from = centre(await stableBox(note));
   await input.drag(from, { x: from.x + DRAG_DELTA.x, y: from.y + DRAG_DELTA.y });
   await page.waitForTimeout(SETTLE_MS);
   const moved = movedOnPage(placed, await placeOnPage(note));
-  assert.ok(Math.abs(moved.x - DRAG_DELTA.x) <= DRAG_TOLERANCE_PX && Math.abs(moved.y - DRAG_DELTA.y) <= DRAG_TOLERANCE_PX, `${label}: dragging an unselected note moved it by ${JSON.stringify(moved)}, expected about ${JSON.stringify(DRAG_DELTA)}`);
-  await expectNoTurn(page, keys, `${label}: dragging an unselected element`);
-  await page.getByTestId('item-tag').waitFor({ timeout: LIMITS.waitMs });
+  assert.ok(Math.abs(moved.x - DRAG_DELTA.x) <= DRAG_TOLERANCE_PX && Math.abs(moved.y - DRAG_DELTA.y) <= DRAG_TOLERANCE_PX, `${label}: dragging the selected note moved it by ${JSON.stringify(moved)}, expected about ${JSON.stringify(DRAG_DELTA)}`);
+  await expectNoTurn(page, keys, `${label}: dragging a selected element`);
 
   // With a selection, a swipe on empty paper only deselects.
   const spot = await emptyPaperSpot(page);
@@ -179,13 +186,18 @@ async function run(page, input) {
   await expectNoTurn(page, keys, `${label}: a swipe on paper while a note was being edited`);
   await page.keyboard.press('Escape');
 
-  // Nothing selected, nothing edited: empty paper turns.
+  // Nothing selected, nothing edited: a drag on empty paper turns, with a finger or a mouse; a mouse click there does not.
   await page.mouse.move(0, 0);
   const free = await emptyPaperSpot(page);
+  if (input.kind === 'mouse') {
+    await input.tap(free.x, free.y);
+    await expectNoTurn(page, keys, 'mouse: a click on empty paper');
+    await page.waitForTimeout(RESCALE_WAIT_MS);
+  }
   await input.drag(free, { x: free.x - SWIPE_PX, y: free.y });
   await waitForTurnEnd(page);
   await page.waitForTimeout(SETTLE_MS);
-  assert.notEqual(await pageKeys(page), keys, `${label}: a swipe on empty paper did not turn the page`);
+  assert.notEqual(await pageKeys(page), keys, `${label}: a drag on empty paper did not turn the page`);
 
   if (input.kind === 'touch') {
     const before = await pageKeys(page);

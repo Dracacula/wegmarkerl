@@ -5,6 +5,7 @@ const PHONE_MAX_WIDTH = 600;
 const DRAG_STEPS = 14;
 const STEP_MS = 16;
 const SETTLE_MS = 300;
+const RESCALE_WAIT_MS = 700;
 const INSIDE_SLACK_PX = 1.5;
 const PAST_GUTTER_PX = 8;
 const OVERHANG_PX = 10;
@@ -35,6 +36,14 @@ async function dragFromTo(page, from, to) {
   }
   await page.mouse.up();
   await page.waitForTimeout(SETTLE_MS);
+}
+
+/** Only a selected item moves: press it first, and wait past the double press. */
+async function selectThenDrag(page, from, to) {
+  await page.mouse.click(from.x, from.y);
+  await page.getByTestId('item-tag').waitFor({ timeout: LIMITS.waitMs });
+  await page.waitForTimeout(RESCALE_WAIT_MS);
+  await dragFromTo(page, from, to);
 }
 
 async function enterDesign(page) {
@@ -71,7 +80,7 @@ async function crossGutter(page, shot, saves) {
   const item = left.elements.filter((e) => e.uncovered && e.w < left.w * MAX_ELEMENT_SHARE).sort((a, b) => a.w - b.w)[0];
   const centre = { x: item.x + item.w / 2, y: item.y + item.h / 2 };
   const target = { x: right.x + item.w / 2 + PAST_GUTTER_PX, y: centre.y };
-  await dragFromTo(page, centre, target);
+  await selectThenDrag(page, centre, target);
   const moved = await spreadNodes(page);
   const [, rightNow] = moved;
   const landed = rightNow.elements.find((e) => e.id === item.id);
@@ -97,7 +106,7 @@ async function overhangStays(page, shot, saves) {
   const item = left.elements.filter((e) => e.uncovered && e.w < left.w * MAX_ELEMENT_SHARE).sort((a, b) => a.w - b.w)[0];
   const centre = { x: item.x + item.w / 2, y: item.y + item.h / 2 };
   const target = { x: left.x + left.w - OVERHANG_PX, y: centre.y };
-  await dragFromTo(page, centre, target);
+  await selectThenDrag(page, centre, target);
   const after = await spreadNodes(page);
   const stayed = after[0].elements.find((e) => e.id === item.id);
   assert.ok(stayed, 'an item whose centre stays on its page changed page');

@@ -48,13 +48,14 @@ async function designTray(page) {
   const panel = testId(page, 'tray-panel');
   const box = await panel.boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  const extent = () => panel.evaluate((el) => ({ top: el.scrollTop, sideways: el.scrollWidth - el.clientWidth, down: el.scrollHeight - el.clientHeight }));
+  const extent = () => panel.evaluate((el) => ({ left: el.scrollLeft, sideways: el.scrollWidth - el.clientWidth, down: el.scrollHeight - el.clientHeight }));
   const before = await extent();
   await page.mouse.wheel(0, WHEEL_DELTA);
   await page.waitForTimeout(SETTLE_MS);
   const after = await extent();
-  assert.ok(before.sideways <= 1, `the Decor panel does not wrap onto rows (${before.sideways}px run past its side)`);
-  if (before.down > 1) assert.ok(after.top > before.top, `wheel did not scroll the Decor panel (scrollTop ${before.top} -> ${after.top})`);
+  // One row in a toolbox of fixed height: what does not fit scrolls in sideways, also with a plain mouse wheel.
+  assert.ok(before.down <= 1, `the Decor panel is more than one row (${before.down}px run past its bottom)`);
+  if (before.sideways > 1) assert.ok(after.left > before.left, `wheel did not scroll the Decor panel (scrollLeft ${before.left} -> ${after.left})`);
   await page.mouse.wheel(0, WHEEL_DELTA * 10);
   await page.mouse.wheel(0, WHEEL_DELTA * 10);
 

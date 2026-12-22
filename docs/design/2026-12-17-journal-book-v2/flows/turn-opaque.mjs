@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { LIMITS, openBook, pageBoxes, waitForTurnEnd } from './book.mjs';
 
-const GRAB = Object.freeze({ x: 0.85, y: 0.85 });
 const DRAG_STEPS = 14;
 const FOLLOW_SETTLE_MS = 350;
 const COVER_MID_MS = 330;
@@ -31,8 +30,10 @@ async function holdMidTurn(page, shot, label) {
       }),
   );
   const right = pages.at(-1);
-  const startX = right.left + right.width * GRAB.x;
-  const y = right.top + right.height * GRAB.y;
+  // A mouse turns a page by its bottom outer curl only.
+  const curl = await page.getByTestId('book-turn-next').boundingBox();
+  const startX = curl.x + curl.width / 2;
+  const y = curl.y + curl.height / 2;
   const endX = right.left;
   await page.mouse.move(startX, y);
   await page.mouse.down();

@@ -11,6 +11,8 @@ const DRAG_STEPS = 14;
 const DRAG_DELTA = { x: 70, y: 50 };
 const MOVE_MIN_PX = 25;
 const OVERHANG_CAP = 0.45;
+/** Over the spine a sticky may hang further, up to half. */
+const SPINE_CAP = 0.5;
 const TOLERANCE_PX = 1.5;
 const PERSIST_TOLERANCE_PCT = 0.5;
 const MIN_HIT_PX = 44;
@@ -124,7 +126,7 @@ async function run(page, baseUrl, shot, touch, cdp, label) {
     }
     assert.equal(await sticky(page).evaluate((el) => getComputedStyle(el).pointerEvents), 'none', `${label}: markers take presses in reading mode`);
     assert.match(await sticky(page).innerText(), /camera/, `${label}: the sticky shows no text`);
-    const family = await sticky(page).locator('span').first().evaluate((el) => getComputedStyle(el).fontFamily);
+    const family = await sticky(page).getByTestId('sticky-paper').evaluate((el) => getComputedStyle(el).fontFamily);
     assert.match(family, /Kalam/i, `${label}: the sticky is not set in the handwriting font`);
     await shot(`${label}-markers-reading`);
 
@@ -174,14 +176,27 @@ async function run(page, baseUrl, shot, touch, cdp, label) {
     assert.equal(await position(page), counter, `${label}: dragging the sticky turned the page`);
     assert.equal(await sticky(page).getAttribute('data-selected'), 'true', `${label}: the sticky lost its selection`);
 
-    // A drag far past the page edge stops at the overhang cap.
-    const towards = leaf.x + leaf.width / 2 < 640 ? 1 : 1279;
-    await input.drag(centre(moved.box), { x: towards, y: centre(moved.box).y });
-    await page.waitForTimeout(SETTLE_MS);
-    const capped = await stickyShare(page);
-    const overhang = towards < 640 ? capped.leaf.x - capped.box.x : capped.box.x + capped.box.width - (capped.leaf.x + capped.leaf.width);
-    assert.ok(overhang <= OVERHANG_CAP * capped.box.width + TOLERANCE_PX, `${label}: ${overhang.toFixed(1)}px of a ${capped.box.width.toFixed(1)}px sticky hang past the page`);
-    if (!touch) assert.ok(Math.abs(overhang - OVERHANG_CAP * capped.box.width) <= TOLERANCE_PX, `${label}: the drag did not reach the 45 % cap (${overhang.toFixed(1)}px)`);
+    // A drag far past the page edge stops at the overhang cap: 45 % at an outer edge, 50 % over the spine.
+    const overhangAt = async (from, towards) => {
+      await input.drag(centre(from.box), { x: towards, y: centre(from.box).y });
+      await page.waitForTimeout(SETTLE_MS);
+      const at = await stickyShare(page);
+      const past = towards < 640 ? at.leaf.x - at.box.x : at.box.x + at.box.width - (at.leaf.x + at.leaf.width);
+      return { at, past, share: past / at.box.width };
+    };
+    let capped;
+    if (touch) {
+      // The phone shows one page: one of its two sides is the spine.
+      const one = await overhangAt(moved, 1);
+      const other = await overhangAt(one.at, 389);
+      for (const edge of [one, other]) assert.ok(edge.past <= SPINE_CAP * edge.at.box.width + TOLERANCE_PX, `${label}: ${edge.past.toFixed(1)}px of a ${edge.at.box.width.toFixed(1)}px sticky hang past the page`);
+      assert.ok(Math.min(one.share, other.share) <= OVERHANG_CAP + TOLERANCE_PX / one.at.box.width, `${label}: the sticky hangs more than 45 % past both sides`);
+      capped = other.at;
+    } else {
+      const outer = await overhangAt(moved, leaf.x + leaf.width / 2 < 640 ? 1 : 1279);
+      assert.ok(Math.abs(outer.past - OVERHANG_CAP * outer.at.box.width) <= TOLERANCE_PX, `${label}: the drag did not stop at the 45 % cap (${outer.past.toFixed(1)}px)`);
+      capped = outer.at;
+    }
 
     await input.drag(centre(capped.box), { x: leaf.x + leaf.width * 0.4, y: leaf.y + leaf.height * 0.4 });
     await page.waitForTimeout(SETTLE_MS);

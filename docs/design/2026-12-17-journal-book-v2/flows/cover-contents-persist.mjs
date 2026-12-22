@@ -131,7 +131,27 @@ async function reloadToCover(page) {
   await page.getByTestId('book-cover-face').waitFor({ timeout: LIMITS.waitMs });
 }
 
-export default async function ({ page, baseUrl, viewport, shot }) {
+/** Writes the book back as it was found, after a failure too. Leaving the journal first stops a pending autosave from overwriting it. */
+async function restoreBook(page, baseUrl, original) {
+  await page.waitForTimeout(SAVE_DEBOUNCE_MS);
+  await page.goto(`${baseUrl}/settings`);
+  const current = await api(page, 'GET', BOOK_ENDPOINT);
+  if (current.documentJson === original) return;
+  await api(page, 'PUT', BOOK_ENDPOINT, { documentJson: original, expectedRevision: current.revision });
+}
+
+export default async function (context) {
+  const { page, baseUrl } = context;
+  await openBook(page, baseUrl);
+  const original = (await api(page, 'GET', BOOK_ENDPOINT)).documentJson;
+  try {
+    await persist(context);
+  } finally {
+    await restoreBook(page, baseUrl, original);
+  }
+}
+
+async function persist({ page, baseUrl, viewport, shot }) {
   const desktop = viewport.width >= DESKTOP_MIN_WIDTH;
   await openBook(page, baseUrl);
 
@@ -200,7 +220,7 @@ export default async function ({ page, baseUrl, viewport, shot }) {
 
   await page.getByTestId('tray-tab-decor').click();
   await page.locator('[data-testid^="tray-item-sticker-"]').first().click();
-  await page.locator('[data-testid="book-contents"] ~ [data-element-type="sticker"]').first().waitFor({ timeout: LIMITS.waitMs });
+  await page.locator('[data-testid="book-contents"] ~ * [data-element-type="sticker"]').first().waitFor({ timeout: LIMITS.waitMs });
   await until(page, 'the decor sticker', (book) => book.contents.decor.length === 1 && book.contents.decor[0].type === 'sticker');
   await shot('contents-design');
 

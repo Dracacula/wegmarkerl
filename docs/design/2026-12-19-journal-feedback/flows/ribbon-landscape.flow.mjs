@@ -1,6 +1,5 @@
 import { tmpdir } from 'node:os';
 import assert from 'node:assert/strict';
-import { closeSheet, openSheet } from '../../2026-12-20-journal-phone-topbar/flows/pageSheet.mjs';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { LIMITS, MOBILE_SIZE, openBook, testId, waitForTurnEnd } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
@@ -58,35 +57,51 @@ async function todayTrip(page) {
   assert.fail('demo precondition: no trip with a journal chapter covers today');
 }
 
-async function currentStrip(page) {
-  const sheet = await openSheet(page);
-  const label = await sheet.locator('[data-testid="page-rail-item"][aria-current="page"]').getAttribute('aria-label');
-  await closeSheet(page);
-  return label;
-}
 const pageKeys = (page) =>
   page.locator('[data-testid="book-page"]').evaluateAll((nodes, layers) => nodes.filter((n) => !n.closest(layers)).map((n) => n.dataset.pageKey).join('|'), TURN_LAYERS);
 const visiblePage = (page) => page.locator('[data-testid="book-page"]:not([data-testid="book-turn"] *)').first();
+const ribbonParts = (page) => page.locator('[data-testid^="today-ribbon"]');
+
+/** The ribbon lies on today's page only: none on the way there, then turn until it shows. */
+async function turnToToday(page, dayNumber) {
+  assert.equal(await ribbonParts(page).count(), 0, 'a ribbon is drawn on a page that is not today');
+  for (let turns = 0; turns < LIMITS.maxTurns; turns += 1) {
+    await page.keyboard.press('ArrowRight');
+    await waitForTurnEnd(page);
+    await page.waitForTimeout(SETTLE_MS);
+    if ((await page.getByTestId('today-ribbon-label').count()) > 0) break;
+  }
+  const label = await page.getByTestId('today-ribbon-label').textContent();
+  assert.match(label, new RegExp(`Today: Day ${dayNumber}\\b`), `the ribbon does not name today: ${label}`);
+}
+
+/** In read mode the ribbon only marks the page: no control, nothing to focus. */
+const assertInert = async (locator, what) => {
+  const state = await locator.evaluate((el) => ({ control: !!el.closest('button, a') || !!el.querySelector('button, a'), cursor: getComputedStyle(el).cursor }));
+  assert.ok(!state.control && state.cursor !== 'pointer', `${what} is still a control: ${JSON.stringify(state)}`);
+};
 
 async function assertRibbonGeometry(page) {
   const tail = page.getByTestId('today-ribbon');
   const box = await tail.boundingBox();
   const pageBox = await visiblePage(page).boundingBox();
-  assert.ok(box.width >= MIN_HIT_PX - 0.5 && box.height >= MIN_HIT_PX - 0.5, `the ribbon tail target is ${box.width} × ${box.height}, under ${MIN_HIT_PX} px`);
   const third = pageBox.width / 3;
   assert.ok(box.x >= pageBox.x + third - TOLERANCE && box.x + box.width <= pageBox.x + 2 * third + TOLERANCE, 'the ribbon tail is not in the middle third of the page');
   assert.ok(box.x - pageBox.x >= EDGE_TAP_PX && pageBox.x + pageBox.width - (box.x + box.width) >= EDGE_TAP_PX, 'the ribbon tail reaches into an edge-tap zone');
   const owner = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('[data-testid]')?.dataset.testid, centre(box));
   assert.equal(owner, 'today-ribbon', `something lies over the ribbon tail: ${owner}`);
-  assert.equal(await tail.evaluate((el) => getComputedStyle(el).cursor), 'pointer', 'the ribbon tail has no pointer cursor');
+  await assertInert(tail, 'the ribbon tail');
 
-  const head = await page.getByTestId('today-ribbon-head').boundingBox();
-  assert.ok(head.width >= 12 && head.width <= 14, `the ribbon head is ${head.width} px wide, expected 13`);
+  const headButton = page.getByTestId('today-ribbon-head');
+  assert.match(await headButton.innerText(), /today/i, 'the phone ribbon head is not the "Today" tab');
+  await assertInert(headButton, 'the "Today" tab');
+  const target = await headButton.boundingBox();
+  const head = await headButton.locator('span').first().boundingBox();
   assert.ok(head.y < pageBox.y, 'the ribbon head does not peek over the page head edge');
   assert.ok(head.y + head.height - pageBox.y <= pageBox.width * PAGE_MARGIN_SHARE, 'the ribbon head reaches below the head margin');
   const elements = await page.locator('[data-testid="book-page"] [data-element-id]').evaluateAll((nodes) =>
     nodes.map((node) => { const r = node.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; }));
-  assert.deepEqual(elements.filter((rect) => overlaps(rect, head)), [], 'the ribbon head overlaps page content');
+  assert.deepEqual(elements.filter((rect) => overlaps(rect, target)), [], 'the ribbon head overlaps page content');
   assert.ok(box.y >= pageBox.y + pageBox.height - TOLERANCE, 'the ribbon tail target reaches into the page and can steal taps from its content');
   assert.equal(await page.getByTestId('page-strip').count(), 0, 'the page strip is still drawn');
   const viewport = page.viewportSize();
@@ -98,24 +113,22 @@ async function portrait(page, baseUrl, shot, touch, { tripId, dayNumber }) {
   await openBook(page, baseUrl, `/journal/${tripId}`);
   await page.getByTestId('book-page').first().waitFor({ timeout: LIMITS.waitMs });
   await page.waitForTimeout(SETTLE_MS);
-  const todayLabel = `Day ${dayNumber}`;
-  assert.notEqual(await currentStrip(page), todayLabel, 'demo precondition: the chapter opens on today');
+  await turnToToday(page, dayNumber);
   const box = await assertRibbonGeometry(page);
   await shot('ribbon-portrait');
 
-  await touch.tap(centre(box));
-  await waitForTurnEnd(page);
-  await page.waitForTimeout(SETTLE_MS);
-  assert.equal(await currentStrip(page), todayLabel, 'tapping the ribbon did not show today');
-
   const here = await pageKeys(page);
-  await touch.swipe(centre(await page.getByTestId('today-ribbon').boundingBox()), -SWIPE_PX);
+  await touch.tap(centre(box));
+  await page.waitForTimeout(SETTLE_MS);
+  await waitForTurnEnd(page);
+  assert.equal(await pageKeys(page), here, 'a tap on the ribbon turned the page');
+
+  await touch.swipe(centre(box), -SWIPE_PX);
   await waitForTurnEnd(page);
   await page.waitForTimeout(SETTLE_MS);
   assert.notEqual(await pageKeys(page), here, 'a swipe that starts on the ribbon did not turn the page');
-  assert.notEqual(await currentStrip(page), todayLabel, 'a swipe that starts on the ribbon jumped to today');
-
-  await touch.tap(centre(await page.getByTestId('today-ribbon').boundingBox()));
+  assert.equal(await ribbonParts(page).count(), 0, 'the ribbon followed to a page that is not today');
+  await page.keyboard.press('ArrowLeft');
   await waitForTurnEnd(page);
 }
 
@@ -161,16 +174,20 @@ async function landscape(page, shot) {
 }
 
 async function desktop(page, baseUrl, shot) {
-  const { tripId } = await todayTrip(page);
+  const { tripId, dayNumber } = await todayTrip(page);
   await openBook(page, baseUrl, `/journal/${tripId}`);
   await page.getByTestId('book-page').first().waitFor({ timeout: LIMITS.waitMs });
   await page.waitForTimeout(SETTLE_MS);
+  await turnToToday(page, dayNumber);
   const ribbon = page.getByTestId('today-ribbon');
-  assert.equal(await page.getByTestId('today-ribbon-head').count(), 0, 'the desk ribbon grew a phone head tab');
-  assert.equal(await ribbon.getAttribute('data-turn-through'), null, 'the desk ribbon became a swipe-through control');
+  const strip = await page.getByTestId('today-ribbon-strip').boundingBox();
+  const paper = await visiblePage(page).boundingBox();
+  assert.ok(Math.abs(strip.width - 13 * (paper.width / 492)) <= TOLERANCE * 2, `the desk ribbon is ${strip.width} px wide`);
+  await assertInert(ribbon, 'the desk ribbon tail');
+  assert.ok(strip.y < paper.y && strip.y + strip.height > paper.y + paper.height, 'the desk ribbon does not run from above the page to below it');
+  assert.equal(await page.getByTestId('today-ribbon-head').count(), 1, 'the desk ribbon has no head to press');
   const box = await ribbon.boundingBox();
   const frame = await page.getByTestId('book-frame').boundingBox();
-  assert.ok(Math.abs(box.width - 13) <= TOLERANCE * 2, `the desk ribbon is ${box.width} px wide`);
   assert.ok(box.y + box.height > frame.y + frame.height, 'the desk ribbon tail no longer hangs below the book');
   await testId(page, 'design-toggle').click();
   await page.locator('[data-testid=\"design-toggle\"][aria-checked=\"true\"]').waitFor({ timeout: LIMITS.waitMs });

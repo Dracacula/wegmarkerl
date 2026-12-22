@@ -134,7 +134,7 @@ async function run(page, baseUrl, shot, touch, cdp, label) {
       assert.match(await sticky.node.innerText(), /camera/, `${label}: the typed text is not on the sticky`);
   
       // A tint is one undo step.
-      const paper = () => sticky.node.locator('span').first().evaluate((el) => getComputedStyle(el).backgroundColor);
+      const paper = () => sticky.node.getByTestId('sticky-paper').locator(':scope > div').first().evaluate((el) => getComputedStyle(el).backgroundColor);
       const butter = await paper();
       await input.press(page.getByTestId('marker-tint-rose'));
       assert.notEqual(await paper(), butter, `${label}: the tint did not change`);

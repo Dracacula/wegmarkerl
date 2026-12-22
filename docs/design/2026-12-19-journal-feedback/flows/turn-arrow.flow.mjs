@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import { LIMITS, MOBILE_SIZE, openBook, pageBoxes, turn, waitForTurnEnd } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
 
 const PHONE_MAX_WIDTH = 600;
-const NEAR_PX = 72;
-const NEAR_PROBE_PX = 40;
-const FAR_PROBE_PX = 150;
-const FADE_WAIT_MS = 320;
+const CURL_SETTLE_MS = 320;
 const SETTLE_MS = 300;
-const TRACK_TOLERANCE_PX = 3;
+const TARGET_PX = 44;
+const REST_PX = 12;
+const HOVER_PX = 28;
+const SIZE_TOLERANCE_PX = 1.5;
 const TAB_LIMIT = 60;
 const SWIPE_PX = 220;
 const DRAG_STEPS = 10;
@@ -16,6 +16,7 @@ const SPOT_GRID = 14;
 const TURN_LAYERS = '[data-testid="book-turn"], [data-testid="book-board"], [data-testid="book-fade"]';
 
 const NEXT = 'book-turn-next';
+const PREV = 'book-turn-prev';
 const pause = (ms = STEP_MS) => new Promise((resolve) => setTimeout(resolve, ms));
 const pageKeys = (page) =>
   page.locator('[data-testid="book-page"]').evaluateAll((nodes, layers) => nodes.filter((n) => !n.closest(layers)).map((n) => n.dataset.pageKey).join('|'), TURN_LAYERS);
@@ -34,27 +35,32 @@ const rightLeaf = async (page) => {
   return box;
 };
 
-/** What a reader sees: drawn (opacity 1) and the topmost thing under its centre. */
-async function arrowState(page, id) {
-  await page.waitForTimeout(FADE_WAIT_MS);
+/** What a reader sees: the press area, whether it is the topmost thing there, and how big the lifted paper is drawn. */
+async function curlState(page, id) {
+  await page.waitForTimeout(CURL_SETTLE_MS);
   return page.evaluate((testId) => {
     const el = document.querySelector(`[data-testid="${testId}"]`);
     if (!el) return { present: false };
     const r = el.getBoundingClientRect();
+    const paper = el.querySelector('span').getBoundingClientRect();
     const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-    return { present: true, opacity: Number(getComputedStyle(el).opacity), hittable: !!hit && (hit === el || el.contains(hit)), box: { x: r.x, y: r.y, width: r.width, height: r.height } };
+    return { present: true, opacity: Number(getComputedStyle(el).opacity), hittable: !!hit && (hit === el || el.contains(hit)), drawn: paper.width, box: { x: r.x, y: r.y, width: r.width, height: r.height } };
   }, id);
 }
 
-async function expectHidden(page, label) {
-  const s = await arrowState(page, NEXT);
-  assert.ok(!s.present || (s.opacity === 0 && !s.hittable), `${label}: the turn arrow is drawn (${JSON.stringify(s)})`);
+async function expectCurl(page, id, label) {
+  const s = await curlState(page, id);
+  assert.ok(s.present && s.opacity === 1 && s.hittable, `${label}: the page curl is not shown (${JSON.stringify(s)})`);
+  return s;
 }
 
-async function expectShown(page, label) {
-  const s = await arrowState(page, NEXT);
-  assert.ok(s.present && s.opacity === 1 && s.hittable, `${label}: the turn arrow is not shown (${JSON.stringify(s)})`);
-  return s;
+/** The curl sits in the bottom outer corner of its page. */
+async function assertInCorner(page, id, side, label) {
+  const { box } = await expectCurl(page, id, label);
+  const leaf = await page.getByTestId(`book-leaf-${side}`).boundingBox();
+  const outer = side === 'right' ? leaf.x + leaf.width - (box.x + box.width) : box.x - leaf.x;
+  assert.ok(Math.abs(outer) <= SIZE_TOLERANCE_PX && Math.abs(leaf.y + leaf.height - (box.y + box.height)) <= SIZE_TOLERANCE_PX, `${label}: the curl is not in the bottom outer corner`);
+  assert.ok(Math.abs(box.width - TARGET_PX) <= SIZE_TOLERANCE_PX && Math.abs(box.height - TARGET_PX) <= SIZE_TOLERANCE_PX, `${label}: the curl's press area is ${box.width} x ${box.height}`);
 }
 
 async function toSpread(page) {
@@ -75,49 +81,39 @@ async function desktop(page, baseUrl, shot) {
   const midY = leaf.y + leaf.height / 2;
 
   await page.mouse.move(leaf.x + leaf.width / 2, midY);
-  await expectHidden(page, 'at rest');
-  await shot('hidden');
-
-  await page.mouse.move(edgeX - NEAR_PX + 4, midY, { steps: 4 });
-  await expectShown(page, `${NEAR_PX - 4} px from the edge`);
-  await page.mouse.move(edgeX - NEAR_PX - 8, midY, { steps: 4 });
-  await expectHidden(page, `${NEAR_PX + 8} px from the edge`);
-  await page.mouse.move(edgeX - FAR_PROBE_PX, midY, { steps: 4 });
-  await expectHidden(page, `${FAR_PROBE_PX} px from the edge`);
-
-  await page.mouse.move(edgeX - NEAR_PROBE_PX, midY, { steps: 4 });
-  await expectShown(page, 'near the edge');
-  await shot('near');
-  const high = leaf.y + leaf.height * 0.3;
-  await page.mouse.move(edgeX - NEAR_PROBE_PX, high, { steps: 6 });
-  const tracked = await expectShown(page, 'near the edge, moved up');
-  assert.ok(Math.abs(tracked.box.y + tracked.box.height / 2 - high) <= TRACK_TOLERANCE_PX, `the arrow did not follow the pointer: centre ${tracked.box.y + tracked.box.height / 2}, pointer ${high}`);
-  const lowest = leaf.y + leaf.height - 2;
-  await page.mouse.move(edgeX - NEAR_PROBE_PX, lowest, { steps: 6 });
-  const clamped = await expectShown(page, 'near the bottom');
-  assert.ok(clamped.box.y + clamped.box.height <= leaf.y + leaf.height, 'the arrow left the page at the bottom');
-
-  await setTheme(page, true);
-  await page.mouse.move(edgeX - NEAR_PROBE_PX, midY, { steps: 4 });
-  await expectShown(page, 'dark mode');
-  await shot('near-dark');
-  await setTheme(page, false);
-
-  assert.equal(await page.locator('[data-testid="book-leaf-right"] [style*="clip-path"]').count(), 0, 'a corner curl is still drawn');
+  await assertInCorner(page, NEXT, 'right', 'next curl at rest');
+  await assertInCorner(page, PREV, 'left', 'previous curl at rest');
+  const rest = await curlState(page, NEXT);
+  assert.ok(Math.abs(rest.drawn - REST_PX) <= SIZE_TOLERANCE_PX, `at rest the curl is ${rest.drawn}px, expected ${REST_PX}`);
+  await shot('rest');
 
   const center = (box) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
-  const live = await expectShown(page, 'before the click');
+  await page.mouse.move(center(rest.box).x, center(rest.box).y, { steps: 4 });
+  const hovered = await curlState(page, NEXT);
+  assert.ok(hovered.drawn > rest.drawn && hovered.drawn <= HOVER_PX + SIZE_TOLERANCE_PX, `hover draws the curl ${hovered.drawn}px after ${rest.drawn}px`);
+  await shot('hover');
+
+  await setTheme(page, true);
+  await expectCurl(page, NEXT, 'dark mode');
+  await shot('hover-dark');
+  await setTheme(page, false);
+
+  // The outer page edge away from the corner is plain paper: no button follows the pointer there.
+  await page.mouse.move(edgeX - 20, midY, { steps: 4 });
+  const away = await curlState(page, NEXT);
+  assert.ok(Math.abs(away.box.y - rest.box.y) <= SIZE_TOLERANCE_PX && Math.abs(away.drawn - rest.drawn) <= SIZE_TOLERANCE_PX, 'the curl left its corner when the pointer neared the edge');
+
   const before = await pageKeys(page);
-  await page.mouse.move(center(live.box).x, center(live.box).y);
+  await page.mouse.move(center(away.box).x, center(away.box).y);
   await page.mouse.down();
   await page.waitForTimeout(120);
   await shot('pressed');
   await page.mouse.up();
   await waitForTurnEnd(page);
   await page.waitForTimeout(SETTLE_MS);
-  assert.notEqual(await pageKeys(page), before, 'clicking the turn arrow did not turn the page');
+  assert.notEqual(await pageKeys(page), before, 'clicking the page curl did not turn the page');
 
-  // Keyboard: Tab reaches the arrow while the pointer is elsewhere, and it is drawn while focused.
+  // Keyboard: Tab reaches the curl while the pointer is elsewhere, and it lifts while focused.
   await page.mouse.move(leaf.x + leaf.width / 2, midY);
   await page.evaluate(() => document.activeElement?.blur());
   let focused = false;
@@ -125,12 +121,12 @@ async function desktop(page, baseUrl, shot) {
     await page.keyboard.press('Tab');
     focused = await page.evaluate((id) => document.activeElement?.dataset?.testid === id, NEXT);
   }
-  assert.ok(focused, 'Tab never reached the turn arrow');
-  await expectShown(page, 'keyboard focus');
+  assert.ok(focused, 'Tab never reached the page curl');
+  assert.ok((await expectCurl(page, NEXT, 'keyboard focus')).drawn > REST_PX + SIZE_TOLERANCE_PX, 'the focused curl did not lift');
   await shot('focus');
   await page.evaluate(() => document.activeElement?.blur());
 
-  // An element selected in design mode keeps the arrow away.
+  // An element selected in design mode owns the corner: the curl takes no press.
   await page.getByTestId('design-toggle').click();
   try {
     const spot = await page.evaluate(() => {
@@ -144,9 +140,8 @@ async function desktop(page, baseUrl, shot) {
     assert.ok(spot, 'no element to select on this spread');
     await page.mouse.click(spot.x, spot.y);
     await page.getByTestId('item-tag').waitFor({ timeout: LIMITS.waitMs });
-    const now = await rightLeaf(page);
-    await page.mouse.move(now.x + now.width - NEAR_PROBE_PX, now.y + now.height / 2, { steps: 4 });
-    await expectHidden(page, 'with an element selected');
+    const curl = await curlState(page, NEXT);
+    assert.ok(curl.present && !curl.hittable, `with an element selected the curl still takes presses (${JSON.stringify(curl)})`);
   } finally {
     await page.keyboard.press('Escape').catch(() => {});
     await page.getByTestId('design-toggle').click().catch(() => {});
@@ -178,8 +173,8 @@ async function phone(page, baseUrl) {
     await openBook(p, baseUrl);
     for (let i = 0; i < LIMITS.maxTurns && (await p.getByTestId('book-page').count()) === 0; i += 1) await turn(p, 'next');
     await pageBoxes(p);
-    assert.equal(await p.getByTestId('book-turn-next').count(), 0, 'the turn arrow is rendered on a touch device');
-    assert.equal(await p.getByTestId('book-turn-prev').count(), 0, 'the turn arrow is rendered on a touch device');
+    await p.getByTestId('book-turn-next').waitFor({ timeout: LIMITS.waitMs });
+    assert.equal(await p.getByTestId('book-turn-prev').count(), 1, 'the previous page curl is missing on a touch device');
     const before = await pageKeys(p);
     const spot = await p.evaluate((grid) => {
       const paper = document.querySelector('[data-testid="book-page"]');

@@ -11,6 +11,8 @@ const SWIPE_PX = 120;
 const MIN_FLAG_HEIGHT_PX = 28;
 const MIN_PLUS_SIZE_PX = 28;
 const MIN_PLUS_HIT_PX = 44;
+/** Layout rounding: a 28 px box can measure 27.9999. */
+const SUBPIXEL_PX = 0.01;
 const MENU_ITEMS = [/Change layout|Layout ändern/, /Arrange again|Neu anordnen/, /Duplicate page|Seite duplizieren/, /Move earlier|Weiter nach vorn/, /Move later|Weiter nach hinten/, /Delete page|Seite löschen/];
 const EMPTY_PAGE = /Empty, pick a layout|Leer, wähle ein Layout/;
 
@@ -227,7 +229,7 @@ async function desktop(page, shot) {
   for (const id of ['add-page-spine', 'add-page-fore-edge']) {
     assert.ok(await page.getByTestId(id).isVisible(), `${id} is not shown in design mode`);
     const plus = await page.getByTestId(id).boundingBox();
-    assert.ok(plus.width >= MIN_PLUS_SIZE_PX && plus.height >= MIN_PLUS_SIZE_PX, `${id} is ${plus.width}px wide: too small`);
+    assert.ok(plus.width >= MIN_PLUS_SIZE_PX - SUBPIXEL_PX && plus.height >= MIN_PLUS_SIZE_PX - SUBPIXEL_PX, `${id} is ${plus.width} x ${plus.height}px: too small`);
     const hit = await page.getByTestId(id).evaluate((el) => parseFloat(getComputedStyle(el, '::before').width) * Number(new DOMMatrix(getComputedStyle(el).transform).a));
     assert.ok(hit >= MIN_PLUS_HIT_PX - 1, `${id} has a ${hit}px touch target`);
   }
