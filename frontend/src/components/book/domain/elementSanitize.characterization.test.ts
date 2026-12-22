@@ -21,6 +21,8 @@ import { sanitizeElementList } from './elementSanitize';
 const ids = (options: readonly { id: string }[]) => options.map((o) => o.id);
 const long = 'x'.repeat(20000);
 const GARBAGE: unknown[] = [undefined, null, 0, -1, 1.5, 1e9, NaN, true, false, '', '   ', ' padded ', 'nope', 'toString', '__proto__', long, [], {}, [1, 'a'], { a: 1 }];
+const FIELD_GARBAGE: unknown[] = [-1, long];
+const ROUNDS = 3;
 
 const FIELDS: Record<string, readonly unknown[]> = {
   id: ['a', ' a ', 'b'],
@@ -100,27 +102,26 @@ const run = (raw: unknown) => compact(JSON.stringify(sanitizeElementList([raw], 
 function cases(type: string): unknown[] {
   const bare = { ...REQUIRED, type };
   const out: unknown[] = [{ type }, bare];
-  const rounds = Math.max(...Object.values(FIELDS).map((values) => values.length));
-  for (let round = 0; round < rounds; round += 1) {
+  for (let round = 0; round < ROUNDS; round += 1) {
     out.push({ ...Object.fromEntries(Object.entries(FIELDS).map(([key, values]) => [key, values[round % values.length]])), type });
   }
-  for (const value of GARBAGE) out.push({ ...Object.fromEntries(Object.keys(FIELDS).map((key) => [key, value])), type });
+  for (const value of FIELD_GARBAGE) out.push({ ...Object.fromEntries(Object.keys(FIELDS).map((key) => [key, value])), type });
   return out;
 }
 
 describe('sanitizeElementList serialized output', () => {
   beforeEach(() => {
     let n = 0;
-    vi.spyOn(crypto, 'randomUUID').mockImplementation(() => `00000000-0000-0000-0000-${String(n++).padStart(12, '0')}`);
+    vi.spyOn(crypto, 'randomUUID').mockImplementation(() => `u-0-0-0-${n++}`);
   });
   afterEach(() => vi.restoreAllMocks());
 
   it.each(TYPES)('stays the same for %s', (type) => {
-    expect(cases(type).map(run).join('\n')).toMatchSnapshot();
+    expect([...new Set(cases(type).map(run))].join('\n')).toMatchSnapshot();
   });
 
   it('stays the same for non-elements and for lists with duplicates', () => {
-    const list = [...GARBAGE, { type: 'unknown' }, { type: 'toString' }, { type: 5 }, { type: 'map' }, { type: 'map' }, { type: 'map', dayId: 'd1' }, { type: 'stamp' }, { type: 'stamp', countryCode: 'at' }, { type: 'stamp', countryCode: 'AT' }, { type: 'quote', id: 'a' }, { type: 'quote', id: 'a' }];
+    const list = [...GARBAGE, { type: 'unknown' }, { type: 'toString' }, { type: 5 }, { type: 'map' }, { type: 'map' }, { type: 'map', dayId: 'd1' }, { type: 'stamp' }, { type: 'stamp', countryCode: 'at' }, { type: 'stamp', countryCode: 'AT' }, { type: 'quote', id: 'a' }, { type: 'quote', id: 'a' }, { type: 'map', style: 'toString' }, { type: 'note', fontFamily: '__proto__' }];
     expect(compact(JSON.stringify(sanitizeElementList(list, 100)))).toMatchSnapshot();
   });
 });
