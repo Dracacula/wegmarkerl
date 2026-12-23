@@ -188,12 +188,13 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
   const actions = useMemo<BookActions>(
     () => ({
       openLightbox: lightbox.open,
+      openNote: lightbox.openNote,
       openCountry: (code) => onNavigateToAtlas(code),
       commitEdit: commitHistory,
       fitPhoto: (attachmentId) => fitPhoto.current(attachmentId),
       openTogether: () => openTogether.current(),
     }),
-    [onNavigateToAtlas, commitHistory, lightbox.open]
+    [onNavigateToAtlas, commitHistory, lightbox.open, lightbox.openNote]
   );
 
   const openTripIds = [view.right?.tripId, view.left?.tripId];

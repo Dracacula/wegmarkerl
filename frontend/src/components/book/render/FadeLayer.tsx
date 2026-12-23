@@ -14,6 +14,7 @@ export function FadeLayer({ children }: { children: ReactNode }) {
       ref={ref}
       data-testid="book-fade"
       aria-hidden="true"
+      inert
       className="pointer-events-none absolute inset-0 z-10"
       style={{ opacity: 1, transition: `opacity ${REDUCED_FADE_MS}ms linear` }}
     >

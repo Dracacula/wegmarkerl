@@ -172,6 +172,7 @@ export function CoverBoardTurn({ dir, mode, driver, drive, front, back, onSettle
       data-testid="book-board"
       data-board-dir={dir}
       aria-hidden="true"
+      inert
       className="pointer-events-none absolute left-0 top-0"
       style={{ width: PAGE_W, height: PAGE_H, zIndex: BOOK_LAYERS.turn, perspective: COVER_BOARD.perspective, perspectiveOrigin: '0 50%' }}
     >

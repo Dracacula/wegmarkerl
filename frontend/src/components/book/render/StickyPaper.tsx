@@ -1,9 +1,9 @@
-import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { DESCENDER_ROOM } from '../config/pageType';
 import { STICKY_SHAPE, stickyBandFill, stickyDesignSpec, type StickyLength } from '../config/stickyDesigns';
 import type { StickyDesign } from '../domain/chapterTypes';
-import { lineClamp } from './lineClamp';
-import { observeSize } from './observeSize';
+import { cn } from '@/lib/utils';
+import { ClampedText } from './ClampedText';
 
 const lengthIn = (unit: number): StickyLength => (n) => `${Math.round(n * unit * 100) / 100}px`;
 
@@ -16,10 +16,12 @@ export interface StickyPaperProps {
   detail?: number;
   title?: ReactNode;
   titleTestId?: string;
+  /** The paper grows with its content up to the room it is given, for reading a whole note. */
+  grows?: boolean;
   children?: ReactNode;
 }
 
-export function StickyPaper({ design, paper, ink, type, unit = 1, detail = unit, title, titleTestId, children }: StickyPaperProps) {
+export function StickyPaper({ design, paper, ink, type, unit = 1, detail = unit, title, titleTestId, grows = false, children }: StickyPaperProps) {
   const spec = stickyDesignSpec(design);
   const u = lengthIn(unit);
   const d = lengthIn(detail);
@@ -31,10 +33,10 @@ export function StickyPaper({ design, paper, ink, type, unit = 1, detail = unit,
       data-testid="sticky-paper"
       data-sticky-design={spec.id}
       data-header={header ? 'true' : 'false'}
-      className="absolute inset-0"
+      className={grows ? 'relative flex min-h-0 w-full flex-col' : 'absolute inset-0'}
       style={{ color: ink, lineHeight: STICKY_SHAPE.lineHeight, filter: STICKY_SHAPE.shadow, ...type }}
     >
-      <div className="absolute inset-0 flex flex-col overflow-hidden" style={{ background: paper, padding: `${top} ${u(pad.x)} ${u(pad.y)}`, clipPath: spec.clip?.(d) }}>
+      <div className={cn('flex flex-col overflow-hidden', grows ? 'min-h-0' : 'absolute inset-0')} style={{ background: paper, padding: `${top} ${u(pad.x)} ${u(pad.y)}`, clipPath: spec.clip?.(d) }}>
         {header && (
           <div
             data-testid="sticky-band"
@@ -54,7 +56,7 @@ export function StickyPaper({ design, paper, ink, type, unit = 1, detail = unit,
             </div>
           </div>
         )}
-        <div className="min-h-0 flex-1 overflow-hidden" style={{ backgroundImage: spec.ruled?.(ink) }}>
+        <div className={cn('min-h-0 flex-1 overflow-hidden', grows && 'flex flex-col')} style={{ backgroundImage: grows ? undefined : spec.ruled?.(ink) }}>
           {children}
         </div>
       </div>
@@ -67,23 +69,11 @@ export function StickyHint({ children }: { children: ReactNode }) {
   return <span style={{ opacity: STICKY_SHAPE.hintOpacity }}>{children}</span>;
 }
 
-export function StickyText({ children }: { children: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [lines, setLines] = useState<number>();
-  const measure = useCallback(() => {
-    const box = ref.current;
-    if (!box) return;
-    const line = parseFloat(getComputedStyle(box).lineHeight);
-    setLines(box.clientHeight > 0 && line > 0 ? Math.max(1, Math.floor((box.clientHeight + 1) / line)) : undefined);
-  }, []);
-  useLayoutEffect(measure);
-  useLayoutEffect(() => (ref.current ? observeSize(ref.current, measure) : undefined), [measure]);
+export function StickyText({ children, onCut }: { children: ReactNode; onCut?(cut: boolean): void }) {
   return (
-    <div ref={ref} className="h-full overflow-hidden">
-      <div className="overflow-hidden whitespace-pre-wrap [overflow-wrap:anywhere]" style={lines ? lineClamp(lines) : undefined}>
-        {children}
-      </div>
-    </div>
+    <ClampedText textClassName="whitespace-pre-wrap [overflow-wrap:anywhere]" onCut={onCut}>
+      {children}
+    </ClampedText>
   );
 }
 

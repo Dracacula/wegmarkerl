@@ -113,3 +113,19 @@ export function resolveNoteDesign(designId: string | undefined): NoteDesignSpec 
 }
 
 export const NOTE_TYPE = { baseFontUnits: 2.6, lineHeight: 1.65 } as const;
+
+/** A cut-off note opened in the viewer: one size for every note, read at arm's length. */
+export const NOTE_READING = {
+  fontSize: 17,
+  lineHeight: 28,
+  padding: '22px clamp(20px, 6vw, 28px) 24px',
+  stickyUnit: 2.5,
+  width: 'w-[calc(100vw-16px)] sm:w-[min(80vw,28rem)]',
+  height: 'max-h-[calc(100dvh-8.5rem)] [@media(orientation:landscape)_and_(max-height:500px)]:max-h-[calc(100dvh-16px)]',
+} as const;
+
+export const NOTE_CUT = {
+  trigger:
+    'absolute inset-0 cursor-pointer rounded-[4px] border-0 bg-transparent p-0 hover:outline-1 hover:outline-offset-[3px] hover:outline-[var(--book-brass)]',
+  tag: 'absolute -bottom-3.5 right-2 z-10 h-5 cursor-default whitespace-nowrap rounded-full bg-[var(--book-brass)] px-2 text-[11px] font-semibold leading-5 text-[var(--book-on-brass)]',
+} as const;

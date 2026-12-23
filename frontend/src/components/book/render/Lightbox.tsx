@@ -5,14 +5,12 @@ import { useTranslation } from 'react-i18next';
 import { BackLayer } from '@/lib/backLayers';
 import { LIGHTBOX, FOCUS } from '../config/shell';
 import { STAGE_UNIT_PX } from '../config/stage';
+import type { NoteElement } from '../domain/chapterDocument';
 import type { LightboxImage } from './BookActionsContext';
 import { BookImage } from './elements/BookImage';
+import { NoteViewer, noteName, overflows, scrollNote } from './NoteViewer';
 
-export interface LightboxState {
-  images: readonly LightboxImage[];
-  index: number;
-  origin?: HTMLElement;
-}
+export type LightboxState = { origin?: HTMLElement } & ({ images: readonly LightboxImage[]; index: number } | { note: NoteElement });
 
 interface LightboxProps {
   state: LightboxState | null;
@@ -65,15 +63,20 @@ function LightboxPhoto({ image, alt }: { image: LightboxImage; alt: string }) {
 export function Lightbox({ state, onIndexChange, onClose }: LightboxProps) {
   const { t } = useTranslation();
   const originRef = useRef<HTMLElement | undefined>(undefined);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const scrollerRef = useRef<HTMLDivElement>(null);
   if (state) originRef.current = state.origin;
   if (!state) return null;
 
-  const { images, index } = state;
+  const note = 'note' in state ? state.note : null;
+  const { images, index } = 'images' in state ? state : { images: [], index: 0 };
   const image = images[index];
-  if (!image) return null;
+  if (!note && !image) return null;
   const many = images.length > 1;
+  const name = note ? noteName(note) || t('book.design.type.note') : t('book.lightbox.title');
 
   const onKeyDown = (event: KeyboardEvent) => {
+    if (note) return scrollNote(event, scrollerRef.current);
     if (event.key === 'ArrowRight' && index < images.length - 1) onIndexChange(index + 1);
     if (event.key === 'ArrowLeft' && index > 0) onIndexChange(index - 1);
   };
@@ -85,6 +88,14 @@ export function Lightbox({ state, onIndexChange, onClose }: LightboxProps) {
         <Dialog.Content
           aria-describedby={undefined}
           onKeyDown={onKeyDown}
+          onOpenAutoFocus={(event) => {
+            if (!note) return;
+            event.preventDefault();
+            closeRef.current?.focus();
+          }}
+          onKeyUp={(event) => {
+            if (note && event.key === ' ' && overflows(scrollerRef.current)) event.preventDefault();
+          }}
           onCloseAutoFocus={(event) => {
             const origin = originRef.current;
             if (origin?.isConnected) {
@@ -94,15 +105,19 @@ export function Lightbox({ state, onIndexChange, onClose }: LightboxProps) {
           }}
           className="fixed inset-0 z-[90] flex items-center justify-center p-4 outline-none"
         >
-          <Dialog.Title className="sr-only">{t('book.lightbox.title')}</Dialog.Title>
+          <Dialog.Title className="sr-only">{name}</Dialog.Title>
           <BackLayer />
           <div
-            className="flex items-center justify-center"
+            className="flex shrink-0 items-center justify-center"
             style={{ '--ju': `${STAGE_UNIT_PX}px` } as CSSProperties}
           >
-            <LightboxPhoto key={image.url} image={image} alt={image.label || t('book.lightbox.title')} />
+            {note ? (
+              <NoteViewer note={note} name={name} scrollerRef={scrollerRef} />
+            ) : (
+              <LightboxPhoto key={image.url} image={image} alt={image.label || name} />
+            )}
           </div>
-          {image.label.trim() && (
+          {image?.label.trim() && (
             <p
               className="absolute inset-x-0 bottom-6 mx-auto max-w-[80vw] truncate text-center text-lg text-white"
               style={{ fontFamily: 'var(--font-hand)' }}
@@ -110,7 +125,7 @@ export function Lightbox({ state, onIndexChange, onClose }: LightboxProps) {
               {image.label}
             </p>
           )}
-          <Dialog.Close className={`${BUTTON_CLASS} absolute right-4 top-4`} aria-label={t('book.lightbox.close')}>
+          <Dialog.Close ref={closeRef} className={`${BUTTON_CLASS} absolute right-4 top-4`} aria-label={t('book.lightbox.close')}>
             <X aria-hidden="true" width={18} height={18} />
           </Dialog.Close>
           {many && (

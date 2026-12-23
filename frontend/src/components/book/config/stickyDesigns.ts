@@ -17,7 +17,7 @@ export interface StickyDesignSpec {
   labelKey: string;
   clip?(d: StickyLength): string;
   headroom?: { bare: number; band: number };
-  ruled?(ink: string): string;
+  ruled?(ink: string, line?: string): string;
   ornament?(d: StickyLength, look: { paper: string; ink: string }): CSSProperties;
 }
 
@@ -39,7 +39,7 @@ export const STICKY_DESIGNS: readonly StickyDesignSpec[] = [
     ornament: (d) => ({ ...centred(d(-6)), width: d(44), height: d(13), rotate: '-3deg', background: 'var(--book-tape)' }),
   }),
   spec('lined', {
-    ruled: (ink) => `repeating-linear-gradient(transparent 0 calc(${STICKY_SHAPE.lineHeight}em - 1px), color-mix(in srgb, ${ink} ${RULE_INK_PCT}%, transparent) 0 ${STICKY_SHAPE.lineHeight}em)`,
+    ruled: (ink, line = `${STICKY_SHAPE.lineHeight}em`) => `repeating-linear-gradient(transparent 0 calc(${line} - 1px), color-mix(in srgb, ${ink} ${RULE_INK_PCT}%, transparent) 0 ${line})`,
   }),
   spec('folded', {
     clip: (d) => `polygon(0 0, 100% 0, 100% calc(100% - ${d(FOLD)}), calc(100% - ${d(FOLD)}) 100%, 0 100%)`,

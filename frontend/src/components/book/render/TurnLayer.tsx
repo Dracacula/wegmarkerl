@@ -239,7 +239,7 @@ export function TurnLayer({ from, to, dir, driver, mode, grab, drive, renderLeaf
   const strip: CSSProperties = { position: 'absolute', left: 0, top: -TURN_STYLE.strip / 2, width: TURN_STYLE.stripUnit, height: TURN_STYLE.strip, transformOrigin: '0 50%', willChange: 'transform' };
 
   return (
-    <div ref={rootRef} data-testid="book-turn" data-turn-driver={driver} aria-hidden="true" className="pointer-events-none absolute left-0 top-0" style={{ width: PAGE_W, height: PAGE_H, zIndex: BOOK_LAYERS.turn }}>
+    <div ref={rootRef} data-testid="book-turn" data-turn-driver={driver} aria-hidden="true" inert className="pointer-events-none absolute left-0 top-0" style={{ width: PAGE_W, height: PAGE_H, zIndex: BOOK_LAYERS.turn }}>
       <div style={{ ...FILL, transform: mirrored ? 'scaleX(-1)' : undefined, transformOrigin: '50% 0' }}>
         {!reverse && (
           <div data-testid="turn-under" style={{ ...FILL, zIndex: 1, background: TURN_STYLE.paperFront }}>
