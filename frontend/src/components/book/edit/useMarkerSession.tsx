@@ -1,27 +1,22 @@
 import { useCallback, useState } from 'react';
-import { Bookmark, Ribbon, StickyNote } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { MARKER_NUDGE_COMMIT_MS, MARKER_NUDGE_PCT } from '../config/markers';
-import { TRAY_PAGE_TABS } from '../config/tray';
+import { MARKER_NUDGE_COMMIT_MS } from '../config/markers';
 import type { JournalMarker, JournalMarkerKind } from '../domain/bookMarkers';
 import type { BookLeaf } from '../domain/bookSequence';
 import { createClientId } from '../domain/chapterDocument';
-import { addTargetFor, markersFull, newMarker, newMarkerAt } from '../domain/markerAdd';
-import { nudgeMarker, spineSideOf, stickyHeightPct, type StickyBox } from '../domain/markerGeometry';
+import { addTargetFor, markersFull, newMarker } from '../domain/markerAdd';
+import type { StickyBox } from '../domain/markerGeometry';
 import { pageSideOf, placeSticky } from '../domain/spine';
 import { anchorLeafKey } from '../domain/markerPlacement';
 import type { MarkerEditing } from '../render/MarkerLayer';
-import { MarkerOptions } from './MarkerOptions';
-import { MarkersTab } from './MarkersTab';
-import { tabIcon } from './pageTabs';
-import type { TrayPageTab } from './Tray';
 import type { BookEdits } from '../state/editingApi';
 import { useMarkerDrag } from './useMarkerDrag';
-import { MARKER_CATALOG } from '../domain/catalog';
 import type { UseBookResult } from '../state/useBook';
 import { MARKER } from '../selectors';
 import { ARROW_DELTA } from '../domain/arrows';
 import { useCoalescedCommit } from './useCoalescedCommit';
+import { droppedMarker, nudgedEdgeMarker, nudgedSticky } from './markerSessionRules';
+import { markerTrayTabs } from './markerTrayTabs';
 
 interface Options {
   design: boolean;
@@ -38,8 +33,6 @@ interface Options {
 const FOCUSED_CONTROL = 'button, a[href], [role="button"], [role="tab"]';
 
 const enterIsTaken = (target: EventTarget | null) => target instanceof Element && !!target.closest(FOCUSED_CONTROL) && !target.closest(MARKER);
-
-const KIND_ICON = { ribbon: Ribbon, tab: Bookmark, sticky: StickyNote } as const;
 
 export function useMarkerSession({ design, list, edits, history, view, sequence, pageIdOf, settle, onSelected }: Options) {
   const { t } = useTranslation();
@@ -75,14 +68,8 @@ export function useMarkerSession({ design, list, edits, history, view, sequence,
     if (target && !full) add(newMarker(kind, target, list, createClientId(), (marker) => anchorLeafKey(marker, sequence, pageIdOf)));
   };
   const addByDrop = (kind: string, leafKey: string, point: { x: number; y: number }) => {
-    const leaf = sequence.find((candidate) => candidate.key === leafKey);
-    const target = leaf && addTargetFor(kind as JournalMarkerKind, { right: leaf }, pageIdOf);
-    if (!target || full) return;
-    const marker = newMarkerAt(kind as JournalMarkerKind, target.anchor, point, createClientId(), spineSideOf(sideOf(leafKey)));
-    if (marker.kind !== 'sticky') return add(marker);
-    const w = marker.w ?? 0;
-    const placed = place({ x: point.x - w / 2, y: point.y - stickyHeightPct(w) / 2, w }, leafKey);
-    add({ ...marker, ...placed.box, anchor: placed.anchor ?? marker.anchor });
+    const marker = !full && droppedMarker(kind as JournalMarkerKind, leafKey, point, { sequence, pageIdOf, sideOf, place });
+    if (marker) add(marker);
   };
 
   const markerDrag = useMarkerDrag({
@@ -132,6 +119,13 @@ export function useMarkerSession({ design, list, edits, history, view, sequence,
     setEditingId(null);
   };
 
+  const nudgeSelected = (selected: JournalMarker, delta: readonly [number, number]) => {
+    if (selected.kind === 'sticky' && markerLeaf !== undefined) {
+      edits.markers.patch(selected.id, nudgedSticky(selected, delta, markerLeaf, place));
+      edits.markers.raise(selected.id);
+    } else edits.markers.patch(selected.id, nudgedEdgeMarker(selected, delta, settle));
+  };
+
   const handleKey = (event: KeyboardEvent): boolean => {
     if (event.key === 'Escape' && markerDrag.cancel()) return true;
     if (!marker) return false;
@@ -151,39 +145,11 @@ export function useMarkerSession({ design, list, edits, history, view, sequence,
     const delta = ARROW_DELTA[event.key];
     if (!delta) return false;
     nudge.touch();
-    if (marker.kind === 'sticky' && markerLeaf !== undefined) {
-      const { box, anchor } = place({ x: (marker.x ?? 0) + delta[0] * MARKER_NUDGE_PCT, y: (marker.y ?? 0) + delta[1] * MARKER_NUDGE_PCT, w: marker.w ?? 0 }, markerLeaf);
-      edits.markers.patch(marker.id, { x: box.x, y: box.y, ...(anchor && { anchor }) });
-      edits.markers.raise(marker.id);
-    } else {
-      const patch = nudgeMarker(marker, delta[0], delta[1], MARKER_NUDGE_PCT);
-      const dir = Math.sign(delta[0]) as 1 | -1 | 0;
-      edits.markers.patch(marker.id, marker.kind === 'ribbon' && dir !== 0 ? { ...patch, offset: settle({ ...marker, ...patch }, dir).offset } : patch);
-    }
+    nudgeSelected(marker, delta);
     return true;
   };
 
-  const Icon = marker ? KIND_ICON[marker.kind] : null;
-  const tabs: TrayPageTab[] = [
-    {
-      id: TRAY_PAGE_TABS.markers,
-      pageId: TRAY_PAGE_TABS.markers,
-      passive: true,
-      label: t('book.markers.tray.tab'),
-      icon: tabIcon(Bookmark),
-      render: ({ touch, wrap }) => <MarkersTab touch={touch} wrap={wrap} full={full} canAdd={canAddTo} onAdd={addByTap} />,
-    },
-  ];
-  if (marker && Icon) {
-    tabs.unshift({
-      id: TRAY_PAGE_TABS.marker,
-      pageId: TRAY_PAGE_TABS.marker,
-      lead: { request: leadRequest },
-      label: t(`book.markers.name.${marker.kind}`),
-      icon: tabIcon(Icon, { color: marker.kind === 'sticky' ? `var(--book-sticky-${marker.tint ?? MARKER_CATALOG.stickyTints[0]})` : `var(--book-tab-${marker.colour ?? 'brass'})` }),
-      render: ({ touch, wrap }) => <MarkerOptions marker={marker} edits={edits} touch={touch} wrap={wrap} />,
-    });
-  }
+  const tabs = markerTrayTabs({ t, marker, edits, leadRequest, full, canAdd: canAddTo, onAdd: addByTap });
 
   return { markerId: marker?.id ?? null, editing, tabs, reset, handleKey, drag: markerDrag };
 }

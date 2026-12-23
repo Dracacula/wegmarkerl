@@ -2,13 +2,13 @@ import { useRef, useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button, DialogBody, DialogCloseButton, DialogContent, DialogFooter, DialogHeader, DialogRoot, DialogTitle } from '@/components/ui';
-import { FIT_SIZES, PHOTO_FIT, type FitShape, type FitSize } from '../config/photoFit';
-import { COVER_FACE } from '../config/frontMatter';
+import type { FitShape, FitSize } from '../config/photoFit';
 import { REDUCED_MOTION_QUERY } from '../config/motion';
 import type { PhotoElement } from '../domain/chapterTypes';
 import type { ElementRect } from '../domain/geometry';
-import { boxFor, boxRatio, centreFit, isBlurry, parsePhotoFit, placeBox, resizeBox, shapeNear, type PhotoFit, type Size } from '../domain/photoFit';
+import { centreFit, isBlurry, parsePhotoFit, resizeBox, type PhotoFit, type Size } from '../domain/photoFit';
 import type { CoverSubject } from './CoverWindowStage';
+import { fitFrame, printedWidthPct } from './photoFit/fitFrame';
 import { FitPanel } from './photoFit/FitPanel';
 import { FitStage } from './photoFit/FitStage';
 import { FitStatus } from './photoFit/FitStatus';
@@ -59,10 +59,7 @@ function FitStep({ subject, upload, onRetry, onBack, onDone }: Omit<Props, 'subj
   const photo = photos[item.id];
   const [pickedSize, setPickedSize] = useState<Size | null>(null);
 
-  const automatic = subject.presets ? boxFor(photo ? shapeNear(photo.w / photo.h) : 'landscape', 'medium') : element;
-  const size = pickedSize ?? automatic;
-  const box = element && size ? placeBox({ x: element.x, y: element.y, w: element.w, h: element.h }, { w: size.w, h: size.h }) : undefined;
-  const frameRatio = box ? boxRatio(box) : cover ? COVER_FACE.windowRatio : (item.tileRatio ?? PHOTO_FIT.tileFallbackRatio);
+  const { box, frameRatio } = fitFrame({ presets: subject.presets, element, cover: !!cover, photo, pickedSize, tileRatio: item.tileRatio });
 
   const boxRef = useRef<HTMLDivElement>(null);
   const openingRef = useRef<HTMLDivElement>(null);
@@ -76,7 +73,7 @@ function FitStep({ subject, upload, onRetry, onBack, onDone }: Omit<Props, 'subj
     if (!window.matchMedia?.(REDUCED_MOTION_QUERY).matches) boxRef.current?.animate?.([{ opacity: RESHAPE_FADE.from }, { opacity: 1 }], RESHAPE_FADE.timing);
   };
 
-  const blurry = photo !== undefined && isBlurry(photo, frameRatio, fit, box?.w ?? (cover ? PHOTO_FIT.coverWindowPct : PHOTO_FIT.textWidthPct * FIT_SIZES[0].share));
+  const blurry = photo !== undefined && isBlurry(photo, frameRatio, fit, printedWidthPct(box, !!cover));
   const done = () => onDone({ fits: Object.fromEntries(items.map((i) => [i.id, parsePhotoFit(fits[i.id])])), box });
   const step = (by: number) => setIndex((index + by + items.length) % items.length);
 

@@ -16,6 +16,31 @@ interface Options<G extends { id: TrayGroupId }> {
   pageTabs: readonly TrayPageTab[];
 }
 
+/** Which of the page's own tabs is open: it follows the shown page, a changed set of tabs and a new marker selection. */
+function useOpenPageTab(pageId: string, pageTabs: readonly TrayPageTab[], eagerTabs: readonly TrayPageTab[], leadTab: TrayPageTab | undefined, onLead: () => void) {
+  const preferredPageTab = (eagerTabs.find((p) => p.pageId === pageId) ?? eagerTabs[eagerTabs.length - 1])?.id ?? null;
+  const [openPageTab, setOpenPageTab] = useState<string | null>(preferredPageTab);
+  const pageTabKey = pageTabs.filter((p) => !p.lead).map((p) => p.id).join('|');
+  const [seenPageTabs, setSeenPageTabs] = useState(pageTabKey);
+  if (seenPageTabs !== pageTabKey) {
+    setSeenPageTabs(pageTabKey);
+    setOpenPageTab(preferredPageTab);
+  }
+  const [seenPage, setSeenPage] = useState(pageId);
+  if (seenPage !== pageId) {
+    setSeenPage(pageId);
+    const own = eagerTabs.find((p) => p.pageId === pageId);
+    if (own) setOpenPageTab(own.id);
+  }
+  const [seenLead, setSeenLead] = useState(leadTab?.lead?.request ?? 0);
+  if (leadTab?.lead && seenLead !== leadTab.lead.request) {
+    setSeenLead(leadTab.lead.request);
+    onLead();
+    setOpenPageTab(leadTab.id);
+  }
+  return [openPageTab, setOpenPageTab] as const;
+}
+
 export function useTrayTabs<G extends { id: TrayGroupId }>({ groups, page, chapter, elementTabId, elementRequest, layoutsRequest, pageTabs }: Options<G>) {
   const [pickedTab, setTab] = useState<TrayGroupId>('layouts');
   const tab = groups.some((g) => g.id === pickedTab) ? pickedTab : groups[0].id;
@@ -28,26 +53,7 @@ export function useTrayTabs<G extends { id: TrayGroupId }>({ groups, page, chapt
   const onElement = elementTabId !== null && elementFor === elementTabId;
   const leadTab = pageTabs.find((p) => p.lead);
   const eagerTabs = pageTabs.filter((p) => !p.passive && !p.lead);
-  const preferredPageTab = (eagerTabs.find((p) => p.pageId === page.id) ?? eagerTabs[eagerTabs.length - 1])?.id ?? null;
-  const [openPageTab, setOpenPageTab] = useState<string | null>(preferredPageTab);
-  const pageTabKey = pageTabs.filter((p) => !p.lead).map((p) => p.id).join('|');
-  const [seenPageTabs, setSeenPageTabs] = useState(pageTabKey);
-  if (seenPageTabs !== pageTabKey) {
-    setSeenPageTabs(pageTabKey);
-    setOpenPageTab(preferredPageTab);
-  }
-  const [seenPage, setSeenPage] = useState(page.id);
-  if (seenPage !== page.id) {
-    setSeenPage(page.id);
-    const own = eagerTabs.find((p) => p.pageId === page.id);
-    if (own) setOpenPageTab(own.id);
-  }
-  const [seenLead, setSeenLead] = useState(leadTab?.lead?.request ?? 0);
-  if (leadTab?.lead && seenLead !== leadTab.lead.request) {
-    setSeenLead(leadTab.lead.request);
-    setElementFor(null);
-    setOpenPageTab(leadTab.id);
-  }
+  const [openPageTab, setOpenPageTab] = useOpenPageTab(page.id, pageTabs, eagerTabs, leadTab, () => setElementFor(null));
   const pageTab = onElement ? undefined : pageTabs.find((p) => p.id === openPageTab);
   useEffect(() => {
     if (layoutsRequest === 0) return;

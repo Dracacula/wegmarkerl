@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import type { TFunction } from 'i18next';
+import type { LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { getCountryName } from '@/components/atlas/atlasMath';
 import type { JournalTripDto } from '@/lib/types';
@@ -82,6 +84,34 @@ function TypeIcon({ type }: { type: JournalElementType }) {
 
 const FITTABLE: ReadonlySet<JournalElementType> = new Set(['photo', 'gallery']);
 
+interface TabSources {
+  t: TFunction;
+  groups: readonly { id: TrayGroupId }[];
+  layoutsTitle: string;
+  elementType: JournalElementType | undefined;
+  leadTab: TrayPageTab | undefined;
+  eagerTabs: readonly TrayPageTab[];
+  pageTabs: readonly TrayPageTab[];
+}
+
+const tabIconOf = (Icon: LucideIcon) => <Icon aria-hidden="true" width={15} height={15} />;
+const asTab = ({ id, label, icon }: TrayPageTab): TrayTab => ({ id, label, icon });
+
+/** Order: the selected element, a marker or other leading tab, the page's own tabs, the groups, then passive tabs. */
+function trayTabs({ t, groups, layoutsTitle, elementType, leadTab, eagerTabs, pageTabs }: TabSources): TrayTab[] {
+  const groupTabs = groups.map(({ id }) => {
+    const label = t(`book.tray.${id}`);
+    return { id, label, description: id === 'layouts' ? layoutsTitle : label, icon: tabIconOf(TRAY_GROUP_ICONS[id]) };
+  });
+  return [
+    ...(elementType ? [{ id: ELEMENT_TAB, label: t(`book.tray.elementTab.${elementType}`), icon: tabIconOf(TRAY_TYPE_ICONS[elementType]) }] : []),
+    ...(leadTab ? [asTab(leadTab)] : []),
+    ...eagerTabs.map(asTab),
+    ...groupTabs,
+    ...pageTabs.filter((p) => p.passive).map(asTab),
+  ];
+}
+
 export function Tray({ page, chapter, trip, variant, idle = false, layoutsRequest = 0, element, elementRequest = 0, onOption, onFit, pageTabs = NO_PAGE_TABS, onAdd, onApplyLayout }: TrayProps) {
   const { t, i18n } = useTranslation();
   const groups = isBookScope(trip.tripId) ? BOOK_TRAY_GROUPS : TRAY_GROUPS;
@@ -113,18 +143,7 @@ export function Tray({ page, chapter, trip, variant, idle = false, layoutsReques
     return tile(type);
   };
 
-  const groupLabel = (id: TrayGroupId) => t(`book.tray.${id}`);
-  const ElementIcon = elementTab ? TRAY_TYPE_ICONS[elementTab.element.type] : null;
-  const tabs: TrayTab[] = [
-    ...(elementTab ? [{ id: ELEMENT_TAB, label: t(`book.tray.elementTab.${elementTab.element.type}`), icon: ElementIcon && <ElementIcon aria-hidden="true" width={15} height={15} /> }] : []),
-    ...(leadTab ? [{ id: leadTab.id, label: leadTab.label, icon: leadTab.icon }] : []),
-    ...eagerTabs.map((p) => ({ id: p.id, label: p.label, icon: p.icon })),
-    ...groups.map(({ id }) => {
-      const Icon = TRAY_GROUP_ICONS[id];
-      return { id, label: groupLabel(id), description: id === 'layouts' ? layoutsTitle : groupLabel(id), icon: <Icon aria-hidden="true" width={15} height={15} /> };
-    }),
-    ...pageTabs.filter((p) => p.passive).map((p) => ({ id: p.id, label: p.label, icon: p.icon })),
-  ];
+  const tabs = trayTabs({ t, groups, layoutsTitle, elementType: elementTab?.element.type, leadTab, eagerTabs, pageTabs });
 
   return (
     <TrayFrame

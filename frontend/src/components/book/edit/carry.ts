@@ -53,46 +53,38 @@ export function stripIdentity(copy: HTMLElement): void {
   });
 }
 
+function carryHolder(el: JournalElement, type: Partial<CSSStyleDeclaration> = {}): HTMLElement {
+  const holder = document.createElement('div');
+  holder.dataset.testid = CARRIED_CLONE_ID;
+  holder.setAttribute('aria-hidden', 'true');
+  Object.assign(holder.style, {
+    position: 'absolute',
+    left: '0',
+    top: '0',
+    width: `${(el.w / 100) * PAGE_W}px`,
+    height: `${(el.h / 100) * PAGE_H}px`,
+    pointerEvents: 'none',
+    zIndex: '2000',
+    ...type,
+    filter: `drop-shadow(${DESIGN.carried.liftShadow})`,
+  });
+  return holder;
+}
+
 export function carriedClone(node: HTMLElement, el: JournalElement): HTMLElement {
   const copy = node.cloneNode(true) as HTMLElement;
   const sources = node.querySelectorAll('canvas');
   copy.querySelectorAll('canvas').forEach((canvas, i) => canvas.getContext('2d')?.drawImage(sources[i], 0, 0));
   stripIdentity(copy);
   Object.assign(copy.style, { left: '0', top: '0', width: '100%', height: '100%', transform: '', zIndex: '', position: 'absolute' });
-  const holder = document.createElement('div');
-  holder.dataset.testid = CARRIED_CLONE_ID;
-  holder.setAttribute('aria-hidden', 'true');
-  Object.assign(holder.style, {
-    position: 'absolute',
-    left: '0',
-    top: '0',
-    width: `${(el.w / 100) * PAGE_W}px`,
-    height: `${(el.h / 100) * PAGE_H}px`,
-    pointerEvents: 'none',
-    zIndex: '2000',
-    color: 'var(--book-ink)',
-    fontFamily: 'var(--font-serif)',
-    filter: `drop-shadow(${DESIGN.carried.liftShadow})`,
-  });
+  const holder = carryHolder(el, { color: 'var(--book-ink)', fontFamily: 'var(--font-serif)' });
   holder.style.setProperty('--ju', node.closest<HTMLElement>(PAGE)?.style.getPropertyValue('--ju') ?? '');
   holder.appendChild(copy);
   return holder;
 }
 
 export function trayGhost(label: string, el: JournalElement): HTMLElement {
-  const holder = document.createElement('div');
-  holder.dataset.testid = CARRIED_CLONE_ID;
-  holder.setAttribute('aria-hidden', 'true');
-  Object.assign(holder.style, {
-    position: 'absolute',
-    left: '0',
-    top: '0',
-    width: `${(el.w / 100) * PAGE_W}px`,
-    height: `${(el.h / 100) * PAGE_H}px`,
-    pointerEvents: 'none',
-    zIndex: '2000',
-    filter: `drop-shadow(${DESIGN.carried.liftShadow})`,
-  });
+  const holder = carryHolder(el);
   const card = document.createElement('div');
   Object.assign(card.style, {
     width: '100%',

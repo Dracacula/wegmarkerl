@@ -1,95 +1,19 @@
 import { useCallback, useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
-import { DESIGN, type HandleId } from '../config/design';
-import { DRAG_START_PX } from '../config/motion';
-import { PAGE_H, PAGE_W } from '../config/stage';
-import type { JournalDocumentV2, JournalElement } from '../domain/chapterDocument';
-import { guidesFor } from '../domain/snapGuides';
-import type { CornerHandle, EdgeHandle, ElementRect, Point2D } from '../domain/geometry';
-import { decide, type Input } from '../domain/gestures';
-import { pinchElement, resizeByHandle, rotateByPointer, settlePinch } from '../domain/handleEdit';
-import { mayLandIn } from '../domain/crossDocument';
+import type { Point2D } from '../domain/geometry';
+import { settlePinch } from '../domain/handleEdit';
 import { commitElement } from '../domain/reparent';
 import { lostOwnCapture, pointerTypeOf } from '../pointer';
-import { DRAG_IGNORED, ELEMENT, PAGE, TURN_LAYERS } from '../selectors';
 import { itemUnderControl } from '../yieldToItem';
-import { bookBounds, carriedClone, designPages, frameSpace, locate, trayGhost } from './carry';
-import type { GuideStore } from './guideStore';
+import { beginPinch, leavePending } from './dragBegin';
+import { dropElement, dropFromTray, tapPress } from './dragEnd';
+import { paint } from './dragPaint';
+import { findElement, isSecondFinger, pagePress, type DragControllerOptions, type ElementRef, type Session } from './dragSession';
 import { createHoldEdge } from './holdEdge';
 
-export interface ElementRef {
-  tripId: string;
-  pageId: string;
-  elementId: string;
-}
-
-export interface DropResult {
-  tripId: string;
-  elementId: string;
-  fromPageId: string;
-  toPageId: string | null;
-  toTripId: string | null;
-  box: ElementRect;
-  originBox: ElementRect;
-}
-
-export interface TrayDrop {
-  tripId: string;
-  type: string;
-  value: string | undefined;
-  toPageId: string;
-  box: ElementRect;
-}
-
-export interface TrayDragSource {
-  probe(type: string, value: string | undefined, tripId: string): JournalElement | null;
-  onDrop(drop: TrayDrop): void;
-}
-
-export interface DragControllerOptions {
-  enabled: boolean;
-  selected: ElementRef | null;
-  select(ref: ElementRef | null): void;
-  getDoc(tripId: string): JournalDocumentV2 | undefined;
-  update(tripId: string, fn: (doc: JournalDocumentV2) => JournalDocumentV2): void;
-  commit(label: string): void;
-  onCommit(result: DropResult): void;
-  onHoldEdge(dir: 'next' | 'prev'): void;
-  guides: GuideStore;
-  tray?: TrayDragSource;
-}
+export type { DragControllerOptions, DropResult, ElementRef, TrayDragSource, TrayDrop } from './dragSession';
 
 const TRAY_ITEM = '[data-tray-item]';
 const TRAY_SCOPE = '[data-tray-trip]';
-
-type Phase = 'pending' | 'drag' | 'resize' | 'rotate' | 'pinch';
-
-interface Session {
-  pointerId: number;
-  pointer: Input['pointer'];
-  target: Input['target'];
-  handle?: HandleId;
-  ref?: ElementRef;
-  start: Point2D;
-  last: Point2D;
-  alt: boolean;
-  phase: Phase;
-  section: HTMLElement;
-  downTarget: Element;
-  startEl?: JournalElement;
-  startDoc?: JournalDocumentV2;
-  scale: number;
-  center: Point2D;
-  startAngle: number;
-  grab: Point2D;
-  clone?: HTMLElement;
-  origin?: HTMLElement;
-  pinch?: { ids: [number, number]; starts: [Point2D, Point2D] };
-  tray?: { tripId: string; type: string; value: string | undefined; label: string; probe: JournalElement };
-}
-
-function findElement(doc: JournalDocumentV2 | undefined, ref: ElementRef): JournalElement | undefined {
-  return doc?.pages.find((p) => p.id === ref.pageId)?.elements.find((e) => e.id === ref.elementId);
-}
 
 const newSession = (event: ReactPointerEvent<HTMLElement>, at: Point2D) => ({
   pointerId: event.pointerId,
@@ -141,127 +65,30 @@ export function useDragController(opts: DragControllerOptions) {
     if (!opts.enabled) release();
   }, [opts.enabled, release]);
 
-  const tripOf = (s: Session) => s.tray?.tripId ?? s.ref!.tripId;
-
-  const landing = (s: Session) =>
-    locate({
-      section: s.section,
-      accepts: (target) => (s.tray ? target === tripOf(s) : mayLandIn(s.startEl!.type, tripOf(s), target)),
-      element: s.startEl!,
-      grab: s.grab,
-      x: s.last.x,
-      y: s.last.y,
-      pageDoc: (tripId, pageId) => optsRef.current.getDoc(tripId)?.pages.find((p) => p.id === pageId),
-    });
-
-  const paintCarry = (s: Session) => {
-    const { target, hits, at, pageId } = landing(s);
-    const rotate = s.startEl?.rotation ? ` rotate(${s.startEl.rotation}deg)` : '';
-    if (s.clone) s.clone.style.transform = `translate(${at.x}px, ${at.y}px)${rotate}`;
-    optsRef.current.guides.set(pageId, target ? hits : []);
-    hold.update(s.last.x, s.last.y, bookBounds(designPages(s.section)));
-  };
-
-  const paintHandle = (s: Session) => {
-    const { getDoc, update, guides } = optsRef.current;
-    const ref = s.ref!;
-    const el = s.startEl!;
-    let next: JournalElement;
-    if (s.phase === 'rotate') {
-      next = rotateByPointer(el, s.startAngle, Math.atan2(s.last.y - s.center.y, s.last.x - s.center.x), s.alt);
-    } else if (s.phase === 'pinch' && s.pinch) {
-      const a = pointers.current.get(s.pinch.ids[0]);
-      const b = pointers.current.get(s.pinch.ids[1]);
-      if (!a || !b) return;
-      next = pinchElement(el, s.pinch.starts, [a, b], s.scale);
-    } else {
-      const page = getDoc(ref.tripId)?.pages.find((p) => p.id === ref.pageId);
-      const result = resizeByHandle(el, s.handle as CornerHandle | EdgeHandle, s.last.x - s.start.x, s.last.y - s.start.y, s.scale, page ? guidesFor(page, ref.elementId) : []);
-      next = result.el;
-      guides.set(ref.pageId, result.hits);
-    }
-    update(ref.tripId, (doc) => commitElement(doc, ref.pageId, next));
-  };
-
-  const paint = (s: Session) => (s.phase === 'drag' ? paintCarry(s) : paintHandle(s));
+  const paintNow = (s: Session) => paint(s, optsRef, pointers.current, hold);
 
   const schedule = (s: Session) => {
     if (raf.current) return;
     raf.current = requestAnimationFrame(() => {
       raf.current = 0;
-      if (session.current === s) paint(s);
+      if (session.current === s) paintNow(s);
     });
   };
 
-  const beginTrayDrag = (s: Session) => {
-    const space = frameSpace(s.section);
-    if (!s.tray || !space.frame) return false;
-    const el = s.tray.probe;
-    s.startEl = el;
-    s.grab = { x: ((el.w / 100) * PAGE_W) / 2, y: ((el.h / 100) * PAGE_H) / 2 };
-    s.clone = trayGhost(s.tray.label, el);
-    space.frame.appendChild(s.clone);
-    s.section.dataset.carrying = 'true';
-    window.getSelection()?.removeAllRanges();
-    s.phase = 'drag';
-    return true;
-  };
-
-  const beginDrag = (s: Session) => {
-    if (s.tray) return beginTrayDrag(s);
-    const { select, getDoc } = optsRef.current;
-    const ref = s.ref!;
-    const node = s.downTarget.closest<HTMLElement>(ELEMENT);
-    const el = findElement(getDoc(ref.tripId), ref);
-    const space = frameSpace(s.section);
-    const pageNode = node?.closest<HTMLElement>(PAGE);
-    if (!node || !el || !pageNode || !space.frame) return false;
-    select(ref);
-    s.startEl = el;
-    const page = space.rect(pageNode.getBoundingClientRect());
-    const pointer = space.point(s.start.x, s.start.y);
-    s.grab = { x: pointer.x - (page.x + (el.x / 100) * PAGE_W), y: pointer.y - (page.y + (el.y / 100) * PAGE_H) };
-    s.clone = carriedClone(node, el);
-    space.frame.appendChild(s.clone);
-    s.origin = node;
-    node.style.opacity = String(DESIGN.carried.originOpacity);
-    s.section.dataset.carrying = 'true';
-    window.getSelection()?.removeAllRanges();
-    s.phase = 'drag';
-    return true;
-  };
-
-  const beginHandle = (s: Session, phase: 'resize' | 'rotate') => {
-    const el = s.ref && findElement(optsRef.current.getDoc(s.ref.tripId), s.ref);
-    if (!el) return false;
-    const box = s.section.querySelector(`[data-element-id="${el.id}"]`)?.getBoundingClientRect();
-    s.startEl = el;
-    s.center = box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : s.start;
-    s.startAngle = Math.atan2(s.start.y - s.center.y, s.start.x - s.center.x);
-    optsRef.current.commit('pending');
-    s.startDoc = optsRef.current.getDoc(s.ref!.tripId);
-    window.getSelection()?.removeAllRanges();
-    s.phase = phase;
-    return true;
-  };
-
-  const beginPinch = (s: Session, second: number) => {
-    const el = s.ref && findElement(optsRef.current.getDoc(s.ref.tripId), s.ref);
-    const a = pointers.current.get(s.pointerId);
-    const b = pointers.current.get(second);
-    if (!el || !a || !b) return;
-    s.startEl = el;
-    s.pinch = { ids: [s.pointerId, second], starts: [a, b] };
-    s.phase = 'pinch';
-    window.getSelection()?.removeAllRanges();
-    optsRef.current.commit('pending');
-    s.startDoc = optsRef.current.getDoc(s.ref!.tripId);
-  };
-
   const finishEdit = (s: Session, label: string) => {
-    paint(s);
+    paintNow(s);
     release();
     optsRef.current.commit(label);
+  };
+
+  const finishPinch = (s: Session, ref: ElementRef) => {
+    paintNow(s);
+    optsRef.current.update(ref.tripId, (doc) => {
+      const el = findElement(doc, ref);
+      return el ? commitElement(doc, ref.pageId, settlePinch(el)) : doc;
+    });
+    release();
+    optsRef.current.commit('pinch');
   };
 
   const startTrayPress = (event: ReactPointerEvent<HTMLElement>, node: HTMLElement, at: Point2D) => {
@@ -285,8 +112,7 @@ export function useDragController(opts: DragControllerOptions) {
     pointers.current.set(event.pointerId, at);
     const current = session.current;
     if (current) {
-      const second = current.phase === 'pending' && current.pointer === 'touch' && current.target === 'selected-item' && event.pointerType === 'touch' && event.pointerId !== current.pointerId;
-      if (second) beginPinch(current, event.pointerId);
+      if (isSecondFinger(current, event)) beginPinch(current, event.pointerId, pointers.current, optsRef);
       return;
     }
     if (!enabled || event.button > 0 || !(event.target instanceof Element)) return;
@@ -296,32 +122,8 @@ export function useDragController(opts: DragControllerOptions) {
       startTrayPress(event, trayNode, at);
       return;
     }
-    if (target.closest(DRAG_IGNORED)) return;
-    const page = target.closest<HTMLElement>(PAGE);
-    if (!page || page.dataset.mode !== 'design' || page.closest(TURN_LAYERS)) return;
-
-    const handleNode = target.closest<HTMLElement>('[data-handle]');
-    const elementNode = target.closest<HTMLElement>(ELEMENT);
-    const tripId = page.dataset.tripId ?? '';
-    const pageId = page.dataset.pageId ?? '';
-    let kind: Input['target'] = 'paper';
-    let ref: ElementRef | undefined;
-    if (handleNode && selected) {
-      kind = 'handle';
-      ref = selected;
-    } else if (elementNode?.dataset.elementId && pageId) {
-      ref = { tripId, pageId, elementId: elementNode.dataset.elementId };
-      kind = selected && selected.pageId === pageId && selected.elementId === ref.elementId ? 'selected-item' : 'item';
-    }
-    session.current = {
-      ...newSession(event, at),
-      target: kind,
-      handle: handleNode?.dataset.handle as HandleId | undefined,
-      ref,
-      alt: event.altKey,
-      downTarget: target,
-      scale: page.getBoundingClientRect().width / PAGE_W || 1,
-    };
+    const press = pagePress(target, selected);
+    if (press) session.current = { ...newSession(event, at), ...press, alt: event.altKey, downTarget: target };
   }, []);
 
   const onPointerMove = useCallback((event: ReactPointerEvent<HTMLElement>) => {
@@ -334,34 +136,7 @@ export function useDragController(opts: DragControllerOptions) {
       s.last = { x: event.clientX, y: event.clientY };
       s.alt = event.altKey;
     }
-
-    if (s.phase === 'pending') {
-      const decision = decide({
-        pointer: s.pointer,
-        target: s.target,
-        dx: s.last.x - s.start.x,
-        dy: s.last.y - s.start.y,
-        pointers: pointers.current.size,
-        handle: s.handle === 'rotate' ? 'rotate' : 'resize',
-      });
-      if (decision === 'turn') {
-        session.current = null;
-        if (optsRef.current.selected) optsRef.current.select(null);
-        return;
-      }
-      const began = decision === 'drag' ? beginDrag(s) : decision === 'resize' || decision === 'rotate' ? beginHandle(s, decision) : true;
-      if (!began) {
-        session.current = null;
-        if (s.target === 'paper' && optsRef.current.selected) optsRef.current.select(null);
-        return;
-      }
-      if (s.phase === 'pending') {
-        // Without capture, a release outside the book would leave the press open. A finger is captured by what it touched.
-        if (s.target === 'item' && s.pointer !== 'touch' && Math.hypot(s.last.x - s.start.x, s.last.y - s.start.y) >= DRAG_START_PX) event.currentTarget.setPointerCapture?.(event.pointerId);
-        return;
-      }
-      event.currentTarget.setPointerCapture?.(event.pointerId);
-    }
+    if (s.phase === 'pending' && !leavePending(s, event, pointers.current.size, optsRef, () => (session.current = null))) return;
     schedule(s);
   }, []);
 
@@ -370,48 +145,17 @@ export function useDragController(opts: DragControllerOptions) {
     const s = session.current;
     if (!s) return;
     if (s.phase === 'pinch') {
-      if (!s.pinch?.ids.includes(event.pointerId) || !s.ref) return;
-      const { ref } = s;
-      paint(s);
-      optsRef.current.update(ref.tripId, (doc) => {
-        const el = findElement(doc, ref);
-        return el ? commitElement(doc, ref.pageId, settlePinch(el)) : doc;
-      });
-      release();
-      optsRef.current.commit('pinch');
+      if (s.pinch?.ids.includes(event.pointerId) && s.ref) finishPinch(s, s.ref);
       return;
     }
     if (event.pointerId !== s.pointerId) return;
     s.last = { x: event.clientX, y: event.clientY };
-    const { select, onCommit } = optsRef.current;
     if (s.phase === 'pending') {
       session.current = null;
-      if (s.target === 'paper') select(null);
-      else if (s.ref && s.target !== 'handle' && decide({ pointer: s.pointer, target: s.target, dx: s.last.x - s.start.x, dy: s.last.y - s.start.y, pointers: 1 }) === 'select') select(s.ref);
-    } else if (s.phase === 'drag' && s.tray) {
-      const { tripId, type, value } = s.tray;
-      const drop = landing(s);
-      release();
-      if (drop.target) optsRef.current.tray?.onDrop({ tripId, type, value, toPageId: drop.target.pageId, box: drop.target.box });
-    } else if (s.phase === 'drag') {
-      const ref = s.ref!;
-      const drop = landing(s);
-      const origin = s.startEl!;
-      const originBox = { x: origin.x, y: origin.y, w: origin.w, h: origin.h };
-      release();
-      onCommit({
-        tripId: ref.tripId,
-        elementId: ref.elementId,
-        fromPageId: ref.pageId,
-        toPageId: drop.target?.pageId ?? null,
-        toTripId: drop.target?.tripId ?? null,
-        box: drop.target?.box ?? originBox,
-        originBox,
-      });
-      if (drop.target) select({ tripId: drop.target.tripId, pageId: drop.target.pageId, elementId: ref.elementId });
-    } else {
-      finishEdit(s, s.phase);
-    }
+      tapPress(s, optsRef);
+    } else if (s.phase !== 'drag') finishEdit(s, s.phase);
+    else if (s.tray) dropFromTray(s, optsRef, release);
+    else dropElement(s, optsRef, release);
   }, []);
 
   const onPointerCancel = useCallback((event: ReactPointerEvent<HTMLElement>) => {

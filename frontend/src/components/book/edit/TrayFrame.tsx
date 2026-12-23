@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type Dispatch, type PointerEvent, type ReactNode, type SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SegmentedControl } from '@/components/ui';
 import { useWheelScrollX } from '@/lib/useWheelScrollX';
@@ -40,10 +40,9 @@ function reveal(row: HTMLElement, item: Element) {
   else if (cutEnd > 0) row.scrollLeft += cutEnd;
 }
 
-export function TrayFrame({ variant, tabs, active, onSelect, label, expandRequest = 0, rootAttrs, children }: TrayFrameProps) {
-  const { t } = useTranslation();
+/** The selected tab is scrolled into view; the row also scrolls with the wheel and fades at its ends. */
+function useTabRow(active: string) {
   const tabsWheel = useWheelScrollX();
-  const panelWheel = useWheelScrollX();
   const tabsFade = useEdgeFade();
   const tabRow = useRef<HTMLDivElement | null>(null);
   const tabsRef = useCallback((node: HTMLDivElement | null) => {
@@ -56,31 +55,42 @@ export function TrayFrame({ variant, tabs, active, onSelect, label, expandReques
     const tab = row?.querySelector('[aria-selected="true"]');
     if (row && tab) reveal(row, tab);
   }, [active]);
-  const [expanded, setExpanded] = useState(false);
-  const dragStart = useRef<number | null>(null);
-  const dragged = useRef(false);
-  useEffect(() => {
-    if (expandRequest > 0) setExpanded(true);
-  }, [expandRequest]);
+  return { ref: tabsRef, style: tabsFade.style };
+}
 
+function usePressing() {
   const pressing = useRef(false);
-  const onPanelPress = () => {
+  const press = () => {
     pressing.current = true;
     const lift = () => (pressing.current = false);
     window.addEventListener('pointerup', lift, { capture: true, once: true });
     window.addEventListener('pointercancel', lift, { capture: true, once: true });
   };
+  return { pressing, press };
+}
 
-  const metrics = TRAY[variant];
+function frameStyle(variant: TrayVariant): CSSProperties {
   const sheet = variant === 'sheet';
   const side = variant === 'side';
-  const touch = sheet || side;
-  const wrapped = side || (sheet && expanded);
-  const panelFade = useEdgeFade(undefined, wrapped ? 'y' : 'x');
-  const panelRef = useCallback((node: HTMLElement | null) => {
-    panelWheel(node);
-    panelFade.ref(node);
-  }, [panelWheel, panelFade.ref]);
+  return {
+    background: 'var(--book-grain), var(--book-tray)',
+    color: 'var(--book-ink)',
+    borderStyle: 'solid',
+    borderColor: 'var(--book-rule-strong)',
+    borderWidth: side ? '0 0 0 1px' : sheet ? '1px 1px 0' : '1px 0 0',
+    boxShadow: side ? 'var(--book-shadow-tray-side)' : 'var(--book-shadow-tray)',
+    borderRadius: sheet ? `${TRAY.sheet.radius}px ${TRAY.sheet.radius}px 0 0` : undefined,
+    paddingBottom: sheet ? 'var(--safe-bottom)' : undefined,
+    height: variant === 'desk' ? TRAY.desk.h : undefined,
+    maxHeight: sheet ? TRAY.sheet.maxHeight : undefined,
+  };
+}
+
+/** Tapping toggles the sheet; dragging it up or down sets it. */
+function SheetHandle({ expanded, onExpanded }: { expanded: boolean; onExpanded: Dispatch<SetStateAction<boolean>> }) {
+  const { t } = useTranslation();
+  const dragStart = useRef<number | null>(null);
+  const dragged = useRef(false);
 
   const onHandleDown = (event: PointerEvent) => {
     dragStart.current = event.clientY;
@@ -94,8 +104,50 @@ export function TrayFrame({ variant, tabs, active, onSelect, label, expandReques
     const dy = event.clientY - start;
     if (Math.abs(dy) < TRAY.sheet.handle.dragPx) return;
     dragged.current = true;
-    setExpanded(dy < 0);
+    onExpanded(dy < 0);
   };
+
+  return (
+    <button
+      type="button"
+      data-testid="tray-handle"
+      aria-label={t('book.tray.toggle')}
+      aria-expanded={expanded}
+      onPointerDown={onHandleDown}
+      onPointerUp={onHandleUp}
+      onPointerCancel={() => (dragStart.current = null)}
+      onClick={() => {
+        if (dragged.current) dragged.current = false;
+        else onExpanded((e) => !e);
+      }}
+      className={`mx-auto flex h-5 w-24 items-center justify-center border-0 bg-transparent p-0 ${FOCUS_TIGHT}`}
+      style={{ touchAction: 'none' }}
+    >
+      <i className="block rounded-[3px]" style={{ width: TRAY.sheet.handle.w, height: TRAY.sheet.handle.h, background: 'var(--book-pencil)' }} />
+    </button>
+  );
+}
+
+export function TrayFrame({ variant, tabs, active, onSelect, label, expandRequest = 0, rootAttrs, children }: TrayFrameProps) {
+  const { t } = useTranslation();
+  const panelWheel = useWheelScrollX();
+  const tabRow = useTabRow(active);
+  const [expanded, setExpanded] = useState(false);
+  useEffect(() => {
+    if (expandRequest > 0) setExpanded(true);
+  }, [expandRequest]);
+  const { pressing, press } = usePressing();
+
+  const metrics = TRAY[variant];
+  const sheet = variant === 'sheet';
+  const side = variant === 'side';
+  const touch = sheet || side;
+  const wrapped = side || (sheet && expanded);
+  const panelFade = useEdgeFade(undefined, wrapped ? 'y' : 'x');
+  const panelRef = useCallback((node: HTMLElement | null) => {
+    panelWheel(node);
+    panelFade.ref(node);
+  }, [panelWheel, panelFade.ref]);
 
   return (
     <div
@@ -105,38 +157,9 @@ export function TrayFrame({ variant, tabs, active, onSelect, label, expandReques
       data-variant={variant}
       {...rootAttrs}
       className={`relative flex flex-col ${side ? 'h-full min-h-0' : ''}`}
-      style={{
-        background: 'var(--book-grain), var(--book-tray)',
-        color: 'var(--book-ink)',
-        borderStyle: 'solid',
-        borderColor: 'var(--book-rule-strong)',
-        borderWidth: side ? '0 0 0 1px' : sheet ? '1px 1px 0' : '1px 0 0',
-        boxShadow: side ? 'var(--book-shadow-tray-side)' : 'var(--book-shadow-tray)',
-        borderRadius: sheet ? `${TRAY.sheet.radius}px ${TRAY.sheet.radius}px 0 0` : undefined,
-        paddingBottom: sheet ? 'var(--safe-bottom)' : undefined,
-        height: variant === 'desk' ? TRAY.desk.h : undefined,
-        maxHeight: sheet ? TRAY.sheet.maxHeight : undefined,
-      }}
+      style={frameStyle(variant)}
     >
-      {sheet && (
-        <button
-          type="button"
-          data-testid="tray-handle"
-          aria-label={t('book.tray.toggle')}
-          aria-expanded={expanded}
-          onPointerDown={onHandleDown}
-          onPointerUp={onHandleUp}
-          onPointerCancel={() => (dragStart.current = null)}
-          onClick={() => {
-            if (dragged.current) dragged.current = false;
-            else setExpanded((e) => !e);
-          }}
-          className={`mx-auto flex h-5 w-24 items-center justify-center border-0 bg-transparent p-0 ${FOCUS_TIGHT}`}
-          style={{ touchAction: 'none' }}
-        >
-          <i className="block rounded-[3px]" style={{ width: TRAY.sheet.handle.w, height: TRAY.sheet.handle.h, background: 'var(--book-pencil)' }} />
-        </button>
-      )}
+      {sheet && <SheetHandle expanded={expanded} onExpanded={setExpanded} />}
       <div
         className="flex flex-none items-center border-b border-[var(--book-rule)]"
         style={{ height: metrics.tabsH, padding: touch ? '0 10px' : '0 20px' }}
@@ -150,8 +173,8 @@ export function TrayFrame({ variant, tabs, active, onSelect, label, expandReques
           value={active}
           onValueChange={onSelect}
           scroll
-          listRef={tabsRef}
-          listStyle={tabsFade.style}
+          listRef={tabRow.ref}
+          listStyle={tabRow.style}
           options={tabs.map((tab) => ({
             value: tab.id,
             id: `tray-tab-${tab.id}`,
@@ -183,7 +206,7 @@ export function TrayFrame({ variant, tabs, active, onSelect, label, expandReques
           height: sheet && !expanded ? TRAY.sheet.rowH : undefined,
           minHeight: sheet && expanded ? TRAY.sheet.rowH : undefined,
         }}
-        onPointerDownCapture={onPanelPress}
+        onPointerDownCapture={press}
         onFocus={(event) => {
           if (!wrapped && !pressing.current) reveal(event.currentTarget, event.target);
         }}
