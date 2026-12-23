@@ -6,15 +6,24 @@ namespace Wegmarkerl.Businesslogic.Services;
 
 internal static class TripArchiveReader
 {
+    private const string CorruptedMessage = "Invalid or corrupted trip ZIP archive.";
+    private const int SmallestZipBytes = 22;
+
     public static ZipArchive Open(Stream zipStream)
     {
+        // ZipArchive seeks before the start of a shorter stream and throws an IO error instead of InvalidDataException.
+        if (zipStream.CanSeek && zipStream.Length < SmallestZipBytes)
+        {
+            throw new ValidationException(CorruptedMessage);
+        }
+
         try
         {
             return new ZipArchive(zipStream, ZipArchiveMode.Read, leaveOpen: true);
         }
         catch (InvalidDataException)
         {
-            throw new ValidationException("Invalid or corrupted trip ZIP archive.");
+            throw new ValidationException(CorruptedMessage);
         }
     }
 

@@ -53,6 +53,14 @@ public sealed class TripImportFailureTests
     public async Task Import_RejectsACorruptedArchive()
         => await AssertRejectedAsync(Encoding.UTF8.GetBytes(new string('x', 100)), "Invalid or corrupted trip ZIP archive.");
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(4)]
+    [InlineData(17)]
+    [InlineData(21)]
+    public async Task Import_RejectsAFileShorterThanAnyArchive(int length)
+        => await AssertRejectedAsync(Enumerable.Repeat((byte)1, length).ToArray(), "Invalid or corrupted trip ZIP archive.");
+
     [Fact]
     public async Task Import_RejectsAnArchiveWithoutManifest()
         => await AssertRejectedAsync(Zip(("other.txt", [1])), "missing trip.json.");

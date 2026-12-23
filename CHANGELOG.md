@@ -54,6 +54,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Tap-to-check PWA updates on the Settings version label with `Cache-Control: no-cache` on `/sw.js`, `/index.html`, and `/manifest.webmanifest`
 
 ### Fixed
+- Importing a file that is far too small to be a trip ZIP says that the archive is invalid instead of showing a server error.
 - Copying a share link or ticket code from a dialog works over plain HTTP (for example a LAN address) too, and "Copied" only shows when the text was really copied.
 - Letters like g, j and y are no longer cut off at the bottom in the journal's cover title, page titles, dates and sticky note titles.
 - Sticky notes and marker tabs no longer show a strip of the chapter tab beside them: chapter tabs now start at the paper edge like the notes do, and go under the cover of the closed journal instead of lying on it.
