@@ -2,25 +2,14 @@ import { useCallback, useState, type ReactNode } from 'react';
 import type { JournalTripDto } from '@/lib/types';
 import { DESIGN } from '../config/design';
 import { withChoice } from '../config/itemOptions';
-import { FIT_TILE_ATTR } from '../config/photoFit';
-import { CHAPTER_LIMITS } from '../config/stage';
 import { isBookScope } from '../domain/bookScope';
 import type { BookLeaf } from '../domain/bookSequence';
-import {
-  createClientId,
-  getMaxZIndex,
-  type JournalDocumentV2,
-  type JournalElement,
-  type JournalPageDocV2,
-} from '../domain/chapterDocument';
-import { moveElementAcross } from '../domain/crossDocument';
-import { galleryPhotos } from '../domain/galleryPhotos';
+import { type JournalDocumentV2, type JournalElement, type JournalPageDocV2 } from '../domain/chapterDocument';
 import { keyAction } from '../domain/gestures';
-import { applyDrag, bringForward, clampMove, sendBackward } from '../domain/geometry';
+import { applyDrag, bringForward, sendBackward } from '../domain/geometry';
 import { isSingleUseElement } from '../domain/pageOps';
-import { photoImage } from '../domain/photoImage';
-import { withGalleryFits, withPlacedPhoto } from '../domain/placedPhoto';
-import { commitElement, commitPageElements, reparent, resolveDrop } from '../domain/reparent';
+import { withPlacedPhoto } from '../domain/placedPhoto';
+import { commitElement, commitPageElements, reparent } from '../domain/reparent';
 import type { UseBookResult } from '../state/useBook';
 import { DesignLayer } from './DesignLayer';
 import type { GuideStore } from './guideStore';
@@ -32,6 +21,7 @@ import type { PhotoFitRequest } from './usePhotoPicker';
 import type { PageRef } from './useTraySession';
 import { ARROW_DELTA } from '../domain/arrows';
 import { useCoalescedCommit } from './useCoalescedCommit';
+import { applyDrop, duplicateOf, fitRequest } from './elementEdits';
 
 interface Options {
   book: Pick<UseBookResult, 'chapter' | 'history' | 'sequence' | 'trips'>;
@@ -40,11 +30,6 @@ interface Options {
   guides: GuideStore;
   pickPhoto(request: PhotoPickRequest): void;
   openFit(request: PhotoFitRequest): void;
-}
-
-function tileRatioOf(elementId: string, photoId: string): number | undefined {
-  const tile = document.querySelector<HTMLElement>(`[data-element-id="${CSS.escape(elementId)}"] [${FIT_TILE_ATTR}="${CSS.escape(photoId)}"]`);
-  return tile?.offsetWidth && tile.offsetHeight ? tile.offsetWidth / tile.offsetHeight : undefined;
 }
 
 export function useElementSession({ book, design, visible, guides, pickPhoto, openFit }: Options) {
@@ -86,14 +71,8 @@ export function useElementSession({ book, design, visible, guides, pickPhoto, op
     duplicate: element && isSingleUseElement(element.type) ? undefined : () => {
       if (!selected || !element) return;
       const page = getDoc(selected.tripId) && pageOf(getDoc(selected.tripId)!, selected);
-      if (!page || page.elements.length >= CHAPTER_LIMITS.elementsPerPage) return;
-      const { slotId: _slot, ...free } = element;
-      const copy = {
-        ...free,
-        id: createClientId(),
-        ...clampMove({ x: element.x + DESIGN.duplicateOffsetPct, y: element.y + DESIGN.duplicateOffsetPct, w: element.w, h: element.h }),
-        zIndex: getMaxZIndex(page) + 1,
-      } as JournalElement;
+      const copy = page && duplicateOf(element, page);
+      if (!copy) return;
       edit('duplicate', (doc, ref) => commitPageElements(doc, ref.pageId, [...(pageOf(doc, ref)?.elements ?? []), copy]));
       select({ ...selected, elementId: copy.id });
     },
@@ -124,25 +103,9 @@ export function useElementSession({ book, design, visible, guides, pickPhoto, op
   const fitPhoto = (photoId?: string) => {
     if (!selected || !element) return;
     const ref = selected;
-    const write = (change: (current: JournalElement) => JournalElement) => writeElement(ref, 'fit', change);
-    if (element.type === 'photo') {
-      openFit({
-        subject: { items: [{ id: element.attachmentId, src: photoImage(element.attachmentId, '', 'page').preview, label: element.caption ?? '', fit: element.fit }], index: 0, element },
-        onDone: ({ fits, box }) => write((current) => (current.type === 'photo' && box ? withPlacedPhoto(current, current.attachmentId, { box, fit: fits[current.attachmentId] }) : current)),
-      });
-      return;
-    }
-    const trip = book.trips.find((candidate) => candidate.tripId === ref.tripId);
-    if (element.type !== 'gallery' || !trip) return;
-    const photos = galleryPhotos(trip, element);
-    if (photos.length === 0) return;
-    openFit({
-      subject: {
-        items: photos.map(({ id, label }) => ({ id, src: photoImage(id, '', 'page').preview, label, fit: element.fits?.[id], tileRatio: tileRatioOf(element.id, id) })),
-        index: Math.max(0, photos.findIndex((photo) => photo.id === photoId)),
-      },
-      onDone: ({ fits }) => write((current) => (current.type === 'gallery' ? withGalleryFits(current, fits) : current)),
-    });
+    const trip = () => book.trips.find((candidate) => candidate.tripId === ref.tripId);
+    const request = fitRequest(element, trip, photoId, (change) => writeElement(ref, 'fit', change));
+    if (request) openFit(request);
   };
 
   const moveTo = (toPageId: string) => {
@@ -155,18 +118,7 @@ export function useElementSession({ book, design, visible, guides, pickPhoto, op
 
   const drop = (result: DropResult) => {
     history.commit('pending');
-    const carry = { elementId: result.elementId, fromPageId: result.fromPageId, originBox: result.originBox };
-    const target = result.toPageId ? { pageId: result.toPageId, box: result.box } : null;
-    const toTripId = result.toTripId ?? result.tripId;
-    const from = getDoc(result.tripId);
-    const to = getDoc(toTripId);
-    const crossed = target && toTripId !== result.tripId && from && to ? moveElementAcross(from, carry.fromPageId, carry.elementId, to, target.pageId, target.box) : null;
-    if (crossed) {
-      update(result.tripId, () => crossed.from);
-      update(toTripId, () => crossed.to);
-    } else {
-      update(result.tripId, (doc) => resolveDrop(doc, carry, toTripId === result.tripId ? target : null));
-    }
+    applyDrop(result, getDoc, update);
     history.commit('move');
   };
 
