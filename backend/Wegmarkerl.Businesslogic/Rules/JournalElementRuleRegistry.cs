@@ -207,7 +207,7 @@ public static class JournalElementRuleRegistry
         {
             return $"Stats element '{element.Id}' has an invalid distanceUnit '{element.DistanceUnit}'.";
         }
-        if (JournalText.IsInvalid(element.Title, 80) || JournalText.IsInvalid(element.HighlightLabel, 80))
+        if (JournalText.IsInvalid(element.Title, JournalFieldLimits.TitleLength) || JournalText.IsInvalid(element.HighlightLabel, JournalFieldLimits.HighlightLabelLength))
         {
             return $"Stats element '{element.Id}' contains an overlong or invalid field.";
         }
@@ -216,7 +216,7 @@ public static class JournalElementRuleRegistry
 
     private static string? ValidateQuote(JournalElementDoc element, JournalValidationContext _)
     {
-        if (JournalText.IsInvalid(element.Text, 420) || JournalText.IsInvalid(element.Attribution, 90))
+        if (JournalText.IsInvalid(element.Text, JournalFieldLimits.QuoteLength) || JournalText.IsInvalid(element.Attribution, JournalFieldLimits.AttributionLength))
         {
             return $"Quote element '{element.Id}' contains an overlong or invalid field.";
         }
@@ -227,10 +227,10 @@ public static class JournalElementRuleRegistry
     {
         var modeError = UnknownValue(element, "Ticket", "mode", element.Mode, JournalDocumentValidator.AllowedTicketModes);
         if (modeError is not null) return modeError;
-        if (JournalText.IsInvalid(element.OriginCode, 12) ||
-            JournalText.IsInvalid(element.DestinationCode, 12) ||
-            JournalText.IsInvalid(element.FromCode, 12) ||
-            JournalText.IsInvalid(element.ToCode, 12) ||
+        if (JournalText.IsInvalid(element.OriginCode, JournalFieldLimits.CodeLength) ||
+            JournalText.IsInvalid(element.DestinationCode, JournalFieldLimits.CodeLength) ||
+            JournalText.IsInvalid(element.FromCode, JournalFieldLimits.CodeLength) ||
+            JournalText.IsInvalid(element.ToCode, JournalFieldLimits.CodeLength) ||
             JournalText.IsInvalid(element.OriginLabel, JournalFieldLimits.LabelLength) ||
             JournalText.IsInvalid(element.DestinationLabel, JournalFieldLimits.LabelLength) ||
             JournalText.IsInvalid(element.FromLabel, JournalFieldLimits.LabelLength) ||
@@ -238,9 +238,9 @@ public static class JournalElementRuleRegistry
             JournalText.IsInvalid(element.Carrier, JournalFieldLimits.LabelLength) ||
             JournalText.IsInvalid(element.LineNumber, JournalFieldLimits.LineLength) ||
             JournalText.IsInvalid(element.LineRef, JournalFieldLimits.LineLength) ||
-            JournalText.IsInvalid(element.DateLabel, 40) ||
+            JournalText.IsInvalid(element.DateLabel, JournalFieldLimits.DateLabelLength) ||
             JournalText.IsInvalid(element.TimeLabel, JournalFieldLimits.TimeLength) ||
-            JournalText.IsInvalid(element.BookingRef, 32))
+            JournalText.IsInvalid(element.BookingRef, JournalFieldLimits.BookingRefLength))
         {
             return $"Ticket element '{element.Id}' contains an overlong or invalid field.";
         }
@@ -257,7 +257,7 @@ public static class JournalElementRuleRegistry
         {
             return $"Weather element '{element.Id}' has an invalid unit '{element.Unit}'.";
         }
-        if (JournalText.IsInvalid(element.LocationLabel, JournalFieldLimits.LabelLength) || JournalText.IsInvalid(element.DateLabel, 40) || JournalText.IsInvalid(element.Caption, 80))
+        if (JournalText.IsInvalid(element.LocationLabel, JournalFieldLimits.LabelLength) || JournalText.IsInvalid(element.DateLabel, JournalFieldLimits.DateLabelLength) || JournalText.IsInvalid(element.Caption, JournalFieldLimits.WeatherCaptionLength))
         {
             return $"Weather element '{element.Id}' contains an overlong or invalid field.";
         }
@@ -271,7 +271,7 @@ public static class JournalElementRuleRegistry
 
     private static string? ValidateChecklist(JournalElementDoc element, JournalValidationContext _)
     {
-        if (JournalText.IsInvalid(element.Title, 80))
+        if (JournalText.IsInvalid(element.Title, JournalFieldLimits.TitleLength))
         {
             return $"Checklist element '{element.Id}' title is invalid.";
         }
@@ -293,7 +293,7 @@ public static class JournalElementRuleRegistry
 
     private static string? ValidateLocationPin(JournalElementDoc element, JournalValidationContext _)
     {
-        if (JournalText.IsInvalid(element.Label, JournalFieldLimits.LabelLength) || JournalText.IsInvalid(element.Coordinates, JournalFieldLimits.LabelLength) || JournalText.IsInvalid(element.ElevationLabel, 32))
+        if (JournalText.IsInvalid(element.Label, JournalFieldLimits.LabelLength) || JournalText.IsInvalid(element.Coordinates, JournalFieldLimits.LabelLength) || JournalText.IsInvalid(element.ElevationLabel, JournalFieldLimits.ElevationLength))
         {
             return $"Location pin element '{element.Id}' contains an overlong or invalid field.";
         }
@@ -302,7 +302,7 @@ public static class JournalElementRuleRegistry
 
     private static string? ValidateDivider(JournalElementDoc element, JournalValidationContext _)
     {
-        if (JournalText.IsInvalid(element.Label, 80))
+        if (JournalText.IsInvalid(element.Label, JournalFieldLimits.DividerLabelLength))
         {
             return $"Divider element '{element.Id}' label is invalid.";
         }
@@ -320,9 +320,9 @@ public static class JournalElementRuleRegistry
         }
         if (element.AttachmentIds is not null)
         {
-            if (element.AttachmentIds.Count > 3)
+            if (element.AttachmentIds.Count > JournalFieldLimits.MaxStripPhotos)
             {
-                return $"Photo strip element '{element.Id}' may contain at most 3 photos.";
+                return $"Photo strip element '{element.Id}' may contain at most {JournalFieldLimits.MaxStripPhotos} photos.";
             }
             foreach (var rawAttId in element.AttachmentIds)
             {

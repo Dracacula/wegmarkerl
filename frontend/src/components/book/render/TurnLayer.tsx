@@ -31,6 +31,7 @@ import {
 } from '../domain/turnGeometry';
 import { HIDDEN_POSE, markerPoser } from './markerTurn';
 import type { TurnDrive } from './turnDrive';
+import { clamp } from '../domain/values';
 
 export interface SpreadView {
   left?: BookLeaf;
@@ -130,7 +131,7 @@ export function TurnLayer({ from, to, dir, driver, mode, grab, drive, renderLeaf
       gutter.style.opacity = flat.toFixed(3);
       if (single) backWindow.style.opacity = (1 - flat).toFixed(3);
     };
-    const progress = () => Math.min(1, Math.max(0, (start.x - held.x) / (start.x - end.x)));
+    const progress = () => clamp((start.x - held.x) / (start.x - end.x), 0, 1);
     const markers = markerPoser(root);
     const strip = (el: HTMLElement, at: Point, angle: number, length: number) => {
       el.style.transform = `translate(${at.x}px,${at.y}px) rotate(${angle}rad) scaleX(${length / TURN_STYLE.stripUnit})`;
@@ -183,7 +184,7 @@ export function TurnLayer({ from, to, dir, driver, mode, grab, drive, renderLeaf
       const target = complete ? end : start;
       const distance = Math.hypot(target.x - held.x, target.y - held.y);
       const [minMs, maxMs] = SETTLE_DRAG_MS;
-      const ms = driver === 'auto' ? SETTLE_AUTO_MS : Math.max(minMs, Math.min(maxMs, distance * SETTLE_DRAG_PX_PER_MS));
+      const ms = driver === 'auto' ? SETTLE_AUTO_MS : clamp(distance * SETTLE_DRAG_PX_PER_MS, minMs, maxMs);
       settling = { from: held, to: target, ms, t0: null, complete };
       settleRef.current?.(complete);
     };

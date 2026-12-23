@@ -2,7 +2,7 @@ import type { JournalTripDto } from '@/lib/types';
 import { CHAPTER_COLOUR_TOKENS } from '../config/contentsDesigns';
 import type { JournalBookDocument } from '../domain/bookDocument';
 import type { ContentsDayRow, ContentsRow } from '../domain/bookSequence';
-import { parseChapterDocument } from '../domain/chapterDocument';
+import { parseChapterDocument, type JournalPageDocV2 } from '../domain/chapterDocument';
 import { resolveChapterTab } from '../domain/chapterTabs';
 import { findDay } from '../domain/dayScope';
 import type { ContentsDayEntry, ContentsEntry } from './contents/types';
@@ -18,8 +18,8 @@ interface Context {
   locale: string;
 }
 
-function dayEntry(trip: JournalTripDto, day: ContentsDayRow, { today, locale }: Context): ContentsDayEntry {
-  const dayId = parseChapterDocument(trip.activeChapter?.documentJson).pages[day.pageIndex]?.dayId;
+function dayEntry(trip: JournalTripDto, day: ContentsDayRow, pages: readonly JournalPageDocV2[], { today, locale }: Context): ContentsDayEntry {
+  const dayId = pages[day.pageIndex]?.dayId;
   const found = findDay(trip, dayId);
   return {
     leafKey: day.leafKey,
@@ -33,6 +33,8 @@ function dayEntry(trip: JournalTripDto, day: ContentsDayRow, { today, locale }: 
 
 export function contentsEntry(row: ContentsRow, trip: JournalTripDto, fit: { shown: number; more: number }, context: Context): ContentsEntry {
   const colourId = resolveChapterTab(context.book, row.tripId, context.tripIds).colour;
+  const days = row.days.slice(0, fit.shown);
+  const pages = days.length > 0 ? parseChapterDocument(trip.activeChapter?.documentJson).pages : [];
   return {
     leafKey: row.leafKey,
     tripId: row.tripId,
@@ -44,7 +46,7 @@ export function contentsEntry(row: ContentsRow, trip: JournalTripDto, fit: { sho
     open: row.days.length > 0,
     colour: CHAPTER_COLOUR_TOKENS[colourId],
     dayTotal: row.dayCount,
-    days: row.days.slice(0, fit.shown).map((day) => dayEntry(trip, day, context)),
+    days: days.map((day) => dayEntry(trip, day, pages, context)),
     more: fit.more,
   };
 }

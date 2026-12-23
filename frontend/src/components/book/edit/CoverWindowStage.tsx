@@ -5,6 +5,7 @@ import { PAGE_H, PAGE_W } from '../config/stage';
 import type { JournalBookDocument } from '../domain/bookDocument';
 import { CoverBoard } from '../render/CoverBoard';
 import { CoverFace } from '../render/CoverFace';
+import { observeSize } from '../render/observeSize';
 
 export interface CoverSubject {
   book: JournalBookDocument;
@@ -26,10 +27,7 @@ export function CoverWindowStage({ cover: { book, displayName } }: { cover: Cove
     if (!node) return;
     const measure = () => setScale(node.clientWidth / COVER_FACE.windowW);
     measure();
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(node);
-    return () => observer.disconnect();
+    return observeSize(node, measure);
   }, []);
 
   const style = {

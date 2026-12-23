@@ -330,7 +330,7 @@ public static class JournalDocumentValidator
 
     private static string? ValidatePageFields(JournalPageDoc page)
     {
-        if (page.RetiredDay?.Date is { } retiredOn && !JournalRetiredDays.TryParseDate(retiredOn, out _))
+        if (page.RetiredDay?.Date is { } retiredOn && !JournalDates.TryParse(retiredOn, out _))
         {
             return $"Page '{page.Id}' has an invalid retired day date.";
         }

@@ -10,6 +10,7 @@ import { ShareIncludeOptions, ShareScopePicker } from './ShareScopeFields';
 import { useShareToasts } from './peopleSharing';
 import { buildShareRequest, hasScopeSelection } from './shareRules';
 import { useShareForm } from './useShareForm';
+import { SHARE_LINK_LABEL_MAX_CHARS } from '@/lib/shareLimits';
 
 export interface PublicSharePanelProps {
   tripId: string;
@@ -83,7 +84,7 @@ export function PublicSharePanel({
           <FieldLabel htmlFor="share-label">{t('sharing.shareLabel')}</FieldLabel>
           <Input
             id="share-label"
-            maxLength={200}
+            maxLength={SHARE_LINK_LABEL_MAX_CHARS}
             value={label}
             onChange={(e) => form.setLabel(e.target.value)}
             placeholder={t('sharing.shareLabelPlaceholder')}

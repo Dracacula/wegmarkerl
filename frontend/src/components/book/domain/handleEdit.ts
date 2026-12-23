@@ -14,6 +14,7 @@ import {
   type Point2D,
 } from './geometry';
 import { snapBox, type Guide, type ResizeEdges } from './snapGuides';
+import { clamp } from './values';
 
 const DEG = Math.PI / 180;
 
@@ -61,7 +62,7 @@ export function pinchElement(el: JournalElement, starts: readonly [Point2D, Poin
   });
   const next = { ...el, ...pos, rotation: normalizeAngle(el.rotation + d.rotationDeltaDeg) } as JournalElement;
   if (next.type === 'note' && el.type === 'note') {
-    next.fontScale = Math.min(ELEMENT_LIMITS.fontScaleMax, Math.max(ELEMENT_LIMITS.fontScaleMin, el.fontScale * d.scaleRatio));
+    next.fontScale = clamp(el.fontScale * d.scaleRatio, ELEMENT_LIMITS.fontScaleMin, ELEMENT_LIMITS.fontScaleMax);
   }
   return next;
 }

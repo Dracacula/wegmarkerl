@@ -4,6 +4,7 @@ import { MARKER_CATALOG } from '../domain/catalog';
 import { normalizeAngle } from '../domain/geometry';
 import type { LeafSide } from '../domain/markerAdd';
 import { clampOffset, clampSticky, markerEdgeAt, resizeSticky, slideEdgeMarker, spineSideOf, type EdgeKind, type MarkerEdge, type StickyBox } from '../domain/markerGeometry';
+import { clamp } from '../domain/values';
 
 export interface SpineRules {
   sideOf(leafKey: string): LeafSide;
@@ -42,7 +43,7 @@ export const edgeBase = (marker: JournalMarker, e: Pointer, leaf: DOMRect): Edge
 export function rotatedSticky({ centre }: MarkerGrab, e: Pointer): MarkerStep {
   const angle = (Math.atan2(e.clientX - centre.x, -(e.clientY - centre.y)) * 180) / Math.PI;
   const { minRotation, maxRotation } = MARKER_CATALOG.sticky;
-  return { patch: { rotation: Math.min(maxRotation, Math.max(minRotation, normalizeAngle(angle))) } };
+  return { patch: { rotation: clamp(normalizeAngle(angle), minRotation, maxRotation) } };
 }
 
 export function resizedSticky({ marker, leaf, leafKey, start }: MarkerGrab, e: Pointer, spine?: SpineRules): MarkerStep {

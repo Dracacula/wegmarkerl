@@ -1,5 +1,6 @@
 import { CONTENTS_STYLE } from '../config/frontMatter';
 import { CONTENTS_ROWS_PER_PAGE, PAGE_H } from '../config/stage';
+import { clamp } from './values';
 
 export interface DayFoldOut {
   shown: number;
@@ -23,7 +24,7 @@ export interface ContentsPaging {
 
 export function listedPerPage(pageIndex: number, { hasDedication, anyHidden }: ContentsPaging): number {
   const room = rowCapacity({ pageIndex, hasDedication }) - (anyHidden ? 1 : 0);
-  return Math.max(1, Math.min(CONTENTS_ROWS_PER_PAGE, room));
+  return clamp(room, 1, CONTENTS_ROWS_PER_PAGE);
 }
 
 export function contentsPageOf(listedIndex: number, paging: ContentsPaging): number {

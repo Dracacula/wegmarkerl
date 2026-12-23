@@ -24,9 +24,9 @@ export function PhotoStripView(props: ElementViewProps<PhotoStripElement>) {
   const patch = patcherFor<PhotoStripElement>('photo-strip', onPatch);
   const { t } = useTranslation();
   const stripStyle = element.stripStyle ?? ELEMENT_DEFAULTS['photo-strip'].stripStyle;
-  const fallbackIds = upcoming ? [] : trip.images.slice(0, 3).map((img) => img.id);
+  const fallbackIds = upcoming ? [] : trip.images.slice(0, ELEMENT_LIMITS.photoStripPhotos).map((img) => img.id);
   const resolvedIds =
-    element.attachmentIds.length > 0 ? element.attachmentIds.slice(0, 3) : fallbackIds;
+    element.attachmentIds.length > 0 ? element.attachmentIds.slice(0, ELEMENT_LIMITS.photoStripPhotos) : fallbackIds;
 
   const group = resolvedIds.map((id) => photoImage(id, element.caption ?? '', 'thumb', shareToken));
 

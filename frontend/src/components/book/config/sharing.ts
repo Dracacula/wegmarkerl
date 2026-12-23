@@ -1,8 +1,10 @@
+import { SHARE_EXPIRY_END_OF_DAY, SHARE_LINK_LABEL_MAX_CHARS } from '@/lib/shareLimits';
+
 export const SHARE_LINKS = {
   copiedMs: 2000,
-  labelMaxChars: 200,
+  labelMaxChars: SHARE_LINK_LABEL_MAX_CHARS,
   scrollFrom: 5,
-  expiryEndOfDay: 'T23:59:59Z',
+  expiryEndOfDay: SHARE_EXPIRY_END_OF_DAY,
 } as const;
 
 export const SHARE_SURFACE = {

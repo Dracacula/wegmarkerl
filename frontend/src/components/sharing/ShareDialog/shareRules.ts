@@ -4,6 +4,7 @@ import type {
   TripDetailDto,
   TripRole,
 } from '@/lib/types';
+import { SHARE_EXPIRY_END_OF_DAY } from '@/lib/shareLimits';
 
 const ROLE_LABEL_KEYS: Record<TripRole, string> = {
   Owner: 'trips.roleOwner',
@@ -68,7 +69,7 @@ export function buildShareRequest(form: ShareFormValues, fallbackLabel: string) 
     includeTickets: scopeType === 'Journal' ? false : form.includeTickets,
     includeJournal: scopeType === 'FullTrip' ? form.includeJournal : false,
     expiresAt: form.expiresAt
-      ? new Date(`${form.expiresAt}T23:59:59Z`).toISOString()
+      ? new Date(`${form.expiresAt}${SHARE_EXPIRY_END_OF_DAY}`).toISOString()
       : null,
   };
 }

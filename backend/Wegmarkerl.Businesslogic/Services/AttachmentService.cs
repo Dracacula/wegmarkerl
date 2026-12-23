@@ -102,6 +102,11 @@ public sealed class AttachmentService(
             return TrimWithin(label, MaxLabelLength, "Attachment label")!;
         }
 
+        return FallbackLabel(fileName, externalUrl);
+    }
+
+    internal static string FallbackLabel(string? fileName, string? externalUrl)
+    {
         var fallback = (fileName ?? externalUrl ?? "Attachment").Trim();
         return fallback.Length > MaxLabelLength ? fallback[..MaxLabelLength] : fallback;
     }

@@ -20,11 +20,8 @@ public sealed class JournalShareLinkService(
         string? baseOrigin = null,
         CancellationToken cancellationToken = default)
     {
-        var role = await auth.EnsureCanReadAsync(tripId, actingUserId, cancellationToken);
-        if (role == TripRole.Viewer)
-        {
-            throw new ForbiddenException("Only trip Owners and Editors can manage journal share links.");
-        }
+        var role = await RequireNonViewerAsync(
+            tripId, actingUserId, "Only trip Owners and Editors can manage journal share links.", cancellationToken);
 
         var now = DateTimeOffset.UtcNow;
         var query = db.ShareLinks
@@ -46,11 +43,8 @@ public sealed class JournalShareLinkService(
         string? baseOrigin = null,
         CancellationToken cancellationToken = default)
     {
-        var role = await auth.EnsureCanReadAsync(tripId, actingUserId, cancellationToken);
-        if (role == TripRole.Viewer)
-        {
-            throw new ForbiddenException("Only trip Owners and Editors can create journal share links.");
-        }
+        var role = await RequireNonViewerAsync(
+            tripId, actingUserId, "Only trip Owners and Editors can create journal share links.", cancellationToken);
 
         var label = ShareLinkFactory.NormalizeLabel(request?.Label, "Travel Journal");
         var now = DateTimeOffset.UtcNow;
@@ -59,17 +53,8 @@ public sealed class JournalShareLinkService(
         Guid? journalChapterId = null;
         if (role == TripRole.Editor)
         {
-            var trip = await db.Trips
-                .AsNoTracking()
-                .Where(t => t.Id == tripId)
-                .Select(t => new { t.Id, t.SharedJournalEnabled })
-                .FirstOrDefaultAsync(cancellationToken)
-                ?? throw new NotFoundException("Trip not found.");
-
-            var member = await db.TripMembers
-                .AsNoTracking()
-                .FirstOrDefaultAsync(m => m.TripId == tripId && m.UserId == actingUserId, cancellationToken)
-                ?? throw new ForbiddenException("You do not have access to this trip.");
+            var trip = await journalService.LoadJournalSharingAsync(tripId, cancellationToken);
+            var member = await journalService.LoadMemberAsync(tripId, actingUserId, cancellationToken);
 
             var usingPersonalChapter = !trip.SharedJournalEnabled || member.UseSharedJournal == false;
             if (!usingPersonalChapter)
@@ -120,11 +105,8 @@ public sealed class JournalShareLinkService(
         Guid actingUserId,
         CancellationToken cancellationToken = default)
     {
-        var role = await auth.EnsureCanReadAsync(tripId, actingUserId, cancellationToken);
-        if (role == TripRole.Viewer)
-        {
-            throw new ForbiddenException("Only trip Owners and Editors can revoke journal share links.");
-        }
+        var role = await RequireNonViewerAsync(
+            tripId, actingUserId, "Only trip Owners and Editors can revoke journal share links.", cancellationToken);
 
         var link = await db.ShareLinks
             .FirstOrDefaultAsync(s => s.Id == shareId && s.TripId == tripId, cancellationToken)
@@ -137,5 +119,20 @@ public sealed class JournalShareLinkService(
         }
 
         await ShareLinkRevoker.RevokeAsync(db, shareTokens, link, cancellationToken);
+    }
+
+    private async Task<TripRole> RequireNonViewerAsync(
+        Guid tripId,
+        Guid actingUserId,
+        string viewerMessage,
+        CancellationToken cancellationToken)
+    {
+        var role = await auth.EnsureCanReadAsync(tripId, actingUserId, cancellationToken);
+        if (role == TripRole.Viewer)
+        {
+            throw new ForbiddenException(viewerMessage);
+        }
+
+        return role;
     }
 }

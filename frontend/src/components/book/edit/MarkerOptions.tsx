@@ -11,6 +11,7 @@ import { ActionControl, choice, CONTROL_RING, ControlGroup, OptionPanel, Picture
 import type { TrayPanelContext } from './TrayFrame';
 import type { BookEdits } from '../state/editingApi';
 import { FOCUS_TIGHT } from '../config/shell';
+import { clamp } from '../domain/values';
 
 interface Props extends TrayPanelContext {
   marker: JournalMarker;
@@ -24,7 +25,7 @@ export function MarkerOptions({ marker, edits, touch, wrap }: Props) {
   const { t } = useTranslation();
   const { set, remove, setText } = edits.markers;
   const rotation = marker.rotation ?? 0;
-  const spin = (dir: 1 | -1) => set(marker.id, { rotation: Math.min(maxRotation, Math.max(minRotation, rotation + dir * MARKER_ROTATE_STEP_DEG)) });
+  const spin = (dir: 1 | -1) => set(marker.id, { rotation: clamp(rotation + dir * MARKER_ROTATE_STEP_DEG, minRotation, maxRotation) });
 
   const swatches =
     marker.kind === 'sticky' ? (

@@ -5,8 +5,6 @@ import type { JournalMarkerKind } from '../domain/bookMarkers';
 import type { TrayPanelContext } from './TrayFrame';
 import { TrayTile } from './TrayTile';
 
-export const MARKERS_TAB_TILES = MARKER_KIND_ORDER;
-
 interface Props extends TrayPanelContext {
   full: boolean;
   canAdd(kind: JournalMarkerKind): boolean;

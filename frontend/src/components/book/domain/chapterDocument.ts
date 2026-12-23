@@ -19,8 +19,6 @@ export { createClientId, createDefaultElement, findOpenSlotOnPage, isFreePaper, 
 export { sanitizeElementList } from './elementSanitize';
 
 const INTRO_KEY = 'intro';
-const MAX_KEY_CHARS = 64;
-const MAX_DAY_KEYS = 500;
 
 export function createEmptyChapterDocument(): JournalDocumentV2 {
   return {
@@ -43,7 +41,7 @@ function sanitizeKeys(raw: unknown, max: number): string[] {
   const keys: string[] = [];
   for (const k of raw) {
     if (keys.length >= max) break;
-    if (typeof k === 'string' && k.trim().length > 0 && k.length <= MAX_KEY_CHARS && !seen.has(k)) {
+    if (typeof k === 'string' && k.trim().length > 0 && k.length <= CHAPTER_LIMITS.keyChars && !seen.has(k)) {
       seen.add(k);
       keys.push(k);
     }
@@ -60,12 +58,12 @@ function pageKindOf(stored: unknown, dayId: string | null, openerPending: boolea
 }
 
 function parsePage(raw: Record<string, unknown>, isV1: boolean, openerPending: boolean, seen: SeenElements): JournalPageDocV2 {
-  const id = idString(raw.id, MAX_KEY_CHARS) ?? createClientId();
+  const id = idString(raw.id, CHAPTER_LIMITS.keyChars) ?? createClientId();
   const dayId = trimmedOrNull(raw.dayId);
   const dayNumber = positiveInteger(raw.dayNumber);
   const kind = pageKindOf(isV1 ? null : raw.kind, dayId, openerPending);
   const arrangedBy: ArrangedBy = !isV1 && raw.arrangedBy === 'auto' ? 'auto' : 'user';
-  const layoutId = typeof raw.layoutId === 'string' && raw.layoutId.length > 0 && raw.layoutId.length <= MAX_KEY_CHARS ? raw.layoutId : null;
+  const layoutId = typeof raw.layoutId === 'string' && raw.layoutId.length > 0 && raw.layoutId.length <= CHAPTER_LIMITS.keyChars ? raw.layoutId : null;
   const elements = sanitizeElementList(raw.elements, CHAPTER_LIMITS.elementsPerPage, seen);
 
   return clearHeaderBand({
@@ -101,13 +99,13 @@ export function parseChapterDocument(json: string | null | undefined): JournalDo
   // C# defaults a missing version to the current one; a present non-number is a malformed document.
   if (obj.version !== undefined && typeof obj.version !== 'number') return createEmptyChapterDocument();
   const isV1 = typeof obj.version === 'number' && obj.version < JOURNAL_SCHEMA_VERSION;
-  const generatedDayKeys = sanitizeKeys(obj.generatedDayKeys, MAX_DAY_KEYS);
+  const generatedDayKeys = sanitizeKeys(obj.generatedDayKeys, CHAPTER_LIMITS.dayKeys);
 
   return {
     version: JOURNAL_SCHEMA_VERSION,
     fillMode: isV1 ? 'autopilot' : oneOf<FillMode, FillMode>(obj.fillMode, FILL_MODES, 'autopilot'),
     generatedDayKeys,
-    removedDayKeys: isV1 ? [] : sanitizeKeys(obj.removedDayKeys, MAX_DAY_KEYS),
+    removedDayKeys: isV1 ? [] : sanitizeKeys(obj.removedDayKeys, CHAPTER_LIMITS.dayKeys),
     pages: parsePages(obj.pages, isV1, isV1 && generatedDayKeys.includes(INTRO_KEY)),
   };
 }

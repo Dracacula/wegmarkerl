@@ -13,6 +13,8 @@ export const CHAPTER_LIMITS = {
   pages: 120,
   elementsPerPage: 40,
   noteChars: 4000,
+  keyChars: 64,
+  dayKeys: 500,
 } as const;
 
 export const BOOK_LIMITS = {
@@ -38,6 +40,20 @@ export const ELEMENT_LIMITS = {
   checklistItemChars: 120,
   fontScaleMin: 0.65,
   fontScaleMax: 1.85,
+  maxRotationDeg: 180,
+  maxZIndex: 10000,
+  attachmentIdChars: 80,
+  stopIdChars: 80,
+  stationCodeChars: 12,
+  lineNumberChars: 32,
+  bookingRefChars: 32,
+  dateLabelChars: 40,
+  timeLabelChars: 24,
+  elevationLabelChars: 32,
+  weatherCaptionChars: 80,
+  temperatureMinC: -80,
+  temperatureMaxC: 70,
+  photoStripPhotos: 3,
 } as const;
 
 export const CONTENTS_ROWS_PER_PAGE = 12;

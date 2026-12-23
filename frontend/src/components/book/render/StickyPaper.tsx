@@ -1,8 +1,9 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { DESCENDER_ROOM } from '../config/pageType';
 import { STICKY_SHAPE, stickyBandFill, stickyDesignSpec, type StickyLength } from '../config/stickyDesigns';
 import type { StickyDesign } from '../domain/chapterTypes';
 import { lineClamp } from './lineClamp';
+import { observeSize } from './observeSize';
 
 const lengthIn = (unit: number): StickyLength => (n) => `${Math.round(n * unit * 100) / 100}px`;
 
@@ -69,19 +70,14 @@ export function StickyHint({ children }: { children: ReactNode }) {
 export function StickyText({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [lines, setLines] = useState<number>();
-  useLayoutEffect(() => {
+  const measure = useCallback(() => {
     const box = ref.current;
     if (!box) return;
-    const measure = () => {
-      const line = parseFloat(getComputedStyle(box).lineHeight);
-      setLines(box.clientHeight > 0 && line > 0 ? Math.max(1, Math.floor((box.clientHeight + 1) / line)) : undefined);
-    };
-    measure();
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(box);
-    return () => observer.disconnect();
-  });
+    const line = parseFloat(getComputedStyle(box).lineHeight);
+    setLines(box.clientHeight > 0 && line > 0 ? Math.max(1, Math.floor((box.clientHeight + 1) / line)) : undefined);
+  }, []);
+  useLayoutEffect(measure);
+  useLayoutEffect(() => (ref.current ? observeSize(ref.current, measure) : undefined), [measure]);
   return (
     <div ref={ref} className="h-full overflow-hidden">
       <div className="overflow-hidden whitespace-pre-wrap [overflow-wrap:anywhere]" style={lines ? lineClamp(lines) : undefined}>

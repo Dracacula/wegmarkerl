@@ -14,6 +14,7 @@ import { StampFoil } from './StampFoil';
 import type { StageMode } from '../PageRenderContext';
 import type { ElementViewProps } from './viewTypes';
 import { ELEMENT_DEFAULTS } from '../../config/elementStyles';
+import { parseIsoDay } from '../../domain/isoDay';
 
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
@@ -28,10 +29,10 @@ function hashSeed(input: string): number {
 
 function formatStampDate(iso: string | null | undefined): string {
   if (!iso) return NO_DATE_LABEL;
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
-  if (!m) return iso.slice(0, 10).toUpperCase();
-  const month = Math.max(0, Math.min(11, Number(m[2]) - 1));
-  return `${m[3]} ${MONTHS[month]} ${m[1]}`;
+  const parts = parseIsoDay(iso);
+  if (!parts) return iso.slice(0, 10).toUpperCase();
+  const month = Math.max(0, Math.min(11, Number(parts.month) - 1));
+  return `${parts.day} ${MONTHS[month]} ${parts.year}`;
 }
 
 function useUnlockPress(locked: boolean) {

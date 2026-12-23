@@ -8,12 +8,13 @@ import { useIsDark } from '../useIsDark';
 import { TapeStrip } from './TapeStrip';
 import type { ElementViewProps } from './viewTypes';
 import { ELEMENT_DEFAULTS } from '../../config/elementStyles';
+import { observeSize } from '../observeSize';
 
 export function MapView({ element, trip }: ElementViewProps<MapElement>) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const dataset = useCountriesDataset();
   const isDark = useIsDark();
-  const scoped = useMemo(() => tripForDay(trip, element.dayId), [trip, element.dayId]);
+  const scoped = useMemo(() => tripForDay(trip, element.dayId), [trip.stops, trip.countries, trip.days, element.dayId]);
 
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
@@ -26,9 +27,7 @@ export function MapView({ element, trip }: ElementViewProps<MapElement>) {
       drawJournalMapPlate(canvas, { dataset, trip: scoped, isDark });
     };
     draw();
-    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(draw) : null;
-    observer?.observe(canvas);
-    return () => observer?.disconnect();
+    return observeSize(canvas, draw);
   }, [dataset, isDark, scoped]);
 
   const style = element.style ?? ELEMENT_DEFAULTS.map.style;

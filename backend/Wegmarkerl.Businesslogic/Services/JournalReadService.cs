@@ -41,7 +41,7 @@ public sealed class JournalReadService(
         var tripIds = memberTrips.Select(t => t.TripId).ToList();
         var rowsByTrip = await JournalTripFactsLoader.LoadAsync(db, tripIds, cancellationToken);
         var dayMetaByDayId = NumberDays(memberTrips, rowsByTrip);
-        var eval = await EvaluateCountriesAsync(memberTrips, tripIds, dayMetaByDayId, scratches, today, cancellationToken);
+        var eval = EvaluateCountries(memberTrips, rowsByTrip, dayMetaByDayId, scratches, today);
         var countryEvalByCode = eval.Countries.ToDictionary(c => c.Code, StringComparer.Ordinal);
 
         var notesByTrip = await db.JournalNotes
@@ -90,30 +90,21 @@ public sealed class JournalReadService(
         return dayMetaByDayId;
     }
 
-    private async Task<AtlasEvaluation> EvaluateCountriesAsync(
+    private static AtlasEvaluation EvaluateCountries(
         IReadOnlyList<MemberTrip> memberTrips,
-        IReadOnlyList<Guid> tripIds,
+        IReadOnlyDictionary<Guid, JournalTripRows> rowsByTrip,
         IReadOnlyDictionary<Guid, DayMeta> dayMetaByDayId,
         IReadOnlyDictionary<string, AtlasScratchFact> scratches,
-        DateOnly today,
-        CancellationToken cancellationToken)
+        DateOnly today)
     {
-        var countryStops = await (
-            from d in db.TripDays.AsNoTracking()
-            where tripIds.Contains(d.TripId)
-            join s in db.TripStops.AsNoTracking() on d.Id equals s.TripDayId
-            where s.CountryCode != null
-            select new { d.TripId, DayId = d.Id, CountryCode = s.CountryCode! }
-        ).ToListAsync(cancellationToken);
-
-        var tripById = memberTrips.ToDictionary(t => t.TripId);
-        var facts = countryStops
-            .Select(r =>
-            {
-                var trip = tripById[r.TripId];
-                dayMetaByDayId.TryGetValue(r.DayId, out var meta);
-                return new AtlasTripStopFact(trip.TripId, trip.Title, trip.StartDate, trip.EndDate, r.CountryCode, meta?.ResolvedDate);
-            })
+        var facts = memberTrips
+            .SelectMany(trip => rowsByTrip[trip.TripId].Stops
+                .Where(s => s.CountryCode != null)
+                .Select(s =>
+                {
+                    dayMetaByDayId.TryGetValue(s.DayId, out var meta);
+                    return new AtlasTripStopFact(trip.TripId, trip.Title, trip.StartDate, trip.EndDate, s.CountryCode!, meta?.ResolvedDate);
+                }))
             .ToList();
 
         return AtlasRules.Evaluate(facts, scratches, today);

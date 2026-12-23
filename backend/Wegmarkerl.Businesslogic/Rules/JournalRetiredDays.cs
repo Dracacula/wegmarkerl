@@ -7,12 +7,9 @@ public static class JournalRetiredDays
     public static void Mark(JournalPageDoc page, DateOnly? date) =>
         page.RetiredDay = new JournalRetiredDayDoc { Date = date is { } value ? JournalDates.Format(value) : null };
 
-    public static bool TryParseDate(string? value, out DateOnly date) =>
-        JournalDates.TryParse(value, out date);
-
     public static bool HidesFromLinks(JournalPageDoc page, DateOnly today) =>
         page.RetiredDay is { } retired
-        && JournalAutoFillRules.IsUpcoming(TryParseDate(retired.Date, out var date) ? date : null, today);
+        && JournalAutoFillRules.IsUpcoming(JournalDates.TryParse(retired.Date, out var date) ? date : null, today);
 
     public static void Carry(JournalDocument? stored, JournalDocument incoming)
     {

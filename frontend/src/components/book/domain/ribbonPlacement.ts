@@ -31,7 +31,7 @@ const CROWDED_SHRINK = 0.7;
 
 export function freeLane(wish: number, others: readonly number[], folded: boolean, gap: number, beyond?: { from: number; dir: 1 | -1 }): number | undefined {
   const taken = folded ? others.flatMap((at) => [at, PAGE_W - at]) : others;
-  const at = Math.min(LANE.max, Math.max(LANE.min, wish));
+  const at = clamp(wish, LANE.min, LANE.max);
   return [at, ...taken.flatMap((other) => [other - gap, other + gap])]
     .filter((lane) => lane >= LANE.min && lane <= LANE.max && (!beyond || (lane - beyond.from) * beyond.dir > LANE_SLACK) && taken.every((other) => Math.abs(other - lane) >= gap - LANE_SLACK))
     .sort((a, b) => Math.abs(a - at) - Math.abs(b - at))[0];

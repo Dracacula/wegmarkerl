@@ -14,6 +14,9 @@ import { removeCachedTrip } from '@/lib/offline';
 import { makeToastError } from '@/lib/formatters';
 import { useToast } from '@/components/ui';
 
+const emailInvitationsKey = (tripId: string) => ['trip-email-invitations', tripId] as const;
+const invitesKey = (tripId: string) => ['trip-invites', tripId] as const;
+
 export function useShareToasts() {
   const { pushToast } = useToast();
   const toastError = useMemo(() => makeToastError(pushToast), [pushToast]);
@@ -56,7 +59,7 @@ export function useEmailInvitations(tripId: string, enabled: boolean) {
   const [pendingRevoke, setPendingRevoke] = useState<TripEmailInvitationDto | null>(null);
 
   const emailInvitesQuery = useQuery({
-    queryKey: ['trip-email-invitations', tripId],
+    queryKey: emailInvitationsKey(tripId),
     queryFn: () => api.members.listEmailInvitations(tripId),
     enabled,
   });
@@ -66,9 +69,7 @@ export function useEmailInvitations(tripId: string, enabled: boolean) {
     mutationFn: () => api.members.add(tripId, { email: email.trim(), role }),
     onSuccess: (invitation) => {
       setEmail('');
-      queryClient.invalidateQueries({
-        queryKey: ['trip-email-invitations', tripId],
-      });
+      queryClient.invalidateQueries({ queryKey: emailInvitationsKey(tripId) });
       pushToast({
         title: t('sharing.invitationSent', { email: invitation.email }),
       });
@@ -81,9 +82,7 @@ export function useEmailInvitations(tripId: string, enabled: boolean) {
       api.members.revokeEmailInvitation(tripId, invitationId),
     onSuccess: () => {
       setPendingRevoke(null);
-      queryClient.invalidateQueries({
-        queryKey: ['trip-email-invitations', tripId],
-      });
+      queryClient.invalidateQueries({ queryKey: emailInvitationsKey(tripId) });
       pushToast({ title: t('sharing.invitationRevoked') });
     },
     onError: toastError,
@@ -118,7 +117,7 @@ export function useInviteLinks(tripId: string, enabled: boolean) {
   const [pendingRevoke, setPendingRevoke] = useState<InviteDto | null>(null);
 
   const invitesQuery = useQuery({
-    queryKey: ['trip-invites', tripId],
+    queryKey: invitesKey(tripId),
     queryFn: () => api.members.listInvites(tripId),
     enabled,
   });
@@ -131,10 +130,10 @@ export function useInviteLinks(tripId: string, enabled: boolean) {
       }),
     onSuccess: (created) => {
       queryClient.setQueryData<InviteDto[]>(
-        ['trip-invites', tripId],
+        invitesKey(tripId),
         (prev) => [created, ...(prev ?? []).filter((i) => i.token !== created.token)]
       );
-      queryClient.invalidateQueries({ queryKey: ['trip-invites', tripId] });
+      queryClient.invalidateQueries({ queryKey: invitesKey(tripId) });
       pushToast({ title: t('sharing.inviteCreated') });
     },
     onError: toastError,
@@ -144,7 +143,7 @@ export function useInviteLinks(tripId: string, enabled: boolean) {
     mutationFn: (inviteId: string) => api.members.revokeInvite(tripId, inviteId),
     onSuccess: () => {
       setPendingRevoke(null);
-      queryClient.invalidateQueries({ queryKey: ['trip-invites', tripId] });
+      queryClient.invalidateQueries({ queryKey: invitesKey(tripId) });
       pushToast({ title: t('sharing.inviteRevoked') });
     },
     onError: toastError,

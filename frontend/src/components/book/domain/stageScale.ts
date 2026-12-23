@@ -1,4 +1,5 @@
 import { BOOK_SCALE_MAX, BOOK_SCALE_MIN, PAGE_H, PAGE_W, SPINE_W } from '../config/stage';
+import { clamp } from './values';
 
 export type BookMode = 'spread' | 'single';
 
@@ -21,5 +22,5 @@ export function computeBookScale(
   const availW = viewport.w - 2 * chrome.side;
   const availH = viewport.h - chrome.top - chrome.bottom;
   const fit = Math.min(availW / bookWidth(mode), availH / (PAGE_H + (chrome.frameH ?? 0)));
-  return Math.min(BOOK_SCALE_MAX, Math.max(BOOK_SCALE_MIN, fit));
+  return clamp(fit, BOOK_SCALE_MIN, BOOK_SCALE_MAX);
 }

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { FALLBACK_VIEWPORT } from '../config/shell';
+import { observeSize } from './observeSize';
 
 export function useDeskViewport() {
   const ref = useRef<HTMLDivElement>(null);
@@ -13,10 +14,7 @@ export function useDeskViewport() {
       if (width > 0 && height > 0) setViewport((cur) => (cur.w === width && cur.h === height ? cur : { w: width, h: height }));
     };
     read();
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(read);
-    observer.observe(el);
-    return () => observer.disconnect();
+    return observeSize(el, read);
   }, []);
 
   return { ref, viewport };

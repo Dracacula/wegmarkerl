@@ -23,15 +23,9 @@ public sealed class AtlasService(
 
     public async Task<AtlasResponseDto> GetAtlasAsync(Guid userId, CancellationToken cancellationToken = default)
     {
-        var datedTrips = await (
-            from m in db.TripMembers.AsNoTracking()
-            where m.UserId == userId
-            join t in db.Trips.AsNoTracking() on m.TripId equals t.Id
-            where t.StartDate != null || t.EndDate != null
-            select new TripDateHeader(t.Id, t.Title, t.StartDate, t.EndDate)
-        ).ToListAsync(cancellationToken);
+        var (tripMap, tripIds, dayDateMap) = await LoadDatedTripsAsync(userId, cancellationToken);
 
-        if (datedTrips.Count == 0)
+        if (tripMap.Count == 0)
         {
             return new AtlasResponseDto(
                 Array.Empty<AtlasCountryDto>(),
@@ -40,10 +34,6 @@ public sealed class AtlasService(
                 0,
                 Array.Empty<AtlasTripRouteDto>());
         }
-
-        var tripMap = datedTrips.ToDictionary(t => t.TripId);
-        var tripIds = tripMap.Keys.ToList();
-        var dayDateMap = await LoadResolvedDayDatesAsync(tripIds, tripMap, cancellationToken);
 
         var rows = await (
             from d in db.TripDays.AsNoTracking()
@@ -65,12 +55,7 @@ public sealed class AtlasService(
         var today = GetServerToday();
 
         var facts = rows
-            .Select(r =>
-            {
-                var t = tripMap[r.TripId];
-                dayDateMap.TryGetValue(r.DayId, out var stopDate);
-                return new AtlasTripStopFact(t.TripId, t.Title, t.StartDate, t.EndDate, r.CountryCode, stopDate);
-            })
+            .Select(r => ToStopFact(tripMap, dayDateMap, r.TripId, r.DayId, r.CountryCode))
             .ToList();
         var eval = AtlasRules.Evaluate(facts, scratches, today);
 
@@ -97,22 +82,12 @@ public sealed class AtlasService(
 
     public async Task<int> GetWaitingCountAsync(Guid userId, CancellationToken cancellationToken = default)
     {
-        var datedTrips = await (
-            from m in db.TripMembers.AsNoTracking()
-            where m.UserId == userId
-            join t in db.Trips.AsNoTracking() on m.TripId equals t.Id
-            where t.StartDate != null || t.EndDate != null
-            select new TripDateHeader(t.Id, t.Title, t.StartDate, t.EndDate)
-        ).ToListAsync(cancellationToken);
+        var (tripMap, tripIds, dayDateMap) = await LoadDatedTripsAsync(userId, cancellationToken);
 
-        if (datedTrips.Count == 0)
+        if (tripMap.Count == 0)
         {
             return 0;
         }
-
-        var tripMap = datedTrips.ToDictionary(t => t.TripId);
-        var tripIds = tripMap.Keys.ToList();
-        var dayDateMap = await LoadResolvedDayDatesAsync(tripIds, tripMap, cancellationToken);
 
         var rawStops = await (
             from d in db.TripDays.AsNoTracking()
@@ -123,12 +98,7 @@ public sealed class AtlasService(
         ).ToListAsync(cancellationToken);
 
         var stops = rawStops
-            .Select(r =>
-            {
-                var t = tripMap[r.TripId];
-                dayDateMap.TryGetValue(r.DayId, out var stopDate);
-                return new AtlasTripStopFact(t.TripId, t.Title, t.StartDate, t.EndDate, r.CountryCode, stopDate);
-            })
+            .Select(r => ToStopFact(tripMap, dayDateMap, r.TripId, r.DayId, r.CountryCode))
             .ToList();
 
         var scratches = await db.LoadUserScratchesAsync(userId, cancellationToken);
@@ -325,6 +295,38 @@ public sealed class AtlasService(
         double? Latitude,
         double? Longitude,
         string CountryCode);
+
+    private async Task<(Dictionary<Guid, TripDateHeader> TripMap, List<Guid> TripIds, Dictionary<Guid, DateOnly?> DayDateMap)>
+        LoadDatedTripsAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var datedTrips = await (
+            from m in db.TripMembers.AsNoTracking()
+            where m.UserId == userId
+            join t in db.Trips.AsNoTracking() on m.TripId equals t.Id
+            where t.StartDate != null || t.EndDate != null
+            select new TripDateHeader(t.Id, t.Title, t.StartDate, t.EndDate)
+        ).ToListAsync(cancellationToken);
+
+        var tripMap = datedTrips.ToDictionary(t => t.TripId);
+        var tripIds = tripMap.Keys.ToList();
+        var dayDateMap = tripIds.Count == 0
+            ? []
+            : await LoadResolvedDayDatesAsync(tripIds, tripMap, cancellationToken);
+
+        return (tripMap, tripIds, dayDateMap);
+    }
+
+    private static AtlasTripStopFact ToStopFact(
+        IReadOnlyDictionary<Guid, TripDateHeader> tripMap,
+        IReadOnlyDictionary<Guid, DateOnly?> dayDateMap,
+        Guid tripId,
+        Guid dayId,
+        string countryCode)
+    {
+        var t = tripMap[tripId];
+        dayDateMap.TryGetValue(dayId, out var stopDate);
+        return new AtlasTripStopFact(t.TripId, t.Title, t.StartDate, t.EndDate, countryCode, stopDate);
+    }
 
     private async Task<Dictionary<Guid, DateOnly?>> LoadResolvedDayDatesAsync(
         IReadOnlyList<Guid> tripIds,

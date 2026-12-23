@@ -108,10 +108,7 @@ internal sealed class TripImportAttachments(
             return TripImportFields.Required(label, "Attachment label", AttachmentService.MaxLabelLength);
         }
 
-        var fallback = (fileName ?? externalUrl ?? "Attachment").Trim();
-        return fallback.Length > AttachmentService.MaxLabelLength
-            ? fallback[..AttachmentService.MaxLabelLength]
-            : fallback;
+        return AttachmentService.FallbackLabel(fileName, externalUrl);
     }
 
     /// Null when the archive has no file for this attachment, which skips it.

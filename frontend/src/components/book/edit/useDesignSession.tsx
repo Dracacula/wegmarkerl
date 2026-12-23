@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type HTMLAttributes } from 'react';
+import { useCallback, useMemo, useState, type HTMLAttributes, type PointerEvent } from 'react';
 import type { BookLeaf } from '../domain/bookSequence';
 import type { JournalMarker } from '../domain/bookMarkers';
 import type { BookEdits } from '../state/editingApi';
@@ -99,35 +99,25 @@ export function useDesignSession({ book, markers, onHoldEdge, visible, trayVaria
   };
 
   /** Design handlers run first; the turn gesture then sees the same event. */
-  const pointerHandlers = (turn: PointerHandlers): PointerHandlers => ({
-    onPointerDown: (e) => {
-      const page = e.target instanceof Element ? e.target.closest<HTMLElement>(DESIGN_PAGE) : null;
-      if (page?.dataset.pageId) setFocus((cur) => (cur?.pageId === page.dataset.pageId ? cur : { tripId: page.dataset.tripId ?? '', pageId: page.dataset.pageId! }));
-      drag.onPointerDown(e);
-      markerSession.drag.onPointerDown(e);
-      turn.onPointerDown?.(e);
-    },
-    onPointerMove: (e) => {
-      drag.onPointerMove(e);
-      markerSession.drag.onPointerMove(e);
-      turn.onPointerMove?.(e);
-    },
-    onPointerUp: (e) => {
-      drag.onPointerUp(e);
-      markerSession.drag.onPointerUp(e);
-      turn.onPointerUp?.(e);
-    },
-    onPointerCancel: (e) => {
-      drag.onPointerCancel(e);
-      markerSession.drag.onPointerCancel(e);
-      turn.onPointerCancel?.(e);
-    },
-    onLostPointerCapture: (e) => {
-      drag.onLostPointerCapture(e);
-      markerSession.drag.onLostPointerCapture(e);
-      turn.onLostPointerCapture?.(e);
-    },
-  });
+  const pointerHandlers = (turn: PointerHandlers): PointerHandlers => {
+    const relay = (name: keyof PointerHandlers) => (e: PointerEvent<HTMLElement>) => {
+      drag[name](e);
+      markerSession.drag[name](e);
+      turn[name]?.(e);
+    };
+    const press = relay('onPointerDown');
+    return {
+      onPointerDown: (e) => {
+        const page = e.target instanceof Element ? e.target.closest<HTMLElement>(DESIGN_PAGE) : null;
+        if (page?.dataset.pageId) setFocus((cur) => (cur?.pageId === page.dataset.pageId ? cur : { tripId: page.dataset.tripId ?? '', pageId: page.dataset.pageId! }));
+        press(e);
+      },
+      onPointerMove: relay('onPointerMove'),
+      onPointerUp: relay('onPointerUp'),
+      onPointerCancel: relay('onPointerCancel'),
+      onLostPointerCapture: relay('onLostPointerCapture'),
+    };
+  };
 
   return { design, setMode, showLayouts, selectedId: selected?.elementId, markerId: markerSession.markerId, editing: markerSession.editing, ribbon: ribbonSession, element, fitPhoto, handleKey, overlayFor: elements.overlayFor, moveDialog: elements.moveDialog, pointerHandlers, tray: tray.node };
 }

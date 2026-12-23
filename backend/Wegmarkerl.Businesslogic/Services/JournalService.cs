@@ -145,10 +145,7 @@ public sealed class JournalService(
 
         var trip = await LoadJournalSharingAsync(tripId, cancellationToken);
 
-        var member = await db.TripMembers
-            .AsNoTracking()
-            .FirstOrDefaultAsync(m => m.TripId == tripId && m.UserId == userId, cancellationToken)
-            ?? throw new ForbiddenException("You do not have access to this trip.");
+        var member = await LoadMemberAsync(tripId, userId, cancellationToken);
 
         var chapter = await db.JournalChapters
             .FirstOrDefaultAsync(c => c.Id == request.ChapterId && c.TripId == tripId, cancellationToken)
@@ -192,15 +189,21 @@ public sealed class JournalService(
         return await ToChapterDtoAsync(chapter, canEdit: true, null, cancellationToken);
     }
 
-    private sealed record JournalSharing(Guid Id, bool SharedJournalEnabled);
+    internal sealed record JournalSharing(Guid Id, bool SharedJournalEnabled);
 
-    private async Task<JournalSharing> LoadJournalSharingAsync(Guid tripId, CancellationToken cancellationToken) =>
+    internal async Task<JournalSharing> LoadJournalSharingAsync(Guid tripId, CancellationToken cancellationToken) =>
         await db.Trips
             .AsNoTracking()
             .Where(t => t.Id == tripId)
             .Select(t => new JournalSharing(t.Id, t.SharedJournalEnabled))
             .FirstOrDefaultAsync(cancellationToken)
         ?? throw new NotFoundException("Trip not found.");
+
+    internal async Task<TripMember> LoadMemberAsync(Guid tripId, Guid userId, CancellationToken cancellationToken) =>
+        await db.TripMembers
+            .AsNoTracking()
+            .FirstOrDefaultAsync(m => m.TripId == tripId && m.UserId == userId, cancellationToken)
+        ?? throw new ForbiddenException("You do not have access to this trip.");
 
     /// The document to store: validated against the trip, with the server-owned parts of the stored one carried over.
     private async Task<JournalDocument> ValidateIncomingDocumentAsync(
@@ -501,28 +504,10 @@ public sealed class JournalService(
     public async Task<JournalAutoFillContext> BuildAutoFillContextAsync(
         Guid tripId,
         Guid? legacyNoteUserId,
-        CancellationToken cancellationToken = default) =>
-        (await BuildTripFactsAsync(tripId, legacyNoteUserId, cancellationToken)).Context;
-
-    public async Task<IReadOnlySet<string>> GetUnlockedCountryCodesAsync(
-        Guid tripId,
-        CancellationToken cancellationToken = default) =>
-        (await BuildTripFactsAsync(tripId, null, cancellationToken)).UnlockedCountryCodes;
-
-    private async Task<(JournalAutoFillContext Context, IReadOnlySet<string> UnlockedCountryCodes)> BuildTripFactsAsync(
-        Guid tripId,
-        Guid? legacyNoteUserId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken = default)
     {
         var today = timeProvider.LocalToday();
-
-        var trip = await db.Trips
-            .AsNoTracking()
-            .Where(t => t.Id == tripId)
-            .Select(t => new { t.Id, t.StartDate, t.EndDate })
-            .FirstOrDefaultAsync(cancellationToken)
-            ?? throw new NotFoundException("Trip not found.");
-
+        var trip = await LoadTripDatesAsync(tripId, cancellationToken);
         var rows = (await JournalTripFactsLoader.LoadAsync(db, [tripId], cancellationToken))[tripId];
 
         string? legacyNoteText = null;
@@ -536,21 +521,51 @@ public sealed class JournalService(
         }
 
         var facts = rows.ToFacts(trip.Id, trip.StartDate, trip.EndDate, today);
-        var result = JournalDayFactBuilder.Build(facts, legacyNoteText);
-        return (result.Context, new HashSet<string>(result.UnlockedCountryCodes, StringComparer.Ordinal));
+        return JournalDayFactBuilder.Build(facts, legacyNoteText).Context;
     }
+
+    public async Task<IReadOnlySet<string>> GetUnlockedCountryCodesAsync(
+        Guid tripId,
+        CancellationToken cancellationToken = default)
+    {
+        var today = timeProvider.LocalToday();
+        var trip = await LoadTripDatesAsync(tripId, cancellationToken);
+
+        var days = await db.TripDays
+            .AsNoTracking()
+            .Where(d => d.TripId == tripId)
+            .Select(d => new JournalFactDay(d.Id, d.Kind, d.Date, d.SortOrder))
+            .ToListAsync(cancellationToken);
+
+        var stops = await (
+            from d in db.TripDays.AsNoTracking()
+            where d.TripId == tripId
+            join s in db.TripStops.AsNoTracking() on d.Id equals s.TripDayId
+            where s.CountryCode != null
+            select new JournalFactStop(s.Id, d.Id, s.Title, s.CountryCode, s.SortOrder)
+        ).ToListAsync(cancellationToken);
+
+        var facts = new JournalTripFacts(trip.Id, trip.StartDate, trip.EndDate, today, days, stops, [], [], []);
+        return new HashSet<string>(JournalDayFactBuilder.Build(facts).UnlockedCountryCodes, StringComparer.Ordinal);
+    }
+
+    private sealed record TripDates(Guid Id, DateOnly? StartDate, DateOnly? EndDate);
+
+    private async Task<TripDates> LoadTripDatesAsync(Guid tripId, CancellationToken cancellationToken) =>
+        await db.Trips
+            .AsNoTracking()
+            .Where(t => t.Id == tripId)
+            .Select(t => new TripDates(t.Id, t.StartDate, t.EndDate))
+            .FirstOrDefaultAsync(cancellationToken)
+        ?? throw new NotFoundException("Trip not found.");
 
     private Task<JournalChapter?> FindChapterAsync(
         Guid tripId,
         Guid? ownerUserId,
         CancellationToken cancellationToken) =>
-        ownerUserId is null
-            ? db.JournalChapters.FirstOrDefaultAsync(
-                c => c.TripId == tripId && c.OwnerUserId == null,
-                cancellationToken)
-            : db.JournalChapters.FirstOrDefaultAsync(
-                c => c.TripId == tripId && c.OwnerUserId == ownerUserId,
-                cancellationToken);
+        db.JournalChapters.FirstOrDefaultAsync(
+            c => c.TripId == tripId && c.OwnerUserId == ownerUserId,
+            cancellationToken);
 
     private async Task<JournalChapterDto> ToChapterDtoAsync(
         JournalChapter chapter,

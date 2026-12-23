@@ -12,12 +12,14 @@ namespace Wegmarkerl.Businesslogic.Services;
 
 internal static class ShareLinkFactory
 {
+    private const int MaxLabelLength = 200;
+
     public static string NormalizeLabel(string? raw, string fallback)
     {
         var label = string.IsNullOrWhiteSpace(raw) ? fallback : raw.Trim();
-        if (label.Length > 200)
+        if (label.Length > MaxLabelLength)
         {
-            throw new ValidationException("Share label must be at most 200 characters.");
+            throw new ValidationException($"Share label must be at most {MaxLabelLength} characters.");
         }
 
         return label;

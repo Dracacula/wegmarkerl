@@ -382,17 +382,6 @@ export interface ShareLinkDto {
   createdByDisplayName?: string | null;
 }
 
-export interface CreateShareLinkRequest {
-  label: string;
-  scopeType: ShareScopeType;
-  scopedDayIds?: string[];
-  scopedStopIds?: string[];
-  includePrivateNotes?: boolean;
-  includeTickets?: boolean;
-  expiresAt?: string | null;
-  includeJournal?: boolean;
-}
-
 export interface InviteDto {
   id?: string;
   token: string;
@@ -789,11 +778,6 @@ export interface JournalBookDto {
 export interface SaveJournalBookRequest {
   expectedRevision: number;
   documentJson: string;
-}
-
-export interface JournalBookConflictResponseDto {
-  message: string;
-  latest: JournalBookDto;
 }
 
 export interface JournalResponseDto {

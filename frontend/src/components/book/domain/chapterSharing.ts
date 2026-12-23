@@ -1,5 +1,6 @@
 import type { JournalTripDto, TripRole } from '@/lib/types';
 import type { BookLeafKind } from './bookSequence';
+import { parseIsoDay } from './isoDay';
 
 export interface SharingFacts {
   role: TripRole | undefined;
@@ -60,11 +61,9 @@ export function chapterSharing(facts: SharingFacts): ChapterSharing {
   };
 }
 
-const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})/;
-
 export function addDays(iso: string, days: number): string {
-  const match = ISO_DAY.exec(iso);
-  if (!match) return iso;
-  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]) + days));
+  const parts = parseIsoDay(iso);
+  if (!parts) return iso;
+  const date = new Date(Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day) + days));
   return date.toISOString().slice(0, 10);
 }

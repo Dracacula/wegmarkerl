@@ -87,7 +87,7 @@ function dayScopeOf(obj: RawElement): { scope: 'all' | 'day'; dayId: string | nu
 }
 
 function temperatureOf(raw: unknown): number | null {
-  return finite(raw) ? clamp(raw, -80, 70) : null;
+  return finite(raw) ? clamp(raw, ELEMENT_LIMITS.temperatureMinC, ELEMENT_LIMITS.temperatureMaxC) : null;
 }
 
 function checklistItemsOf(raw: unknown): ChecklistItem[] {
@@ -97,7 +97,7 @@ function checklistItemsOf(raw: unknown): ChecklistItem[] {
     if (!rawItem || typeof rawItem !== 'object') continue;
     const itemObj = rawItem as RawElement;
     items.push({
-      id: trimmedOrNull(itemObj.id)?.slice(0, 64) ?? createClientId(),
+      id: trimmedOrNull(itemObj.id)?.slice(0, ELEMENT_LIMITS.idChars) ?? createClientId(),
       text: clampString(itemObj.text, ELEMENT_LIMITS.checklistItemChars),
       checked: itemObj.checked === true,
     });
@@ -107,15 +107,15 @@ function checklistItemsOf(raw: unknown): ChecklistItem[] {
 
 /** [key, max characters, key older documents used]; the order is the saved key order. */
 const TICKET_TEXTS = [
-  ['originCode', 12, 'fromCode'],
+  ['originCode', ELEMENT_LIMITS.stationCodeChars, 'fromCode'],
   ['originLabel', ELEMENT_LIMITS.shortLabelChars, 'fromLabel'],
-  ['destinationCode', 12, 'toCode'],
+  ['destinationCode', ELEMENT_LIMITS.stationCodeChars, 'toCode'],
   ['destinationLabel', ELEMENT_LIMITS.shortLabelChars, 'toLabel'],
   ['carrier', ELEMENT_LIMITS.shortLabelChars, undefined],
-  ['lineNumber', 32, 'lineRef'],
-  ['dateLabel', 40, undefined],
-  ['timeLabel', 24, undefined],
-  ['bookingRef', 32, undefined],
+  ['lineNumber', ELEMENT_LIMITS.lineNumberChars, 'lineRef'],
+  ['dateLabel', ELEMENT_LIMITS.dateLabelChars, undefined],
+  ['timeLabel', ELEMENT_LIMITS.timeLabelChars, undefined],
+  ['bookingRef', ELEMENT_LIMITS.bookingRefChars, undefined],
 ] as const;
 
 const NORMALIZERS: Normalizers = {
@@ -158,7 +158,7 @@ const NORMALIZERS: Normalizers = {
   photo: (obj, base) => {
     const attachmentId =
       typeof obj.attachmentId === 'string' ? obj.attachmentId.trim() : '';
-    if (!attachmentId || attachmentId.length > 80) return null;
+    if (!attachmentId || attachmentId.length > ELEMENT_LIMITS.attachmentIdChars) return null;
     const caption = clampString(obj.caption, ELEMENT_LIMITS.captionChars);
     const fit = parsePhotoFit(obj.fit);
     const showCaption = obj.showCaption === false ? false : true;
@@ -249,8 +249,8 @@ const NORMALIZERS: Normalizers = {
     const tempLowC = temperatureOf(obj.tempLowC);
     const unit = obj.unit === 'F' ? 'F' : ELEMENT_DEFAULTS.weather.unit;
     const locationLabel = clampString(obj.locationLabel, ELEMENT_LIMITS.shortLabelChars);
-    const dateLabel = clampString(obj.dateLabel, 40);
-    const caption = clampString(obj.caption, 80);
+    const dateLabel = clampString(obj.dateLabel, ELEMENT_LIMITS.dateLabelChars);
+    const caption = clampString(obj.caption, ELEMENT_LIMITS.weatherCaptionChars);
     return {
       ...base,
       type: 'weather',
@@ -276,10 +276,10 @@ const NORMALIZERS: Normalizers = {
     };
   },
   'location-pin': (obj, base) => {
-    const stopId = trimmedOrNull(obj.stopId)?.slice(0, 80) ?? null;
+    const stopId = trimmedOrNull(obj.stopId)?.slice(0, ELEMENT_LIMITS.stopIdChars) ?? null;
     const label = clampString(obj.label, ELEMENT_LIMITS.shortLabelChars);
     const coordinates = clampString(obj.coordinates, ELEMENT_LIMITS.shortLabelChars);
-    const elevationLabel = clampString(obj.elevationLabel, 32);
+    const elevationLabel = clampString(obj.elevationLabel, ELEMENT_LIMITS.elevationLabelChars);
     const style = oneOf(obj.style, LOCATION_PIN_STYLE_IDS, ELEMENT_DEFAULTS['location-pin'].style);
     return {
       ...base,
@@ -307,8 +307,8 @@ const NORMALIZERS: Normalizers = {
     const rawAtts = Array.isArray(obj.attachmentIds) ? obj.attachmentIds : [];
     const attachmentIds = rawAtts
       .filter((a): a is string => typeof a === 'string' && a.trim().length > 0)
-      .map((a) => a.trim().slice(0, 80))
-      .slice(0, 3);
+      .map((a) => a.trim().slice(0, ELEMENT_LIMITS.attachmentIdChars))
+      .slice(0, ELEMENT_LIMITS.photoStripPhotos);
     const caption = clampString(obj.caption, ELEMENT_LIMITS.captionChars);
     const stripStyle = oneOf(obj.stripStyle, PHOTO_STRIP_STYLE_IDS, ELEMENT_DEFAULTS['photo-strip'].stripStyle);
     return {
@@ -339,8 +339,8 @@ function normalizeElement(
   const h = clamp(finiteNumber(obj.h, 20), ELEMENT_LIMITS.minSize, ELEMENT_LIMITS.maxHeight);
   const x = clampReachable(finiteNumber(obj.x, 8), w);
   const y = clampReachable(finiteNumber(obj.y, 8), h);
-  const rotation = clamp(finiteNumber(obj.rotation, 0), -180, 180);
-  const zIndex = Math.round(clamp(finiteNumber(obj.zIndex, fallbackZ), 0, 10000));
+  const rotation = clamp(finiteNumber(obj.rotation, 0), -ELEMENT_LIMITS.maxRotationDeg, ELEMENT_LIMITS.maxRotationDeg);
+  const zIndex = Math.round(clamp(finiteNumber(obj.zIndex, fallbackZ), 0, ELEMENT_LIMITS.maxZIndex));
   const locked = obj.locked === true ? true : undefined;
 
   const slotId =

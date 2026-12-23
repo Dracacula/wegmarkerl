@@ -83,7 +83,7 @@ internal static class JournalItineraryReconcile
     {
         foreach (var element in page.Elements)
         {
-            if (JournalRetiredDays.TryParseDate(element.DateLabel, out var labelled))
+            if (JournalDates.TryParse(element.DateLabel, out var labelled))
             {
                 return labelled;
             }

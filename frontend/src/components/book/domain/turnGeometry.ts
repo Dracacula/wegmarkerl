@@ -1,4 +1,5 @@
 import { FLICK_VELOCITY, FOLLOW_MS, TURN_FLATTEN_WINDOW } from '../config/motion';
+import { clamp } from './values';
 
 export interface Point {
   x: number;
@@ -90,7 +91,7 @@ export function foldWindow(fold: FoldLine, reach: number): { toSheet: Matrix6; f
 export const followShare = (ms: number) => 1 - Math.exp(-ms / FOLLOW_MS);
 
 const smoothstep = (t: number) => {
-  const k = Math.min(1, Math.max(0, t));
+  const k = clamp(t, 0, 1);
   return k * k * (3 - 2 * k);
 };
 
@@ -106,6 +107,6 @@ export const easeOutCubic = (k: number) => 1 - Math.pow(1 - k, 3);
 export const easeInOutQuad = (k: number) => (k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2);
 
 export function coverSlideOffset(angleDeg: number, openDeg: number, pageW: number): number {
-  const openness = Math.min(1, Math.max(0, Math.abs(angleDeg / openDeg)));
+  const openness = clamp(Math.abs(angleDeg / openDeg), 0, 1);
   return -(pageW / 2) * (1 - openness);
 }

@@ -1,4 +1,4 @@
-const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})/;
+import { parseIsoDay } from '../domain/isoDay';
 
 /** Formats a server date string (`yyyy-MM-dd`) without going through the browser's local time zone. */
 export function formatPageDate(
@@ -6,9 +6,9 @@ export function formatPageDate(
   locale: string,
   options: Intl.DateTimeFormatOptions
 ): string {
-  const match = iso ? ISO_DAY.exec(iso) : null;
-  if (!match) return '';
-  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  const parts = parseIsoDay(iso);
+  if (!parts) return '';
+  const date = new Date(Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day)));
   try {
     return new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' }).format(date);
   } catch {

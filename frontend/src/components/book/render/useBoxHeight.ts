@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { observeSize } from './observeSize';
 
 export function useBoxHeight(active: boolean) {
   const ref = useRef<HTMLDivElement>(null);
@@ -12,10 +13,7 @@ export function useBoxHeight(active: boolean) {
     }
     const read = () => setHeight((cur) => (cur === el.offsetHeight ? cur : el.offsetHeight));
     read();
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(read);
-    observer.observe(el);
-    return () => observer.disconnect();
+    return observeSize(el, read);
   }, [active]);
 
   return { ref, height };

@@ -21,6 +21,7 @@ import type { PageRef } from './useTraySession';
 import { ARROW_DELTA } from '../domain/arrows';
 import { useCoalescedCommit } from './useCoalescedCommit';
 import { applyDrop, duplicateOf, fitRequest, moveTargets, nudged } from './elementEdits';
+import { findElement } from './dragSession';
 
 interface Options {
   book: Pick<UseBookResult, 'chapter' | 'history' | 'sequence' | 'trips'>;
@@ -43,7 +44,7 @@ export function useElementSession({ book, design, visible, guides, pickPhoto, op
   );
 
   const element: JournalElement | undefined = selected
-    ? getDoc(selected.tripId)?.pages.find((p) => p.id === selected.pageId)?.elements.find((e) => e.id === selected.elementId)
+    ? findElement(getDoc(selected.tripId), selected)
     : undefined;
 
   const edit = (label: string, fn: (doc: JournalDocumentV2, ref: ElementRef) => JournalDocumentV2, ref = selected) => {
@@ -57,7 +58,7 @@ export function useElementSession({ book, design, visible, guides, pickPhoto, op
     edit(
       label,
       (doc) => {
-        const current = pageOf(doc, ref)?.elements.find((e) => e.id === ref.elementId);
+        const current = findElement(doc, ref);
         const next = current && change(current);
         return next ? commitElement(doc, ref.pageId, next) : doc;
       },

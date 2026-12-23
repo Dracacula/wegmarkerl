@@ -1,7 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { setAppLocale } from '@/i18n';
-import { MARKERS_TAB_TILES } from './MarkersTab';
 import { MarkersTab } from './MarkersTab';
 
 beforeAll(() => setAppLocale('en'));
@@ -12,7 +11,7 @@ describe('MarkersTab', () => {
     const tiles = screen.getAllByRole('button');
     expect(tiles.map((tile) => tile.getAttribute('data-marker-tile'))).toEqual(['ribbon', 'tab', 'sticky']);
     expect(tiles.map((tile) => tile.textContent)).toEqual(['Ribbon', 'Chapter tab', 'Sticky note']);
-    expect(MARKERS_TAB_TILES).toEqual(['ribbon', 'tab', 'sticky']);
+    expect(tiles.map((tile) => tile.getAttribute('data-testid'))).toEqual(['marker-tile-ribbon', 'marker-tile-tab', 'marker-tile-sticky']);
   });
 
   it('at the cap every tile is off, says why, and cannot be dragged or tapped', () => {
