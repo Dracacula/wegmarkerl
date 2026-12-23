@@ -133,15 +133,7 @@ public sealed class JournalService(
     {
         var role = await auth.EnsureCanReadAsync(tripId, userId, cancellationToken);
 
-        if (request.ChapterId == Guid.Empty)
-        {
-            throw new ValidationException("ChapterId is required.");
-        }
-
-        if (request.ExpectedRevision < 1)
-        {
-            throw new ValidationException("ExpectedRevision must be at least 1.");
-        }
+        EnsureChapterReference(request.ChapterId, request.ExpectedRevision, "ExpectedRevision");
 
         var trip = await LoadJournalSharingAsync(tripId, cancellationToken);
 
@@ -187,6 +179,60 @@ public sealed class JournalService(
         }
 
         return await ToChapterDtoAsync(chapter, canEdit: true, null, cancellationToken);
+    }
+
+    /// Null when the caller's active chapter is <paramref name="chapterId"/> and still at <paramref name="revision"/>.
+    public async Task<JournalChapterDto?> GetChapterNewsAsync(
+        Guid tripId,
+        Guid userId,
+        Guid chapterId,
+        int revision,
+        CancellationToken cancellationToken = default)
+    {
+        var role = await auth.EnsureCanReadAsync(tripId, userId, cancellationToken);
+        EnsureChapterReference(chapterId, revision, "Revision");
+
+        var trip = await LoadJournalSharingAsync(tripId, cancellationToken);
+        var member = await LoadMemberAsync(tripId, userId, cancellationToken);
+        Guid? ownerUserId = ShouldUseSharedChapter(trip.SharedJournalEnabled, role, member.UseSharedJournal) ? null : userId;
+
+        var active = await db.JournalChapters
+            .AsNoTracking()
+            .Where(c => c.TripId == tripId && c.OwnerUserId == ownerUserId)
+            .Select(c => new { c.Id, c.Revision })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (active?.Id != chapterId)
+        {
+            throw new NotFoundException("Journal chapter not found.");
+        }
+
+        if (active.Revision == revision)
+        {
+            return null;
+        }
+
+        var chapter = await db.JournalChapters
+            .AsNoTracking()
+            .FirstOrDefaultAsync(c => c.Id == chapterId && c.TripId == tripId, cancellationToken)
+            ?? throw new NotFoundException("Journal chapter not found.");
+        return await ToChapterDtoAsync(
+            chapter,
+            CanEditChapter(chapter, trip.SharedJournalEnabled, role, member.UseSharedJournal, userId),
+            null,
+            cancellationToken);
+    }
+
+    private static void EnsureChapterReference(Guid chapterId, int revision, string revisionName)
+    {
+        if (chapterId == Guid.Empty)
+        {
+            throw new ValidationException("ChapterId is required.");
+        }
+
+        if (revision < 1)
+        {
+            throw new ValidationException($"{revisionName} must be at least 1.");
+        }
     }
 
     internal sealed record JournalSharing(Guid Id, bool SharedJournalEnabled);

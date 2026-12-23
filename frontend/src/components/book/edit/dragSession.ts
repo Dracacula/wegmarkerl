@@ -44,6 +44,7 @@ export interface DragControllerOptions {
   commit(label: string): void;
   onCommit(result: DropResult): void;
   onHoldEdge(dir: 'next' | 'prev'): void;
+  holdNews?(): () => void;
   guides: GuideStore;
   tray?: TrayDragSource;
 }
@@ -64,6 +65,7 @@ export interface Session {
   downTarget: Element;
   startEl?: JournalElement;
   startDoc?: JournalDocumentV2;
+  letNewsIn?: () => void;
   scale: number;
   center: Point2D;
   startAngle: number;

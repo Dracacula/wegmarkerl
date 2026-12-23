@@ -151,4 +151,77 @@ public sealed class JournalRetiredDayTests
 
         Assert.Equal(valid, result.IsValid);
     }
+
+    private static JournalRetiredPage Kept(string id, string? date) => new() { Id = id, Date = date };
+
+    private static (string, string?)[] KeptDates(JournalDocument doc) =>
+        (doc.RetiredPages ?? []).Select(r => (r.Id, r.Date)).ToArray();
+
+    [Theory]
+    [InlineData("2026-07-05")]
+    [InlineData(null)]
+    public void ADeletedRetiredPage_GetsItsHideDateBackWhenItReturns(string? date)
+    {
+        var stored = new JournalDocument { Pages = [Opener(), Custom("a", new JournalRetiredDayDoc { Date = date })] };
+        var deleted = new JournalDocument { Pages = [Opener()] };
+        JournalRetiredDays.Carry(stored, deleted);
+        Assert.Equal([("a", date)], KeptDates(deleted));
+
+        var later = new JournalDocument { Pages = [Opener()] };
+        JournalRetiredDays.Carry(deleted, later);
+        Assert.Equal([("a", date)], KeptDates(later));
+
+        var back = new JournalDocument { Pages = [Opener(), Custom("a")] };
+        JournalRetiredDays.Carry(later, back);
+
+        Assert.NotNull(back.Pages[1].RetiredDay);
+        Assert.Equal(date, back.Pages[1].RetiredDay!.Date);
+        Assert.Null(back.RetiredPages);
+    }
+
+    [Fact]
+    public void AForgedListOfRetiredPages_IsIgnored()
+    {
+        var stored = new JournalDocument { RetiredPages = [Kept("a", "2026-07-05")] };
+        var incoming = new JournalDocument { Pages = [Custom("forged")], RetiredPages = [Kept("forged", "2026-06-01")] };
+
+        JournalRetiredDays.Carry(stored, incoming);
+
+        Assert.Equal([("a", "2026-07-05")], KeptDates(incoming));
+        Assert.Null(incoming.Pages[0].RetiredDay);
+
+        var first = new JournalDocument { RetiredPages = [Kept("forged", "2026-06-01")] };
+        JournalRetiredDays.Carry(null, first);
+        Assert.Null(first.RetiredPages);
+    }
+
+    [Fact]
+    public void TheListOfRetiredPagesIsCapped_OldestEntriesGoFirst()
+    {
+        var max = JournalDocumentValidator.MaxRetiredPages;
+        var stored = new JournalDocument
+        {
+            Pages = Enumerable.Range(0, 3).Select(i => Custom($"new-{i}", new JournalRetiredDayDoc())).ToList(),
+            RetiredPages = Enumerable.Range(0, max - 1).Select(i => Kept($"old-{i}", null)).ToList()
+        };
+        var next = new JournalDocument();
+
+        JournalRetiredDays.Carry(stored, next);
+
+        var ids = next.RetiredPages!.Select(r => r.Id).ToList();
+        Assert.Equal(max, ids.Count);
+        Assert.Equal(["new-0", "new-1", "new-2"], ids.TakeLast(3));
+        Assert.DoesNotContain("old-1", ids);
+        Assert.Contains("old-2", ids);
+    }
+
+    [Fact]
+    public void Autofill_KeepsTheListOfRetiredPages()
+    {
+        var doc = new JournalDocument { Pages = [Opener()], RetiredPages = [Kept("a", "2026-07-05")] };
+
+        var filled = JournalAutoFillRules.EnsureAutoFilled(doc, Context(new DateOnly(2026, 7, 1))).Document;
+
+        Assert.Equal([("a", "2026-07-05")], KeptDates(filled));
+    }
 }

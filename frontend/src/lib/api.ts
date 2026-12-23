@@ -799,6 +799,11 @@ export const api = {
         skipJson: true,
       });
     },
+    /** Null when the chapter is still at `revision`. */
+    journalChapterNews: async (tripId: string, chapterId: string, revision: number): Promise<JournalChapterDto | null> =>
+      (await request<JournalChapterDto | undefined>(
+        `/api/trips/${encodeURIComponent(tripId)}/journal/chapter?chapterId=${encodeURIComponent(chapterId)}&revision=${revision}`
+      )) ?? null,
     saveJournalChapter: (
       tripId: string,
       body: SaveJournalChapterRequest

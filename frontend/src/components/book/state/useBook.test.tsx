@@ -245,7 +245,7 @@ describe('useBook chapter sync', () => {
     expect(sentNote()).toMatchObject({ text: LEGACY_TEXT, legacyNote: true });
   });
 
-  it('a server fill during local edits gives a conflict and keeps the edits', async () => {
+  it('a save refused because of a server fill is combined with it and sent again', async () => {
     mocks.saveChapter.mockRejectedValueOnce(
       new ApiError(409, 'conflict', undefined, { latestChapter: chapterDto(chapterJson([]), 7) })
     );
@@ -253,43 +253,39 @@ describe('useBook chapter sync', () => {
     act(() => result.current.chapter(TRIP)!.update((d) => ({ ...d, fillMode: 'manual' })));
     await act(() => result.current.chapter(TRIP)!.flush());
 
-    expect(result.current.chapter(TRIP)!.status).toBe('conflict');
-    expect(result.current.chapter(TRIP)!.doc.fillMode).toBe('manual');
-
-    await act(async () => result.current.chapter(TRIP)!.overwrite());
+    expect(result.current.chapter(TRIP)!.status).toBe('saved');
     expect(mocks.saveChapter).toHaveBeenLastCalledWith(TRIP, expect.objectContaining({ expectedRevision: 7 }));
-    expect(JSON.parse(savedChapterJson(1)).fillMode).toBe('manual');
+    expect(JSON.parse(savedChapterJson(1))).toMatchObject({ fillMode: 'manual', pages: [] });
+    expect(result.current.chapter(TRIP)!.doc).toMatchObject({ fillMode: 'manual', pages: [] });
   });
 
-  it('adopts a server fill while clean and drops history that would undo it', async () => {
+  it('adopts a server fill while clean, and undo still takes back only my own edit', async () => {
     const { result, client } = await mount();
     act(() => result.current.chapter(TRIP)!.update((d) => ({ ...d, fillMode: 'assist' })));
     await act(() => result.current.chapter(TRIP)!.flush());
     act(() => result.current.history.commit('mode'));
-    expect(result.current.history.canUndo).toBe(true);
 
-    mocks.journal.mockResolvedValue(journalResponse(chapterJson([]), 9));
+    const filled = JSON.stringify({ ...JSON.parse(chapterJson([])), fillMode: 'assist' });
+    mocks.journal.mockResolvedValue(journalResponse(filled, 9));
     await act(() => client.invalidateQueries({ queryKey: JOURNAL_QUERY_KEY }));
-
     await waitFor(() => expect(result.current.chapter(TRIP)!.doc.pages).toHaveLength(0));
-    expect(result.current.history.canUndo).toBe(false);
+
+    act(() => result.current.history.undo());
+    expect(result.current.chapter(TRIP)!.doc).toMatchObject({ fillMode: 'autopilot', pages: [] });
   });
 
-  it('keeps unsaved local edits when a server fill arrives, and saves them into a conflict', async () => {
-    mocks.saveChapter.mockRejectedValueOnce(
-      new ApiError(409, 'conflict', undefined, { latestChapter: chapterDto(chapterJson([]), 9) })
-    );
+  it('shows a server fill next to unsaved local edits and saves both', async () => {
     const { result, client } = await mount();
     act(() => result.current.chapter(TRIP)!.update((d) => ({ ...d, fillMode: 'manual' })));
 
     mocks.journal.mockResolvedValue(journalResponse(chapterJson([]), 9));
     await act(() => client.invalidateQueries({ queryKey: JOURNAL_QUERY_KEY }));
-    expect(result.current.chapter(TRIP)!.doc.fillMode).toBe('manual');
-    expect(result.current.chapter(TRIP)!.doc.pages).toHaveLength(3);
+    await waitFor(() => expect(result.current.chapter(TRIP)!.doc).toMatchObject({ fillMode: 'manual', pages: [] }));
 
     await act(() => result.current.chapter(TRIP)!.flush());
-    expect(result.current.chapter(TRIP)!.status).toBe('conflict');
-    expect(result.current.chapter(TRIP)!.doc.fillMode).toBe('manual');
+    expect(mocks.saveChapter).toHaveBeenCalledOnce();
+    expect(mocks.saveChapter).toHaveBeenLastCalledWith(TRIP, expect.objectContaining({ expectedRevision: 9 }));
+    expect(result.current.chapter(TRIP)!.status).toBe('saved');
   });
 
   it('takes a different chapter of the same trip over completely, even at a lower revision, and saves into it', async () => {

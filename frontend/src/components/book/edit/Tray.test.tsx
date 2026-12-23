@@ -370,37 +370,23 @@ describe('save problems and the notepad while designing', () => {
   const twoDays = () => [page('op', 'opener'), page('d0', 'day', { dayId: DAY0, dayNumber: 1 }, [photo]), page('d1', 'day', { dayId: DAY1, dayNumber: 2 })];
   const latest = (): JournalChapterDto => ({ ...response({}).trips[0].activeChapter!, documentJson: JSON.stringify({ version: 2, fillMode: 'manual', generatedDayKeys: [], removedDayKeys: [], pages: [page('op', 'opener')] }), revision: 9 });
 
-  it('a rejected save while designing offers the other version or this one, and keeps the local edit until one is picked', async () => {
-    mocks.save.mockRejectedValue(new ApiError(409, 'conflict', undefined, { latestChapter: latest() }));
-    await mounted({ pages: twoDays() });
-    await enterDesign();
-    expect(screen.queryByTestId('sync-bar')).toBeNull();
-    openTab('memories');
-    fireEvent.click(await screen.findByTestId('tray-item-quote'));
-    await waitFor(() => expect(elementNodes()).toHaveLength(2));
-
-    fireEvent.click(await screen.findByTestId('sync-bar', undefined, { timeout: 4000 }));
-    expect(await screen.findByTestId('sync-conflict')).toBeInTheDocument();
-    expect(screen.getByTestId('sync-load-latest')).toBeEnabled();
-    expect(screen.getByTestId('sync-overwrite')).toBeEnabled();
-    expect(elementNodes()).toHaveLength(2);
-
+  it('a save refused because somebody else saved keeps both changes without asking', async () => {
+    const theirs = { ...latest(), documentJson: JSON.stringify({ version: 2, fillMode: 'manual', generatedDayKeys: [], removedDayKeys: [], pages: [...twoDays(), page('theirs', 'custom')] }) };
+    mocks.save.mockRejectedValueOnce(new ApiError(409, 'conflict', undefined, { latestChapter: theirs }));
     mocks.save.mockImplementation(async (_trip: string, body: { documentJson: string }) => ({ ...latest(), documentJson: body.documentJson, revision: 10 }));
-    fireEvent.click(screen.getByTestId('sync-overwrite'));
-    await waitFor(() => expect(screen.queryByTestId('sync-bar')).toBeNull());
-    expect(elementNodes()).toHaveLength(2);
-  });
-
-  it('loading the latest version replaces the local edit only when picked', async () => {
-    mocks.save.mockRejectedValue(new ApiError(409, 'conflict', undefined, { latestChapter: latest() }));
     await mounted({ pages: twoDays() });
     await enterDesign();
     openTab('memories');
     fireEvent.click(await screen.findByTestId('tray-item-quote'));
-    fireEvent.click(await screen.findByTestId('sync-bar', undefined, { timeout: 4000 }));
-    fireEvent.click(await screen.findByTestId('sync-load-latest'));
-    await waitFor(() => expect(screen.queryByTestId('sync-bar')).toBeNull());
-    expect(screen.queryByTestId('book-element-photo-1')).toBeNull();
+
+    await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(2), { timeout: 4000 });
+    const [, sent] = mocks.save.mock.calls[1] as [string, { documentJson: string; expectedRevision: number }];
+    const saved = JSON.parse(sent.documentJson) as JournalDocumentV2;
+    expect(sent.expectedRevision).toBe(9);
+    expect(saved.pages.map((p) => p.id)).toEqual(['op', 'd0', 'd1', 'theirs']);
+    expect(saved.pages.flatMap((p) => p.elements).map((e) => e.type)).toContain('quote');
+    expect(elementNodes()).toHaveLength(2);
+    expect(screen.queryByTestId('sync-bar')).toBeNull();
   });
 
   it('a failed save that is not a conflict is shown in read mode too', async () => {

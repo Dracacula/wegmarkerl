@@ -16,7 +16,7 @@ import { useDragController, type ElementRef } from './useDragController';
 import { DESIGN_PAGE } from '../selectors';
 
 interface Options {
-  book: Pick<UseBookResult, 'chapter' | 'history' | 'sequence' | 'trips'>;
+  book: Pick<UseBookResult, 'chapter' | 'history' | 'sequence' | 'trips'> & Partial<Pick<UseBookResult, 'holdNews'>>;
   markers: { list: readonly JournalMarker[]; edits: BookEdits; view: { left?: BookLeaf; right?: BookLeaf }; pageIdOf(leaf: BookLeaf): string | undefined; settle(marker: JournalMarker, dir?: 1 | -1): JournalMarker };
   onHoldEdge(dir: 'next' | 'prev'): void;
   visible: readonly PageRef[];
@@ -79,6 +79,7 @@ export function useDesignSession({ book, markers, onHoldEdge, visible, trayVaria
     commit: history.commit,
     onCommit: elements.drop,
     onHoldEdge,
+    holdNews: book.holdNews,
     guides,
     tray: tray.dragSource,
   });

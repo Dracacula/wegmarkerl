@@ -90,6 +90,34 @@ describe('useDragController', () => {
     expect(onCommit).not.toHaveBeenCalled();
   });
 
+  it('keeps others’ changes away from the start of a drag until its own change is written', async () => {
+    const order: string[] = [];
+    const letIn = vi.fn(() => order.push('news'));
+    const holdNews = vi.fn(() => letIn);
+    setup({ holdNews, onCommit: () => order.push('mine') });
+    down();
+    move(101, 100);
+    expect(holdNews).not.toHaveBeenCalled();
+    move(130, 120);
+    move(160, 140);
+    expect(holdNews).toHaveBeenCalledOnce();
+    await Promise.resolve();
+    expect(letIn).not.toHaveBeenCalled();
+    up(160, 140);
+    await Promise.resolve();
+    expect(order).toEqual(['mine', 'news']);
+  });
+
+  it('lets others’ changes in again after a cancelled drag', async () => {
+    const letIn = vi.fn();
+    setup({ holdNews: () => letIn });
+    down();
+    move(130, 120);
+    lastDrag().cancel();
+    await Promise.resolve();
+    expect(letIn).toHaveBeenCalledOnce();
+  });
+
   describe('a press on the chapter flags', () => {
     const under = (...ids: string[]) => {
       document.elementsFromPoint = () => ids.map((id) => screen.getByTestId(id));

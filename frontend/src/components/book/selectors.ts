@@ -14,6 +14,7 @@ export const MARKER = '[data-marker-id]';
 export const TEXT_INPUT = 'input, textarea, [contenteditable="true"], [contenteditable=""]';
 export const TEXT_FIELD = `${TEXT_INPUT}, select`;
 export const EDITABLE_TARGET = `${TEXT_FIELD}, [role="dialog"]`;
+export const ITEM_TEXT_FIELD = `${ELEMENT} textarea, ${ELEMENT} input[type="text"]`;
 export const DRAG_IGNORED = 'input, textarea, select, button, a, [contenteditable="true"], [data-no-book-swipe="true"], [data-design-ui="true"]';
 
 export function focusBook(from?: Element): void {

@@ -145,3 +145,14 @@ export function chapterStrip(seq: readonly BookLeaf[], tripId: string, dayNumber
       : []
   );
 }
+
+/** The leaf to show when somebody else removed the open one: the next of its chapter, else the one before. */
+export function survivingLeaf(before: readonly BookLeaf[], now: readonly BookLeaf[], key: string): BookLeaf | undefined {
+  const at = before.findIndex((leaf) => leaf.key === key);
+  if (at < 0) return undefined;
+  const { tripId } = before[at];
+  const left = new Map(now.map((leaf) => [leaf.key, leaf]));
+  const sameChapter = (leaf: BookLeaf) => leaf.tripId === tripId && left.has(leaf.key);
+  const survivor = before.slice(at + 1).find(sameChapter) ?? before.slice(0, at).filter(sameChapter).pop();
+  return survivor && left.get(survivor.key);
+}

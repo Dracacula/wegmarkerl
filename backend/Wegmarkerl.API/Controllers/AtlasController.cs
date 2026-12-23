@@ -83,6 +83,22 @@ public sealed class AtlasController(
         return NoContent();
     }
 
+    [HttpGet("/api/trips/{tripId:guid}/journal/chapter")]
+    public async Task<IActionResult> GetJournalChapterNews(
+        Guid tripId,
+        [FromQuery] Guid chapterId,
+        [FromQuery] int revision,
+        CancellationToken ct)
+    {
+        var chapter = await journalService.GetChapterNewsAsync(
+            tripId,
+            SessionAuthHelper.GetRequiredUserId(User),
+            chapterId,
+            revision,
+            ct);
+        return chapter is null ? NoContent() : Ok(chapter);
+    }
+
     [HttpPut("/api/trips/{tripId:guid}/journal/chapter")]
     [RequestSizeLimit(600_000)]
     public async Task<IActionResult> SaveJournalChapter(Guid tripId, SaveJournalChapterRequest? request, CancellationToken ct)

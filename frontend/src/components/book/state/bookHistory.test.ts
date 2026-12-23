@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { defaultBookDocument, type JournalBookDocument } from '../domain/bookDocument';
 import type { JournalDocumentV2 } from '../domain/chapterDocument';
+import { doc, note, page } from '../domain/fixtures.testutil';
 import { withChapterTab, withMarker, withMarkerPatch, withoutMarker } from '../domain/bookEdits';
-import { BookHistory, type HistoryEntry } from './bookHistory';
+import { BookHistory, type RestoredDocuments } from './bookHistory';
 
 const TRIP = '33333333-3333-4333-8333-333333333333';
 
@@ -11,7 +12,7 @@ function setup() {
   const host = {
     chapterDocs: () => new Map<string, JournalDocumentV2>(),
     bookDoc: () => book,
-    restore: (entry: HistoryEntry) => {
+    restore: (entry: RestoredDocuments) => {
       if (entry.book) book = entry.book;
     },
   };
@@ -69,5 +70,79 @@ describe('book history over marker edits', () => {
     expect(s.book.markers).toEqual([]);
     s.history.undo();
     expect(s.book.markers[0]).toMatchObject({ x: 33, y: 44 });
+  });
+});
+
+describe('undo in a chapter others edit too', () => {
+  const write =
+    (id: string, text: string) =>
+    (d: JournalDocumentV2): JournalDocumentV2 => ({ ...d, pages: d.pages.map((p) => ({ ...p, elements: p.elements.map((e) => (e.id === id ? ({ ...e, text } as typeof e) : e)) })) });
+  const texts = (d: JournalDocumentV2) => d.pages.flatMap((p) => p.elements).map((e) => (e as { text: string }).text);
+  const start = doc(page('c1', [note('a', { text: 'a' }), note('b', { text: 'b' })]), page('c2', [note('c', { text: 'c' })]));
+
+  function shared() {
+    let current = start;
+    const book = defaultBookDocument();
+    const history = new BookHistory(
+      {
+        chapterDocs: () => new Map([[TRIP, current]]),
+        bookDoc: () => book,
+        restore: ({ chapters }) => {
+          if (chapters[TRIP]) current = chapters[TRIP];
+        },
+      },
+      () => {}
+    );
+    history.rebase(TRIP, current);
+    return {
+      history,
+      texts: () => texts(current),
+      mine(change: (d: JournalDocumentV2) => JournalDocumentV2, commit = true) {
+        current = change(current);
+        if (commit) history.commit('mine');
+      },
+      others(change: (d: JournalDocumentV2) => JournalDocumentV2) {
+        const before = current;
+        current = change(current);
+        history.takeNews(TRIP, { base: before, theirs: current, before, after: current });
+      },
+    };
+  }
+
+  it('takes back and brings back only my own change', () => {
+    const s = shared();
+    s.mine(write('a', 'mine'));
+    s.others(write('c', 'theirs'));
+    s.history.undo();
+    expect(s.texts()).toEqual(['a', 'b', 'theirs']);
+    s.others(write('b', 'theirs too'));
+    s.history.redo();
+    expect(s.texts()).toEqual(['mine', 'theirs too', 'theirs']);
+  });
+
+  it('never makes others’ changes a step of mine', () => {
+    const s = shared();
+    s.others(write('c', 'theirs'));
+    s.history.commit('nothing of mine');
+    expect(s.history.canUndo).toBe(false);
+  });
+
+  it('keeps an open edit apart from news that arrive before it becomes a step', () => {
+    const s = shared();
+    s.mine(write('a', 'typing'), false);
+    s.others(write('c', 'theirs'));
+    s.history.commit('text');
+    s.history.undo();
+    expect(s.texts()).toEqual(['a', 'b', 'theirs']);
+  });
+
+  it('skips a step whose change somebody replaced', () => {
+    const s = shared();
+    s.mine(write('a', 'mine'));
+    s.mine(write('b', 'mine'));
+    s.others(write('b', 'theirs'));
+    s.history.undo();
+    expect(s.texts()).toEqual(['a', 'theirs', 'c']);
+    expect(s.history.canUndo).toBe(false);
   });
 });

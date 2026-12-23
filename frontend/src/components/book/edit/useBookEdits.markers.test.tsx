@@ -4,7 +4,7 @@ import type { JournalMarker } from '../domain/bookMarkers';
 import { defaultBookDocument, type JournalBookDocument } from '../domain/bookDocument';
 import { MARKER_CATALOG } from '../domain/catalog';
 import type { JournalDocumentV2 } from '../domain/chapterDocument';
-import { BookHistory, type HistoryEntry } from '../state/bookHistory';
+import { BookHistory, type RestoredDocuments } from '../state/bookHistory';
 import type { UseBookResult } from '../state/useBook';
 import { useBookEdits } from './useBookEdits';
 
@@ -15,7 +15,7 @@ const tab = (id: string): JournalMarker => ({ id, kind: 'tab', anchor: { chapter
 
 function setup(markers: JournalMarker[] = []) {
   let doc: JournalBookDocument = { ...defaultBookDocument(), markers };
-  const host = { chapterDocs: () => new Map<string, JournalDocumentV2>(), bookDoc: () => doc, restore: (entry: HistoryEntry) => void (entry.book && (doc = entry.book)) };
+  const host = { chapterDocs: () => new Map<string, JournalDocumentV2>(), bookDoc: () => doc, restore: (entry: RestoredDocuments) => void (entry.book && (doc = entry.book)) };
   const history = new BookHistory(host, () => {});
   history.rebase('book', doc);
   const book = { getDoc: () => doc, update: (fn: (d: JournalBookDocument) => JournalBookDocument) => void (doc = fn(doc)) };

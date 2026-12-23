@@ -88,6 +88,17 @@ public sealed class JournalDocument
 
     // Server-owned, never taken from a client and never on a share link.
     public List<JournalRetiredStamp>? RetiredStamps { get; set; }
+
+    // Server-owned like RetiredStamps: the hide date of a deleted retired page, restored when its id returns.
+    public List<JournalRetiredPage>? RetiredPages { get; set; }
+}
+
+public sealed class JournalRetiredPage
+{
+    public string Id { get; set; } = string.Empty;
+
+    // Null hides the page from share links for good.
+    public string? Date { get; set; }
 }
 
 public sealed class JournalRetiredStamp

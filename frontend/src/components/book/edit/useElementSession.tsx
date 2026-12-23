@@ -1,4 +1,4 @@
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import type { JournalTripDto } from '@/lib/types';
 import { DESIGN } from '../config/design';
 import { withChoice } from '../config/itemOptions';
@@ -46,6 +46,10 @@ export function useElementSession({ book, design, visible, guides, pickPhoto, op
   const element: JournalElement | undefined = selected
     ? findElement(getDoc(selected.tripId), selected)
     : undefined;
+  const vanished = selected !== null && !element;
+  useEffect(() => {
+    if (vanished) select(null);
+  }, [vanished]);
 
   const edit = (label: string, fn: (doc: JournalDocumentV2, ref: ElementRef) => JournalDocumentV2, ref = selected) => {
     if (!ref) return;

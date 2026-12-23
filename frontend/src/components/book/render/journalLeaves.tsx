@@ -46,6 +46,7 @@ export function journalLeafRenderer({ front, tripById, chapter, today, design, l
     const doc = chapter(trip.tripId);
     const pageIndex = leaf.pageIndex;
     const canEdit = trip.activeChapter?.canEdit === true && pageIndex !== undefined;
+    const pageId = pageIndex !== undefined ? doc?.doc.pages[pageIndex]?.id : undefined;
     return (
       <PageStage
         page={pageIndex !== undefined ? (doc?.doc.pages[pageIndex] ?? null) : null}
@@ -62,7 +63,7 @@ export function journalLeafRenderer({ front, tripById, chapter, today, design, l
             </>
           ) : undefined
         }
-        onPatchElement={canEdit && doc ? patchElementIn(doc, () => pageIndex) : undefined}
+        onPatchElement={canEdit && doc ? patchElementIn(doc, (current) => current.pages.findIndex((page) => page.id === pageId)) : undefined}
       />
     );
   };

@@ -26,6 +26,7 @@ import { useCoverToolbox } from './edit/useCoverToolbox';
 import { useDesignSession } from './edit/useDesignSession';
 import { useHistoryShortcuts } from './edit/useHistoryShortcuts';
 import { useBook } from './state/useBook';
+import { useChapterNews } from './state/useChapterNews';
 import { hasPendingWork, hasUnsavedWork, useUnsavedGuard } from './state/useUnsavedGuard';
 import { FailedImagesProvider } from './render/FailedImages';
 import { BookActionsContext, type BookActions } from './render/BookActionsContext';
@@ -51,6 +52,7 @@ import { pagerState } from './render/pagerState';
 import { useBookLayout } from './render/useBookLayout';
 import { useBookFoil } from './render/useBookFoil';
 import { useBookTurning } from './render/useBookTurning';
+import { useOpenLeaf } from './render/useOpenLeaf';
 import { UnsavedDialog } from './render/UnsavedDialog';
 import { useChapterSharingChrome } from './render/useChapterSharingChrome';
 
@@ -78,19 +80,18 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
   const displayName = useOptionalAuth()?.user?.displayName ?? '';
   const { mode, trayDock, landscapePhone } = useBookLayout();
 
-  const [leafKey, setLeafKey] = useState<string | null>(null);
   const lightbox = useLightbox();
   const [chapterListRequest, setChapterListRequest] = useState(0);
   const lastChapterId = useRef<string | undefined>(undefined);
-  useEffect(() => setLeafKey(null), [initialTripId]);
 
   const documents = [book, ...trips.map((trip) => chapter(trip.tripId))];
   const blocker = useUnsavedGuard(hasUnsavedWork(documents.map((doc) => doc?.status)), hasPendingWork(documents));
 
   const length = sequence.length;
   const startIndex = initialTripId ? Math.max(0, chapterOpenerIndex(sequence, initialTripId)) : 0;
-  const keyedIndex = leafIndexOf(sequence, leafKey);
-  const index = normalizeIndex(keyedIndex >= 0 ? keyedIndex : startIndex, mode, length);
+  const { index: openIndex, setLeafKey } = useOpenLeaf(sequence, startIndex);
+  useEffect(() => setLeafKey(null), [initialTripId, setLeafKey]);
+  const index = normalizeIndex(openIndex, mode, length);
 
   const designKey = useRef<(event: KeyboardEvent) => boolean>(() => false);
   const gestureContext = useRef({ hasSelection: false });
@@ -167,6 +168,9 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
     }),
     [onNavigateToAtlas, commitHistory, lightbox.open]
   );
+
+  const openTripIds = [view.right?.tripId, view.left?.tripId];
+  useChapterNews(trips.find((trip) => openTripIds.includes(trip.tripId) && trip.activeChapter?.isShared), chapter);
 
   if (isLoading || isError) return bookStatus(t, renderHeader?.({}), isLoading);
 

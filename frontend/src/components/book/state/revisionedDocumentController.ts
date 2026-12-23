@@ -27,6 +27,24 @@ export interface RevisionedDocumentOptions<T> {
   save(json: string, expectedRevision: number): Promise<RevisionedSaveResult>;
   debounceMs?: number;
   onReplaced?(doc: T): void;
+  /** With it, newer server versions are combined with local edits instead of becoming a conflict. */
+  combining?: Combining<T>;
+}
+
+export interface News<T> {
+  base: T;
+  theirs: T;
+  before: T;
+  after: T;
+}
+
+export interface Combining<T> {
+  /** Must return `mine` or parts of it where nothing changes. */
+  combine(base: T, mine: T, theirs: T): T;
+  fits(doc: T): boolean;
+  /** While true, the document on screen stays as it is. `settle` takes over what came in meanwhile. */
+  held(): boolean;
+  onNews(news: News<T>): void;
 }
 
 export interface RevisionedDocView<T> {
@@ -39,6 +57,7 @@ export interface RevisionedDocView<T> {
   overwrite(): void;
   flush(): Promise<void>;
   getDoc(): T;
+  getRevision(): number;
 }
 
 function latestOf(err: unknown): RevisionedConflict | null {
@@ -50,6 +69,11 @@ function latestOf(err: unknown): RevisionedConflict | null {
 export class RevisionedDocumentController<T> {
   private opts: RevisionedDocumentOptions<T>;
   private doc: T;
+  /** What `doc` and the server's version both came from. */
+  private base: T;
+  /** The server's version while `doc` hasn't taken it over yet. */
+  private theirs: { doc: T } | null = null;
+  private sending = false;
   private serverRevision: number;
   private version = 0;
   private dirty = false;
@@ -63,6 +87,7 @@ export class RevisionedDocumentController<T> {
   constructor(opts: RevisionedDocumentOptions<T>) {
     this.opts = opts;
     this.doc = opts.parse(opts.json);
+    this.base = this.doc;
     this.serverRevision = opts.revision;
   }
 
@@ -87,12 +112,15 @@ export class RevisionedDocumentController<T> {
         overwrite: this.overwrite,
         flush: this.flush,
         getDoc: this.getDoc,
+        getRevision: this.getRevision,
       };
     }
     return this.view;
   };
 
   getDoc = (): T => this.doc;
+
+  getRevision = (): number => this.serverRevision;
 
   update = (fn: (d: T) => T, o: { immediate?: boolean } = {}): void => {
     if (this.opts.readOnly) return;
@@ -134,9 +162,15 @@ export class RevisionedDocumentController<T> {
     void this.persist();
   };
 
-  /** Never adopts over unsaved local edits: those surface as a 409 on save. */
+  /** Without `combining` it never adopts over unsaved local edits: those surface as a 409 on save. */
   syncServer(json: string, revision: number): void {
     if (revision <= this.serverRevision) return;
+    if (this.opts.combining) {
+      if (this.pending) return;
+      this.receive(json, revision);
+      if (this.dirty && this.status === 'error') void this.persist();
+      return;
+    }
     if (this.dirty || this.pending || this.conflict) return;
     this.replace(this.opts.parse(json), revision);
   }
@@ -144,6 +178,29 @@ export class RevisionedDocumentController<T> {
   detach(): void {
     this.clearTimer();
     if (this.dirty && !this.conflict) void this.persist();
+  }
+
+  settle = (): void => {
+    const { combining } = this.opts;
+    if (!this.theirs || !combining || this.sending || combining.held()) return;
+    const [base, before, theirs] = [this.base, this.doc, this.theirs.doc];
+    this.base = theirs;
+    this.theirs = null;
+    this.doc = this.combined(combining, base, before, theirs);
+    if (this.doc !== before) this.version++;
+    combining.onNews({ base, theirs, before, after: this.doc });
+    this.emit();
+  };
+
+  private receive(json: string, revision: number): void {
+    this.theirs = { doc: this.opts.parse(json) };
+    this.serverRevision = revision;
+    this.settle();
+  }
+
+  private combined(combining: Combining<T>, base: T, mine: T, theirs: T): T {
+    const doc = combining.combine(base, mine, theirs);
+    return this.opts.normalize?.(doc) ?? doc;
   }
 
   private replace(doc: T, revision: number): void {
@@ -177,34 +234,61 @@ export class RevisionedDocumentController<T> {
 
   // Edits made during a save either wait for their debounce timer or, when immediate, go out right after.
   private async drain(): Promise<void> {
+    let attempts = 0;
     while (this.dirty && !this.conflict && this.timer === null) {
-      if (!(await this.saveOnce())) return;
+      const outcome = await this.saveOnce();
+      if (outcome === 'failed') return;
+      attempts = outcome === 'combined' ? attempts + 1 : 0;
+      if (attempts >= SYNC_CONFIG.combineAttempts) {
+        this.status = 'error';
+        this.emit();
+        return;
+      }
     }
   }
 
-  private async saveOnce(): Promise<boolean> {
+  private async saveOnce(): Promise<'saved' | 'combined' | 'failed'> {
+    const { combining } = this.opts;
     const version = this.version;
     const expectedRevision = this.serverRevision;
+    const local = this.doc;
+    const sent = combining && this.theirs ? this.combined(combining, this.base, local, this.theirs.doc) : local;
+    if (combining && !combining.fits(sent)) {
+      this.status = 'error';
+      this.emit();
+      return 'failed';
+    }
     this.dirty = false;
     this.status = 'saving';
+    this.sending = true;
     this.emit();
     try {
-      const saved = await this.opts.save(this.opts.serialize(this.doc), expectedRevision);
+      const saved = await this.opts.save(this.opts.serialize(sent), expectedRevision);
       this.serverRevision = saved.revision;
+      this.base = local;
+      if (this.theirs) this.theirs = { doc: sent };
       this.status = this.version === version ? 'saved' : 'idle';
+      this.sending = false;
+      this.settle();
       this.emit();
-      return true;
+      return 'saved';
     } catch (err) {
       this.dirty = true;
+      this.sending = false;
       const latest = latestOf(err);
+      if (latest && combining) {
+        this.receive(latest.latestJson, latest.latestRevision);
+        return 'combined';
+      }
       if (latest) {
         this.conflict = latest;
         this.status = 'conflict';
       } else {
         this.status = 'error';
       }
+      this.settle();
       this.emit();
-      return false;
+      return 'failed';
     }
   }
 

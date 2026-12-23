@@ -49,6 +49,8 @@ export function useDragController(opts: DragControllerOptions) {
     if (s.origin?.isConnected) s.origin.style.opacity = '';
     delete s.section.dataset.carrying;
     optsRef.current.guides.clear();
+    // The gesture's own change is written right after this and has to come first.
+    if (s.letNewsIn) queueMicrotask(s.letNewsIn);
   }, [hold]);
 
   const cancel = useCallback((): boolean => {
@@ -112,7 +114,10 @@ export function useDragController(opts: DragControllerOptions) {
     pointers.current.set(event.pointerId, at);
     const current = session.current;
     if (current) {
-      if (isSecondFinger(current, event)) beginPinch(current, event.pointerId, pointers.current, optsRef);
+      if (isSecondFinger(current, event)) {
+        beginPinch(current, event.pointerId, pointers.current, optsRef);
+        if (current.phase === 'pinch') current.letNewsIn ??= optsRef.current.holdNews?.();
+      }
       return;
     }
     if (!enabled || event.button > 0 || !(event.target instanceof Element)) return;
@@ -137,6 +142,7 @@ export function useDragController(opts: DragControllerOptions) {
       s.alt = event.altKey;
     }
     if (s.phase === 'pending' && !leavePending(s, event, pointers.current.size, optsRef, () => (session.current = null))) return;
+    s.letNewsIn ??= optsRef.current.holdNews?.();
     schedule(s);
   }, []);
 

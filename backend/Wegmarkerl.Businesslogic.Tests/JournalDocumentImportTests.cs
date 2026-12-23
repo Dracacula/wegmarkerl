@@ -65,6 +65,19 @@ public sealed class JournalDocumentImportTests
     }
 
     [Fact]
+    public void DropsTheServerOwnedRetiredLists()
+    {
+        var (document, _) = Import(new JournalDocument
+        {
+            RetiredStamps = [new JournalRetiredStamp { Id = "s", CountryCode = "IT" }],
+            RetiredPages = [new JournalRetiredPage { Id = "p", Date = "2026-07-05" }]
+        });
+
+        Assert.Null(document.RetiredStamps);
+        Assert.Null(document.RetiredPages);
+    }
+
+    [Fact]
     public void DayMapsFollowTheirDay_AndAMapOfAnUnknownDayNeverBlocksTheImport()
     {
         JournalElementDoc Map(string id, Guid? day)

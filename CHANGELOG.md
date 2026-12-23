@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- People who design a shared journal chapter together see each other's changes within a few seconds, without reloading. Edits to different things are combined, also when two people save at the same moment; if both changed the same thing, the later save counts. Undo and redo only take back your own changes, and nothing moves while you drag an item or type in it. "This chapter was changed somewhere else" no longer appears for chapters.
 - Photos in the journal can be fitted into their frame: after picking or uploading one, a "Fit photo" step moves and zooms it (drag, pinch, slider, mouse wheel or keys) and sets portrait, landscape or square and small, medium or large. The original is never cut, and "Fit photo" in the toolbox changes the fit later. In a gallery each photo can be moved and zoomed.
 - The photo on the journal's cover gets the "Fit photo" step too: after picking one you move and zoom it in the cover's window, and "Fit" beside "Replace" opens it again. Share links show the same crop.
 - Sticky notes come in six designs (plain, taped, lined, folded, pinned, torn), for the notes stuck on the book and for page notes in the sticky style. Every note has a Header switch: off, the text starts at the top with no band and no title.
@@ -54,6 +55,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Tap-to-check PWA updates on the Settings version label with `Cache-Control: no-cache` on `/sw.js`, `/index.html`, and `/manifest.webmanifest`
 
 ### Fixed
+- A journal page whose day was removed from the trip keeps its date on share links when the page is deleted and brought back with undo. Before, a link could show it too early.
+- Undo no longer reaches into the chapter you had before switching between your own and the shared one.
 - A journal page with an impossibly high day number no longer makes the journal and its share links fail for everyone on the trip.
 - A note taken over from the old journal stays on share links once you have edited it, also after further changes; undoing the edit makes it private again.
 - An outdated app version that still saves the old journal note no longer replaces a note you wrote in the journal book.

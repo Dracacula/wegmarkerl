@@ -77,6 +77,22 @@ public sealed class JournalShareDocumentTests
     }
 
     [Fact]
+    public void Build_NeverCarriesTheRetiredPages()
+    {
+        var day = Guid.NewGuid();
+        var doc = Doc(Opener(), DayPage(day));
+        doc.RetiredPages = [new JournalRetiredPage { Id = "page-gone", Date = "2026-07-09" }];
+
+        var view = JournalShareDocument.Build(doc, [Day(day, 1, new DateOnly(2026, 7, 1))], [], Today);
+
+        var json = JournalDocumentJson.Serialize(view.Document);
+        Assert.Null(view.Document.RetiredPages);
+        Assert.DoesNotContain("retiredPages", json);
+        Assert.DoesNotContain("page-gone", json);
+        Assert.NotNull(doc.RetiredPages);
+    }
+
+    [Fact]
     public void Build_RemovesUpcomingDayPagesAndFollowingCustomPages()
     {
         var past = Guid.NewGuid();

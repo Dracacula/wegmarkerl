@@ -1,6 +1,8 @@
 import type { JournalBookDocument } from '../domain/bookDocument';
 import type { JournalDocumentV2 } from '../domain/chapterDocument';
+import { combineChapters, reuseUnchanged } from '../domain/combineChapters';
 import { SYNC_CONFIG } from '../config/sync';
+import type { News } from './revisionedDocumentController';
 import {
   createHistoryStack,
   pushHistoryState,
@@ -11,8 +13,19 @@ import {
 
 export const BOOK_HISTORY_KEY = 'book';
 
+/** Both ends of a step, so taking it back leaves alone what others changed since. */
+export interface ChapterStep {
+  before: JournalDocumentV2;
+  after: JournalDocumentV2;
+}
+
 export interface HistoryEntry {
   label: string;
+  chapters: Record<string, ChapterStep>;
+  book?: JournalBookDocument;
+}
+
+export interface RestoredDocuments {
   chapters: Record<string, JournalDocumentV2>;
   book?: JournalBookDocument;
 }
@@ -20,7 +33,7 @@ export interface HistoryEntry {
 export interface HistoryHost {
   chapterDocs(): ReadonlyMap<string, JournalDocumentV2>;
   bookDoc(): JournalBookDocument;
-  restore(entry: HistoryEntry): void;
+  restore(documents: RestoredDocuments): void;
 }
 
 export class BookHistory {
@@ -47,7 +60,7 @@ export class BookHistory {
 
   rewind = (depth: number, doc: JournalBookDocument): void => {
     if (this.stack.past.length > depth) this.stack = { ...this.stack, past: this.stack.past.slice(0, depth) };
-    this.host.restore({ label: 'rewind', chapters: {}, book: doc });
+    this.host.restore({ chapters: {}, book: doc });
     this.baselineBook = doc;
     this.onChange();
   };
@@ -58,11 +71,18 @@ export class BookHistory {
     if (drop) this.forget(key);
   }
 
+  /** Others' changes move the baseline too, or the next step would claim them as mine. */
+  takeNews(key: string, { base, theirs, before, after }: News<JournalDocumentV2>): void {
+    const baseline = this.baselineChapters.get(key);
+    const settled = baseline === undefined || baseline === before;
+    this.baselineChapters.set(key, settled ? after : combineChapters(base, baseline, theirs, 'mine'));
+  }
+
   commit = (label: string): void => {
-    const chapters: Record<string, JournalDocumentV2> = {};
+    const chapters: Record<string, ChapterStep> = {};
     for (const [id, doc] of this.host.chapterDocs()) {
       const before = this.baselineChapters.get(id);
-      if (before !== undefined && before !== doc) chapters[id] = before;
+      if (before !== undefined && before !== doc) chapters[id] = { before, after: doc };
       this.baselineChapters.set(id, doc);
     }
     const book = this.host.bookDoc();
@@ -74,46 +94,40 @@ export class BookHistory {
     this.onChange();
   };
 
-  undo = (): void => {
-    this.commit('pending');
-    const top = this.stack.past[this.stack.past.length - 1];
-    if (!top) return;
-    const result = undoHistoryState(this.stack, this.capture(top));
-    if (!result) return;
-    this.stack = result.stack;
-    this.apply(result.value);
-  };
+  undo = (): void => this.travel('undo');
 
-  redo = (): void => {
-    this.commit('pending');
-    const next = this.stack.future[0];
-    if (!next) return;
-    const result = redoHistoryState(this.stack, this.capture(next));
-    if (!result) return;
-    this.stack = result.stack;
-    this.apply(result.value);
-  };
+  redo = (): void => this.travel('redo');
 
-  private capture(like: HistoryEntry): HistoryEntry {
-    const docs = this.host.chapterDocs();
-    const chapters: Record<string, JournalDocumentV2> = {};
-    for (const id of Object.keys(like.chapters)) {
-      const doc = docs.get(id);
-      if (doc) chapters[id] = doc;
+  private travel(direction: 'undo' | 'redo'): void {
+    this.commit('pending');
+    const move = direction === 'undo' ? undoHistoryState : redoHistoryState;
+    let moved = false;
+    // A step whose changes others have all replaced does nothing, so the one behind it is taken.
+    while (!moved) {
+      const step = direction === 'undo' ? this.stack.past[this.stack.past.length - 1] : this.stack.future[0];
+      const result = step && move(this.stack, step.book ? { ...step, book: this.host.bookDoc() } : step);
+      if (!result) break;
+      this.stack = result.stack;
+      moved = this.apply(step, direction);
     }
-    return { label: like.label, chapters, ...(like.book ? { book: this.host.bookDoc() } : {}) };
+    this.onChange();
   }
 
-  private apply(entry: HistoryEntry): void {
+  private apply(step: HistoryEntry, direction: 'undo' | 'redo'): boolean {
     const docs = this.host.chapterDocs();
-    const present: HistoryEntry = {
-      ...entry,
-      chapters: Object.fromEntries(Object.entries(entry.chapters).filter(([id]) => docs.has(id))),
-    };
-    this.host.restore(present);
-    for (const id of Object.keys(present.chapters)) this.baselineChapters.set(id, present.chapters[id]);
-    if (present.book) this.baselineBook = present.book;
-    this.onChange();
+    const chapters: Record<string, JournalDocumentV2> = {};
+    for (const [id, { before, after }] of Object.entries(step.chapters)) {
+      const now = docs.get(id);
+      if (!now) continue;
+      const [from, to] = direction === 'undo' ? [after, before] : [before, after];
+      const next = reuseUnchanged(combineChapters(from, to, now, 'theirs'), now);
+      if (next !== now) chapters[id] = next;
+    }
+    if (Object.keys(chapters).length === 0 && !step.book) return false;
+    this.host.restore({ chapters, book: step.book });
+    for (const [id, doc] of this.host.chapterDocs()) if (id in chapters) this.baselineChapters.set(id, doc);
+    if (step.book) this.baselineBook = step.book;
+    return true;
   }
 
   private forget(key: string): void {

@@ -51,6 +51,7 @@ public static class JournalShareDocument
     private static void KeepShownContent(JournalDocument doc, IReadOnlySet<Guid> shownDayIds, DateOnly today, bool beforeStart)
     {
         doc.RetiredStamps = null;
+        doc.RetiredPages = null;
         doc.Pages = KeepShownPages(doc.Pages, shownDayIds, today, beforeStart);
         doc.Pages.ForEach(p => p.RetiredDay = null);
         DropLegacyNotes(doc.Pages);

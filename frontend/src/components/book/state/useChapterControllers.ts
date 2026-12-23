@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, type RefObject } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { JOURNAL_QUERY_KEY } from '@/lib/atlasCache';
@@ -9,8 +9,10 @@ import {
   serializeChapterDocument,
   type JournalDocumentV2,
 } from '../domain/chapterDocument';
+import { combineChapters, fitsLimits, reuseUnchanged } from '../domain/combineChapters';
 import { clearHeaderBands } from '../domain/headerBand';
 import type { BookHistory } from './bookHistory';
+import { NewsHold } from './newsHold';
 import { RevisionedDocumentController } from './revisionedDocumentController';
 
 interface ChapterControllerOptions {
@@ -26,6 +28,15 @@ export function useChapterControllers({ trips, tripsRef, todayRef, history, onCh
   const chapters = useRef(new Map<string, RevisionedDocumentController<JournalDocumentV2>>()).current;
   const chapterIds = useRef(new Map<string, string>()).current;
   const swappedOut = useRef<RevisionedDocumentController<JournalDocumentV2>[]>([]).current;
+
+  const hold = useMemo(
+    () =>
+      new NewsHold(() => {
+        for (const controller of chapters.values()) controller.settle();
+      }),
+    [chapters]
+  );
+  useEffect(() => hold.watchTyping(), [hold]);
 
   const saveChapter = useCallback(
     async (tripId: string, chapterId: string, json: string, expectedRevision: number) => {
@@ -52,11 +63,13 @@ export function useChapterControllers({ trips, tripsRef, todayRef, history, onCh
     const chapter = trip.activeChapter;
     if (!chapter) return undefined;
     let controller = chapters.get(trip.tripId);
+    let swapped = false;
     // A swapped chapter's revision is unrelated to the previous one.
     if (controller && chapterIds.get(trip.tripId) !== chapter.id) {
       swappedOut.push(controller);
       chapters.delete(trip.tripId);
       controller = undefined;
+      swapped = true;
     }
     if (!controller) {
       controller = new RevisionedDocumentController<JournalDocumentV2>({
@@ -68,10 +81,15 @@ export function useChapterControllers({ trips, tripsRef, todayRef, history, onCh
         normalize: (doc) => normalizeBands(trip.tripId, doc),
         serialize: serializeChapterDocument,
         save: (json, expectedRevision) => saveChapter(trip.tripId, chapter.id, json, expectedRevision),
-        onReplaced: (doc) => history.rebase(trip.tripId, doc, true),
+        combining: {
+          combine: (base, mine, theirs) => reuseUnchanged(combineChapters(base, mine, theirs, 'mine'), mine),
+          fits: fitsLimits,
+          held: () => hold.active,
+          onNews: (news) => history.takeNews(trip.tripId, news),
+        },
       });
       controller.subscribe(onChange);
-      history.rebase(trip.tripId, controller.getDoc());
+      history.rebase(trip.tripId, controller.getDoc(), swapped);
       chapters.set(trip.tripId, controller);
       chapterIds.set(trip.tripId, chapter.id);
     }
@@ -103,5 +121,5 @@ export function useChapterControllers({ trips, tripsRef, todayRef, history, onCh
 
   const docs = useCallback(() => new Map([...chapters].map(([id, c]) => [id, c.getDoc()])), [chapters]);
 
-  return { chapters, docs };
+  return { chapters, docs, holdNews: hold.begin };
 }

@@ -23,6 +23,7 @@ public static class JournalDocumentImport
         doc.GeneratedDayKeys = RemapDayKeys(doc.GeneratedDayKeys, dayMap);
         doc.RemovedDayKeys = RemapDayKeys(doc.RemovedDayKeys, dayMap);
         doc.RetiredStamps = null;
+        doc.RetiredPages = null;
 
         Guid? ImportedImage(Guid id) =>
             attachmentMap.TryGetValue(id, out var newId) && importedImageIds.Contains(newId) ? newId : null;

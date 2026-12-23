@@ -43,6 +43,8 @@ export interface UseBookResult {
   book: RevisionedDoc<JournalBookDocument>;
   chapter(tripId: string): RevisionedDoc<JournalDocumentV2> | undefined;
   history: BookHistoryApi;
+  /** Others' changes wait until the returned function is called. */
+  holdNews(): () => void;
   uploadPhoto(tripId: string, file: File): Promise<AttachmentDto>;
   quickAddTarget: QuickAddTarget | null;
   quickAdd<K extends keyof QuickAddPayloads>(
@@ -152,6 +154,7 @@ export function useBook(): UseBookResult {
     book,
     chapter,
     history: historyApi,
+    holdNews: controllers.holdNews,
     uploadPhoto,
     quickAddTarget,
     quickAdd,

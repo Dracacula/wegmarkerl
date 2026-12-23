@@ -85,6 +85,7 @@ public static class JournalAutoFillRules
             .GroupBy(d => d.DayId.ToString())
             .ToDictionary(g => g.Key, g => g.First().SortOrder));
         JournalStampRules.CarryRetiredStamps(existingDocument, doc);
+        JournalRetiredDays.CarryRetiredPages(existingDocument, doc);
 
         return new JournalAutoFillResult(doc, before is null || before != JournalDocumentJson.Serialize(doc));
     }
