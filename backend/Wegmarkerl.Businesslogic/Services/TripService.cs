@@ -743,8 +743,24 @@ public sealed class TripService(
             throw new ValidationException("Invalid trip role.");
         }
 
-        await using var tx = await db.BeginSerializableTransactionAsync(cancellationToken);
+        var (member, revokedLinks) = await JournalChapterMoves.RunAsync(
+            db,
+            () => ChangeRoleAsync(tripId, targetUserId, actingUserId, request.Role, cancellationToken),
+            cancellationToken,
+            // Only a demotion to Viewer can take someone out of the shared chapter and copy it.
+            copiesSharedOfTrip: request.Role == TripRole.Viewer ? tripId : null);
+        revokedLinks?.Publish();
 
+        return DtoMapper.ToDto(member);
+    }
+
+    private async Task<(TripMember Member, RevokedShareLinks? RevokedLinks)> ChangeRoleAsync(
+        Guid tripId,
+        Guid targetUserId,
+        Guid actingUserId,
+        TripRole role,
+        CancellationToken cancellationToken)
+    {
         var members = await db.TripMembers
             .Include(m => m.User)
             .Where(m => m.TripId == tripId)
@@ -753,15 +769,15 @@ public sealed class TripService(
         var member = members.FirstOrDefault(m => m.UserId == targetUserId)
             ?? throw new NotFoundException("Trip member not found.");
 
-        if (member.Role == TripRole.Owner && request.Role != TripRole.Owner && members.Count(m => m.Role == TripRole.Owner) <= 1)
+        if (member.Role == TripRole.Owner && role != TripRole.Owner && members.Count(m => m.Role == TripRole.Owner) <= 1)
         {
             throw new ValidationException("A trip must have at least one Owner.");
         }
 
-        var wasDemotedToViewer = member.Role > TripRole.Viewer && request.Role == TripRole.Viewer;
-        var leftOwnerRole = member.Role == TripRole.Owner && request.Role != TripRole.Owner;
+        var wasDemotedToViewer = member.Role > TripRole.Viewer && role == TripRole.Viewer;
+        var leftOwnerRole = member.Role == TripRole.Owner && role != TripRole.Owner;
         var previousRole = member.Role;
-        member.Role = request.Role;
+        member.Role = role;
         await JournalChapterMoves.ApplyRoleChangeAsync(
             db, member, previousRole, actingUserId, DateTimeOffset.UtcNow, cancellationToken);
 
@@ -786,10 +802,7 @@ public sealed class TripService(
         }
 
         await db.SaveChangesAsync(cancellationToken);
-        await tx.CommitAsync(cancellationToken);
-        revokedLinks?.Publish();
-
-        return DtoMapper.ToDto(member);
+        return (member, revokedLinks);
     }
 
     public async Task RemoveMemberAsync(
@@ -1005,13 +1018,23 @@ public sealed class TripService(
         return new InvitePreviewDto(invite.TripId, tripTitle, invite.Role, invite.ExpiresAt);
     }
 
-    public async Task<AcceptInviteResponseDto> AcceptInviteAsync(
+    public Task<AcceptInviteResponseDto> AcceptInviteAsync(
         string token,
         Guid userId,
         CancellationToken cancellationToken = default)
     {
-        await using var tx = await db.BeginSerializableTransactionAsync(cancellationToken);
+        // Joining only ever raises a role, so it never copies the shared chapter.
+        return JournalChapterMoves.RunAsync(
+            db,
+            () => ApplyInviteAsync(token, userId, cancellationToken),
+            cancellationToken);
+    }
 
+    private async Task<AcceptInviteResponseDto> ApplyInviteAsync(
+        string token,
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
         var invite = await db.TripInvites.FirstOrDefaultAsync(i => i.Token == token, cancellationToken)
             ?? throw new NotFoundException("Invite link not found.");
 
@@ -1032,7 +1055,6 @@ public sealed class TripService(
         // don't burn the single-use invite token for the intended collaborator.
         if (existing is not null && existing.Role >= invite.Role)
         {
-            await tx.CommitAsync(cancellationToken);
             return new AcceptInviteResponseDto(invite.TripId);
         }
 
@@ -1058,7 +1080,6 @@ public sealed class TripService(
         invite.UsedAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(cancellationToken);
         await DeleteEmailInvitationsForUserAsync(invite.TripId, userId, cancellationToken);
-        await tx.CommitAsync(cancellationToken);
         return new AcceptInviteResponseDto(invite.TripId);
     }
 
