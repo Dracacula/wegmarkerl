@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Wegmarkerl.Businesslogic.Rules;
 using Xunit;
 
@@ -22,6 +23,19 @@ public sealed class JournalDocumentValidatorTests
 
         Assert.Equal(valid, result.IsValid);
         if (!valid) Assert.Contains("stampStyle", result.Error!, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void ElementWithoutAType_IsRejectedWithAMessage()
+    {
+        var json = JournalDocumentJson.Serialize(CreateValidDocument());
+        var withoutType = new Regex("\"type\":\"stamp\"").Replace(json, "\"type\":null", 1);
+        Assert.NotEqual(json, withoutType);
+
+        var result = Check(withoutType, new HashSet<Guid>());
+
+        Assert.False(result.IsValid);
+        Assert.Contains("unknown type", result.Error!, StringComparison.Ordinal);
     }
 
     [Theory]

@@ -414,7 +414,7 @@ public static class JournalDocumentValidator
             return geometryError;
         }
 
-        if (!JournalElementRuleRegistry.Rules.TryGetValue(element.Type, out var rule))
+        if (element.Type is null || !JournalElementRuleRegistry.Rules.TryGetValue(element.Type, out var rule))
         {
             return $"Element '{element.Id}' has an unknown type '{element.Type}'.";
         }
