@@ -180,30 +180,23 @@ function makeDataset(): CountriesDataset {
   };
 }
 
+const ALPINE_VISIT = { tripId: 'trip-at-1', tripTitle: 'Alpine Spring', startDate: '2026-05-01', endDate: '2026-05-04' };
+const DOLOMITES_VISIT = { tripId: 'trip-it-1', tripTitle: 'Dolomites Escape', startDate: '2026-06-10', endDate: '2026-06-14' };
+
 function makeAtlasPayload(overrides: Partial<AtlasResponseDto> = {}): AtlasResponseDto {
   return {
     countries: [
       {
         code: 'AT',
         state: 'Scratched',
-        firstVisit: {
-          tripId: 'trip-at-1',
-          tripTitle: 'Alpine Spring',
-          startDate: '2026-05-01',
-          endDate: '2026-05-04',
-        },
+        firstVisit: ALPINE_VISIT,
         availableOn: null,
         strokes: null,
       },
       {
         code: 'IT',
         state: 'UnderFoil',
-        firstVisit: {
-          tripId: 'trip-it-1',
-          tripTitle: 'Dolomites Escape',
-          startDate: '2026-06-10',
-          endDate: '2026-06-14',
-        },
+        firstVisit: DOLOMITES_VISIT,
         availableOn: null,
         strokes: null,
       },

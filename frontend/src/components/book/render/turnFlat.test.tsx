@@ -27,6 +27,13 @@ afterEach(() => vi.unstubAllGlobals());
 
 const opacity = (id: string) => Number(screen.getByTestId(id).style.opacity);
 
+const coverTurn = (dir: 'open' | 'close' = 'open') => (
+  <CoverBoardTurn dir={dir} mode="spread" driver="auto" drive={{ current: newTurnDrive() }} front={null} back={null} onDone={() => {}} />
+);
+const peelTurn = () => (
+  <TurnLayer from={{}} to={{}} dir="next" driver="auto" mode="spread" grab="bottom" drive={{ current: newTurnDrive() }} renderLeaf={() => null} onDone={() => {}} />
+);
+
 describe('the last frame of a turn equals the flat page', () => {
   it('peel: no tint or turn shading, gutter shading on the landed page', () => {
     const done = vi.fn();
@@ -46,7 +53,7 @@ describe('the last frame of a turn equals the flat page', () => {
     render(
       <div data-testid="book-frame" data-book-frame="">
         <div data-turn-edges="" data-testid="edges" style={{ opacity: 0 }} />
-        <CoverBoardTurn dir="open" mode="spread" driver="auto" drive={{ current: newTurnDrive() }} front={null} back={null} onDone={() => {}} />
+        {coverTurn()}
       </div>
     );
     expect(opacity('edges')).toBe(0);
@@ -57,7 +64,7 @@ describe('the last frame of a turn equals the flat page', () => {
   });
 
   it('cover: the board swings on the spine, so its landed face lies on the left page', () => {
-    render(<CoverBoardTurn dir="open" mode="spread" driver="auto" drive={{ current: newTurnDrive() }} front={null} back={null} onDone={() => {}} />);
+    render(coverTurn());
     const board = screen.getByTestId('board-back').parentElement!;
     expect(board.style.left).toBe(`${-BOOK_FRAME.margin}px`);
     expect(board.style.transformOrigin).toBe(`${BOOK_FRAME.margin}px 50%`);
@@ -66,8 +73,8 @@ describe('the last frame of a turn equals the flat page', () => {
   it('a turning page stays under the chapter tabs, so they do not pop over it at the end', () => {
     render(
       <>
-        <TurnLayer from={{}} to={{}} dir="next" driver="auto" mode="spread" grab="bottom" drive={{ current: newTurnDrive() }} renderLeaf={() => null} onDone={() => {}} />
-        <CoverBoardTurn dir="open" mode="spread" driver="auto" drive={{ current: newTurnDrive() }} front={null} back={null} onDone={() => {}} />
+        {peelTurn()}
+        {coverTurn()}
       </>
     );
     for (const id of ['book-turn', 'book-board']) {
@@ -81,7 +88,7 @@ describe('the last frame of a turn equals the flat page', () => {
     render(
       <div data-testid="book-frame" data-book-frame="">
         <div data-turn-edges="" data-testid="edges" />
-        <CoverBoardTurn dir="close" mode="spread" driver="auto" drive={{ current: newTurnDrive() }} front={null} back={null} onDone={() => {}} />
+        {coverTurn('close')}
       </div>
     );
     expect(opacity('edges')).toBe(1);
@@ -89,9 +96,7 @@ describe('the last frame of a turn equals the flat page', () => {
   });
 
   it('peel: every frame only moves and fades layers, nothing on the pages is painted again', () => {
-    render(
-      <TurnLayer from={{}} to={{}} dir="next" driver="auto" mode="spread" grab="bottom" drive={{ current: newTurnDrive() }} renderLeaf={() => null} onDone={() => {}} />
-    );
+    render(peelTurn());
     const PAINTS = ['clip-path', 'filter', 'width', 'height', 'left', 'top', 'box-shadow', 'background'];
     const nodes = Array.from(screen.getByTestId('book-turn').querySelectorAll<HTMLElement>('*'));
     const painted = () => nodes.map((node) => PAINTS.map((name) => node.style.getPropertyValue(name)).join('|'));
@@ -104,8 +109,8 @@ describe('the last frame of a turn equals the flat page', () => {
   });
 
   it.each<[string, string, () => ReactElement]>([
-    ['peel', 'book-turn', () => <TurnLayer from={{}} to={{}} dir="next" driver="auto" mode="spread" grab="bottom" drive={{ current: newTurnDrive() }} renderLeaf={() => null} onDone={() => {}} />],
-    ['cover', 'book-board', () => <CoverBoardTurn dir="open" mode="spread" driver="auto" drive={{ current: newTurnDrive() }} front={null} back={null} onDone={() => {}} />],
+    ['peel', 'book-turn', peelTurn],
+    ['cover', 'book-board', coverTurn],
   ])('%s: nothing that moves has a picture as its own background, or the browser paints it again on every frame', (_, id, turn) => {
     render(turn());
     const nodes = Array.from(screen.getByTestId(id).querySelectorAll<HTMLElement>('*'));
