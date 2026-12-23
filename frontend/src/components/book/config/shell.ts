@@ -38,6 +38,8 @@ export const BOARD_RADIUS = {
   single: `${BOOK_FRAME.spineRadius}px ${BOOK_FRAME.radius}px ${BOOK_FRAME.radius}px ${BOOK_FRAME.spineRadius}px`,
 } as const;
 
+export const LEAF_RADIUS = { left: '3px 0 0 3px', right: '0 3px 3px 0' } as const;
+
 export const DESK_BAR_H = 56;
 /** A 32 px control reaches a 44 px touch target through this ::before extension (32 + 2 × 6). */
 export const TOUCH_HIT = "relative before:absolute before:-inset-1.5 before:content-['']";

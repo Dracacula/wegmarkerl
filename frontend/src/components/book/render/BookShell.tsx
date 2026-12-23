@@ -1,23 +1,13 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  BOOK_CHROME,
-  BOARD_RADIUS,
-  BOOK_FRAME,
-  BOOK_FRAME_STYLE,
-  BOOK_LAYERS,
-  BOOK_SCALE_VAR,
-  LANDSCAPE_PHONE,
-  PAGE_FLAG,
-  SLIPS,
-} from '../config/shell';
+import { BOARD_RADIUS, BOOK_FRAME, BOOK_SCALE_VAR, LANDSCAPE_PHONE } from '../config/shell';
 import { OPT_IN } from '../config/sharing';
-import { PAGE_H, PAGE_W } from '../config/stage';
-import { computeBookScale, type BookMode } from '../domain/stageScale';
+import type { BookMode } from '../domain/stageScale';
+import { BookCase } from './BookCase';
+import { BookLeaf } from './BookLeaf';
+import { LeafSlips } from './LeafSlips';
 import { TurnCurl } from './TurnCurl';
-import { useBoxHeight } from './useBoxHeight';
-import { useDeskViewport } from './useDeskViewport';
-import { useTrayRoom } from './useTrayRoom';
+import { useShellLayout } from './useShellLayout';
 
 interface BookShellProps {
   mode: BookMode;
@@ -50,96 +40,70 @@ interface BookShellProps {
   rightSlip?: ReactNode;
 }
 
-function stackShadow(side: 'left' | 'right', steps: number): string {
-  const sign = side === 'left' ? -1 : 1;
-  return Array.from({ length: steps }, (_, i) => {
-    const k = i + 1;
-    const colour = k % 2 === 1 ? 'var(--book-paper-edge)' : 'var(--book-deck)';
-    return `${sign * k}px ${Math.floor(k / 2)}px 0 ${colour}`;
-  }).join(', ');
-}
+type BookOnFrameProps = Pick<
+  BookShellProps,
+  'mode' | 'left' | 'right' | 'stack' | 'canPrev' | 'canNext' | 'onPrev' | 'onNext' | 'closed' | 'fixtures' | 'markers' | 'leftOverlay' | 'rightOverlay' | 'leftFlag' | 'rightFlag' | 'leftSlip' | 'rightSlip'
+> & { leftVoid: boolean; design: boolean; covered: boolean };
 
-function FlagBand({ side, flag, slip }: { side: 'left' | 'right'; flag: ReactNode; slip?: ReactNode }) {
-  const flagBox = (
-    <div key="flag" className="min-w-0" style={{ [side === 'left' ? 'marginRight' : 'marginLeft']: 'auto' }}>
-      {flag}
-    </div>
-  );
-  const slipBox = slip && (
-    <div key="slip" data-testid={`book-slip-${side}`} data-align={side === 'left' ? 'end' : 'start'} className="flex flex-none items-end gap-2" style={{ transformOrigin: `${side === 'left' ? 'right' : 'left'} bottom`, transform: `rotate(${SLIPS.tilt[side]}deg)` }}>
-      {slip}
-    </div>
-  );
-  return (
-    <div
-      data-testid={`book-band-${side}`}
-      className="absolute flex items-end"
-      style={{
-        zIndex: BOOK_LAYERS.flags,
-        bottom: `calc(100% - ${PAGE_FLAG.overlap}px)`,
-        [side]: PAGE_FLAG.inset,
-        width: `calc(${PAGE_W - 2 * PAGE_FLAG.inset}px * var(${BOOK_SCALE_VAR}, 1))`,
-        columnGap: PAGE_FLAG.slipGap,
-        transformOrigin: `${side} bottom`,
-        transform: `scale(calc(1 / var(${BOOK_SCALE_VAR}, 1)))`,
-      }}
-    >
-      {side === 'left' ? [flagBox, slipBox] : [slipBox, flagBox]}
-    </div>
-  );
-}
+function BookOnFrame({ mode, left, right, stack, canPrev, canNext, onPrev, onNext, closed, fixtures, markers, leftOverlay, rightOverlay, leftFlag, rightFlag, leftSlip, rightSlip, leftVoid, design, covered }: BookOnFrameProps) {
+  const { t } = useTranslation();
+  const spread = mode === 'spread';
+  const prevCurl = canPrev && <TurnCurl side="prev" label={t(spread ? 'book.nav.prevPages' : 'book.nav.prevPage')} onClick={onPrev} covered={covered} />;
+  const nextCurl = canNext && <TurnCurl side="next" label={t(spread ? 'book.nav.nextPages' : 'book.nav.nextPage')} onClick={onNext} covered={covered} />;
+  const prevOnRight = !left && !leftVoid;
 
-function SlipSlot({ side, design, spread, children }: { side: 'left' | 'right'; design: boolean; spread: boolean; children: ReactNode }) {
-  const align = design && spread && side === 'left' ? 'end' : 'start';
-  const inset = design ? SLIPS.inset.design : spread ? SLIPS.inset.read[side] : SLIPS.inset.read.left;
   return (
-    <div
-      data-testid={`book-slip-${side}`}
-      data-align={align}
-      className="absolute z-[2] flex items-end gap-2"
-      style={{
-        bottom: `calc(100% - ${SLIPS.tuck}px)`,
-        [align === 'end' ? 'right' : 'left']: inset,
-        maxWidth: `calc(${PAGE_W - inset - PAGE_FLAG.inset}px * var(${BOOK_SCALE_VAR}, 1))`,
-        transformOrigin: `${align === 'end' ? 'right' : 'left'} bottom`,
-        transform: `scale(calc(1 / var(${BOOK_SCALE_VAR}, 1))) rotate(${SLIPS.tilt[side]}deg)`,
-      }}
-    >
-      {children}
-    </div>
+    <>
+      <BookCase leftVoid={leftVoid} closed={closed} leftStack={stack.left} />
+      {left && (
+        <BookLeaf side="left" stack={stack.left} shaded slips={<LeafSlips side="left" flag={leftFlag} slip={leftSlip} design={design} spread={spread} />} curls={prevCurl} overlay={leftOverlay}>
+          {left}
+        </BookLeaf>
+      )}
+      {right && (
+        <BookLeaf
+          side="right"
+          stack={stack.right}
+          shaded={!closed}
+          slips={<LeafSlips side="right" flag={rightFlag} slip={rightSlip} design={design} spread={spread} />}
+          curls={
+            <>
+              {prevOnRight && prevCurl}
+              {nextCurl}
+            </>
+          }
+          overlay={rightOverlay}
+        >
+          {right}
+        </BookLeaf>
+      )}
+      {markers}
+      {fixtures}
+    </>
   );
 }
 
 export function BookShell(props: BookShellProps) {
-  const { mode, left, right, stack, pageLabel, canPrev, canNext, onPrev, onNext, closed, fixtures, markers, leftOverlay, rightOverlay, gesture, hasSelection = false, turning, designing, leftVoid, tray, landscapePhone = false, footSpace = 0, header, banner, leftFlag, rightFlag, leftSlip, rightSlip } = props;
-  const { t, i18n } = useTranslation();
-  const { ref, viewport } = useDeskViewport();
-  const headerBox = useBoxHeight(header != null);
-  const bannerBox = useBoxHeight(banner != null);
-  const sideTray = landscapePhone && tray != null;
-  const trayBox = useBoxHeight(tray != null && !sideTray);
-  const { room: trayRoom, onPress } = useTrayRoom(trayBox.height);
-  const bandSpace = (leftFlag != null || rightFlag != null ? PAGE_FLAG.designTopSpace : 0) + (mode === 'single' && rightSlip != null ? SLIPS.singleSpace : 0);
+  const { mode, left, right, pageLabel, gesture, hasSelection = false, turning = false, designing, leftVoid = false, tray, landscapePhone = false, footSpace = 0, header, banner, leftFlag, rightFlag, rightSlip } = props;
+  const { i18n } = useTranslation();
   const design = leftFlag != null || rightFlag != null;
-  const chrome = landscapePhone ? LANDSCAPE_PHONE.chrome[design ? 'design' : 'read'] : BOOK_CHROME[mode];
-  const pad = BOOK_FRAME.margin;
-  const scale = computeBookScale(viewport, mode, {
-    ...chrome,
-    frameH: 2 * pad,
-    top: chrome.top + bandSpace + headerBox.height + bannerBox.height,
-    bottom: chrome.bottom + footSpace + trayRoom,
+  const sideTray = landscapePhone && tray != null;
+  const layout = useShellLayout({
+    mode,
+    landscapePhone,
+    design,
+    leaves: (left || leftVoid ? 1 : 0) + (right ? 1 : 0),
+    footSpace,
+    hasHeader: header != null,
+    hasBanner: banner != null,
+    hasTrayBelow: tray != null && !sideTray,
+    hasSlipAbove: mode === 'single' && rightSlip != null,
   });
-
-  const leaves = (left || leftVoid ? 1 : 0) + (right ? 1 : 0);
-  const frameW = leaves * PAGE_W + 2 * pad;
-  const frameH = PAGE_H + 2 * pad;
-  const prevLabel = t(mode === 'spread' ? 'book.nav.prevPages' : 'book.nav.prevPage');
-  const nextLabel = t(mode === 'spread' ? 'book.nav.nextPages' : 'book.nav.nextPage');
-  const covered = hasSelection || turning === true;
+  const { scale, frameW, frameH, trayRoom } = layout;
 
   const shell = (
     <section
-      ref={ref}
+      ref={layout.deskRef}
       data-testid="book"
       data-book-root=""
       lang={i18n.language}
@@ -155,19 +119,19 @@ export function BookShell(props: BookShellProps) {
         {pageLabel}
       </p>
       {header != null && (
-        <div ref={headerBox.ref} className="shrink-0">
+        <div ref={layout.headerRef} className="shrink-0">
           {header}
         </div>
       )}
 
       {banner != null && (
-        <div ref={bannerBox.ref} className="flex shrink-0 justify-center px-3" style={{ paddingTop: OPT_IN.gapBelowHeader }}>
+        <div ref={layout.bannerRef} className="flex shrink-0 justify-center px-3" style={{ paddingTop: OPT_IN.gapBelowHeader }}>
           {banner}
         </div>
       )}
 
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center">
-        <div className="relative shrink-0" onPointerDownCapture={onPress} style={{ width: frameW * scale, height: frameH * scale, marginTop: bandSpace, marginBottom: footSpace }}>
+        <div className="relative shrink-0" onPointerDownCapture={layout.onPress} style={{ width: frameW * scale, height: frameH * scale, marginTop: layout.bandSpace, marginBottom: footSpace }}>
           <div
             className="absolute left-1/2 top-0"
             style={{ width: frameW, height: frameH, transform: `translateX(-50%) scale(${scale})`, transformOrigin: 'top center', [BOOK_SCALE_VAR]: scale } as CSSProperties}
@@ -176,78 +140,17 @@ export function BookShell(props: BookShellProps) {
               data-testid="book-frame"
               data-book-frame=""
               className="relative flex"
-              style={{
-                width: frameW,
-                height: frameH,
-                padding: pad,
-                borderRadius: BOARD_RADIUS.open,
-              }}
+              style={{ width: frameW, height: frameH, padding: BOOK_FRAME.margin, borderRadius: BOARD_RADIUS.open }}
             >
-              {leftVoid && (
-                <span
-                  aria-hidden="true"
-                  data-turn-edges=""
-                  className="pointer-events-none absolute left-0"
-                  style={{ top: 0, bottom: 0, width: PAGE_W + pad, borderRadius: `${BOARD_RADIUS.open} 0 0 ${BOARD_RADIUS.open}`, boxShadow: BOOK_FRAME_STYLE.drop, opacity: 0 }}
-                />
-              )}
-              <span
-                aria-hidden="true"
-                data-testid="book-case"
-                data-half={leftVoid ? 'right' : undefined}
-                className="pointer-events-none absolute"
-                style={{
-                  top: 0,
-                  bottom: 0,
-                  right: 0,
-                  left: leftVoid ? PAGE_W : 0,
-                  borderRadius: leftVoid || closed ? BOARD_RADIUS.single : BOARD_RADIUS.open,
-                  background: BOOK_FRAME_STYLE.background,
-                  boxShadow: `${BOOK_FRAME_STYLE.edge}, ${BOOK_FRAME_STYLE.drop}`,
-                }}
-              />
-              {leftVoid && (
-                <div data-testid="book-left-void" data-turn-edges="" aria-hidden="true" style={{ width: PAGE_W, flex: 'none', borderRadius: '3px 0 0 3px', boxShadow: stackShadow('left', stack.left), opacity: 0 }} />
-              )}
-              {left && (
-                <div data-testid="book-leaf-left" className="relative" style={{ borderRadius: '3px 0 0 3px', boxShadow: stackShadow('left', stack.left) }}>
-                  {leftFlag ? (
-                    <FlagBand side="left" flag={leftFlag} slip={leftSlip} />
-                  ) : (
-                    leftSlip && <SlipSlot side="left" design={design} spread={mode === 'spread'}>{leftSlip}</SlipSlot>
-                  )}
-                  {left}
-                  <span aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ borderRadius: 'inherit', background: BOOK_FRAME_STYLE.leftShade }} />
-                  {canPrev && <TurnCurl side="prev" label={prevLabel} onClick={onPrev} covered={covered} />}
-                  {leftOverlay}
-                </div>
-              )}
-              {right && (
-                <div data-testid="book-leaf-right" className="relative" style={{ borderRadius: '0 3px 3px 0', boxShadow: stackShadow('right', stack.right) }}>
-                  {rightFlag ? (
-                    <FlagBand side="right" flag={rightFlag} slip={rightSlip} />
-                  ) : (
-                    rightSlip && <SlipSlot side="right" design={design} spread={mode === 'spread'}>{rightSlip}</SlipSlot>
-                  )}
-                  {right}
-                  {!closed && (
-                    <span aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ borderRadius: 'inherit', background: BOOK_FRAME_STYLE.rightShade }} />
-                  )}
-                  {!left && !leftVoid && canPrev && <TurnCurl side="prev" label={prevLabel} onClick={onPrev} covered={covered} />}
-                  {canNext && <TurnCurl side="next" label={nextLabel} onClick={onNext} covered={covered} />}
-                  {rightOverlay}
-                </div>
-              )}
-              {markers}
-              {fixtures}
+              <BookOnFrame {...props} leftVoid={leftVoid} design={design} covered={hasSelection || turning} />
             </div>
           </div>
         </div>
       </div>
 
       {tray && !sideTray && (
-        <div className="relative z-[5] flex shrink-0 flex-col" style={{ height: trayRoom || undefined, justifyContent: trayBox.height < trayRoom ? 'flex-end' : 'flex-start' }}>
-          <div ref={trayBox.ref} className="shrink-0">
+        <div className="relative z-[5] flex shrink-0 flex-col" style={{ height: trayRoom || undefined, justifyContent: layout.trayHeight < trayRoom ? 'flex-end' : 'flex-start' }}>
+          <div ref={layout.trayRef} className="shrink-0">
             {tray}
           </div>
         </div>
