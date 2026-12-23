@@ -1,4 +1,4 @@
-import type { JournalBookDocument } from './bookDocument';
+import { isHiddenChapter, type JournalBookDocument } from './bookDocument';
 import { DIVIDERS, TAB_COLOURS } from './catalog';
 
 export interface ChapterTabLook {
@@ -7,7 +7,7 @@ export interface ChapterTabLook {
 }
 
 export function listedTripIds(book: JournalBookDocument, tripIds: readonly string[]): string[] {
-  return tripIds.filter((id) => book.contents.chapters[id]?.hidden !== true);
+  return tripIds.filter((id) => !isHiddenChapter(book, id));
 }
 
 export function resolveChapterTab(book: JournalBookDocument, tripId: string, tripIds: readonly string[]): ChapterTabLook {

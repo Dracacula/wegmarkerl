@@ -1,40 +1,28 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import i18n from '@/i18n';
+import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { JOURNAL_QUERY_KEY } from '@/lib/atlasCache';
-import type { AttachmentDto, JournalBookDto, JournalTripDto } from '@/lib/types';
-import {
-  parseBookDocument,
-  serializeBookDocument,
-  type JournalBookDocument,
-} from '../domain/bookDocument';
+import type { AttachmentDto, JournalTripDto } from '@/lib/types';
+import type { JournalBookDocument } from '../domain/bookDocument';
 import { BOOK_SCOPE_ID } from '../domain/bookScope';
 import { buildBookSequence, type BookLeaf } from '../domain/bookSequence';
 import type { JournalDocumentV2 } from '../domain/chapterDocument';
-import { BOOK_HISTORY_KEY, BookHistory } from './bookHistory';
+import { BookHistory } from './bookHistory';
 import { bookDecorView } from './decorView';
-import { applyQuickAdd, findQuickAddTarget, planQuickAdd, type QuickAddRequest, type QuickAddTarget } from './quickAdd';
+import type { QuickAddTarget } from './quickAdd';
 import type { RevisionedDocView } from './revisionedDocumentController';
+import { BOOK_QUERY_KEY, useBookDocument } from './useBookDocument';
 import { useChapterControllers } from './useChapterControllers';
-import { useRevisionedDocument, type RevisionedDoc } from './useRevisionedDocument';
+import { usePhotoUpload } from './usePhotoUpload';
+import { useQuickAdd, type QuickAddPayloads, type QuickAddResult } from './useQuickAdd';
+import type { RevisionedDoc } from './useRevisionedDocument';
 
 export type { RevisionedDoc };
 
-export const BOOK_QUERY_KEY = ['atlas', 'book'] as const;
+export { BOOK_QUERY_KEY };
+export type { QuickAddPayloads, QuickAddResult };
 
 const EMPTY_TRIPS: readonly JournalTripDto[] = [];
-
-export interface QuickAddPayloads {
-  note: { text: string; title?: string };
-  photo: { attachmentId: string; caption?: string };
-}
-
-export interface QuickAddResult {
-  tripId: string;
-  pageId: string;
-  elementId: string;
-}
 
 export interface BookHistoryApi {
   undo(): void;
@@ -73,14 +61,7 @@ function structureJson(doc: JournalDocumentV2): string {
   return json;
 }
 
-function stripExtension(name: string): string {
-  const dot = name.lastIndexOf('.');
-  return dot > 0 ? name.slice(0, dot) : name;
-}
-
 export function useBook(): UseBookResult {
-  const queryClient = useQueryClient();
-
   const journalQuery = useQuery({
     queryKey: JOURNAL_QUERY_KEY,
     queryFn: () => api.atlas.journal(),
@@ -123,30 +104,7 @@ export function useBook(): UseBookResult {
   }
   const history = historyRef.current;
 
-  const saveBook = useCallback(
-    async (json: string, expectedRevision: number) => {
-      const saved = await api.atlas.saveBook({ expectedRevision, documentJson: json });
-      queryClient.setQueryData<JournalBookDto>(BOOK_QUERY_KEY, saved);
-      return { revision: saved.revision, json: saved.documentJson };
-    },
-    [queryClient]
-  );
-
-  const book = useRevisionedDocument<JournalBookDocument>({
-    key: BOOK_HISTORY_KEY,
-    revision: bookQuery.data?.revision ?? 0,
-    json: bookQuery.data?.documentJson ?? '',
-    parse: parseBookDocument,
-    serialize: serializeBookDocument,
-    save: saveBook,
-    onReplaced: (doc) => history.rebase(BOOK_HISTORY_KEY, doc, true),
-  });
-  bookRef.current = book;
-  const bookSeeded = useRef(false);
-  if (!bookSeeded.current) {
-    bookSeeded.current = true;
-    history.rebase(BOOK_HISTORY_KEY, book.getDoc());
-  }
+  const book = useBookDocument({ saved: bookQuery.data, history, bookRef });
 
   const controllers = useChapterControllers({ trips, tripsRef, todayRef, history, onChange: bump });
   const { chapters } = controllers;
@@ -167,49 +125,8 @@ export function useBook(): UseBookResult {
     return buildBookSequence(local, book.doc, today);
   }, [trips, book.doc, today, chapters, storeVersion]);
 
-  const uploadPhoto = useCallback(
-    async (tripId: string, file: File): Promise<AttachmentDto> => {
-      if (!file.type.startsWith('image/')) throw new Error(i18n.t('book.sync.notImage'));
-      const uploaded = await api.attachments.upload(tripId, {
-        ownerType: 'Trip',
-        ownerId: tripId,
-        kind: 'Image',
-        label: stripExtension(file.name) || i18n.t('book.sync.photoLabel'),
-        file,
-      });
-      await queryClient.invalidateQueries({ queryKey: JOURNAL_QUERY_KEY });
-      return uploaded;
-    },
-    [queryClient]
-  );
-
-  const quickAddTarget = useMemo(
-    () => findQuickAddTarget({ trips, docs: controllers.docs(), today }),
-    [trips, today, controllers.docs, storeVersion]
-  );
-
-  const quickAdd = useCallback(
-    <K extends keyof QuickAddPayloads>(
-      kind: K,
-      payload: QuickAddPayloads[K] & { tripId?: string }
-    ): QuickAddResult | null => {
-      const { tripId, ...fields } = payload;
-      const docs = controllers.docs();
-      const plan = planQuickAdd({
-        trips: tripsRef.current,
-        docs,
-        today: todayRef.current,
-        tripId,
-        payload: { kind, ...fields } as unknown as QuickAddRequest,
-      });
-      if (!plan) return null;
-      history.commit('pending');
-      chapters.get(plan.tripId)!.update((doc) => applyQuickAdd(doc, plan));
-      history.commit('quickAdd');
-      return { tripId: plan.tripId, pageId: plan.pageId, elementId: plan.element.id };
-    },
-    [chapters, controllers.docs, history]
-  );
+  const uploadPhoto = usePhotoUpload();
+  const { quickAddTarget, quickAdd } = useQuickAdd({ trips, today, tripsRef, todayRef, controllers, history, storeVersion });
 
   const historyApi = useMemo<BookHistoryApi>(
     () => ({

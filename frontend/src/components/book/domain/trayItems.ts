@@ -71,39 +71,37 @@ function coordinates(lat: number, lon: number): string {
   return `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
 }
 
-function overridesFor(type: JournalElementType, opts: TrayAddOptions | undefined, { page, trip }: TrayContext): Record<string, unknown> {
+type TrayOverrides = (opts: TrayAddOptions | undefined, ctx: TrayContext) => Record<string, unknown>;
+
+// A past day shows its stored snapshot; without one the plate stays empty rather than inventing a forecast.
+const weatherOverrides: TrayOverrides = (_opts, { page, trip }) => {
   const day = findDay(trip, page.dayId, page.dayNumber);
-  switch (type) {
-    case 'map':
-      return page.dayId ? { dayId: page.dayId } : {};
-    case 'stamp':
-      return { countryCode: opts?.countryCode?.toUpperCase() ?? null };
-    case 'sticker':
-      return opts?.stickerId ? { stickerId: opts.stickerId } : {};
-    case 'photo':
-      return { attachmentId: opts?.attachmentId ?? '' };
-    case 'weather': {
-      // A past day shows its stored snapshot; without one the plate stays empty rather than inventing a forecast.
-      const weather = day?.weather;
-      return {
-        condition: weather?.condition ?? ELEMENT_DEFAULTS.weather.condition,
-        tempHighC: weather?.tempMaxC ?? null,
-        tempLowC: weather?.tempMinC ?? null,
-        locationLabel: weather?.locationLabel ?? '',
-        dateLabel: weather?.date ?? day?.date ?? '',
-      };
-    }
-    case 'location-pin': {
-      const stop = stopsForScope(trip, 'day', page.dayId, page.dayNumber).find((s) => s.latitude !== null && s.longitude !== null);
-      return stop ? { stopId: stop.stopId ?? null, label: stop.title, coordinates: coordinates(stop.latitude!, stop.longitude!) } : {};
-    }
-    default:
-      return {};
-  }
-}
+  const weather = day?.weather;
+  return {
+    condition: weather?.condition ?? ELEMENT_DEFAULTS.weather.condition,
+    tempHighC: weather?.tempMaxC ?? null,
+    tempLowC: weather?.tempMinC ?? null,
+    locationLabel: weather?.locationLabel ?? '',
+    dateLabel: weather?.date ?? day?.date ?? '',
+  };
+};
+
+const locationPinOverrides: TrayOverrides = (_opts, { page, trip }) => {
+  const stop = stopsForScope(trip, 'day', page.dayId, page.dayNumber).find((s) => s.latitude !== null && s.longitude !== null);
+  return stop ? { stopId: stop.stopId ?? null, label: stop.title, coordinates: coordinates(stop.latitude!, stop.longitude!) } : {};
+};
+
+const TRAY_OVERRIDES: Partial<Record<JournalElementType, TrayOverrides>> = {
+  map: (_opts, { page }) => (page.dayId ? { dayId: page.dayId } : {}),
+  stamp: (opts) => ({ countryCode: opts?.countryCode?.toUpperCase() ?? null }),
+  sticker: (opts) => (opts?.stickerId ? { stickerId: opts.stickerId } : {}),
+  photo: (opts) => ({ attachmentId: opts?.attachmentId ?? '' }),
+  weather: weatherOverrides,
+  'location-pin': locationPinOverrides,
+};
 
 export function buildTrayElement(type: JournalElementType, opts: TrayAddOptions | undefined, ctx: TrayContext): JournalElement {
-  return createDefaultElement(type, ctx.page, overridesFor(type, opts, ctx) as never);
+  return createDefaultElement(type, ctx.page, (TRAY_OVERRIDES[type]?.(opts, ctx) ?? {}) as never);
 }
 
 export function placeElementAt(element: JournalElement, box: { x: number; y: number }): JournalElement {

@@ -1,6 +1,6 @@
 import type { JournalTripDto } from '@/lib/types';
 import { PAGE_STACK, TABS } from '../config/shell';
-import type { JournalBookDocument } from './bookDocument';
+import { isHiddenChapter, type JournalBookDocument } from './bookDocument';
 import { resolveChapterTabs } from './chapterTabs';
 import { spreadAt, type BookLeaf } from './bookSequence';
 import type { BookMode } from './stageScale';
@@ -106,7 +106,7 @@ export function buildTabItems(
 ): TabItem[] {
   const looks = resolveChapterTabs(book, trips.map((trip) => trip.tripId));
   const chapters = trips
-    .filter((trip) => book.contents.chapters[trip.tripId]?.hidden !== true)
+    .filter((trip) => !isHiddenChapter(book, trip.tripId))
     .map(
       (trip): TabItem => ({
         key: trip.tripId,

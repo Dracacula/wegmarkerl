@@ -20,6 +20,11 @@ function startsTurn(dx: number, dy: number): boolean {
   return Math.abs(dx) > TURN_START_PX && Math.abs(dx) > Math.abs(dy) * TURN_HORIZONTAL_RATIO;
 }
 
+function itemPress({ pointer, dx, dy }: Input): Decision {
+  if (pointer !== 'touch' || Math.hypot(dx, dy) <= TURN_START_PX) return 'select';
+  return startsTurn(dx, dy) ? 'turn' : 'none';
+}
+
 export function decide(input: Input): Decision {
   const { target, dx, dy, pointers } = input;
   if (pointers >= 2) return target === 'selected-item' ? 'pinch' : 'none';
@@ -36,8 +41,7 @@ export function decide(input: Input): Decision {
     case 'selected-item':
       return dragging ? 'drag' : 'select';
     case 'item':
-      if (input.pointer !== 'touch' || Math.hypot(dx, dy) <= TURN_START_PX) return 'select';
-      return startsTurn(dx, dy) ? 'turn' : 'none';
+      return itemPress(input);
   }
 }
 

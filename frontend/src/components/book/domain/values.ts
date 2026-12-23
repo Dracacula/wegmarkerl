@@ -4,6 +4,15 @@ export const clamp = (value: number, min: number, max: number): number => Math.m
 
 export const isRecord = (raw: unknown): raw is Record<string, unknown> => !!raw && typeof raw === 'object' && !Array.isArray(raw);
 
+export function parseRecord(json: string): Record<string, unknown> | null {
+  try {
+    const parsed: unknown = JSON.parse(json);
+    return isRecord(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
 export const finite = (raw: unknown): raw is number => typeof raw === 'number' && Number.isFinite(raw);
 
 export function cleanText(raw: unknown, max: number): string | undefined {

@@ -1,5 +1,5 @@
 import type { JournalDayDto, JournalTripDto } from '@/lib/types';
-import type { JournalBookDocument } from './bookDocument';
+import { isHiddenChapter, type JournalBookDocument } from './bookDocument';
 import { isUpcoming, parseChapterDocument, type JournalPageDocV2 } from './chapterDocument';
 import { resolveContentsDays } from './contentsDays';
 import { contentsPageCount, contentsPageOf } from './contentsFit';
@@ -75,10 +75,10 @@ export function buildBookSequence(
 ): BookLeaf[] {
   // The server (AtlasService.GetJournalAsync) is the only chronological sorter; the order given is the book order.
   const ordered = trips;
-  const listed = ordered.filter((trip) => book.contents.chapters[trip.tripId]?.hidden !== true).length;
+  const listed = ordered.filter((trip) => !isHiddenChapter(book, trip.tripId)).length;
   const contentsPages = contentsPageCount(listed, {
     hasDedication: hasDedication(book),
-    anyHidden: ordered.some((trip) => book.contents.chapters[trip.tripId]?.hidden === true),
+    anyHidden: ordered.some((trip) => isHiddenChapter(book, trip.tripId)),
   });
 
   const drafts: LeafDraft[] = [
@@ -142,7 +142,7 @@ export function leafIndexOf(seq: readonly BookLeaf[], key: string | null): numbe
 
 export function listedChapterCount(seq: readonly BookLeaf[], book: JournalBookDocument): number {
   const trips = new Set(seq.flatMap((leaf) => (leaf.tripId && leaf.kind !== 'padding' ? [leaf.tripId] : [])));
-  return [...trips].filter((tripId) => book.contents.chapters[tripId]?.hidden !== true).length;
+  return [...trips].filter((tripId) => !isHiddenChapter(book, tripId)).length;
 }
 
 export function contentsRows(
@@ -164,7 +164,7 @@ export function contentsRows(
 
   for (const [tripId, leaves] of byTrip) {
     const entry = book.contents.chapters[tripId];
-    const hidden = entry?.hidden === true;
+    const hidden = isHiddenChapter(book, tripId);
     if (hidden && !options.includeHidden) continue;
 
     const dayLeaves = leaves.filter((l) => l.kind === 'day');

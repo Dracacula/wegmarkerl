@@ -32,6 +32,93 @@ const STATS_TONE = {
   },
 } as const;
 
+type StatsTone = (typeof STATS_TONE)[keyof typeof STATS_TONE];
+
+function StatsHeader({ element, year, editable, patch, tone }: { element: StatsElement; year: string; editable: boolean; patch(patch: Partial<StatsElement>): void; tone: StatsTone }) {
+  const { t } = useTranslation();
+  return (
+    <div
+      className={cn(
+        'flex items-center justify-between gap-2 border-b pb-[calc(1.0*var(--ju))]',
+        tone.headerRule
+      )}
+    >
+      {editable ? (
+        <ElementInput
+          value={element.title}
+          onValue={(title) => patch({ title })}
+          placeholder={t('book.elements.widgets.statsDefaultTitle')}
+          maxLength={ELEMENT_LIMITS.titleChars}
+          className={cn(
+            'uppercase font-semibold tracking-[0.14em] w-full',
+            tone.titleField
+          )}
+          style={{ fontSize: pageType(1.7) }}
+        />
+      ) : (
+        <span
+          className={cn(
+            'uppercase font-semibold tracking-[0.16em] truncate',
+            tone.kicker
+          )}
+          style={{ fontSize: pageType(1.7) }}
+        >
+          {element.title?.trim() || t('book.elements.widgets.statsDefaultTitle')}
+        </span>
+      )}
+      <span
+        className={cn(
+          'font-numeric tabular-nums uppercase tracking-[0.1em] shrink-0',
+          tone.year
+        )}
+        style={{ fontSize: pageType(1.55) }}
+      >
+        {year}
+      </span>
+    </div>
+  );
+}
+
+function StatsMetric({ value, unitLabel, label, ruled, tone }: { value: string; unitLabel: string; label: string; ruled: boolean; tone: StatsTone }) {
+  return (
+    <div
+      className={cn(
+        'min-w-0 flex flex-col justify-end',
+        ruled && tone.columnRule
+      )}
+    >
+      <div className="flex items-baseline gap-[calc(0.4*var(--ju))] min-w-0">
+        <span
+          className="font-serif font-semibold font-numeric tabular-nums leading-none tracking-tight truncate"
+          style={{ fontSize: 'calc(4.2 * var(--ju))' }}
+        >
+          {value}
+        </span>
+        {unitLabel && (
+          <span
+            className={cn(
+              'font-medium uppercase tracking-wider shrink-0',
+              tone.unit
+            )}
+            style={{ fontSize: pageType(1.6) }}
+          >
+            {unitLabel}
+          </span>
+        )}
+      </div>
+      <span
+        className={cn(
+          'uppercase tracking-[0.1em] truncate mt-[calc(0.5*var(--ju))]',
+          tone.label
+        )}
+        style={{ fontSize: pageType(1.5) }}
+      >
+        {label}
+      </span>
+    </div>
+  );
+}
+
 export function StatsView(props: ElementViewProps<StatsElement>) {
   const { element, trip, onPatch } = props;
   const editable = canEditInPlace(props);
@@ -79,45 +166,7 @@ export function StatsView(props: ElementViewProps<StatsElement>) {
         padding: 'calc(2.0 * var(--ju)) calc(2.4 * var(--ju))',
       }}
     >
-      <div
-        className={cn(
-          'flex items-center justify-between gap-2 border-b pb-[calc(1.0*var(--ju))]',
-          tone.headerRule
-        )}
-      >
-        {editable ? (
-          <ElementInput
-            value={element.title}
-            onValue={(title) => patch({ title })}
-            placeholder={t('book.elements.widgets.statsDefaultTitle')}
-            maxLength={ELEMENT_LIMITS.titleChars}
-            className={cn(
-              'uppercase font-semibold tracking-[0.14em] w-full',
-              tone.titleField
-            )}
-            style={{ fontSize: pageType(1.7) }}
-          />
-        ) : (
-          <span
-            className={cn(
-              'uppercase font-semibold tracking-[0.16em] truncate',
-              tone.kicker
-            )}
-            style={{ fontSize: pageType(1.7) }}
-          >
-            {element.title?.trim() || t('book.elements.widgets.statsDefaultTitle')}
-          </span>
-        )}
-        <span
-          className={cn(
-            'font-numeric tabular-nums uppercase tracking-[0.1em] shrink-0',
-            tone.year
-          )}
-          style={{ fontSize: pageType(1.55) }}
-        >
-          {trip.startDate ? trip.startDate.slice(0, 4) : ''}
-        </span>
-      </div>
+      <StatsHeader element={element} year={trip.startDate ? trip.startDate.slice(0, 4) : ''} editable={editable} patch={patch} tone={tone} />
 
       <div
         className="grid grid-cols-4 items-end flex-1"
@@ -126,44 +175,8 @@ export function StatsView(props: ElementViewProps<StatsElement>) {
           paddingTop: 'calc(1.2 * var(--ju))',
         }}
       >
-        {metrics.map((m, idx) => (
-          <div
-            key={m.label}
-            className={cn(
-              'min-w-0 flex flex-col justify-end',
-              idx > 0 &&
-                tone.columnRule
-            )}
-          >
-            <div className="flex items-baseline gap-[calc(0.4*var(--ju))] min-w-0">
-              <span
-                className="font-serif font-semibold font-numeric tabular-nums leading-none tracking-tight truncate"
-                style={{ fontSize: 'calc(4.2 * var(--ju))' }}
-              >
-                {m.value}
-              </span>
-              {m.unitLabel && (
-                <span
-                  className={cn(
-                    'font-medium uppercase tracking-wider shrink-0',
-                    tone.unit
-                  )}
-                  style={{ fontSize: pageType(1.6) }}
-                >
-                  {m.unitLabel}
-                </span>
-              )}
-            </div>
-            <span
-              className={cn(
-                'uppercase tracking-[0.1em] truncate mt-[calc(0.5*var(--ju))]',
-                tone.label
-              )}
-              style={{ fontSize: pageType(1.5) }}
-            >
-              {m.label}
-            </span>
-          </div>
+        {metrics.map((metric, idx) => (
+          <StatsMetric key={metric.label} {...metric} ruled={idx > 0} tone={tone} />
         ))}
       </div>
     </div>

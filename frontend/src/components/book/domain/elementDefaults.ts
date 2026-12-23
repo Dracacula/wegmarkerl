@@ -4,11 +4,9 @@ import { PAGE_H, PAGE_MARGIN_PCT, PAGE_W } from '../config/stage';
 import {
   STICKER_IDS,
   type JournalElement,
+  type JournalElementBase,
   type JournalElementType,
   type JournalPageDocV2,
-  type NoteElement,
-  type StampElement,
-  type StickerElement,
   type StickerId,
   type StickerColorVariant,
 } from './chapterTypes';
@@ -102,6 +100,7 @@ export function findOpenSlotOnPage(
   const maxX = Math.max(marginX, 100 - marginX - w);
   const maxY = Math.max(marginTop, 100 - marginBottom - h);
   const existing = page.elements;
+  const tenths = (x: number, y: number) => ({ x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 });
 
   const fits = (x: number, y: number): boolean => {
     const candidate: RectBox = { x, y, w, h };
@@ -111,23 +110,17 @@ export function findOpenSlotOnPage(
   if (options?.preferredX != null && options?.preferredY != null) {
     const px = clamp(options.preferredX, marginX, maxX);
     const py = clamp(options.preferredY, marginTop, maxY);
-    if (fits(px, py)) {
-      return { x: Math.round(px * 10) / 10, y: Math.round(py * 10) / 10 };
-    }
+    if (fits(px, py)) return tenths(px, py);
   }
 
   for (let y = marginTop; y <= maxY + 0.001; y += 4) {
     for (let x = marginX; x <= maxX + 0.001; x += 6) {
-      if (fits(x, y)) {
-        return { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 };
-      }
+      if (fits(x, y)) return tenths(x, y);
     }
   }
 
-  const at = (k: number) => ({
-    x: Math.round(clamp(marginX + k * PLACEMENT.cascadeStep.x, marginX, maxX) * 10) / 10,
-    y: Math.round(clamp(marginTop + k * PLACEMENT.cascadeStep.y, marginTop, maxY) * 10) / 10,
-  });
+  const at = (k: number) =>
+    tenths(clamp(marginX + k * PLACEMENT.cascadeStep.x, marginX, maxX), clamp(marginTop + k * PLACEMENT.cascadeStep.y, marginTop, maxY));
   const stacked = (p: { x: number; y: number }) => existing.some((el) => el.x === p.x && el.y === p.y);
   let k = existing.length % PLACEMENT.cascadeLength;
   for (let tries = 0; tries < PLACEMENT.cascadeTries && stacked(at(k)); tries += 1) k += 1;
@@ -138,217 +131,125 @@ export function isFreePaper(page: JournalPageDocV2, box: RectBox): boolean {
   return !page.elements.some((el) => rectsOverlap(box, el, 0));
 }
 
+type ElementOf<T extends JournalElementType> = Extract<JournalElement, { type: T }>;
+
+/** `box` is [width, height, preferred x, preferred y] in page percent. */
+type Blueprint<T extends JournalElementType> = (
+  page: JournalPageDocV2,
+  overrides: Partial<ElementOf<T>>
+) => {
+  box: readonly [number, number, number, number];
+  fields: Omit<ElementOf<T>, keyof JournalElementBase> & { rotation?: number };
+};
+
+const pageScope = (page: JournalPageDocV2) => ({
+  scope: page.dayId ? ('day' as const) : ('all' as const),
+  dayId: page.dayId ?? null,
+  dayNumber: page.dayNumber ?? null,
+});
+
+const BLUEPRINTS: { [T in JournalElementType]: Blueprint<T> } = {
+  map: () => ({ box: [84, 52, 8, 10], fields: { style: ELEMENT_DEFAULTS.map.style } }),
+  stamp: (_page, overrides) => {
+    const design = resolveStampDesign(overrides.stampStyle);
+    return {
+      box: [design.defaultWidthPct, design.defaultHeightPct, 62, 12],
+      fields: { countryCode: null, stampStyle: design.id, inkColor: ELEMENT_DEFAULTS.stamp.inkColor, rotation: -3 },
+    };
+  },
+  stops: (page) => ({
+    box: [46, 32, 8, 12],
+    fields: { ...pageScope(page), showConnectingLines: true, layout: ELEMENT_DEFAULTS.stops.layout },
+  }),
+  gallery: (page) => ({ box: [40, 32, 54, 12], fields: { ...pageScope(page), layout: ELEMENT_DEFAULTS.gallery.layout } }),
+  photo: () => ({
+    box: [38, 30, 12, 14],
+    fields: { attachmentId: '', caption: '', showCaption: true, frame: ELEMENT_DEFAULTS.photo.frame },
+  }),
+  note: (_page, overrides) => {
+    const design = resolveNoteDesign(overrides.variant);
+    return {
+      box: [design.defaultWidthPct, design.defaultHeightPct, 8, 66],
+      fields: {
+        text: '',
+        fontScale: 1.0,
+        variant: design.id,
+        showHeading: typeof overrides.showHeading === 'boolean' ? overrides.showHeading : design.defaultShowHeading,
+        stickyColor: overrides.stickyColor ?? design.defaultTint,
+        fontFamily: overrides.fontFamily ?? ELEMENT_DEFAULTS.note.fontFamily,
+      },
+    };
+  },
+  sticker: (_page, overrides) => {
+    const requested = overrides.stickerId;
+    const stickerId: StickerId = requested && VALID_STICKERS.has(requested) ? requested : 'washi-tape';
+    const aspect = STICKER_DEFAULT_ASPECTS[stickerId] ?? 1.2;
+    const width = aspect >= 2.5 ? 26 : 16;
+    const height = clamp(Math.round(((width * PAGE_W) / (aspect * PAGE_H)) * 10) / 10, 5, 24);
+    return { box: [width, height, 66, 12], fields: { stickerId, colorVariant: ELEMENT_DEFAULTS.sticker.colorVariant } };
+  },
+  stats: () => ({
+    box: [84, 22, 8, 62],
+    fields: { style: ELEMENT_DEFAULTS.stats.style, distanceUnit: ELEMENT_DEFAULTS.stats.distanceUnit },
+  }),
+  quote: () => ({ box: [78, 19, 11, 56], fields: { text: '', attribution: '', style: ELEMENT_DEFAULTS.quote.style } }),
+  ticket: () => ({
+    box: [84, 21, 8, 60],
+    fields: {
+      mode: ELEMENT_DEFAULTS.ticket.mode,
+      originCode: 'VIE',
+      originLabel: 'Origin',
+      destinationCode: 'ROM',
+      destinationLabel: 'Destination',
+      carrier: 'Rail',
+      lineNumber: 'RJ 131',
+      dateLabel: '',
+      timeLabel: '08:30',
+      bookingRef: '',
+    },
+  }),
+  weather: () => ({
+    box: [42, 18, 50, 12],
+    fields: {
+      condition: ELEMENT_DEFAULTS.weather.createdCondition,
+      tempHighC: 22,
+      tempLowC: 14,
+      unit: ELEMENT_DEFAULTS.weather.unit,
+      locationLabel: '',
+      dateLabel: '',
+    },
+  }),
+  checklist: () => ({
+    box: [44, 26, 8, 42],
+    fields: {
+      title: 'Highlights',
+      tint: ELEMENT_DEFAULTS.checklist.tint,
+      items: Array.from({ length: 3 }, () => ({ id: createClientId(), text: '', checked: false })),
+    },
+  }),
+  'location-pin': () => ({
+    box: [48, 13, 8, 12],
+    fields: { stopId: null, label: '', coordinates: '', elevationLabel: '', style: ELEMENT_DEFAULTS['location-pin'].style },
+  }),
+  divider: () => ({
+    box: [84, 9, 8, 38],
+    fields: { label: '', style: ELEMENT_DEFAULTS.divider.style, inkColor: ELEMENT_DEFAULTS.divider.inkColor },
+  }),
+  'photo-strip': () => ({
+    box: [24, 46, 68, 14],
+    fields: { attachmentIds: [], caption: '', stripStyle: ELEMENT_DEFAULTS['photo-strip'].stripStyle },
+  }),
+};
+
 export function createDefaultElement<T extends JournalElementType>(
   type: T,
   page: JournalPageDocV2,
-  overrides: Partial<Extract<JournalElement, { type: T }>> = {}
-): Extract<JournalElement, { type: T }> {
+  overrides: Partial<ElementOf<T>> = {}
+): ElementOf<T> {
   const zIndex = getMaxZIndex(page) + 1;
   const id = createClientId();
-  const baseDefaults = (
-    w: number,
-    h: number,
-    preferredX?: number,
-    preferredY?: number
-  ) => {
-    const slot = findOpenSlotOnPage(page, w, h, { preferredX, preferredY });
-    return { id, x: slot.x, y: slot.y, w, h, rotation: 0, zIndex };
-  };
-
-  let created: JournalElement;
-  switch (type) {
-    case 'map':
-      created = {
-        ...baseDefaults(84, 52, 8, 10),
-        type: 'map',
-        style: ELEMENT_DEFAULTS.map.style,
-        ...overrides,
-      };
-      break;
-    case 'stamp': {
-      const ov = overrides as Partial<StampElement>;
-      const designSpec = resolveStampDesign(ov.stampStyle);
-      created = {
-        ...baseDefaults(designSpec.defaultWidthPct, designSpec.defaultHeightPct, 62, 12),
-        type: 'stamp',
-        countryCode: null,
-        stampStyle: designSpec.id,
-        inkColor: ELEMENT_DEFAULTS.stamp.inkColor,
-        rotation: -3,
-        ...overrides,
-      };
-      break;
-    }
-    case 'stops':
-      created = {
-        ...baseDefaults(46, 32, 8, 12),
-        type: 'stops',
-        scope: page.dayId ? 'day' : 'all',
-        dayId: page.dayId ?? null,
-        dayNumber: page.dayNumber ?? null,
-        showConnectingLines: true,
-        layout: ELEMENT_DEFAULTS.stops.layout,
-        ...overrides,
-      };
-      break;
-    case 'gallery':
-      created = {
-        ...baseDefaults(40, 32, 54, 12),
-        type: 'gallery',
-        scope: page.dayId ? 'day' : 'all',
-        dayId: page.dayId ?? null,
-        dayNumber: page.dayNumber ?? null,
-        layout: ELEMENT_DEFAULTS.gallery.layout,
-        ...overrides,
-      };
-      break;
-    case 'photo':
-      created = {
-        ...baseDefaults(38, 30, 12, 14),
-        type: 'photo',
-        attachmentId: '',
-        caption: '',
-        showCaption: true,
-        frame: ELEMENT_DEFAULTS.photo.frame,
-        ...overrides,
-      };
-      break;
-    case 'note': {
-      const ov = overrides as Partial<NoteElement>;
-      const designSpec = resolveNoteDesign(ov.variant);
-      const showHeading =
-        typeof ov.showHeading === 'boolean'
-          ? ov.showHeading
-          : designSpec.defaultShowHeading;
-      created = {
-        ...baseDefaults(designSpec.defaultWidthPct, designSpec.defaultHeightPct, 8, 66),
-        type: 'note',
-        text: '',
-        fontScale: 1.0,
-        variant: designSpec.id,
-        showHeading,
-        stickyColor: ov.stickyColor ?? designSpec.defaultTint,
-        fontFamily: ov.fontFamily ?? ELEMENT_DEFAULTS.note.fontFamily,
-        ...overrides,
-      };
-      break;
-    }
-    case 'sticker': {
-      const requestedId = (overrides as Partial<StickerElement>).stickerId;
-      const stickerId: StickerId =
-        requestedId && VALID_STICKERS.has(requestedId) ? requestedId : 'washi-tape';
-      const aspect = STICKER_DEFAULT_ASPECTS[stickerId] ?? 1.2;
-      const wPct = aspect >= 2.5 ? 26 : 16;
-      const hPct = clamp(
-        Math.round(((wPct * PAGE_W) / (aspect * PAGE_H)) * 10) / 10,
-        5,
-        24
-      );
-      created = {
-        ...baseDefaults(wPct, hPct, 66, 12),
-        type: 'sticker',
-        stickerId,
-        colorVariant: ELEMENT_DEFAULTS.sticker.colorVariant,
-        ...overrides,
-      };
-      break;
-    }
-    case 'stats':
-      created = {
-        ...baseDefaults(84, 22, 8, 62),
-        type: 'stats',
-        style: ELEMENT_DEFAULTS.stats.style,
-        distanceUnit: ELEMENT_DEFAULTS.stats.distanceUnit,
-        ...overrides,
-      };
-      break;
-    case 'quote':
-      created = {
-        ...baseDefaults(78, 19, 11, 56),
-        type: 'quote',
-        text: '',
-        attribution: '',
-        style: ELEMENT_DEFAULTS.quote.style,
-        ...overrides,
-      };
-      break;
-    case 'ticket':
-      created = {
-        ...baseDefaults(84, 21, 8, 60),
-        type: 'ticket',
-        mode: ELEMENT_DEFAULTS.ticket.mode,
-        originCode: 'VIE',
-        originLabel: 'Origin',
-        destinationCode: 'ROM',
-        destinationLabel: 'Destination',
-        carrier: 'Rail',
-        lineNumber: 'RJ 131',
-        dateLabel: '',
-        timeLabel: '08:30',
-        bookingRef: '',
-        ...overrides,
-      };
-      break;
-    case 'weather':
-      created = {
-        ...baseDefaults(42, 18, 50, 12),
-        type: 'weather',
-        condition: ELEMENT_DEFAULTS.weather.createdCondition,
-        tempHighC: 22,
-        tempLowC: 14,
-        unit: ELEMENT_DEFAULTS.weather.unit,
-        locationLabel: '',
-        dateLabel: '',
-        ...overrides,
-      };
-      break;
-    case 'checklist':
-      created = {
-        ...baseDefaults(44, 26, 8, 42),
-        type: 'checklist',
-        title: 'Highlights',
-        tint: ELEMENT_DEFAULTS.checklist.tint,
-        items: [
-          { id: createClientId(), text: '', checked: false },
-          { id: createClientId(), text: '', checked: false },
-          { id: createClientId(), text: '', checked: false },
-        ],
-        ...overrides,
-      };
-      break;
-    case 'location-pin':
-      created = {
-        ...baseDefaults(48, 13, 8, 12),
-        type: 'location-pin',
-        stopId: null,
-        label: '',
-        coordinates: '',
-        elevationLabel: '',
-        style: ELEMENT_DEFAULTS['location-pin'].style,
-        ...overrides,
-      };
-      break;
-    case 'divider':
-      created = {
-        ...baseDefaults(84, 9, 8, 38),
-        type: 'divider',
-        label: '',
-        style: ELEMENT_DEFAULTS.divider.style,
-        inkColor: ELEMENT_DEFAULTS.divider.inkColor,
-        ...overrides,
-      };
-      break;
-    case 'photo-strip':
-      created = {
-        ...baseDefaults(24, 46, 68, 14),
-        type: 'photo-strip',
-        attachmentIds: [],
-        caption: '',
-        stripStyle: ELEMENT_DEFAULTS['photo-strip'].stripStyle,
-        ...overrides,
-      };
-      break;
-  }
-
-  return created as Extract<JournalElement, { type: T }>;
+  const { box, fields } = (BLUEPRINTS[type] as Blueprint<T>)(page, overrides);
+  const [w, h, preferredX, preferredY] = box;
+  const slot = findOpenSlotOnPage(page, w, h, { preferredX, preferredY });
+  return { id, x: slot.x, y: slot.y, w, h, rotation: 0, zIndex, type, ...fields, ...overrides } as unknown as ElementOf<T>;
 }

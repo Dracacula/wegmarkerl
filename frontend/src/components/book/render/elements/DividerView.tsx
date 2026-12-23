@@ -9,6 +9,20 @@ import { ElementInput } from './ElementInput';
 import { pageType } from '../../config/pageType';
 import { ELEMENT_DEFAULTS } from '../../config/elementStyles';
 
+function DividerRule({ style, ink }: { style: DividerElement['style']; ink: string }) {
+  return (
+    <div
+      className="flex-1"
+      style={{
+        height: style === 'minimal' ? 1 : 2,
+        borderTop: `1px solid ${ink}`,
+        borderBottom: style === 'compass' ? `1px solid ${ink}` : undefined,
+        opacity: 0.55,
+      }}
+    />
+  );
+}
+
 export function DividerView(props: ElementViewProps<DividerElement>) {
   const { element, onPatch } = props;
   const editable = canEditInPlace(props);
@@ -59,15 +73,7 @@ export function DividerView(props: ElementViewProps<DividerElement>) {
       className="w-full h-full flex items-center justify-center gap-2 px-2"
       style={{ color: ink }}
     >
-      <div
-        className="flex-1"
-        style={{
-          height: style === 'minimal' ? 1 : 2,
-          borderTop: `1px solid ${ink}`,
-          borderBottom: style === 'compass' ? `1px solid ${ink}` : undefined,
-          opacity: 0.55,
-        }}
-      />
+      <DividerRule style={style} ink={ink} />
       <div className="flex items-center gap-1.5 shrink-0 max-w-[70%]">
         {style === 'compass' && <Compass className="w-[calc(2.6*var(--ju))] h-[calc(2.6*var(--ju))] shrink-0" />}
         {style === 'botanical' && <Sparkles className="w-[calc(2.4*var(--ju))] h-[calc(2.4*var(--ju))] shrink-0" />}
@@ -91,15 +97,7 @@ export function DividerView(props: ElementViewProps<DividerElement>) {
           )
         )}
       </div>
-      <div
-        className="flex-1"
-        style={{
-          height: style === 'minimal' ? 1 : 2,
-          borderTop: `1px solid ${ink}`,
-          borderBottom: style === 'compass' ? `1px solid ${ink}` : undefined,
-          opacity: 0.55,
-        }}
-      />
+      <DividerRule style={style} ink={ink} />
     </div>
   );
 }

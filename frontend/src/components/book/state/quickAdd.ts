@@ -96,19 +96,25 @@ export interface QuickAddTarget {
   title: string;
 }
 
-export function findQuickAddTarget(input: TargetInput): QuickAddTarget | null {
+function targetOf(input: TargetInput): { target: Candidate; page: JournalPageDocV2 } | null {
   const target = pickTarget(candidatesOf(input.trips, input.docs, input.today, input.tripId), input.today);
   if (!target) return null;
+  return { target, page: input.docs.get(target.tripId)!.pages.find((p) => p.id === target.pageId)! };
+}
+
+export function findQuickAddTarget(input: TargetInput): QuickAddTarget | null {
+  const found = targetOf(input);
+  if (!found) return null;
+  const { target, page } = found;
   const trip = input.trips.find((t) => t.tripId === target.tripId)!;
-  const page = input.docs.get(target.tripId)!.pages.find((p) => p.id === target.pageId)!;
   const day = (trip.days ?? []).find((d) => d.dayId === page.dayId);
   return { tripId: target.tripId, pageId: target.pageId, date: target.date, dayNumber: page.dayNumber ?? day?.dayNumber ?? null, title: day?.title.trim() ?? '' };
 }
 
 export function planQuickAdd(input: TargetInput & { payload: QuickAddRequest }): QuickAddPlan | null {
-  const target = pickTarget(candidatesOf(input.trips, input.docs, input.today, input.tripId), input.today);
-  if (!target) return null;
-  const page = input.docs.get(target.tripId)!.pages.find((p) => p.id === target.pageId)!;
+  const found = targetOf(input);
+  if (!found) return null;
+  const { target, page } = found;
   const element = place(page, build(page, input.payload), input.payload.kind);
   return { tripId: target.tripId, pageId: target.pageId, element };
 }

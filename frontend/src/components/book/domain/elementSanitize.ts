@@ -105,6 +105,19 @@ function checklistItemsOf(raw: unknown): ChecklistItem[] {
   return items;
 }
 
+/** [key, max characters, key older documents used]; the order is the saved key order. */
+const TICKET_TEXTS = [
+  ['originCode', 12, 'fromCode'],
+  ['originLabel', ELEMENT_LIMITS.shortLabelChars, 'fromLabel'],
+  ['destinationCode', 12, 'toCode'],
+  ['destinationLabel', ELEMENT_LIMITS.shortLabelChars, 'toLabel'],
+  ['carrier', ELEMENT_LIMITS.shortLabelChars, undefined],
+  ['lineNumber', 32, 'lineRef'],
+  ['dateLabel', 40, undefined],
+  ['timeLabel', 24, undefined],
+  ['bookingRef', 32, undefined],
+] as const;
+
 const NORMALIZERS: Normalizers = {
   map: (obj, base, seen) => {
     const dayId = trimmedOrNull(obj.dayId);
@@ -223,32 +236,12 @@ const NORMALIZERS: Normalizers = {
   },
   ticket: (obj, base) => {
     const mode = oneOf(obj.mode, TICKET_MODE_IDS, ELEMENT_DEFAULTS.ticket.mode);
-    const originCode = clampString(obj.originCode ?? obj.fromCode, 12);
-    const originLabel = clampString(obj.originLabel ?? obj.fromLabel, ELEMENT_LIMITS.shortLabelChars);
-    const destinationCode = clampString(obj.destinationCode ?? obj.toCode, 12);
-    const destinationLabel = clampString(
-      obj.destinationLabel ?? obj.toLabel,
-      ELEMENT_LIMITS.shortLabelChars
-    );
-    const carrier = clampString(obj.carrier, ELEMENT_LIMITS.shortLabelChars);
-    const lineNumber = clampString(obj.lineNumber ?? obj.lineRef, 32);
-    const dateLabel = clampString(obj.dateLabel, 40);
-    const timeLabel = clampString(obj.timeLabel, 24);
-    const bookingRef = clampString(obj.bookingRef, 32);
-    return {
-      ...base,
-      type: 'ticket',
-      mode,
-      ...(originCode ? { originCode } : {}),
-      ...(originLabel ? { originLabel } : {}),
-      ...(destinationCode ? { destinationCode } : {}),
-      ...(destinationLabel ? { destinationLabel } : {}),
-      ...(carrier ? { carrier } : {}),
-      ...(lineNumber ? { lineNumber } : {}),
-      ...(dateLabel ? { dateLabel } : {}),
-      ...(timeLabel ? { timeLabel } : {}),
-      ...(bookingRef ? { bookingRef } : {}),
-    };
+    const texts: Partial<Record<(typeof TICKET_TEXTS)[number][0], string>> = {};
+    for (const [key, maxChars, legacyKey] of TICKET_TEXTS) {
+      const text = clampString(obj[key] ?? (legacyKey && obj[legacyKey]), maxChars);
+      if (text) texts[key] = text;
+    }
+    return { ...base, type: 'ticket', mode, ...texts };
   },
   weather: (obj, base) => {
     const condition = oneOf(obj.condition, WEATHER_CONDITION_IDS, ELEMENT_DEFAULTS.weather.condition);

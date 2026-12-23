@@ -9,6 +9,55 @@ import type { ElementViewProps } from './viewTypes';
 import { pageType } from '../../config/pageType';
 import { ELEMENT_DEFAULTS } from '../../config/elementStyles';
 
+function StopMarker({ timeline, pencil, accent, number }: { timeline: boolean; pencil: boolean; accent: string; number: number }) {
+  if (timeline) {
+    return (
+      <span
+        className="relative z-[1] flex shrink-0 items-center justify-center rounded-full font-numeric font-bold"
+        style={{
+          width: 'calc(2.9 * var(--ju))',
+          height: 'calc(2.9 * var(--ju))',
+          fontSize: pageType(1.45),
+          background: pencil ? 'var(--book-paper)' : 'var(--book-green)',
+          color: pencil ? 'var(--book-ink-3)' : 'var(--book-on-green)',
+          boxShadow: pencil ? `0 0 0 1.5px ${accent}` : undefined,
+        }}
+      >
+        {number}
+      </span>
+    );
+  }
+  return (
+    <span
+      className="relative z-[1] flex shrink-0 items-center justify-center rounded-full"
+      style={{
+        width: 'calc(2.1 * var(--ju))',
+        height: 'calc(2.1 * var(--ju))',
+        background: 'var(--book-paper)',
+        boxShadow: `0 0 0 ${pencil ? '1.5px' : `${PAGE_CHROME.stopRingSpreadPx}px`} ${accent}`,
+      }}
+    >
+      <MapPin className="h-[60%] w-[60%]" style={{ color: accent }} />
+    </span>
+  );
+}
+
+function ConnectingLine({ timeline, pencil, accent }: { timeline: boolean; pencil: boolean; accent: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="absolute"
+      style={{
+        top: 'calc(1.4 * var(--ju))',
+        bottom: 'calc(1.4 * var(--ju))',
+        left: `calc(${timeline ? '1.45' : '1.0'} * var(--ju) + ${PAGE_CHROME.stopRingSpreadPx}px)`,
+        borderLeft: `1.5px ${pencil ? 'dotted' : timeline ? 'solid' : 'dotted'} ${accent}`,
+        opacity: timeline && !pencil ? 0.55 : 1,
+      }}
+    />
+  );
+}
+
 export function StopsView({ element, trip, today }: ElementViewProps<StopsElement>) {
   const { t } = useTranslation();
   const pencil = useIsUpcoming(trip, today, element.dayId, element.dayNumber);
@@ -17,6 +66,7 @@ export function StopsView({ element, trip, today }: ElementViewProps<StopsElemen
     [trip, element.scope, element.dayId, element.dayNumber]
   );
   const layout = element.layout ?? ELEMENT_DEFAULTS.stops.layout;
+  const timeline = layout === 'timeline';
   const showLines = element.showConnectingLines !== false;
   const visible = stops.slice(0, PAGE_CHROME.maxStopsListed);
   const overflow = stops.length - visible.length;
@@ -55,54 +105,16 @@ export function StopsView({ element, trip, today }: ElementViewProps<StopsElemen
       ) : (
         <ol
           className="relative min-h-0 overflow-hidden"
-          style={{ display: 'flex', flexDirection: 'column', padding: `${PAGE_CHROME.stopRingSpreadPx}px`, gap: layout === 'timeline' ? 'calc(1.1 * var(--ju))' : 'calc(0.95 * var(--ju))' }}
+          style={{ display: 'flex', flexDirection: 'column', padding: `${PAGE_CHROME.stopRingSpreadPx}px`, gap: timeline ? 'calc(1.1 * var(--ju))' : 'calc(0.95 * var(--ju))' }}
         >
-          {showLines && visible.length > 1 && (
-            <span
-              aria-hidden="true"
-              className="absolute"
-              style={{
-                top: 'calc(1.4 * var(--ju))',
-                bottom: 'calc(1.4 * var(--ju))',
-                left: `calc(${layout === 'timeline' ? '1.45' : '1.0'} * var(--ju) + ${PAGE_CHROME.stopRingSpreadPx}px)`,
-                borderLeft: `1.5px ${pencil ? 'dotted' : layout === 'timeline' ? 'solid' : 'dotted'} ${accent}`,
-                opacity: layout === 'timeline' && !pencil ? 0.55 : 1,
-              }}
-            />
-          )}
+          {showLines && visible.length > 1 && <ConnectingLine timeline={timeline} pencil={pencil} accent={accent} />}
           {visible.map((stop, idx) => (
             <li
               key={stop.stopId ?? `${stop.title}-${idx}`}
               className="relative flex items-center"
               style={{ gap: 'calc(1.4 * var(--ju))' }}
             >
-              {layout === 'timeline' ? (
-                <span
-                  className="relative z-[1] flex shrink-0 items-center justify-center rounded-full font-numeric font-bold"
-                  style={{
-                    width: 'calc(2.9 * var(--ju))',
-                    height: 'calc(2.9 * var(--ju))',
-                    fontSize: pageType(1.45),
-                    background: pencil ? 'var(--book-paper)' : 'var(--book-green)',
-                    color: pencil ? 'var(--book-ink-3)' : 'var(--book-on-green)',
-                    boxShadow: pencil ? `0 0 0 1.5px ${accent}` : undefined,
-                  }}
-                >
-                  {idx + 1}
-                </span>
-              ) : (
-                <span
-                  className="relative z-[1] flex shrink-0 items-center justify-center rounded-full"
-                  style={{
-                    width: 'calc(2.1 * var(--ju))',
-                    height: 'calc(2.1 * var(--ju))',
-                    background: 'var(--book-paper)',
-                    boxShadow: `0 0 0 ${pencil ? '1.5px' : `${PAGE_CHROME.stopRingSpreadPx}px`} ${accent}`,
-                  }}
-                >
-                  <MapPin className="h-[60%] w-[60%]" style={{ color: accent }} />
-                </span>
-              )}
+              <StopMarker timeline={timeline} pencil={pencil} accent={accent} number={idx + 1} />
               <div className="flex min-w-0 flex-1 items-baseline justify-between gap-2">
                 <span
                   className="truncate font-serif font-medium"

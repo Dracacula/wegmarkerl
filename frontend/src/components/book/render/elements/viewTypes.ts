@@ -20,9 +20,7 @@ export function canInteract(props: Pick<ElementViewProps, 'element' | 'mode' | '
   return props.mode !== 'share' && props.onPatch !== undefined && !props.element.locked;
 }
 
-export function canEditText(props: Pick<ElementViewProps, 'element' | 'mode' | 'onPatch'>): boolean {
-  return props.mode !== 'share' && props.onPatch !== undefined && !props.element.locked;
-}
+export const canEditText = canInteract;
 
 export function patcherFor<T extends JournalElement>(
   type: T['type'],
