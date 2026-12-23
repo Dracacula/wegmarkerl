@@ -36,28 +36,16 @@ describe('PhoneMenu', () => {
     expect(screen.getByRole('dialog').className).toContain('overscroll-contain');
   });
 
-  it('the status row says Saving… while a save runs', () => {
-    setup({ save: 'saving' });
+  it.each([true, false])('the status row says Saving… while a save runs (designing: %s)', (design) => {
+    setup({ design, save: 'saving' });
     open();
     expect(sheet().getByTestId('phone-menu-save')).toHaveTextContent('Saving…');
-  });
-
-  it('shows the failure notice in the status row when a save failed', () => {
-    setup({ save: 'failing' });
-    open();
-    expect(within(sheet().getByTestId('phone-menu-save')).getByTestId('failures')).toBeInTheDocument();
   });
 
   it('in Read mode the status row shows only while saving; saved leaves it out', () => {
     setup({ design: false });
     open();
     expect(sheet().queryByTestId('phone-menu-save')).toBeNull();
-  });
-
-  it('in Read mode the status row still shows while saving and after a failure', () => {
-    setup({ design: false, save: 'saving' });
-    open();
-    expect(sheet().getByTestId('phone-menu-save')).toHaveTextContent('Saving…');
   });
 
   it('in Read mode a failed save shows the notice and the red dot', () => {

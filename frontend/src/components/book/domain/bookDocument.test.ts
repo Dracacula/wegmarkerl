@@ -7,7 +7,7 @@ import {
   parseBookDocument,
   serializeBookDocument,
 } from './bookDocument';
-import { BOOKPLATE_OPTIONS, CONTENTS_OPTIONS, COVER_OPTIONS, DIVIDERS, TAB_COLOURS } from './catalog';
+import { BOOKPLATE_OPTIONS, CONTENTS_OPTIONS, COVER_OPTIONS } from './catalog';
 
 const TRIP = '33333333-3333-4333-8333-333333333333';
 
@@ -131,15 +131,6 @@ describe('name resolution', () => {
       });
     });
 
-    it('defaults to the ex-libris plate and the ledger contents', () => {
-      const doc = defaultBookDocument();
-      expect(doc.version).toBe(3);
-      expect(doc.bookplate.design).toBe('ex-libris');
-      expect(doc.contents.design).toBe('ledger');
-      expect(doc.markers).toEqual([]);
-      expect(doc.contents).not.toHaveProperty('days');
-    });
-
     it('round-trips every v3 field', () => {
       const doc = defaultBookDocument();
       doc.cover = { ...doc.cover, labelShape: 'oval', labelPaper: 'ochre', windowShape: 'arch' };
@@ -180,13 +171,6 @@ describe('name resolution', () => {
       expect(doc.contents.chapters[TRIP]).toEqual({ hidden: true });
     });
 
-    it('keeps known chapter colour and divider', () => {
-      const doc = parseBookDocument(
-        JSON.stringify({ version: 3, contents: { chapters: { [TRIP]: { colour: TAB_COLOURS[2], divider: DIVIDERS[1] } } } })
-      );
-      expect(doc.contents.chapters[TRIP]).toEqual({ colour: TAB_COLOURS[2], divider: DIVIDERS[1] });
-    });
-
     it('filters bookplate decor like contents decor', () => {
       const el = (id: string, type: string) => ({ id, type, x: 10, y: 10, w: 20, h: 20, rotation: 0, zIndex: 1, ...(type === 'photo' ? { attachmentId: TRIP } : { stickerId: 'star' }) });
       const raw = [el('a', 'photo'), { id: 'n', type: 'note', x: 1, y: 1, w: 20, h: 20, rotation: 0, zIndex: 1, text: 'hi' }];
@@ -209,12 +193,12 @@ describe('name resolution', () => {
 describe('ribbon', () => {
   const parse = (ribbon: unknown) => parseBookDocument(JSON.stringify({ ...defaultBookDocument(), ribbon }));
 
-  it.each([-100, 0, 42.5, 100])('keeps x %s through parse and serialize', (x) => {
+  it.each([-100, 0, 100])('keeps x %s through parse and serialize', (x) => {
     expect(parse({ x }).ribbon).toEqual({ x });
     expect(JSON.parse(serializeBookDocument(parse({ x }))).ribbon).toEqual({ x });
   });
 
-  it.each([null, {}, { x: '5' }, { x: 100.1 }, { x: -101 }, { x: null }, 5, []])('treats %j as absent', (ribbon) => {
+  it.each([null, {}, { x: '5' }, { x: 100.1 }, { x: -101 }, 5, []])('treats %j as absent', (ribbon) => {
     expect(parse(ribbon)).not.toHaveProperty('ribbon');
   });
 

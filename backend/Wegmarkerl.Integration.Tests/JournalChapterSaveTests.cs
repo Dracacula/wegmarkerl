@@ -194,53 +194,6 @@ public sealed class JournalChapterSaveTests
     }
 
     [Fact]
-    public async Task ChapterSave_AcceptsTheUndoOfADeletedDayPageWhoseStampCountryLockedAgain()
-    {
-        using var baseFactory = new WegmarkerlWebApplicationFactory();
-        var (app, clock) = CreateApp(baseFactory, new DateTimeOffset(2026, 7, 2, 10, 0, 0, TimeSpan.Zero));
-        using var _app = app;
-        var client = CreateCookieClient(app);
-        await RegisterAsync(client, "undo-locked@scrapbook.test", "Undoer", TestSetup.Token);
-
-        var trip = await CreateTripAsync(client, "Danube Week", new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 3));
-        await CreateStopAsync(client, trip.Id, trip.Days[0].Id, "Vienna", 48.2082, 16.3738);
-        var day1Key = trip.Days[0].Id.ToString();
-
-        async Task<JournalChapterDto> LoadChapterAsync()
-        {
-            var journal = (await (await client.GetAsync("/api/atlas/journal")).Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions))!;
-            return Assert.Single(journal.Trips).ActiveChapter!;
-        }
-
-        async Task<HttpResponseMessage> SaveAsync(JournalChapterDto chapter, JournalDocument doc) =>
-            await client.PutAsJsonAsync(
-                $"/api/trips/{trip.Id}/journal/chapter",
-                new SaveJournalChapterRequest(chapter.Id, chapter.Revision, JournalDocumentJson.Serialize(doc)));
-
-        var chapter = await LoadChapterAsync();
-        var withStamp = JournalDocumentJson.TryDeserialize(chapter.DocumentJson)!;
-        var stamp = withStamp.Pages.SelectMany(p => p.Elements).Single(e => e.Type == "stamp");
-        withStamp.Pages.ForEach(p => p.Elements.Remove(stamp));
-        withStamp.Pages.Single(p => p.DayId == day1Key).Elements.Add(stamp);
-        var saved = await SaveAsync(chapter, withStamp);
-        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
-        chapter = (await saved.Content.ReadFromJsonAsync<JournalChapterDto>(JsonOptions))!;
-        withStamp = JournalDocumentJson.TryDeserialize(chapter.DocumentJson)!;
-
-        clock.CurrentUtc = new DateTimeOffset(2026, 6, 30, 10, 0, 0, TimeSpan.Zero);
-        chapter = await LoadChapterAsync();
-        var deleted = JournalDocumentJson.TryDeserialize(chapter.DocumentJson)!;
-        deleted.Pages.RemoveAll(p => p.DayId == day1Key);
-        deleted.RemovedDayKeys.Add(day1Key);
-        var afterDelete = await SaveAsync(chapter, deleted);
-        Assert.Equal(HttpStatusCode.OK, afterDelete.StatusCode);
-        chapter = (await afterDelete.Content.ReadFromJsonAsync<JournalChapterDto>(JsonOptions))!;
-
-        var undone = await SaveAsync(chapter, withStamp);
-        Assert.True(undone.IsSuccessStatusCode, $"undo of the delete was rejected: {(int)undone.StatusCode} {await undone.Content.ReadAsStringAsync()}");
-    }
-
-    [Fact]
     public async Task ChapterSave_AcceptsTheUndoOfADeletedDayPageWhoseStampIsLegacyWithoutCountry()
     {
         using var baseFactory = new WegmarkerlWebApplicationFactory();
@@ -254,50 +207,29 @@ public sealed class JournalChapterSaveTests
     }
 
     [Fact]
-    public async Task ChapterSave_StillRejectsANewStampIdForALockedCountry_AfterAStampWasRetired()
+    public async Task ChapterSave_AfterAStampWasRetired_AcceptsItsUndo_ButNoNewOrAlteredStampForALockedCountry()
     {
         using var baseFactory = new WegmarkerlWebApplicationFactory();
         var (app, clock) = CreateApp(baseFactory, new DateTimeOffset(2026, 7, 2, 10, 0, 0, TimeSpan.Zero));
         using var _app = app;
-        var book = await DeleteStampPageWhileLockedAsync(app, clock, "undo-newid@scrapbook.test", legacyStamp: false);
-        var doc = JournalDocumentJson.TryDeserialize(book.Deleted.DocumentJson)!;
-        doc.Pages[0].Elements.Add(new JournalElementDoc { Id = "brand-new-stamp", Type = "stamp", X = 10, Y = 10, W = 30, H = 18, ZIndex = 50, CountryCode = "AT" });
+        var book = await DeleteStampPageWhileLockedAsync(app, clock, "undo-locked@scrapbook.test", legacyStamp: false);
 
-        var response = await book.Save(book.Deleted, doc);
+        var newId = JournalDocumentJson.TryDeserialize(book.Deleted.DocumentJson)!;
+        newId.Pages[0].Elements.Add(new JournalElementDoc { Id = "brand-new-stamp", Type = "stamp", X = 10, Y = 10, W = 30, H = 18, ZIndex = 50, CountryCode = "AT" });
+        Assert.Equal(HttpStatusCode.BadRequest, (await book.Save(book.Deleted, newId)).StatusCode);
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-    }
+        var otherCountry = JournalDocumentJson.TryDeserialize(JournalDocumentJson.Serialize(book.Undo))!;
+        otherCountry.Pages.SelectMany(p => p.Elements).Single(e => e.Type == "stamp").CountryCode = "IT";
+        Assert.Equal(HttpStatusCode.BadRequest, (await book.Save(book.Deleted, otherCountry)).StatusCode);
 
-    [Fact]
-    public async Task ChapterSave_StillRejectsARetiredStampIdSubmittedWithAnotherCountry()
-    {
-        using var baseFactory = new WegmarkerlWebApplicationFactory();
-        var (app, clock) = CreateApp(baseFactory, new DateTimeOffset(2026, 7, 2, 10, 0, 0, TimeSpan.Zero));
-        using var _app = app;
-        var book = await DeleteStampPageWhileLockedAsync(app, clock, "undo-other@scrapbook.test", legacyStamp: false);
-        book.Undo.Pages.SelectMany(p => p.Elements).Single(e => e.Type == "stamp").CountryCode = "IT";
-
-        var response = await book.Save(book.Deleted, book.Undo);
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-    }
-
-    [Fact]
-    public async Task ChapterSave_IgnoresRetiredStampsSentByTheClient()
-    {
-        using var baseFactory = new WegmarkerlWebApplicationFactory();
-        var (app, clock) = CreateApp(baseFactory, new DateTimeOffset(2026, 7, 2, 10, 0, 0, TimeSpan.Zero));
-        using var _app = app;
-        var book = await DeleteStampPageWhileLockedAsync(app, clock, "undo-forged@scrapbook.test", legacyStamp: false);
         var doc = JournalDocumentJson.TryDeserialize(book.Deleted.DocumentJson)!;
         doc.Pages[0].Elements.Add(new JournalElementDoc { Id = "forged-stamp", Type = "stamp", X = 10, Y = 10, W = 30, H = 18, ZIndex = 50, CountryCode = "IT" });
         var forged = JournalDocumentJson.Serialize(doc).Replace("\"pages\"", "\"retiredStamps\":[{\"id\":\"forged-stamp\",\"countryCode\":\"IT\"}],\"pages\"");
-
         var rejected = await book.Save(book.Deleted, JournalDocumentJson.TryDeserialize(forged)!);
         Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
 
         var undone = await book.Save(book.Deleted, book.Undo);
-        Assert.True(undone.IsSuccessStatusCode);
+        Assert.True(undone.IsSuccessStatusCode, $"undo of the delete was rejected: {(int)undone.StatusCode} {await undone.Content.ReadAsStringAsync()}");
         var stored = JournalDocumentJson.TryDeserialize((await undone.Content.ReadFromJsonAsync<JournalChapterDto>(JsonOptions))!.DocumentJson)!;
         Assert.Null(stored.RetiredStamps);
     }

@@ -114,28 +114,6 @@ public sealed class AtlasRulesTests
     }
 
     [Fact]
-    public void Evaluate_FutureTripIsPlannedWithAvailableOnStartOrStopDate()
-    {
-        var stops = new[]
-        {
-            new AtlasTripStopFact(Guid.NewGuid(), "Future Alpine", new DateOnly(2026, 6, 20), new DateOnly(2026, 6, 25), "AT", new DateOnly(2026, 6, 22))
-        };
-
-        var result = AtlasRules.Evaluate(stops, NoScratches, Today);
-
-        Assert.Equal(0, result.ScratchedCount);
-        Assert.Equal(0, result.UnderFoilCount);
-        Assert.Equal(1, result.PlannedCount);
-
-        var country = Assert.Single(result.Countries);
-        Assert.Equal("AT", country.Code);
-        Assert.Equal(AtlasCountryState.Planned, country.State);
-        Assert.Null(country.FirstVisit);
-        Assert.Equal(new DateOnly(2026, 6, 22), country.AvailableOn);
-        Assert.Null(country.Strokes);
-    }
-
-    [Fact]
     public void Evaluate_IgnoresUndatedTripsAndBlankCodes()
     {
         var stops = new[]

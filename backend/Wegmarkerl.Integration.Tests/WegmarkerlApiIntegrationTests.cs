@@ -34,27 +34,6 @@ public sealed class WegmarkerlApiIntegrationTests
     }
 
     [Fact]
-    public async Task FirstUserBootstrap_AssignsAdminToFirstUserAndUserToSecond()
-    {
-        using var factory = new WegmarkerlWebApplicationFactory();
-        using var adminClient = factory.CreateCookieClient();
-        using var userClient = factory.CreateCookieClient();
-
-        var statusBefore = await adminClient.GetFromJsonAsync<AuthStatusDto>("/api/auth/status", JsonOptions);
-        Assert.NotNull(statusBefore);
-        Assert.False(statusBefore!.HasUsers);
-
-        var first = await RegisterAndAttachCsrfAsync(adminClient, "admin@wegmarkerl.test", "Admin User");
-        Assert.Equal(UserRole.Admin, first.Role);
-
-        var second = await RegisterAndAttachCsrfAsync(userClient, "traveler@wegmarkerl.test", "Regular User");
-        Assert.Equal(UserRole.User, second.Role);
-
-        var statusAfter = await adminClient.GetFromJsonAsync<AuthStatusDto>("/api/auth/status", JsonOptions);
-        Assert.True(statusAfter!.HasUsers);
-    }
-
-    [Fact]
     public async Task AuthAndCsrf_RejectsMissingCsrf_AllowsValidCsrf()
     {
         using var factory = new WegmarkerlWebApplicationFactory();

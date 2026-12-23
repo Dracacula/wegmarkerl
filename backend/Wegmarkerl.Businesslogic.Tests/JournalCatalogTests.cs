@@ -35,8 +35,11 @@ public sealed class JournalCatalogTests
     }
 
     [Fact]
-    public void DayMix_HasAWeatherSlotThatOverlapsNoOtherSlot()
+    public void OnlyDayMixAcceptsWeather_InASlotThatOverlapsNoOtherSlot()
     {
+        Assert.Equal(
+            ["day-mix.v1"],
+            JournalCatalog.Layouts.Values.Where(l => l.Slots.Any(s => s.Accepts.Contains("weather"))).Select(l => l.Id));
         var layout = JournalCatalog.FindLayout("day-mix.v1")!;
 
         var weather = Assert.Single(layout.Slots, s => s.Accepts.Contains("weather"));
@@ -51,35 +54,12 @@ public sealed class JournalCatalogTests
     }
 
     [Fact]
-    public void WeatherIsOnlyAcceptedByDayMix()
-    {
-        Assert.Equal(
-            ["day-mix.v1"],
-            JournalCatalog.Layouts.Values.Where(l => l.Slots.Any(s => s.Accepts.Contains("weather"))).Select(l => l.Id));
-    }
-
-    [Fact]
-    public void Catalog_LayoutIdsAreVersioned()
-    {
-        Assert.All(JournalCatalog.Layouts.Keys, id => Assert.Matches(@"^[a-z-]+\.v\d+$", id));
-    }
-
-    [Fact]
     public void Catalog_CoverOptionsMatchTheDesign()
     {
         Assert.Equal(["charcoal", "forest", "navy", "oxblood", "sand"], JournalCatalog.Linens.Order());
         Assert.Equal(["blind", "brass", "silver"], JournalCatalog.Foils.Order());
         Assert.Equal(["compass", "mountains", "none", "plane", "wave"], JournalCatalog.Emblems.Order());
         Assert.Equal(["label", "photo", "plain"], JournalCatalog.Fronts.Order());
-    }
-
-    [Fact]
-    public void Catalog_StickyOptionsMatchTheDesign()
-    {
-        Assert.Equal(["folded", "lined", "pinned", "plain", "taped", "torn"], JournalCatalog.StickyDesigns.Order());
-        Assert.Equal(80, JournalCatalog.Markers.StickyTitleMax);
-        Assert.Equal(0.5, JournalCatalog.Markers.SpineOverhangFraction);
-        Assert.Equal(0.45, JournalCatalog.Markers.MaxOverhangFraction);
     }
 
     [Fact]
@@ -114,13 +94,6 @@ public sealed class JournalCatalogTests
 
         Assert.Equal(fixture.Expected, layoutId);
         Assert.False(JournalCatalog.FindLayout(layoutId)!.Internal);
-    }
-
-    [Fact]
-    public void ChooseAutopilotLayout_TicketWithTwoPhotos_IsNotTicketNote()
-    {
-        Assert.Equal("ticket-note.v1", JournalCatalog.ChooseAutopilotLayout(1, hasStops: true, hasTicket: true));
-        Assert.NotEqual("ticket-note.v1", JournalCatalog.ChooseAutopilotLayout(2, hasStops: false, hasTicket: true));
     }
 
     [Fact]

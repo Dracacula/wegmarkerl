@@ -92,7 +92,7 @@ public sealed class PackingListTests
     }
 
     [Fact]
-    public async Task Get_CreatesListWithOneBag()
+    public async Task Get_CreatesLocalizedListWithOneBag_ViewerCanWrite_StrangerForbidden()
     {
         using var factory = new WegmarkerlWebApplicationFactory();
         var seed = await SeedAsync(factory);
@@ -118,13 +118,6 @@ public sealed class PackingListTests
         var deList = (await deResp.Content.ReadFromJsonAsync<PackingListDto>(JsonOptions))!;
         Assert.Single(deList.Bags);
         Assert.Equal("Koffer", deList.Bags[0].Name);
-    }
-
-    [Fact]
-    public async Task Viewer_CanWriteOwnList()
-    {
-        using var factory = new WegmarkerlWebApplicationFactory();
-        var seed = await SeedAsync(factory);
 
         var catId = Guid.NewGuid();
         var catResp = await seed.ViewerClient.PutAsJsonAsync(
@@ -137,13 +130,6 @@ public sealed class PackingListTests
             $"/api/trips/{seed.TripId}/packing/items/{itemId}",
             new PutPackingItemRequest(catId, "Wool socks"));
         Assert.Equal(HttpStatusCode.OK, itemResp.StatusCode);
-    }
-
-    [Fact]
-    public async Task Stranger_Gets403_UnknownTrip404()
-    {
-        using var factory = new WegmarkerlWebApplicationFactory();
-        var seed = await SeedAsync(factory);
 
         var strangerResp = await seed.StrangerClient.GetAsync($"/api/trips/{seed.TripId}/packing");
         Assert.Equal(HttpStatusCode.Forbidden, strangerResp.StatusCode);
@@ -343,7 +329,7 @@ public sealed class PackingListTests
     }
 
     [Fact]
-    public async Task Item_InsertAtIndex_PutsItBack()
+    public async Task Item_ReplayedWritesAreIdempotent_AndInsertAtIndexPutsItBack()
     {
         using var factory = new WegmarkerlWebApplicationFactory();
         var seed = await SeedAsync(factory);
@@ -360,7 +346,23 @@ public sealed class PackingListTests
         (await seed.OwnerClient.PutAsJsonAsync($"/api/trips/{seed.TripId}/packing/items/{idB}", new PutPackingItemRequest(catId, "B"))).EnsureSuccessStatusCode();
         (await seed.OwnerClient.PutAsJsonAsync($"/api/trips/{seed.TripId}/packing/items/{idC}", new PutPackingItemRequest(catId, "C"))).EnsureSuccessStatusCode();
 
-        (await seed.OwnerClient.DeleteAsync($"/api/trips/{seed.TripId}/packing/items/{idB}")).EnsureSuccessStatusCode();
+        var bagId = (await seed.OwnerClient.GetFromJsonAsync<PackingListDto>(
+            $"/api/trips/{seed.TripId}/packing", JsonOptions))!.Bags[0].Id;
+        Assert.Equal(HttpStatusCode.OK,
+            (await seed.OwnerClient.PutAsJsonAsync($"/api/trips/{seed.TripId}/packing/items/{idA}", new PutPackingItemRequest(catId, "A"))).StatusCode);
+
+        var patchBody = $$"""{"name":"A","bagId":"{{bagId}}"}""";
+        var patch1 = await PatchRawJsonAsync(seed.OwnerClient, $"/api/trips/{seed.TripId}/packing/items/{idA}", patchBody);
+        var patch2 = await PatchRawJsonAsync(seed.OwnerClient, $"/api/trips/{seed.TripId}/packing/items/{idA}", patchBody);
+        Assert.Equal(HttpStatusCode.OK, patch1.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, patch2.StatusCode);
+        var dto1 = (await patch1.Content.ReadFromJsonAsync<PackingItemDto>(JsonOptions))!;
+        var dto2 = (await patch2.Content.ReadFromJsonAsync<PackingItemDto>(JsonOptions))!;
+        Assert.Equal(dto1, dto2);
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await seed.OwnerClient.DeleteAsync($"/api/trips/{seed.TripId}/packing/items/{idB}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await seed.OwnerClient.DeleteAsync($"/api/trips/{seed.TripId}/packing/items/{idB}")).StatusCode);
 
         var restoreResp = await seed.OwnerClient.PutAsJsonAsync(
             $"/api/trips/{seed.TripId}/packing/items/{idB}",
@@ -370,50 +372,6 @@ public sealed class PackingListTests
         var list = (await seed.OwnerClient.GetFromJsonAsync<PackingListDto>(
             $"/api/trips/{seed.TripId}/packing", JsonOptions))!;
         Assert.Equal(["A", "B", "C"], list.Categories[0].Items.Select(i => i.Name).ToArray());
-    }
-
-    [Fact]
-    public async Task Writes_AreRepeatable()
-    {
-        using var factory = new WegmarkerlWebApplicationFactory();
-        var seed = await SeedAsync(factory);
-
-        var initial = (await seed.OwnerClient.GetFromJsonAsync<PackingListDto>(
-            $"/api/trips/{seed.TripId}/packing", JsonOptions))!;
-        var bagId = initial.Bags[0].Id;
-
-        var catId = Guid.NewGuid();
-        (await seed.OwnerClient.PutAsJsonAsync(
-            $"/api/trips/{seed.TripId}/packing/categories/{catId}",
-            new PutPackingCategoryRequest("Tech"))).EnsureSuccessStatusCode();
-
-        var itemId = Guid.NewGuid();
-        var put1 = await seed.OwnerClient.PutAsJsonAsync(
-            $"/api/trips/{seed.TripId}/packing/items/{itemId}",
-            new PutPackingItemRequest(catId, "Charger"));
-        var put2 = await seed.OwnerClient.PutAsJsonAsync(
-            $"/api/trips/{seed.TripId}/packing/items/{itemId}",
-            new PutPackingItemRequest(catId, "Charger"));
-        Assert.Equal(HttpStatusCode.OK, put1.StatusCode);
-        Assert.Equal(HttpStatusCode.OK, put2.StatusCode);
-
-        var list = (await seed.OwnerClient.GetFromJsonAsync<PackingListDto>(
-            $"/api/trips/{seed.TripId}/packing", JsonOptions))!;
-        Assert.Single(list.Categories[0].Items);
-
-        var patchBody = $$"""{"name":"USB-C Charger","bagId":"{{bagId}}"}""";
-        var patch1 = await PatchRawJsonAsync(seed.OwnerClient, $"/api/trips/{seed.TripId}/packing/items/{itemId}", patchBody);
-        var patch2 = await PatchRawJsonAsync(seed.OwnerClient, $"/api/trips/{seed.TripId}/packing/items/{itemId}", patchBody);
-        Assert.Equal(HttpStatusCode.OK, patch1.StatusCode);
-        Assert.Equal(HttpStatusCode.OK, patch2.StatusCode);
-        var dto1 = (await patch1.Content.ReadFromJsonAsync<PackingItemDto>(JsonOptions))!;
-        var dto2 = (await patch2.Content.ReadFromJsonAsync<PackingItemDto>(JsonOptions))!;
-        Assert.Equal(dto1, dto2);
-
-        Assert.Equal(HttpStatusCode.NoContent,
-            (await seed.OwnerClient.DeleteAsync($"/api/trips/{seed.TripId}/packing/items/{itemId}")).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent,
-            (await seed.OwnerClient.DeleteAsync($"/api/trips/{seed.TripId}/packing/items/{itemId}")).StatusCode);
     }
 
     [Fact]
@@ -519,7 +477,7 @@ public sealed class PackingListTests
     }
 
     [Fact]
-    public async Task Names_AreValidated()
+    public async Task Writes_RejectInvalidNames_AndEnforceLimits()
     {
         using var factory = new WegmarkerlWebApplicationFactory();
         var seed = await SeedAsync(factory);
@@ -557,23 +515,15 @@ public sealed class PackingListTests
                     $"/api/trips/{seed.TripId}/packing/bags/{Guid.NewGuid()}",
                     new PutPackingBagRequest(bad))).StatusCode);
         }
-    }
-
-    [Fact]
-    public async Task Limits_AreEnforced()
-    {
-        using var factory = new WegmarkerlWebApplicationFactory();
-        var seed = await SeedAsync(factory);
 
         var initial = (await seed.OwnerClient.GetFromJsonAsync<PackingListDto>(
             $"/api/trips/{seed.TripId}/packing", JsonOptions))!;
 
-        Guid firstCategoryId;
-        using (var scope = factory.Services.CreateScope())
+                using (var scope = factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<WegmarkerlDbContext>();
             var now = DateTimeOffset.UtcNow;
-            var categories = Enumerable.Range(1, 40).Select(i => new PackingCategory
+            var categories = Enumerable.Range(1, 39).Select(i => new PackingCategory
             {
                 Id = Guid.NewGuid(),
                 PackingListId = initial.Id,
@@ -582,13 +532,12 @@ public sealed class PackingListTests
                 SortOrder = i,
                 CreatedAt = now
             }).ToList();
-            firstCategoryId = categories[0].Id;
 
             db.PackingCategories.AddRange(categories);
-            db.PackingItems.AddRange(Enumerable.Range(1, 400).Select(i => new PackingItem
+            db.PackingItems.AddRange(Enumerable.Range(1, 399).Select(i => new PackingItem
             {
                 Id = Guid.NewGuid(),
-                PackingCategoryId = firstCategoryId,
+                PackingCategoryId = validCatId,
                 Name = $"Item {i}",
                 SortOrder = i,
                 CreatedAt = now,
@@ -604,7 +553,7 @@ public sealed class PackingListTests
 
         var item401 = await seed.OwnerClient.PutAsJsonAsync(
             $"/api/trips/{seed.TripId}/packing/items/{Guid.NewGuid()}",
-            new PutPackingItemRequest(firstCategoryId, "Item 401"));
+            new PutPackingItemRequest(validCatId, "Item 401"));
         Assert.Equal(HttpStatusCode.BadRequest, item401.StatusCode);
     }
 

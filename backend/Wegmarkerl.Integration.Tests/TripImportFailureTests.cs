@@ -13,7 +13,8 @@ using static Wegmarkerl.Integration.Tests.TestApi;
 
 namespace Wegmarkerl.Integration.Tests;
 
-public sealed class TripImportFailureTests
+public sealed class TripImportFailureTests(TripImportFailureTests.ImporterHost host)
+    : IClassFixture<TripImportFailureTests.ImporterHost>
 {
     private static readonly Guid DayId = Guid.Parse("20000000-0000-0000-0000-000000000001");
     private static readonly Guid StopA = Guid.Parse("20000000-0000-0000-0000-000000000002");
@@ -105,28 +106,43 @@ public sealed class TripImportFailureTests
             message);
     }
 
-    private static async Task AssertRejectedAsync(byte[] zip, string message)
+    private async Task AssertRejectedAsync(byte[] zip, string message)
     {
-        using var factory = new WegmarkerlWebApplicationFactory();
-        using var client = factory.CreateCookieClient();
-        await RegisterAsync(client, "importer@wegmarkerl.test", "Importer");
-
         using var form = new MultipartFormDataContent();
         var content = new ByteArrayContent(zip);
         content.Headers.ContentType = new MediaTypeHeaderValue("application/zip");
         form.Add(content, "file", "trip.zip");
-        var response = await client.PostAsync("/api/trips/import", form);
+        var response = await host.Client.PostAsync("/api/trips/import", form);
 
         var body = await response.Content.ReadAsStringAsync();
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Contains(message, JsonDocument.Parse(body).RootElement.GetProperty("detail").GetString());
 
-        using var scope = factory.Services.CreateScope();
+        using var scope = host.Factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<WegmarkerlDbContext>();
         Assert.Equal(0, await db.Trips.CountAsync());
         Assert.Equal(0, await db.Attachments.CountAsync());
         var uploads = scope.ServiceProvider.GetRequiredService<LocalFileStorageOptions>().RootPath;
         Assert.Empty(Directory.GetFiles(uploads, "*", SearchOption.AllDirectories));
+    }
+
+    public sealed class ImporterHost : IAsyncLifetime
+    {
+        public WegmarkerlWebApplicationFactory Factory { get; } = new();
+        public HttpClient Client { get; private set; } = null!;
+
+        public async Task InitializeAsync()
+        {
+            Client = Factory.CreateCookieClient();
+            await RegisterAsync(Client, "importer@wegmarkerl.test", "Importer");
+        }
+
+        public Task DisposeAsync()
+        {
+            Client.Dispose();
+            Factory.Dispose();
+            return Task.CompletedTask;
+        }
     }
 
     private static byte[] Zip(params (string Name, byte[] Bytes)[] entries)

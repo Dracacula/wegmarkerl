@@ -511,27 +511,19 @@ public sealed class JournalShareDocumentTests
         var doc = Doc(Opener(), DayPage(day));
         var days = new[] { Day(day, 1, new DateOnly(2026, 7, 1)) };
 
+        var onDay = StickyOn(SharedTrip, $"p-{day}");
+        onDay.Design = "torn";
+        onDay.Header = true;
+        onDay.Title = "Packing";
+
         var view = JournalShareDocument.Build(doc, days, [], Today, tripId: SharedTrip,
-            bookMarkers: [StickyOn(SharedTrip, $"p-{day}"), StickyOn(SharedTrip, "opener", "on-opener")]);
+            bookMarkers: [onDay, StickyOn(SharedTrip, "opener", "on-opener")]);
 
         Assert.Equal(["m-sticky", "on-opener"], view.Markers.Select(m => m.Id));
         var sticky = view.Markers[0];
         Assert.Equal(("sticky", $"p-{day}", "SECRET_STICKY", "rose"), (sticky.Kind, sticky.PageId, sticky.Text, sticky.Tint));
         Assert.Equal((10.0, 10.0, 20.0, 3.0), (sticky.X, sticky.Y, sticky.W, sticky.Rotation));
-    }
-
-    [Fact]
-    public void Markers_CarryStickyDesignHeaderAndTitle()
-    {
-        var marker = StickyOn(SharedTrip, "opener");
-        marker.Design = "torn";
-        marker.Header = true;
-        marker.Title = "Packing";
-
-        var view = JournalShareDocument.Build(Doc(Opener()), [], [], Today, tripId: SharedTrip, bookMarkers: [marker]);
-
-        var shared = Assert.Single(view.Markers);
-        Assert.Equal(("torn", true, "Packing"), (shared.Design, shared.Header, shared.Title));
+        Assert.Equal(("torn", true, "Packing"), (sticky.Design, sticky.Header, sticky.Title));
     }
 
     [Fact]

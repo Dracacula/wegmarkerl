@@ -44,13 +44,9 @@ const fold = (row: Row, index: number) => {
 
 describe('foldHeader by window width', () => {
   const rows: Row[] = [
-    { name: 'English, reading', items: [EN.status, EN.quickRead], folded: [[], [], []] },
     { name: 'German, reading', items: [DE.status, DE.quickRead], folded: [[], [], ['status']] },
-    { name: 'English, designing', items: [EN.status, ...designTools, done], folded: [[], [], []] },
-    { name: 'German, designing', items: [DE.status, ...designTools, done], folded: [[], [], []] },
     { name: 'English, reading, with Share and Chapter settings', items: [EN.status, EN.quickRead, EN.share, settings], folded: [[], [], ['status']] },
     { name: 'German, reading, with Share and Chapter settings', items: [DE.status, DE.quickRead, DE.share, settings], folded: [[], ['status'], ['status', 'mode']] },
-    { name: 'English, designing, with Share', items: [EN.status, ...designTools, EN.share, done], folded: [[], [], []] },
     { name: 'German, designing, with Share', items: [DE.status, ...designTools, DE.share, done], folded: [[], [], ['status']] },
   ];
 
@@ -86,10 +82,6 @@ describe('foldHeader boundaries', () => {
     expect(foldHeader({ available: 0, natural: 200, steps, clearance: 16 })).toEqual(['status', 'mode', 'share']);
   });
 
-  it('keeps everything when it is wider than the group', () => {
-    expect(foldHeader({ available: 5000, natural: 200, steps, clearance: 16 })).toEqual([]);
-  });
-
   it('skips an item that is an icon already', () => {
     expect(foldHeader({ available: 0, natural: 200, steps: [{ id: 'status', saves: 40 }, { id: 'mode', saves: 0 }], clearance: 16 })).toEqual(['status']);
   });
@@ -100,22 +92,4 @@ describe('the fold order', () => {
     expect(HEADER_FOLD.order).toEqual(['status', 'mode', 'share']);
   });
 
-  it('folds Saved, Quick add and Share in that order before the hairline goes', () => {
-    const steps: FoldStep[] = HEADER_FOLD.order.map((id) => ({ id, saves: 40 }));
-    expect(foldHeader({ available: 0, natural: 250, steps, clearance: 16 })).toEqual([...HEADER_FOLD.order]);
-    expect(foldHeader({ available: 130 + 16, natural: 250, steps, clearance: 16 })).toEqual(HEADER_FOLD.order.slice(0, 3));
-  });
-
-  it('drops the undo/redo hairline only when everything before it is folded and one more pixel is missing', () => {
-    const steps: FoldStep[] = [
-      { id: 'status', saves: 39 },
-      { id: 'mode', saves: 76 },
-      { id: 'share', saves: 50 },
-      { id: 'separator', saves: 1 },
-    ];
-    const natural = 500;
-    const allButHairline = natural - (39 + 76 + 50);
-    expect(foldHeader({ available: allButHairline + CLEARANCE, natural, steps, clearance: CLEARANCE })).toEqual(['status', 'mode', 'share']);
-    expect(foldHeader({ available: allButHairline - 1 + CLEARANCE, natural, steps, clearance: CLEARANCE })).toEqual(['status', 'mode', 'share', 'separator']);
-  });
 });

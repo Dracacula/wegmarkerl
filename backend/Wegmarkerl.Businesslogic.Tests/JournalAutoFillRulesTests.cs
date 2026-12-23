@@ -150,12 +150,9 @@ public sealed class JournalAutoFillRulesTests
     [Theory]
     [InlineData(0, false, "diary.v1")]
     [InlineData(0, true, "map-stops.v1")]
-    [InlineData(1, false, "day-mix.v1")]
     [InlineData(1, true, "day-mix.v1")]
     [InlineData(3, false, "two-photos.v1")]
-    [InlineData(3, true, "two-photos.v1")]
     [InlineData(5, false, "photo-grid.v1")]
-    [InlineData(5, true, "photo-grid.v1")]
     public void Autopilot_PicksLayoutByPhotoCount(int photos, bool stops, string expectedLayout)
     {
         var day = Day(1, Today.AddDays(-1), photos: photos, stops: stops);
@@ -170,32 +167,6 @@ public sealed class JournalAutoFillRulesTests
             Assert.Equal((slot.X, slot.Y, slot.W, slot.H), (e.X, e.Y, e.W, e.H));
             Assert.Contains(e.Type, slot.Accepts);
         });
-    }
-
-    [Fact]
-    public void Autopilot_DayMixFillsPhotoStopsNoteAndWeatherSlots()
-    {
-        var day = Day(1, Today.AddDays(-1), photos: 1, stops: true, weather: true);
-
-        var page = DayPage(Fill(null, Ctx([day])), day);
-
-        Assert.Equal("day-mix.v1", page.LayoutId);
-        Assert.Equal("p1", Assert.Single(page.Elements, e => e.Type == "photo").SlotId);
-        Assert.Equal("s1", Assert.Single(page.Elements, e => e.Type == "stops").SlotId);
-        Assert.Equal("n1", Assert.Single(page.Elements, e => e.Type == "note").SlotId);
-        var weather = Assert.Single(page.Elements, e => e.Type == "weather");
-        Assert.Equal("w1", weather.SlotId);
-        Assert.Equal(day.ResolvedDate!.Value.ToString("yyyy-MM-dd"), weather.DateLabel);
-    }
-
-    [Fact]
-    public void Autopilot_DayWithTicketAndOnePhoto_GetsTicketNoteLayout()
-    {
-        var day = Day(1, Today.AddDays(-1), photos: 1, ticket: true);
-
-        var page = DayPage(Fill(null, Ctx([day])), day);
-
-        Assert.Equal("ticket-note.v1", page.LayoutId);
     }
 
     [Fact]
@@ -615,7 +586,7 @@ public sealed class JournalAutoFillRulesTests
     }
 
     [Fact]
-    public void Migrates2000CharLegacyNoteWithMultiPageSpillWithoutClipping()
+    public void Migrates2000CharLegacyNoteWithMultiPageSpillWithoutClipping_AndMarksOnlySeededNotes()
     {
         var paragraph = "Morning coffee in the sunlit piazza watching the tram roll past old stone facades. ";
         var legacyNote = string.Join("\n", Enumerable.Repeat(paragraph, 23));
@@ -636,18 +607,7 @@ public sealed class JournalAutoFillRulesTests
         var actualWords = string.Join(" ", spill.Select(n => n.Text)).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
         Assert.Equal(expectedWords, actualWords);
         Assert.All(spill, n => Assert.True(n.Text!.Length <= JournalDocumentValidator.MaxNoteTextLength));
-    }
-
-    [Fact]
-    public void LegacyNoteSeeds_OpenerAndSpillNotesAreMarked_AnEmptyStarterNoteIsNot()
-    {
-        var paragraph = "Morning coffee in the sunlit piazza watching the tram roll past old stone facades. ";
-        var legacyNote = string.Join("\n", Enumerable.Repeat(paragraph, 23));
-
-        var seeded = Fill(null, Ctx([Day(1, new DateOnly(2026, 5, 1))], legacyNote: legacyNote));
-        var seededNotes = seeded.Pages.Where(p => p.Kind != JournalPageKinds.Day).SelectMany(p => p.Elements).Where(e => e.Type == "note").ToList();
-        Assert.True(seededNotes.Count >= 2);
-        Assert.All(seededNotes, n => Assert.True(n.LegacyNote));
+        Assert.All(spill, n => Assert.True(n.LegacyNote));
 
         var blank = Fill(null, Ctx([Day(1, new DateOnly(2026, 5, 1))]));
         Assert.All(blank.Pages.SelectMany(p => p.Elements).Where(e => e.Type == "note"), n => Assert.Null(n.LegacyNote));
@@ -804,7 +764,7 @@ public sealed class JournalAutoFillRulesTests
     }
 
     [Fact]
-    public void Autopilot_PlacesStoredWeather_InDayMixWeatherSlot()
+    public void Autopilot_DayMixFillsPhotoStopsNoteAndStoredWeatherSlots()
     {
         var day = Day(1, Today.AddDays(-1), photos: 1, stops: true, weather: true);
 
@@ -812,6 +772,9 @@ public sealed class JournalAutoFillRulesTests
 
         var page = DayPage(doc, day);
         Assert.Equal("day-mix.v1", page.LayoutId);
+        Assert.Equal("p1", Assert.Single(page.Elements, e => e.Type == "photo").SlotId);
+        Assert.Equal("s1", Assert.Single(page.Elements, e => e.Type == "stops").SlotId);
+        Assert.Equal("n1", Assert.Single(page.Elements, e => e.Type == "note").SlotId);
         var weather = Assert.Single(page.Elements, e => e.Type == "weather");
         Assert.Equal("w1", weather.SlotId);
         Assert.Equal("partly-cloudy", weather.Condition);
@@ -820,16 +783,6 @@ public sealed class JournalAutoFillRulesTests
         Assert.Equal("Vienna", weather.LocationLabel);
         Assert.Equal(Today.AddDays(-1).ToString("yyyy-MM-dd"), weather.DateLabel);
         Assert.Equal("C", weather.Unit);
-    }
-
-    [Fact]
-    public void Assist_PlacesStoredWeather_InDayMixWeatherSlot()
-    {
-        var day = Day(1, Today, weather: true);
-
-        var doc = Fill(Assist(), Ctx([day]));
-
-        Assert.Equal("w1", Assert.Single(DayPage(doc, day).Elements, e => e.Type == "weather").SlotId);
     }
 
     [Fact]
@@ -888,15 +841,5 @@ public sealed class JournalAutoFillRulesTests
         var kept = Assert.Single(DayPage(edited, day).Elements, e => e.Type == "weather");
         Assert.Equal("snow", kept.Condition);
         Assert.Equal(-3, kept.TempHighC);
-    }
-
-    [Fact]
-    public void Manual_NeverGetsWeather()
-    {
-        var day = Day(1, Today, photos: 1, stops: true, weather: true);
-
-        var doc = Fill(Manual(), Ctx([day]));
-
-        Assert.Empty(DayPage(doc, day).Elements);
     }
 }

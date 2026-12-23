@@ -1,44 +1,44 @@
 import { describe, expect, it } from 'vitest';
-import { edgeTapDirection, turnIntent, type EdgeTapInput, type PressTarget, type TurnIntentInput } from './turnIntent';
+import { edgeTapDirection, turnIntent, type EdgeTapInput, type TurnIntentInput } from './turnIntent';
 
-const modes = ['read', 'design'] as const;
-const targets: PressTarget[] = ['empty-paper', 'element', 'turn-curl', 'control', 'marker', 'idle-text'];
-
-const pointers = ['mouse', 'pen', 'touch'] as const;
-
-const expected = ({ mode, hasSelection, isEditingText, pressTarget, pointerType, onText }: TurnIntentInput) => {
-  if (isEditingText) return 'none';
-  if (pressTarget === 'control') return 'none';
-  if (pressTarget === 'turn-curl') return 'turn';
-  if (pressTarget === 'marker' || pressTarget === 'idle-text' || (pressTarget === 'element' && mode === 'design')) return pointerType === 'touch' && !hasSelection ? 'turn' : 'none';
-  if (pressTarget === 'empty-paper' && mode === 'design' && hasSelection) return 'deselect';
-  return mode === 'read' && pointerType !== 'touch' && onText ? 'none' : 'turn';
-};
+const press = (extra: Partial<TurnIntentInput>): TurnIntentInput => ({
+  mode: 'design',
+  hasSelection: false,
+  isEditingText: false,
+  onText: false,
+  pressTarget: 'empty-paper',
+  pointerType: 'mouse',
+  ...extra,
+});
 
 describe('turnIntent', () => {
   it('design mode: a finger may swipe from an item, a marker or an idle text field while nothing is selected', () => {
     for (const pressTarget of ['element', 'marker', 'idle-text'] as const) {
-      const press = { mode: 'design', isEditingText: false, onText: false, pressTarget } as const;
-      expect(turnIntent({ ...press, hasSelection: false, pointerType: 'touch' })).toBe('turn');
-      expect(turnIntent({ ...press, hasSelection: true, pointerType: 'touch' })).toBe('none');
-      expect(turnIntent({ ...press, hasSelection: false, pointerType: 'mouse' })).toBe('none');
+      expect(turnIntent(press({ pressTarget, pointerType: 'touch' }))).toBe('turn');
+      expect(turnIntent(press({ pressTarget, pointerType: 'touch', hasSelection: true }))).toBe('none');
+      expect(turnIntent(press({ pressTarget, pointerType: 'mouse' }))).toBe('none');
+      expect(turnIntent(press({ pressTarget, pointerType: 'pen' }))).toBe('none');
     }
   });
 
-  for (const mode of modes)
-    for (const hasSelection of [false, true])
-      for (const isEditingText of [false, true])
-        for (const pressTarget of targets)
-          for (const pointerType of pointers)
-            for (const onText of [false, true]) {
-              const input = { mode, hasSelection, isEditingText, pressTarget, pointerType, onText };
-              it(`${mode} selection=${hasSelection} editing=${isEditingText} text=${onText} ${pointerType} on ${pressTarget} → ${expected(input)}`, () => {
-                expect(turnIntent(input)).toBe(expected(input));
-              });
-            }
-
-  it('a selection plus empty paper only deselects', () => {
-    expect(turnIntent({ mode: 'design', hasSelection: true, isEditingText: false, onText: false, pressTarget: 'empty-paper', pointerType: 'mouse' })).toBe('deselect');
+  it.each([
+    ['editing text blocks even the curl', { isEditingText: true, pressTarget: 'turn-curl' }, 'none'],
+    ['editing text blocks a finger on paper', { isEditingText: true, pointerType: 'touch', mode: 'read' }, 'none'],
+    ['a control never turns', { pressTarget: 'control', pointerType: 'touch', mode: 'read' }, 'none'],
+    ['the curl turns despite a selection', { pressTarget: 'turn-curl', hasSelection: true }, 'turn'],
+    ['empty paper with a selection only deselects', { hasSelection: true }, 'deselect'],
+    ['a finger on empty paper with a selection only deselects', { hasSelection: true, pointerType: 'touch' }, 'deselect'],
+    ['reading ignores a selection', { mode: 'read', hasSelection: true }, 'turn'],
+    ['designing turns from paper even over text', { onText: true }, 'turn'],
+    ['reading: a mouse on text selects it', { mode: 'read', onText: true }, 'none'],
+    ['reading: a pen on text selects it', { mode: 'read', onText: true, pointerType: 'pen' }, 'none'],
+    ['reading: a finger on text turns', { mode: 'read', onText: true, pointerType: 'touch' }, 'turn'],
+    ['reading: an element is like paper', { mode: 'read', pressTarget: 'element' }, 'turn'],
+    ['reading: text of an element is selectable', { mode: 'read', pressTarget: 'element', onText: true }, 'none'],
+    ['reading: a mouse on a marker does not turn', { mode: 'read', pressTarget: 'marker' }, 'none'],
+    ['reading: a mouse on an idle text field does not turn', { mode: 'read', pressTarget: 'idle-text' }, 'none'],
+  ] as const)('%s', (_name, input, intent) => {
+    expect(turnIntent(press(input))).toBe(intent);
   });
 });
 

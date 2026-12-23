@@ -49,7 +49,7 @@ public sealed class JournalAttachmentDeletionTests
     }
 
     [Fact]
-    public async Task DeletingAPlacedImage_RemovesItsElements_AndTheChapterStillSaves()
+    public async Task DeletingAPlacedImage_RemovesItsElements_UpgradesTheSchemaVersion_AndTheChapterStillSaves()
     {
         using var factory = new WegmarkerlWebApplicationFactory();
         using var owner = factory.CreateCookieClient();
@@ -63,7 +63,20 @@ public sealed class JournalAttachmentDeletionTests
             Photo("photo-doomed", doomed.Id), Photo("photo-kept", kept.Id),
             Strip("strip-mixed", doomed.Id, kept.Id), Strip("strip-doomed", doomed.Id));
 
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<WegmarkerlDbContext>();
+            await db.JournalChapters.Where(c => c.Id == placed.Id)
+                .ExecuteUpdateAsync(u => u.SetProperty(c => c.SchemaVersion, 1));
+        }
+
         Assert.Equal(HttpStatusCode.NoContent, (await owner.DeleteAsync($"/api/trips/{trip.Id}/attachments/{doomed.Id}")).StatusCode);
+
+        using (var check = factory.Services.CreateScope())
+        {
+            var stored = await check.ServiceProvider.GetRequiredService<WegmarkerlDbContext>().JournalChapters.AsNoTracking().SingleAsync(c => c.Id == placed.Id);
+            Assert.Equal(JournalDocumentValidator.CurrentSchemaVersion, stored.SchemaVersion);
+        }
 
         var after = await ActiveChapterAsync(owner, trip.Id);
         Assert.True(after.Revision > placed.Revision);
@@ -124,30 +137,6 @@ public sealed class JournalAttachmentDeletionTests
             new SaveJournalChapterRequest(chapter.Id, chapter.Revision, JournalDocumentJson.Serialize(doc)));
 
         Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
-    }
-
-    [Fact]
-    public async Task DeletingAPlacedImage_WritesTheCurrentSchemaVersion_ToTheCleanedChapter()
-    {
-        using var factory = new WegmarkerlWebApplicationFactory();
-        using var owner = factory.CreateCookieClient();
-        await RegisterAsync(owner, "schema@finalfix.test", "Owner");
-        var trip = await CreatePastTripAsync(owner, "Schema");
-        var stopId = await CreateAlfamaStopAsync(owner, trip);
-        var doomed = await UploadImageAsync(owner, trip.Id, stopId, "doomed");
-        var placed = await PlaceAsync(owner, trip.Id, await ActiveChapterAsync(owner, trip.Id), Photo("photo-doomed", doomed.Id));
-        using (var scope = factory.Services.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<WegmarkerlDbContext>();
-            await db.JournalChapters.Where(c => c.Id == placed.Id)
-                .ExecuteUpdateAsync(u => u.SetProperty(c => c.SchemaVersion, 1));
-        }
-
-        Assert.Equal(HttpStatusCode.NoContent, (await owner.DeleteAsync($"/api/trips/{trip.Id}/attachments/{doomed.Id}")).StatusCode);
-
-        using var check = factory.Services.CreateScope();
-        var stored = await check.ServiceProvider.GetRequiredService<WegmarkerlDbContext>().JournalChapters.AsNoTracking().SingleAsync(c => c.Id == placed.Id);
-        Assert.Equal(JournalDocumentValidator.CurrentSchemaVersion, stored.SchemaVersion);
     }
 
     [Theory]

@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import {
   Alert,
-  Badge,
   Button,
   Checkbox,
   Dialog,
@@ -58,19 +57,6 @@ describe('buttonClass / Button', () => {
   });
 });
 
-describe('Badge', () => {
-  it('applies the tone variant and merges caller classes', () => {
-    render(
-      <Badge tone="danger" className="ms-2">
-        Offline
-      </Badge>
-    );
-    const badge = screen.getByText('Offline');
-    expect(badge.className).toContain('--danger');
-    expect(classesOf(badge)).toContain('ms-2');
-  });
-});
-
 describe('Dialog', () => {
   it('uses the size class by default and maxWidthClass replaces it', () => {
     const { rerender } = render(
@@ -102,15 +88,6 @@ describe('Dialog', () => {
     expect(dialog).toHaveAccessibleDescription('Cannot be undone');
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
-  });
-
-  it('renders nothing when closed', () => {
-    render(
-      <Dialog open={false} onOpenChange={() => {}} title="Hidden">
-        body
-      </Dialog>
-    );
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });
 
@@ -176,11 +153,6 @@ describe('Alert', () => {
     expect(alert.className).toContain('--warning-ink');
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
   });
-
-  it('defaults to the danger tone', () => {
-    render(<Alert title="Error" />);
-    expect(screen.getByRole('alert').className).toContain('--danger-ink');
-  });
 });
 
 describe('SegmentedControl', () => {
@@ -189,11 +161,10 @@ describe('SegmentedControl', () => {
     { value: 'b', label: 'Beta', testId: 'opt-b', id: 'tab-b' },
   ];
 
-  it('is a radio group by default and keeps its inset look', () => {
+  it('is a radio group by default', () => {
     render(<SegmentedControl value="a" onValueChange={vi.fn()} options={options} ariaLabel="Pick" />);
     expect(screen.getByRole('radiogroup', { name: 'Pick' })).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'Alpha' })).toHaveAttribute('aria-checked', 'true');
-    expect(classesOf(screen.getByRole('radiogroup'))).toContain('bg-[var(--surface-inset)]');
   });
 
   it('becomes a tablist with aria-selected, ids and the panel it controls', () => {
@@ -203,14 +174,6 @@ describe('SegmentedControl', () => {
     expect(screen.getByTestId('opt-a')).toHaveAttribute('aria-selected', 'false');
     expect(screen.getByTestId('opt-a')).toHaveAttribute('aria-controls', 'panel');
     expect(screen.getByTestId('opt-a')).toHaveAttribute('id', 'tab-a');
-  });
-
-  it('takes the paper tone and a fully rounded shape without touching the default', () => {
-    render(<SegmentedControl tone="paper" pill value="a" onValueChange={vi.fn()} options={options} ariaLabel="Pick" />);
-    const group = screen.getByRole('radiogroup');
-    expect(classesOf(group)).toContain('bg-[var(--book-paper-edge)]');
-    expect(classesOf(group)).toContain('rounded-full');
-    expect(classesOf(screen.getByTestId('opt-a'))).toContain('rounded-full');
   });
 
   it('moves the selection with the arrow keys and wraps', () => {

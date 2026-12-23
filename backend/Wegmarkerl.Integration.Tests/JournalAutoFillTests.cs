@@ -211,7 +211,7 @@ public sealed class JournalAutoFillTests
     }
 
     [Fact]
-    public async Task GetJournal_PlannedTrip_HasChapterWithDraftPagesAndUpcomingDays()
+    public async Task GetJournal_PlannedTrip_HasDraftPages_ReconcilesAnAddedDay_AndRefusesTheStaleSaveWith409()
     {
         using var baseFactory = new WegmarkerlWebApplicationFactory();
         var (app, _) = CreateApp(baseFactory, new DateTimeOffset(2026, 6, 15, 10, 0, 0, TimeSpan.Zero));
@@ -221,9 +221,7 @@ public sealed class JournalAutoFillTests
         var trip = await CreateTripAsync(client, "Summer Plan", new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 3));
         await CreateStopAsync(client, trip.Id, trip.Days[0].Id, "Vienna", 48.2082, 16.3738);
 
-        var journal = await GetJournalAsync(client);
-
-        var jt = Assert.Single(journal.Trips);
+        var jt = Assert.Single((await GetJournalAsync(client)).Trips);
         Assert.True(jt.IsUpcoming);
         Assert.Equal(3, jt.Days!.Count);
         Assert.All(jt.Days, d => Assert.True(d.IsUpcoming));
@@ -233,6 +231,29 @@ public sealed class JournalAutoFillTests
         Assert.Equal(JournalPageKinds.Opener, doc.Pages[0].Kind);
         Assert.Equal(trip.Days.Select(d => d.Id.ToString()), doc.Pages.Skip(1).Select(p => p.DayId));
         Assert.All(doc.Pages.Skip(1), p => Assert.Equal(JournalPageKinds.Day, p.Kind));
+
+        var addResp = await client.PostAsJsonAsync(
+            $"/api/trips/{trip.Id}/days",
+            new CreateDayRequest(TripDayKind.Day, new DateOnly(2026, 7, 4), "Bonus day", null));
+        Assert.Equal(HttpStatusCode.Created, addResp.StatusCode);
+        var newDay = (await addResp.Content.ReadFromJsonAsync<TripDayDto>(JsonOptions))!;
+
+        var after = Assert.Single((await GetJournalAsync(client)).Trips);
+        var filled = after.ActiveChapter!;
+        var docAfter = JournalDocumentJson.TryDeserialize(filled.DocumentJson)!;
+        Assert.Equal(5, docAfter.Pages.Count);
+        Assert.Equal(newDay.Id.ToString(), docAfter.Pages[^1].DayId);
+        Assert.Contains(newDay.Id, after.Days!.Select(d => d.DayId));
+        Assert.Equal(chapter.Revision + 1, filled.Revision);
+
+        var staleSave = await client.PutAsJsonAsync(
+            $"/api/trips/{trip.Id}/journal/chapter",
+            new SaveJournalChapterRequest(chapter.Id, chapter.Revision, chapter.DocumentJson));
+
+        Assert.Equal(HttpStatusCode.Conflict, staleSave.StatusCode);
+        var conflict = (await staleSave.Content.ReadFromJsonAsync<JournalConflictResponseDto>(JsonOptions))!;
+        Assert.Equal(filled.Revision, conflict.LatestChapter.Revision);
+        Assert.Equal(filled.DocumentJson, conflict.LatestChapter.DocumentJson);
     }
 
     [Fact]
@@ -296,34 +317,6 @@ public sealed class JournalAutoFillTests
     }
 
     [Fact]
-    public async Task GetJournal_ItineraryDayAdded_ReconciledOnNextRead()
-    {
-        using var baseFactory = new WegmarkerlWebApplicationFactory();
-        var (app, _) = CreateApp(baseFactory, new DateTimeOffset(2026, 6, 15, 10, 0, 0, TimeSpan.Zero));
-        using var _app = app;
-        var client = CreateCookieClient(app);
-        await RegisterAsync(client, "reconcile@scrapbook.test", "Planner", TestSetup.Token);
-        var trip = await CreateTripAsync(client, "Growing Plan", new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 2));
-
-        var before = Assert.Single((await GetJournalAsync(client)).Trips);
-        var docBefore = JournalDocumentJson.TryDeserialize(before.ActiveChapter!.DocumentJson)!;
-        Assert.Equal(3, docBefore.Pages.Count);
-
-        var addResp = await client.PostAsJsonAsync(
-            $"/api/trips/{trip.Id}/days",
-            new CreateDayRequest(TripDayKind.Day, new DateOnly(2026, 7, 3), "Bonus day", null));
-        Assert.Equal(HttpStatusCode.Created, addResp.StatusCode);
-        var newDay = (await addResp.Content.ReadFromJsonAsync<TripDayDto>(JsonOptions))!;
-
-        var after = Assert.Single((await GetJournalAsync(client)).Trips);
-        var docAfter = JournalDocumentJson.TryDeserialize(after.ActiveChapter!.DocumentJson)!;
-        Assert.Equal(4, docAfter.Pages.Count);
-        Assert.Equal(newDay.Id.ToString(), docAfter.Pages[^1].DayId);
-        Assert.Contains(newDay.Id, after.Days!.Select(d => d.DayId));
-        Assert.Equal(before.ActiveChapter.Revision + 1, after.ActiveChapter.Revision);
-    }
-
-    [Fact]
     public async Task GetJournal_SecondRead_DoesNotBumpRevision()
     {
         using var baseFactory = new WegmarkerlWebApplicationFactory();
@@ -345,35 +338,6 @@ public sealed class JournalAutoFillTests
             first.Trips.Select(t => (t.TripId, t.ActiveChapter!.Id, t.ActiveChapter.Revision, t.ActiveChapter.DocumentJson, t.ActiveChapter.UpdatedAt)),
             second.Trips.Select(t => (t.TripId, t.ActiveChapter!.Id, t.ActiveChapter.Revision, t.ActiveChapter.DocumentJson, t.ActiveChapter.UpdatedAt)));
         Assert.All(second.Trips, t => Assert.Equal(1, t.ActiveChapter!.Revision));
-    }
-
-    [Fact]
-    public async Task SaveChapter_OnStaleRevisionAfterServerFill_Returns409WithLatest()
-    {
-        using var baseFactory = new WegmarkerlWebApplicationFactory();
-        var (app, _) = CreateApp(baseFactory, new DateTimeOffset(2026, 6, 15, 10, 0, 0, TimeSpan.Zero));
-        using var _app = app;
-        var client = CreateCookieClient(app);
-        await RegisterAsync(client, "stale@scrapbook.test", "Editor", TestSetup.Token);
-        var trip = await CreateTripAsync(client, "Stale Plan", new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 2));
-
-        var held = Assert.Single((await GetJournalAsync(client)).Trips).ActiveChapter!;
-
-        var addResp = await client.PostAsJsonAsync(
-            $"/api/trips/{trip.Id}/days",
-            new CreateDayRequest(TripDayKind.Day, new DateOnly(2026, 7, 3), "Bonus day", null));
-        Assert.Equal(HttpStatusCode.Created, addResp.StatusCode);
-        var filled = Assert.Single((await GetJournalAsync(client)).Trips).ActiveChapter!;
-        Assert.Equal(held.Revision + 1, filled.Revision);
-
-        var staleSave = await client.PutAsJsonAsync(
-            $"/api/trips/{trip.Id}/journal/chapter",
-            new SaveJournalChapterRequest(held.Id, held.Revision, held.DocumentJson));
-
-        Assert.Equal(HttpStatusCode.Conflict, staleSave.StatusCode);
-        var conflict = (await staleSave.Content.ReadFromJsonAsync<JournalConflictResponseDto>(JsonOptions))!;
-        Assert.Equal(filled.Revision, conflict.LatestChapter.Revision);
-        Assert.Equal(filled.DocumentJson, conflict.LatestChapter.DocumentJson);
     }
 
     [Fact]

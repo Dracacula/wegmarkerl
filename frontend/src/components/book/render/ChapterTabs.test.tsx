@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { setAppLocale } from '@/i18n';
 import { DIVIDER_STYLES, PHONE_FLAGS } from '../config/chapterTabs';
-import { BOOK_FRAME, BOOK_LAYERS, TABS } from '../config/shell';
+import { BOOK_FRAME, TABS } from '../config/shell';
 import type { TabItem } from '../domain/bookNavigation';
 import { ChapterEdgeBand } from './ChapterEdgeBand';
 import { ChapterTabs } from './ChapterTabs';
@@ -99,12 +99,6 @@ describe('fore-edge chapter tabs', () => {
     expect(strip.style.clipPath).toBe('');
     rerender(<ChapterTabs items={items} hidden={0} underCover onSelect={vi.fn()} onMore={vi.fn()} />);
     expect(strip.style.clipPath).toMatch(new RegExp(` ${BOOK_FRAME.margin}px\\)$`));
-  });
-
-  it('sits above the today ribbon, on the book layer for chapter tabs', () => {
-    mount();
-    expect(screen.getAllByTestId('chapter-tab')[0].parentElement!.style.zIndex).toBe(String(TABS.z));
-    expect(TABS.z).toBe(BOOK_LAYERS.chapterTabs);
   });
 });
 

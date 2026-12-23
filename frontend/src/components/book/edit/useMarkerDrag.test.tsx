@@ -90,12 +90,16 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('useMarkerDrag taps and tiles', () => {
-  it('reports a press that did not move as a tap, once', () => {
-    const { calls } = setup();
+  it('a press that did not move selects the marker, reports one tap and changes nothing else', () => {
+    const { calls, latest } = setup();
     press(stickyNode(), 250, 300);
     release(250, 300);
     expect(calls.tap).toHaveBeenCalledTimes(1);
     expect(calls.tap).toHaveBeenCalledWith('s1', false);
+    expect(calls.select).toHaveBeenCalledWith('s1');
+    expect(calls.begin).not.toHaveBeenCalled();
+    expect(calls.commit).not.toHaveBeenCalled();
+    expect(stickyX(latest)).toBe(40);
   });
 
   it('a tap on the selected marker says it was selected already', () => {
@@ -155,14 +159,6 @@ describe('useMarkerDrag taps and tiles', () => {
     expect(screen.getByTestId('book').dataset.carrying).toBeUndefined();
   });
 
-  it('does not report a drag as a tap', () => {
-    const { calls } = setup({ selected: 's1' });
-    press(stickyNode(), 250, 300);
-    move(300, 310);
-    release(300, 310);
-    expect(calls.tap).not.toHaveBeenCalled();
-  });
-
   it('does not report a press on a handle as a tap', () => {
     const { calls } = setup({ selected: 's1' });
     press(screen.getByRole('button', { name: /rotate/i }), 250, 300);
@@ -214,20 +210,10 @@ describe('useMarkerDrag taps and tiles', () => {
 });
 
 describe('useMarkerDrag', () => {
-  it('a press selects the marker and changes nothing else', () => {
-    const { calls, latest } = setup();
-    press(stickyNode(), 250, 300);
-    release(250, 300);
-    expect(calls.select).toHaveBeenCalledWith('s1');
-    expect(calls.begin).not.toHaveBeenCalled();
-    expect(calls.commit).not.toHaveBeenCalled();
-    expect(stickyX(latest)).toBe(40);
-  });
-
   it.each([
     ['mouse', mouse],
     ['finger', finger],
-  ])('a %s drag moves the sticky, is one history step, and never turns the page', (_name, ptr) => {
+  ])('a %s drag moves the sticky, is one history step, is no tap and never turns the page', (_name, ptr) => {
     const { calls, latest } = setup({ selected: 's1' });
     press(stickyNode(), 250, 300, ptr);
     move(280, 305, ptr);
@@ -238,15 +224,7 @@ describe('useMarkerDrag', () => {
     expect(calls.begin).toHaveBeenCalledTimes(1);
     expect(calls.commit).toHaveBeenCalledTimes(1);
     expect(calls.onTurnStart).not.toHaveBeenCalled();
-  });
-
-  it('a horizontal swipe over a selected sticky drags it and does not start a page turn', () => {
-    const { calls } = setup({ selected: 's1' });
-    press(stickyNode(), 250, 300);
-    move(150, 302);
-    move(50, 304);
-    release(50, 304);
-    expect(calls.onTurnStart).not.toHaveBeenCalled();
+    expect(calls.tap).not.toHaveBeenCalled();
   });
 
   it('stops a far drag half over the spine and at the 45 % cap on the outer side', () => {

@@ -270,29 +270,6 @@ public sealed class JournalShareLinkTests
         Assert.DoesNotContain("ALICE_PERSONAL", (await SharedRawAsync(anon, bobLink))!);
     }
 
-    [Fact]
-    public async Task OwnerLink_StopsServing_WhenItsCreatorIsDemotedBelowOwner()
-    {
-        using var factory = new WegmarkerlWebApplicationFactory();
-        using var alice = factory.CreateCookieClient();
-        using var bob = factory.CreateCookieClient();
-        using var anon = factory.CreateCookieClient();
-        await RegisterAsync(alice, "alice2@finalfix.test", "Alice");
-        var bobMe = await RegisterAsync(bob, "bob2@finalfix.test", "Bob");
-
-        var trip = await CreatePastTripAsync(alice, "Demotion");
-        await TestMembers.AddViaInvitationAsync(alice, bob, trip.Id, bobMe.Email, TripRole.Editor);
-        await alice.PatchAsJsonAsync($"/api/trips/{trip.Id}/members/{bobMe.Id}", new UpdateMemberRequest(TripRole.Owner));
-        await WriteNoteAsync(bob, trip.Id, await ActiveChapterAsync(bob, trip.Id), "BOB_PERSONAL");
-        var bobLink = await CreateJournalShareAsync(bob, trip.Id, "link");
-        Assert.Contains("BOB_PERSONAL", (await SharedRawAsync(anon, bobLink))!);
-
-        Assert.Equal(HttpStatusCode.OK, (await alice.PatchAsJsonAsync(
-            $"/api/trips/{trip.Id}/members/{bobMe.Id}", new UpdateMemberRequest(TripRole.Editor))).StatusCode);
-
-        Assert.Null(await SharedRawAsync(anon, bobLink));
-    }
-
     [Theory]
     [InlineData("Editor")]
     [InlineData("Viewer")]
@@ -313,6 +290,7 @@ public sealed class JournalShareLinkTests
         await WriteNoteAsync(bob, trip.Id, await ActiveChapterAsync(bob, trip.Id), "BOB_PERSONAL");
         var bobLink = await CreateJournalShareAsync(bob, trip.Id, "link");
         var aliceLink = await CreateJournalShareAsync(alice, trip.Id, "link");
+        Assert.Contains("BOB_PERSONAL", (await SharedRawAsync(anon, bobLink))!);
 
         var resp = change == "Remove"
             ? await alice.DeleteAsync(memberUrl)

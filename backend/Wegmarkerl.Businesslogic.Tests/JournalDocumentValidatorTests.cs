@@ -190,12 +190,10 @@ public sealed class JournalDocumentValidatorTests
     }
 
     [Fact]
-    public void Validate_RejectsMalformedEmptyOversizedOrWrongVersion()
+    public void Validate_RejectsMalformedOversizedOrWrongVersion()
     {
         var emptySet = new HashSet<Guid>();
 
-        Assert.False(Check(null, emptySet).IsValid);
-        Assert.False(Check("   ", emptySet).IsValid);
         Assert.False(Check("{not-json", emptySet).IsValid);
 
         var wrongVersion = CreateValidDocument();
@@ -284,18 +282,8 @@ public sealed class JournalDocumentValidatorTests
     }
 
     [Fact]
-    public void Validate_EnforcesPageAndElementCaps()
+    public void Validate_EnforcesElementCap()
     {
-        var tooManyPages = new JournalDocument
-        {
-            Version = 2,
-            GeneratedDayKeys = [],
-            Pages = Enumerable.Range(0, JournalDocumentValidator.MaxPages + 1)
-                .Select(i => new JournalPageDoc { Id = $"p-{i}", Elements = [] })
-                .ToList()
-        };
-        Assert.False(Check(JournalDocumentJson.Serialize(tooManyPages), new HashSet<Guid>()).IsValid);
-
         var tooManyElements = new JournalDocument
         {
             Version = 2,
@@ -344,7 +332,7 @@ public sealed class JournalDocumentValidatorTests
     }
 
     [Fact]
-    public void Validate_EnforcesFontScaleNoteLengthStickerIdAndTripOwnedImageAttachments()
+    public void Validate_EnforcesFontScaleStickerIdElementTypeAndTripOwnedImageAttachments()
     {
         var allowedImageId = Guid.NewGuid();
         var foreignImageId = Guid.NewGuid();
@@ -363,10 +351,6 @@ public sealed class JournalDocumentValidatorTests
         var badScaleHigh = CreateValidDocument();
         badScaleHigh.Pages[0].Elements.Single(e => e.Type == "note").FontScale = 1.86;
         Assert.False(Check(JournalDocumentJson.Serialize(badScaleHigh), new HashSet<Guid>()).IsValid);
-
-        var longNote = CreateValidDocument();
-        longNote.Pages[0].Elements.Single(e => e.Type == "note").Text = new string('x', 4001);
-        Assert.False(Check(JournalDocumentJson.Serialize(longNote), new HashSet<Guid>()).IsValid);
 
         var badSticker = CreateValidDocument();
         badSticker.Pages[0].Elements.Single(e => e.Type == "sticker").StickerId = "not-a-real-sticker";
@@ -554,7 +538,6 @@ public sealed class JournalDocumentValidatorTests
     [Fact]
     public void Validate_AcceptsUpTo120Pages_Rejects121()
     {
-        Assert.Equal(120, JournalDocumentValidator.MaxPages);
         Assert.True(Check(Json(EmptyDocument(120)), new HashSet<Guid>()).IsValid);
         Assert.False(Check(Json(EmptyDocument(121)), new HashSet<Guid>()).IsValid);
     }

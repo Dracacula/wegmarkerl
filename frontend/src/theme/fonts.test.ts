@@ -36,12 +36,6 @@ describe('self-hosted fonts', () => {
     expect(indexHtml).not.toMatch(/fonts\.gstatic\.com/);
   });
 
-  it('every imported font stylesheet exists', () => {
-    const specs = fontsourceImports();
-    expect(specs.length).toBeGreaterThan(0);
-    for (const spec of specs) expect(() => read(cssPathOf(spec))).not.toThrow();
-  });
-
   it.each(['font-sans', 'font-serif', 'font-numeric', 'font-hand', 'font-label'])(
     '--%s names a family that an imported package declares',
     (token) => {

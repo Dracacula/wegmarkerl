@@ -20,21 +20,12 @@ describe('resolveBasemapPreset', () => {
     expect(resolveBasemapPreset('osm', '')).toBe('custom');
   });
 
-  it('includes OpenFreeMap Liberty as the default vector preset with attribution', () => {
-    expect(TILE_PRESETS[0]).toMatchObject({
-      id: 'openfreemap',
-      url: 'https://tiles.openfreemap.org/styles/liberty',
-      attribution: '© OpenFreeMap · © OpenStreetMap contributors',
-      kind: 'vector',
-    });
-    expect(TILE_PRESETS.every((p) => p.attribution.length > 0)).toBe(true);
-  });
-
-  it('offers only keyless styles, each with its verified max zoom', () => {
+  it('offers only keyless styles, each with attribution and its verified max zoom', () => {
     expect(TILE_PRESETS.map((p) => [p.id, p.maxZoom, p.kind])).toEqual([
       ['openfreemap', 19, 'vector'],
       ['osm', 19, 'raster'],
       ['opentopomap', 17, 'raster'],
     ]);
+    expect(TILE_PRESETS.every((p) => p.attribution.length > 0)).toBe(true);
   });
 });

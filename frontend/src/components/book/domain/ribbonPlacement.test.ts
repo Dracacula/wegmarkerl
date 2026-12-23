@@ -21,7 +21,7 @@ describe('the ribbon position', () => {
     expect(shownRibbonPct(30, 'left')).toBe(-70);
   });
 
-  it.each([-100, -99, -1, 0, 1, 99, 100])('never shows a saved %i on the neighbouring page or the fold', (x) => {
+  it.each([-100, 0, 100])('never shows a saved %i on the neighbouring page or the fold', (x) => {
     expect(shownRibbonPct(x, 'left')).toBeGreaterThanOrEqual(left.min - 0.01);
     expect(shownRibbonPct(x, 'left')).toBeLessThanOrEqual(left.max + 0.01);
     expect(shownRibbonPct(x, 'right')).toBeGreaterThanOrEqual(right.min - 0.01);

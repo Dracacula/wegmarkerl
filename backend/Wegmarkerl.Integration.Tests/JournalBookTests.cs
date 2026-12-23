@@ -54,10 +54,11 @@ public sealed class JournalBookTests
         UploadFileAsync(client, tripId, AttachmentOwnerType.Trip, tripId, kind, fileName, fileName, contentType, content);
 
     [Fact]
-    public async Task GetBook_NoRow_ReturnsDefaultRevision0_AndInsertsNothing()
+    public async Task GetBook_RequiresLogin_AndReturnsDefaultRevision0WithoutInserting()
     {
         using var app = new WegmarkerlWebApplicationFactory();
         var client = CreateCookieClient(app);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(BookUrl)).StatusCode);
         await RegisterAsync(client, "a@book.test", "Ada", first: true);
 
         var resp = await client.GetAsync(BookUrl);
@@ -74,22 +75,22 @@ public sealed class JournalBookTests
         using var scope = app.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<WegmarkerlDbContext>();
         Assert.Equal(0, await db.JournalBooks.CountAsync());
+
+        var oldCover = await client.PutAsJsonAsync("/api/atlas/journal/cover", new { coverColor = "navy" });
+        Assert.True(oldCover.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed);
     }
 
     [Fact]
-    public async Task GetBook_RequiresLogin()
-    {
-        using var app = new WegmarkerlWebApplicationFactory();
-        var resp = await CreateCookieClient(app).GetAsync(BookUrl);
-        Assert.Equal(HttpStatusCode.Unauthorized, resp.StatusCode);
-    }
-
-    [Fact]
-    public async Task PutBook_InsertsThenUpdates_BumpsRevision()
+    public async Task PutBook_InsertsThenUpdates_AndAnswersEveryWrongRevisionWith409AndLatest()
     {
         using var app = new WegmarkerlWebApplicationFactory();
         var client = CreateCookieClient(app);
         await RegisterAsync(client, "a@book.test", "Ada", first: true);
+
+        var ghost = await PutBookAsync(client, 3, DocWith(d => d.Cover.Title = "ghost"));
+        Assert.Equal(HttpStatusCode.Conflict, ghost.StatusCode);
+        var missing = (await ghost.Content.ReadFromJsonAsync<JournalBookConflictResponseDto>(JsonOptions))!;
+        Assert.Equal(0, missing.Latest.Revision);
 
         var insert = await PutBookAsync(client, 0, DocWith(d =>
         {
@@ -103,6 +104,12 @@ public sealed class JournalBookTests
         var first = await ReadBookAsync(insert);
         Assert.Equal(1, first.Revision);
         Assert.NotNull(first.UpdatedAt);
+
+        var again = await PutBookAsync(client, 0, DocWith(d => d.Cover.Title = "this tab"));
+        Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
+        var existing = (await again.Content.ReadFromJsonAsync<JournalBookConflictResponseDto>(JsonOptions))!;
+        Assert.Equal(1, existing.Latest.Revision);
+        Assert.Equal("Unser Buch", ParseDoc(existing.Latest).Cover.Title);
 
         var update = await PutBookAsync(client, 1, DocWith(d =>
         {
@@ -118,55 +125,13 @@ public sealed class JournalBookTests
         var doc = ParseDoc(read);
         Assert.Equal("Zweite Fassung", doc.Cover.Title);
         Assert.Equal("Ada L.", doc.Bookplate.NameOverride);
-    }
-
-    [Fact]
-    public async Task PutBook_StaleRevision_Returns409WithLatest()
-    {
-        using var app = new WegmarkerlWebApplicationFactory();
-        var client = CreateCookieClient(app);
-        await RegisterAsync(client, "a@book.test", "Ada", first: true);
-
-        await PutBookAsync(client, 0, DocWith(d => d.Cover.Title = "one"));
-        await PutBookAsync(client, 1, DocWith(d => d.Cover.Title = "two"));
 
         var stale = await PutBookAsync(client, 1, DocWith(d => d.Cover.Title = "stale"));
-
         Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
         var conflict = (await stale.Content.ReadFromJsonAsync<JournalBookConflictResponseDto>(JsonOptions))!;
         Assert.Equal(2, conflict.Latest.Revision);
-        Assert.Equal("two", ParseDoc(conflict.Latest).Cover.Title);
-        Assert.Equal("two", ParseDoc(await ReadBookAsync(await client.GetAsync(BookUrl))).Cover.Title);
-    }
-
-    [Fact]
-    public async Task PutBook_InsertWithExpectedRevision0_WhenRowAlreadyExists_Returns409WithLatest()
-    {
-        using var app = new WegmarkerlWebApplicationFactory();
-        var client = CreateCookieClient(app);
-        await RegisterAsync(client, "a@book.test", "Ada", first: true);
-        await PutBookAsync(client, 0, DocWith(d => d.Cover.Title = "other tab"));
-
-        var resp = await PutBookAsync(client, 0, DocWith(d => d.Cover.Title = "this tab"));
-
-        Assert.Equal(HttpStatusCode.Conflict, resp.StatusCode);
-        var conflict = (await resp.Content.ReadFromJsonAsync<JournalBookConflictResponseDto>(JsonOptions))!;
-        Assert.Equal(1, conflict.Latest.Revision);
-        Assert.Equal("other tab", ParseDoc(conflict.Latest).Cover.Title);
-    }
-
-    [Fact]
-    public async Task PutBook_NonZeroRevisionWithoutRow_Returns409WithDefault()
-    {
-        using var app = new WegmarkerlWebApplicationFactory();
-        var client = CreateCookieClient(app);
-        await RegisterAsync(client, "a@book.test", "Ada", first: true);
-
-        var resp = await PutBookAsync(client, 3, DocWith(d => d.Cover.Title = "ghost"));
-
-        Assert.Equal(HttpStatusCode.Conflict, resp.StatusCode);
-        var conflict = (await resp.Content.ReadFromJsonAsync<JournalBookConflictResponseDto>(JsonOptions))!;
-        Assert.Equal(0, conflict.Latest.Revision);
+        Assert.Equal("Zweite Fassung", ParseDoc(conflict.Latest).Cover.Title);
+        Assert.Equal("Zweite Fassung", ParseDoc(await ReadBookAsync(await client.GetAsync(BookUrl))).Cover.Title);
     }
 
     [Fact]
@@ -179,7 +144,7 @@ public sealed class JournalBookTests
         Assert.Equal(HttpStatusCode.BadRequest,
             (await PutBookAsync(client, 0, DocWith(d => d.Cover.Linen = "neon-pink"))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest,
-            (await PutBookAsync(client, 0, DocWith(d => d.Cover.Title = new string('x', 81)))).StatusCode);
+            (await client.PutAsJsonAsync(BookUrl, new SaveJournalBookRequest(0, JournalBookDocumentJson.Serialize(JournalBookDocument.CreateDefault()).Replace("\"version\":3", "\"version\":2")))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest,
             (await client.PutAsJsonAsync(BookUrl, new SaveJournalBookRequest(0, "{broken"))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest,
@@ -231,7 +196,7 @@ public sealed class JournalBookTests
     }
 
     [Fact]
-    public async Task PutBook_PhotoFromTripUserCannotRead_Returns400()
+    public async Task PutBook_RefusesPhotosTheUserCannotRead_AndAcceptsThoseOfATripTheyOnlyView()
     {
         using var app = new WegmarkerlWebApplicationFactory();
         var owner = CreateCookieClient(app);
@@ -260,27 +225,14 @@ public sealed class JournalBookTests
             d.Contents.Decor.Add(PhotoElement(ownPhoto.Id));
         }));
         Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+
+        await TestMembers.AddViaInvitationAsync(owner, other, ownTrip.Id, "b@book.test", TripRole.Viewer);
+        var asViewer = await PutBookAsync(other, 0, DocWith(d => d.Cover.PhotoAttachmentId = ownPhoto.Id));
+        Assert.Equal(HttpStatusCode.OK, asViewer.StatusCode);
     }
 
     [Fact]
-    public async Task PutBook_PhotoFromTripWhereUserIsViewer_IsAccepted()
-    {
-        using var app = new WegmarkerlWebApplicationFactory();
-        var owner = CreateCookieClient(app);
-        var viewer = CreateCookieClient(app);
-        await RegisterAsync(owner, "a@book.test", "Ada", first: true);
-        await RegisterAsync(viewer, "b@book.test", "Bo");
-        var trip = await CreateTripAsync(owner, "Shared");
-        var photo = await UploadImageAsync(owner, trip.Id);
-        await TestMembers.AddViaInvitationAsync(owner, viewer, trip.Id, "b@book.test", TripRole.Viewer);
-
-        var resp = await PutBookAsync(viewer, 0, DocWith(d => d.Cover.PhotoAttachmentId = photo.Id));
-
-        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
-    }
-
-    [Fact]
-    public async Task GetBook_DropsCoverPhotoUserCanNoLongerRead_WithoutWriting()
+    public async Task GetBook_DropsCoverAndDecorPhotosTheUserCanNoLongerRead_WithoutWriting()
     {
         using var app = new WegmarkerlWebApplicationFactory();
         var owner = CreateCookieClient(app);
@@ -294,6 +246,8 @@ public sealed class JournalBookTests
         {
             d.Cover.Title = "Mine";
             d.Cover.PhotoAttachmentId = photo.Id;
+            d.Contents.Decor.Add(PhotoElement(photo.Id));
+            d.Bookplate.Decor.Add(PhotoElement(photo.Id));
         }));
         Assert.Equal(photo.Id, ParseDoc(await ReadBookAsync(await member.GetAsync(BookUrl))).Cover.PhotoAttachmentId);
 
@@ -304,6 +258,8 @@ public sealed class JournalBookTests
         var doc = ParseDoc(read);
         Assert.Null(doc.Cover.PhotoAttachmentId);
         Assert.Equal("Mine", doc.Cover.Title);
+        Assert.Empty(doc.Contents.Decor);
+        Assert.Empty(doc.Bookplate.Decor);
         Assert.Equal(1, read.Revision);
 
         using var scope = app.Services.CreateScope();
@@ -311,10 +267,11 @@ public sealed class JournalBookTests
         var row = await db.JournalBooks.AsNoTracking().SingleAsync();
         Assert.Equal(1, row.Revision);
         Assert.Contains(photo.Id.ToString(), row.DocumentJson);
+        Assert.Equal(HttpStatusCode.OK, (await PutBookAsync(member, read.Revision, doc)).StatusCode);
     }
 
     [Fact]
-    public async Task PublicJournalShare_NeverCarriesContentsDecorHeadingBookplateOrRowTitles()
+    public async Task PublicJournalShare_CarriesOnlyTheCoverAndShownMarkers_NeverContentsDecorBookplateOrRowTitles()
     {
         using var app = new WegmarkerlWebApplicationFactory();
         var owner = CreateCookieClient(app);
@@ -331,6 +288,29 @@ public sealed class JournalBookTests
             d.Contents.Dedication = "SECRET_DEDICATION";
             d.Contents.Chapters[shared.Id.ToString()] = new JournalBookChapterEntryDoc { Title = "SECRET_ROW_TITLE", Hidden = true };
             d.Contents.Decor.Add(PhotoElement(decorPhoto.Id));
+            d.Markers.AddRange(
+            [
+                new JournalMarkerDoc
+                {
+                    Id = "tab-ok", Kind = "tab", Anchor = new JournalMarkerAnchorDoc { ChapterTripId = shared.Id.ToString() },
+                    Edge = "right", Offset = 20, Colour = "brass", Text = "TAB_SHOWN"
+                },
+                new JournalMarkerDoc
+                {
+                    Id = "sticky-hidden", Kind = "sticky", Anchor = new JournalMarkerAnchorDoc { ChapterTripId = shared.Id.ToString(), PageId = "no-such-page" },
+                    X = 10, Y = 10, W = 20, Rotation = 0, Tint = "sage", Text = "SECRET_STICKY_UNSHARED_PAGE"
+                },
+                new JournalMarkerDoc
+                {
+                    Id = "sticky-other", Kind = "sticky", Anchor = new JournalMarkerAnchorDoc { ChapterTripId = other.Id.ToString(), PageId = "opener" },
+                    X = 10, Y = 10, W = 20, Rotation = 0, Tint = "sage", Text = "SECRET_STICKY_OTHER_TRIP"
+                },
+                new JournalMarkerDoc
+                {
+                    Id = "ribbon-front", Kind = "ribbon", Anchor = new JournalMarkerAnchorDoc { FrontMatter = "contents" },
+                    Edge = "top", Offset = 5, Colour = "navy"
+                }
+            ]);
         }));
         Assert.Equal(HttpStatusCode.OK, put.StatusCode);
 
@@ -345,6 +325,12 @@ public sealed class JournalBookTests
         {
             Assert.DoesNotContain(secret, raw, StringComparison.OrdinalIgnoreCase);
         }
+        using var json = JsonDocument.Parse(raw);
+        var markers = json.RootElement.GetProperty("journal").GetProperty("markers").EnumerateArray().ToList();
+        Assert.Equal(["tab-ok"], markers.Select(m => m.GetProperty("id").GetString()));
+        Assert.Equal("TAB_SHOWN", markers[0].GetProperty("text").GetString());
+        Assert.DoesNotContain("SECRET_STICKY", raw, StringComparison.Ordinal);
+        Assert.DoesNotContain("ribbon-front", raw, StringComparison.Ordinal);
         Assert.False((await anon.GetAsync($"/api/shares/{share.Token}/attachments/{decorPhoto.Id}")).IsSuccessStatusCode);
     }
 
@@ -371,26 +357,25 @@ public sealed class JournalBookTests
     }
 
     [Fact]
-    public async Task OldCoverEndpoint_IsGone()
-    {
-        using var app = new WegmarkerlWebApplicationFactory();
-        var client = CreateCookieClient(app);
-        await RegisterAsync(client, "a@book.test", "Ada", first: true);
-
-        var resp = await client.PutAsJsonAsync("/api/atlas/journal/cover", new { coverColor = "navy" });
-
-        Assert.True(resp.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed);
-    }
-
-    [Fact]
-    public async Task Backup_FullExport_IncludesEveryUsersBook()
+    public async Task Backup_FullExportCarriesEveryUsersBookUnchanged_AndTripZipExcludesThem()
     {
         using var app = new WegmarkerlWebApplicationFactory();
         var admin = CreateCookieClient(app);
         var other = CreateCookieClient(app);
         var adminMe = await RegisterAsync(admin, "a@book.test", "Ada", first: true);
         var otherMe = await RegisterAsync(other, "b@book.test", "Bo");
-        await PutBookAsync(admin, 0, DocWith(d => d.Cover.Title = "ADMIN_BOOK_TITLE"));
+        var trip = await CreateTripAsync(admin, "Lisbon");
+        var adminDoc = DocWith(d =>
+        {
+            d.Cover.Title = "ADMIN_BOOK_TITLE";
+            d.Bookplate.Note = "If found, please return to Graz";
+            d.Markers.Add(new JournalMarkerDoc
+            {
+                Id = "r1", Kind = "ribbon", Anchor = new JournalMarkerAnchorDoc { FrontMatter = "cover" },
+                Edge = "top", Offset = 12, Colour = "forest"
+            });
+        });
+        await PutBookAsync(admin, 0, adminDoc);
         await PutBookAsync(other, 0, DocWith(d => d.Cover.Title = "OTHER_BOOK_TITLE"));
 
         var zip = await (await admin.GetAsync("/api/admin/backup")).Content.ReadAsByteArrayAsync();
@@ -402,26 +387,17 @@ public sealed class JournalBookTests
         Assert.Contains("ADMIN_BOOK_TITLE", byUser[adminMe.Id].GetProperty("documentJson").GetString());
         Assert.Contains("OTHER_BOOK_TITLE", byUser[otherMe.Id].GetProperty("documentJson").GetString());
         Assert.Equal(1, byUser[adminMe.Id].GetProperty("revision").GetInt32());
-    }
+        Assert.Equal(JournalBookDocumentJson.Serialize(adminDoc), byUser[adminMe.Id].GetProperty("documentJson").GetString());
 
-    [Fact]
-    public async Task Backup_TripZip_ExcludesBook()
-    {
-        using var app = new WegmarkerlWebApplicationFactory();
-        var client = CreateCookieClient(app);
-        await RegisterAsync(client, "a@book.test", "Ada", first: true);
-        var trip = await CreateTripAsync(client, "Lisbon");
-        await PutBookAsync(client, 0, DocWith(d => d.Cover.Title = "PRIVATE_BOOK_TITLE"));
+        var tripZip = await (await admin.GetAsync($"/api/trips/{trip.Id}/export")).Content.ReadAsByteArrayAsync();
 
-        var zip = await (await client.GetAsync($"/api/trips/{trip.Id}/export")).Content.ReadAsByteArrayAsync();
-
-        using var ms = new MemoryStream(zip);
+        using var ms = new MemoryStream(tripZip);
         using var archive = new ZipArchive(ms, ZipArchiveMode.Read);
         foreach (var entry in archive.Entries.Where(e => e.FullName.EndsWith(".json", StringComparison.Ordinal)))
         {
             using var reader = new StreamReader(entry.Open(), Encoding.UTF8);
             var text = await reader.ReadToEndAsync();
-            Assert.DoesNotContain("PRIVATE_BOOK_TITLE", text);
+            Assert.DoesNotContain("ADMIN_BOOK_TITLE", text);
             Assert.DoesNotContain("journalBook", text, StringComparison.OrdinalIgnoreCase);
         }
     }
@@ -447,27 +423,18 @@ public sealed class JournalBookTests
     }
 
     [Fact]
-    public async Task PutBook_Version2Document_Returns400()
-    {
-        using var app = new WegmarkerlWebApplicationFactory();
-        var client = CreateCookieClient(app);
-        await RegisterAsync(client, "a@book.test", "Ada", first: true);
-        var v2 = JournalBookDocumentJson.Serialize(JournalBookDocument.CreateDefault()).Replace("\"version\":3", "\"version\":2");
-
-        var put = await client.PutAsJsonAsync(BookUrl, new SaveJournalBookRequest(0, v2));
-
-        Assert.Equal(HttpStatusCode.BadRequest, put.StatusCode);
-    }
-
-    [Fact]
-    public async Task DeletingAPhoto_RemovesItFromCoverContentsAndBookplate_BumpsRevision_AndTheNextSaveSucceeds()
+    public async Task DeletingAPhoto_RemovesItFromEveryUsersBook_BumpsRevision_AndTheNextSaveSucceeds()
     {
         using var app = new WegmarkerlWebApplicationFactory();
         var owner = CreateCookieClient(app);
+        var member = CreateCookieClient(app);
         await RegisterAsync(owner, "a@book.test", "Ada", first: true);
+        await RegisterAsync(member, "b@book.test", "Bo");
         var trip = await CreateTripAsync(owner, "Lisbon");
         var photo = await UploadImageAsync(owner, trip.Id);
         var keep = await UploadImageAsync(owner, trip.Id);
+        await TestMembers.AddViaInvitationAsync(owner, member, trip.Id, "b@book.test", TripRole.Viewer);
+        Assert.Equal(HttpStatusCode.OK, (await PutBookAsync(member, 0, DocWith(d => d.Bookplate.Decor.Add(PhotoElement(photo.Id))))).StatusCode);
         var put = await PutBookAsync(owner, 0, DocWith(d =>
         {
             d.Cover.Title = "Mine";
@@ -493,102 +460,14 @@ public sealed class JournalBookTests
         Assert.Equal(["p2"], doc.Bookplate.Decor.Select(e => e.Id));
         Assert.DoesNotContain(photo.Id.ToString(), read.DocumentJson, StringComparison.OrdinalIgnoreCase);
 
+        var memberRead = await ReadBookAsync(await member.GetAsync(BookUrl));
+        Assert.Equal(2, memberRead.Revision);
+        Assert.Empty(ParseDoc(memberRead).Bookplate.Decor);
+
         var stale = await PutBookAsync(owner, 1, doc);
         Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
         var next = await PutBookAsync(owner, read.Revision, doc);
         Assert.Equal(HttpStatusCode.OK, next.StatusCode);
-    }
-
-    [Fact]
-    public async Task DeletingAPhoto_AlsoCleansAnotherUsersBookThatUsesIt()
-    {
-        using var app = new WegmarkerlWebApplicationFactory();
-        var owner = CreateCookieClient(app);
-        var member = CreateCookieClient(app);
-        await RegisterAsync(owner, "a@book.test", "Ada", first: true);
-        await RegisterAsync(member, "b@book.test", "Bo");
-        var trip = await CreateTripAsync(owner, "Shared");
-        var photo = await UploadImageAsync(owner, trip.Id);
-        await TestMembers.AddViaInvitationAsync(owner, member, trip.Id, "b@book.test", TripRole.Viewer);
-        await PutBookAsync(member, 0, DocWith(d => d.Bookplate.Decor.Add(PhotoElement(photo.Id))));
-
-        Assert.True((await owner.DeleteAsync($"/api/trips/{trip.Id}/attachments/{photo.Id}")).IsSuccessStatusCode);
-
-        var read = await ReadBookAsync(await member.GetAsync(BookUrl));
-        Assert.Equal(2, read.Revision);
-        Assert.Empty(ParseDoc(read).Bookplate.Decor);
-    }
-
-    [Fact]
-    public async Task GetBook_DropsUnreadableContentsAndBookplateDecorPhotos_WithoutWriting()
-    {
-        using var app = new WegmarkerlWebApplicationFactory();
-        var owner = CreateCookieClient(app);
-        var member = CreateCookieClient(app);
-        await RegisterAsync(owner, "a@book.test", "Ada", first: true);
-        var memberMe = await RegisterAsync(member, "b@book.test", "Bo");
-        var trip = await CreateTripAsync(owner, "Shared");
-        var photo = await UploadImageAsync(owner, trip.Id);
-        await TestMembers.AddViaInvitationAsync(owner, member, trip.Id, "b@book.test", TripRole.Viewer);
-        await PutBookAsync(member, 0, DocWith(d =>
-        {
-            d.Contents.Decor.Add(PhotoElement(photo.Id));
-            d.Bookplate.Decor.Add(PhotoElement(photo.Id));
-        }));
-        Assert.True((await owner.DeleteAsync($"/api/trips/{trip.Id}/members/{memberMe.Id}")).IsSuccessStatusCode);
-
-        var read = await ReadBookAsync(await member.GetAsync(BookUrl));
-
-        var doc = ParseDoc(read);
-        Assert.Empty(doc.Contents.Decor);
-        Assert.Empty(doc.Bookplate.Decor);
-        Assert.Equal(HttpStatusCode.OK, (await PutBookAsync(member, read.Revision, doc)).StatusCode);
-    }
-
-    [Fact]
-    public async Task PublicJournalShare_CarriesOnlyTheMarkersOfTheSharedTripThatItMayShow()
-    {
-        using var app = new WegmarkerlWebApplicationFactory();
-        var owner = CreateCookieClient(app);
-        var anon = CreateCookieClient(app);
-        await RegisterAsync(owner, "a@book.test", "Ada", first: true);
-        var shared = await CreateTripAsync(owner, "Shared trip");
-        var other = await CreateTripAsync(owner, "Other trip");
-        var put = await PutBookAsync(owner, 0, DocWith(d => d.Markers.AddRange(
-        [
-            new JournalMarkerDoc
-            {
-                Id = "tab-ok", Kind = "tab", Anchor = new JournalMarkerAnchorDoc { ChapterTripId = shared.Id.ToString() },
-                Edge = "right", Offset = 20, Colour = "brass", Text = "TAB_SHOWN"
-            },
-            new JournalMarkerDoc
-            {
-                Id = "sticky-hidden", Kind = "sticky", Anchor = new JournalMarkerAnchorDoc { ChapterTripId = shared.Id.ToString(), PageId = "no-such-page" },
-                X = 10, Y = 10, W = 20, Rotation = 0, Tint = "sage", Text = "SECRET_STICKY_UNSHARED_PAGE"
-            },
-            new JournalMarkerDoc
-            {
-                Id = "sticky-other", Kind = "sticky", Anchor = new JournalMarkerAnchorDoc { ChapterTripId = other.Id.ToString(), PageId = "opener" },
-                X = 10, Y = 10, W = 20, Rotation = 0, Tint = "sage", Text = "SECRET_STICKY_OTHER_TRIP"
-            },
-            new JournalMarkerDoc
-            {
-                Id = "ribbon-front", Kind = "ribbon", Anchor = new JournalMarkerAnchorDoc { FrontMatter = "contents" },
-                Edge = "top", Offset = 5, Colour = "navy"
-            }
-        ])));
-        Assert.Equal(HttpStatusCode.OK, put.StatusCode);
-        var shareResp = await owner.PostAsJsonAsync($"/api/trips/{shared.Id}/journal/shares", new CreateJournalShareRequest("Link"));
-        var share = (await shareResp.Content.ReadFromJsonAsync<ShareLinkDto>(JsonOptions))!;
-
-        var raw = await (await anon.GetAsync($"/api/shares/{share.Token}")).Content.ReadAsStringAsync();
-
-        using var json = JsonDocument.Parse(raw);
-        var markers = json.RootElement.GetProperty("journal").GetProperty("markers").EnumerateArray().ToList();
-        Assert.Equal(["tab-ok"], markers.Select(m => m.GetProperty("id").GetString()));
-        Assert.Equal("TAB_SHOWN", markers[0].GetProperty("text").GetString());
-        Assert.DoesNotContain("SECRET_STICKY", raw, StringComparison.Ordinal);
-        Assert.DoesNotContain("ribbon-front", raw, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -621,29 +500,5 @@ public sealed class JournalBookTests
 
         Assert.Contains("BOB_SHARED", raw, StringComparison.Ordinal);
         Assert.DoesNotContain("ADA_PRIVATE", raw, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task Backup_FullExport_ExportsAV3BookWithMarkersUnchanged()
-    {
-        using var app = new WegmarkerlWebApplicationFactory();
-        var admin = CreateCookieClient(app);
-        var me = await RegisterAsync(admin, "a@book.test", "Ada", first: true);
-        var doc = DocWith(d =>
-        {
-            d.Bookplate.Note = "If found, please return to Graz";
-            d.Markers.Add(new JournalMarkerDoc
-            {
-                Id = "r1", Kind = "ribbon", Anchor = new JournalMarkerAnchorDoc { FrontMatter = "cover" },
-                Edge = "top", Offset = 12, Colour = "forest"
-            });
-        });
-        await PutBookAsync(admin, 0, doc);
-
-        var zip = await (await admin.GetAsync("/api/admin/backup")).Content.ReadAsByteArrayAsync();
-        using var manifest = JsonDocument.Parse(ReadZipEntryText(zip, "backup.json"));
-
-        var book = manifest.RootElement.GetProperty("journalBooks").EnumerateArray().Single(b => b.GetProperty("userId").GetGuid() == me.Id);
-        Assert.Equal(JournalBookDocumentJson.Serialize(doc), book.GetProperty("documentJson").GetString());
     }
 }

@@ -110,17 +110,6 @@ describe('JournalBook', () => {
   });
   afterEach(() => vi.clearAllMocks());
 
-  it('desktop shows two book-page elements, phone shows one', async () => {
-    stubViewport({ desktop: true });
-    const desktop = await mounted(TRIP_A);
-    expect(screen.getAllByTestId('book-page')).toHaveLength(2);
-    desktop.unmount();
-
-    stubViewport({ desktop: false });
-    await mounted(TRIP_A);
-    expect(screen.getAllByTestId('book-page')).toHaveLength(1);
-  });
-
   it('ArrowRight advances one spread on desktop and one page on phone', async () => {
     stubViewport({ desktop: true });
     const desktop = await mounted(TRIP_A);
@@ -140,9 +129,10 @@ describe('JournalBook', () => {
     await settled(pageKeys, [`${TRIP_A}:a-op`]);
   });
 
-  it('chapter tab jumps to that chapter opener', async () => {
+  it('on the desktop there is no flag strip, and a chapter tab jumps to that chapter opener', async () => {
     stubViewport({ desktop: true });
     await mounted(TRIP_A);
+    expect(screen.queryByTestId('chapter-flags')).toBeNull();
     const tab = screen.getAllByTestId('chapter-tab').find((el) => el.textContent?.includes('Trip B'));
     expect(tab).toBeDefined();
     fireEvent.click(tab!);
@@ -157,15 +147,6 @@ describe('JournalBook', () => {
     fireEvent.click(screen.getByTestId('chapter-flags'));
     const names = (await screen.findAllByTestId('phone-chapter')).map((el) => el.textContent);
     expect(names).toEqual(['Contents', 'Trip A', 'Trip B']);
-  });
-
-  it('on the desktop there is no flag strip, the tabs carry the chapter colours', async () => {
-    stubViewport({ desktop: true });
-    await mounted(TRIP_A);
-    expect(screen.queryByTestId('chapter-flags')).toBeNull();
-    const [a, b] = screen.getAllByTestId('chapter-tab');
-    expect(a.style.background).toContain('--book-tab-forest');
-    expect(b.style.background).toContain('--book-tab-navy');
   });
 
   it('photo click opens lightbox, Escape closes it and returns focus', async () => {
@@ -213,14 +194,6 @@ describe('JournalBook', () => {
     expect(screen.getByTestId('book-turn-next')).toHaveAccessibleName('Next pages');
     expect(screen.queryByTestId('book-edge-next')).toBeNull();
     expect(screen.queryByTestId('book-edge-prev')).toBeNull();
-  });
-
-  it('shows a loading state and no pages until both documents have loaded', async () => {
-    stubViewport({ desktop: true });
-    mocks.book.mockReturnValue(new Promise(() => {}));
-    mount(TRIP_A);
-    expect(await screen.findByTestId('book-loading')).toBeInTheDocument();
-    expect(screen.queryByTestId('book-page')).toBeNull();
   });
 
   it('on a phone the today ribbon opens today, also from the closed book', async () => {
@@ -345,15 +318,6 @@ describe('JournalBook', () => {
     await settled(pageKeys, [`${TRIP_B}:b-op`, `${TRIP_B}:b-d0`]);
   });
 
-  it('the closed cover shows the default title and the inside cover shows the bookplate', async () => {
-    stubViewport({ desktop: true });
-    await mounted();
-    expect(screen.getByTestId('book-cover-title')).toHaveTextContent('My journal');
-    fireEvent.keyDown(window, { key: 'ArrowRight' });
-    await waitFor(() => expect(screen.queryByTestId('book-board')).toBeNull());
-    expect(screen.getByTestId('book-bookplate')).toBeInTheDocument();
-  });
-
   describe('page turn', () => {
     const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
     const paper = () => screen.getAllByTestId('book-page').find((el) => !el.closest(LAYERS))!;
@@ -393,15 +357,6 @@ describe('JournalBook', () => {
       await waitFor(() => expect(screen.queryByTestId('book-fade')).toBeNull());
     });
 
-    it('the closed cover opens as a board, not as a peel', async () => {
-      stubViewport({ desktop: true });
-      await mounted();
-      fireEvent.keyDown(window, { key: 'ArrowRight' });
-      expect(screen.getByTestId('book-board')).toBeInTheDocument();
-      expect(screen.queryByTestId('book-turn')).toBeNull();
-      await waitFor(() => expect(screen.queryByTestId('book-board')).toBeNull());
-    });
-
     it('the frame slides with the cover board: closed offset at the start, rest at the end, and back when closing', async () => {
       stubViewport({ desktop: true });
       await mounted();
@@ -416,13 +371,14 @@ describe('JournalBook', () => {
       expect(frame().style.transform).toBe('');
     });
 
-    it('the left half is empty desk while the cover board swings, in both directions', async () => {
+    it('the closed cover swings open and shut as a board, not a peel: endpaper on its inner face, empty desk on the left while it moves', async () => {
       stubViewport({ desktop: true });
       await mounted();
       expect(screen.queryByTestId('book-leaf-left')).toBeNull();
 
       fireEvent.keyDown(window, { key: 'ArrowRight' });
-      expect(screen.getByTestId('book-board')).toBeInTheDocument();
+      expect(within(screen.getByTestId('book-board')).getByTestId('book-bookplate')).toBeInTheDocument();
+      expect(screen.queryByTestId('book-turn')).toBeNull();
       expect(screen.queryByTestId('book-leaf-left')).toBeNull();
       expect(screen.getByTestId('book-left-void')).toBeInTheDocument();
       expect(screen.getByTestId('book-case')).toHaveAttribute('data-half', 'right');
@@ -438,14 +394,6 @@ describe('JournalBook', () => {
       expect(screen.queryByTestId('book-leaf-left')).toBeNull();
       await waitFor(() => expect(screen.queryByTestId('book-board')).toBeNull());
       expect(screen.queryByTestId('book-leaf-left')).toBeNull();
-    });
-
-    it('the inner face of the swinging board is the endpaper the reader sees once it has landed', async () => {
-      stubViewport({ desktop: true });
-      await mounted();
-      fireEvent.keyDown(window, { key: 'ArrowRight' });
-      expect(within(screen.getByTestId('book-board')).getByTestId('book-bookplate')).toBeInTheDocument();
-      await waitFor(() => expect(screen.queryByTestId('book-board')).toBeNull());
     });
 
     it('a later press still starts a turn after an orphaned press', async () => {

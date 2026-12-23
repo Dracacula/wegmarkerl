@@ -96,6 +96,7 @@ describe('SharedJournalBook', () => {
     expect(kinds()).toEqual(['opener', 'day']);
     expect(screen.queryByTestId('book-contents')).toBeNull();
     expect(screen.queryByTestId('book-endpaper')).toBeNull();
+    expect(screen.queryByTestId('book-begins-on')).toBeNull();
   });
 
   it('draws a sticky only on its shared page and keeps it inert', async () => {
@@ -132,12 +133,6 @@ describe('SharedJournalBook', () => {
     }
   });
 
-  it('has no begins-on line when beginsOn is null', async () => {
-    open(journal());
-    await openBook();
-    expect(screen.queryByTestId('book-begins-on')).toBeNull();
-  });
-
   it.each([true, false])('has no design toggle or tray (desktop %s)', async (desktop) => {
     stubViewport({ desktop, reducedMotion: true });
     open(journal());
@@ -169,21 +164,11 @@ describe('SharedJournalBook', () => {
     expect(screen.getByTestId('book-cover-title')).toHaveTextContent('Lisbon notes');
   });
 
-  it.each(['label', 'photo'])('a %s front without a name line draws no empty plate', (front) => {
-    open(journal({ cover: cover({ front, nameLine: null, photoAttachmentId: null }) }));
-    expect(screen.queryByTestId('book-cover-label')).toBeNull();
-    expect(screen.queryByTestId('book-cover-window')).toBeNull();
-  });
-
-  it('cover photo comes through the share token', () => {
-    open(journal({ cover: cover({ photoAttachmentId: 'att-1' }) }));
-    const window = screen.getByTestId('book-cover-window');
-    expect(within(window).getByRole('img')).toHaveAttribute('src', `/api/shares/${TOKEN}/attachments/att-1?size=page`);
-  });
-
-  it('the cover photo shows the crop and the book the foil its owner chose', () => {
+  it('the cover photo comes through the share token, with the crop and the foil its owner chose', () => {
     open(journal({ cover: cover({ foil: 'silver', photoAttachmentId: 'att-1', photoFit: { x: 0.5, y: 0.5, zoom: 2 } }) }));
-    expect(within(screen.getByTestId('book-cover-window')).getByRole('img')).toHaveStyle({ width: '200%' });
+    const image = within(screen.getByTestId('book-cover-window')).getByRole('img');
+    expect(image).toHaveAttribute('src', `/api/shares/${TOKEN}/attachments/att-1?size=page`);
+    expect(image).toHaveStyle({ width: '200%' });
     expect(document.documentElement.dataset.bookFoil).toBe('silver');
   });
 

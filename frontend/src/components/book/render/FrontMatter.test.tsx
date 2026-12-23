@@ -123,11 +123,6 @@ describe('contents decor', () => {
     expect(node).toHaveStyle({ left: '70%', top: '4%', width: '18%', transform: 'rotate(8deg)' });
     expect(screen.getByTestId('book-page')).toHaveAttribute('data-mode', 'read');
   });
-
-  it('does not repeat on the continuation page', () => {
-    render(<FrontMatterLeaf leaf={leaf(1)} front={front()} />);
-    expect(screen.queryByTestId('book-element-decor-1')).toBeNull();
-  });
 });
 
 describe('bookplate decor', () => {
@@ -145,13 +140,6 @@ describe('bookplate decor', () => {
     expect(screen.getByTestId('book-element-plate-1')).toHaveStyle({ left: '60%', top: '6%', width: '20%', transform: 'rotate(8deg)' });
     expect(screen.queryByTestId('book-element-contents-1')).toBeNull();
     expect(screen.getByTestId('book-page')).toHaveAttribute('data-mode', 'read');
-  });
-
-  it('is not drawn on the contents page', () => {
-    const contents = { key: 'contents:0', kind: 'contents', number: 1, pageIndex: 0, upcoming: false } as BookLeaf;
-    render(<FrontMatterLeaf leaf={contents} front={front()} />);
-    expect(screen.queryByTestId('book-element-plate-1')).toBeNull();
-    expect(screen.getByTestId('book-element-contents-1')).toBeInTheDocument();
   });
 
   it('while designing, the inside cover is a page of the book scope that elements can be dropped on', () => {

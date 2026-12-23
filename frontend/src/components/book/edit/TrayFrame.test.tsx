@@ -22,7 +22,7 @@ function frame(active: string, onSelect = vi.fn(), variant: 'desk' | 'sheet' | '
 }
 
 describe('TrayFrame', () => {
-  it('draws one tab per entry of its data, the active one selected, and the panel it labels', () => {
+  it('draws one tab per entry of its data, the active one selected, and the panel it labels as one sideways row at the desk height', () => {
     frame('b');
     const tabs = screen.getAllByRole('tab');
     expect(tabs.map((tab) => tab.textContent)).toEqual(['Alpha', 'Beta', 'Gamma']);
@@ -30,6 +30,11 @@ describe('TrayFrame', () => {
     expect(screen.getByTestId('tray-tab-a')).toHaveAttribute('aria-selected', 'false');
     expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'tray-tab-b');
     expect(screen.getByTestId('content')).toHaveTextContent('b');
+    const panel = screen.getByTestId('tray-panel');
+    expect(screen.getByTestId('tray').style.height).toBe(`${TRAY.desk.h}px`);
+    expect(panel.className).toContain('overflow-x-auto');
+    expect(panel.className).toContain('overflow-y-hidden');
+    expect(panel.className).not.toContain('flex-wrap');
   });
 
   it.each([
@@ -49,56 +54,6 @@ describe('TrayFrame', () => {
     screen.getByTestId('tray-tab-b').getBoundingClientRect = () => tab as DOMRect;
     rerender(view('b'));
     expect(row.scrollLeft).toBe(to);
-  });
-
-  it('selects by click and moves with the arrow keys, wrapping at the ends, Home and End', () => {
-    const onSelect = frame('a');
-    fireEvent.click(screen.getByTestId('tray-tab-c'));
-    expect(onSelect).toHaveBeenLastCalledWith('c');
-
-    const a = screen.getByTestId('tray-tab-a');
-    fireEvent.keyDown(a, { key: 'ArrowRight' });
-    expect(onSelect).toHaveBeenLastCalledWith('b');
-    fireEvent.keyDown(a, { key: 'ArrowLeft' });
-    expect(onSelect).toHaveBeenLastCalledWith('c');
-    fireEvent.keyDown(a, { key: 'End' });
-    expect(onSelect).toHaveBeenLastCalledWith('c');
-    fireEvent.keyDown(screen.getByTestId('tray-tab-c'), { key: 'Home' });
-    expect(onSelect).toHaveBeenLastCalledWith('a');
-    expect(document.activeElement).toBe(screen.getByTestId('tray-tab-a'));
-  });
-
-  it('every tab is the app segmented control on the paper edge: one selected style, no tint, no dot, icon kept', () => {
-    render(
-      <TrayFrame variant="desk" label="Toolbox" tabs={[{ ...TABS[0], icon: <svg data-testid="icon-a" /> }, { ...TABS[1], icon: <svg data-testid="icon-b" /> }]} active="a" onSelect={vi.fn()}>
-        {() => null}
-      </TrayFrame>
-    );
-    expect(screen.getByTestId('tray-tab-a').parentElement?.className).toContain('--book-paper-edge');
-    expect(screen.getByTestId('tray-tab-a').className).toContain('--book-pop');
-    expect(screen.getByTestId('tray-tab-b').className).not.toContain('--book-pop');
-    expect(screen.getByTestId('tray-tab-a').querySelector('i')).toBeNull();
-    expect(screen.getByTestId('icon-a')).toBeInTheDocument();
-    expect(screen.getByTestId('icon-b')).toBeInTheDocument();
-  });
-
-  it('has a 1px hairline edge and the tray shadow token instead of a coloured rule', () => {
-    frame('a');
-    const tray = screen.getByTestId('tray');
-    expect(screen.queryByTestId('tray-rule')).toBeNull();
-    expect(tray.querySelector(':scope > [aria-hidden="true"].absolute')).toBeNull();
-    expect(tray.style.borderTopWidth).toBe('1px');
-    expect(tray.style.borderTopStyle).toBe('solid');
-    expect(tray.style.boxShadow).toBe('var(--book-shadow-tray)');
-  });
-
-  it.each(['a', 'b', 'c'])('the desk tray has the one height from the config on tab %s, and one row that scrolls sideways', (active) => {
-    frame(active);
-    const panel = screen.getByTestId('tray-panel');
-    expect(screen.getByTestId('tray').style.height).toBe(`${TRAY.desk.h}px`);
-    expect(panel.className).toContain('overflow-x-auto');
-    expect(panel.className).toContain('overflow-y-hidden');
-    expect(panel.className).not.toContain('flex-wrap');
   });
 
   it('the desk row has room for a whole tile under the tabs and the top hairline', () => {
@@ -137,20 +92,5 @@ describe('TrayFrame', () => {
     if (press) fireEvent.pointerDown(tile);
     fireEvent.focus(tile);
     expect(row.scrollLeft).toBe(to);
-  });
-
-  it('the side column has a 1px hairline edge', () => {
-    frame('a', vi.fn(), 'side');
-    const tray = screen.getByTestId('tray');
-    expect(tray.style.borderLeftWidth).toBe('1px');
-    expect(tray.style.boxShadow).toBe('var(--book-shadow-tray-side)');
-  });
-
-  it('the phone sheet pulls up and down by its handle', () => {
-    frame('a', vi.fn(), 'sheet');
-    const handle = screen.getByTestId('tray-handle');
-    expect(screen.getByTestId('tray-panel')).toHaveAttribute('data-expanded', 'false');
-    fireEvent.click(handle);
-    expect(screen.getByTestId('tray-panel')).toHaveAttribute('data-expanded', 'true');
   });
 });

@@ -76,13 +76,16 @@ const elementNodes = () => screen.getAllByTestId(/^book-element-/).map((n) => n.
 describe('tray in design mode', () => {
   afterEach(() => vi.clearAllMocks());
 
-  it('Layouts tab is first and titled for the current day', async () => {
+  it('the tray only exists while designing, with the Layouts tab first and titled for the current day', async () => {
     await mounted();
+    expect(screen.queryByTestId('tray')).toBeNull();
     await enterDesign();
     const tabs = await screen.findAllByRole('tab');
     expect(tabs[0]).toHaveAccessibleName('Layouts for Day 1');
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
     expect(tabs.map((t) => t.getAttribute('data-testid'))).toEqual(['tray-tab-layouts', 'tray-tab-trip', 'tray-tab-memories', 'tray-tab-decor', 'tray-tab-page-markers', 'tray-tab-page-chapter-tab']);
+    fireEvent.click(screen.getByTestId('read-toggle'));
+    await waitFor(() => expect(screen.queryByTestId('tray')).toBeNull());
   });
 
   it('the chapter tab is opened by hand, picks a colour and divider on the fore-edge tab, and undo restores them', async () => {
@@ -205,15 +208,6 @@ describe('tray in design mode', () => {
     expect(await screen.findByTestId('book-element-photo-1', {}, { timeout: 3000 })).toBeInTheDocument();
   });
 
-  it('the tray only exists while designing', async () => {
-    await mounted();
-    expect(screen.queryByTestId('tray')).toBeNull();
-    await enterDesign();
-    expect(await screen.findByTestId('tray')).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('read-toggle'));
-    await waitFor(() => expect(screen.queryByTestId('tray')).toBeNull());
-  });
-
   it('tap on note adds it into the first free note slot', async () => {
     const layoutPage = page('d0', 'day', { dayId: DAY0, dayNumber: 1, layoutId: 'photo-note.v1' }, [{ ...photo, slotId: 'p1', x: 10, y: 14, w: 80, h: 46 } as JournalElement]);
     await mounted({ pages: [page('op', 'opener'), layoutPage] });
@@ -226,16 +220,6 @@ describe('tray in design mode', () => {
     expect(added.style.left).toBe(`${slot.x}%`);
     expect(added.style.top).toBe(`${slot.y}%`);
     expect(added.style.width).toBe(`${slot.w}%`);
-  });
-
-  it('a tapped item is undone in one step', async () => {
-    await mounted();
-    await enterDesign();
-    openTab('memories');
-    fireEvent.click(await screen.findByTestId('tray-item-quote'));
-    await waitFor(() => expect(elementNodes()).toHaveLength(4));
-    fireEvent.click(screen.getByTestId('design-undo'));
-    await waitFor(() => expect(elementNodes()).toHaveLength(3));
   });
 
   it('map item is disabled when the chapter already has a map', async () => {
@@ -328,9 +312,14 @@ describe('photos from the tray', () => {
     expect(photoSrc(added)).toContain('att-2');
   });
 
-  it('Replace on a photo swaps the attachment through history', async () => {
+  it('only photos offer Replace, and it swaps the attachment through history', async () => {
     await mounted({ trip: { images } });
     await enterDesign();
+    const stickerNode = screen.getByTestId('book-element-sticker-1');
+    fireEvent.pointerDown(stickerNode, { pointerId: 1, pointerType: 'mouse', clientX: 200, clientY: 200, button: 0 });
+    fireEvent.pointerUp(stickerNode, { pointerId: 1, pointerType: 'mouse', clientX: 200, clientY: 200 });
+    await screen.findByTestId('item-tag');
+    expect(screen.queryByTestId('item-replace-photo')).toBeNull();
     const node = screen.getByTestId('book-element-photo-1');
     fireEvent.pointerDown(node, { pointerId: 1, pointerType: 'mouse', clientX: 200, clientY: 200, button: 0 });
     fireEvent.pointerUp(node, { pointerId: 1, pointerType: 'mouse', clientX: 200, clientY: 200 });
@@ -343,16 +332,6 @@ describe('photos from the tray', () => {
     expect(elementNodes()).toHaveLength(3);
     fireEvent.click(screen.getByTestId('design-undo'));
     await waitFor(() => expect(photoSrc('photo-1')).toContain('att-1'));
-  });
-
-  it('only photos offer Replace', async () => {
-    await mounted({ trip: { images } });
-    await enterDesign();
-    const node = screen.getByTestId('book-element-sticker-1');
-    fireEvent.pointerDown(node, { pointerId: 1, pointerType: 'mouse', clientX: 200, clientY: 200, button: 0 });
-    fireEvent.pointerUp(node, { pointerId: 1, pointerType: 'mouse', clientX: 200, clientY: 200 });
-    await screen.findByTestId('item-tag');
-    expect(screen.queryByTestId('item-replace-photo')).toBeNull();
   });
 });
 
@@ -629,17 +608,6 @@ describe('element tab', () => {
     expect(screen.getByTestId('option-variant-lined')).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('a style change is one undoable history step', async () => {
-    await mounted();
-    await enterDesign();
-    press('note-1');
-    fireEvent.click(await screen.findByTestId('option-variant-sticky'));
-    await waitFor(() => expect(screen.getByTestId('option-variant-sticky')).toHaveAttribute('aria-pressed', 'true'));
-    fireEvent.click(screen.getByTestId('design-undo'));
-    await waitFor(() => expect(screen.getByTestId('option-variant-lined')).toHaveAttribute('aria-pressed', 'true'));
-    expect(screen.getByTestId('design-undo')).toBeDisabled();
-  });
-
   it('deselecting removes the tab and returns to the previous group tab', async () => {
     await mounted();
     await enterDesign();
@@ -651,7 +619,7 @@ describe('element tab', () => {
     expect(selectedTab()).toBe('tray-tab-memories');
   });
 
-  it('adding from the tray shows the element tab but keeps the group tab', async () => {
+  it('adding from the tray shows the element tab but keeps the group tab, and is undone in one step', async () => {
     await mounted();
     await enterDesign();
     openTab('memories');
@@ -659,6 +627,9 @@ describe('element tab', () => {
     await screen.findByTestId('tray-tab-element');
     expect(selectedTab()).toBe('tray-tab-memories');
     expect(screen.getByTestId('tray-item-quote')).toBeInTheDocument();
+    await waitFor(() => expect(elementNodes()).toHaveLength(4));
+    fireEvent.click(screen.getByTestId('design-undo'));
+    await waitFor(() => expect(elementNodes()).toHaveLength(3));
   });
 
   it('a group tab keeps the element tab inactive; pressing an element activates it again', async () => {
@@ -692,15 +663,6 @@ describe('element tab', () => {
     press('sticker-1');
     await screen.findByTestId('item-tag');
     expect(screen.queryByTestId('tray-tab-element')).toBeNull();
-  });
-
-  it('the tag no longer carries a style button', async () => {
-    await mounted();
-    await enterDesign();
-    press('note-1');
-    await screen.findByTestId('item-tag');
-    expect(screen.queryByTestId('item-style')).toBeNull();
-    expect(screen.queryByTestId('item-style-popover')).toBeNull();
   });
 
   it('swatches, picture tiles and chips follow the group data', async () => {

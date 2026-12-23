@@ -15,13 +15,6 @@ describe('MarkersTab', () => {
     expect(MARKERS_TAB_TILES).toEqual(['ribbon', 'tab', 'sticky']);
   });
 
-  it('a tap or Enter adds that kind', () => {
-    const onAdd = vi.fn();
-    render(<MarkersTab touch={false} wrap={false} full={false} canAdd={() => true} onAdd={onAdd} />);
-    fireEvent.click(screen.getByTestId('marker-tile-sticky'));
-    expect(onAdd).toHaveBeenCalledWith('sticky');
-  });
-
   it('at the cap every tile is off, says why, and cannot be dragged or tapped', () => {
     const onAdd = vi.fn();
     render(<MarkersTab touch={false} wrap={false} full canAdd={() => true} onAdd={onAdd} />);

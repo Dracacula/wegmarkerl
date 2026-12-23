@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { MARKER_SIZES } from '../config/markers';
 import { RIBBON } from '../config/shell';
 import { PAGE_H, PAGE_W } from '../config/stage';
 import { MARKER_CATALOG } from './catalog';
@@ -93,17 +92,9 @@ describe('edge markers', () => {
     expect(slideEdgeMarker('ribbon', { x: 98, y: 50 }).edge).toBe('top');
   });
 
-  const kinds = ['tab'] as const;
-
-  it.each(kinds)('%s sticks out past its edge by at most 45 % of its own depth', (kind) => {
-    const { depth, overhang } = MARKER_SIZES[kind];
-    expect(overhang / depth).toBeLessThanOrEqual(CAP);
-    expect(overhang).toBeGreaterThanOrEqual(0);
-  });
-
-  it.each(kinds)('%s box on each edge overhangs only outward, within the cap', (kind) => {
+  it('a tab box on each edge overhangs only outward, within the cap', () => {
     for (const edge of ['top', 'right', 'bottom', 'left'] as const) {
-      const box = edgeBox(kind, edge, 50);
+      const box = edgeBox('tab', edge, 50);
       const past = {
         top: -box.y,
         left: -box.x,

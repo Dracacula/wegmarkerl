@@ -134,21 +134,6 @@ describe('editing the cover, bookplate and contents in place', () => {
     expect(savedBook().contents.chapters[TRIP]).toEqual({ hidden: true });
   });
 
-  it('undo reverts a linen change', async () => {
-    await mounted();
-    await enterDesignOnCover();
-    const face = () => screen.getByTestId('book-cover-face');
-    const before = face().getAttribute('data-linen');
-
-    fireEvent.click(screen.getByTestId('cover-linen-navy'));
-    expect(face()).toHaveAttribute('data-linen', 'navy');
-    await waitFor(() => expect(mocks.saveBook).toHaveBeenCalled(), { timeout: 4000 });
-    expect(savedBook(mocks.saveBook.mock.calls.length - 1).cover.linen).toBe('navy');
-
-    fireEvent.click(screen.getByTestId('design-undo'));
-    expect(face()).toHaveAttribute('data-linen', before);
-  });
-
   it('title input stops at 80 characters', async () => {
     await mounted();
     await enterDesignOnCover();
@@ -179,25 +164,11 @@ describe('editing the cover, bookplate and contents in place', () => {
 });
 
 describe('contents decor in design mode', () => {
-  it('a sticker from the tray lands on the contents page and is saved with the book', async () => {
+  it('the contents tray offers photos and stickers only, and a sticker from it lands on the page and is saved with the book', async () => {
     await mounted();
     await enterDesignOnCover();
     await openInside();
 
-    fireEvent.click(await screen.findByTestId('tray-tab-decor'));
-    fireEvent.click(screen.getAllByTestId(/^tray-item-sticker-/)[0]);
-
-    await waitFor(() => expect(document.querySelector('[data-testid="book-contents"]')!.parentElement!.querySelector('[data-element-type="sticker"]')).not.toBeNull());
-    await waitFor(() => expect(mocks.saveBook).toHaveBeenCalled(), { timeout: 4000 });
-    const decor = savedBook(mocks.saveBook.mock.calls.length - 1).contents.decor;
-    expect(decor).toHaveLength(1);
-    expect(decor[0].type).toBe('sticker');
-  });
-
-  it('the tray of the contents page offers photos and stickers only, nothing that belongs to a chapter', async () => {
-    await mounted();
-    await enterDesignOnCover();
-    await openInside();
 
     await screen.findByTestId('tray');
     expect(screen.queryByTestId('tray-tab-layouts')).toBeNull();
@@ -206,6 +177,16 @@ describe('contents decor in design mode', () => {
     expect(screen.getByTestId('tray-item-photo')).toBeInTheDocument();
     expect(screen.queryByTestId('tray-item-map')).toBeNull();
     expect(screen.queryByTestId('tray-item-note')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('tray-tab-decor'));
+    fireEvent.click(await screen.findByTestId('tray-tab-decor'));
+    fireEvent.click(screen.getAllByTestId(/^tray-item-sticker-/)[0]);
+
+    await waitFor(() => expect(document.querySelector('[data-testid="book-contents"]')!.parentElement!.querySelector('[data-element-type="sticker"]')).not.toBeNull());
+    await waitFor(() => expect(mocks.saveBook).toHaveBeenCalled(), { timeout: 4000 });
+    const decor = savedBook(mocks.saveBook.mock.calls.length - 1).contents.decor;
+    expect(decor).toHaveLength(1);
+    expect(decor[0].type).toBe('sticker');
   });
 });
 
@@ -218,16 +199,14 @@ describe('the contents tab of the toolbox', () => {
     await screen.findByTestId('tray');
   };
 
-  it('opens first on the contents page with Design and Days, Ledger and the auto days shown', async () => {
+  it('opens first on the contents page with Ledger and the auto days, a repeat pick makes no undo step, and the other groups take the tab over', async () => {
     await opened();
     expect(screen.getByTestId('tray-tab-page-contents')).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByTestId('contents-design-ledger')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId('contents-days-current')).toHaveAttribute('aria-pressed', 'true');
     expect(list()).toHaveAttribute('data-design', 'ledger');
-  });
-
-  it('leaves the tab to the other groups and is not there on the cover', async () => {
-    await opened();
+    fireEvent.click(screen.getByTestId('contents-design-ledger'));
+    expect(screen.getByTestId('design-undo')).toBeDisabled();
     fireEvent.click(screen.getByTestId('tray-tab-memories'));
     expect(screen.queryByTestId('contents-design-route')).toBeNull();
     fireEvent.click(screen.getByTestId('tray-tab-page-contents'));
@@ -258,12 +237,6 @@ describe('the contents tab of the toolbox', () => {
     expect(screen.queryAllByTestId('contents-day')).toHaveLength(0);
     expect(screen.getByTestId('contents-days-current')).toHaveAttribute('aria-pressed', 'true');
   });
-
-  it('picking what is already chosen makes no undo step', async () => {
-    await opened();
-    fireEvent.click(screen.getByTestId('contents-design-ledger'));
-    expect(screen.getByTestId('design-undo')).toBeDisabled();
-  });
 });
 
 describe('the bookplate tab of the toolbox', () => {
@@ -275,26 +248,17 @@ describe('the bookplate tab of the toolbox', () => {
     await screen.findByTestId('tray');
   };
 
-  it('is not there on the cover', async () => {
-    await mounted();
-    await enterDesignOnCover();
-    await screen.findByTestId('tray');
-    expect(screen.queryByTestId('tray-tab-page-bookplate')).toBeNull();
-  });
-
-  it('sits beside the contents tab while the inside cover is on screen, the contents page staying first', async () => {
+  it('sits beside the contents tab, which stays first until the inside cover is pressed: three designs, ex libris chosen, a repeat pick no undo step', async () => {
     await opened();
     expect(screen.getByTestId('tray-tab-page-bookplate')).toBeInTheDocument();
     expect(screen.getByTestId('tray-tab-page-contents')).toHaveAttribute('aria-selected', 'true');
-  });
-
-  it('pressing the inside cover brings its tab forward, with the three designs and the ex libris chosen', async () => {
-    await opened();
     fireEvent.pointerDown(screen.getByTestId('book-endpaper'));
     expect(screen.getByTestId('tray-tab-page-bookplate')).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByTestId('bookplate-design-ex-libris')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId('bookplate-design-luggage-tag')).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByTestId('bookplate-design-library-card')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('bookplate-design-ex-libris'));
+    expect(screen.getByTestId('design-undo')).toBeDisabled();
   });
 
   it('a design pick redraws the plate, saves with the book and undoes in one step', async () => {
@@ -309,13 +273,6 @@ describe('the bookplate tab of the toolbox', () => {
     expect(plate()).toHaveAttribute('data-design', 'ex-libris');
     fireEvent.click(screen.getByTestId('design-redo'));
     expect(plate()).toHaveAttribute('data-design', 'luggage-tag');
-  });
-
-  it('picking what is already chosen makes no undo step', async () => {
-    await opened();
-    fireEvent.click(screen.getByTestId('tray-tab-page-bookplate'));
-    fireEvent.click(screen.getByTestId('bookplate-design-ex-libris'));
-    expect(screen.getByTestId('design-undo')).toBeDisabled();
   });
 
   it('the note is typed in place on a design that has one, saved, and an emptied note is stored as absent', async () => {
@@ -380,15 +337,20 @@ describe('the cover toolbox', () => {
     await waitFor(() => expect(screen.queryByTestId('tray')).toBeNull());
   });
 
-  it('a foil pick is one undo step', async () => {
+  it.each([
+    { field: 'linen' as const, id: 'navy' },
+    { field: 'foil' as const, id: 'silver' },
+  ])('a $field pick redraws the cover, saves with the book and is one undo step', async ({ field, id }) => {
     await mounted();
     await enterDesignOnCover();
-    const before = face().getAttribute('data-foil');
-    fireEvent.click(screen.getByTestId('cover-foil-silver'));
-    expect(face()).toHaveAttribute('data-foil', 'silver');
-    expect(screen.getByTestId('cover-foil-silver')).toHaveAttribute('aria-pressed', 'true');
+    const before = face().getAttribute(`data-${field}`);
+    fireEvent.click(screen.getByTestId(`cover-${field}-${id}`));
+    expect(face()).toHaveAttribute(`data-${field}`, id);
+    expect(screen.getByTestId(`cover-${field}-${id}`)).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => expect(mocks.saveBook).toHaveBeenCalled(), { timeout: 4000 });
+    expect(savedBook(mocks.saveBook.mock.calls.length - 1).cover[field]).toBe(id);
     fireEvent.click(screen.getByTestId('design-undo'));
-    expect(face()).toHaveAttribute('data-foil', before);
+    expect(face()).toHaveAttribute(`data-${field}`, before);
     expect(screen.getByTestId('design-undo')).toBeDisabled();
   });
 
@@ -455,10 +417,11 @@ describe('the cover toolbox', () => {
     expect(document.activeElement).not.toBe(field);
   });
 
-  it('a photo tile with no photo opens the picker and a pick becomes the cover window', async () => {
+  it('without a photo there is nothing to fit: the tile opens the picker and a pick becomes the cover window', async () => {
     await mounted();
     await enterDesignOnCover();
     fireEvent.click(tab('photo'));
+    expect(screen.queryByTestId('cover-photo-fit')).toBeNull();
 
     fireEvent.click(screen.getByTestId('cover-photo-tile'));
     expect(screen.queryByTestId('photo-upload')).toBeNull();
@@ -516,13 +479,6 @@ describe('the cover toolbox', () => {
     expect(image().style.width).toBe('');
   });
 
-  it('without a photo there is nothing to fit', async () => {
-    await mounted();
-    await enterDesignOnCover();
-    fireEvent.click(tab('photo'));
-    expect(screen.queryByTestId('cover-photo-fit')).toBeNull();
-  });
-
   it('with a photo the tile switches back to it, Replace asks for another and None makes the cover plain', async () => {
     await mounted(bookWith((d) => { d.cover.front = 'plain'; d.cover.photoAttachmentId = 'img-1'; }));
     await enterDesignOnCover();
@@ -545,30 +501,18 @@ describe('the cover toolbox', () => {
     expect(face()).toHaveAttribute('data-front', 'photo');
   });
 
-  it('pressing the label on the cover opens the Label tab, pressing the photo window opens the Photo tab', async () => {
-    await mounted(bookWith((d) => { d.cover.front = 'label'; }));
+  it.each([
+    { part: 'label', front: 'label' as const, testId: 'book-cover-label', tabId: 'label' },
+    { part: 'photo window', front: 'photo' as const, testId: 'book-cover-window', tabId: 'photo' },
+  ])('pressing the $part on the cover opens its tab, also a second time', async ({ front, testId, tabId }) => {
+    await mounted(bookWith((d) => { d.cover.front = front; }));
     await enterDesignOnCover();
     expect(tab('material')).toHaveAttribute('aria-selected', 'true');
-    fireEvent.click(screen.getByTestId('book-cover-label'));
-    expect(tab('label')).toHaveAttribute('aria-selected', 'true');
+    fireEvent.click(screen.getByTestId(testId));
+    expect(tab(tabId)).toHaveAttribute('aria-selected', 'true');
     fireEvent.click(tab('material'));
-    fireEvent.click(screen.getByTestId('book-cover-label'));
-    expect(tab('label')).toHaveAttribute('aria-selected', 'true');
-  });
-
-  it('pressing the photo window opens the Photo tab', async () => {
-    await mounted();
-    await enterDesignOnCover();
-    expect(tab('material')).toHaveAttribute('aria-selected', 'true');
-    fireEvent.click(screen.getByTestId('book-cover-window'));
-    expect(tab('photo')).toHaveAttribute('aria-selected', 'true');
-  });
-});
-
-describe('the label on the cover', () => {
-  it('is sunk into the board with an inset shadow, in reading and in design', async () => {
-    await mounted(bookWith((d) => { d.cover.front = 'label'; }));
-    expect(within(screen.getByTestId('book-cover-label')).getByTestId('book-cover-label-inset')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId(testId));
+    expect(tab(tabId)).toHaveAttribute('aria-selected', 'true');
   });
 });
 
@@ -592,16 +536,6 @@ describe('typed fields keep their promises', () => {
     expect(title).toHaveTextContent('Original');
     expect(screen.getByTestId('design-undo')).toBeDisabled();
     expect(survivingTitles().at(-1) ?? 'Original').toBe('Original');
-  });
-
-  it('Escape on an untouched title keeps the default and does nothing else', async () => {
-    await mounted();
-    await enterDesignOnCover();
-    const title = screen.getByTestId('book-cover-title');
-    act(() => title.focus());
-    fireEvent.keyDown(title, { key: 'Escape' });
-    expect(title).toHaveTextContent('My journal');
-    expect(screen.getByTestId('design-undo')).toBeDisabled();
   });
 
   it('Enter commits the text and leaves the field', async () => {

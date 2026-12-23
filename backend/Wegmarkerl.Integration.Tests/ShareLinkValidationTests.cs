@@ -20,27 +20,17 @@ public sealed class ShareLinkValidationTests : IDisposable
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task A_label_over_200_characters_is_refused_and_200_is_accepted(bool journal)
+    public async Task A_label_over_200_characters_or_a_past_expiry_is_refused_and_200_is_accepted(bool journal)
     {
         var tripId = await TripAsync();
 
         var tooLong = await CreateAsync(tripId, journal, new string('a', 201), null);
         var atLimit = await CreateAsync(tripId, journal, new string('a', 200), null);
+        var expired = await CreateAsync(tripId, journal, "Past", DateTimeOffset.UtcNow.AddMinutes(-1));
 
         await AssertRefusedAsync(tooLong, LabelError);
         Assert.Equal(HttpStatusCode.Created, atLimit.StatusCode);
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task An_expiry_in_the_past_is_refused(bool journal)
-    {
-        var tripId = await TripAsync();
-
-        var response = await CreateAsync(tripId, journal, "Past", DateTimeOffset.UtcNow.AddMinutes(-1));
-
-        await AssertRefusedAsync(response, ExpiryError);
+        await AssertRefusedAsync(expired, ExpiryError);
     }
 
     private async Task<Guid> TripAsync()

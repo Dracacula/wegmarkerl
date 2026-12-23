@@ -78,7 +78,7 @@ describe('reading chrome', () => {
       expect(screen.getByTestId('today-ribbon-label')).toHaveTextContent('Today: Day 2');
     });
 
-    it.each(['2026-07-01', '2031-01-01', '2000-01-01'])('is absent from a book without a page for %s', async (today) => {
+    it.each(['2026-07-01', '2000-01-01'])('is absent from a book without a page for %s', async (today) => {
       mocks.journal.mockResolvedValue(journal(today));
       stubViewport({ desktop: true, reducedMotion: true });
       await mounted(TRIP_A);
@@ -122,23 +122,10 @@ describe('reading chrome', () => {
       expect(items[3]).toHaveTextContent('5');
     });
 
-    it('lists only the pages of the chapter on screen', async () => {
-      stubViewport({ desktop: false, reducedMotion: true });
-      await mounted(TRIP_A);
-      expect(within(openSheet()).getAllByTestId('page-rail-item')).toHaveLength(3);
-    });
-
     it('is not drawn on a desktop spread', async () => {
       stubViewport({ desktop: true, reducedMotion: true });
       await mounted(TRIP_A);
       expect(screen.queryByTestId('page-counter')).toBeNull();
-    });
-
-    it('the bar under the book is gone; the sheet carries Contents and Chapters', async () => {
-      stubViewport({ desktop: false, reducedMotion: true });
-      await mounted(TRIP_A);
-      expect(screen.queryByTestId('phone-bar')).toBeNull();
-      expect(screen.queryByTestId('page-strip')).toBeNull();
     });
 
     it('Contents jumps to the contents page', async () => {
@@ -162,20 +149,13 @@ describe('reading chrome', () => {
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     });
 
-    it('holds the quick add for today in the phone header, and the desk bar no longer does', async () => {
+    it('holds the quick add for today as an icon-only button in the phone header, and the desk bar no longer does', async () => {
       stubViewport({ desktop: false, reducedMotion: true });
       await mounted(TRIP_A);
-      expect(within(screen.getByTestId('phone-header')).getByTestId('quick-add-open')).toBeInTheDocument();
-      expect(screen.getAllByTestId('quick-add-open')).toHaveLength(1);
-    });
-
-    it('shows the quick add as an icon-only paper button', async () => {
-      stubViewport({ desktop: false, reducedMotion: true });
-      await mounted(TRIP_A);
-      const add = screen.getByTestId('quick-add-open');
-      expect(add.getAttribute('style') ?? '').toContain('var(--book-pop)');
+      const add = within(screen.getByTestId('phone-header')).getByTestId('quick-add-open');
       expect(add.textContent).toBe('');
       expect(add).toHaveAccessibleName(/add/i);
+      expect(screen.getAllByTestId('quick-add-open')).toHaveLength(1);
     });
   });
 

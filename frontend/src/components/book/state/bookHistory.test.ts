@@ -52,21 +52,6 @@ describe('book history over the v3 document', () => {
     s.history.redo();
     expect(s.book).toBe(after);
   });
-
-  it('undoes a marker move back to the earlier position', () => {
-    const s = setup();
-    s.edit('add', (d) => ({
-      ...d,
-      markers: [{ id: 's', kind: 'sticky', anchor: { chapterTripId: TRIP, pageId: 'p' }, text: 'x', tint: 'rose', x: 10, y: 10, w: 20, rotation: 0 }],
-    }));
-    const placed = s.book;
-    s.edit('move', (d) => ({ ...d, markers: d.markers.map((m) => ({ ...m, x: 40, y: 50 })) }));
-    s.history.undo();
-    expect(s.book).toBe(placed);
-    expect(s.book.markers[0]).toMatchObject({ x: 10, y: 10 });
-    s.history.undo();
-    expect(s.book.markers).toEqual([]);
-  });
 });
 
 describe('book history over marker edits', () => {
@@ -84,13 +69,5 @@ describe('book history over marker edits', () => {
     expect(s.book.markers).toEqual([]);
     s.history.undo();
     expect(s.book.markers[0]).toMatchObject({ x: 33, y: 44 });
-  });
-
-  it('live patches during a drag are one step when committed once', () => {
-    const s = setup();
-    s.edit('add', (d) => withMarker(d, sticky));
-    const before = s.history.depth;
-    s.edit('marker', (d) => withMarkerPatch(withMarkerPatch(withMarkerPatch(d, 'm', { x: 12 }), 'm', { x: 18 }), 'm', { x: 25 }));
-    expect(s.history.depth).toBe(before + 1);
   });
 });

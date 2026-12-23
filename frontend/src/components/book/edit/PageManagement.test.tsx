@@ -106,7 +106,7 @@ beforeEach(() => {
 afterEach(() => vi.clearAllMocks());
 
 describe('page flags', () => {
-  it('the Arranged by you flag shows only on user pages', async () => {
+  it('flags exist only while designing: Arranged by you on user pages only, and no delete action on the chapter opener', async () => {
     await mounted();
     expect(screen.queryByTestId('page-flag')).toBeNull();
     await enterDesign();
@@ -114,6 +114,10 @@ describe('page flags', () => {
     expect(within(flagOf('op')).queryByText('Arranged by you')).toBeNull();
     expect(flagOf('d0')).toHaveTextContent('Day 1');
     expect(flagOf('d0')).not.toHaveTextContent(/page \d/);
+    expect(within(flagOf('op')).queryByTestId('page-menu')).toBeNull();
+    fireEvent.click(screen.getByTestId('read-toggle'));
+    await waitFor(() => expect(screen.queryByTestId('page-flag')).toBeNull());
+    expect(screen.queryByTestId('add-page-spine')).toBeNull();
   });
 
   it('an opener the user arranged says so and still carries the fill mode chip', async () => {
@@ -139,14 +143,6 @@ describe('page flags', () => {
     expect(spine.style.transform).toContain('scale(calc(1 / var(--book-scale, 1)))');
     expect(spine.style.width).toBe('28px');
     expect(spine.className).toContain('pointer-coarse:[--add-hit:44px]');
-  });
-
-  it('flags are gone again in read mode', async () => {
-    await mounted();
-    await enterDesign();
-    fireEvent.click(screen.getByTestId('read-toggle'));
-    await waitFor(() => expect(screen.queryByTestId('page-flag')).toBeNull());
-    expect(screen.queryByTestId('add-page-spine')).toBeNull();
   });
 });
 
@@ -180,26 +176,18 @@ describe('deleting a page', () => {
     expect(within(dialog).queryByTestId('page-delete-restorable')).toBeNull();
   });
 
-  it('confirming removes the page, stays on the book and undo brings it back', async () => {
+  it('confirming removes the page and saves the day as removed; undo brings it back and saves it as present', async () => {
     await mounted();
     await enterDesign();
     fireEvent.click(await within(await openMenu('d0')).findByTestId('page-delete'));
     fireEvent.click(within(await screen.findByRole('alertdialog')).getByTestId('page-delete-confirm'));
     await settled(['op', 'd1']);
-    fireEvent.click(screen.getByTestId('design-undo'));
-    await settled(['op', 'd0']);
-  });
-
-  it('saves the day as removed, and saves it as present again after undo', async () => {
-    await mounted();
-    await enterDesign();
-    fireEvent.click(await within(await openMenu('d0')).findByTestId('page-delete'));
-    fireEvent.click(within(await screen.findByRole('alertdialog')).getByTestId('page-delete-confirm'));
     await saved(1);
     expect(savedDoc(0).removedDayKeys).toContain(DAY0);
     expect(savedDoc(0).pages.map((p) => p.id)).toEqual(['op', 'd1']);
 
     fireEvent.click(screen.getByTestId('design-undo'));
+    await settled(['op', 'd0']);
     await saved(2);
     expect(savedDoc(1).removedDayKeys).not.toContain(DAY0);
     expect(savedDoc(1).pages.map((p) => p.id)).toEqual(['op', 'd0', 'd1']);
@@ -216,16 +204,10 @@ describe('deleting a page', () => {
     fireEvent.click(within(await screen.findByRole('alertdialog')).getByTestId('page-delete-confirm'));
     await settled(['op', 'd0']);
   });
-
-  it('the chapter opener has no delete action', async () => {
-    await mounted();
-    await enterDesign();
-    expect(within(flagOf('op')).queryByTestId('page-menu')).toBeNull();
-  });
 });
 
 describe('adding a page', () => {
-  it('the spine plus adds a blank page after the left page and shows it', async () => {
+  it('the spine plus adds a blank page after the left page and shows it; one undo removes it', async () => {
     await mounted();
     await enterDesign();
     fireEvent.click(screen.getByTestId('add-page-spine'));
@@ -235,12 +217,17 @@ describe('adding a page', () => {
     expect(pageKeys()[0]).toBe('op');
     expect(pageKeys()[1]).not.toBe('d0');
     expect(document.querySelector('[data-testid="book-page"][data-page-kind="custom"]')).toHaveAttribute('data-page-key', expect.stringContaining(TRIP));
+    fireEvent.click(screen.getByTestId('design-undo'));
+    await waitFor(() => expect(document.querySelector('[data-testid="book-page"][data-page-kind="custom"]')).toBeNull());
   });
 
-  it('Pick a layout lists the layouts and applies the chosen one', async () => {
+  it('with nothing removed there is no restore section, and Pick a layout applies the chosen one', async () => {
     await mounted();
     await enterDesign();
     fireEvent.click(screen.getByTestId('add-page-spine'));
+    await screen.findByTestId('add-page-blank');
+    expect(screen.queryByTestId(`restore-day-${DAY1}`)).toBeNull();
+    expect(screen.queryByText('Restore a day page')).toBeNull();
     fireEvent.click(await screen.findByTestId('add-page-layout'));
     fireEvent.click(await screen.findByTestId('add-page-layout-photo-note.v1'));
     await waitFor(() => expect(document.querySelector('[data-testid="book-page"][data-page-kind="custom"]')).not.toBeNull());
@@ -253,16 +240,6 @@ describe('adding a page', () => {
     fireEvent.click(await screen.findByTestId('add-page-blank'));
     await waitFor(() => expect(document.querySelector('[data-testid="book-page"][data-page-kind="custom"]')).not.toBeNull());
     expect(pageKeys()).not.toContain('d0');
-  });
-
-  it('adding is undone in one step', async () => {
-    await mounted();
-    await enterDesign();
-    fireEvent.click(screen.getByTestId('add-page-spine'));
-    fireEvent.click(await screen.findByTestId('add-page-blank'));
-    await waitFor(() => expect(document.querySelector('[data-testid="book-page"][data-page-kind="custom"]')).not.toBeNull());
-    fireEvent.click(screen.getByTestId('design-undo'));
-    await waitFor(() => expect(document.querySelector('[data-testid="book-page"][data-page-kind="custom"]')).toBeNull());
   });
 
   it('at the page limit the plus buttons are gone and the last page carries a quiet note', async () => {
@@ -278,53 +255,27 @@ describe('adding a page', () => {
 });
 
 describe('restoring a day page', () => {
-  const removed: Setup = { pages: [page('op', 'opener'), page('d0', 'day', { dayId: DAY0, dayNumber: 1 })], removedDayKeys: [DAY1, DAY2] };
-
-  it('the restore menu lists removed day pages with number and title', async () => {
-    await mounted(removed);
-    await enterDesign();
-    fireEvent.click(screen.getByTestId('add-page-spine'));
-    const first = await screen.findByTestId(`restore-day-${DAY1}`);
-    expect(first).toHaveTextContent('Day 2, Harbour');
-    expect(screen.getByTestId(`restore-day-${DAY2}`)).toHaveTextContent('Day 3, Hills');
-  });
-
-  it('has no restore section when nothing was removed', async () => {
-    await mounted();
-    await enterDesign();
-    fireEvent.click(screen.getByTestId('add-page-spine'));
-    await screen.findByTestId('add-page-blank');
-    expect(screen.queryByTestId(`restore-day-${DAY1}`)).toBeNull();
-    expect(screen.queryByText('Restore a day page')).toBeNull();
-  });
-
-  it('choosing one puts an empty day page back in its place and turns to it', async () => {
-    await mounted(removed);
-    await enterDesign();
-    fireEvent.click(screen.getByTestId('add-page-spine'));
-    fireEvent.click(await screen.findByTestId(`restore-day-${DAY1}`));
-    await waitFor(() => {
-      const days = [...document.querySelectorAll('[data-testid="book-page"][data-page-kind="day"]')].map((n) => n.getAttribute('data-page-key'));
-      expect(days).toHaveLength(1);
-      expect(days[0]).not.toBe(`${TRIP}:d0`);
-    });
-    expect(within(document.querySelector<HTMLElement>('[data-testid="page-flag"][data-arranged-by="auto"]')!).getByText('Day 2')).toBeInTheDocument();
-  });
-});
-
-describe('restoring saves and refreshes', () => {
   const removed: Setup = {
     pages: [page('op', 'opener'), page('d0', 'day', { dayId: DAY0, dayNumber: 1 })],
     removedDayKeys: [DAY1, DAY2],
     generatedDayKeys: [DAY0, DAY1, DAY2],
   };
 
-  it('saves the day as back in the book and as not generated, then reads the journal again once', async () => {
+  it('a removed day page is listed by number and title; choosing it puts an empty page back, turns to it, saves it as not generated and reads the journal once; undo removes it again', async () => {
     await mounted(removed);
     await enterDesign();
     expect(mocks.journal).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByTestId('add-page-spine'));
-    fireEvent.click(await screen.findByTestId(`restore-day-${DAY1}`));
+    const first = await screen.findByTestId(`restore-day-${DAY1}`);
+    expect(first).toHaveTextContent('Day 2, Harbour');
+    expect(screen.getByTestId(`restore-day-${DAY2}`)).toHaveTextContent('Day 3, Hills');
+    fireEvent.click(screen.getByTestId(`restore-day-${DAY1}`));
+    await waitFor(() => {
+      const days = [...document.querySelectorAll('[data-testid="book-page"][data-page-kind="day"]')].map((n) => n.getAttribute('data-page-key'));
+      expect(days).toHaveLength(1);
+      expect(days[0]).not.toBe(`${TRIP}:d0`);
+    });
+    expect(within(document.querySelector<HTMLElement>('[data-testid="page-flag"][data-arranged-by="auto"]')!).getByText('Day 2')).toBeInTheDocument();
     await saved(1);
     const doc = savedDoc(0);
     expect(doc.removedDayKeys).toEqual([DAY2]);
@@ -334,14 +285,6 @@ describe('restoring saves and refreshes', () => {
     await waitFor(() => expect(mocks.journal).toHaveBeenCalledTimes(2));
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(mocks.journal).toHaveBeenCalledTimes(2);
-  });
-
-  it('undoing the restore saves the day as removed again', async () => {
-    await mounted(removed);
-    await enterDesign();
-    fireEvent.click(screen.getByTestId('add-page-spine'));
-    fireEvent.click(await screen.findByTestId(`restore-day-${DAY1}`));
-    await saved(1);
     fireEvent.click(screen.getByTestId('design-undo'));
     await saved(2);
     expect(savedDoc(1).removedDayKeys).toEqual([DAY1, DAY2]);
@@ -352,13 +295,17 @@ describe('restoring saves and refreshes', () => {
 describe('page menu', () => {
   const itemNames = (menu: HTMLElement) => within(menu).getAllByRole('menuitem').map((item) => item.textContent);
 
-  it('lists change layout, arrange again, duplicate, move and delete in that order', async () => {
+  it('lists change layout, arrange again, duplicate, move and delete in that order, with Move earlier off at the start of the chapter', async () => {
     await mounted();
     await enterDesign();
-    expect(itemNames(await openMenu('d0'))).toEqual(['Change layout', 'Arrange againAutopilot', 'Duplicate page', 'Move earlier', 'Move later', 'Delete page…']);
+    const menu = await openMenu('d0');
+    expect(itemNames(menu)).toEqual(['Change layout', 'Arrange againAutopilot', 'Duplicate page', 'Move earlier', 'Move later', 'Delete page…']);
+    const first = within(menu).getAllByRole('menuitem');
+    expect(first[3]).toHaveAttribute('aria-disabled', 'true');
+    expect(first[4]).not.toHaveAttribute('aria-disabled', 'true');
   });
 
-  it('on the phone the actions live in the page sheet, not in the header or under the book', async () => {
+  it('on the phone the actions live in the page sheet, not in the header or under the book; Later moves the page and Delete asks before it removes', async () => {
     await mounted({}, false);
     await enterDesign();
     expect(screen.queryByTestId('page-menu')).toBeNull();
@@ -371,13 +318,6 @@ describe('page menu', () => {
     expect(sheet.getByTestId('page-move-later')).toBeEnabled();
     expect(sheet.getByTestId('page-duplicate')).toBeInTheDocument();
     expect(sheet.getByTestId('page-delete')).toBeInTheDocument();
-  });
-
-  it('on the phone, Later moves the page and Delete asks before it removes', async () => {
-    await mounted({}, false);
-    await enterDesign();
-    fireEvent.click(openPhoneSheet().getAllByTestId('page-rail-item')[1]);
-    await settled(['d0']);
     fireEvent.click(openPhoneSheet().getByTestId('page-move-later'));
     await saved(1);
     expect(savedDoc(0).pages.map((p) => p.id)).toEqual(['op', 'd1', 'd0']);
@@ -385,31 +325,13 @@ describe('page menu', () => {
     expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
   });
 
-  it('offers Arrange again only on a day page the user arranged', async () => {
-    await mounted({ pages: [page('op', 'opener'), page('d1', 'day', { dayId: DAY1, dayNumber: 2 })] });
+  it.each<{ when: string; setup: Setup; pageId: string }>([
+    { when: 'on a day page the user did not arrange', setup: { pages: [page('op', 'opener'), page('d1', 'day', { dayId: DAY1, dayNumber: 2 })] }, pageId: 'd1' },
+    { when: 'while the chapter fills by hand', setup: { fillMode: 'manual' }, pageId: 'd0' },
+  ])('hides Arrange again $when', async ({ setup, pageId }) => {
+    await mounted(setup);
     await enterDesign();
-    expect(itemNames(await openMenu('d1'))).not.toContain('Arrange againAutopilot');
-  });
-
-  it('hides Arrange again while the chapter fills by hand', async () => {
-    await mounted({ fillMode: 'manual' });
-    await enterDesign();
-    expect(itemNames(await openMenu('d0')).some((name) => name?.startsWith('Arrange again'))).toBe(false);
-  });
-
-  it('puts Delete page last, in red', async () => {
-    await mounted();
-    await enterDesign();
-    const items = within(await openMenu('d0')).getAllByRole('menuitem');
-    expect(items[items.length - 1].className).toContain('danger');
-  });
-
-  it('Move earlier and Move later are off at the ends of the chapter', async () => {
-    await mounted();
-    await enterDesign();
-    const first = within(await openMenu('d0')).getAllByRole('menuitem');
-    expect(first[3]).toHaveAttribute('aria-disabled', 'true');
-    expect(first[4]).not.toHaveAttribute('aria-disabled', 'true');
+    expect(itemNames(await openMenu(pageId)).some((name) => name?.startsWith('Arrange again'))).toBe(false);
   });
 
   it('Change layout shows the Layouts tab of the tray for that page', async () => {

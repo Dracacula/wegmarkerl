@@ -94,7 +94,7 @@ describe('design mode', () => {
     expect(screen.queryByTestId('item-tag')).toBeNull();
   });
 
-  it('design mode: selecting shows thread and tag', async () => {
+  it('design mode: selecting shows thread and tag, only that item takes over touch, and leaving design clears the selection', async () => {
     await mounted();
     expect(screen.queryByTestId('selection-thread')).toBeNull();
     await enterDesignFromOff();
@@ -103,33 +103,11 @@ describe('design mode', () => {
     expect(screen.getByTestId('item-tag')).toBeInTheDocument();
     expect(screen.getByTestId('design-toggle')).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByTestId('read-toggle')).toHaveAttribute('aria-checked', 'false');
-  });
-
-  it('leaving design mode clears the selection', async () => {
-    await mounted();
-    await enterDesignFromOff();
-    tap(photoEl());
-    await screen.findByTestId('selection-thread');
+    expect(photoEl().style.touchAction).toBe('none');
+    expect(screen.getByTestId('book-element-note-1').style.touchAction).toBe('');
     fireEvent.click(screen.getByTestId('read-toggle'));
     await waitFor(() => expect(screen.queryByTestId('selection-thread')).toBeNull());
     expect(screen.getByTestId('read-toggle')).toHaveAttribute('aria-checked', 'true');
-  });
-
-  it('the rotate knob sits on the top edge of the thread', async () => {
-    await mounted();
-    await enterDesignFromOff();
-    tap(photoEl());
-    const knob = (await screen.findByTestId('selection-thread')).querySelector('[data-handle="rotate"]') as HTMLElement;
-    expect(knob.style.top).toBe('0px');
-  });
-
-  it('touch-action none applies to the selected item only', async () => {
-    await mounted();
-    await enterDesignFromOff();
-    tap(photoEl());
-    await screen.findByTestId('selection-thread');
-    expect(photoEl().style.touchAction).toBe('none');
-    expect(screen.getByTestId('book-element-note-1').style.touchAction).toBe('');
   });
 
   it('the selected item gives touch back to its text editor while a field inside has focus', async () => {
@@ -162,25 +140,6 @@ describe('design mode', () => {
     fireEvent.pointerUp(screen.getByTestId('book'), { pointerId: 2, clientX: 240, clientY: 230 });
     expect(photoEl().style.left).toBe(before);
     expect(screen.getByTestId('design-undo')).toBeDisabled();
-  });
-
-  it('a note design change commits through history and undo restores it', async () => {
-    await mounted();
-    await enterDesignFromOff();
-    tap(screen.getByTestId('book-element-note-1'));
-    expect(await screen.findByTestId('option-variant-lined')).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(screen.getByTestId('option-variant-sticky'));
-    await waitFor(() => expect(screen.getByTestId('option-variant-sticky')).toHaveAttribute('aria-pressed', 'true'));
-    fireEvent.click(screen.getByTestId('design-undo'));
-    await waitFor(() => expect(screen.getByTestId('option-variant-lined')).toHaveAttribute('aria-pressed', 'true'));
-  });
-
-  it('a type without options shows no element tab', async () => {
-    await mounted();
-    await enterDesignFromOff();
-    tap(screen.getByTestId('book-element-sticker-1'));
-    await screen.findByTestId('item-tag');
-    expect(screen.queryByTestId('tray-tab-element')).toBeNull();
   });
 
   it('offers Duplicate for a note but not for a stamp, which the chapter keeps once per country', async () => {
@@ -218,20 +177,13 @@ describe('design mode', () => {
     expect(await screen.findByTestId('book-element-photo-1')).toBeInTheDocument();
   });
 
-  it('arrow key nudges selected item by 0.5 %', async () => {
+  it('arrow key nudges the selected item by 0.5 %, and Escape clears the selection', async () => {
     await mounted();
     await enterDesignFromOff();
     tap(photoEl());
     await screen.findByTestId('selection-thread');
     fireEvent.keyDown(window, { key: 'ArrowRight' });
     await waitFor(() => expect(photoEl().style.left).toBe(`${PHOTO_X + 0.5}%`));
-  });
-
-  it('Escape clears selection', async () => {
-    await mounted();
-    await enterDesignFromOff();
-    tap(photoEl());
-    await screen.findByTestId('selection-thread');
     fireEvent.keyDown(window, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByTestId('selection-thread')).toBeNull());
   });

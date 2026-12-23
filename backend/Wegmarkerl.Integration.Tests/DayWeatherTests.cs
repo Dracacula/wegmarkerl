@@ -99,10 +99,10 @@ public sealed class DayWeatherTests
         TestApi.CreateTripAsync(client, "Danube Week", start, end);
 
     [Fact]
-    public async Task MemberFetch_StoresTodaysWeather()
+    public async Task MemberFetch_StoresTodaysWeather_RefetchUpdatesIt_AndDayDeletionRemovesIt()
     {
         using var baseFactory = new WegmarkerlWebApplicationFactory();
-        var (client, _, trip, _, app) = await SeedTripAsync(baseFactory, July1, "today@weather.test");
+        var (client, _, trip, clock, app) = await SeedTripAsync(baseFactory, July1, "today@weather.test");
         using var _app = app;
 
         var dto = await FetchWeatherAsync(client, trip.Id, trip.Days[0].Id);
@@ -118,6 +118,16 @@ public sealed class DayWeatherTests
         Assert.Equal(18.0, stored.WindSpeedKmh);
         Assert.Equal("Vienna", stored.LocationLabel);
         Assert.Equal(July1, stored.CapturedAt);
+
+        clock.CurrentUtc = July1.AddHours(2);
+        await FetchWeatherAsync(client, trip.Id, trip.Days[0].Id);
+
+        Assert.Equal(July1.AddHours(2), (await StoredAsync(app, trip.Days[0].Id))!.CapturedAt);
+
+        var resp = await client.DeleteAsync($"/api/trips/{trip.Id}/days/{trip.Days[0].Id}");
+        Assert.True(resp.IsSuccessStatusCode, resp.StatusCode.ToString());
+
+        Assert.Null(await StoredAsync(app, trip.Days[0].Id));
     }
 
     [Fact]
@@ -171,21 +181,6 @@ public sealed class DayWeatherTests
     }
 
     [Fact]
-    public async Task DayDeleted_RemovesItsWeather()
-    {
-        using var baseFactory = new WegmarkerlWebApplicationFactory();
-        var (client, _, trip, _, app) = await SeedTripAsync(baseFactory, July1, "delete@weather.test");
-        using var _app = app;
-        await FetchWeatherAsync(client, trip.Id, trip.Days[0].Id);
-        Assert.NotNull(await StoredAsync(app, trip.Days[0].Id));
-
-        var resp = await client.DeleteAsync($"/api/trips/{trip.Id}/days/{trip.Days[0].Id}");
-        Assert.True(resp.IsSuccessStatusCode, resp.StatusCode.ToString());
-
-        Assert.Null(await StoredAsync(app, trip.Days[0].Id));
-    }
-
-    [Fact]
     public async Task MemberFetch_LosingTheInsertRace_KeepsTheStoredRowAndStillAnswers()
     {
         using var baseFactory = new WegmarkerlWebApplicationFactory();
@@ -232,20 +227,6 @@ public sealed class DayWeatherTests
 
         Assert.True(dto.Available);
         Assert.Null(await StoredAsync(app, dayId));
-    }
-
-    [Fact]
-    public async Task MemberFetch_SecondFetchOfTodayUpdatesTheSnapshot()
-    {
-        using var baseFactory = new WegmarkerlWebApplicationFactory();
-        var (client, _, trip, clock, app) = await SeedTripAsync(baseFactory, July1, "latest@weather.test");
-        using var _app = app;
-        await FetchWeatherAsync(client, trip.Id, trip.Days[0].Id);
-
-        clock.CurrentUtc = July1.AddHours(2);
-        await FetchWeatherAsync(client, trip.Id, trip.Days[0].Id);
-
-        Assert.Equal(July1.AddHours(2), (await StoredAsync(app, trip.Days[0].Id))!.CapturedAt);
     }
 
     private static async Task<Guid> SeedBulkDaysAsync(WebApplicationFactory<Program> app, Guid userId, DateOnly today, int todayDays)
@@ -455,25 +436,6 @@ public sealed class DayWeatherTests
     }
 
     [Fact]
-    public async Task Tray_WeatherOnPastDay_UsesStoredSnapshot()
-    {
-        using var baseFactory = new WegmarkerlWebApplicationFactory();
-        var (client, _, trip, _, app) = await SeedTripAsync(baseFactory, July1.AddDays(1), "tray@weather.test");
-        using var _app = app;
-        await FetchWeatherAsync(client, trip.Id, trip.Days[0].Id);
-
-        var day = (await GetJournalTripAsync(client)).Days!.Single(d => d.DayId == trip.Days[0].Id);
-
-        Assert.False(day.IsUpcoming);
-        var weather = Assert.IsType<JournalDayWeatherDto>(day.Weather);
-        Assert.Equal("partly-cloudy", weather.Condition);
-        Assert.Equal(10.0, weather.TempMinC);
-        Assert.Equal(20.5, weather.TempMaxC);
-        Assert.Equal("Vienna", weather.LocationLabel);
-        Assert.Equal(new DateOnly(2026, 7, 1), weather.Date);
-    }
-
-    [Fact]
     public async Task Tray_WeatherOnDayWithoutSnapshot_AndOnUpcomingDay_IsNull()
     {
         using var baseFactory = new WegmarkerlWebApplicationFactory();
@@ -506,13 +468,21 @@ public sealed class DayWeatherTests
     }
 
     [Fact]
-    public async Task Tray_DayWeather_NeverAppearsInAShareLink()
+    public async Task Tray_WeatherOnPastDay_UsesStoredSnapshot_AndNeverAppearsInAShareLink()
     {
         using var baseFactory = new WegmarkerlWebApplicationFactory();
         var (client, _, trip, _, app) = await SeedTripAsync(baseFactory, July1.AddDays(1), "tray-share@weather.test");
         using var _app = app;
         await FetchWeatherAsync(client, trip.Id, trip.Days[0].Id);
-        Assert.NotNull((await GetJournalTripAsync(client)).Days!.Single(d => d.DayId == trip.Days[0].Id).Weather);
+        var day = (await GetJournalTripAsync(client)).Days!.Single(d => d.DayId == trip.Days[0].Id);
+
+        Assert.False(day.IsUpcoming);
+        var weather = Assert.IsType<JournalDayWeatherDto>(day.Weather);
+        Assert.Equal("partly-cloudy", weather.Condition);
+        Assert.Equal(10.0, weather.TempMinC);
+        Assert.Equal(20.5, weather.TempMaxC);
+        Assert.Equal("Vienna", weather.LocationLabel);
+        Assert.Equal(new DateOnly(2026, 7, 1), weather.Date);
 
         var shareResp = await client.PostAsJsonAsync(
             $"/api/trips/{trip.Id}/shares",
@@ -531,7 +501,7 @@ public sealed class DayWeatherTests
     }
 
     [Fact]
-    public async Task TripZipExportImport_KeepsDayWeather_OnTheRemappedDay()
+    public async Task DayWeather_SurvivesZipRoundTripAndAdminBackup_AndOutOfRangeImportIsRejected()
     {
         using var baseFactory = new WegmarkerlWebApplicationFactory();
         var (client, _, trip, _, app) = await SeedTripAsync(baseFactory, July1, "zip@weather.test");
@@ -562,33 +532,14 @@ public sealed class DayWeatherTests
         Assert.Equal(original.LocationLabel, copy.LocationLabel);
         Assert.Equal(original.CapturedAt, copy.CapturedAt);
         Assert.Null(await StoredAsync(app, imported.Days[1].Id));
-    }
 
-    [Fact]
-    public async Task AdminBackupExport_IncludesDayWeather()
-    {
-        using var baseFactory = new WegmarkerlWebApplicationFactory();
-        var (client, _, trip, _, app) = await SeedTripAsync(baseFactory, July1, "backup@weather.test");
-        using var _app = app;
-        await FetchWeatherAsync(client, trip.Id, trip.Days[0].Id);
-
-        var zip = await (await client.GetAsync("/api/admin/backup")).Content.ReadAsByteArrayAsync();
-        using var manifest = JsonDocument.Parse(ReadZipEntryText(zip, "backup.json"));
+        var backup = await (await client.GetAsync("/api/admin/backup")).Content.ReadAsByteArrayAsync();
+        using var manifest = JsonDocument.Parse(ReadZipEntryText(backup, "backup.json"));
 
         var day = manifest.RootElement.GetProperty("trips")[0].GetProperty("days")[0];
         var weather = day.GetProperty("weather");
         Assert.Equal(20.5, weather.GetProperty("tempMaxC").GetDouble());
         Assert.Equal("Vienna", weather.GetProperty("locationLabel").GetString());
-    }
-
-    [Fact]
-    public async Task TripZipImport_RejectsAnOutOfRangeDayWeather()
-    {
-        using var baseFactory = new WegmarkerlWebApplicationFactory();
-        var (client, _, trip, _, app) = await SeedTripAsync(baseFactory, July1, "badzip@weather.test");
-        using var _app = app;
-        await FetchWeatherAsync(client, trip.Id, trip.Days[0].Id);
-        var zip = await (await client.GetAsync($"/api/trips/{trip.Id}/export")).Content.ReadAsByteArrayAsync();
 
         using var tampered = new MemoryStream();
         using (var source = new ZipArchive(new MemoryStream(zip), ZipArchiveMode.Read))
@@ -596,9 +547,9 @@ public sealed class DayWeatherTests
         {
             foreach (var entry in source.Entries)
             {
-                var copy = target.CreateEntry(entry.FullName);
+                var rewritten = target.CreateEntry(entry.FullName);
                 using var input = entry.Open();
-                using var output = copy.Open();
+                using var output = rewritten.Open();
                 if (entry.FullName == "trip.json")
                 {
                     using var reader = new StreamReader(input, Encoding.UTF8);
@@ -614,13 +565,13 @@ public sealed class DayWeatherTests
             }
         }
 
-        using var form = new MultipartFormDataContent();
-        var content = new ByteArrayContent(tampered.ToArray());
-        content.Headers.ContentType = new MediaTypeHeaderValue("application/zip");
-        form.Add(content, "file", "trip.zip");
+        using var badForm = new MultipartFormDataContent();
+        var badContent = new ByteArrayContent(tampered.ToArray());
+        badContent.Headers.ContentType = new MediaTypeHeaderValue("application/zip");
+        badForm.Add(badContent, "file", "trip.zip");
 
-        var resp = await client.PostAsync("/api/trips/import", form);
+        var badResp = await client.PostAsync("/api/trips/import", badForm);
 
-        Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, badResp.StatusCode);
     }
 }

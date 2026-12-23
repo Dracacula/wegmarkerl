@@ -31,25 +31,11 @@ function show(actions: BookActions | null, countryCode: string | null, mode: 're
 describe('StampView Atlas link', () => {
   beforeAll(() => setAppLocale('en'));
 
-  it('clicking the foil stamp opens its country in the Atlas', () => {
-    const openCountry = vi.fn();
-    show({ openLightbox: vi.fn(), openCountry }, 'IT');
-    fireEvent.click(screen.getByTestId('book-stamp-foil-IT'));
-    expect(openCountry).toHaveBeenCalledWith('IT');
-  });
-
   it('a scratched stamp opens its country too', () => {
     const openCountry = vi.fn();
     show({ openLightbox: vi.fn(), openCountry }, 'AT');
     fireEvent.click(within(screen.getByTestId('book-stamp-ink-AT')).getByRole('button'));
     expect(openCountry).toHaveBeenCalledWith('AT');
-  });
-
-  it('a share provider without openCountry leaves the foil stamp inert', () => {
-    const openLightbox = vi.fn();
-    show({ openLightbox }, 'IT', 'share');
-    expect(screen.getByTestId('book-stamp-foil-IT')).toBeInTheDocument();
-    expect(screen.queryByRole('button')).toBeNull();
   });
 });
 

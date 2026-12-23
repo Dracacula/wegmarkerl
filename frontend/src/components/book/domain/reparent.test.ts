@@ -9,19 +9,11 @@ const slotPage = () => page('p1', [photo('ph', { slotId: 'p1' })], { layoutId: '
 const els = (d: ReturnType<typeof doc>, id: string) => d.pages.find((p) => p.id === id)!.elements;
 
 describe('slots', () => {
-  it('moving an element out of its slot clears slotId', () => {
-    const d = doc(slotPage());
-    const moved = applyDrag(els(d, 'p1')[0], 5, 0);
-    expect(els(commitElement(d, 'p1', moved), 'p1')[0].slotId).toBeUndefined();
-  });
   it('keeps slotId while the box still equals the slot rect', () => {
     const d = doc(slotPage());
     const out = commitElement(d, 'p1', { ...els(d, 'p1')[0], zIndex: 5 });
     expect(els(out, 'p1')[0].slotId).toBe('p1');
   });
-});
-
-describe('slot release', () => {
   it('only the element whose box changed releases its slot, also when the layout is unknown', () => {
     const d = doc(
       page('p1', [photo('a', { slotId: 'p1' }), photo('b', { slotId: 'p2', y: 53 })], { layoutId: 'gone.v9' }),
@@ -47,11 +39,9 @@ describe('moves keep size and cancelled drops change nothing', () => {
   for (const [layoutId, el] of cases) {
     const base = () => doc(page('p1', [el], { layoutId }), page('p2', []));
     const carry = { elementId: 'e', fromPageId: 'p1', originBox: { x: el.x, y: el.y, w: el.w, h: el.h } };
-    it(`${layoutId}: cancelled drop returns the same document`, () => {
+    it(`${layoutId}: a cancelled drop changes nothing, a move and a cross-page drop keep the size`, () => {
       const d = base();
       expect(resolveDrop(d, carry, null)).toBe(d);
-    });
-    it(`${layoutId}: move and cross-page drop keep the size`, () => {
       const moved = applyDrag(el, 3, 2);
       expect(moved).toMatchObject({ w: el.w, h: el.h });
       const out = resolveDrop(base(), carry, { pageId: 'p2', box: { x: 20, y: 20, w: 10, h: 10 } });

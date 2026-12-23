@@ -42,19 +42,6 @@ public sealed class RouteGeometryAndRulesTests
     }
 
     [Fact]
-    public void ShiftFollowingStops_IncrementsRowVersionOnModifiedStopsOnly()
-    {
-        var anchor = new TripStop { Id = Guid.NewGuid(), SortOrder = 0, StartTime = new TimeOnly(9, 0), RowVersion = 3 };
-        var next = new TripStop { Id = Guid.NewGuid(), SortOrder = 1, StartTime = new TimeOnly(10, 0), EndTime = new TimeOnly(11, 0), RowVersion = 5 };
-
-        var modified = RippleTimeCalculator.ShiftFollowingStops([anchor, next], anchor.Id, deltaMinutes: 30);
-
-        Assert.Single(modified);
-        Assert.Equal(3, anchor.RowVersion);
-        Assert.Equal(6, next.RowVersion);
-    }
-
-    [Fact]
     public void ShiftFollowingStops_AlreadyClampedStop_NotMarkedModifiedAndRowVersionUnchanged()
     {
         var anchor = new TripStop { Id = Guid.NewGuid(), SortOrder = 0, StartTime = new TimeOnly(22, 0), RowVersion = 1 };

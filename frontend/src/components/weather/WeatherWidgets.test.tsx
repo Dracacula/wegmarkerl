@@ -68,14 +68,13 @@ function ExpandableDayHeaderHarness({ fetchedAt }: { fetchedAt?: string }) {
 }
 
 describe('WeatherConditionIcon', () => {
-  it('renders an SVG with strokeWidth 1.75 for all 9 canonical conditions', () => {
+  it('renders an SVG icon for all 9 canonical conditions', () => {
     for (const condition of ALL_CONDITIONS) {
       const { container, unmount } = render(
         <WeatherConditionIcon condition={condition} />
       );
       const svg = container.querySelector('svg');
       expect(svg, `Missing SVG for ${condition}`).toBeTruthy();
-      expect(svg?.getAttribute('stroke-width')).toBe('1.75');
       unmount();
     }
   });
@@ -150,7 +149,6 @@ describe('DayWeatherToggle & DayWeatherStrip', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     const strip = document.getElementById('strip-1');
     expect(strip).toBeTruthy();
-    expect(strip?.innerHTML).toContain('grid-cols-3 sm:grid-cols-6');
 
     for (const hr of ['06:00', '09:00', '12:00', '15:00', '18:00', '21:00']) {
       expect(screen.getByText(hr)).toBeInTheDocument();

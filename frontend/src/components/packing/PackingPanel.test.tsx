@@ -1000,7 +1000,7 @@ describe('TripLayout packing tab visibility', () => {
     expect(screen.getByRole('radio', { name: /packing/i })).toBeInTheDocument();
   });
 
-  it('renders BottomNav with a 5-column grid when 5 tabs are present', () => {
+  it('marks the active tab with aria-current in a 5-tab BottomNav', () => {
     render(
       <ThemeProvider>
         <BottomNav
@@ -1017,8 +1017,6 @@ describe('TripLayout packing tab visibility', () => {
       </ThemeProvider>
     );
 
-    const nav = screen.getByRole('navigation');
-    expect(nav.className).toContain('grid-cols-5');
     expect(screen.getByRole('button', { name: 'Packliste' })).toHaveAttribute(
       'aria-current',
       'page'

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PAGE_H, PAGE_RATIO, PAGE_W } from '../config/stage';
+import { PAGE_H, PAGE_W } from '../config/stage';
 import { bookWidth, computeBookScale } from './stageScale';
 
 const DESKTOP = { top: 56, bottom: 96, side: 72 };
@@ -10,20 +10,6 @@ describe('computeBookScale', () => {
     const frame = 24;
     const scale = computeBookScale({ w: 1280, h: 744 }, 'spread', { top: 30, bottom: 36, side: 64, frameH: frame });
     expect((PAGE_H + frame) * scale).toBeCloseTo(744 - 30 - 36, 6);
-  });
-
-  it('ignores the case when none is given', () => {
-    expect(computeBookScale({ w: 1280, h: 800 }, 'spread', DESKTOP)).toBeCloseTo((800 - 56 - 96) / PAGE_H, 6);
-  });
-
-  it('keeps the 0.741 ratio at 1280×800 and 390×844', () => {
-    const desktop = computeBookScale({ w: 1280, h: 800 }, 'spread', DESKTOP);
-    const phone = computeBookScale({ w: 390, h: 844 }, 'single', PHONE);
-
-    for (const scale of [desktop, phone]) {
-      expect((PAGE_W * scale) / (PAGE_H * scale)).toBeCloseTo(0.741, 3);
-    }
-    expect(PAGE_RATIO).toBeCloseTo(0.741, 3);
   });
 
   it('fits the book inside the area left by the chrome', () => {

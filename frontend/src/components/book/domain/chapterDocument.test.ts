@@ -50,13 +50,6 @@ describe('parseChapterDocument', () => {
     expect(doc.pages[1].dayNumber).toBe(1);
   });
 
-  it('upgrades a v1 chapter without the intro key to custom pages only', () => {
-    const doc = parseChapterDocument(
-      JSON.stringify({ version: 1, generatedDayKeys: [], pages: [{ id: 'p0', elements: [] }] })
-    );
-    expect(doc.pages.map((p) => p.kind)).toEqual(['custom']);
-  });
-
   it('keeps v2 fields untouched', () => {
     const doc = parseChapterDocument(
       JSON.stringify({

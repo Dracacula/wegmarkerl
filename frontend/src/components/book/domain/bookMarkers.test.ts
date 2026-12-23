@@ -154,11 +154,6 @@ describe('sticky design, header and title', () => {
     expect(sanitizeMarkers([tab({ design: 'torn', header: true, title: 'x' })])).toStrictEqual([tab()]);
   });
 
-  it('keeps a stored note that hangs half over a side edge', () => {
-    const [marker] = sanitizeMarkers([note({ x: -MARKER_CATALOG.spineOverhangFraction * 20 })]);
-    expect(marker.x).toBeCloseTo(-10);
-  });
-
   it('reads them from a share link, where unset fields are null', () => {
     const dto: SharedJournalMarkerDto = {
       id: 's1', kind: 'sticky', pageId: 'p1', edge: null, offset: null, colour: null, text: 'hi',

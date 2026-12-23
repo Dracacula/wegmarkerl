@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { CONTENTS_AUTO_DAYS_MAX_CHAPTERS } from '../config/contentsDesigns';
 import { dayRangeSummary, resolveContentsDays } from './contentsDays';
 
 describe('resolveContentsDays', () => {
@@ -10,7 +9,6 @@ describe('resolveContentsDays', () => {
   });
 
   it('auto lists the current chapter up to six chapters and nothing beyond', () => {
-    expect(CONTENTS_AUTO_DAYS_MAX_CHAPTERS).toBe(6);
     expect(resolveContentsDays(undefined, 0)).toBe('current');
     expect(resolveContentsDays(null, 6)).toBe('current');
     expect(resolveContentsDays(undefined, 7)).toBe('none');

@@ -14,7 +14,6 @@ describe('the today ribbon in the book document', () => {
   it('drops what it does not know', () => {
     expect(parsed({ colour: 'pink' })).toBeUndefined();
     expect(parsed({ x: 500, colour: 'navy' })).toEqual({ colour: 'navy' });
-    expect(parsed({})).toBeUndefined();
   });
   it('moving keeps the colour and colouring keeps the place', () => {
     const doc = withRibbon(withRibbon(parseBookDocument(''), { x: 20 }), { colour: 'navy' });

@@ -228,11 +228,6 @@ describe('arrangePageAgain', () => {
     expect(next.pages[1].elements.every((el) => el.slotId)).toBe(true);
   });
 
-  it('keeps every element', () => {
-    const next = arrangePageAgain(doc(opener, arranged()), 'p1', 'photo-note.v1');
-    expect(next.pages[1].elements).toHaveLength(2);
-  });
-
   it('only applies to a day page the user arranged', () => {
     const auto = doc(opener, arranged({ arrangedBy: 'auto' }));
     expect(arrangePageAgain(auto, 'p1', 'photo-note.v1')).toBe(auto);

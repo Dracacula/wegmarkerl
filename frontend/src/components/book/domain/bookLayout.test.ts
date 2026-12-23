@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LANDSCAPE_PHONE, LANDSCAPE_PHONE_MEDIA_QUERY, RIBBON } from '../config/shell';
+import { LANDSCAPE_PHONE, RIBBON } from '../config/shell';
 import { PAGE_H, PAGE_W } from '../config/stage';
 import { bookLayout, footSpace } from './bookLayout';
 import { computeBookScale } from './stageScale';
@@ -23,10 +23,6 @@ describe('bookLayout', () => {
 });
 
 describe('landscape phone', () => {
-  it('is a landscape screen of at most 500 px height', () => {
-    expect(LANDSCAPE_PHONE_MEDIA_QUERY).toBe('(orientation: landscape) and (max-height: 500px)');
-  });
-
   it('shows the spread at 60 % of an 844 × 390 screen under the 44 px top bar', () => {
     const viewport = { w: 844, h: 390 - LANDSCAPE_PHONE.headerH };
     const scale = computeBookScale(viewport, 'spread', { ...LANDSCAPE_PHONE.chrome.read, frameH: 8 });

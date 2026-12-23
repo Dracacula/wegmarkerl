@@ -116,29 +116,17 @@ public sealed class ImageMetadataStripperGifTests
     }
 
     [Fact]
-    public void Strip_Gif_Truncated_Throws()
+    public void Strip_Gif_TruncatedUnterminatedUnknownBlockOrHeaderOnly_Throws()
     {
-        var input = Gif(Frame)[..^3];
+        byte[][] malformed =
+        [
+            Gif(Frame)[..^3],
+            Gif(Frame),
+            Gif([0x99], Frame, Trailer),
+            "GIF89a\x01\x00\x01\x00"u8.ToArray()
+        ];
 
-        Assert.Throws<ValidationException>(() => ImageMetadataStripper.Strip(input, "image/gif"));
-    }
-
-    [Fact]
-    public void Strip_Gif_MissingTrailer_Throws()
-    {
-        Assert.Throws<ValidationException>(() => ImageMetadataStripper.Strip(Gif(Frame), "image/gif"));
-    }
-
-    [Fact]
-    public void Strip_Gif_UnknownBlockIntroducer_Throws()
-    {
-        Assert.Throws<ValidationException>(() => ImageMetadataStripper.Strip(Gif([0x99], Frame, Trailer), "image/gif"));
-    }
-
-    [Fact]
-    public void Strip_Gif_HeaderOnly_Throws()
-    {
-        Assert.Throws<ValidationException>(() => ImageMetadataStripper.Strip("GIF89a\x01\x00\x01\x00"u8.ToArray(), "image/gif"));
+        Assert.All(malformed, input => Assert.Throws<ValidationException>(() => ImageMetadataStripper.Strip(input, "image/gif")));
     }
 
     [Fact]

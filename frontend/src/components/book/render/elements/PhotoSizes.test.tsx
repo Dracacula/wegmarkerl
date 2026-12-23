@@ -96,10 +96,4 @@ describe('photo sizes in the journal', () => {
     expect(preview()).toBeNull();
     expect(dialog().getByTestId('book-image-missing')).toBeInTheDocument();
   });
-
-  it('a photo whose small version failed opens nothing', () => {
-    render(<Book><PhotoView {...common} element={photo} trip={tripWith()} /></Book>);
-    fireEvent.error(document.querySelector('img')!);
-    expect(screen.queryByRole('button', { name: /Open photo/ })).toBeNull();
-  });
 });

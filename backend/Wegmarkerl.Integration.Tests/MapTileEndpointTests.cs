@@ -38,12 +38,21 @@ public sealed class MapTileEndpointTests
     }
 
     [Fact]
-    public async Task LoggedInUser_GetsTileWithCacheHeaders()
+    public async Task LoggedInUser_GetsCachedTiles_OnlyWhileGoogleIsOnAndForCoordinatesInRange()
     {
         using var factory = new WegmarkerlWebApplicationFactory();
         using var admin = factory.CreateCookieClient();
         await GoogleMapsSettingsTests.RegisterAdminAsync(admin, "tiles-user@wegmarkerl.test");
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync("/api/map/tiles/3/4/5")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync("/api/map/viewport?zoom=3&north=1&south=0&east=1&west=0")).StatusCode);
         await EnableGoogleMapAsync(admin);
+
+        foreach (var url in new[] { "/api/map/tiles/23/0/0", "/api/map/tiles/2/4/0", "/api/map/tiles/2/0/-1" })
+        {
+            Assert.Equal((url, HttpStatusCode.BadRequest), (url, (await admin.GetAsync(url)).StatusCode));
+        }
+
+        Assert.Equal(0, factory.FakeTiles.TileCalls);
 
         var resp = await admin.GetAsync("/api/map/tiles/3/4/5?lang=de");
 
@@ -71,7 +80,7 @@ public sealed class MapTileEndpointTests
     }
 
     [Fact]
-    public async Task Anonymous_WithActiveShare_GetsTilesAndCopyright_RevokedShareDoesNot()
+    public async Task Anonymous_WithActiveShare_GetsTilesAndCopyright_UntilItIsRevokedExpiredOrItsTripDeleted()
     {
         using var factory = new WegmarkerlWebApplicationFactory();
         using var admin = factory.CreateCookieClient();
@@ -92,36 +101,33 @@ public sealed class MapTileEndpointTests
         Assert.Equal(90, rect.GetProperty("north").GetDouble());
 
         var revoked = await CreateShareAsync(admin);
-        var del = await admin.DeleteAsync($"/api/trips/{revoked.TripId}/shares/{revoked.Id}");
-        Assert.True(del.IsSuccessStatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await anon.GetAsync($"/api/map/tiles/3/4/5?share={revoked.Token}")).StatusCode);
-    }
+        Assert.Equal(HttpStatusCode.OK, (await anon.GetAsync($"/api/map/tiles/3/4/5?share={revoked.Token}")).StatusCode);
+        Assert.True((await admin.DeleteAsync($"/api/trips/{revoked.TripId}/shares/{revoked.Id}")).IsSuccessStatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anon.GetAsync($"/api/map/tiles/3/4/6?share={revoked.Token}")).StatusCode);
 
-    [Fact]
-    public async Task OsmProvider_ReturnsNotFound()
-    {
-        using var factory = new WegmarkerlWebApplicationFactory();
-        using var admin = factory.CreateCookieClient();
-        await GoogleMapsSettingsTests.RegisterAdminAsync(admin, "tiles-osm@wegmarkerl.test");
+        // A tile lookup that read the row just before the revoke committed writes its result afterwards
+        factory.Services.GetRequiredService<IMemoryCache>()
+            .Set($"share-active:{revoked.Token}", true, new MemoryCacheEntryOptions
+            {
+                AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(30),
+                Size = 1
+            });
 
-        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync("/api/map/tiles/3/4/5")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync("/api/map/viewport?zoom=3&north=1&south=0&east=1&west=0")).StatusCode);
-        Assert.Equal(0, factory.FakeTiles.TileCalls);
-    }
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anon.GetAsync($"/api/map/tiles/3/4/6?share={revoked.Token}")).StatusCode);
 
-    [Theory]
-    [InlineData("/api/map/tiles/23/0/0")]
-    [InlineData("/api/map/tiles/2/4/0")]
-    [InlineData("/api/map/tiles/2/0/-1")]
-    public async Task OutOfRangeTileCoordinates_AreBadRequest(string url)
-    {
-        using var factory = new WegmarkerlWebApplicationFactory();
-        using var admin = factory.CreateCookieClient();
-        await GoogleMapsSettingsTests.RegisterAdminAsync(admin, $"tiles-range-{url.GetHashCode()}@wegmarkerl.test");
-        await EnableGoogleMapAsync(admin);
+        var expired = await CreateShareAsync(admin);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<Wegmarkerl.DataAccess.Persistence.WegmarkerlDbContext>();
+            var link = db.ShareLinks.Single(s => s.Token == expired.Token);
+            link.ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(-1);
+            await db.SaveChangesAsync();
+        }
 
-        Assert.Equal(HttpStatusCode.BadRequest, (await admin.GetAsync(url)).StatusCode);
-        Assert.Equal(0, factory.FakeTiles.TileCalls);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anon.GetAsync($"/api/map/tiles/3/4/5?share={expired.Token}")).StatusCode);
+
+        Assert.True((await admin.DeleteAsync($"/api/trips/{active.TripId}")).IsSuccessStatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anon.GetAsync($"/api/map/tiles/3/4/6?share={active.Token}")).StatusCode);
     }
 
     [Fact]
@@ -145,21 +151,6 @@ public sealed class MapTileEndpointTests
     }
 
     [Fact]
-    public async Task RevokedShare_IsRefusedOnTheVeryNextTile()
-    {
-        using var factory = new WegmarkerlWebApplicationFactory();
-        using var admin = factory.CreateCookieClient();
-        using var anon = factory.CreateCookieClient();
-        await GoogleMapsSettingsTests.RegisterAdminAsync(admin, "tiles-revoke-now@wegmarkerl.test");
-        await EnableGoogleMapAsync(admin);
-        var share = await CreateShareAsync(admin);
-
-        Assert.Equal(HttpStatusCode.OK, (await anon.GetAsync($"/api/map/tiles/3/4/5?share={share.Token}")).StatusCode);
-        Assert.True((await admin.DeleteAsync($"/api/trips/{share.TripId}/shares/{share.Id}")).IsSuccessStatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await anon.GetAsync($"/api/map/tiles/3/4/6?share={share.Token}")).StatusCode);
-    }
-
-    [Fact]
     public async Task ExpiringShare_StopsAtItsExpiryTime()
     {
         using var factory = new WegmarkerlWebApplicationFactory();
@@ -175,64 +166,6 @@ public sealed class MapTileEndpointTests
         Assert.Equal(HttpStatusCode.OK, (await anon.GetAsync($"/api/map/tiles/3/4/5?share={share.Token}")).StatusCode);
         var untilExpired = expiresAt - DateTimeOffset.UtcNow + TimeSpan.FromMilliseconds(300);
         if (untilExpired > TimeSpan.Zero) await Task.Delay(untilExpired);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await anon.GetAsync($"/api/map/tiles/3/4/6?share={share.Token}")).StatusCode);
-    }
-
-    [Fact]
-    public async Task AlreadyExpiredShare_IsRefused()
-    {
-        using var factory = new WegmarkerlWebApplicationFactory();
-        using var admin = factory.CreateCookieClient();
-        using var anon = factory.CreateCookieClient();
-        await GoogleMapsSettingsTests.RegisterAdminAsync(admin, "tiles-expired@wegmarkerl.test");
-        await EnableGoogleMapAsync(admin);
-        var share = await CreateShareAsync(admin);
-
-        using (var scope = factory.Services.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<Wegmarkerl.DataAccess.Persistence.WegmarkerlDbContext>();
-            var link = db.ShareLinks.Single(s => s.Token == share.Token);
-            link.ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(-1);
-            await db.SaveChangesAsync();
-        }
-
-        Assert.Equal(HttpStatusCode.Unauthorized, (await anon.GetAsync($"/api/map/tiles/3/4/5?share={share.Token}")).StatusCode);
-    }
-
-    [Fact]
-    public async Task RevokedShare_StaysRefused_EvenIfALookupStillInFlightCachesItAsActive()
-    {
-        using var factory = new WegmarkerlWebApplicationFactory();
-        using var admin = factory.CreateCookieClient();
-        using var anon = factory.CreateCookieClient();
-        await GoogleMapsSettingsTests.RegisterAdminAsync(admin, "tiles-revoke-race@wegmarkerl.test");
-        await EnableGoogleMapAsync(admin);
-        var share = await CreateShareAsync(admin);
-
-        Assert.True((await admin.DeleteAsync($"/api/trips/{share.TripId}/shares/{share.Id}")).IsSuccessStatusCode);
-        // A tile lookup that read the row just before the revoke committed writes its result afterwards
-        factory.Services.GetRequiredService<IMemoryCache>()
-            .Set($"share-active:{share.Token}", true, new MemoryCacheEntryOptions
-            {
-                AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(30),
-                Size = 1
-            });
-
-        Assert.Equal(HttpStatusCode.Unauthorized, (await anon.GetAsync($"/api/map/tiles/3/4/6?share={share.Token}")).StatusCode);
-    }
-
-    [Fact]
-    public async Task DeletingTheTrip_StopsItsShareLinksTilesImmediately()
-    {
-        using var factory = new WegmarkerlWebApplicationFactory();
-        using var admin = factory.CreateCookieClient();
-        using var anon = factory.CreateCookieClient();
-        await GoogleMapsSettingsTests.RegisterAdminAsync(admin, "tiles-trip-deleted@wegmarkerl.test");
-        await EnableGoogleMapAsync(admin);
-        var share = await CreateShareAsync(admin);
-
-        Assert.Equal(HttpStatusCode.OK, (await anon.GetAsync($"/api/map/tiles/3/4/5?share={share.Token}")).StatusCode);
-        Assert.True((await admin.DeleteAsync($"/api/trips/{share.TripId}")).IsSuccessStatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await anon.GetAsync($"/api/map/tiles/3/4/6?share={share.Token}")).StatusCode);
     }
 }

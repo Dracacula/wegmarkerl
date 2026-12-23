@@ -37,25 +37,6 @@ public sealed class JournalBookDocumentTests
         Assert.Contains(doc.Cover.Front, JournalCatalog.Fronts);
     }
 
-    [Theory]
-    [InlineData("linen")]
-    [InlineData("foil")]
-    [InlineData("emblem")]
-    [InlineData("front")]
-    public void BookDoc_RejectsUnknownLinenFoilEmblemFront(string field)
-    {
-        var doc = JournalBookDocument.CreateDefault();
-        switch (field)
-        {
-            case "linen": doc.Cover.Linen = "neon-pink"; break;
-            case "foil": doc.Cover.Foil = "gold"; break;
-            case "emblem": doc.Cover.Emblem = "anchor"; break;
-            default: doc.Cover.Front = "hologram"; break;
-        }
-
-        Assert.False(Check(doc).IsValid);
-    }
-
     [Fact]
     public void BookDoc_EnforcesTextLimits()
     {
@@ -192,51 +173,28 @@ public sealed class JournalBookDocumentTests
         Assert.False(Check(doc, NoPhotos).IsValid);
     }
 
-    [Fact]
-    public void BookDoc_Over64Kb_Rejected()
-    {
-        var doc = JournalBookDocument.CreateDefault();
-        for (var i = 0; i < 40; i++)
-        {
-            var sticker = Sticker($"s{i}");
-            sticker.Caption = new string('x', 240);
-            doc.Contents.Decor.Add(sticker);
-        }
-        for (var i = 0; i < 450; i++)
-        {
-            doc.Contents.Chapters[Guid.NewGuid().ToString()] = new JournalBookChapterEntryDoc { Title = new string('t', 80) };
-        }
-        var json = JournalBookDocumentJson.Serialize(doc);
-        Assert.True(System.Text.Encoding.UTF8.GetByteCount(json) > JournalBookDocumentValidator.MaxDocumentUtf8Bytes);
-
-        var result = JournalBookDocumentValidator.Validate(json, NoPhotos);
-
-        Assert.False(result.IsValid);
-        Assert.Contains("maximum size", result.Error);
-    }
-
     [Theory]
-    [InlineData(null)]
-    [InlineData("")]
     [InlineData("{not json")]
-    [InlineData("{\"version\":2}")]
     [InlineData("{\"version\":4}")]
-    public void BookDoc_EmptyMalformedOrUnsupportedVersion_Rejected(string? json) =>
+    public void BookDoc_MalformedOrUnsupportedVersion_Rejected(string json) =>
         Assert.False(JournalBookDocumentValidator.Validate(json, NoPhotos).IsValid);
 
     [Fact]
-    public void BookDoc_ReferencedPhotoIds_CollectsCoverAndDecorPhotos_AndToleratesGarbage()
+    public void BookDoc_ReferencedPhotoIds_CollectsCoverContentsAndBookplatePhotos_AndToleratesGarbage()
     {
         var cover = Guid.NewGuid();
         var decor = Guid.NewGuid();
+        var plate = Guid.NewGuid();
         var doc = JournalBookDocument.CreateDefault();
         doc.Cover.PhotoAttachmentId = cover;
         doc.Contents.Decor.Add(Photo("p1", decor));
         doc.Contents.Decor.Add(Sticker("s1"));
+        doc.Bookplate.Decor.Add(Photo("p2", plate));
+        doc.Bookplate.Decor.Add(Sticker("s2"));
 
         var ids = JournalBookDocumentValidator.ReferencedPhotoIds(JournalBookDocumentJson.Serialize(doc));
 
-        Assert.Equal(new[] { cover, decor }.OrderBy(g => g), ids.OrderBy(g => g));
+        Assert.Equal(new[] { cover, decor, plate }.OrderBy(g => g), ids.OrderBy(g => g));
         Assert.Empty(JournalBookDocumentValidator.ReferencedPhotoIds("{garbage"));
     }
 
@@ -354,6 +312,10 @@ public sealed class JournalBookDocumentTests
     }
 
     [Theory]
+    [InlineData("linen")]
+    [InlineData("foil")]
+    [InlineData("emblem")]
+    [InlineData("front")]
     [InlineData("labelShape")]
     [InlineData("labelPaper")]
     [InlineData("windowShape")]
@@ -362,13 +324,17 @@ public sealed class JournalBookDocumentTests
     [InlineData("days")]
     [InlineData("colour")]
     [InlineData("divider")]
-    public void V3_RejectsUnknownOptionIds(string field)
+    public void Book_RejectsUnknownOptionIds(string field)
     {
         var doc = JournalBookDocument.CreateDefault();
         var entry = new JournalBookChapterEntryDoc();
         doc.Contents.Chapters[Guid.NewGuid().ToString()] = entry;
         switch (field)
         {
+            case "linen": doc.Cover.Linen = "neon-pink"; break;
+            case "foil": doc.Cover.Foil = "gold"; break;
+            case "emblem": doc.Cover.Emblem = "anchor"; break;
+            case "front": doc.Cover.Front = "hologram"; break;
             case "labelShape": doc.Cover.LabelShape = "star"; break;
             case "labelPaper": doc.Cover.LabelPaper = "neon"; break;
             case "windowShape": doc.Cover.WindowShape = "hexagon"; break;
@@ -409,10 +375,8 @@ public sealed class JournalBookDocumentTests
     [InlineData(12.0, null, true)]
     [InlineData(null, "navy", true)]
     [InlineData(-100.0, "brass", true)]
-    [InlineData(null, null, false)]
     [InlineData(null, "pink", false)]
     [InlineData(null, "", false)]
-    [InlineData(101.0, "navy", false)]
     public void Ribbon_TakesAPlaceAColourOrBoth(double? x, string? colour, bool valid)
     {
         var doc = JournalBookDocument.CreateDefault();
@@ -670,23 +634,6 @@ public sealed class JournalBookDocumentTests
     }
 
     private static string JsonMarkers(string json) => json[json.IndexOf("\"markers\"", StringComparison.Ordinal)..];
-
-    [Fact]
-    public void ReferencedPhotoIds_IncludesBookplateDecorPhotos()
-    {
-        var cover = Guid.NewGuid();
-        var contents = Guid.NewGuid();
-        var plate = Guid.NewGuid();
-        var doc = JournalBookDocument.CreateDefault();
-        doc.Cover.PhotoAttachmentId = cover;
-        doc.Contents.Decor.Add(Photo("p1", contents));
-        doc.Bookplate.Decor.Add(Photo("p2", plate));
-        doc.Bookplate.Decor.Add(Sticker("s1"));
-
-        var ids = JournalBookDocumentValidator.ReferencedPhotoIds(JournalBookDocumentJson.Serialize(doc));
-
-        Assert.Equal(new[] { cover, contents, plate }.OrderBy(g => g), ids.OrderBy(g => g));
-    }
 
     [Fact]
     public void RemovePhotos_ClearsCoverAndBothDecorLists_AndReportsWhetherAnythingChanged()

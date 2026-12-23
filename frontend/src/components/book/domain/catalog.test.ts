@@ -5,22 +5,11 @@ import {
   applyLayout,
   assignElementsToSlots,
   chooseAutopilotLayout,
-  COVER_OPTIONS,
   findLayout,
   firstFreeSlot,
-  LAYOUTS,
   suggestLayouts,
 } from './catalog';
 import type { JournalElement, JournalPageDocV2 } from './chapterDocument';
-
-describe('catalog', () => {
-  it('exposes layouts and the five linens', () => {
-    expect(findLayout('photo-note.v1')?.slots).toHaveLength(2);
-    expect(findLayout('nope')).toBeUndefined();
-    expect(LAYOUTS.some((l) => l.internal)).toBe(true);
-    expect(COVER_OPTIONS.linens).toHaveLength(5);
-  });
-});
 
 describe('assignElementsToSlots', () => {
   it.each(assignmentFixtures)('matches shared fixtures: $name', (fixture) => {

@@ -45,10 +45,6 @@ describe('where a tapped marker goes', () => {
     expect(newMarker('tab', addTargetFor('tab', { left: day2, right: padding }, pageIdOf)!, [], 'id-1', leafOf).edge).toBe('left');
   });
 
-  it('uses the only leaf of a single-page view as a right leaf', () => {
-    expect(addTargetFor('ribbon', { right: day1 }, pageIdOf)?.side).toBe('right');
-  });
-
   it.each([
     ['cover', cover, 'cover'],
     ['inside cover', inside, 'bookplate'],

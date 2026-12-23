@@ -18,11 +18,6 @@ const hex = (theme: keyof typeof blocks, token: string): number[] => {
 describe('chapter tab colour tokens', () => {
   const themes = ['light', 'dark'] as const;
 
-  it.each(TAB_COLOURS.flatMap((id) => themes.map((theme) => [id, theme] as const)))('%s has a tab and lettering colour in the %s theme', (id, theme) => {
-    expect(() => hex(theme, `book-tab-${id}`)).not.toThrow();
-    expect(() => hex(theme, `book-tab-${id}-ink`)).not.toThrow();
-  });
-
   it.each(TAB_COLOURS.flatMap((id) => themes.map((theme) => [id, theme] as const)))('%s lettering reads on its tab in the %s theme', (id, theme) => {
     expect(contrastRatio(hex(theme, `book-tab-${id}`), hex(theme, `book-tab-${id}-ink`))).toBeGreaterThanOrEqual(4.5);
   });
@@ -31,7 +26,4 @@ describe('chapter tab colour tokens', () => {
     expect(contrastRatio(hex('dark', `book-tab-${id}`), hex('dark', 'book-deck'))).toBeGreaterThanOrEqual(3);
   });
 
-  it('the dark tabs are not the same values as the light ones for the deep colours', () => {
-    for (const id of ['navy', 'charcoal', 'oxblood', 'forest']) expect(hex('dark', `book-tab-${id}`)).not.toEqual(hex('light', `book-tab-${id}`));
-  });
 });

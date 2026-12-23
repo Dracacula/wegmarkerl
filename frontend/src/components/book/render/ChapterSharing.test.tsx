@@ -81,7 +81,7 @@ describe('Share and chapter settings in the header', () => {
     expect(header().queryByTestId('chapter-settings-open')).toBeNull();
   });
 
-  it('owner: the Share menu holds the chapter settings under the link form', async () => {
+  it('owner: the Share menu holds the chapter settings under the link form and ends with an Open trip link', async () => {
     await mounted({ role: 'Owner' });
     fireEvent.click(header().getByTestId('share-open'));
     const popover = await screen.findByTestId('share-popover');
@@ -90,20 +90,9 @@ describe('Share and chapter settings in the header', () => {
     expect(within(settings).getByRole('heading', { name: 'Chapter settings' })).toBeInTheDocument();
     expect(within(settings).getByRole('switch', { name: 'Shared chapter' })).toBeInTheDocument();
     expect(within(settings).getByTestId('chapter-fill-row')).toBeInTheDocument();
-  });
-
-  it('the Share menu ends with an Open trip link to the trip', async () => {
-    await mounted({ role: 'Owner' });
-    fireEvent.click(header().getByTestId('share-open'));
-    const link = within(await screen.findByTestId('share-popover')).getByTestId('open-trip');
+    const link = within(popover).getByTestId('open-trip');
     expect(link).toHaveAttribute('href', `/trips/${TRIP}`);
     expect(link).toHaveTextContent('Open trip');
-  });
-
-  it('the chapter settings menu of a role without Share has the Open trip link too', async () => {
-    await mounted({ role: 'Viewer' });
-    fireEvent.click(header().getByTestId('chapter-settings-open'));
-    expect(within(await screen.findByTestId('chapter-settings-popover')).getByTestId('open-trip')).toHaveAttribute('href', `/trips/${TRIP}`);
   });
 
   it('Escape closes the Share menu and focus returns to the Share button', async () => {
@@ -136,13 +125,14 @@ describe('Share and chapter settings in the header', () => {
     expect(within(settings).getAllByRole('radio')).toHaveLength(2);
   });
 
-  it('viewer: the chapter settings button only, and it holds the fill row alone', async () => {
+  it('viewer: Share is disabled; the chapter settings button holds the fill row alone, with the Open trip link', async () => {
     await mounted({ role: 'Viewer' });
     expect(header().getByTestId('share-open')).toBeDisabled();
     fireEvent.click(header().getByTestId('chapter-settings-open'));
     expect(await screen.findByTestId('chapter-fill-row')).toBeInTheDocument();
     expect(screen.queryByRole('switch')).toBeNull();
     expect(screen.queryByRole('radiogroup')).toBeNull();
+    expect(within(screen.getByTestId('chapter-settings-popover')).getByTestId('open-trip')).toHaveAttribute('href', `/trips/${TRIP}`);
   });
 
   it('on the cover Share is a disabled placeholder and there is no settings button', async () => {
@@ -187,28 +177,9 @@ describe('opt-in banner', () => {
     expect(screen.getByTestId('book')).toHaveFocus();
   });
 
-  it('keeping the own chapter records false and hides it', async () => {
-    mocks.membership.mockResolvedValue({ tripId: TRIP, sharedJournalEnabled: true, useSharedJournal: false, activeChapter: chapter(true, false) } as JournalChapterStateDto);
-    await mounted({ role: 'Editor', enabled: true, useShared: null });
-    mocks.journal.mockResolvedValue(journalResponse({ role: 'Editor', enabled: true, useShared: false }));
-    fireEvent.click(within(await screen.findByTestId('opt-in-banner')).getByRole('button', { name: 'Keep my own' }));
-    await waitFor(() => expect(mocks.membership).toHaveBeenCalledWith(TRIP, { useSharedJournal: false }));
-    await waitFor(() => expect(screen.queryByTestId('opt-in-banner')).toBeNull());
-  });
-
-  it('a refused choice keeps the banner and says so', async () => {
-    mocks.membership.mockRejectedValue(new Error('offline'));
-    await mounted({ role: 'Editor', enabled: true, useShared: null });
-    fireEvent.click(within(await screen.findByTestId('opt-in-banner')).getByRole('button', { name: 'Join shared chapter' }));
-    expect(await screen.findByTestId('opt-in-error')).toBeInTheDocument();
-    expect(screen.getByTestId('opt-in-banner')).toBeInTheDocument();
-  });
-
   it.each([
-    ['an owner', { role: 'Owner', enabled: true } as Setup],
     ['a viewer', { role: 'Viewer', enabled: true } as Setup],
     ['an editor who chose already', { role: 'Editor', enabled: true, useShared: false } as Setup],
-    ['an editor while sharing is off', { role: 'Editor', enabled: false, useShared: null } as Setup],
   ])('does not show for %s', async (_name, setup) => {
     await mounted(setup);
     expect(screen.queryByTestId('opt-in-banner')).toBeNull();

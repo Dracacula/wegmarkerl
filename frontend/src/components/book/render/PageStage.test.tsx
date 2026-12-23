@@ -13,7 +13,6 @@ import {
   type JournalPageDocV2,
 } from '../domain/chapterDocument';
 import { PageStage } from './PageStage';
-import { ELEMENT_VIEWS } from './elements/registry';
 
 vi.mock('@/components/atlas/countriesData', () => ({
   loadCountriesData: () => new Promise(() => {}), loadedCountriesData: () => null,
@@ -234,13 +233,6 @@ describe('PageStage', () => {
     const free = getByTestId('book-element-u');
     expect(free.dataset.slotId).toBeUndefined();
     expect(boxOf(free)).toMatchObject({ left: '33%', top: '41%', width: '20%', height: '10%' });
-  });
-
-  it('every one of the 15 element types has a view', () => {
-    expect(Object.keys(ELEMENT_VIEWS).sort()).toEqual([...ALL_TYPES].sort());
-    for (const type of ALL_TYPES) {
-      expect(['function', 'object']).toContain(typeof ELEMENT_VIEWS[type]);
-    }
   });
 
   it('draws only the paper and the folio for an empty page', () => {

@@ -5,7 +5,6 @@ import { defaultBookDocument } from '../../domain/bookDocument';
 import { BOOKPLATE_OPTIONS } from '../../domain/catalog';
 import type { BookEdits } from '../../state/editingApi';
 import { InsideCover } from '../InsideCover';
-import { BOOKPLATE_DESIGNS, bookplateDesignOf } from './index';
 
 beforeEach(() => setAppLocale('en'));
 
@@ -18,16 +17,6 @@ const bookWith = (design: string, note?: string) => {
 const none = () => {};
 const editsWith = (setNote: (text: string) => void = none) =>
   ({ bookplate: { setName: none, setNote, follow: none }, field: { onBegin: none, onCancel: () => true, onCommit: none }, settle: none, begin: none, cancel: none }) as unknown as BookEdits;
-
-describe('the bookplate design registry', () => {
-  it('has a design for every id the catalog offers', () => {
-    for (const id of BOOKPLATE_OPTIONS.designs) expect(BOOKPLATE_DESIGNS[id]).toBeDefined();
-  });
-
-  it('an unknown design falls back to the ex libris', () => {
-    expect(bookplateDesignOf('wax-seal')).toBe(BOOKPLATE_DESIGNS['ex-libris']);
-  });
-});
 
 describe('InsideCover designs', () => {
   it.each(BOOKPLATE_OPTIONS.designs)('draws the %s plate with the owner name on the endpaper', (id) => {

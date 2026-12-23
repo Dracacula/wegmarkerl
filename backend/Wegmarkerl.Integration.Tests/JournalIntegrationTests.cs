@@ -255,6 +255,36 @@ public sealed class JournalIntegrationTests
         var ownerCleared = (await (await ownerClient.GetAsync("/api/atlas/journal")).Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions))!;
         Assert.Equal(string.Empty, Assert.Single(ownerCleared.Trips).Note);
 
+        Assert.Equal(
+            HttpStatusCode.NoContent,
+            (await ownerClient.PutAsJsonAsync($"/api/trips/{trip.Id}/journal-note", new SaveJournalNoteRequest("Keep this memory"))).StatusCode);
+
+        using (var nullBody = new StringContent("null", Encoding.UTF8, "application/json"))
+        {
+            var resp = await ownerClient.PutAsync($"/api/trips/{trip.Id}/journal-note", nullBody);
+            Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
+        }
+
+        var afterNullBody = (await (await ownerClient.GetAsync("/api/atlas/journal")).Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions))!;
+        Assert.Equal("Keep this memory", Assert.Single(afterNullBody.Trips).Note);
+
+        var nulResp = await ownerClient.PutAsJsonAsync(
+            $"/api/trips/{trip.Id}/journal-note",
+            new SaveJournalNoteRequest("hello\0world"));
+        Assert.Equal(HttpStatusCode.BadRequest, nulResp.StatusCode);
+
+        var afterNul = (await (await ownerClient.GetAsync("/api/atlas/journal")).Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions))!;
+        Assert.Equal("Keep this memory", Assert.Single(afterNul.Trips).Note);
+
+        using (var clearBody = new StringContent("{\"text\":null}", Encoding.UTF8, "application/json"))
+        {
+            var resp = await ownerClient.PutAsync($"/api/trips/{trip.Id}/journal-note", clearBody);
+            Assert.Equal(HttpStatusCode.NoContent, resp.StatusCode);
+        }
+
+        var afterClear = (await (await ownerClient.GetAsync("/api/atlas/journal")).Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions))!;
+        Assert.Equal(string.Empty, Assert.Single(afterClear.Trips).Note);
+
         using (var scope = app.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<WegmarkerlDbContext>();
@@ -606,52 +636,6 @@ public sealed class JournalIntegrationTests
         Assert.True(interceptor.Injected);
         Assert.True(interceptor.ConcurrencyExceptionObserved);
         Assert.Equal(1, interceptor.JournalNoteSaveAttempts);
-    }
-
-    [Fact]
-    public async Task SaveJournalNote_RejectsNullBodyAndEmbeddedNul_WhileNullTextClearsNote()
-    {
-        using var baseFactory = new WegmarkerlWebApplicationFactory();
-        using var app = CreateApp(baseFactory, DefaultNow).App;
-        var ownerClient = CreateCookieClient(app);
-
-        var owner = await RegisterAsync(ownerClient, "owner@journal-validation.test", "Owner", password: Password);
-        var trip = await CreateTripWithDayAsync(ownerClient, "Validation Trip", new DateOnly(2026, 4, 1), new DateOnly(2026, 4, 2));
-        await CreateStopAsync(ownerClient, trip.Id, trip.Days[0].Id, "Graz", 47.0707, 15.4395);
-
-        Assert.Equal(
-            HttpStatusCode.NoContent,
-            (await ownerClient.PutAsJsonAsync($"/api/trips/{trip.Id}/journal-note", new SaveJournalNoteRequest("Keep this memory"))).StatusCode);
-
-        using (var nullBody = new StringContent("null", Encoding.UTF8, "application/json"))
-        {
-            var resp = await ownerClient.PutAsync($"/api/trips/{trip.Id}/journal-note", nullBody);
-            Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
-        }
-
-        var afterNullBody = (await (await ownerClient.GetAsync("/api/atlas/journal")).Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions))!;
-        Assert.Equal("Keep this memory", Assert.Single(afterNullBody.Trips).Note);
-
-        var nulResp = await ownerClient.PutAsJsonAsync(
-            $"/api/trips/{trip.Id}/journal-note",
-            new SaveJournalNoteRequest("hello\0world"));
-        Assert.Equal(HttpStatusCode.BadRequest, nulResp.StatusCode);
-
-        var afterNul = (await (await ownerClient.GetAsync("/api/atlas/journal")).Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions))!;
-        Assert.Equal("Keep this memory", Assert.Single(afterNul.Trips).Note);
-
-        using (var clearBody = new StringContent("{\"text\":null}", Encoding.UTF8, "application/json"))
-        {
-            var resp = await ownerClient.PutAsync($"/api/trips/{trip.Id}/journal-note", clearBody);
-            Assert.Equal(HttpStatusCode.NoContent, resp.StatusCode);
-        }
-
-        var afterClear = (await (await ownerClient.GetAsync("/api/atlas/journal")).Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions))!;
-        Assert.Equal(string.Empty, Assert.Single(afterClear.Trips).Note);
-
-        using var scope = app.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<WegmarkerlDbContext>();
-        Assert.False(await db.JournalNotes.AsNoTracking().AnyAsync(n => n.TripId == trip.Id && n.UserId == owner.Id));
     }
 
     [Fact]

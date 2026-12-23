@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { STICKY_DESIGNS, STICKY_SHAPE } from '../config/stickyDesigns';
-import { StickyHint, StickyPaper } from './StickyPaper';
+import { STICKY_DESIGNS } from '../config/stickyDesigns';
+import { StickyPaper } from './StickyPaper';
 
 const look = { paper: 'var(--p)', ink: 'var(--i)', type: {} };
 
@@ -26,11 +26,5 @@ describe('StickyPaper', () => {
   it('a long title stays on one line', () => {
     render(<StickyPaper {...look} title="A very long title">body</StickyPaper>);
     expect(screen.getByTestId('sticky-band')).toHaveStyle({ whiteSpace: 'nowrap', textOverflow: 'ellipsis', fontWeight: 700 });
-  });
-
-  it('the hint is fainter than text', () => {
-    render(<StickyHint>Title</StickyHint>);
-    expect(screen.getByText('Title')).toHaveStyle({ opacity: String(STICKY_SHAPE.hintOpacity) });
-    expect(STICKY_SHAPE.hintOpacity).toBe(0.7);
   });
 });

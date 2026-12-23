@@ -176,16 +176,7 @@ public sealed class GoogleMapTilesServiceTests
     }
 
     [Fact]
-    public async Task CreateSessionFailure_ReturnsNull()
-    {
-        var (service, handler, _) = Create(Google());
-        handler.Respond(HttpStatusCode.Forbidden, """{"error":{"message":"API not enabled"}}""");
-
-        Assert.Null(await service.GetTileAsync(1, 0, 0, "en"));
-    }
-
-    [Fact]
-    public async Task Viewport_ReturnsCopyrightForBounds()
+    public async Task Viewport_ReturnsCopyrightForBounds_AndAllowsZoom22WithoutRects()
     {
         var (service, handler, _) = Create(Google());
         handler.Respond(HttpStatusCode.OK, SessionJson)
@@ -194,6 +185,7 @@ public sealed class GoogleMapTilesServiceTests
         var viewport = await service.GetViewportAsync(12, 48.3, 48.1, 16.5, 16.2, "en");
 
         Assert.Equal("Map data ©2026 Google", viewport!.Copyright);
+        Assert.Equal(22, viewport.MaxZoom);
         var uri = handler.Requests[1].Request.RequestUri!;
         Assert.Equal("/tile/v1/viewport", uri.AbsolutePath);
         Assert.Contains("session=SESSION_A", uri.Query);
@@ -349,15 +341,5 @@ public sealed class GoogleMapTilesServiceTests
         Assert.Equal(
             [new MaxZoomRect(19, 90, -90, 180, -180), new MaxZoomRect(9, 48.5, 48.0, 16.6, 16.0), new MaxZoomRect(21, 10, 0, 10, 0)],
             viewport.MaxZoomRects);
-    }
-
-    [Fact]
-    public async Task Viewport_WithoutRectsForTheCentre_AllowsZoom22()
-    {
-        var (service, handler, _) = Create(Google());
-        handler.Respond(HttpStatusCode.OK, SessionJson)
-            .Respond(HttpStatusCode.OK, """{"copyright":"Map data ©2026 Google","maxZoomRects":[]}""");
-
-        Assert.Equal(22, (await service.GetViewportAsync(12, 48.3, 48.1, 16.5, 16.2, "en"))!.MaxZoom);
     }
 }

@@ -34,8 +34,6 @@ const DAY_B0 = '00000000-0000-4000-8000-0000000000b2';
 const pageDoc = (id: string, kind: JournalPageDocV2['kind'], dayId?: string, dayNumber?: number) =>
   ({ id, kind, ...(dayId ? { dayId, dayNumber } : {}), arrangedBy: 'auto', elements: [] }) as JournalPageDocV2;
 
-const ODD_B = [pageDoc('b-op', 'opener'), pageDoc('b-d0', 'day', DAY_B0, 1), pageDoc('b-d1', 'day', DAY_B0, 2)];
-
 const journal: JournalResponseDto = {
   trips: [
     datedTrip(TRIP_A, 'Trip A', [[DAY_A0, '2026-06-14'], [DAY_A1, TODAY]], [pageDoc('a-op', 'opener'), pageDoc('a-d0', 'day', DAY_A0, 1), pageDoc('a-d1', 'day', DAY_A1, 2)]),
@@ -70,7 +68,7 @@ describe('desk without chrome', () => {
   afterEach(() => vi.clearAllMocks());
 
   describe('spread', () => {
-    it('has no title row, no pager row, no go-to-today and no quick-add pad on the desk', async () => {
+    it('has no title, pager or quick-add rows on the desk; its header holds the switch and one mode slot: quick add while reading, undo and redo while designing, no Done', async () => {
       stubViewport({ desktop: true, reducedMotion: true });
       await mounted(TRIP_A);
       const book = screen.getByTestId('book');
@@ -79,24 +77,13 @@ describe('desk without chrome', () => {
       expect(screen.queryByTestId('go-to-today')).toBeNull();
       expect(screen.queryByTestId('quick-add-pad')).toBeNull();
       expect(within(book).queryByTestId('quick-add-open')).toBeNull();
-    });
-
-    it('puts the Read and Design switch in the header centre and the book actions in the header', async () => {
-      stubViewport({ desktop: true, reducedMotion: true });
-      await mounted(TRIP_A);
       expect(inHeader('header-center').getByRole('radiogroup')).toBeInTheDocument();
-      expect(inHeader('header-actions').getByTestId('quick-add-open')).toHaveAccessibleName('Quick add');
       expect(inHeader('header-actions').queryByRole('status')).toBeNull();
-    });
-
-    it('keeps one mode slot: quick add while reading, undo and redo while designing, and no Done button', async () => {
-      stubViewport({ desktop: true, reducedMotion: true });
-      await mounted(TRIP_A);
       const slotIds = () => [...screen.getByTestId('desk-actions').querySelectorAll('[data-fold-item]')].map((node) => (node as HTMLElement).dataset.foldItem);
       expect(screen.queryByTestId('design-done')).toBeNull();
       expect(slotIds().slice(0, 2)).toEqual(['status', 'mode']);
       expect(screen.getByTestId('status-slot').className).toContain(DESK_STATUS_SLOT.wide);
-      expect(inHeader('header-actions').getByTestId('quick-add-open')).toBeInTheDocument();
+      expect(inHeader('header-actions').getByTestId('quick-add-open')).toHaveAccessibleName('Quick add');
       const readingIds = slotIds();
       fireEvent.click(inHeader('header-center').getByTestId('design-toggle'));
       const actions = inHeader('header-actions');
@@ -114,16 +101,6 @@ describe('desk without chrome', () => {
       await waitFor(() => expect(inHeader('header-actions').queryByTestId('design-undo')).toBeNull());
       expect(inHeader('header-actions').getByTestId('quick-add-open')).toBeInTheDocument();
       expect(screen.getByTestId('app-header')).toHaveAttribute('data-design', 'false');
-    });
-
-    it('always draws Share last in the group; without a trip on the page it is disabled and says why', async () => {
-      stubViewport({ desktop: true, reducedMotion: true });
-      await mounted();
-      const share = await inHeader('header-actions').findByTestId('share-open');
-      expect(share).toBeDisabled();
-      expect(share).toHaveAttribute('title', 'Nothing to share on this page');
-      expect(share.closest('[data-fold-item]')?.getAttribute('data-fold-item')).toBe('share');
-      expect(screen.getByTestId('desk-actions').lastElementChild).toBe(share.closest('[data-fold-item]'));
     });
 
     it('still turns with the arrow keys, and the corner buttons are in the tab order', async () => {
@@ -173,14 +150,6 @@ describe('desk without chrome', () => {
       expect(position).toHaveClass('sr-only');
       expect(position).toHaveTextContent(/^Pages \d+ and \d+ of \d+$/);
     });
-
-    it('the ribbon says which day today is', async () => {
-      stubViewport({ desktop: true, reducedMotion: true });
-      await mounted(TRIP_A);
-      fireEvent.keyDown(window, { key: 'ArrowRight' });
-      await settled([`${TRIP_A}:a-d1`, `padding-${TRIP_B}`]);
-      expect(screen.getByTestId('today-ribbon-label')).toHaveTextContent('Today: Day 2');
-    });
   });
 
   describe('upcoming slips', () => {
@@ -192,33 +161,13 @@ describe('desk without chrome', () => {
       expect(within(screen.getByTestId('book-leaf-left')).queryByTestId('upcoming-share')).toBeNull();
     });
 
-    it('keep both notes on a lone upcoming page', async () => {
-      mocks.journal.mockResolvedValue({
-        ...journal,
-        trips: [journal.trips[0], datedTrip(TRIP_B, 'Trip B', [[DAY_B0, '2026-09-01']], ODD_B)],
-      });
-      stubViewport({ desktop: true, reducedMotion: true });
-      await mounted(TRIP_B);
-      fireEvent.click(screen.getByTestId('book-turn-next'));
-      await settled([`${TRIP_B}:b-d1`]);
-      const leaf = within(screen.getAllByTestId('book-page').find((el) => !el.closest(LAYERS))!.closest<HTMLElement>('[data-testid^="book-leaf-"]')!);
-      await waitFor(() => expect(leaf.getByTestId('upcoming-starts')).toBeInTheDocument());
-      expect(leaf.getByTestId('upcoming-share')).toBeInTheDocument();
-    });
-
-    it('put the slip at the end of the page that its flag leaves free while designing', async () => {
+    it('while designing share one band with the flag, the slip at the spine and the flag at the outer edge', async () => {
       stubViewport({ desktop: true, reducedMotion: true });
       await mounted(TRIP_B);
       expect(screen.getByTestId('book-slip-left')).toHaveAttribute('data-align', 'start');
       fireEvent.click(inHeader('header-center').getByTestId('design-toggle'));
       await waitFor(() => expect(screen.getByTestId('book-slip-left')).toHaveAttribute('data-align', 'end'));
       expect(screen.getByTestId('book-slip-right')).toHaveAttribute('data-align', 'start');
-    });
-
-    it('share one band with the flag while designing, the slip at the spine and the flag at the outer edge', async () => {
-      stubViewport({ desktop: true, reducedMotion: true });
-      await mounted(TRIP_B);
-      fireEvent.click(inHeader('header-center').getByTestId('design-toggle'));
       for (const side of ['left', 'right'] as const) {
         const band = await screen.findByTestId(`book-band-${side}`);
         const order = Array.from(band.children).map((child) => (child.querySelector('[data-testid="page-flag"]') ? 'flag' : child.getAttribute('data-testid')));
@@ -260,28 +209,15 @@ describe('desk without chrome', () => {
         return screen.findByRole('button', { name: 'In 78 days' });
       };
 
-      it('lives in the page body, so the slip\'s scaled box cannot move or clip it', async () => {
+      it('lives in the page body, so the slip\'s scaled box cannot clip it, and goes away on blur, a press outside or Escape however it was opened', async () => {
         const slip = await designSlip();
         fireEvent.click(slip);
         expect(screen.getByRole('tooltip').parentElement).toBe(document.body);
-      });
-
-      it('goes away when the slip loses focus', async () => {
-        const slip = await designSlip();
-        fireEvent.click(slip);
         fireEvent.blur(slip);
         expect(screen.queryByRole('tooltip')).toBeNull();
-      });
-
-      it('goes away on a press outside it', async () => {
-        const slip = await designSlip();
         fireEvent.click(slip);
         fireEvent.pointerDown(document.body);
         expect(screen.queryByRole('tooltip')).toBeNull();
-      });
-
-      it('closes on Escape however it was opened', async () => {
-        const slip = await designSlip();
         fireEvent.pointerEnter(slip.parentElement!, { pointerType: 'mouse' });
         expect(screen.getByRole('tooltip')).toBeInTheDocument();
         fireEvent.keyDown(document, { key: 'Escape' });
@@ -318,13 +254,6 @@ describe('desk without chrome', () => {
       expect(screen.getByTestId('upcoming-starts')).toHaveTextContent('Trip B starts in 1 day.');
     });
 
-    it('are gone on a chapter that has started, and the old banner is not above the book', async () => {
-      stubViewport({ desktop: true, reducedMotion: true });
-      await mounted(TRIP_A);
-      expect(screen.queryByTestId('upcoming-starts')).toBeNull();
-      expect(screen.queryByTestId('upcoming-share')).toBeNull();
-    });
-
     it('are German with the same numbers', async () => {
       setAppLocale('de');
       try {
@@ -341,34 +270,27 @@ describe('desk without chrome', () => {
   });
 
   describe('single page', () => {
-    it('draws the phone bar and no app header, in reading and designing, so there is one bar', async () => {
+    it('draws the phone bar and no app header, in reading and designing, so there is one bar, and stops asking for the app header once the book is on screen', async () => {
       stubViewport({ desktop: false, reducedMotion: true });
       await mounted(TRIP_A);
       expect(screen.getAllByTestId('phone-header')).toHaveLength(1);
       expect(screen.queryByTestId('app-header')).toBeNull();
       expect(within(screen.getByTestId('phone-header')).getByTestId('page-counter')).toBeInTheDocument();
       expect(screen.queryByRole('navigation', { name: 'Pages' })).toBeNull();
+      header.mockClear();
       fireEvent.click(screen.getByTestId('design-toggle'));
       await waitFor(() => expect(screen.getByTestId('design-toggle')).toHaveAttribute('aria-checked', 'true'));
+      expect(header).not.toHaveBeenCalled();
       expect(screen.getAllByTestId('phone-header')).toHaveLength(1);
       expect(screen.queryByTestId('app-header')).toBeNull();
       fireEvent.click(screen.getByTestId('read-toggle'));
       await screen.findByTestId('quick-add-open');
       expect(screen.queryByTestId('app-header')).toBeNull();
     });
-
-    it('does not ask for the app header once the book is on screen', async () => {
-      stubViewport({ desktop: false, reducedMotion: true });
-      await mounted(TRIP_A);
-      header.mockClear();
-      fireEvent.click(screen.getByTestId('design-toggle'));
-      await waitFor(() => expect(screen.getByTestId('design-toggle')).toHaveAttribute('aria-checked', 'true'));
-      expect(header).not.toHaveBeenCalled();
-    });
   });
 
   describe('header in every state', () => {
-    it('is drawn while the book loads and when it fails, without the book actions', async () => {
+    it('is drawn while the book loads, with no pages and without the book actions', async () => {
       stubViewport({ desktop: true, reducedMotion: true });
       mocks.book.mockReturnValue(new Promise(() => {}));
       const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -378,6 +300,7 @@ describe('desk without chrome', () => {
         </QueryClientProvider>
       );
       expect(await screen.findByTestId('book-loading')).toBeInTheDocument();
+      expect(screen.queryByTestId('book-page')).toBeNull();
       expect(screen.getByTestId('app-header')).toBeInTheDocument();
       expect(inHeader('header-center').queryByRole('radiogroup')).toBeNull();
     });

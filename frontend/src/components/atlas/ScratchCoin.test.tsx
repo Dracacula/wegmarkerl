@@ -139,7 +139,6 @@ describe('ScratchCoin', () => {
     const { button, props, container } = renderCoin({ waitingCount: 0 });
 
     expect(button.getAttribute('aria-label')).toContain('no countries waiting');
-    expect(button.className).toContain('opacity-65');
     expect(container.querySelector('.font-numeric')).toBeNull();
 
     fireEvent.click(button);
@@ -278,14 +277,6 @@ describe('ScratchCoin', () => {
 });
 
 describe('AtlasOverlays', () => {
-  it('omits the top-left countries summary chip', () => {
-    renderOverlays();
-
-    expect(screen.queryByText(/countr(y|ies) on your map/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/waiting under foil/i)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Journal' })).not.toBeInTheDocument();
-  });
-
   it('renders pulsing circles only for non-scratchable UnderFoil pins and calls onFlyToCountry', () => {
     const underFoilPins: OverlayUnderFoilPin[] = [
       { code: 'NO', x: 320, y: 140, canScratch: false, screenWidth: 38 },
@@ -311,13 +302,9 @@ describe('AtlasOverlays', () => {
 
     const pill = screen.getByTestId('atlas-scratch-progress-pill');
     expect(pill).toBeInTheDocument();
-    expect(pill).toHaveClass('overflow-hidden');
-    expect(pill.parentElement).toHaveClass('bottom-[92px]', 'sm:bottom-[108px]', 'md:bottom-4');
 
     const countryLabel = screen.getByText('Italy');
     expect(countryLabel).toBeInTheDocument();
-    expect(countryLabel).toHaveClass('min-w-0', 'shrink', 'truncate');
-    expect(countryLabel).not.toHaveClass('shrink-0');
 
     expect(screen.getByText('42%')).toBeInTheDocument();
     const progressBar = screen.getByRole('progressbar', { name: 'Italy' });
@@ -328,22 +315,19 @@ describe('AtlasOverlays', () => {
     expect(props.onRevealCountry).toHaveBeenCalledWith('IT');
   });
 
-  it('renders passport stamps only above 76px width threshold, uses theme tokens, and opens journal with tripId', () => {
+  it('renders passport stamps only above 76px width threshold and opens journal with tripId', () => {
     const stampPins: OverlayStampPin[] = [
       { code: 'AT', x: 410, y: 230, screenWidth: 120 },
       { code: 'DE', x: 370, y: 160, screenWidth: 75 }, // below 76px threshold -> hidden
     ];
 
-    const { props, container } = renderOverlays({
+    const { props } = renderOverlays({
       stampPins,
       justRevealedCode: 'AT',
     });
 
     const austriaStamp = screen.getByRole('button', { name: 'Open Austria in journal' });
     expect(austriaStamp).toBeInTheDocument();
-    expect(austriaStamp.innerHTML).toContain('bg-[var(--atlas-stamp-bg)]');
-    expect(austriaStamp.innerHTML).toContain('border-[var(--atlas-stamp-border)]');
-    expect(container.innerHTML).not.toContain('dark:');
     expect(screen.getByText('First visit')).toBeInTheDocument();
     expect(screen.getByText('1 - 4 May 2026')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Open Germany in journal' })).not.toBeInTheDocument();

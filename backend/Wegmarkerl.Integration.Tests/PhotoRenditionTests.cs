@@ -26,22 +26,29 @@ public sealed class PhotoRenditionTests : IDisposable
 
     public PhotoRenditionTests() => _owner = _factory.CreateCookieClient();
 
-    [Theory]
-    [InlineData("thumb", 640, 427)]
-    [InlineData("page", 1280, 853)]
-    public async Task A_large_photo_is_served_smaller_in_its_own_proportions(string size, int width, int height)
+    [Fact]
+    public async Task A_large_photo_is_served_smaller_in_its_own_proportions_for_known_sizes_only()
     {
         var (_, id, original) = await PhotoAsync(3000, 2000);
 
-        var response = await _owner.GetAsync($"/api/attachments/{id}?size={size}");
+        foreach (var (size, width, height) in new[] { ("thumb", 640, 427), ("page", 1280, 853) })
+        {
+            var response = await _owner.GetAsync($"/api/attachments/{id}?size={size}");
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal("image/webp", response.Content.Headers.ContentType!.MediaType);
-        var bytes = await response.Content.ReadAsByteArrayAsync();
-        using var picture = SKBitmap.Decode(bytes);
-        Assert.Equal((width, height), (picture.Width, picture.Height));
-        Assert.True(bytes.Length < original.Length);
-        Assert.Equal(bytes, await _owner.GetByteArrayAsync($"/api/attachments/{id}?size={size}"));
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Equal("image/webp", response.Content.Headers.ContentType!.MediaType);
+            var bytes = await response.Content.ReadAsByteArrayAsync();
+            using var picture = SKBitmap.Decode(bytes);
+            Assert.Equal((width, height), (picture.Width, picture.Height));
+            Assert.True(bytes.Length < original.Length);
+            Assert.Equal(bytes, await _owner.GetByteArrayAsync($"/api/attachments/{id}?size={size}"));
+        }
+
+        Assert.Equal(original, await _owner.GetByteArrayAsync($"/api/attachments/{id}"));
+        foreach (var unknown in new[] { "huge", "1", "4000" })
+        {
+            Assert.Equal((unknown, HttpStatusCode.BadRequest), (unknown, (await _owner.GetAsync($"/api/attachments/{id}?size={unknown}")).StatusCode));
+        }
     }
 
     [Fact]
@@ -51,14 +58,6 @@ public sealed class PhotoRenditionTests : IDisposable
         using var picture = SKBitmap.Decode(await _owner.GetByteArrayAsync($"/api/attachments/{id}?size=thumb"));
         Assert.Equal((320, 640), (picture.Width, picture.Height));
         Assert.Equal(0, picture.GetPixel(10, 10).Alpha);
-    }
-
-    [Fact]
-    public async Task Without_a_size_the_original_is_served_untouched()
-    {
-        var (_, id, original) = await PhotoAsync(3000, 2000);
-        await _owner.GetAsync($"/api/attachments/{id}?size=thumb");
-        Assert.Equal(original, await _owner.GetByteArrayAsync($"/api/attachments/{id}"));
     }
 
     [Fact]
@@ -79,16 +78,6 @@ public sealed class PhotoRenditionTests : IDisposable
             Assert.Equal(original, await response.Content.ReadAsByteArrayAsync());
         }
         Assert.Empty(StoredRenditions());
-    }
-
-    [Theory]
-    [InlineData("huge")]
-    [InlineData("1")]
-    [InlineData("4000")]
-    public async Task An_unknown_size_is_refused(string size)
-    {
-        var (_, id, _) = await PhotoAsync(800, 600);
-        Assert.Equal(HttpStatusCode.BadRequest, (await _owner.GetAsync($"/api/attachments/{id}?size={size}")).StatusCode);
     }
 
     [Fact]

@@ -51,15 +51,13 @@ function setup(props: Partial<React.ComponentProps<typeof PageNav>> = {}) {
 }
 
 describe('page counter', () => {
-  it('names the position of the current page among the chapter pages', () => {
-    setup({ currentKey: 't:op' });
-    expect(screen.getByTestId('page-counter')).toHaveTextContent('1/3');
-    expect(screen.getByTestId('page-counter')).toHaveAccessibleName('Page 1 of 3, open pages');
-  });
-
-  it('counts a day page by its place in the strip, not its day number', () => {
-    setup({ currentKey: 't:d2' });
-    expect(screen.getByTestId('page-counter')).toHaveTextContent('3/3');
+  it.each([
+    ['t:op', '1/3', 'Page 1 of 3, open pages'],
+    ['t:d2', '3/3', 'Page 3 of 3, open pages'],
+  ])('counts %s by its place in the strip, not its day number: %s', (currentKey, text, name) => {
+    setup({ currentKey });
+    expect(screen.getByTestId('page-counter')).toHaveTextContent(text);
+    expect(screen.getByTestId('page-counter')).toHaveAccessibleName(name);
   });
 
   it('shows a list icon instead of numbers on a page outside any chapter', () => {

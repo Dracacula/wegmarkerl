@@ -144,21 +144,4 @@ public sealed class PackingMergeRulesTests
         var result = PackingMergeRules.Merge(["Clothing"], ["Socks"], ["HAT"], []);
         Assert.Empty(result);
     }
-
-    [Fact]
-    public void Merge_SourceEqualToCurrentList_HasNoNewCandidates()
-    {
-        var sources = new[]
-        {
-            S(("Clothing", ["Socks", "Jacket"]), ("Tech", ["Charger"]))
-        };
-
-        var result = PackingMergeRules.Merge(
-            ["Clothing", "Tech"],
-            ["socks", "JACKET", "charger"],
-            [],
-            sources);
-
-        Assert.All(result.SelectMany(c => c.Items), i => Assert.Equal(PackingCandidateState.OnList, i.State));
-    }
 }

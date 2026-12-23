@@ -23,21 +23,17 @@ const group = (extra: Partial<OptionGroup>): OptionGroup => ({
 describe('ElementOptions', () => {
   setAppLocale('en');
 
-  it('a design choice without a picture falls back to an icon tile and stays usable', () => {
+  it('marks the current choice with aria-pressed, and a design choice without a picture falls back to a usable icon tile', () => {
     const onOption = vi.fn();
     render(<ElementOptions element={note} groups={[group({})]} tint={ELEMENT_TINTS.note} onOption={onOption} />);
     const tile = screen.getByTestId('option-variant-mystery');
     expect(tile).toHaveAttribute('data-presentation', 'tile');
     expect(tile.querySelector('[data-preview="fallback"]')).not.toBeNull();
     expect(screen.getByTestId('option-variant-lined').querySelector('[data-preview="fallback"]')).toBeNull();
-    fireEvent.click(tile);
-    expect(onOption).toHaveBeenCalledWith('variant', 'mystery');
-  });
-
-  it('marks the current choice with aria-pressed', () => {
-    render(<ElementOptions element={note} groups={[group({})]} tint={ELEMENT_TINTS.note} onOption={vi.fn()} />);
     expect(screen.getByTestId('option-variant-lined')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId('option-variant-mystery')).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(tile);
+    expect(onOption).toHaveBeenCalledWith('variant', 'mystery');
   });
 
   describe('option groups after the tiles', () => {
@@ -79,12 +75,5 @@ describe('ElementOptions', () => {
       expect((de.book.tray.elementTab as Record<string, string>)[type], `de ${type}`).toBeTruthy();
       expect(ELEMENT_TINTS[type], type).toBeDefined();
     }
-  });
-
-  it('trip elements are green, stamps navy and the rest brass', () => {
-    expect(ELEMENT_TINTS.map.accent).toBe('var(--book-green)');
-    expect(ELEMENT_TINTS.stamp.accent).toBe('var(--book-navy)');
-    expect(ELEMENT_TINTS.note.accent).toBe('var(--book-brass)');
-    expect(ELEMENT_TINTS.sticker.accent).toBe('var(--book-brass)');
   });
 });

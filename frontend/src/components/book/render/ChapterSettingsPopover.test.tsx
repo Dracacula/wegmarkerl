@@ -92,17 +92,14 @@ describe('ChapterSettingsPopover actions', () => {
     expect(chooseMembership).toHaveBeenCalledWith('t1', true);
   });
 
-  it('says so when the change was refused, and when unsaved edits stand in the way', async () => {
-    const failed = setup({ role: 'Owner' }, { outcome: 'failed' });
+  it.each([
+    ['failed', 'That could not be saved. Try again.'],
+    ['unsaved', 'not saved yet'],
+  ] as const)('says why the change did not happen (%s)', async (outcome, message) => {
+    const { setSharedEnabled } = setup({ role: 'Owner' }, { outcome });
     fireEvent.click(await screen.findByRole('switch', { name: 'Shared chapter' }));
-    expect(await screen.findByTestId('chapter-settings-error')).toHaveTextContent('That could not be saved. Try again.');
-    expect(failed.setSharedEnabled).toHaveBeenCalledOnce();
-  });
-
-  it('names unsaved changes as the reason', async () => {
-    setup({ role: 'Owner' }, { outcome: 'unsaved' });
-    fireEvent.click(await screen.findByRole('switch', { name: 'Shared chapter' }));
-    await waitFor(() => expect(screen.getByTestId('chapter-settings-error')).toHaveTextContent('not saved yet'));
+    expect(await screen.findByTestId('chapter-settings-error')).toHaveTextContent(message);
+    expect(setSharedEnabled).toHaveBeenCalledOnce();
   });
 
   it('the fill row closes the card and hands over to the fill dialog', async () => {

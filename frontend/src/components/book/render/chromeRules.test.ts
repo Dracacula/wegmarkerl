@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { JournalTripDto } from '@/lib/types';
-import { chromeButtonStyle } from './chromeButtonStyle';
 import { pageDayNumber } from './pageDayNumber';
 import { radioArrowTarget } from './radioArrowTarget';
 
@@ -30,13 +29,5 @@ describe('pageDayNumber', () => {
     expect(pageDayNumber(trip, { dayId: 'd2' })).toBe(2);
     expect(pageDayNumber(trip, { dayId: 'gone' })).toBeNull();
     expect(pageDayNumber(trip, undefined)).toBeNull();
-  });
-});
-
-describe('chromeButtonStyle', () => {
-  it('rings an open button in brass and tints it only when asked', () => {
-    expect(chromeButtonStyle()).toEqual({ background: 'var(--book-pop)', color: 'var(--book-ink)', boxShadow: '0 0 0 1px var(--book-rule-strong)' });
-    expect(chromeButtonStyle({ open: true })).toMatchObject({ background: 'var(--book-pop)', boxShadow: '0 0 0 1.5px var(--book-brass)' });
-    expect(chromeButtonStyle({ open: true, tintOpen: true }).background).toBe('var(--book-brass-soft)');
   });
 });

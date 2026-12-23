@@ -75,7 +75,7 @@ public sealed class ScheduleTimesIntegrationTests
     }
 
     [Fact]
-    public async Task BatchUpdateDayTimes_HappyPathAndUndo_UpdatesAtomicallyAndIncrementsRowVersion()
+    public async Task BatchUpdateDayTimes_UpdatesUndoesAndAppliesFixedAnchorAtomically_IncrementingRowVersion()
     {
         using var factory = new WegmarkerlWebApplicationFactory();
         using var client = factory.CreateCookieClient();
@@ -84,7 +84,7 @@ public sealed class ScheduleTimesIntegrationTests
         var trip = await CreateTripAsync(client);
         var dayId = trip.Days[0].Id;
 
-        var s1 = (await CreateStopAsync(client, trip.Id, dayId, "Breakfast", new TimeOnly(9, 0), new TimeOnly(10, 0))).Stop;
+        var s1 = (await CreateStopAsync(client, trip.Id, dayId, "Breakfast", new TimeOnly(9, 0), new TimeOnly(10, 0), isTimeFixed: true)).Stop;
         var s2 = (await CreateStopAsync(client, trip.Id, dayId, "Museum", new TimeOnly(10, 0), new TimeOnly(11, 30))).Stop;
         var s3 = (await CreateStopAsync(client, trip.Id, dayId, "Lunch", new TimeOnly(11, 45), new TimeOnly(12, 45))).Stop;
 
@@ -131,39 +131,25 @@ public sealed class ScheduleTimesIntegrationTests
         Assert.Equal(new TimeOnly(10, 0), undoneDay.Stops[1].StartTime);
         Assert.Equal(new TimeOnly(11, 45), undoneDay.Stops[2].StartTime);
         Assert.Equal(s2.RowVersion + 2, undoneDay.Stops[1].RowVersion);
-    }
 
-    [Fact]
-    public async Task BatchUpdateDayTimes_AnchorAndFollowing_AppliesAnchorFixedFlagAndFollowingAtomically()
-    {
-        using var factory = new WegmarkerlWebApplicationFactory();
-        using var client = factory.CreateCookieClient();
-        await RegisterAndAttachCsrfAsync(client, "batch-anchor@wegmarkerl.test", "Owner", TestSetup.Token);
-
-        var trip = await CreateTripAsync(client);
-        var dayId = trip.Days[0].Id;
-
-        var s1 = (await CreateStopAsync(client, trip.Id, dayId, "Flight Arrival", new TimeOnly(9, 0), new TimeOnly(10, 0), isTimeFixed: true)).Stop;
-        var s2 = (await CreateStopAsync(client, trip.Id, dayId, "Hotel Check-in", new TimeOnly(10, 30), new TimeOnly(11, 0))).Stop;
-
-        var req = new BatchUpdateDayTimesRequest(
-            [s1.Id, s2.Id],
+        var anchorReq = new BatchUpdateDayTimesRequest(
+            expectedOrder,
             Anchor: new AnchorStopTimeUpdate(s1.Id, s1.RowVersion, new TimeOnly(9, 45), new TimeOnly(10, 45), IsTimeFixed: true),
-            Updates: [new StopTimeUpdateItem(s2.Id, s2.RowVersion, new TimeOnly(11, 15), new TimeOnly(11, 45))]);
+            Updates: [new StopTimeUpdateItem(s2.Id, undoneDay.Stops[1].RowVersion, new TimeOnly(11, 15), new TimeOnly(11, 45))]);
 
-        var resp = await client.PostAsJsonAsync($"/api/trips/{trip.Id}/days/{dayId}/times", req, JsonOptions);
-        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        var anchorResp = await client.PostAsJsonAsync($"/api/trips/{trip.Id}/days/{dayId}/times", anchorReq, JsonOptions);
+        Assert.Equal(HttpStatusCode.OK, anchorResp.StatusCode);
 
-        var updated = (await resp.Content.ReadFromJsonAsync<TripDayDto>(JsonOptions))!;
-        Assert.Equal(new TimeOnly(9, 45), updated.Stops[0].StartTime);
-        Assert.Equal(new TimeOnly(10, 45), updated.Stops[0].EndTime);
-        Assert.True(updated.Stops[0].IsTimeFixed);
-        Assert.Equal(s1.RowVersion + 1, updated.Stops[0].RowVersion);
+        var anchored = (await anchorResp.Content.ReadFromJsonAsync<TripDayDto>(JsonOptions))!;
+        Assert.Equal(new TimeOnly(9, 45), anchored.Stops[0].StartTime);
+        Assert.Equal(new TimeOnly(10, 45), anchored.Stops[0].EndTime);
+        Assert.True(anchored.Stops[0].IsTimeFixed);
+        Assert.Equal(s1.RowVersion + 1, anchored.Stops[0].RowVersion);
 
-        Assert.Equal(new TimeOnly(11, 15), updated.Stops[1].StartTime);
-        Assert.Equal(new TimeOnly(11, 45), updated.Stops[1].EndTime);
-        Assert.False(updated.Stops[1].IsTimeFixed);
-        Assert.Equal(s2.RowVersion + 1, updated.Stops[1].RowVersion);
+        Assert.Equal(new TimeOnly(11, 15), anchored.Stops[1].StartTime);
+        Assert.Equal(new TimeOnly(11, 45), anchored.Stops[1].EndTime);
+        Assert.False(anchored.Stops[1].IsTimeFixed);
+        Assert.Equal(s2.RowVersion + 3, anchored.Stops[1].RowVersion);
     }
 
     [Fact]

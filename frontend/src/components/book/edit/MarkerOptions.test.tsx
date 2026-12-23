@@ -22,18 +22,14 @@ function setup(marker: JournalMarker) {
 }
 
 describe('sticky note options', () => {
-  it('offers the four papers with the current one pressed, and a pick changes only the tint', () => {
+  it('offers the four papers with the current one pressed; pressing it writes nothing, so no empty undo step, and a pick changes only the tint', () => {
     const { markers } = setup(sticky);
     for (const tint of MARKER_CATALOG.stickyTints) expect(screen.getByTestId(`marker-tint-${tint}`)).toBeInTheDocument();
     expect(screen.getByTestId('marker-tint-butter')).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(screen.getByTestId('marker-tint-sage'));
-    expect(markers.set).toHaveBeenCalledWith('s1', { tint: 'sage' });
-  });
-
-  it('pressing the paper that is already on writes nothing, so no empty undo step is made', () => {
-    const { markers } = setup(sticky);
     fireEvent.click(screen.getByTestId('marker-tint-butter'));
     expect(markers.set).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('marker-tint-sage'));
+    expect(markers.set).toHaveBeenCalledWith('s1', { tint: 'sage' });
   });
 
   it('rotates by one step either way as real buttons', () => {
@@ -48,12 +44,6 @@ describe('sticky note options', () => {
     setup({ ...sticky, rotation: MARKER_CATALOG.sticky.maxRotation });
     expect(screen.getByRole('button', { name: 'Rotate right' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Rotate left' })).toBeEnabled();
-  });
-
-  it('deletes the note', () => {
-    const { markers } = setup(sticky);
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
-    expect(markers.remove).toHaveBeenCalledWith('s1');
   });
 });
 

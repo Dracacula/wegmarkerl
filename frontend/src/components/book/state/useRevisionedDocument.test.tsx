@@ -58,6 +58,16 @@ describe('useRevisionedDocument', () => {
     expect(result.current.unsaved).toBe(false);
   });
 
+  it('an update that changes nothing is neither unsaved work nor a save', async () => {
+    const save = vi.fn(echo);
+    const { result } = setup(save);
+
+    act(() => result.current.update((d) => d));
+    expect(result.current.unsaved).toBe(false);
+    await act(() => vi.advanceTimersByTimeAsync(800));
+    expect(save).not.toHaveBeenCalled();
+  });
+
   it('debounces saves by 800 ms and sends the latest revision', async () => {
     const save = vi.fn(echo);
     const { result } = setup(save);

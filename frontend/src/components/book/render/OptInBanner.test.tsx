@@ -23,18 +23,14 @@ describe('OptInBanner', () => {
     expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Join shared chapter', 'Keep my own']);
   });
 
-  it('Join shared chapter records the choice and hands focus on', async () => {
+  it.each([
+    ['Join shared chapter', true],
+    ['Keep my own', false],
+  ])('%s records that choice and hands focus on', async (name, joined) => {
     const { chooseMembership, onChosen } = setup();
-    fireEvent.click(screen.getByRole('button', { name: 'Join shared chapter' }));
+    fireEvent.click(screen.getByRole('button', { name }));
     await waitFor(() => expect(onChosen).toHaveBeenCalledOnce());
-    expect(chooseMembership).toHaveBeenCalledWith('t1', true);
-  });
-
-  it('Keep my own records the opposite choice', async () => {
-    const { chooseMembership, onChosen } = setup();
-    fireEvent.click(screen.getByRole('button', { name: 'Keep my own' }));
-    await waitFor(() => expect(onChosen).toHaveBeenCalledOnce());
-    expect(chooseMembership).toHaveBeenCalledWith('t1', false);
+    expect(chooseMembership).toHaveBeenCalledWith('t1', joined);
   });
 
   it('cannot be answered twice while the answer is on its way', async () => {

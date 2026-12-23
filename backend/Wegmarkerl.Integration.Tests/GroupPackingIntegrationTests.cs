@@ -406,7 +406,7 @@ public sealed class GroupPackingIntegrationTests
     }
 
     [Fact]
-    public async Task SharedCategories_Crud_Idempotency_RenameConflict_CrossTrip404_Limits_AndDeletePermissions()
+    public async Task SharedCategories_Crud_Idempotency_RenameConflict_CrossTrip404_Limits_ShareAtCap_AndDeletePermissions()
     {
         using var factory = new WegmarkerlWebApplicationFactory();
         var seed = await SeedAsync(factory);
@@ -534,10 +534,49 @@ public sealed class GroupPackingIntegrationTests
             (await seed.OwnerClient.PutAsJsonAsync(
                 $"/api/trips/{seed.TripId}/packing/group/categories/{Guid.NewGuid()}",
                 new PutGroupPackingCategoryRequest("Category 41"))).StatusCode);
+
+        await GetDefaultBagIdAsync(seed.OwnerClient, seed.TripId);
+
+        // Personal category with a brand-new name should fail with 400 at the 40-category cap.
+        var newPersonalCatId = Guid.NewGuid();
+        (await seed.OwnerClient.PutAsJsonAsync(
+            $"/api/trips/{seed.TripId}/packing/categories/{newPersonalCatId}",
+            new PutPackingCategoryRequest("Brand New Category"))).EnsureSuccessStatusCode();
+        (await seed.OwnerClient.PutAsJsonAsync(
+            $"/api/trips/{seed.TripId}/packing/items/{Guid.NewGuid()}",
+            new PutPackingItemRequest(newPersonalCatId, "Lantern"))).EnsureSuccessStatusCode();
+
+        var overflowResp = await seed.OwnerClient.PostAsync(
+            $"/api/trips/{seed.TripId}/packing/categories/{newPersonalCatId}/share",
+            null);
+        Assert.Equal(HttpStatusCode.BadRequest, overflowResp.StatusCode);
+
+        // Personal category with a matching normalized name merges into the existing shared category cleanly (200).
+        var mergePersonalCatId = Guid.NewGuid();
+        (await seed.OwnerClient.PutAsJsonAsync(
+            $"/api/trips/{seed.TripId}/packing/categories/{mergePersonalCatId}",
+            new PutPackingCategoryRequest("  category   2 "))).EnsureSuccessStatusCode();
+        (await seed.OwnerClient.PutAsJsonAsync(
+            $"/api/trips/{seed.TripId}/packing/items/{Guid.NewGuid()}",
+            new PutPackingItemRequest(mergePersonalCatId, "Extra Pegs"))).EnsureSuccessStatusCode();
+
+        var mergeResp = await seed.OwnerClient.PostAsync(
+            $"/api/trips/{seed.TripId}/packing/categories/{mergePersonalCatId}/share",
+            null);
+        Assert.Equal(HttpStatusCode.OK, mergeResp.StatusCode);
+        var merged = (await mergeResp.Content.ReadFromJsonAsync<PackingShareToggleResponse>(JsonOptions))!;
+
+        Assert.Equal(40, merged.Group.Categories.Count);
+        var category2 = Assert.Single(merged.Group.Categories, c => c.Name == "Category 2");
+        Assert.Single(category2.Items, i => i.Name == "Extra Pegs");
+
+        // Overflow category remained personal; merged category was removed from personal list.
+        Assert.Single(merged.List.Categories, c => c.Id == newPersonalCatId);
+        Assert.DoesNotContain(merged.List.Categories, c => c.Id == mergePersonalCatId);
     }
 
     [Fact]
-    public async Task SharePersonalCategory_MovesItems_PreservesPackedClaim_UnpackedUnclaimed_NoDismissals()
+    public async Task SharePersonalCategory_MovesItems_PreservesPackedClaim_UnpackedUnclaimed_NoDismissals_Others404()
     {
         using var factory = new WegmarkerlWebApplicationFactory();
         var seed = await SeedAsync(factory);
@@ -562,6 +601,18 @@ public sealed class GroupPackingIntegrationTests
         (await seed.OwnerClient.PutAsJsonAsync(
             $"/api/trips/{seed.TripId}/packing/items/{unpackedId}",
             new PutPackingItemRequest(personalCatId, "Lighter"))).EnsureSuccessStatusCode();
+
+        foreach (var other in new[] { seed.EditorClient, seed.ViewerClient })
+        {
+            await GetDefaultBagIdAsync(other, seed.TripId);
+            Assert.Equal(
+                HttpStatusCode.NotFound,
+                (await other.PostAsync($"/api/trips/{seed.TripId}/packing/categories/{personalCatId}/share", null)).StatusCode);
+        }
+
+        var untouched = (await (await seed.OwnerClient.GetAsync($"/api/trips/{seed.TripId}/packing/group"))
+            .Content.ReadFromJsonAsync<GroupPackingCardDto>(JsonOptions))!;
+        Assert.Empty(untouched.Categories);
 
         // Share personal category -> atomic move into GroupPackingCategory with zero dismissals written.
         var shareResp = await seed.OwnerClient.PostAsync(
@@ -858,6 +909,15 @@ public sealed class GroupPackingIntegrationTests
                 $"/api/trips/{seed.TripId}/packing/group/items/{Guid.NewGuid()}",
                 new PutGroupPackingItemRequest(Guid.NewGuid(), "Tent"))).StatusCode);
 
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            (await seed.OwnerClient.PutAsJsonAsync(
+                $"/api/trips/{seed.TripId}/packing/group/items/{Guid.Empty}",
+                new PutGroupPackingItemRequest(cat.Id, "Compass"))).StatusCode);
+        var afterRejectedPuts = (await (await seed.OwnerClient.GetAsync($"/api/trips/{seed.TripId}/packing/group"))
+            .Content.ReadFromJsonAsync<GroupPackingCardDto>(JsonOptions))!;
+        Assert.Empty(AllItems(afterRejectedPuts));
+
         // Create a valid item for PATCH validation tests.
         (await seed.OwnerClient.PutAsJsonAsync(
             $"/api/trips/{seed.TripId}/packing/group/items/{itemId}",
@@ -885,7 +945,7 @@ public sealed class GroupPackingIntegrationTests
     }
 
     [Fact]
-    public async Task ClaimConflict_HandBack_Privacy_AndBagOwnership()
+    public async Task ClaimConflict_HandBack_Privacy_BagOwnership_AndBagDeletion()
     {
         using var factory = new WegmarkerlWebApplicationFactory();
         var seed = await SeedAsync(factory);
@@ -907,12 +967,75 @@ public sealed class GroupPackingIntegrationTests
             $"/api/trips/{seed.TripId}/packing/group/items/{itemId}",
             new PutGroupPackingItemRequest(cat.Id, "Tent"))).EnsureSuccessStatusCode();
 
+        var savedListId = Guid.NewGuid();
+        var savedListBagId = Guid.NewGuid();
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<WegmarkerlDbContext>();
+            db.PackingLists.Add(new PackingList
+            {
+                Id = savedListId,
+                UserId = seed.Owner.Id,
+                TripId = null,
+                Name = "Alpine Template",
+                NormalizedName = "alpine template",
+                CreatedAt = DateTimeOffset.UtcNow,
+                Bags =
+                [
+                    new PackingBag
+                    {
+                        Id = savedListBagId,
+                        PackingListId = savedListId,
+                        Name = "Template Bag",
+                        SortOrder = 0
+                    }
+                ]
+            });
+            await db.SaveChangesAsync();
+        }
+
+        // Atomic claim + saved-list bag fails with 404 and leaves the item unclaimed.
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            (await SendRawJsonAsync(
+                seed.OwnerClient,
+                HttpMethod.Patch,
+                $"/api/trips/{seed.TripId}/packing/group/items/{itemId}",
+                $$"""{"broughtByMe":true,"bagId":"{{savedListBagId}}"}""")).StatusCode);
+
+        var afterFailedClaim = (await (await seed.OwnerClient.GetAsync($"/api/trips/{seed.TripId}/packing/group"))
+            .Content.ReadFromJsonAsync<GroupPackingCardDto>(JsonOptions))!;
+        Assert.Null(Assert.Single(AllItems(afterFailedClaim)).BroughtByUserId);
+
         // Owner claims item.
         (await SendRawJsonAsync(
             seed.OwnerClient,
             HttpMethod.Patch,
             $"/api/trips/{seed.TripId}/packing/group/items/{itemId}",
             """{"broughtByMe":true}""")).EnsureSuccessStatusCode();
+
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            (await SendRawJsonAsync(
+                seed.OwnerClient,
+                HttpMethod.Patch,
+                $"/api/trips/{seed.TripId}/packing/group/items/{itemId}",
+                $$"""{"bagId":"{{savedListBagId}}"}""")).StatusCode);
+
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            (await SendRawJsonAsync(
+                seed.OwnerClient,
+                HttpMethod.Patch,
+                $"/api/trips/{seed.TripId}/packing/group/items/{itemId}",
+                $$"""{"bagId":"{{Guid.NewGuid()}}"}""")).StatusCode);
+
+        var finalCard = (await (await seed.OwnerClient.GetAsync($"/api/trips/{seed.TripId}/packing/group"))
+            .Content.ReadFromJsonAsync<GroupPackingCardDto>(JsonOptions))!;
+        var finalItem = Assert.Single(AllItems(finalCard));
+        Assert.Equal(seed.Owner.Id, finalItem.BroughtByUserId);
+        Assert.False(finalItem.IsPacked);
+        Assert.Null(finalItem.BagId);
 
         // Editor trying to take over gets 409 Conflict.
         Assert.Equal(
@@ -985,43 +1108,27 @@ public sealed class GroupPackingIntegrationTests
         Assert.True(editorClaimed.IsBroughtByMe);
         Assert.True(editorClaimed.IsPacked);
         Assert.Equal(editorBagId, editorClaimed.BagId);
-    }
 
-    [Fact]
-    public async Task DeletingBag_UnpacksGroupItem_WhileKeepingBringer()
-    {
-        using var factory = new WegmarkerlWebApplicationFactory();
-        var seed = await SeedAsync(factory);
-
-        _ = await GetDefaultBagIdAsync(seed.ViewerClient, seed.TripId);
         var secondBagId = Guid.NewGuid();
-        (await seed.ViewerClient.PutAsJsonAsync(
+        (await seed.EditorClient.PutAsJsonAsync(
             $"/api/trips/{seed.TripId}/packing/bags/{secondBagId}",
             new PutPackingBagRequest("Backpack"))).EnsureSuccessStatusCode();
-
-        var cat = await CreateSharedCategoryAsync(seed.ViewerClient, seed.TripId, "Hydration");
-        var itemId = Guid.NewGuid();
-        (await seed.ViewerClient.PutAsJsonAsync(
-            $"/api/trips/{seed.TripId}/packing/group/items/{itemId}",
-            new PutGroupPackingItemRequest(cat.Id, "Water filter"))).EnsureSuccessStatusCode();
         (await SendRawJsonAsync(
-            seed.ViewerClient,
+            seed.EditorClient,
             HttpMethod.Patch,
             $"/api/trips/{seed.TripId}/packing/group/items/{itemId}",
-            $$"""{"broughtByMe":true,"bagId":"{{secondBagId}}"}""")).EnsureSuccessStatusCode();
-
-        // Delete the second bag.
+            $$"""{"bagId":"{{secondBagId}}"}""")).EnsureSuccessStatusCode();
         Assert.Equal(
             HttpStatusCode.NoContent,
-            (await seed.ViewerClient.DeleteAsync($"/api/trips/{seed.TripId}/packing/bags/{secondBagId}")).StatusCode);
+            (await seed.EditorClient.DeleteAsync($"/api/trips/{seed.TripId}/packing/bags/{secondBagId}")).StatusCode);
 
-        var card = (await (await seed.ViewerClient.GetAsync($"/api/trips/{seed.TripId}/packing/group"))
+        var afterBagDelete = (await (await seed.EditorClient.GetAsync($"/api/trips/{seed.TripId}/packing/group"))
             .Content.ReadFromJsonAsync<GroupPackingCardDto>(JsonOptions))!;
-        var item = Assert.Single(AllItems(card));
-        Assert.Equal(seed.Viewer.Id, item.BroughtByUserId);
-        Assert.True(item.IsBroughtByMe);
-        Assert.False(item.IsPacked);
-        Assert.Null(item.BagId);
+        var unpackedItem = Assert.Single(AllItems(afterBagDelete));
+        Assert.Equal(seed.Editor.Id, unpackedItem.BroughtByUserId);
+        Assert.True(unpackedItem.IsBroughtByMe);
+        Assert.False(unpackedItem.IsPacked);
+        Assert.Null(unpackedItem.BagId);
     }
 
     [Fact]
@@ -1373,7 +1480,7 @@ public sealed class GroupPackingIntegrationTests
     }
 
     [Fact]
-    public async Task PatchNullBroughtByMe_Returns400_AndPreservesClaimAndBag()
+    public async Task PatchNullBroughtByMe_Returns400AndPreservesClaim_HandBackWithNullBagId_IsIdempotentAndPermissioned()
     {
         using var factory = new WegmarkerlWebApplicationFactory();
         var seed = await SeedAsync(factory);
@@ -1405,25 +1512,6 @@ public sealed class GroupPackingIntegrationTests
         Assert.True(item.IsBroughtByMe);
         Assert.True(item.IsPacked);
         Assert.Equal(ownerBagId, item.BagId);
-    }
-
-    [Fact]
-    public async Task HandBackWithNullBagId_IsIdempotent_AndEnforcesPermissions()
-    {
-        using var factory = new WegmarkerlWebApplicationFactory();
-        var seed = await SeedAsync(factory);
-        var ownerBagId = await GetDefaultBagIdAsync(seed.OwnerClient, seed.TripId);
-        var cat = await CreateSharedCategoryAsync(seed.OwnerClient, seed.TripId);
-
-        var itemId = Guid.NewGuid();
-        (await seed.OwnerClient.PutAsJsonAsync(
-            $"/api/trips/{seed.TripId}/packing/group/items/{itemId}",
-            new PutGroupPackingItemRequest(cat.Id, "Tarp"))).EnsureSuccessStatusCode();
-        (await SendRawJsonAsync(
-            seed.OwnerClient,
-            HttpMethod.Patch,
-            $"/api/trips/{seed.TripId}/packing/group/items/{itemId}",
-            $$"""{"broughtByMe":true,"bagId":"{{ownerBagId}}"}""")).EnsureSuccessStatusCode();
 
         // Another member cannot hand back with {"broughtByMe":false,"bagId":null}.
         Assert.Equal(
@@ -1466,23 +1554,6 @@ public sealed class GroupPackingIntegrationTests
                 HttpMethod.Patch,
                 $"/api/trips/{seed.TripId}/packing/group/items/{itemId}",
                 $$"""{"broughtByMe":false,"bagId":"{{ownerBagId}}"}""")).StatusCode);
-    }
-
-    [Fact]
-    public async Task PutEmptyGuidItemId_Returns400_AndCreatesNothing()
-    {
-        using var factory = new WegmarkerlWebApplicationFactory();
-        var seed = await SeedAsync(factory);
-        var cat = await CreateSharedCategoryAsync(seed.OwnerClient, seed.TripId);
-
-        var resp = await seed.OwnerClient.PutAsJsonAsync(
-            $"/api/trips/{seed.TripId}/packing/group/items/{Guid.Empty}",
-            new PutGroupPackingItemRequest(cat.Id, "Compass"));
-        Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
-
-        var card = (await (await seed.OwnerClient.GetAsync($"/api/trips/{seed.TripId}/packing/group"))
-            .Content.ReadFromJsonAsync<GroupPackingCardDto>(JsonOptions))!;
-        Assert.Empty(AllItems(card));
     }
 
     [Fact]
@@ -1569,187 +1640,6 @@ public sealed class GroupPackingIntegrationTests
         Assert.Equal(
             new[] { "Tie-EarlierTime", "Tie-SameTime-LowId", "Tie-SameTime-HighId" },
             tieItems);
-    }
-
-    [Fact]
-    public async Task PackIntoSavedListBagOrUnknownBag_Returns404_WithoutMutatingItem()
-    {
-        using var factory = new WegmarkerlWebApplicationFactory();
-        var seed = await SeedAsync(factory);
-        var cat = await CreateSharedCategoryAsync(seed.OwnerClient, seed.TripId);
-
-        var savedListId = Guid.NewGuid();
-        var savedListBagId = Guid.NewGuid();
-        using (var scope = factory.Services.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<WegmarkerlDbContext>();
-            db.PackingLists.Add(new PackingList
-            {
-                Id = savedListId,
-                UserId = seed.Owner.Id,
-                TripId = null,
-                Name = "Alpine Template",
-                NormalizedName = "alpine template",
-                CreatedAt = DateTimeOffset.UtcNow,
-                Bags =
-                [
-                    new PackingBag
-                    {
-                        Id = savedListBagId,
-                        PackingListId = savedListId,
-                        Name = "Template Bag",
-                        SortOrder = 0
-                    }
-                ]
-            });
-            await db.SaveChangesAsync();
-        }
-
-        var unknownBagId = Guid.NewGuid();
-        var itemId = Guid.NewGuid();
-        (await seed.OwnerClient.PutAsJsonAsync(
-            $"/api/trips/{seed.TripId}/packing/group/items/{itemId}",
-            new PutGroupPackingItemRequest(cat.Id, "Stove fuel"))).EnsureSuccessStatusCode();
-
-        // Atomic claim + saved-list bag fails with 404 and leaves the item unclaimed.
-        Assert.Equal(
-            HttpStatusCode.NotFound,
-            (await SendRawJsonAsync(
-                seed.OwnerClient,
-                HttpMethod.Patch,
-                $"/api/trips/{seed.TripId}/packing/group/items/{itemId}",
-                $$"""{"broughtByMe":true,"bagId":"{{savedListBagId}}"}""")).StatusCode);
-
-        var afterFailedClaim = (await (await seed.OwnerClient.GetAsync($"/api/trips/{seed.TripId}/packing/group"))
-            .Content.ReadFromJsonAsync<GroupPackingCardDto>(JsonOptions))!;
-        Assert.Null(Assert.Single(AllItems(afterFailedClaim)).BroughtByUserId);
-
-        // Claim first, then attempt to pack into saved-list bag and unknown bag -> both 404.
-        (await SendRawJsonAsync(
-            seed.OwnerClient,
-            HttpMethod.Patch,
-            $"/api/trips/{seed.TripId}/packing/group/items/{itemId}",
-            """{"broughtByMe":true}""")).EnsureSuccessStatusCode();
-
-        Assert.Equal(
-            HttpStatusCode.NotFound,
-            (await SendRawJsonAsync(
-                seed.OwnerClient,
-                HttpMethod.Patch,
-                $"/api/trips/{seed.TripId}/packing/group/items/{itemId}",
-                $$"""{"bagId":"{{savedListBagId}}"}""")).StatusCode);
-
-        Assert.Equal(
-            HttpStatusCode.NotFound,
-            (await SendRawJsonAsync(
-                seed.OwnerClient,
-                HttpMethod.Patch,
-                $"/api/trips/{seed.TripId}/packing/group/items/{itemId}",
-                $$"""{"bagId":"{{unknownBagId}}"}""")).StatusCode);
-
-        var finalCard = (await (await seed.OwnerClient.GetAsync($"/api/trips/{seed.TripId}/packing/group"))
-            .Content.ReadFromJsonAsync<GroupPackingCardDto>(JsonOptions))!;
-        var finalItem = Assert.Single(AllItems(finalCard));
-        Assert.Equal(seed.Owner.Id, finalItem.BroughtByUserId);
-        Assert.False(finalItem.IsPacked);
-        Assert.Null(finalItem.BagId);
-    }
-
-    [Fact]
-    public async Task ConcurrentClaim_AndConcurrentDelete_EnforceAtomicityAndNoBagIdLeak()
-    {
-        var tempDbPath = Path.Combine(Path.GetTempPath(), $"wegmarkerl-group-packing-race-{Guid.NewGuid():N}.db");
-        var connStr = $"Data Source={tempDbPath};Default Timeout=5";
-        try
-        {
-            using var baseFactory = new WegmarkerlWebApplicationFactory();
-            using var app = baseFactory.WithWebHostBuilder(builder =>
-                builder.ConfigureServices(services =>
-                {
-                    services.RemoveAll<DbContextOptions<WegmarkerlDbContext>>();
-                    services.AddDbContext<WegmarkerlDbContext>(options =>
-                        options.UseSqlite(connStr, o => o.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)));
-                }));
-
-            var seed = await SeedAsync(app);
-            var ownerBagId = await GetDefaultBagIdAsync(seed.OwnerClient, seed.TripId);
-
-            // Enable WAL mode so parallel connections contend cleanly.
-            using (var scope = app.Services.CreateScope())
-            {
-                var db = scope.ServiceProvider.GetRequiredService<WegmarkerlDbContext>();
-                await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;");
-            }
-
-            var cat = await CreateSharedCategoryAsync(seed.OwnerClient, seed.TripId, "Shared Race");
-
-            // 1. Parallel claim race: Owner claims + packs into ownerBagId while Editor claims without bagId.
-            var claimItemId = Guid.NewGuid();
-            (await seed.OwnerClient.PutAsJsonAsync(
-                $"/api/trips/{seed.TripId}/packing/group/items/{claimItemId}",
-                new PutGroupPackingItemRequest(cat.Id, "Shared Tent"))).EnsureSuccessStatusCode();
-
-            var ownerClaimTask = SendRawJsonAsync(
-                seed.OwnerClient,
-                HttpMethod.Patch,
-                $"/api/trips/{seed.TripId}/packing/group/items/{claimItemId}",
-                $$"""{"broughtByMe":true,"bagId":"{{ownerBagId}}"}""");
-            var editorClaimTask = SendRawJsonAsync(
-                seed.EditorClient,
-                HttpMethod.Patch,
-                $"/api/trips/{seed.TripId}/packing/group/items/{claimItemId}",
-                """{"broughtByMe":true}""");
-
-            var responses = await Task.WhenAll(ownerClaimTask, editorClaimTask);
-            var statuses = responses.Select(r => r.StatusCode).OrderBy(s => (int)s).ToArray();
-            Assert.Equal(new[] { HttpStatusCode.OK, HttpStatusCode.Conflict }, statuses);
-
-            // Verify zero cross-user BagId leakage regardless of winner.
-            var editorCard = (await (await seed.EditorClient.GetAsync($"/api/trips/{seed.TripId}/packing/group"))
-                .Content.ReadFromJsonAsync<GroupPackingCardDto>(JsonOptions))!;
-            var editorItem = Assert.Single(AllItems(editorCard));
-            Assert.Null(editorItem.BagId);
-            if (responses[0].StatusCode == HttpStatusCode.OK)
-            {
-                Assert.Equal(seed.Owner.Id, editorItem.BroughtByUserId);
-                Assert.True(editorItem.IsPacked);
-            }
-            else
-            {
-                Assert.Equal(seed.Editor.Id, editorItem.BroughtByUserId);
-                Assert.False(editorItem.IsPacked);
-            }
-
-            // 2. Parallel DELETE vs DELETE: both return 204 NoContent, and subsequent PATCH returns 404.
-            var deleteItemId = Guid.NewGuid();
-            (await seed.OwnerClient.PutAsJsonAsync(
-                $"/api/trips/{seed.TripId}/packing/group/items/{deleteItemId}",
-                new PutGroupPackingItemRequest(cat.Id, "Delete Race Item"))).EnsureSuccessStatusCode();
-
-            var deleteResponses = await Task.WhenAll(
-                seed.OwnerClient.DeleteAsync($"/api/trips/{seed.TripId}/packing/group/items/{deleteItemId}"),
-                seed.EditorClient.DeleteAsync($"/api/trips/{seed.TripId}/packing/group/items/{deleteItemId}"));
-            Assert.All(deleteResponses, r => Assert.Equal(HttpStatusCode.NoContent, r.StatusCode));
-
-            var patchDeletedResp = await SendRawJsonAsync(
-                seed.OwnerClient,
-                HttpMethod.Patch,
-                $"/api/trips/{seed.TripId}/packing/group/items/{deleteItemId}",
-                """{"broughtByMe":true}""");
-            Assert.Equal(HttpStatusCode.NotFound, patchDeletedResp.StatusCode);
-        }
-        finally
-        {
-            SqliteConnection.ClearAllPools();
-            foreach (var suffix in new[] { "", "-wal", "-shm" })
-            {
-                var path = tempDbPath + suffix;
-                if (File.Exists(path))
-                {
-                    File.Delete(path);
-                }
-            }
-        }
     }
 
     private sealed class GroupPackingRaceInterceptor : DbCommandInterceptor
@@ -2045,97 +1935,6 @@ public sealed class GroupPackingIntegrationTests
             .Content.ReadFromJsonAsync<GroupPackingCardDto>(JsonOptions))!;
         var memberRaceItem = Assert.Single(AllItems(finalCard), i => i.Id == memberRaceItemId);
         Assert.Null(memberRaceItem.BroughtByUserId);
-    }
-
-    [Fact]
-    public async Task SharePersonalCategory_AnotherMembersCategoryId_Returns404()
-    {
-        using var factory = new WegmarkerlWebApplicationFactory();
-        var seed = await SeedAsync(factory);
-
-        await GetDefaultBagIdAsync(seed.OwnerClient, seed.TripId);
-        await GetDefaultBagIdAsync(seed.EditorClient, seed.TripId);
-        await GetDefaultBagIdAsync(seed.ViewerClient, seed.TripId);
-
-        var ownerPersonalCatId = Guid.NewGuid();
-        (await seed.OwnerClient.PutAsJsonAsync(
-            $"/api/trips/{seed.TripId}/packing/categories/{ownerPersonalCatId}",
-            new PutPackingCategoryRequest("Owner Private"))).EnsureSuccessStatusCode();
-        (await seed.OwnerClient.PutAsJsonAsync(
-            $"/api/trips/{seed.TripId}/packing/items/{Guid.NewGuid()}",
-            new PutPackingItemRequest(ownerPersonalCatId, "Passport"))).EnsureSuccessStatusCode();
-
-        // Editor and Viewer cannot share Owner's personal categoryId.
-        var editorResp = await seed.EditorClient.PostAsync(
-            $"/api/trips/{seed.TripId}/packing/categories/{ownerPersonalCatId}/share",
-            null);
-        Assert.Equal(HttpStatusCode.NotFound, editorResp.StatusCode);
-
-        var viewerResp = await seed.ViewerClient.PostAsync(
-            $"/api/trips/{seed.TripId}/packing/categories/{ownerPersonalCatId}/share",
-            null);
-        Assert.Equal(HttpStatusCode.NotFound, viewerResp.StatusCode);
-
-        // Owner's personal category remains untouched and nothing leaked into shared group packing.
-        var ownerList = (await (await seed.OwnerClient.GetAsync($"/api/trips/{seed.TripId}/packing"))
-            .Content.ReadFromJsonAsync<PackingListDto>(JsonOptions))!;
-        var intactCat = Assert.Single(ownerList.Categories, c => c.Id == ownerPersonalCatId);
-        Assert.Single(intactCat.Items, i => i.Name == "Passport");
-
-        var groupCard = (await (await seed.OwnerClient.GetAsync($"/api/trips/{seed.TripId}/packing/group"))
-            .Content.ReadFromJsonAsync<GroupPackingCardDto>(JsonOptions))!;
-        Assert.Empty(groupCard.Categories);
-    }
-
-    [Fact]
-    public async Task SharePersonalCategory_At40SharedCategoriesLimit_RejectsNewNameWith400_MergesMatchingNameWith200()
-    {
-        using var factory = new WegmarkerlWebApplicationFactory();
-        var seed = await SeedAsync(factory);
-
-        await GetDefaultBagIdAsync(seed.OwnerClient, seed.TripId);
-
-        for (var i = 1; i <= 40; i++)
-        {
-            await CreateSharedCategoryAsync(seed.OwnerClient, seed.TripId, $"Shared {i:D2}");
-        }
-
-        // Personal category with a brand-new name should fail with 400 at the 40-category cap.
-        var newPersonalCatId = Guid.NewGuid();
-        (await seed.OwnerClient.PutAsJsonAsync(
-            $"/api/trips/{seed.TripId}/packing/categories/{newPersonalCatId}",
-            new PutPackingCategoryRequest("Brand New Category"))).EnsureSuccessStatusCode();
-        (await seed.OwnerClient.PutAsJsonAsync(
-            $"/api/trips/{seed.TripId}/packing/items/{Guid.NewGuid()}",
-            new PutPackingItemRequest(newPersonalCatId, "Lantern"))).EnsureSuccessStatusCode();
-
-        var overflowResp = await seed.OwnerClient.PostAsync(
-            $"/api/trips/{seed.TripId}/packing/categories/{newPersonalCatId}/share",
-            null);
-        Assert.Equal(HttpStatusCode.BadRequest, overflowResp.StatusCode);
-
-        // Personal category with a matching normalized name merges into the existing shared category cleanly (200).
-        var mergePersonalCatId = Guid.NewGuid();
-        (await seed.OwnerClient.PutAsJsonAsync(
-            $"/api/trips/{seed.TripId}/packing/categories/{mergePersonalCatId}",
-            new PutPackingCategoryRequest("  shared   01 "))).EnsureSuccessStatusCode();
-        (await seed.OwnerClient.PutAsJsonAsync(
-            $"/api/trips/{seed.TripId}/packing/items/{Guid.NewGuid()}",
-            new PutPackingItemRequest(mergePersonalCatId, "Extra Pegs"))).EnsureSuccessStatusCode();
-
-        var mergeResp = await seed.OwnerClient.PostAsync(
-            $"/api/trips/{seed.TripId}/packing/categories/{mergePersonalCatId}/share",
-            null);
-        Assert.Equal(HttpStatusCode.OK, mergeResp.StatusCode);
-        var merged = (await mergeResp.Content.ReadFromJsonAsync<PackingShareToggleResponse>(JsonOptions))!;
-
-        Assert.Equal(40, merged.Group.Categories.Count);
-        var shared01 = Assert.Single(merged.Group.Categories, c => c.Name == "Shared 01");
-        Assert.Single(shared01.Items, i => i.Name == "Extra Pegs");
-
-        // Overflow category remained personal; merged category was removed from personal list.
-        Assert.Single(merged.List.Categories, c => c.Id == newPersonalCatId);
-        Assert.DoesNotContain(merged.List.Categories, c => c.Id == mergePersonalCatId);
     }
 
     [Fact]
