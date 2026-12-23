@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next';
 import type { JournalTripDto } from '@/lib/types';
 import { ARCHIVE_LIMIT_PER_TRIP } from '../../config/membership';
 import type { BookLeaf } from '../../domain/bookSequence';
+import { FULL_NAME_CHARS } from './config';
 import { chapterSharing, sharingFactsOf } from '../../domain/chapterSharing';
 
 export interface Note {
@@ -26,6 +27,14 @@ export function archiveFull(trip: JournalTripDto): boolean {
   if (!sharing || !(trip.activeChapter || sharing.waitingCopy)) return false;
   return sharing.archivedChapterCount >= ARCHIVE_LIMIT_PER_TRIP;
 }
+
+export function shortName(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  return name.length > FULL_NAME_CHARS && parts.length > 1 ? `${parts[0]} ${[...parts.at(-1)!][0]}.` : name;
+}
+
+/** A sentence that ends in a shortened name already has its full stop. */
+export const oneFullStop = (sentence: string): string => sentence.replace(/\.\.$/, '.');
 
 export function listNames(t: TFunction, names: readonly string[]): string {
   const [first = '', second] = names;

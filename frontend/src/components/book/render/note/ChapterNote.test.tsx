@@ -11,6 +11,7 @@ import { BookActionsContext } from '../BookActionsContext';
 import { ChapterNote } from './ChapterNote';
 import { noteOf } from './noteModel';
 import { forgetSessionNotes } from './noteStore';
+import { LostNotice } from './LostNotice';
 import { SharedWith } from './SharedWith';
 import { WaitingPage } from './WaitingPage';
 
@@ -42,7 +43,8 @@ function view(value: JournalTripDto, { lost = false } = {}) {
   return (
     <QueryClientProvider client={new QueryClient()}>
       <div data-book-root="" tabIndex={-1}>
-        {note && <ChapterNote trip={value} note={note} chapterOf={chapterOf} mode="spread" side="left" lost={lost} />}
+        {note && lost && <LostNotice note={note} />}
+        {note && <ChapterNote trip={value} note={note} chapterOf={chapterOf} mode="spread" side="left" />}
         <WaitingPage trip={value} leafKind="opener" title="Vienna" chapterOf={chapterOf} lost={lost} />
       </div>
     </QueryClientProvider>
@@ -86,6 +88,28 @@ describe('the card per state', () => {
     expect(screen.getByRole('button', { name: 'Accept' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Decline' })).toBeEnabled();
     expect(card()).toHaveTextContent('Delete one first.');
+    expect(card()).not.toHaveTextContent('Design it together');
+  });
+
+  it('says one thing at a time: a failure replaces the text it would push away', async () => {
+    mocks.answer.mockRejectedValue(new Error('offline'));
+    render(view(trip({ state: 'Invited', archivedChapterCount: ARCHIVE_LIMIT_PER_TRIP })));
+    press('Decline');
+    expect(await within(card()!).findByRole('alert')).toHaveTextContent('That could not be saved. Try again.');
+    expect(card()).not.toHaveTextContent('Delete one first.');
+  });
+
+  it('shortens long names on the card and keeps them whole for a screen reader', () => {
+    const long = 'Maximiliane Oberhuber-Schwarzenegger';
+    render(view({ ...trip({ state: 'Invited', sharedWith: [long, 'Jonas Berg'] }), ownerDisplayName: long }));
+    expect(screen.getByRole('region', { name: `${long} invites you to the shared chapter` })).toBe(card());
+    expect(card()).toHaveTextContent('Maximiliane O. invites you to the shared chapter');
+    expect(card()).toHaveTextContent('Design it together with Maximiliane O. and Jonas Berg.');
+  });
+
+  it('ends the sentence with one full stop after a shortened name', () => {
+    render(view(trip({ state: 'Invited', sharedWith: ['Maximiliane Oberhuber-Schwarzenegger'] })));
+    expect(card()).toHaveTextContent('Design it together with Maximiliane O. Your own chapter goes to the archive');
   });
 
   it('offers a removed person their copy, and says when it failed', async () => {
@@ -111,10 +135,12 @@ describe('the card per state', () => {
     expect(screen.getByRole('button', { name: 'Make my copy' })).toBeInTheDocument();
   });
 
-  it('reports lost edits on the card, or on the page once the card is gone', () => {
+  it('reports lost edits above the book, or on the page once the card is gone', () => {
     render(view(removed(), { lost: true }));
-    expect(within(card()!).getByRole('alert')).toHaveTextContent('Your last changes could not be saved.');
+    expect(screen.getByRole('alert')).toBe(screen.getByTestId('lost-notice'));
+    expect(screen.getByTestId('lost-notice')).toHaveTextContent('Your last changes could not be saved.');
     press('Later');
+    expect(screen.queryByTestId('lost-notice')).toBeNull();
     expect(within(screen.getByTestId('waiting-page')).getByRole('alert')).toHaveTextContent('Your last changes could not be saved.');
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { foldHiddenRows, foldOutDays, rowCapacity } from './contentsFit';
+import { contentsPageCount, foldHiddenRows, foldOutDays, listedPerPage, rowCapacity } from './contentsFit';
 
 const row = (id: string, hidden = false) => ({ id, hidden });
 
@@ -21,6 +21,29 @@ describe('foldHiddenRows', () => {
     const rows = [row('a'), row('b'), row('h', true)];
     expect(foldHiddenRows(rows, 2)).toEqual({ rows: [row('a'), row('b')], folded: [row('h', true)] });
   });
+});
+
+describe('contentsPageCount', () => {
+  const plain = { hasDedication: false, anyHidden: false };
+  const full = (pageIndex: number) => rowCapacity({ pageIndex, hasDedication: true });
+
+  it('the archive link takes a row behind the last chapter and gets a page of its own only when that page is full', () => {
+    const paging = { hasDedication: true, anyHidden: false };
+    const first = listedPerPage(0, paging);
+    expect(first).toBe(full(0));
+    expect(contentsPageCount(first - 1, { ...paging, archiveLink: true })).toBe(1);
+    expect(contentsPageCount(first, paging)).toBe(1);
+    expect(contentsPageCount(first, { ...paging, archiveLink: true })).toBe(2);
+  });
+
+  it('leaves room for hidden chapters beside the link', () => {
+    const paging = { hasDedication: true, anyHidden: true };
+    const first = listedPerPage(0, paging);
+    expect(contentsPageCount(first - 1, { ...paging, archiveLink: true })).toBe(1);
+    expect(contentsPageCount(first, { ...paging, archiveLink: true })).toBe(2);
+  });
+
+  it('an empty contents page holds the link', () => expect(contentsPageCount(0, { ...plain, archiveLink: true })).toBe(1));
 });
 
 describe('rowCapacity', () => {
@@ -54,12 +77,5 @@ describe('foldOutDays', () => {
 
   it('a chapter with no days stays empty', () => {
     expect(foldOutDays({ ...base, days: [0, 4] })[0]).toEqual({ shown: 0, more: 0 });
-  });
-});
-
-describe('foldOutDays under a footer', () => {
-  it('folds away the days the footer takes the room of', () => {
-    const base = { pageIndex: 0, chapterRows: 1, hasDedication: false, days: [60] };
-    expect(foldOutDays({ ...base, reserved: 60 })[0].shown).toBeLessThan(foldOutDays(base)[0].shown);
   });
 });

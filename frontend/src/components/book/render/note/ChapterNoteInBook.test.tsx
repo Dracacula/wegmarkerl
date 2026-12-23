@@ -53,18 +53,21 @@ beforeEach(async () => {
 });
 
 describe('the card in the book', () => {
-  it('never turns a page on tap or swipe', async () => {
+  it('keeps the page on a tap and turns it on a swipe', async () => {
     await mounted(trip({ state: 'Invited' }));
     const card = await screen.findByTestId('chapter-note');
     const before = position();
-    for (const target of [card, screen.getByRole('button', { name: 'Put aside' }), card.querySelector('p')!]) {
-      const at = { pointerId: 1, pointerType: 'touch', button: 0 };
-      fireEvent.pointerDown(target, { ...at, clientX: 300, clientY: 100 });
-      fireEvent.pointerMove(target, { ...at, clientX: 100, clientY: 100 });
-      fireEvent.pointerUp(target, { ...at, clientX: 100, clientY: 100 });
+    const at = { pointerId: 1, pointerType: 'touch', button: 0, clientY: 100 };
+    const targets = [card, screen.getByRole('button', { name: 'Put aside' }), card.querySelector('p')!];
+    for (const target of targets) {
+      fireEvent.pointerDown(target, { ...at, clientX: 300 });
+      fireEvent.pointerUp(target, { ...at, clientX: 300 });
+      expect(position()).toBe(before);
     }
-    expect(position()).toBe(before);
-    expect(screen.queryByTestId('book-turn')).toBeNull();
+    fireEvent.pointerDown(targets[1], { ...at, clientX: 100 });
+    fireEvent.pointerMove(targets[1], { ...at, clientX: 300 });
+    fireEvent.pointerUp(targets[1], { ...at, clientX: 300 });
+    await waitFor(() => expect(position()).not.toBe(before));
   });
 
   it('puts someone removed while designing into reading mode, still at that chapter', async () => {

@@ -1,4 +1,4 @@
-import type { CSSProperties, HTMLAttributes, ReactNode } from 'react';
+import { useLayoutEffect, type CSSProperties, type HTMLAttributes, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BOARD_RADIUS, BOOK_FRAME, BOOK_SCALE_VAR, LANDSCAPE_PHONE } from '../config/shell';
 import type { BookMode } from '../domain/stageScale';
@@ -32,6 +32,10 @@ interface BookShellProps {
   landscapePhone?: boolean;
   footSpace?: number;
   header?: ReactNode;
+  /** Told the scale the pages are drawn at, for content that is split by its size on the screen. */
+  onScale?(scale: number): void;
+  /** Between the header and the book, in screen pixels. */
+  notice?: ReactNode;
   /** Lies over the book in screen pixels, outside its scale. */
   card?: ReactNode;
   leftFlag?: ReactNode;
@@ -84,7 +88,7 @@ function BookOnFrame({ mode, left, right, stack, canPrev, canNext, onPrev, onNex
 }
 
 export function BookShell(props: BookShellProps) {
-  const { mode, left, right, pageLabel, gesture, hasSelection = false, turning = false, designing, leftVoid = false, tray, landscapePhone = false, footSpace = 0, header, card, leftFlag, rightFlag, rightSlip } = props;
+  const { mode, left, right, pageLabel, gesture, hasSelection = false, turning = false, designing, leftVoid = false, tray, landscapePhone = false, footSpace = 0, header, notice, card, leftFlag, rightFlag, rightSlip } = props;
   const { i18n } = useTranslation();
   const design = leftFlag != null || rightFlag != null;
   const sideTray = landscapePhone && tray != null;
@@ -99,6 +103,8 @@ export function BookShell(props: BookShellProps) {
     hasSlipAbove: mode === 'single' && rightSlip != null,
   });
   const { scale, frameW, frameH, trayRoom } = layout;
+  const { onScale } = props;
+  useLayoutEffect(() => onScale?.(scale), [onScale, scale]);
 
   const shell = (
     <section
@@ -123,7 +129,8 @@ export function BookShell(props: BookShellProps) {
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1 flex-col items-center justify-center">
+      <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center">
+        {notice}
         <div className="relative shrink-0" onPointerDownCapture={layout.onPress} style={{ width: frameW * scale, height: frameH * scale, marginTop: layout.bandSpace, marginBottom: footSpace }}>
           <div
             className="absolute left-1/2 top-0"

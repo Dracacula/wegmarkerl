@@ -1,3 +1,4 @@
+import { archiveLeafKey } from '../domain/archivePages';
 import type { JournalTripDto } from '@/lib/types';
 import { CHAPTER_COLOUR_TOKENS } from '../config/contentsDesigns';
 import type { JournalBookDocument } from '../domain/bookDocument';
@@ -28,6 +29,27 @@ function dayEntry(trip: JournalTripDto, day: ContentsDayRow, pages: readonly Jou
     pageNumber: day.number,
     isToday: found?.date === today,
     upcoming: day.upcoming,
+  };
+}
+
+export const ARCHIVE_ENTRY_ID = 'archive';
+
+/** The link to the archive reads like a chapter in every contents design. */
+export function archiveEntry({ title, detail, pageNumber }: { title: string; detail: string; pageNumber: number | null }): ContentsEntry {
+  return {
+    leafKey: archiveLeafKey(0),
+    tripId: ARCHIVE_ENTRY_ID,
+    title,
+    detail,
+    date: detail,
+    pageNumber,
+    planned: false,
+    hidden: false,
+    open: false,
+    colour: 'var(--book-ink-3)',
+    dayTotal: 0,
+    days: [],
+    more: 0,
   };
 }
 

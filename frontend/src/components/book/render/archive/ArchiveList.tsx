@@ -15,20 +15,19 @@ export interface ArchiveListProps {
   onBack(): void;
   onRead(chapter: JournalArchivedChapterDto): void;
   /** Gets the focus on its Read button, for coming back from reading it. */
-  focusChapterId?: string;
 }
 
 const BACK = '[data-archive-back]';
 const PILL_CLASS = `${PILL(false)} ${FINGER_HIT} disabled:opacity-60`;
 
-export function ArchiveList({ tripId, backLabel, onBack, onRead, focusChapterId }: ArchiveListProps) {
+export function ArchiveList({ tripId, backLabel, onBack, onRead }: ArchiveListProps) {
   const { t, i18n } = useTranslation();
   const { chapters, isError, reload, remove } = useJournalArchive({ enabled: true, tripId });
   const [asking, setAsking] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [failed, setFailed] = useState(false);
   const root = useRef<HTMLDivElement>(null);
-  const wanted = useRef<string | null>(focusChapterId ? `[data-archive-read="${focusChapterId}"]` : BACK);
+  const wanted = useRef<string | null>(BACK);
   const loaded = chapters !== undefined;
 
   useEffect(() => {
@@ -60,7 +59,7 @@ export function ArchiveList({ tripId, backLabel, onBack, onRead, focusChapterId 
   };
 
   const row = (chapter: JournalArchivedChapterDto) => {
-    const label = archiveLabel(t, i18n.language, chapter);
+    const label = archiveLabel(t, i18n.language, chapter, chapters);
     if (asking === chapter.chapterId) {
       return (
         <DeleteArchivedConfirm

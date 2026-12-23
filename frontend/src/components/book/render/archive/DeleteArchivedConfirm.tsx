@@ -10,10 +10,12 @@ interface Props {
   onKeep(): void;
   onDelete(): void;
   className: string;
+  /** Draws its own outline; off where its surroundings already are a card. */
+  framed?: boolean;
   styles: { keep: CSSProperties; delete: CSSProperties };
 }
 
-export function DeleteArchivedConfirm({ links, busy, failed, onKeep, onDelete, className, styles }: Props) {
+export function DeleteArchivedConfirm({ links, busy, failed, onKeep, onDelete, className, styles, framed = true }: Props) {
   const { t } = useTranslation();
   const titleId = useId();
   const textId = useId();
@@ -39,8 +41,8 @@ export function DeleteArchivedConfirm({ links, busy, failed, onKeep, onDelete, c
       role="alertdialog"
       aria-labelledby={titleId}
       aria-describedby={textId}
-      className="rounded-[10px] p-3 text-[13px]"
-      style={{ boxShadow: 'inset 0 0 0 1px var(--book-rule-strong)' }}
+      className={`text-[13px] text-[var(--book-ink-2)] ${framed ? 'rounded-[10px] p-3' : ''}`}
+      style={framed ? { boxShadow: 'inset 0 0 0 1px var(--book-rule-strong)' } : undefined}
       onKeyDown={(event) => event.stopPropagation()}
     >
       <b id={titleId} className="block font-semibold">

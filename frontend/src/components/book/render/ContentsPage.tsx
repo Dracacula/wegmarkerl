@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { JournalTripDto } from '@/lib/types';
 import { CONTENTS_STYLE, PAPER_SELECTION } from '../config/frontMatter';
@@ -10,13 +10,13 @@ import { contentsPageCount, foldHiddenRows, rowCapacity } from '../domain/conten
 import { ContentsHeader, RowActions } from '../controls/ContentsEditor';
 import { EditableText } from '../controls/EditableText';
 import type { BookEdits } from '../state/editingApi';
-import { contentsEntry } from './contentsEntries';
+import { ARCHIVE_ENTRY_ID, archiveEntry, contentsEntry } from './contentsEntries';
 import { contentsDesignOf } from './contents';
 import { TRUNCATE } from './contents/parts';
 import type { ContentsEntry } from './contents/types';
 import type { StageMode } from './PageRenderContext';
 import { HiddenRowsMenu } from './HiddenRowsMenu';
-import { ContentsArchiveLine, ContentsArchiveList, type ContentsArchiveProps } from './archive/ContentsArchive';
+import type { ArchiveInBook } from './archive/ArchivePageView';
 import { lineClamp } from './lineClamp';
 
 interface ContentsPageProps {
@@ -29,8 +29,11 @@ interface ContentsPageProps {
   mode: StageMode;
   edits?: BookEdits;
   onJump(leafKey: string): void;
-  archive?: ContentsArchiveProps;
+  archive?: ArchiveInBook;
 }
+
+/** A finger gets 44 screen pixels, reaching down into the free room below the last entry. */
+const FINGER_ROW = "[&_button]:before:absolute [&_button]:before:inset-x-0 [&_button]:before:top-0 [&_button]:before:content-[''] pointer-coarse:[&_button]:before:h-[calc(44px/var(--book-scale,1))]";
 
 const CLAMP2 = lineClamp(CONTENTS_STYLE.dedicationLines);
 
@@ -57,23 +60,16 @@ export function ContentsPage({ rows, trips, book, today, pageIndex, mode, edits,
   const heading = book.contents.heading?.trim() || t('book.tabs.contents');
   const dedication = book.contents.dedication?.trim();
   const design = mode === 'design' && edits !== undefined;
-  const { rows: pageRows, folded } = mode === 'design' ? foldHiddenRows(pageSlice, rowCapacity({ pageIndex, hasDedication })) : { rows: pageSlice.filter((row) => !row.hidden), folded: [] };
-  const drawnRows = pageRows.length + (folded.length > 0 ? 1 : 0);
+  const listed = rows.filter((row) => !row.hidden);
+  const archiveLink = archive !== undefined && archive.count > 0;
+  const lastPage = pageIndex === contentsPageCount(listed.length, { hasDedication, anyHidden: listed.length < rows.length, archiveLink }) - 1;
+  const link = archiveLink && lastPage ? archive : undefined;
+  const { rows: pageRows, folded } = mode === 'design' ? foldHiddenRows(pageSlice, rowCapacity({ pageIndex, hasDedication }) - (link ? 1 : 0)) : { rows: pageSlice.filter((row) => !row.hidden), folded: [] };
+  const drawnRows = pageRows.length + (folded.length > 0 ? 1 : 0) + (link ? 1 : 0);
   const list = useRef<HTMLOListElement>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
 
-  const listed = rows.filter((row) => !row.hidden);
-  const lastPage = pageIndex === contentsPageCount(listed.length, { hasDedication, anyHidden: listed.length < rows.length }) - 1;
-  const reading = mode !== 'design' && lastPage ? archive : undefined;
-  const archiveLine = reading !== undefined && reading.count > 0;
-  const lineRef = useRef<HTMLButtonElement>(null);
-  const backToLine = useRef(false);
-  useEffect(() => {
-    if (!backToLine.current || reading?.open) return;
-    backToLine.current = false;
-    lineRef.current?.focus({ preventScroll: true });
-  }, [reading?.open]);
   const tripIds = rows.map((row) => row.tripId);
   const daysMode = resolveContentsDays(book.contents.days, listed.length);
   const contentsDesign = contentsDesignOf(book.contents.design);
@@ -84,13 +80,20 @@ export function ContentsPage({ rows, trips, book, today, pageIndex, mode, edits,
     pageIndex,
     chapterRows: drawnRows,
     hasDedication,
-    reserved: archiveLine ? CONTENTS_STYLE.archiveH + CONTENTS_STYLE.archiveGap + CONTENTS_STYLE.archiveBottom - CONTENTS_STYLE.listBottom : 0,
   });
   const context = { book, tripIds, today, locale: i18n.language };
   const entries = drawn.map((row, i) => contentsEntry(row, tripById.get(row.tripId)!, folds[i], context));
+  if (link) entries.push(archiveEntry({ title: t('book.archive.title'), detail: t('book.archive.chapters', { count: link.count }), pageNumber: link.pageNumber }));
   const entryOf = new Map(drawn.map((row) => [row.tripId, row]));
 
   const item = (entry: ContentsEntry, body: ReactNode) => {
+    if (entry.tripId === ARCHIVE_ENTRY_ID) {
+      return (
+        <li key={entry.leafKey} data-testid="contents-archive" data-turn-through="true" className={`relative ${FINGER_ROW}`}>
+          {body}
+        </li>
+      );
+    }
     const row = entryOf.get(entry.tripId)!;
     const now = tripById.get(row.tripId)?.days?.some((d) => d.date === today) ?? false;
     return (
@@ -142,19 +145,11 @@ export function ContentsPage({ rows, trips, book, today, pageIndex, mode, edits,
       entry.title
     );
 
-  if (reading?.open) {
-    const close = () => {
-      backToLine.current = true;
-      reading.onClose();
-    };
-    return <ContentsArchiveList readChapterId={reading.readChapterId} onClose={close} onRead={reading.onRead} />;
-  }
-
   return (
     <div
       data-testid="book-contents"
       className="absolute flex flex-col text-[var(--book-ink)]"
-      style={{ left: CONTENTS_STYLE.left, right: CONTENTS_STYLE.right, top: CONTENTS_STYLE.top, bottom: archiveLine ? CONTENTS_STYLE.archiveBottom : CONTENTS_STYLE.listBottom, fontFamily: 'var(--font-serif)' }}
+      style={{ left: CONTENTS_STYLE.left, right: CONTENTS_STYLE.right, top: CONTENTS_STYLE.top, bottom: CONTENTS_STYLE.listBottom, fontFamily: 'var(--font-serif)' }}
     >
       {pageIndex === 0 &&
         (design ? (
@@ -167,7 +162,7 @@ export function ContentsPage({ rows, trips, book, today, pageIndex, mode, edits,
         tabIndex={-1}
         data-testid="contents-list"
         data-design={book.contents.design}
-        className={`relative min-h-0 overflow-hidden outline-none ${archiveLine ? 'flex-initial' : 'flex-1'}`}
+        className="relative min-h-0 flex-1 overflow-hidden outline-none"
         style={{ marginTop: pageIndex === 0 ? CONTENTS_STYLE.listTop : 0, marginRight: -(contentsDesign.bleedRight ?? 0), paddingRight: contentsDesign.bleedRight ?? 0 }}
       >
         <contentsDesign.Render
@@ -175,12 +170,15 @@ export function ContentsPage({ rows, trips, book, today, pageIndex, mode, edits,
           item={item}
           title={title}
           editing={(entry) => renaming === entry.tripId}
-          onPress={(entry) => (design ? setPicked(entry.tripId) : onJump(entry.leafKey))}
+          onPress={(entry) => {
+            if (entry.tripId === ARCHIVE_ENTRY_ID) link?.onOpen();
+            else if (design) setPicked(entry.tripId);
+            else onJump(entry.leafKey);
+          }}
           onJump={onJump}
         />
         {design && edits && folded.length > 0 && <HiddenRowsMenu rows={folded} tripById={tripById} list={list} onShow={(tripId) => edits.contents.setHidden(tripId, false)} />}
       </ol>
-      {archiveLine && <ContentsArchiveLine ref={lineRef} count={reading.count} onOpen={reading.onOpen} />}
     </div>
   );
 }

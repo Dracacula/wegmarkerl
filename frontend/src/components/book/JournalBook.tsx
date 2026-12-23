@@ -4,6 +4,9 @@ import { useOptionalAuth } from '@/app/AuthContext';
 import { api } from '@/lib/api';
 import type { JournalArchivedChapterDto } from '@/lib/types';
 import { ArchivedChapterView } from './render/archive/ArchivedChapterView';
+import { ARCHIVE_BACK, ARCHIVE_LINK } from './render/archive/focusTargets';
+import { useArchivePages } from './render/archive/useArchivePages';
+import { useFocusOnLanding } from './render/useFocusOnLanding';
 import { LANDSCAPE_PHONE } from './config/shell';
 import { footSpace } from './domain/bookLayout';
 import {
@@ -15,7 +18,8 @@ import {
   visibleTabs,
   type TabItem,
 } from './domain/bookNavigation';
-import { contentsRows, leafIndexOf, type BookLeaf } from './domain/bookSequence';
+import { archiveLeafKey, neighbourOf, withArchivePages } from './domain/archivePages';
+import { archivedCount, contentsRows, lastContentsIndex, leafIndexOf, type BookLeaf } from './domain/bookSequence';
 import { sharingFactsOf } from './domain/chapterSharing';
 import { resolveChapterTabs } from './domain/chapterTabs';
 import { visiblePages } from './domain/visiblePages';
@@ -59,6 +63,7 @@ import { useOpenLeaf } from './render/useOpenLeaf';
 import { UnsavedDialog } from './render/UnsavedDialog';
 import { useChapterSharingChrome } from './render/useChapterSharingChrome';
 import { ChapterNote } from './render/note/ChapterNote';
+import { LostNotice } from './render/note/LostNotice';
 import { noteOf } from './render/note/noteModel';
 import { useLeaveDesign } from './render/note/useLeaveDesign';
 
@@ -81,15 +86,18 @@ export interface JournalBookProps {
 export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, app }: JournalBookProps) {
   const { t, i18n } = useTranslation();
   const switchAnchor = useRef<HTMLDivElement>(null);
-  const bookState = useBook();
-  const { isLoading, isError, trips, today, sequence, book, chapter, history } = bookState;
+  const chaptersOnly = useBook();
+  const { isLoading, isError, trips, today, book, chapter, history } = chaptersOnly;
   const displayName = useOptionalAuth()?.user?.displayName ?? '';
   const { mode, trayDock, landscapePhone } = useBookLayout();
+  const [scale, setScale] = useState(1);
+  const archiveCount = archivedCount(trips);
+  const archivePages = useArchivePages({ count: archiveCount, scale, touch: mode === 'single' || landscapePhone });
+  const sequence = useMemo(() => withArchivePages(chaptersOnly.sequence, archivePages.pageCount), [chaptersOnly.sequence, archivePages.pageCount]);
+  const bookState = { ...chaptersOnly, sequence };
 
   const lightbox = useLightbox();
-  const [reading, setReading] = useState<JournalArchivedChapterDto | null>(null);
-  /** Set while the contents page lists the archive. */
-  const [contentsArchive, setContentsArchive] = useState<{ readChapterId?: string } | null>(null);
+  const [reading, setReading] = useState<{ chapter: JournalArchivedChapterDto; from: 'pages' | 'together' } | null>(null);
   const [chapterListRequest, setChapterListRequest] = useState(0);
   const lastChapterId = useRef<string | undefined>(undefined);
 
@@ -118,10 +126,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
   const visible = visiblePages(view, chapter);
   const edits = useBookEdits({ ...bookState, pickPhoto: photos.open, fitPhoto: photos.fit, displayName });
   useHistoryShortcuts({ history: bookState.history, paused: lightbox.isOpen || reading !== null });
-  const contentsShown = shown.some((leaf) => leaf.kind === 'contents');
-  useEffect(() => {
-    if (!contentsShown) setContentsArchive(null);
-  }, [contentsShown]);
+  const focusOnLanding = useFocusOnLanding(Boolean(turning) || reading !== null);
   const trayVariant = trayDock === 'side' ? 'side' : mode === 'spread' ? 'desk' : 'sheet';
   useBookFoil(book.doc.cover);
   const chapterLooks = resolveChapterTabs(book.doc, trips.map((trip) => trip.tripId));
@@ -158,7 +163,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
     mode,
     design: design.design,
     openFillMode: pages.openFillMode,
-    onReadArchived: setReading,
+    onReadArchived: (archived) => setReading({ chapter: archived, from: 'together' }),
   });
   const visibleChapters = syncEntries(
     visible.map((v) => v.tripId),
@@ -197,11 +202,12 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
   if (isLoading || isError) return bookStatus(t, renderHeader?.({}), isLoading);
 
   if (reading) {
+    const neighbour = neighbourOf(archivePages.chapters, reading.chapter.chapterId);
     return (
       <>
         <ArchivedChapterView
-          chapter={reading}
-          trip={trips.find((trip) => trip.tripId === reading.tripId)}
+          chapter={reading.chapter}
+          trip={trips.find((trip) => trip.tripId === reading.chapter.tripId)}
           book={book.doc}
           displayName={displayName}
           today={today}
@@ -212,7 +218,13 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
           openCountry={onNavigateToAtlas}
           onClose={() => {
             setReading(null);
-            if (!contentsArchive) openTogether.current('archive');
+            if (reading.from === 'together') openTogether.current('archive');
+            else focusOnLanding(`[data-archive-line="${reading.chapter.chapterId}"]`);
+          }}
+          onDeleted={() => {
+            setReading(null);
+            if (reading.from === 'together') openTogether.current('archive');
+            else focusOnLanding(neighbour ? `[data-archive-line="${neighbour}"]` : ARCHIVE_LINK);
           }}
         />
         <UnsavedDialog blocker={blocker} />
@@ -244,20 +256,24 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
     onCoverTab: design.design ? coverToolbox.requestTab : undefined,
     decor: frontDecor(chapter, design),
     archive: {
-      count: trips.reduce((sum, trip) => sum + (trip.sharing?.archivedChapterCount ?? 0), 0),
-      open: contentsArchive !== null,
-      readChapterId: contentsArchive?.readChapterId,
-      onOpen: () => setContentsArchive({}),
-      onClose: () => setContentsArchive(null),
-      onRead: (archived) => {
-        setContentsArchive({ readChapterId: archived.chapterId });
-        setReading(archived);
+      count: archiveCount,
+      pageNumber: sequence.find((leaf) => leaf.kind === 'archive')?.number ?? null,
+      view: archivePages,
+      onOpen: () => {
+        focusOnLanding(ARCHIVE_BACK);
+        goTo(leafIndexOf(sequence, archiveLeafKey(0)));
       },
+      onContents: () => {
+        focusOnLanding(ARCHIVE_LINK);
+        goTo(lastContentsIndex(sequence));
+      },
+      onRead: (archived) => setReading({ chapter: archived, from: 'pages' }),
     },
   };
   const renderLeaf = journalLeafRenderer({ front, tripById, chapter, today, design, limitNote: pages.limitNote, lostEditsIn: bookState.lostEditsIn });
 
-  const title = activeTrip ? chapterTitle(activeTrip, book.doc) : contentsActive ? t('book.tabs.contents') : t('book.crumb.root');
+  const archiveActive = shown.some((leaf) => leaf.kind === 'archive');
+  const title = activeTrip ? chapterTitle(activeTrip, book.doc) : contentsActive ? t('book.tabs.contents') : archiveActive ? t('book.archive.title') : t('book.crumb.root');
   const chapterNumber = activeTrip ? trips.indexOf(activeTrip) + 1 : 0;
 
   const phone = phoneChrome({
@@ -314,6 +330,8 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
           {...shell}
           stack={stack}
           header={phone.header}
+          onScale={setScale}
+          notice={note && bookState.lostEditsIn === chapterTrip?.tripId ? <LostNotice note={note} /> : undefined}
           card={
             chapterTrip &&
             note && (
@@ -324,7 +342,6 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
                 mode={mode}
                 side={chapterLeaf === view.left ? 'left' : 'right'}
                 alone={!shell.leftVoid && !(view.left && view.right)}
-                lost={bookState.lostEditsIn === chapterTrip.tripId}
                 hidden={Boolean(turning)}
               />
             )

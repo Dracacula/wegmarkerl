@@ -149,6 +149,23 @@ describe('buildBookSequence', () => {
   });
 });
 
+describe('the contents with an archive', () => {
+  const archived = (t: JournalTripDto, archivedChapterCount: number): JournalTripDto => ({ ...t, sharing: { archivedChapterCount } as JournalTripDto['sharing'] });
+  const contentsLeaves = (trips: JournalTripDto[], dedication: string) => {
+    const book = defaultBookDocument();
+    book.contents.dedication = dedication;
+    return buildBookSequence(trips, book, TODAY).filter((leaf) => leaf.kind === 'contents').length;
+  };
+
+  it('has room for the link behind the last chapter', () => {
+    const fits = rowCapacity({ pageIndex: 0, hasDedication: true });
+    const trips = Array.from({ length: fits }, (_, i) => trip(i + 1));
+    expect(contentsLeaves(trips, 'For us')).toBe(1);
+    expect(contentsLeaves([archived(trips[0], 0), ...trips.slice(1)], 'For us')).toBe(1);
+    expect(contentsLeaves([archived(trips[0], 2), ...trips.slice(1)], 'For us')).toBe(2);
+  });
+});
+
 describe('spreadAt', () => {
   const seq = buildBookSequence([trip(1)], book, TODAY);
 

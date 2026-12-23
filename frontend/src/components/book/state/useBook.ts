@@ -39,7 +39,7 @@ export interface UseBookResult {
   isError: boolean;
   trips: readonly JournalTripDto[];
   today: string;
-  sequence: BookLeaf[];
+  sequence: readonly BookLeaf[];
   book: RevisionedDoc<JournalBookDocument>;
   chapter(tripId: string): RevisionedDoc<JournalDocumentV2> | undefined;
   history: BookHistoryApi;

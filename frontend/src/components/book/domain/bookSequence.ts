@@ -11,6 +11,7 @@ export type BookLeafKind =
   | 'opener'
   | 'day'
   | 'custom'
+  | 'archive'
   | 'padding';
 
 export interface BookLeaf {
@@ -41,6 +42,8 @@ export interface ContentsRow {
 }
 
 const FRONT_MATTER_LEAVES = 2;
+
+export const archivedCount = (trips: readonly JournalTripDto[]): number => trips.reduce((sum, trip) => sum + (trip.sharing?.archivedChapterCount ?? 0), 0);
 
 export const hasDedication = (book: JournalBookDocument): boolean => Boolean(book.contents.dedication?.trim());
 
@@ -79,6 +82,7 @@ export function buildBookSequence(
   const contentsPages = contentsPageCount(listed, {
     hasDedication: hasDedication(book),
     anyHidden: ordered.some((trip) => isHiddenChapter(book, trip.tripId)),
+    archiveLink: archivedCount(ordered) > 0,
   });
 
   const drafts: LeafDraft[] = [
@@ -133,11 +137,16 @@ export function contentsPageRows(rows: readonly ContentsRow[], pageIndex: number
   });
 }
 
+const lastOf = (seq: readonly BookLeaf[], kind: BookLeafKind): number => seq.reduce((last, leaf, index) => (leaf.kind === kind ? index : last), -1);
+
+export const lastContentsIndex = (seq: readonly BookLeaf[]): number => lastOf(seq, 'contents');
+
 export function leafIndexOf(seq: readonly BookLeaf[], key: string | null): number {
   if (!key) return -1;
   const found = seq.findIndex((leaf) => leaf.key === key);
-  if (found >= 0 || !key.startsWith('contents-')) return found;
-  return seq.reduce((last, leaf, index) => (leaf.kind === 'contents' ? index : last), -1);
+  if (found >= 0) return found;
+  if (key.startsWith('archive-')) return Math.max(lastOf(seq, 'archive'), lastContentsIndex(seq));
+  return key.startsWith('contents-') ? lastContentsIndex(seq) : -1;
 }
 
 export function listedChapterCount(seq: readonly BookLeaf[], book: JournalBookDocument): number {

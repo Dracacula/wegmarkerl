@@ -9,7 +9,7 @@ import type { BookEdits } from '../state/editingApi';
 import { BlankPage } from './BlankPage';
 import { ElementLayer } from './ElementLayer';
 import { ContentsPage } from './ContentsPage';
-import type { ContentsArchiveProps } from './archive/ContentsArchive';
+import { ArchivePageView, type ArchiveInBook } from './archive/ArchivePageView';
 import { CoverBoard } from './CoverBoard';
 import { CoverFace } from './CoverFace';
 import { InsideCover } from './InsideCover';
@@ -25,7 +25,7 @@ export interface FrontMatter {
   onJump(leafKey: string): void;
   edits?: BookEdits;
   onCoverTab?(tab: CoverTab): void;
-  archive?: ContentsArchiveProps;
+  archive?: ArchiveInBook;
   decor?: {
     selectedId?: string;
     overlayFor(pageId: string): ReactNode;
@@ -43,7 +43,7 @@ export function FrontMatterLeaf({ leaf, front }: { leaf: BookLeaf; front: FrontM
   }
   const contents = leaf.kind === 'contents';
   const designing = front.edits !== undefined;
-  const decor = contents && front.archive?.open && !designing ? undefined : leafDecor(leaf, front.book);
+  const decor = leafDecor(leaf, front.book);
   return (
     <BlankPage
       leaf={leaf}
@@ -52,6 +52,7 @@ export function FrontMatterLeaf({ leaf, front }: { leaf: BookLeaf; front: FrontM
       overlay={decor && designing ? front.decor?.overlayFor(decor.pageId) : undefined}
     >
       {leaf.kind === 'inside-cover' && <InsideCover book={front.book} displayName={front.displayName} edits={front.edits} />}
+      {leaf.kind === 'archive' && front.archive && <ArchivePageView leaf={leaf} archive={front.archive} />}
       {contents && (
         <ContentsPage
           rows={front.rows}

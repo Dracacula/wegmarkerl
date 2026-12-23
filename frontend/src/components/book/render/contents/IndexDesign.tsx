@@ -13,6 +13,7 @@ export function IndexDesign({ entries, item, title, editing, onPress, onJump }: 
 
   const summary = (entry: ContentsEntry) => {
     if (entry.hidden) return t('book.contents.hidden');
+    if (entry.detail !== undefined) return entry.detail;
     const range = dayRangeSummary({ total: entry.dayTotal, shownNumbers: entry.days.map((d) => d.dayNumber) });
     if (range.kind === 'count') return t('book.contents.index.days', { count: range.count });
     const span = range.from === range.to ? t('book.page.day', { number: range.from }) : t('book.contents.index.range', { from: range.from, to: range.to });

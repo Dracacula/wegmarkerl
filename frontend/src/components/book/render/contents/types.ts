@@ -24,6 +24,8 @@ export interface ContentsEntry {
   dayTotal: number;
   days: ContentsDayEntry[];
   more: number;
+  /** Stands where a chapter shows its date or days; set for the link to the archive. */
+  detail?: string;
 }
 
 export interface ContentsDesignProps {
@@ -41,7 +43,6 @@ export interface FoldInput {
   pageIndex: number;
   chapterRows: number;
   hasDedication: boolean;
-  reserved?: number;
 }
 
 export interface ContentsDesign {

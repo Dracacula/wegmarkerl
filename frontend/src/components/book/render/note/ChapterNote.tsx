@@ -9,7 +9,7 @@ import { focusBook } from '../../selectors';
 import type { UseBookResult } from '../../state/useBook';
 import { CARD } from './config';
 import { NoteAlert, NoteButton } from './NoteButton';
-import { archiveFull, listNames, type Note } from './noteModel';
+import { archiveFull, listNames, oneFullStop, shortName, type Note } from './noteModel';
 import { setDismissed, useDismissed } from './noteStore';
 import { useNoteAction, type NoteStep } from './useNoteAction';
 
@@ -22,29 +22,29 @@ interface Props {
   side: 'left' | 'right';
   /** The book shows only this one page of a spread. */
   alone?: boolean;
-  lost: boolean;
   /** A page is turning under it; it keeps its state. */
   hidden?: boolean;
 }
 
 /** Sits on one half of the spread, or on the single page. */
-function place(mode: BookMode, onLeftHalf: boolean, inset: number, single: { left?: number; right?: number }) {
+function place(mode: BookMode, onLeftHalf: boolean, inset: number, single: { left?: number | string; right?: number | string }) {
   if (mode === 'single') return single;
   return !onLeftHalf ? { right: `min(${inset}px, 6%)` } : { right: `calc(50% + min(${inset}px, 6%))` };
 }
 
-function Question({ trip, note, chapterOf, mode, side, alone = false, lost, card }: Omit<Props, 'hidden'> & { card: RefObject<HTMLDivElement | null> }) {
+function Question({ trip, note, chapterOf, mode, side, alone = false, card }: Omit<Props, 'hidden'> & { card: RefObject<HTMLDivElement | null> }) {
   const { t } = useTranslation();
   const { busy, run, error } = useNoteAction(chapterOf, trip.tripId);
   const invitation = note.kind === 'invitation';
   const sharing = trip.sharing!;
   const inviter = trip.ownerDisplayName ?? sharing.sharedWith[0];
   const actor = sharing.waitingCopy?.causedByDisplayName;
-  const heading = invitation
-    ? inviter ? t('book.note.invitedBy', { name: inviter }) : t('book.note.invited')
-    : note.kind === 'removed'
-      ? actor ? t('book.note.removedBy', { name: actor }) : t('book.note.removed')
-      : actor ? t('book.note.offBy', { name: actor }) : t('book.note.off');
+  const heading = (nameOf: (name: string) => string) =>
+    invitation
+      ? inviter ? t('book.note.invitedBy', { name: nameOf(inviter) }) : t('book.note.invited')
+      : note.kind === 'removed'
+        ? actor ? t('book.note.removedBy', { name: nameOf(actor) }) : t('book.note.removed')
+        : actor ? t('book.note.offBy', { name: nameOf(actor) }) : t('book.note.off');
   const full = invitation && archiveFull(trip);
   const buttonH = mode === 'single' ? 44 : 32;
   const step = (name: NoteStep, label: string, pendingLabel: string) => ({
@@ -60,7 +60,7 @@ function Question({ trip, note, chapterOf, mode, side, alone = false, lost, card
     <div
       ref={card}
       role="region"
-      aria-label={heading}
+      aria-label={heading((name) => name)}
       tabIndex={-1}
       data-testid="chapter-note"
       data-turn-through="true"
@@ -69,10 +69,11 @@ function Question({ trip, note, chapterOf, mode, side, alone = false, lost, card
         ...place(mode, side === 'left' && !alone, CARD.spread.side, { left: CARD.single.left, right: CARD.single.right }),
         bottom: mode === 'single' ? CARD.single.bottom : CARD.spread.bottom,
         width: mode === 'single' ? undefined : `min(${CARD.width}px, calc(${alone ? 100 : 50}% - ${CARD.halfGutter * 2}px))`,
-        maxHeight: `calc(100% - ${CARD.halfGutter * 2}px)`,
         background: 'var(--book-kraft)',
         boxShadow: 'var(--book-shadow-pop)',
         transform: 'rotate(-.7deg)',
+        hyphens: 'manual',
+        overflowWrap: 'anywhere',
       }}
     >
       <span aria-hidden="true" className="absolute -top-2 left-1/2 -ml-8 h-4 w-16 -rotate-2" style={{ background: 'var(--book-tape)' }} />
@@ -86,31 +87,35 @@ function Question({ trip, note, chapterOf, mode, side, alone = false, lost, card
           <X aria-hidden="true" width={15} height={15} />
         </button>
       )}
-      <div className="flex min-h-0 touch-pan-y flex-col gap-3 overflow-y-auto px-4 pb-3.5 pt-4 [overflow-wrap:anywhere]">
+      <div className="flex flex-col gap-3 px-4 pb-3.5 pt-4 [overflow-wrap:anywhere]">
         <div>
           <h5 className="m-0 mb-1 mr-8 text-[18px] font-normal leading-[1.3] text-[var(--book-ink)]" style={{ fontFamily: 'var(--font-hand)' }}>
-            {heading}
+            {heading(shortName)}
           </h5>
-          <p className="m-0">
-            {invitation ? (
-              <>
-                {sharing.sharedWith.length > 0 ? t('book.note.designTogether', { names: listNames(t, sharing.sharedWith) }) : t('book.note.designShared')}
-                {trip.activeChapter && (
-                  <>
-                    {' '}
-                    <strong className="font-semibold text-[var(--book-ink)]">{t('book.note.archives')}</strong>
-                    {t('book.note.archivesRead')}
-                  </>
-                )}
-              </>
-            ) : (
-              t('book.note.copyBody')
-            )}
-          </p>
+          {error ? (
+            <NoteAlert>{error}</NoteAlert>
+          ) : full ? (
+            <p className="m-0 font-semibold text-[var(--book-ink)]">{t('book.note.limit', { count: ARCHIVE_LIMIT_PER_TRIP })}</p>
+          ) : (
+            <p className="m-0">
+              {invitation ? (
+                <>
+                  {sharing.sharedWith.length > 0 ? oneFullStop(t('book.note.designTogether', { names: listNames(t, sharing.sharedWith.map(shortName)) })) : t('book.note.designShared')}
+                  {trip.activeChapter && (
+                    <>
+                      {' '}
+                      <strong className="font-semibold text-[var(--book-ink)]">{t('book.note.archives')}</strong>
+                      {t('book.note.archivesRead')}
+                    </>
+                  )}
+                </>
+              ) : (
+                t('book.note.copyBody')
+              )}
+            </p>
+          )}
         </div>
-        {lost && <NoteAlert>{t('book.note.lost')}</NoteAlert>}
-        {full && <p className="m-0 font-semibold text-[var(--book-ink)]">{t('book.note.limit', { count: ARCHIVE_LIMIT_PER_TRIP })}</p>}
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 [&>*]:flex-auto">
           {invitation ? (
             <>
               <NoteButton tone="green" {...step('Accept', t('book.note.accept'), t('book.note.joining'))} disabled={busy !== null || full} />
@@ -133,7 +138,6 @@ function Question({ trip, note, chapterOf, mode, side, alone = false, lost, card
             </>
           )}
         </div>
-        {error && <NoteAlert>{error}</NoteAlert>}
       </div>
     </div>
   );
@@ -174,6 +178,8 @@ export function ChapterNote({ hidden = false, ...props }: Props) {
             background: 'var(--book-kraft)',
             boxShadow: 'var(--book-shadow-pop)',
             transform: 'rotate(-.7deg)',
+            hyphens: 'manual',
+            overflowWrap: 'anywhere',
           }}
         >
           <Mail aria-hidden="true" width={15} height={15} />

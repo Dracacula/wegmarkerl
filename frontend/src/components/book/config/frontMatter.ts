@@ -78,9 +78,6 @@ export const CONTENTS_STYLE = {
   chevron: 14,
   actionsRight: 36,
   listBottom: 56,
-  archiveH: 32,
-  archiveGap: 8,
-  archiveBottom: 36,
 } as const;
 
 export const coverLinenColor = (linen: string): string => `var(--book-linen-${linen})`;

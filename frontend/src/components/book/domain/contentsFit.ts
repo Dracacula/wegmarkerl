@@ -20,6 +20,8 @@ export function rowCapacity(options: { pageIndex: number; hasDedication: boolean
 export interface ContentsPaging {
   hasDedication: boolean;
   anyHidden: boolean;
+  /** The link to the archive follows the last chapter. */
+  archiveLink?: boolean;
 }
 
 export function listedPerPage(pageIndex: number, { hasDedication, anyHidden }: ContentsPaging): number {
@@ -34,7 +36,12 @@ export function contentsPageOf(listedIndex: number, paging: ContentsPaging): num
 }
 
 export function contentsPageCount(listed: number, paging: ContentsPaging): number {
-  return listed === 0 ? 1 : contentsPageOf(listed - 1, paging) + 1;
+  if (listed === 0) return 1;
+  const last = contentsPageOf(listed - 1, paging);
+  if (!paging.archiveLink) return last + 1;
+  const before = last === 0 ? 0 : listedPerPage(0, paging) + (last - 1) * listedPerPage(1, paging);
+  const rows = listed - before + (paging.anyHidden ? 1 : 0) + 1;
+  return last + (rows <= rowCapacity({ pageIndex: last, hasDedication: paging.hasDedication }) ? 1 : 2);
 }
 
 export function foldHiddenRows<T extends { hidden: boolean }>(rows: readonly T[], capacity: number): { rows: T[]; folded: T[] } {
@@ -52,9 +59,9 @@ export function foldHiddenRows<T extends { hidden: boolean }>(rows: readonly T[]
   return { rows: kept, folded };
 }
 
-export function foldOutDays(options: { pageIndex: number; chapterRows: number; hasDedication: boolean; days: readonly number[]; perChapter?: number; reserved?: number }): DayFoldOut[] {
-  const { pageIndex, chapterRows, hasDedication, days, perChapter = Infinity, reserved = 0 } = options;
-  let slots = Math.max(0, Math.floor((listRoom(pageIndex, hasDedication) - reserved - chapterRows * CONTENTS_STYLE.chapterRowH) / CONTENTS_STYLE.dayRowH));
+export function foldOutDays(options: { pageIndex: number; chapterRows: number; hasDedication: boolean; days: readonly number[]; perChapter?: number }): DayFoldOut[] {
+  const { pageIndex, chapterRows, hasDedication, days, perChapter = Infinity } = options;
+  let slots = Math.max(0, Math.floor((listRoom(pageIndex, hasDedication) - chapterRows * CONTENTS_STYLE.chapterRowH) / CONTENTS_STYLE.dayRowH));
   return days.map((count) => {
     if (count === 0) return { shown: 0, more: 0 };
     const own = Math.min(slots, perChapter + 1);
