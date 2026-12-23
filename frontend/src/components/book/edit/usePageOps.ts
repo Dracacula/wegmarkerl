@@ -14,7 +14,6 @@ interface Options {
   reveal(leafKey: string): void;
 }
 
-/** The writes to a chapter's pages; the shown page follows to whatever was added or moved. */
 export function usePageOps({ book, onPageRemoved, reveal }: Options) {
   const queryClient = useQueryClient();
   const { chapter, history, sequence, trips } = book;

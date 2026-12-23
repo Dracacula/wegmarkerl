@@ -14,7 +14,6 @@ import type { MoveTarget } from './MoveToPageDialog';
 import type { DropResult, ElementRef } from './useDragController';
 import type { PhotoFitRequest } from './usePhotoPicker';
 
-/** A free copy beside the original, on top; null when the page is full. */
 export function duplicateOf(element: JournalElement, page: JournalPageDocV2): JournalElement | null {
   if (page.elements.length >= CHAPTER_LIMITS.elementsPerPage) return null;
   const { slotId: _slot, ...free } = element;
@@ -33,7 +32,6 @@ function tileRatioOf(elementId: string, photoId: string): number | undefined {
 
 type Write = (change: (current: JournalElement) => JournalElement) => void;
 
-/** What the fit dialog opens for a photo or a gallery; null for anything without a picture to crop. */
 export function fitRequest(element: JournalElement, trip: () => JournalTripDto | undefined, photoId: string | undefined, write: Write): PhotoFitRequest | null {
   if (element.type === 'photo') {
     return {
@@ -54,7 +52,6 @@ export function fitRequest(element: JournalElement, trip: () => JournalTripDto |
   };
 }
 
-/** Writes a drag's outcome: within its own chapter, or out of one and into another. */
 export function applyDrop(result: DropResult, getDoc: (tripId: string) => JournalDocumentV2 | undefined, update: (tripId: string, fn: (doc: JournalDocumentV2) => JournalDocumentV2) => void) {
   const carry = { elementId: result.elementId, fromPageId: result.fromPageId, originBox: result.originBox };
   const target = result.toPageId ? { pageId: result.toPageId, box: result.box } : null;
@@ -75,7 +72,6 @@ export function nudged(doc: JournalDocumentV2, ref: ElementRef, [dx, dy]: readon
   return commitPageElements(doc, ref.pageId, elements.map((e) => (e.id === ref.elementId ? applyDrag(e, dx * DESIGN.nudgePct, dy * DESIGN.nudgePct) : e)));
 }
 
-/** Every page of the chapter with the number it carries in the book. */
 export function moveTargets(pages: readonly JournalPageDocV2[], sequence: readonly BookLeaf[], tripId: string | undefined): MoveTarget[] {
   const numbers = new Map<string, number | null>(
     sequence.filter((l) => l.tripId === tripId && l.pageIndex !== undefined).map((l) => [pages[l.pageIndex!]?.id ?? '', l.number])

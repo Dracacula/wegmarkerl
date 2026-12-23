@@ -16,7 +16,6 @@ interface Options<G extends { id: TrayGroupId }> {
   pageTabs: readonly TrayPageTab[];
 }
 
-/** Which of the page's own tabs is open: it follows the shown page, a changed set of tabs and a new marker selection. */
 function useOpenPageTab(pageId: string, pageTabs: readonly TrayPageTab[], eagerTabs: readonly TrayPageTab[], leadTab: TrayPageTab | undefined, onLead: () => void) {
   const preferredPageTab = (eagerTabs.find((p) => p.pageId === pageId) ?? eagerTabs[eagerTabs.length - 1])?.id ?? null;
   const [openPageTab, setOpenPageTab] = useState<string | null>(preferredPageTab);

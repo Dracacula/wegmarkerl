@@ -78,7 +78,6 @@ export function findElement(doc: JournalDocumentV2 | undefined, ref: ElementRef)
   return doc?.pages.find((p) => p.id === ref.pageId)?.elements.find((e) => e.id === ref.elementId);
 }
 
-/** What a press on a design page takes hold of; null when the page does not take it. */
 export function pagePress(target: Element, selected: ElementRef | null): Pick<Session, 'target' | 'handle' | 'ref' | 'scale'> | null {
   if (target.closest(DRAG_IGNORED)) return null;
   const page = target.closest<HTMLElement>(PAGE);
@@ -100,7 +99,6 @@ export function pagePress(target: Element, selected: ElementRef | null): Pick<Se
   return { target: kind, handle: handleNode?.dataset.handle as HandleId | undefined, ref, scale: page.getBoundingClientRect().width / PAGE_W || 1 };
 }
 
-/** A second finger on a touched, selected element turns the press into a pinch. */
 export function isSecondFinger(current: Pick<Session, 'phase' | 'pointer' | 'target' | 'pointerId'>, event: { pointerType: string; pointerId: number }): boolean {
   return current.phase === 'pending' && current.pointer === 'touch' && current.target === 'selected-item' && event.pointerType === 'touch' && event.pointerId !== current.pointerId;
 }

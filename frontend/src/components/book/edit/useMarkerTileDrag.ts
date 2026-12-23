@@ -29,7 +29,6 @@ function tileGhost(node: HTMLElement, kind: string): HTMLElement {
 
 export type TileDrop = (kind: string, leafKey: string, point: { x: number; y: number }) => void;
 
-/** Carries a tile out of the tray as a ghost and drops it on a leaf. */
 export function useMarkerTileDrag(options: RefObject<{ onTileDrop?: TileDrop }>) {
   const tile = useRef<TileSession | null>(null);
 

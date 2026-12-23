@@ -21,7 +21,6 @@ interface Options {
   onAdd(kind: JournalMarkerKind): void;
 }
 
-/** The tray's markers tab, with the selected marker's own tab leading it. */
 export function markerTrayTabs({ t, marker, edits, leadRequest, full, canAdd, onAdd }: Options): TrayPageTab[] {
   const tabs: TrayPageTab[] = [
     {

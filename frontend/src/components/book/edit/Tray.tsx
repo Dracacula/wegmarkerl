@@ -97,7 +97,6 @@ interface TabSources {
 const tabIconOf = (Icon: LucideIcon) => <Icon aria-hidden="true" width={15} height={15} />;
 const asTab = ({ id, label, icon }: TrayPageTab): TrayTab => ({ id, label, icon });
 
-/** Order: the selected element, a marker or other leading tab, the page's own tabs, the groups, then passive tabs. */
 function trayTabs({ t, groups, layoutsTitle, elementType, leadTab, eagerTabs, pageTabs }: TabSources): TrayTab[] {
   const groupTabs = groups.map(({ id }) => {
     const label = t(`book.tray.${id}`);

@@ -74,7 +74,6 @@ export function beginPinch(s: Session, second: number, pointers: ReadonlyMap<num
   s.startDoc = opts.current.getDoc(s.ref!.tripId);
 }
 
-/** Moves a pending press on. True once there is something to paint; `abandon` drops the press. */
 export function leavePending(s: Session, event: ReactPointerEvent<HTMLElement>, pointerCount: number, opts: Options, abandon: () => void): boolean {
   const decision = decide({
     pointer: s.pointer,

@@ -23,7 +23,6 @@ interface Upload {
   attachmentId?: string;
 }
 
-/** The one upload on its way, with its preview url. */
 function useUpload(uploadPhoto: Options['uploadPhoto']) {
   const [upload, setUpload] = useState<Upload | null>(null);
   const uploadUrl = upload?.url;

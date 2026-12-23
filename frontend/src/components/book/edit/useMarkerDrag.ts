@@ -60,7 +60,6 @@ function grabMarker(e: ReactPointerEvent<HTMLElement>, target: Element, node: HT
   };
 }
 
-/** What the first real movement of a press turns it into. */
 function intentOf(s: Session, e: ReactPointerEvent<HTMLElement>) {
   return decide({ pointer: s.pointer, target: s.handle ? 'handle' : s.wasSelected ? 'selected-item' : 'item', dx: e.clientX - s.start.x, dy: e.clientY - s.start.y, pointers: 1, handle: s.handle });
 }

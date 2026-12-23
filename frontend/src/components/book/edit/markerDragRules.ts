@@ -32,7 +32,6 @@ interface Pointer {
 
 export interface MarkerStep {
   patch: Partial<JournalMarker>;
-  /** Set when the marker jumped to another edge: later moves slide from there. */
   base?: EdgeBase;
 }
 
@@ -72,7 +71,6 @@ function slidOnEdge({ marker, leaf, base }: MarkerGrab, e: Pointer): MarkerStep 
 
 export const movedMarker = (grab: MarkerGrab, e: Pointer, spine?: SpineRules): MarkerStep => (grab.marker.kind === 'sticky' ? movedSticky(grab, e, spine) : slidOnEdge(grab, e));
 
-/** The first leaf the pointer is over, with some slack around its edges. */
 export function leafUnder(leaves: Iterable<HTMLElement>, { clientX, clientY }: Pointer): { node: HTMLElement; box: DOMRect } | undefined {
   const slack = MARKER_DROP_SLACK_PX;
   for (const node of leaves) {

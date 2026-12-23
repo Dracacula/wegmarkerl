@@ -5,7 +5,6 @@ import type { DragControllerOptions, DropResult, Session } from './dragSession';
 
 type Options = RefObject<DragControllerOptions>;
 
-/** A press that never moved far enough to drag: it selects, or clears on bare paper. */
 export function tapPress(s: Session, opts: Options) {
   const { select } = opts.current;
   if (s.target === 'paper') select(null);

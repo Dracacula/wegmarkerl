@@ -40,7 +40,6 @@ function reveal(row: HTMLElement, item: Element) {
   else if (cutEnd > 0) row.scrollLeft += cutEnd;
 }
 
-/** The selected tab is scrolled into view; the row also scrolls with the wheel and fades at its ends. */
 function useTabRow(active: string) {
   const tabsWheel = useWheelScrollX();
   const tabsFade = useEdgeFade();
@@ -86,7 +85,6 @@ function frameStyle(variant: TrayVariant): CSSProperties {
   };
 }
 
-/** Tapping toggles the sheet; dragging it up or down sets it. */
 function SheetHandle({ expanded, onExpanded }: { expanded: boolean; onExpanded: Dispatch<SetStateAction<boolean>> }) {
   const { t } = useTranslation();
   const dragStart = useRef<number | null>(null);

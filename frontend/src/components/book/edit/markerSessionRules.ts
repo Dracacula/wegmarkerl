@@ -13,7 +13,6 @@ interface DropContext {
   place: SpineRules['place'];
 }
 
-/** The marker a tile dropped on a leaf makes; a sticky is centred under the pointer. */
 export function droppedMarker(kind: JournalMarkerKind, leafKey: string, point: { x: number; y: number }, { sequence, pageIdOf, sideOf, place }: DropContext): JournalMarker | null {
   const leaf = sequence.find((candidate) => candidate.key === leafKey);
   const target = leaf && addTargetFor(kind, { right: leaf }, pageIdOf);

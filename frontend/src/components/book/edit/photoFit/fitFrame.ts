@@ -13,7 +13,6 @@ interface FrameInput {
   tileRatio?: number;
 }
 
-/** The box the picture gets on the page (only for a page element) and the ratio of the opening it shows through. */
 export function fitFrame({ presets, element, cover, photo, pickedSize, tileRatio }: FrameInput): { box: ElementRect | undefined; frameRatio: number } {
   const automatic = presets ? boxFor(photo ? shapeNear(photo.w / photo.h) : 'landscape', 'medium') : element;
   const size = pickedSize ?? automatic;
@@ -22,5 +21,4 @@ export function fitFrame({ presets, element, cover, photo, pickedSize, tileRatio
   return { box, frameRatio };
 }
 
-/** How wide the picture prints, in percent of the page: what decides whether it is too small. */
 export const printedWidthPct = (box: ElementRect | undefined, cover: boolean): number => box?.w ?? (cover ? PHOTO_FIT.coverWindowPct : PHOTO_FIT.textWidthPct * FIT_SIZES[0].share);

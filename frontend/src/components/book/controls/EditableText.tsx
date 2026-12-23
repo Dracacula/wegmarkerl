@@ -44,7 +44,6 @@ function caretToEnd(node: HTMLElement) {
   selection?.addRange(range);
 }
 
-/** Where the selection lies in the node's text; the end of the text when it is elsewhere. */
 function selectedSpan(node: HTMLElement): { start: number; end: number } {
   const range = window.getSelection()?.rangeCount ? window.getSelection()!.getRangeAt(0) : null;
   const length = (node.textContent ?? '').length;

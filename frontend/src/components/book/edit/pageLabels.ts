@@ -33,7 +33,6 @@ export function pageDialogLabel(page: JournalPageDocV2, trip: JournalTripDto, t:
   return name ? t('book.pages.dayIn', { number: page.dayNumber ?? '', title: name }) : pageFlagTitle(page, t);
 }
 
-/** The removed days, each with the page it would come back after. */
 export function restorableDays(doc: JournalDocumentV2, trip: JournalTripDto, t: TFunction): RestorableDay[] {
   const days = trip.days ?? [];
   return removedDays(doc, days).map((day) => {
