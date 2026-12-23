@@ -1,12 +1,16 @@
-import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { useMemo } from 'react';
 import { setAppLocale } from '@/i18n';
 import { BOOK_LAYERS } from '../config/shell';
 import type { JournalMarker } from '../domain/bookMarkers';
 import type { BookLeaf } from '../domain/bookSequence';
+import { restoreTextLayout, stubTextLayout } from '../noteLayout.testutil';
+import { BookActionsContext, type BookActions } from './BookActionsContext';
 import { SPINE_CLIP } from './markerBox';
 import type { MarkerEditing } from './MarkerLayer';
 import { TestMarkerLayer } from './markerLayer.testutil';
+import { useLightbox } from './useLightbox';
 
 beforeAll(() => setAppLocale('en'));
 
@@ -50,6 +54,67 @@ describe('sticky markers', () => {
     expect(editing.onTitleChange).toHaveBeenCalledWith('Hi');
     fireEvent.blur(title, { relatedTarget: null });
     expect(editing.onClose).toHaveBeenCalled();
+  });
+});
+
+describe('a cut-off sticky marker', () => {
+  const LONG = `${'We stayed until the light was gone. '.repeat(8)}\nTomorrow: platform 4.`;
+  const NAME = 'Read the whole note';
+
+  function Book({ marker, ...props }: { marker: JournalMarker } & Partial<Parameters<typeof TestMarkerLayer>[0]>) {
+    const lightbox = useLightbox();
+    const actions = useMemo<BookActions>(() => ({ openLightbox: lightbox.open, openNote: lightbox.openNote }), [lightbox.open, lightbox.openNote]);
+    return (
+      <BookActionsContext.Provider value={actions}>
+        <TestMarkerLayer interactive={false} {...props} markers={[marker]} />
+        {lightbox.node}
+      </BookActionsContext.Provider>
+    );
+  }
+
+  beforeEach(() => void stubTextLayout());
+  afterEach(() => {
+    cleanup();
+    restoreTextLayout();
+  });
+
+  it('opens in full on its own paper while reading, and closing gives the focus back', async () => {
+    render(<Book marker={note('a', { text: LONG, design: 'torn', tint: 'rose', header: true, title: 'Best meal' })} />);
+    const button = screen.getByRole('button', { name: NAME });
+    button.focus();
+    fireEvent.click(button);
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveAccessibleName('Best meal');
+    expect(dialog.querySelector('[data-note-scroll]')?.textContent).toBe(LONG);
+    expect(within(dialog).getByTestId('sticky-paper')).toHaveAttribute('data-sticky-design', 'torn');
+    expect(within(dialog).getByTestId('sticky-band')).toHaveTextContent('Best meal');
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(button).toHaveFocus();
+  });
+
+  it('is named "Note" when its stored title is switched off', async () => {
+    render(<Book marker={note('a', { text: LONG, header: false, title: 'Hidden' })} />);
+    fireEvent.click(screen.getByRole('button', { name: NAME }));
+    expect(await screen.findByRole('dialog')).toHaveAccessibleName('Note');
+    expect(screen.queryByText('Hidden')).toBeNull();
+  });
+
+  it('is no button when the text fits', () => {
+    render(<Book marker={note('a')} />);
+    expect(screen.queryByRole('button', { name: NAME })).toBeNull();
+    expect(screen.queryByTestId('book-note-cut-a')).toBeNull();
+  });
+
+  it('carries the tag and never opens while designing', () => {
+    render(<Book marker={note('a', { text: LONG })} interactive />);
+    expect(screen.queryByRole('button', { name: NAME })).toBeNull();
+    expect(screen.getByTestId('book-note-cut-a')).toHaveTextContent('Cut off');
+  });
+
+  it('is no button while a page turns', () => {
+    render(<Book marker={note('a', { text: LONG })} turn={{ to: 0, dir: 'next', pivot: 'right' } as never} />);
+    expect(screen.queryByRole('button', { name: NAME })).toBeNull();
   });
 });
 

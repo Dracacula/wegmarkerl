@@ -10,7 +10,7 @@ export function NoteReadTrigger({ onOpen }: { onOpen(origin: HTMLElement): void 
     <button
       type="button"
       data-turn-through="true"
-      className={cn(NOTE_CUT.trigger, FOCUS, 'focus-visible:outline-offset-2')}
+      className={cn('pointer-events-auto', NOTE_CUT.trigger, FOCUS, 'focus-visible:outline-offset-2')}
       aria-label={name}
       title={name}
       onClick={(event) => onOpen(event.currentTarget)}

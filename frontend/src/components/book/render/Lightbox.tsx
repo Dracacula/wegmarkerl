@@ -5,12 +5,11 @@ import { useTranslation } from 'react-i18next';
 import { BackLayer } from '@/lib/backLayers';
 import { LIGHTBOX, FOCUS } from '../config/shell';
 import { STAGE_UNIT_PX } from '../config/stage';
-import type { NoteElement } from '../domain/chapterDocument';
-import type { LightboxImage } from './BookActionsContext';
+import type { LightboxImage, ReadableNote } from './BookActionsContext';
 import { BookImage } from './elements/BookImage';
 import { NoteViewer, noteName, overflows, scrollNote } from './NoteViewer';
 
-export type LightboxState = { origin?: HTMLElement } & ({ images: readonly LightboxImage[]; index: number } | { note: NoteElement });
+export type LightboxState = { origin?: HTMLElement } & ({ images: readonly LightboxImage[]; index: number } | { note: ReadableNote });
 
 interface LightboxProps {
   state: LightboxState | null;

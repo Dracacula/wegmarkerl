@@ -1,11 +1,17 @@
 import type { KeyboardEvent, RefObject } from 'react';
 import { cn } from '@/lib/utils';
-import { NOTE_READING } from '../config/noteDesigns';
+import { NOTE_READING, type NoteBodyProps } from '../config/noteDesigns';
 import { FOCUS } from '../config/shell';
-import type { NoteElement } from '../domain/chapterDocument';
+import type { JournalMarker } from '../domain/bookMarkers';
+import type { ReadableNote } from './BookActionsContext';
 import { NotePaper, noteHasHeading } from './elements/NotePaper';
+import { STICKY_MARKER_TYPE, stickyMarkerLook } from './markers/MarkerVisual';
+import { StickyReadingPaper } from './StickyReadingPaper';
 
-export const noteName = (note: NoteElement): string => (noteHasHeading(note) ? (note.title?.trim() ?? '') : '');
+const isMarker = (note: ReadableNote): note is JournalMarker => 'kind' in note;
+const hasTitle = (note: ReadableNote): boolean => (isMarker(note) ? Boolean(note.header) : noteHasHeading(note));
+
+export const noteName = (note: ReadableNote): string => (hasTitle(note) ? (note.title?.trim() ?? '') : '');
 
 export const overflows = (scroller: HTMLElement | null): boolean => scroller !== null && scroller.scrollHeight > scroller.clientHeight;
 
@@ -28,23 +34,27 @@ export function scrollNote(event: KeyboardEvent, scroller: HTMLElement | null): 
   scroller.scrollTop = Math.max(0, Math.min(scroller.scrollHeight, scroller.scrollTop + distance));
 }
 
-export function NoteViewer({ note, name, scrollerRef }: { note: NoteElement; name: string; scrollerRef: RefObject<HTMLDivElement | null> }) {
+export function NoteViewer({ note, name, scrollerRef }: { note: ReadableNote; name: string; scrollerRef: RefObject<HTMLDivElement | null> }) {
+  const bodyProps: NoteBodyProps = {
+    ref: scrollerRef,
+    role: 'group',
+    'aria-label': name,
+    tabIndex: 0,
+    'data-note-scroll': '',
+    className: cn('min-h-0 flex-auto select-text overflow-y-auto overscroll-contain [scrollbar-color:var(--book-rule-strong)_transparent] [scrollbar-width:thin]', FOCUS),
+  };
+  const text = <div className="whitespace-pre-wrap [overflow-wrap:anywhere]">{note.text?.trim()}</div>;
   return (
     <div className={cn('flex flex-col', NOTE_READING.width, NOTE_READING.height)}>
-      <NotePaper
-        element={note}
-        reading
-        bodyProps={{
-          ref: scrollerRef,
-          role: 'group',
-          'aria-label': name,
-          tabIndex: 0,
-          'data-note-scroll': '',
-          className: cn('min-h-0 flex-auto select-text overflow-y-auto overscroll-contain [scrollbar-color:var(--book-rule-strong)_transparent] [scrollbar-width:thin]', FOCUS),
-        }}
-      >
-        <div className="whitespace-pre-wrap [overflow-wrap:anywhere]">{note.text.trim()}</div>
-      </NotePaper>
+      {isMarker(note) ? (
+        <StickyReadingPaper {...stickyMarkerLook(note)} type={STICKY_MARKER_TYPE} title={note.header ? noteName(note) : undefined} bodyProps={bodyProps}>
+          {text}
+        </StickyReadingPaper>
+      ) : (
+        <NotePaper element={note} reading bodyProps={bodyProps}>
+          {text}
+        </NotePaper>
+      )}
     </div>
   );
 }

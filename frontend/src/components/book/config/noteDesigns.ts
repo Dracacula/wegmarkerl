@@ -1,3 +1,4 @@
+import type { HTMLAttributes, Ref } from 'react';
 import type { NotePaperTintId } from './palettes';
 
 export type NoteDesignId =
@@ -113,6 +114,9 @@ export function resolveNoteDesign(designId: string | undefined): NoteDesignSpec 
 }
 
 export const NOTE_TYPE = { baseFontUnits: 2.6, lineHeight: 1.65 } as const;
+
+/** The scrolling text of a note in the viewer. */
+export type NoteBodyProps = HTMLAttributes<HTMLDivElement> & { ref?: Ref<HTMLDivElement>; 'data-note-scroll'?: string };
 
 /** A cut-off note opened in the viewer: one size for every note, read at arm's length. */
 export const NOTE_READING = {

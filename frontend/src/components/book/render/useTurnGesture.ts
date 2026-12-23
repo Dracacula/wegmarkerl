@@ -73,7 +73,7 @@ export function useTurnGesture({ enabled, canStep, onStart, onEdgeTap, context, 
     if (target.closest(EDITABLE_TEXT)) return 'idle-text';
     const control = target.closest(CONTROL);
     if (control && !control.closest(fine ? `${SWIPE_THROUGH}, ${DRAG_TURNS}` : SWIPE_THROUGH)) return fine || target.closest(NO_SWIPE) ? 'control' : 'press';
-    if (target.closest(MARKER)) return 'marker';
+    if (target.closest(MARKER) && !control) return 'marker';
     return target.closest(ELEMENT) ? 'element' : 'empty-paper';
   };
 

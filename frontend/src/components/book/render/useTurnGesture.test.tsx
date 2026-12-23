@@ -31,7 +31,7 @@ function setup(context: { design: boolean; hasSelection: boolean } = { design: f
             {createPortal(<div data-book-page=""><button data-testid="menu-item" data-turn-through="true" /></div>, document.body)}
           </div>
         </div>
-        <div data-marker-leaf="right"><div data-testid="marker-outside" data-marker-id="m2" /></div>
+        <div data-marker-leaf="right"><div data-testid="marker-outside" data-marker-id="m2" /><div data-marker-id="m3"><button data-testid="marker-reads" data-turn-through="true" /></div></div>
         <button data-testid="book-turn-next" data-turn-through="true" />
         <button data-testid="book-turn-prev" data-turn-through="true" />
         <button data-testid="flags" data-turn-through="true" data-yields-to-items="true" />
@@ -130,6 +130,11 @@ describe('useTurnGesture turn intent', () => {
     const { onStart } = setup({ design: true, hasSelection: true });
     swipe(target);
     expect(onStart).not.toHaveBeenCalled();
+  });
+  it.each([['mouse', mouse], ['finger', finger]] as const)('a %s drag that starts on the reading button of a sticky marker turns the page', (_name, pointer) => {
+    const { onStart } = setup();
+    swipe('marker-reads', pointer);
+    expect(onStart).toHaveBeenCalledWith('next', expect.any(String));
   });
   it('a mouse drag that starts on a button or in a text field does not turn', () => {
     const { onStart } = setup();

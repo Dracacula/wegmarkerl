@@ -1,11 +1,11 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
-import { NOTE_READING, resolveNoteDesign } from '../../config/noteDesigns';
+import { NOTE_READING, resolveNoteDesign, type NoteBodyProps } from '../../config/noteDesigns';
 import { pageType } from '../../config/pageType';
-import { stickyDesignSpec } from '../../config/stickyDesigns';
 import type { NoteElement } from '../../domain/chapterDocument';
 import { StickyPaper } from '../StickyPaper';
+import { StickyReadingPaper } from '../StickyReadingPaper';
 import { noteLook } from './noteLook';
 
 export function noteHasHeading(element: NoteElement): boolean {
@@ -20,7 +20,7 @@ interface NotePaperProps {
   reading?: boolean;
   frame?: HTMLAttributes<HTMLDivElement> & { [key: `data-${string}`]: string | undefined };
   editing?: boolean;
-  bodyProps?: HTMLAttributes<HTMLDivElement> & { ref?: React.Ref<HTMLDivElement>; 'data-note-scroll'?: string };
+  bodyProps?: NoteBodyProps;
   children: ReactNode;
 }
 
@@ -33,26 +33,19 @@ export function NotePaper({ element, heading, reading = false, frame, editing = 
   const headingId = `book-note-heading-${element.id}`;
 
   if (design.id === 'sticky') {
-    const type: CSSProperties = { fontSize: body.fontSize, fontFamily: body.fontFamily, fontStyle: body.fontStyle, ...(reading && { lineHeight: body.lineHeight }) };
+    const { fontSize, fontFamily, fontStyle } = body;
+    const sticky = { design: element.stickyDesign, paper: tint.bgHex, ink: tint.textHex, titleTestId: headingId, title: showHeading ? (heading ?? (element.title?.trim() || '')) : undefined };
+    if (reading) {
+      return (
+        <StickyReadingPaper {...sticky} type={{ fontFamily, fontStyle }} bodyProps={bodyProps}>
+          {children}
+        </StickyReadingPaper>
+      );
+    }
     return (
-      <div {...frame} className={cn(reading ? 'flex min-h-0 w-full flex-col' : 'relative h-full w-full', editing && 'ring-2 ring-[var(--book-brass)]')}>
-        <StickyPaper
-          design={element.stickyDesign}
-          paper={tint.bgHex}
-          ink={tint.textHex}
-          type={type}
-          unit={reading ? NOTE_READING.stickyUnit : undefined}
-          grows={reading}
-          titleTestId={headingId}
-          title={showHeading ? (heading ?? (element.title?.trim() || '')) : undefined}
-        >
-          {reading ? (
-            <div {...bodyProps}>
-              <div style={{ backgroundImage: stickyDesignSpec(element.stickyDesign).ruled?.(tint.textHex, `${NOTE_READING.lineHeight}px`) }}>{children}</div>
-            </div>
-          ) : (
-            children
-          )}
+      <div {...frame} className={cn('relative h-full w-full', editing && 'ring-2 ring-[var(--book-brass)]')}>
+        <StickyPaper {...sticky} type={{ fontSize, fontFamily, fontStyle }}>
+          {children}
         </StickyPaper>
       </div>
     );

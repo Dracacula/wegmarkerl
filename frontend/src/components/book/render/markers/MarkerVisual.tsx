@@ -62,26 +62,40 @@ export function TabVisual({ marker }: { marker: JournalMarker }) {
   );
 }
 
-export function StickyVisual({ marker, hints, title, body }: { marker: JournalMarker; hints?: { title: string; body: string }; title?: ReactNode; body?: ReactNode }) {
+export const STICKY_MARKER_TYPE = { fontFamily: 'var(--font-hand)' } as const;
+
+export const stickyMarkerLook = ({ design, tint }: JournalMarker) => ({
+  design,
+  paper: `var(--book-sticky-${tint ?? MARKER_CATALOG.stickyTints[0]})`,
+  ink: 'var(--book-sticky-ink)',
+});
+
+interface StickyVisualProps {
+  marker: JournalMarker;
+  hints?: { title: string; body: string };
+  title?: ReactNode;
+  body?: ReactNode;
+  onCut?(cut: boolean): void;
+}
+
+export function StickyVisual({ marker, hints, title, body, onCut }: StickyVisualProps) {
   const editing = title !== undefined || body !== undefined;
   const hint = (text: string | undefined) => text && <StickyHint>{text}</StickyHint>;
   return (
     <div aria-hidden={editing ? undefined : 'true'} data-empty={!marker.text && hints ? 'true' : undefined} className="absolute inset-0">
       <StickyPaper
-        design={marker.design}
-        paper={`var(--book-sticky-${marker.tint ?? MARKER_CATALOG.stickyTints[0]})`}
-        ink="var(--book-sticky-ink)"
+        {...stickyMarkerLook(marker)}
         type={{ font: MARKER_STYLE.stickyFont }}
         title={marker.header ? (title ?? (marker.title || hint(hints?.title) || '')) : undefined}
       >
-        {body ?? <StickyText>{marker.text || hint(hints?.body)}</StickyText>}
+        {body ?? <StickyText onCut={onCut}>{marker.text || hint(hints?.body)}</StickyText>}
       </StickyPaper>
     </div>
   );
 }
 
-export function MarkerVisual({ marker, hints }: { marker: ShownMarker; hints?: { title: string; body: string } }) {
+export function MarkerVisual({ marker, hints, onCut }: { marker: ShownMarker } & Pick<StickyVisualProps, 'hints' | 'onCut'>) {
   if (marker.kind === 'ribbon') return <RibbonVisual marker={marker} />;
   if (marker.kind === 'tab') return <TabVisual marker={marker} />;
-  return <StickyVisual marker={marker} hints={hints} />;
+  return <StickyVisual marker={marker} hints={hints} onCut={onCut} />;
 }
