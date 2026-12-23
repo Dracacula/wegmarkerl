@@ -175,14 +175,13 @@ public sealed class JournalReadService(
             ? TripDayCalendar.CurrentDayNumber(numberedDays.Select(m => (m.DayNumber, m.ResolvedDate)), today)
             : null;
 
-        var (stops, countries) = BuildStops(trip.TripId, rows.Stops, dayMetaByDayId, countryEvalByCode);
+        var facts = JournalDayFactBuilder.Build(rows.ToFacts(trip.TripId, trip.StartDate, trip.EndDate, today), legacyNoteText);
+        var autoFillContext = facts.Context;
+        var (stops, countries) = BuildStops(
+            trip.TripId, rows.Stops, dayMetaByDayId, countryEvalByCode, facts.UnlockedCountryCodes);
         var visibleImages = BuildVisibleImages(
             rows, dayMetas, dayMetaByDayId, numberedDays.Select(m => m.Day.Id).ToList(), today, isTripOver, isUpcoming, isActive);
 
-        var autoFillContext = JournalDayFactBuilder.Build(
-            rows.ToFacts(trip.TripId, trip.StartDate, trip.EndDate, today),
-            legacyNoteText,
-            countries.Where(c => c.State != AtlasCountryState.Planned).Select(c => c.Code).ToList()).Context;
         var dayDtos = BuildDayDtos(dayMetas, autoFillContext, today);
 
         var (activeChapter, activeDoc) = await journalService.EnsureAndGetActiveChapterAsync(
@@ -220,7 +219,8 @@ public sealed class JournalReadService(
         Guid tripId,
         IReadOnlyList<JournalStopRow> rows,
         IReadOnlyDictionary<Guid, DayMeta> dayMetaByDayId,
-        IReadOnlyDictionary<string, AtlasCountryEvaluation> countryEvalByCode)
+        IReadOnlyDictionary<string, AtlasCountryEvaluation> countryEvalByCode,
+        IReadOnlyList<string> unlockedByTrip)
     {
         var stops = new List<JournalStopDto>(rows.Count);
         var seenCountries = new HashSet<string>(StringComparer.Ordinal);
@@ -251,7 +251,8 @@ public sealed class JournalReadService(
             {
                 countries.Add(new JournalCountryDto(
                     normalizedCode,
-                    evalCountry.State,
+                    // Saving accepts a stamp only for what this trip has unlocked, whatever other trips visited.
+                    unlockedByTrip.Contains(normalizedCode) ? evalCountry.State : AtlasCountryState.Planned,
                     evalCountry.FirstVisit?.TripId == tripId));
             }
         }

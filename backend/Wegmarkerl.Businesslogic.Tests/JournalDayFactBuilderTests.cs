@@ -83,12 +83,9 @@ public sealed class JournalDayFactBuilderTests
         var facts = Facts([day1, day3], [future, past]);
 
         var computed = JournalDayFactBuilder.Build(facts);
-        var overridden = JournalDayFactBuilder.Build(facts, unlockedCountryCodes: ["XX"]);
 
         Assert.Contains("AT", computed.UnlockedCountryCodes);
         Assert.DoesNotContain("IT", computed.UnlockedCountryCodes);
-        Assert.Equal(["XX"], overridden.Context.UnlockedCountryCodes);
-        Assert.Equal(["XX"], overridden.UnlockedCountryCodes);
     }
 
     [Fact]

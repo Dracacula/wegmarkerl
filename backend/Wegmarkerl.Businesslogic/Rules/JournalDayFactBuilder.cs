@@ -35,8 +35,7 @@ public static class JournalDayFactBuilder
 {
     public static JournalFactsResult Build(
         JournalTripFacts facts,
-        string? legacyNoteText = null,
-        IReadOnlyList<string>? unlockedCountryCodes = null)
+        string? legacyNoteText = null)
     {
         var days = facts.Days.OrderBy(d => d.SortOrder).ThenBy(d => d.Id).ToList();
         var dayIds = days.Select(d => d.Id).ToHashSet();
@@ -85,7 +84,7 @@ public static class JournalDayFactBuilder
                 WeatherFactOf(weatherByDay.GetValueOrDefault(day.Id), resolvedDate)));
         }
 
-        var unlocked = unlockedCountryCodes ?? JournalStampRules.UnlockedCountryCodesInOrder(
+        var unlocked = JournalStampRules.UnlockedCountryCodesInOrder(
             facts.StartDate,
             facts.EndDate,
             stops.Select(s => new JournalStopFact(s.CountryCode, resolvedDateByDayId[s.DayId])),

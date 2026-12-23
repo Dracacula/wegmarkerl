@@ -299,8 +299,19 @@ public sealed class JournalShareContentTests
         Assert.DoesNotContain("Rome", unread.DocumentJson, StringComparison.Ordinal);
         Assert.Equal(HttpStatusCode.NotFound, (await GetSharedAttachmentAsync(anon, share.Token, photo.Id)).StatusCode);
 
-        var journal = await GetJournalAsync(client);
-        var stored = journal.Trips.Single(t => t.TripId == upcoming.Id).ActiveChapter!.DocumentJson;
+        // Chapters written before stamps waited for their own trip can still hold one.
+        await GetJournalAsync(client);
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<WegmarkerlDbContext>();
+            var chapter = await db.JournalChapters.SingleAsync(c => c.TripId == upcoming.Id);
+            var doc = JournalDocumentJson.TryDeserialize(chapter.DocumentJson)!;
+            doc.Pages[0].Elements.Add(new JournalElementDoc { Id = "early", Type = "stamp", CountryCode = "IT", X = 10, Y = 10, W = 20, H = 20, ZIndex = 50 });
+            chapter.Write(JournalDocumentJson.Serialize(doc), DateTimeOffset.UtcNow);
+            await db.SaveChangesAsync();
+        }
+
+        var stored = (await GetJournalAsync(client)).Trips.Single(t => t.TripId == upcoming.Id).ActiveChapter!.DocumentJson;
         Assert.Contains("\"countryCode\":\"IT\"", stored, StringComparison.Ordinal);
 
         var shared = await GetSharedJournalAsync(anon, share.Token);
