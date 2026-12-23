@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { defaultBookDocument, type JournalBookDocument } from '../domain/bookDocument';
-import type { JournalDocumentV2 } from '../domain/chapterDocument';
+import type { JournalDocumentV2, JournalPageDocV2 } from '../domain/chapterDocument';
 import { doc, note, page } from '../domain/fixtures.testutil';
+import { deletePage, restoreDayPage } from '../domain/pageOps';
 import { withChapterTab, withMarker, withMarkerPatch, withoutMarker } from '../domain/bookEdits';
 import { BookHistory, type RestoredDocuments } from './bookHistory';
 
@@ -78,9 +79,9 @@ describe('undo in a chapter others edit too', () => {
     (id: string, text: string) =>
     (d: JournalDocumentV2): JournalDocumentV2 => ({ ...d, pages: d.pages.map((p) => ({ ...p, elements: p.elements.map((e) => (e.id === id ? ({ ...e, text } as typeof e) : e)) })) });
   const texts = (d: JournalDocumentV2) => d.pages.flatMap((p) => p.elements).map((e) => (e as { text: string }).text);
-  const start = doc(page('c1', [note('a', { text: 'a' }), note('b', { text: 'b' })]), page('c2', [note('c', { text: 'c' })]));
+  const lone = doc(page('c1', [note('a', { text: 'a' }), note('b', { text: 'b' })]), page('c2', [note('c', { text: 'c' })]));
 
-  function shared() {
+  function shared(start = lone) {
     let current = start;
     const book = defaultBookDocument();
     const history = new BookHistory(
@@ -97,6 +98,9 @@ describe('undo in a chapter others edit too', () => {
     return {
       history,
       texts: () => texts(current),
+      get doc() {
+        return current;
+      },
       mine(change: (d: JournalDocumentV2) => JournalDocumentV2, commit = true) {
         current = change(current);
         if (commit) history.commit('mine');
@@ -144,5 +148,53 @@ describe('undo in a chapter others edit too', () => {
     s.history.undo();
     expect(s.texts()).toEqual(['a', 'theirs', 'c']);
     expect(s.history.canUndo).toBe(false);
+  });
+
+  describe('bringing a day back', () => {
+    const days = [{ dayId: 'd1', dayNumber: 1 }];
+    const withDay: JournalDocumentV2 = { ...doc(page('p1', [note('old', { text: 'old' })], { kind: 'day', dayId: 'd1', dayNumber: 1 })), generatedDayKeys: ['d1'] };
+    const fill = (elements: JournalPageDocV2['elements'], extra: Partial<JournalPageDocV2> = {}) => (d: JournalDocumentV2): JournalDocumentV2 => ({
+      ...d,
+      generatedDayKeys: ['d1'],
+      pages: d.pages.map((p) => (p.dayId === 'd1' ? { ...p, elements: [...p.elements, ...elements], ...extra } : p)),
+    });
+    const restoredAndFilled = () => {
+      const s = shared(withDay);
+      s.mine((d) => deletePage(d, 'p1'));
+      s.mine((d) => restoreDayPage(d, 'd1', days));
+      s.others(fill([note('auto', { text: 'auto' })]));
+      return s;
+    };
+
+    it('undo takes the day away again together with what was filled in for it', () => {
+      const s = restoredAndFilled();
+      s.history.undo();
+      expect(s.doc.pages).toEqual([]);
+      expect(s.doc.removedDayKeys).toEqual(['d1']);
+    });
+
+    it('the next undo brings back the deleted page as it was, once', () => {
+      const s = restoredAndFilled();
+      s.history.undo();
+      s.history.undo();
+      expect(s.doc.pages.map((p) => p.id)).toEqual(['p1']);
+      expect(s.texts()).toEqual(['old']);
+      expect(s.doc.removedDayKeys).toEqual([]);
+    });
+
+    it('redo brings the day back filled', () => {
+      const s = restoredAndFilled();
+      s.history.undo();
+      s.history.redo();
+      expect(s.texts()).toEqual(['auto']);
+      expect(s.doc.removedDayKeys).toEqual([]);
+    });
+
+    it('undo never takes away what somebody else arranged on it', () => {
+      const s = restoredAndFilled();
+      s.others(fill([note('theirs', { text: 'theirs' })], { arrangedBy: 'user' }));
+      s.history.undo();
+      expect(s.texts()).toContain('theirs');
+    });
   });
 });

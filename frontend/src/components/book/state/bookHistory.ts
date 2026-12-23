@@ -105,12 +105,30 @@ export class BookHistory {
     // A step whose changes others have all replaced does nothing, so the one behind it is taken.
     while (!moved) {
       const step = direction === 'undo' ? this.stack.past[this.stack.past.length - 1] : this.stack.future[0];
-      const result = step && move(this.stack, step.book ? { ...step, book: this.host.bookDoc() } : step);
+      if (!step) break;
+      const filled = this.withFilledPages(step, direction);
+      const result = move(this.stack, filled.book ? { ...filled, book: this.host.bookDoc() } : filled);
       if (!result) break;
       this.stack = result.stack;
-      moved = this.apply(step, direction);
+      moved = this.apply(filled, direction);
     }
     this.onChange();
+  }
+
+  /** The server fills a page nobody has arranged, so what it put there leaves and returns with the page. */
+  private withFilledPages(step: HistoryEntry, direction: 'undo' | 'redo'): HistoryEntry {
+    const docs = this.host.chapterDocs();
+    const [from, to] = direction === 'undo' ? (['after', 'before'] as const) : (['before', 'after'] as const);
+    const chapters = Object.entries(step.chapters).map(([id, ends]): [string, ChapterStep] => {
+      const now = docs.get(id);
+      const staying = new Set(ends[to].pages.map((page) => page.id));
+      const pages = ends[from].pages.map((page) => {
+        const current = page.arrangedBy === 'auto' && !staying.has(page.id) ? now?.pages.find((candidate) => candidate.id === page.id) : undefined;
+        return current?.arrangedBy === 'auto' ? current : page;
+      });
+      return [id, { ...ends, [from]: { ...ends[from], pages } }];
+    });
+    return { ...step, chapters: Object.fromEntries(chapters) };
   }
 
   private apply(step: HistoryEntry, direction: 'undo' | 'redo'): boolean {
