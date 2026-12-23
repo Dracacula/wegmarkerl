@@ -118,7 +118,7 @@ export function ArchivedChapterView({ chapter, trip, book, displayName, today, m
       {!phone && (
         <div className="contents">
           {renderHeader?.({
-            center: <div className="absolute left-1/2 top-1/2 max-w-[50%] -translate-x-1/2 -translate-y-1/2">{label}</div>,
+            center: landscapePhone ? label : <div className="absolute left-1/2 top-1/2 max-w-[50%] -translate-x-1/2 -translate-y-1/2">{label}</div>,
             actions: buttons,
           })}
         </div>

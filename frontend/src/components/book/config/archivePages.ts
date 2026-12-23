@@ -9,6 +9,9 @@ const LINE = {
 /** Page units, and the smallest size on the screen. */
 const HEAD = { size: 30, minPx: 20, subtitle: 15.5, subtitleMinPx: 13, subtitleLine: 1.4, subtitleGap: 6, listGap: 14 } as const;
 
+/** Below this the page is narrower than a line of text (a phone held sideways), so the text shrinks with it. */
+const MIN_TEXT_SCALE = 0.52;
+
 export const ARCHIVE_PAGE = {
   side: 40,
   top: 46,
@@ -29,7 +32,7 @@ export const ARCHIVE_TEXT_W = PAGE_W - 2 * ARCHIVE_PAGE.side;
 
 /** Everything in page units at the scale the book is drawn at. */
 export function archiveSizes(scale: number, touch: boolean) {
-  const px = (value: number) => value / Math.min(1, scale);
+  const px = (value: number) => value / Math.max(MIN_TEXT_SCALE, Math.min(1, scale));
   const look = LINE[touch ? 'touch' : 'mouse'];
   const subtitle = Math.max(HEAD.subtitle, px(HEAD.subtitleMinPx));
   const foot = Math.max(ARCHIVE_PAGE.foot, px(look.foot));
