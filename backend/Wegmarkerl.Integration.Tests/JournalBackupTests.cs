@@ -185,7 +185,7 @@ public sealed class JournalBackupTests
     }
 
     [Fact]
-    public async Task TripZipRoundTrip_RemapsPhotoStripAttachmentIdsAndGalleryFits()
+    public async Task TripZipRoundTrip_RemapsPhotoStripAttachmentIds_GalleryFits_AndDayMaps()
     {
         using var factory = new WegmarkerlWebApplicationFactory();
         using var owner = factory.CreateCookieClient();
@@ -205,7 +205,7 @@ public sealed class JournalBackupTests
             ZIndex = 7,
             Scope = "all",
             Fits = new() { [first.Id.ToString()] = new JournalPhotoFitDoc { X = 0.25, Y = 0.5, Zoom = 2 } }
-        });
+        }, new JournalElementDoc { Id = "day-map", Type = "map", X = 10, Y = 20, W = 40, H = 30, ZIndex = 8, DayId = trip.Days[0].Id.ToString() });
 
         var zip = await (await owner.GetAsync($"/api/trips/{trip.Id}/export")).Content.ReadAsByteArrayAsync();
         using var form = new MultipartFormDataContent();
@@ -224,5 +224,7 @@ public sealed class JournalBackupTests
         var fit = Assert.Single(doc.Pages.SelectMany(p => p.Elements).Single(e => e.Id == "gallery-fit").Fits!);
         Assert.Contains(fit.Key, newIds);
         Assert.Equal((0.25, 2), (fit.Value.X, fit.Value.Zoom));
+
+        Assert.Equal(imported.Days[0].Id.ToString(), doc.Pages.SelectMany(p => p.Elements).Single(e => e.Id == "day-map").DayId);
     }
 }

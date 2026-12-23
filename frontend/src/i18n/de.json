@@ -783,8 +783,10 @@
       "revokeFailed": "Der Link wurde nicht widerrufen. Versuche es erneut.",
       "explainTitle": "{{owner}} teilt das gemeinsame Kapitel",
       "explainTitleNoOwner": "Das gemeinsame Kapitel teilt sein Besitzer",
-      "explainBody": "Du bist dem gemeinsamen Kapitel beigetreten, deshalb kann nur {{owner}} dafür Links erstellen. Dein persönliches Kapitel kannst du weiterhin selbst teilen.",
-      "explainBodyNoOwner": "Du bist dem gemeinsamen Kapitel beigetreten, deshalb kann nur sein Besitzer dafür Links erstellen. Dein persönliches Kapitel kannst du weiterhin selbst teilen.",
+      "explainBody": "Du bist dem gemeinsamen Kapitel beigetreten, deshalb kann nur {{owner}} dafür Links erstellen. Um dein eigenes Kapitel wieder zu teilen, wechsle in den Kapiteleinstellungen zurück.",
+      "explainBodyNoOwner": "Du bist dem gemeinsamen Kapitel beigetreten, deshalb kann nur sein Besitzer dafür Links erstellen. Um dein eigenes Kapitel wieder zu teilen, wechsle in den Kapiteleinstellungen zurück.",
+      "personalListTitle": "Links zu deinem persönlichen Kapitel",
+      "personalListIntro": "Weiterhin offen für alle, die sie haben. Zu sehen ist dein persönliches Kapitel, nicht das gemeinsame.",
       "openSettings": "Kapiteleinstellungen öffnen",
       "chooseTitle": "Wähle zuerst dein Kapitel",
       "chooseBody": "Links können nur aus einem persönlichen Kapitel entstehen. Behalte dein eigenes Kapitel, um Links zu erstellen, oder tritt dem gemeinsamen Kapitel bei und überlasse das Teilen seinem Besitzer."

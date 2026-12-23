@@ -39,7 +39,7 @@ export function useChapterSharingChrome({ book, leaves, mode, design, openFillMo
   useEffect(() => setSurface(null), [tripId]);
   const open: ChapterSurfaceName | null = surface === 'share' && sharing.share !== 'none' ? 'share' : surface === 'settings' && sharing.hasSettings ? 'settings' : null;
 
-  const links = useChapterLinks({ tripId, enabled: open === 'share' && sharing.share === 'create', untitled: t('book.share.untitled') });
+  const links = useChapterLinks({ tripId, enabled: open === 'share', untitled: t('book.share.untitled') });
 
   if (!trip) return { deskItems: [] as DeskAction[], banner: undefined, phoneMenu: undefined, phoneDesignAction: undefined, sheets: undefined };
 

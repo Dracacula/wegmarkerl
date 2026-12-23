@@ -54,6 +54,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Tap-to-check PWA updates on the Settings version label with `Cache-Control: no-cache` on `/sw.js`, `/index.html`, and `/manifest.webmanifest`
 
 ### Fixed
+- A journal page with an impossibly high day number no longer makes the journal and its share links fail for everyone on the trip.
+- A note taken over from the old journal stays on share links once you have edited it, also after further changes; undoing the edit makes it private again.
+- An outdated app version that still saves the old journal note no longer replaces a note you wrote in the journal book.
+- Editors who joined the shared journal chapter, or have not chosen yet, see the links to their personal chapter that are still open in the Share dialog, and can copy or revoke them.
+- Day maps in the journal show their stops again after a trip is exported and imported.
 - Importing a file that is far too small to be a trip ZIP says that the archive is invalid instead of showing a server error.
 - Copying a share link or ticket code from a dialog works over plain HTTP (for example a LAN address) too, and "Copied" only shows when the text was really copied.
 - Letters like g, j and y are no longer cut off at the bottom in the journal's cover title, page titles, dates and sticky note titles.

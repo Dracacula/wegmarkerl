@@ -89,8 +89,11 @@ internal static class JournalItineraryReconcile
             }
         }
 
-        return tripStart is not null && page.DayNumber is > 0 ? tripStart.Value.AddDays(page.DayNumber.Value - 1) : null;
+        return tripStart is { } start && page.DayNumber is > 0 and var number ? DateOfDay(start, number) : null;
     }
+
+    private static DateOnly? DateOfDay(DateOnly tripStart, int number) =>
+        number - 1 <= DateOnly.MaxValue.DayNumber - tripStart.DayNumber ? tripStart.AddDays(number - 1) : null;
 
     private static string OldDayTitle(JournalPageDoc page, DateOnly? date)
     {

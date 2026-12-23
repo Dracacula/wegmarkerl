@@ -143,7 +143,7 @@ public static class JournalDocumentImport
 
     private static bool RemapDay(JournalElementDoc element, IReadOnlyDictionary<Guid, Guid> dayMap)
     {
-        if (element.Type is not (JournalElementTypes.Stops or JournalElementTypes.Gallery)
+        if (element.Type is not (JournalElementTypes.Stops or JournalElementTypes.Gallery or JournalElementTypes.Map)
             || element.DayId is null
             || !Guid.TryParse(element.DayId, out var oldDayId))
         {
@@ -153,6 +153,12 @@ public static class JournalDocumentImport
         if (dayMap.TryGetValue(oldDayId, out var newDayId))
         {
             element.DayId = newDayId.ToString();
+            return true;
+        }
+
+        // A second map without a day fails validation and would block the whole import.
+        if (element.Type == JournalElementTypes.Map)
+        {
             return true;
         }
 

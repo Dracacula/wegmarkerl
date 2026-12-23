@@ -108,6 +108,7 @@ describe('Share and chapter settings in the header', () => {
     await mounted({ role: 'Editor', enabled: true, useShared: true });
     fireEvent.click(header().getByTestId('share-open'));
     expect(await screen.findByTestId('share-explain')).toHaveTextContent('Lena Hofer shares the shared chapter');
+    await waitFor(() => expect(mocks.list).toHaveBeenCalledWith(TRIP));
     expect(screen.queryByTestId('share-form')).toBeNull();
     expect(screen.queryByTestId('share-open-settings')).toBeNull();
     expect(header().queryByTestId('chapter-settings-open')).toBeNull();
@@ -120,7 +121,7 @@ describe('Share and chapter settings in the header', () => {
     fireEvent.click(header().getByTestId('share-open'));
     expect(await screen.findByTestId('share-choose')).toHaveTextContent('Choose your chapter first');
     expect(screen.queryByTestId('share-form')).toBeNull();
-    expect(mocks.list).not.toHaveBeenCalled();
+    await waitFor(() => expect(mocks.list).toHaveBeenCalledWith(TRIP));
     const settings = within(screen.getByTestId('share-popover')).getByTestId('share-chapter-settings');
     expect(within(settings).getAllByRole('radio')).toHaveLength(2);
   });

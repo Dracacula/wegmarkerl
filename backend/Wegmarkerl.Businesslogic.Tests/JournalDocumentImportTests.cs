@@ -64,6 +64,33 @@ public sealed class JournalDocumentImportTests
         Assert.Equal([("lost-photo", JournalImportDrop.PhotoNotImported), ("lost-stops", JournalImportDrop.DayNotImported)], drops);
     }
 
+    [Fact]
+    public void DayMapsFollowTheirDay_AndAMapOfAnUnknownDayNeverBlocksTheImport()
+    {
+        JournalElementDoc Map(string id, Guid? day)
+        {
+            var map = Element(id, JournalElementTypes.Map);
+            map.DayId = day?.ToString();
+            return map;
+        }
+
+        var (document, drops) = Import(new JournalDocument
+        {
+            Pages =
+            [
+                new JournalPageDoc { Id = "opener", Kind = JournalPageKinds.Opener, Elements = [Map("trip-map", null)] },
+                new JournalPageDoc { Id = "day", Kind = JournalPageKinds.Day, DayId = OldDay.ToString(), Elements = [Map("day-map", OldDay)] },
+                new JournalPageDoc { Id = "retired", Kind = JournalPageKinds.Custom, Elements = [Map("lost-map", LostDay)] }
+            ]
+        });
+
+        var maps = document.Pages.SelectMany(p => p.Elements).ToDictionary(e => e.Id, e => e.DayId);
+        Assert.Null(maps["trip-map"]);
+        Assert.Equal(NewDay.ToString(), maps["day-map"]);
+        Assert.Contains("lost-map", maps.Keys);
+        Assert.Empty(drops);
+    }
+
     [Theory]
     [InlineData("{", "Invalid trip archive: malformed journal chapter document.")]
     [InlineData("null", "Invalid trip archive: incomplete journal chapter document.")]

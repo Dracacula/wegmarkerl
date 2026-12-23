@@ -479,24 +479,15 @@ public sealed class JournalService(
             return;
         }
 
-        JournalElementDoc? firstNote = null;
-        foreach (var page in doc.Pages)
-        {
-            firstNote = page.Elements?.FirstOrDefault(e => e.Type == JournalElementTypes.Note);
-            if (firstNote is not null)
-            {
-                break;
-            }
-        }
-
-        if (firstNote is null)
+        var note = JournalLegacyNoteMarker.FindSyncTarget(doc);
+        if (note is null)
         {
             return;
         }
 
-        firstNote.Text = normalizedText;
-        firstNote.LegacyNote = null;
-        JournalLegacyNoteMarker.Mark(firstNote);
+        note.Text = normalizedText;
+        note.LegacyNote = null;
+        JournalLegacyNoteMarker.Mark(note);
         chapter.Write(JournalDocumentJson.Serialize(doc), timeProvider.GetUtcNow(), userId);
         await db.SaveChangesAsync(cancellationToken);
     }

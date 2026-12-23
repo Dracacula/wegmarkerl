@@ -783,8 +783,10 @@
       "revokeFailed": "The link was not revoked. Try again.",
       "explainTitle": "{{owner}} shares the shared chapter",
       "explainTitleNoOwner": "The owner shares the shared chapter",
-      "explainBody": "You joined the shared chapter, so only its owner, {{owner}}, can create links for it. Your personal chapter stays yours to share.",
-      "explainBodyNoOwner": "You joined the shared chapter, so only its owner can create links for it. Your personal chapter stays yours to share.",
+      "explainBody": "You joined the shared chapter, so only its owner, {{owner}}, can create links for it. To share your own chapter again, switch back in the chapter settings.",
+      "explainBodyNoOwner": "You joined the shared chapter, so only its owner can create links for it. To share your own chapter again, switch back in the chapter settings.",
+      "personalListTitle": "Links to your personal chapter",
+      "personalListIntro": "Still open to anyone who has them. They show your personal chapter, not the shared one.",
       "openSettings": "Open chapter settings",
       "chooseTitle": "Choose your chapter first",
       "chooseBody": "Links can only come from a personal chapter. Keep your own chapter to create links, or join the shared chapter and leave sharing to its owner."

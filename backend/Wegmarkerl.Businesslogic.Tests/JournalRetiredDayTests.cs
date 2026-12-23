@@ -54,6 +54,31 @@ public sealed class JournalRetiredDayTests
     }
 
     [Theory]
+    [InlineData(int.MaxValue)]
+    [InlineData(2_000_000_000)]
+    public void AVanishedDayPageNumberedPastTheCalendar_IsMarkedUndated(int dayNumber)
+    {
+        var doc = new JournalDocument { Pages = [Opener(), DayPage("far", Guid.NewGuid(), dayNumber, Note("n", "someday"))] };
+
+        var filled = JournalAutoFillRules.EnsureAutoFilled(doc, Context(new DateOnly(2026, 7, 1))).Document;
+
+        var retired = filled.Pages.Single(p => p.Id == "far");
+        Assert.Equal(JournalPageKinds.Custom, retired.Kind);
+        Assert.NotNull(retired.RetiredDay);
+        Assert.Null(retired.RetiredDay!.Date);
+    }
+
+    [Fact]
+    public void AVanishedDayPageOnTheLastCalendarDay_KeepsItsDate()
+    {
+        var doc = new JournalDocument { Pages = [Opener(), DayPage("last", Guid.NewGuid(), 2, Note("n", "the end"))] };
+
+        var filled = JournalAutoFillRules.EnsureAutoFilled(doc, Context(DateOnly.MaxValue.AddDays(-1))).Document;
+
+        Assert.Equal("9999-12-31", filled.Pages.Single(p => p.Id == "last").RetiredDay?.Date);
+    }
+
+    [Theory]
     [InlineData("2026-07-05", false)]
     [InlineData("2026-07-02", true)]
     [InlineData("2026-06-30", true)]

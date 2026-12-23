@@ -205,6 +205,37 @@ public sealed class JournalShareLinkTests
         Assert.Equal(HttpStatusCode.NotFound, (await anonClient.GetAsync($"/api/shares/{editor2Share.Token}")).StatusCode);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData(true)]
+    public async Task EditorWithoutTheirOwnChapterInUse_StillListsAndRevokesTheirOpenLinks(bool? useShared)
+    {
+        using var factory = new WegmarkerlWebApplicationFactory();
+        using var owner = factory.CreateCookieClient();
+        using var editor = factory.CreateCookieClient();
+        using var anon = factory.CreateCookieClient();
+        await RegisterAsync(owner, "owner@openlinks.test", "Owner");
+        var editorMe = await RegisterAsync(editor, "editor@openlinks.test", "Editor");
+        var trip = await CreatePastTripAsync(owner, "Open Links Trip");
+        await TestMembers.AddViaInvitationAsync(owner, editor, trip.Id, editorMe.Email, TripRole.Editor);
+        await WriteNoteAsync(editor, trip.Id, await ActiveChapterAsync(editor, trip.Id), "EDITOR_NOTE");
+        var link = await CreateJournalShareAsync(editor, trip.Id, "link");
+
+        await SetSharedAsync(owner, trip.Id, true);
+        if (useShared is { } choice)
+        {
+            var joined = await editor.PutAsJsonAsync($"/api/trips/{trip.Id}/journal/membership", new UpdateJournalMembershipRequest(choice));
+            Assert.Equal(HttpStatusCode.OK, joined.StatusCode);
+        }
+
+        Assert.Contains("EDITOR_NOTE", (await SharedRawAsync(anon, link))!);
+        var listed = await editor.GetFromJsonAsync<List<ShareLinkDto>>($"/api/trips/{trip.Id}/journal/shares", JsonOptions);
+        Assert.Equal(link.Id, Assert.Single(listed!).Id);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await editor.DeleteAsync($"/api/trips/{trip.Id}/journal/shares/{link.Id}")).StatusCode);
+        Assert.Null(await SharedRawAsync(anon, link));
+    }
+
     [Fact]
     public async Task JournalLink_OfDeletedEditor_NoLongerServesTheOwnersChapter()
     {

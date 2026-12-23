@@ -284,6 +284,28 @@ public sealed class JournalChapterSaveTests
     }
 
     [Fact]
+    public async Task ADayPageNumberedPastTheCalendar_NeverBreaksTheJournal()
+    {
+        using var factory = new WegmarkerlWebApplicationFactory();
+        using var client = factory.CreateCookieClient();
+        await RegisterAsync(client, "far-day@scrapbook.test", "Owner");
+        var trip = await CreatePastTripAsync(client, "Far Day");
+
+        await SaveChapterDocumentAsync(client, trip.Id, doc => doc.Pages.Add(new JournalPageDoc
+        {
+            Id = "far-day",
+            Kind = JournalPageKinds.Day,
+            DayId = Guid.NewGuid().ToString(),
+            DayNumber = 2_000_000_000,
+            ArrangedBy = JournalArrangedBy.User
+        }));
+
+        var chapter = await ActiveChapterAsync(client, trip.Id);
+        var page = JournalDocumentJson.TryDeserialize(chapter.DocumentJson)!.Pages.Single(p => p.Id == "far-day");
+        Assert.Equal(JournalPageKinds.Custom, page.Kind);
+    }
+
+    [Fact]
     public async Task SavingAChapterWithNullPages_IsRejectedAsInvalid()
     {
         using var factory = new WegmarkerlWebApplicationFactory();

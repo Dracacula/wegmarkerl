@@ -90,6 +90,7 @@ export function useChapterLinks({ tripId, enabled, untitled }: Options) {
     links: query.data ?? EMPTY,
     loading: enabled && query.isLoading,
     listFailed: query.isError,
+    reloading: query.isLoading && query.errorUpdateCount > 0,
     reload: () => void query.refetch(),
     create,
     creating,

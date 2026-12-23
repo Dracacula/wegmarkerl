@@ -9,6 +9,7 @@ import type { JournalElement, JournalPageDocV2 } from '../domain/chapterDocument
 import { SYNC_CONFIG } from '../config/sync';
 import { PAGE_CHROME } from '../config/pageChrome';
 import { PAGE_H } from '../config/stage';
+import { patchPageElement } from '../domain/patchElement';
 import { commitElement } from '../domain/reparent';
 import { JOURNAL_QUERY_KEY } from '@/lib/atlasCache';
 import { useBook } from './useBook';
@@ -221,6 +222,27 @@ describe('useBook chapter sync', () => {
     await act(() => result.current.chapter(TRIP)!.flush());
     const note = JSON.parse(savedChapterJson(0)).pages[1].elements.find((el: { id: string }) => el.id === 'legacy');
     expect(note).toMatchObject({ text: LEGACY_TEXT, legacyNote: true });
+  });
+
+  it('an edited migrated note stays shareable on later saves, and undoing the edit makes it private again', async () => {
+    const { result } = await mount();
+    const write = (text: string) =>
+      act(() => result.current.chapter(TRIP)!.update((d) => patchPageElement(d, 1, 'legacy', (el) => ({ ...el, text }) as JournalElement)));
+    const sentNote = () => JSON.parse(savedChapterJson(mocks.saveChapter.mock.calls.length - 1)).pages[1].elements.find((el: { id: string }) => el.id === 'legacy');
+
+    write('now public');
+    act(() => result.current.history.commit('text'));
+    await act(() => result.current.chapter(TRIP)!.flush());
+    write('now public, twice');
+    act(() => result.current.history.commit('text'));
+    await act(() => result.current.chapter(TRIP)!.flush());
+    expect(sentNote().text).toBe('now public, twice');
+    expect(sentNote().legacyNote).toBeUndefined();
+
+    act(() => result.current.history.undo());
+    act(() => result.current.history.undo());
+    await act(() => result.current.chapter(TRIP)!.flush());
+    expect(sentNote()).toMatchObject({ text: LEGACY_TEXT, legacyNote: true });
   });
 
   it('a server fill during local edits gives a conflict and keeps the edits', async () => {

@@ -1,5 +1,12 @@
 import type { JournalDocumentV2, JournalElement } from './chapterDocument';
 
+/** The server never shares a migrated note. Its marker goes with the old text, so an undo brings both back. */
+function withoutStaleMarker(before: JournalElement, after: JournalElement): JournalElement {
+  if (before.type !== 'note' || after.type !== 'note' || !after.legacyNote || after.text === before.text) return after;
+  const { legacyNote: _marker, ...rest } = after;
+  return rest;
+}
+
 export function patchPageElement(
   doc: JournalDocumentV2,
   pageIndex: number,
@@ -11,7 +18,7 @@ export function patchPageElement(
   return {
     ...doc,
     pages: doc.pages.map((p, i) =>
-      i === pageIndex ? { ...p, elements: p.elements.map((el) => (el.id === elementId ? fn(el) : el)) } : p
+      i === pageIndex ? { ...p, elements: p.elements.map((el) => (el.id === elementId ? withoutStaleMarker(el, fn(el)) : el)) } : p
     ),
   };
 }

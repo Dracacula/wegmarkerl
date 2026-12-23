@@ -83,7 +83,14 @@ function Row({ link, links, sheet }: { link: ShareLinkDto; links: Links; sheet: 
   );
 }
 
-export function ShareLinkList({ links, sheet }: { links: Links; sheet: boolean }) {
+interface ListProps {
+  links: Links;
+  sheet: boolean;
+  title: string;
+  intro?: string;
+}
+
+export function ShareLinkList({ links, sheet, title, intro }: ListProps) {
   const { t } = useTranslation();
   const { createdId } = links;
   const list = useRef<HTMLDivElement>(null);
@@ -91,13 +98,15 @@ export function ShareLinkList({ links, sheet }: { links: Links; sheet: boolean }
     if (createdId) list.current?.querySelector<HTMLElement>(`[data-copy-for="${createdId}"]`)?.focus();
   }, [createdId]);
 
+  const showIntro = Boolean(intro) && links.links.length > 0 && !links.listFailed;
   const scrolls = links.links.length >= SHARE_LINKS.scrollFrom;
   return (
     <section aria-labelledby="share-list-title" className="mt-4 border-0 border-t border-solid pt-3.5" style={{ borderColor: 'var(--book-rule-strong)' }}>
-      <h3 id="share-list-title" className="m-0 mb-2.5 flex items-center gap-2 text-[13px] font-semibold text-[var(--book-ink)]">
-        {t('book.share.listTitle')}
+      <h3 id="share-list-title" className={`m-0 ${showIntro ? 'mb-1' : 'mb-2.5'} flex items-center gap-2 text-[13px] font-semibold text-[var(--book-ink)]`}>
+        {title}
         {links.links.length > 0 && <span className="font-numeric text-xs font-medium text-[var(--book-ink-3)]">{links.links.length}</span>}
       </h3>
+      {showIntro && <p className={`m-0 mb-2.5 ${SUBTLE}`}>{intro}</p>}
       <p role="status" className="sr-only">
         {links.copiedId ? t('book.share.copied') : ''}
       </p>

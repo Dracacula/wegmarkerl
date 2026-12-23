@@ -11,6 +11,17 @@ public static class JournalLegacyNoteMarker
         }
     }
 
+    /// <summary>The note a legacy save may write to: one it filled before, else the opener's still empty note. Never text written in the book.</summary>
+    public static JournalElementDoc? FindSyncTarget(JournalDocument doc)
+    {
+        var notes = doc.Pages
+            .SelectMany(p => (p.Elements ?? []).Select(e => (Page: p, Element: e)))
+            .Where(n => n.Element.Type == JournalElementTypes.Note)
+            .ToList();
+        return notes.Find(n => n.Element.LegacyNote == true).Element
+            ?? notes.Find(n => n.Page.Kind == JournalPageKinds.Opener && string.IsNullOrEmpty(n.Element.Text)).Element;
+    }
+
     public static void Reconcile(JournalDocument incoming, JournalDocument? stored)
     {
         var storedMarked = (stored?.Pages ?? [])

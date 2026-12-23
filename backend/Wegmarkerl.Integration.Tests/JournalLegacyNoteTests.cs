@@ -119,7 +119,38 @@ public sealed class JournalLegacyNoteTests
         await SaveChapterDocumentAsync(client, trip.Id, doc =>
             doc.Pages.SelectMany(p => p.Elements).Single(e => e.Type == "note" && e.LegacyNote == true).Text = "Book text");
         Assert.Empty(LegacyNotes((await ReadChapterAsync(client, trip.Id)).Doc));
-        await SaveLegacyNoteAsync(client, trip.Id, "SYNCED_AGAIN");
-        Assert.Equal("SYNCED_AGAIN", Assert.Single(LegacyNotes((await ReadChapterAsync(client, trip.Id)).Doc)).Text);
+    }
+
+    [Fact]
+    public async Task LegacySync_UpdatesTheNoteItSyncedBefore()
+    {
+        using var baseFactory = new WegmarkerlWebApplicationFactory();
+        var (app, client, _, trip) = await SeedTripWithLegacyNoteAsync(baseFactory, "legacy8@share.test", "First version");
+        using var _app = app;
+        await ReadChapterAsync(client, trip.Id);
+
+        await SaveLegacyNoteAsync(client, trip.Id, "Second version");
+
+        Assert.Equal("Second version", Assert.Single(LegacyNotes((await ReadChapterAsync(client, trip.Id)).Doc)).Text);
+    }
+
+    [Theory]
+    [InlineData("LEGACY_TEXT")]
+    [InlineData("")]
+    public async Task LegacySync_NeverTouchesTextWrittenInTheBook(string legacyText)
+    {
+        using var baseFactory = new WegmarkerlWebApplicationFactory();
+        var (app, client, anon, trip) = await SeedTripWithLegacyNoteAsync(baseFactory, "legacy9@share.test", null);
+        using var _app = app;
+        await SaveChapterDocumentAsync(client, trip.Id, doc =>
+            doc.Pages.SelectMany(p => p.Elements).First(e => e.Type == "note").Text = "Written in the book");
+
+        await SaveLegacyNoteAsync(client, trip.Id, legacyText);
+
+        var stored = (await ReadChapterAsync(client, trip.Id)).Doc;
+        Assert.Empty(LegacyNotes(stored));
+        Assert.Contains(stored.Pages.SelectMany(p => p.Elements), e => e.Text == "Written in the book");
+        var share = await CreateJournalShareAsync(client, trip.Id);
+        Assert.Contains("Written in the book", (await GetSharedJournalAsync(anon, share.Token)).DocumentJson, StringComparison.Ordinal);
     }
 }
