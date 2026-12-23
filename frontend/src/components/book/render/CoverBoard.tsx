@@ -100,7 +100,7 @@ export function CoverBoardTurn({ dir, mode, driver, drive, front, back, onSettle
       angle = deg;
       land(openness);
       if (frameEl) frameEl.style.transform = `translateX(${coverSlideOffset(deg, open, PAGE_W).toFixed(2)}px)`;
-      const outside = { transform: onBoard(deg, false) };
+      const outside = { transform: onBoard(deg, false), ...(mode === 'single' && { opacity: 1 - turnFlatness(openness) }) };
       const inside = mode === 'single' ? { opacity: clamp(deg / open, 0, 1) } : { transform: onBoard(deg, true) };
       if (dir === 'open') markers.pose(outside, inside);
       else markers.pose(inside, outside);

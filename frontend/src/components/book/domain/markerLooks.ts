@@ -30,6 +30,8 @@ export interface MarkerLook {
   side: LeafSide;
   open: boolean;
   mirrored: boolean;
+  /** Its page is turned and lies where a single page shows nothing. */
+  gone: boolean;
   sides: PeekSide[];
 }
 
@@ -124,8 +126,9 @@ export const edgesShownPast = (marker: ShownMarker, side: LeafSide): PeekSide[] 
 
 function lookAtSingle({ marker, leafIndex }: PlacedMarker, openIndex: number): MarkerLook {
   const side = pageSide(leafIndex);
-  const sides = sidesPast(markerExtent(marker), side).filter((edge) => openIndex !== 0 || edge !== 'left');
-  return { marker, side, open: leafIndex === openIndex, mirrored: false, sides };
+  const gone = leafIndex < openIndex;
+  const sides = gone ? [] : sidesPast(markerExtent(marker), side).filter((edge) => openIndex !== 0 || edge !== 'left');
+  return { marker, side, open: leafIndex === openIndex, mirrored: false, gone, sides };
 }
 
 export function lookAt(entry: PlacedMarker, openIndex: number, mode: BookMode): MarkerLook {
@@ -136,10 +139,11 @@ export function lookAt(entry: PlacedMarker, openIndex: number, mode: BookMode): 
   const open = side === 'left' ? leafIndex === 2 * read - 1 : leafIndex === 2 * read;
   const mirrored = pageSide(leafIndex) !== side;
   const seen = mirrored ? mirror(marker) : marker;
-  return { marker: seen, side, open, mirrored, sides: sidesPast(markerExtent(seen), side) };
+  return { marker: seen, side, open, mirrored, gone: false, sides: sidesPast(markerExtent(seen), side) };
 }
 
-export function movingBetween(from: number, to: number): (entry: PlacedMarker) => boolean {
+export function movingBetween(from: number, to: number, mode: BookMode): (entry: PlacedMarker) => boolean {
+  if (mode === 'single') return ({ leafIndex }) => leafIndex >= Math.min(from, to) && leafIndex < Math.max(from, to);
   const [low, high] = [sheetsRead(from), sheetsRead(to)].sort((a, b) => a - b);
   return ({ leafIndex }) => sheetOf(leafIndex) >= low && sheetOf(leafIndex) < high;
 }

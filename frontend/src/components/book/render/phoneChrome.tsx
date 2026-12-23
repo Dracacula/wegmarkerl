@@ -23,11 +23,12 @@ interface Inputs {
   chapters: readonly SyncBarEntry[];
   pageTools: PageTools | null;
   chapter: PhoneMenuChapter | undefined;
+  today: { label: string; onOpen(): void } | undefined;
   app: BookAppChrome | undefined;
   chapterListRequest: number;
 }
 
-export function phoneChrome({ enabled, book, leaf, fallback, design, tabs, goTo, selectTab, chapters, pageTools, chapter, app, chapterListRequest }: Inputs) {
+export function phoneChrome({ enabled, book, leaf, fallback, design, tabs, goTo, selectTab, chapters, pageTools, chapter, today, app, chapterListRequest }: Inputs) {
   if (!enabled) return { header: undefined };
 
   const trip = leaf?.tripId ? book.trips.find((candidate) => candidate.tripId === leaf.tripId) : undefined;
@@ -57,7 +58,7 @@ export function phoneChrome({ enabled, book, leaf, fallback, design, tabs, goTo,
             book={{ onContents: () => goTo(contentsIndex(book.sequence)), chapters: tabs, onSelectChapter: selectTab }}
           />
         }
-        menu={<PhoneMenu save={save} design={design.design} failures={<SyncFailures book={book} chapters={chapters} />} chapter={chapter} settings={app?.settings} />}
+        menu={<PhoneMenu save={save} design={design.design} failures={<SyncFailures book={book} chapters={chapters} />} today={today} chapter={chapter} settings={app?.settings} />}
       />
     ),
   };

@@ -10,7 +10,7 @@ import type { LeafSide } from '../domain/markerAdd';
 import { edgesShownPast, lookAt, movingBetween, type MarkerLook, type PeekSide, type PlacedMarker, type ShownMarker } from '../domain/markerLooks';
 import type { BookMode } from '../domain/stageScale';
 import { EditableText } from '../controls/EditableText';
-import { aroundClip, markerBox, SPINE_CLIP } from './markerBox';
+import { aroundClip, markerBox, NOTHING, SPINE_CLIP } from './markerBox';
 import { MARKER_TURN_LAYER, MARKER_TURN_SLOT, TURNING_SLOT_STYLE, type MarkerPhase } from './markerTurn';
 import { NoteCutTag, NoteReadTrigger } from './elements/NoteMarks';
 import { useBookActions } from './BookActionsContext';
@@ -169,17 +169,25 @@ export function MarkerLayer({ placed, openIndex, mode, leaves, leftVoid, turn, i
   const dismissTip = useCallback(() => setTip(null), []);
   const twoWide = mode === 'spread' && (openIndex > 0 || leftVoid);
   const leftOf = (side: LeafSide) => BOOK_FRAME.margin + (side === 'right' && twoWide ? PAGE_W : 0);
-  const moves = turn && mode === 'spread' ? movingBetween(openIndex, turn.to) : () => false;
-  const entries = placed.map((entry) => ({ entry, look: lookAt(entry, openIndex, mode), moving: moves(entry) }));
+  const single = mode === 'single';
+  const moves = turn ? movingBetween(openIndex, turn.to, mode) : () => false;
+  /** On a single page a marker only comes or goes with its sheet, so it is drawn as it looks before that sheet is turned. */
+  const unturned = turn ? Math.min(openIndex, turn.to) : openIndex;
+  const entries = placed.map((entry) => {
+    const moving = moves(entry);
+    const at = single && moving ? unturned : openIndex;
+    return { entry, moving, at, look: lookAt(entry, at, mode) };
+  });
   const inPageOrder = [...entries].sort((a, b) => a.entry.leafIndex - b.entry.leafIndex);
   const tipped = tip && entries.find(({ entry }) => entry.marker.id === tip.id);
-  const ribbonsAt = (side: LeafSide) => entries.filter(({ look }) => (mode === 'single' || look.side === side) && look.marker.kind === 'ribbon').map(({ look }) => look.marker.offset ?? 0);
+  const ribbonsAt = (side: LeafSide) => entries.filter(({ look }) => (single ? !look.gone : look.side === side) && look.marker.kind === 'ribbon').map(({ look }) => look.marker.offset ?? 0);
 
   const todayOpen = entries.find(({ look }) => look.open && look.marker.today)?.look;
 
   const clipOf = (look: MarkerLook, at: number) => {
+    if (look.gone) return NOTHING;
     if (!look.open || turn) return aroundClip(look.side, at === 0 && !look.open, edgesShownPast(look.marker, look.side));
-    return mode === 'single' && at !== 0 ? SPINE_CLIP[look.side] : undefined;
+    return single && at !== 0 ? SPINE_CLIP[look.side] : undefined;
   };
 
   const clippedMarker = (entry: PlacedMarker, look: MarkerLook, live: boolean, at: number) => {
@@ -191,20 +199,21 @@ export function MarkerLayer({ placed, openIndex, mode, leaves, leftVoid, turn, i
     );
   };
 
-  const slot = (entry: PlacedMarker, look: MarkerLook, moving: boolean, phase: MarkerPhase) => {
+  const slot = (entry: PlacedMarker, look: MarkerLook, at: number, moving: boolean, phase: MarkerPhase) => {
+    const rides: MarkerPhase = single && turn?.to === 0 ? 'to' : phase;
     const live = phase === 'from' && look.open && !turn;
     const selected = live && interactive && entry.marker.id === selectedId;
     return (
       <div
         key={phase}
         data-marker-slot={phase}
-        {...{ [MARKER_TURN_SLOT]: moving ? phase : undefined }}
+        {...{ [MARKER_TURN_SLOT]: moving ? rides : undefined }}
         data-marker-open={look.open ? 'true' : undefined}
         data-marker-side={look.side}
         className="pointer-events-none absolute"
         style={{ ...PAGE_BOX, left: leftOf(moving && turn ? turn.pivot : look.side), zIndex: turn && phase === 'from' && !reachesTabs(look) ? BOOK_LAYERS.curl : layerOf(entry, look, openIndex, selected), ...(moving && TURNING_SLOT_STYLE) }}
       >
-        {clippedMarker(entry, look, live, phase === 'from' ? openIndex : turn!.to)}
+        {clippedMarker(entry, look, live, at)}
       </div>
     );
   };
@@ -214,10 +223,10 @@ export function MarkerLayer({ placed, openIndex, mode, leaves, leftVoid, turn, i
       {(['left', 'right'] as const).map(
         (side) => leaves[side] && <div key={side} data-marker-leaf={side} data-marker-leaf-key={leaves[side].key} className="pointer-events-none absolute" style={{ ...PAGE_BOX, left: leftOf(side) }} />
       )}
-      {entries.map(({ entry, look, moving }) => (
+      {entries.map(({ entry, look, at, moving }) => (
         <div key={entry.marker.id} className="contents">
-          {slot(entry, look, moving, 'from')}
-          {turn && moving && slot(entry, lookAt(entry, turn.to, mode), moving, 'to')}
+          {slot(entry, look, at, moving, 'from')}
+          {turn && moving && !single && slot(entry, lookAt(entry, turn.to, mode), turn.to, moving, 'to')}
         </div>
       ))}
       {inPageOrder.map(
@@ -225,7 +234,7 @@ export function MarkerLayer({ placed, openIndex, mode, leaves, leftVoid, turn, i
           !look.open &&
           look.sides.length > 0 && (
             <div key={entry.marker.id} className="pointer-events-none absolute" style={{ ...PAGE_BOX, left: leftOf(look.side), zIndex: layerOf(entry, look, openIndex, false) }}>
-              <MarkerPress look={look} neighbours={ribbonsAt(look.side)} todayRibbon={mode === 'single' || todayOpen?.side === look.side ? todayOpen : undefined} mode={mode} label={labelOf(entry)} disabled={turn !== null} onOpen={() => onOpen(entry.leafKey)} onTip={(edge) => setTip(edge && { id: entry.marker.id, edge })} />
+              <MarkerPress look={look} neighbours={ribbonsAt(look.side)} todayRibbon={single || todayOpen?.side === look.side ? todayOpen : undefined} mode={mode} label={labelOf(entry)} disabled={turn !== null} onOpen={() => onOpen(entry.leafKey)} onTip={(edge) => setTip(edge && { id: entry.marker.id, edge })} />
             </div>
           )
       )}

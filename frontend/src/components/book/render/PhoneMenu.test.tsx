@@ -55,6 +55,23 @@ describe('PhoneMenu', () => {
     expect(within(sheet().getByTestId('phone-menu-save')).getByTestId('failures')).toBeInTheDocument();
   });
 
+  it('Today comes first, names the day, opens its page and closes the sheet, on the cover too', async () => {
+    const today = { label: 'Today: Day 3', onOpen: vi.fn() };
+    setup({ design: false, today, chapter: undefined });
+    open();
+    const row = sheet().getByRole('button', { name: 'Today: Day 3' });
+    expect(screen.getByRole('dialog').querySelector('[data-testid^="phone-menu-"]')).toBe(row);
+    fireEvent.click(row);
+    expect(today.onOpen).toHaveBeenCalledOnce();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('leaves out Today when no trip has a page for it', () => {
+    setup();
+    open();
+    expect(sheet().queryByTestId('phone-menu-today')).toBeNull();
+  });
+
   it('Open trip links to the trip and closes the sheet', async () => {
     setup();
     open();

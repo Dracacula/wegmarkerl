@@ -40,16 +40,46 @@ describe('the marker layer', () => {
     expect(landing).toEqual(['n-p2', 'n-p3']);
   });
 
-  it('on a single page nothing travels, mirrors or fades while a page turns', () => {
-    const one = { mode: 'single' as const, interactive: false };
-    const styles = () => nodes().map((node) => [node.getAttribute('style'), node.closest('[data-marker-slot]')!.getAttribute('data-marker-side'), node.closest<HTMLElement>('[data-marker-slot]')!.style.left, node.textContent]);
-    const { rerender } = render(<TestMarkerLayer markers={markers} sequence={sequence} {...one} openIndex={2} leaves={{ right: sequence[2] }} />);
-    const before = styles();
-    rerender(<TestMarkerLayer markers={markers} sequence={sequence} {...one} openIndex={2} leaves={{ right: sequence[2] }} turn={{ to: 3, pivot: 'right' }} />);
-    expect(styles()).toEqual(before);
-    expect(document.querySelector('[data-marker-slot="to"], [data-marker-moving]')).toBeNull();
-    rerender(<TestMarkerLayer markers={markers} sequence={sequence} {...one} openIndex={3} leaves={{ right: sequence[3] }} />);
-    expect(styles()).toEqual(before);
+  describe('on a single page', () => {
+    const show = (openIndex: number, to?: number) => <TestMarkerLayer markers={markers} sequence={sequence} mode="single" interactive={false} openIndex={openIndex} leaves={{ right: sequence[openIndex] }} turn={to === undefined ? null : { to, pivot: 'right' }} />;
+    const slot = (id: string) => document.querySelector(`[data-marker-id="${id}"]`)!.closest<HTMLElement>('[data-marker-slot]')!;
+    const clip = (id: string) => slot(id).querySelector<HTMLElement>('[data-marker-id]')!.parentElement!.style.clipPath;
+    const moving = () => [...document.querySelectorAll('[data-marker-moving]')].map((node) => [node.querySelector('[data-marker-id]')!.getAttribute('data-marker-id'), node.getAttribute('data-marker-moving')]);
+
+    it('the markers of the turned page leave with it, all others stay untouched', () => {
+      const { rerender } = render(show(2));
+      const later = clip('n-p4');
+      rerender(show(2, 3));
+      expect(moving()).toEqual([['n-p2', 'from']]);
+      expect(clip('n-p4')).toBe(later);
+      rerender(show(3));
+      expect(clip('n-p2')).toBe('inset(50%)');
+      expect(clip('n-p4')).toBe(later);
+      expect(document.querySelector('[data-marker-slot="to"]')).toBeNull();
+    });
+
+    it('turning back brings them along with their page, in their own place and with their text', () => {
+      const { rerender } = render(show(3));
+      const left = slot('n-p2').style.left;
+      rerender(show(3, 2));
+      expect(moving()).toEqual([['n-p2', 'from']]);
+      expect(clip('n-p2')).not.toBe('inset(50%)');
+      expect(slot('n-p2').style.left).toBe(left);
+      expect(slot('n-p2')).toHaveTextContent('on p2');
+    });
+
+    it('closing the book brings those of the read pages back with the cover, opening takes them away', () => {
+      const { rerender } = render(show(5, 0));
+      expect(moving()).toEqual([['n-p2', 'to'], ['n-p3', 'to'], ['n-p4', 'to'], ['r-p4', 'to']]);
+      rerender(show(0, 5));
+      expect(moving()).toEqual([['n-p2', 'from'], ['n-p3', 'from'], ['n-p4', 'from'], ['r-p4', 'from']]);
+    });
+
+    it('a page that is read offers no shortcut, a later one still does', () => {
+      render(show(5));
+      expect(document.querySelector('[data-marker-opens="n-p2"], [data-marker-opens="r-p4"]')).toBeNull();
+      expect(document.querySelector('[data-marker-opens="n-p6"]')).not.toBeNull();
+    });
   });
 
   it('what sticks out of a covered page opens that page, in Read and in Design', () => {

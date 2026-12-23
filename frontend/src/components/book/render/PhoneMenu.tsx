@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { Check, Compass, Ellipsis, Globe2, LoaderCircle, Settings, Share2, SlidersHorizontal, TriangleAlert, Users } from 'lucide-react';
+import { CalendarCheck, Check, Compass, Ellipsis, Globe2, LoaderCircle, Settings, Share2, SlidersHorizontal, TriangleAlert, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { FOCUS, PHONE_CIRCLE } from '../config/shell';
@@ -23,6 +23,7 @@ interface Props {
   save: SaveState;
   design: boolean;
   failures: ReactNode;
+  today?: { label: string; onOpen(): void };
   chapter?: PhoneMenuChapter;
   settings?(trigger: ReactNode): ReactNode;
 }
@@ -51,7 +52,7 @@ function SaveRow({ save, failures, design }: Pick<Props, 'save' | 'failures' | '
   );
 }
 
-export function PhoneMenu({ save, design, failures, chapter, settings }: Props) {
+export function PhoneMenu({ save, design, failures, today, chapter, settings }: Props) {
   const { t } = useTranslation();
   const button = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -98,28 +99,42 @@ export function PhoneMenu({ save, design, failures, chapter, settings }: Props) 
         }}
       >
         <SaveRow save={save} design={design} failures={failures} />
-        {chapter && (chapter.share || chapter.together || chapter.settings || chapter.tripHref) && (
+        {(today || chapter?.share || chapter?.together || chapter?.settings || chapter?.tripHref) && (
           <div className="flex flex-col">
-            {chapter.share && (
+            {today && (
+              <button
+                type="button"
+                data-testid="phone-menu-today"
+                onClick={() => {
+                  close();
+                  today.onOpen();
+                }}
+                className={SHEET_ROW}
+              >
+                <CalendarCheck aria-hidden="true" width={ICON_SIZE} height={ICON_SIZE} className={SHEET_ICON} />
+                <span className="min-w-0 flex-1 break-words">{today.label}</span>
+              </button>
+            )}
+            {chapter?.share && (
               <button type="button" data-testid="phone-menu-share" onClick={choose('share')} className={SHEET_ROW}>
                 <Share2 aria-hidden="true" width={ICON_SIZE} height={ICON_SIZE} className={SHEET_ICON} />
                 <span className="min-w-0 flex-1 break-words">{t('book.share.button')}</span>
               </button>
             )}
-            {chapter.together && (
+            {chapter?.together && (
               <button type="button" data-testid="phone-menu-together" onClick={choose('together')} className={SHEET_ROW}>
                 <Users aria-hidden="true" width={ICON_SIZE} height={ICON_SIZE} className={SHEET_ICON} />
                 <span className="min-w-0 flex-1 break-words">{t('book.together.button')}</span>
                 <Initials initials={chapter.together.initials} />
               </button>
             )}
-            {chapter.settings && (
+            {chapter?.settings && (
               <button type="button" data-testid="phone-menu-chapter-settings" onClick={choose('settings')} className={SHEET_ROW}>
                 <SlidersHorizontal aria-hidden="true" width={ICON_SIZE} height={ICON_SIZE} className={SHEET_ICON} />
                 <span className="min-w-0 flex-1 break-words">{t('book.chapterSettings.button')}</span>
               </button>
             )}
-            {chapter.tripHref && <OpenTripLink href={chapter.tripHref} testId="phone-menu-open-trip" onNavigate={close} />}
+            {chapter?.tripHref && <OpenTripLink href={chapter.tripHref} testId="phone-menu-open-trip" onNavigate={close} />}
           </div>
         )}
         <div className={GROUP}>

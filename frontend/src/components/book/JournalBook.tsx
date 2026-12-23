@@ -281,6 +281,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
   const title = activeTrip ? chapterTitle(activeTrip, book.doc) : contentsActive ? t('book.tabs.contents') : archiveActive ? t('book.archive.title') : t('book.crumb.root');
   const chapterNumber = activeTrip ? trips.indexOf(activeTrip) + 1 : 0;
 
+  const todayLeaf = todayRibbon.leaf;
   const phone = phoneChrome({
     enabled: mode === 'single',
     book: bookState,
@@ -293,6 +294,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
     chapters: visibleChapters,
     pageTools: pages.pageTools(view.right),
     chapter: sharingChrome.phoneChapter,
+    today: todayLeaf && !todayRibbon.open ? { label: todayRibbon.label, onOpen: () => reveal(todayLeaf.key) } : undefined,
     app,
     chapterListRequest,
   });

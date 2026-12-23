@@ -57,12 +57,23 @@ describe('lookAt', () => {
     expect(lookAt(marker, 4, 'single').open).toBe(true);
   });
 
-  it('on a single page every marker keeps its own place and face, wherever the book is open', () => {
+  it('on a single page every marker keeps its own place and face, never mirrored', () => {
     const placed = placeMarkers([sticky('p4'), sticky('p3', { x: -8 }), ribbon('r', 'p5', 70)], sequence, pageIdOf, undefined, 'single');
     for (const entry of placed)
       for (const open of [1, 2, 3, 4, 5, 6]) expect(lookAt(entry, open, 'single')).toMatchObject({ marker: entry.marker, mirrored: false, side: entry.leafIndex % 2 === 1 ? 'left' : 'right' });
-    expect(lookAt(placed[1], 6, 'single').sides).toEqual(['left']);
+    expect(lookAt(placed[1], 1, 'single').sides).toEqual(['left']);
     expect(lookAt(placed[2], 1, 'single').sides).toEqual(['top', 'bottom']);
+  });
+
+  it('on a single page a marker is gone once its page is turned, the today ribbon too, and back when you turn back', () => {
+    const placed = placeMarkers([sticky('p4'), ribbon('r', 'p4', 70)], sequence, pageIdOf, { leafKey: 'p4', x: 20 }, 'single');
+    expect(placed).toHaveLength(3);
+    for (const entry of placed) {
+      for (const open of [0, 1, 3]) expect(lookAt(entry, open, 'single')).toMatchObject({ gone: false, open: false });
+      expect(lookAt(entry, 4, 'single')).toMatchObject({ gone: false, open: true });
+      for (const open of [5, 6]) expect(lookAt(entry, open, 'single')).toMatchObject({ gone: true, open: false, sides: [] });
+      expect(lookAt(entry, 6, 'spread').gone).toBe(false);
+    }
   });
 
   it('on the closed cover of a single page nothing sticks out at the spine', () => {
@@ -145,7 +156,7 @@ describe('settledOffset', () => {
 describe('movingBetween', () => {
   it('moves only the markers of the turned sheets', () => {
     const placed = place([sticky('p3', { x: -8 }), sticky('p4'), sticky('p5', { x: -8 }), sticky('p6')]);
-    const moving = (from: number, to: number) => placed.filter(movingBetween(from, to)).map((entry) => entry.leafKey);
+    const moving = (from: number, to: number) => placed.filter(movingBetween(from, to, 'spread')).map((entry) => entry.leafKey);
     expect(moving(3, 5)).toEqual(['p4', 'p5']);
     expect(moving(5, 3)).toEqual(['p4', 'p5']);
     expect(moving(1, 5)).toEqual(['p3', 'p4', 'p5']);

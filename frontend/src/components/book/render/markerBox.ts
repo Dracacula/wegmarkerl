@@ -27,7 +27,7 @@ function pastEdge(side: LeafSide, edge: PeekSide): string {
   if (edge === 'right') inset.left = PAGE_W;
   return `inset(${inset.top}px ${inset.right}px ${inset.bottom}px ${inset.left}px)`;
 }
-const NOTHING = 'inset(50%)';
+export const NOTHING = 'inset(50%)';
 
 /** A rectangle wherever one is enough: a `path()` clip costs a full-size mask on every turn frame. */
 export function aroundClip(side: LeafSide, underCover: boolean, past: readonly PeekSide[]): string {
