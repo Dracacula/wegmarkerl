@@ -10,6 +10,7 @@ import type { JournalPageDocV2 } from '../domain/chapterDocument';
 import { findDay } from '../domain/dayScope';
 import { formatPageDate, LONG_DAY_FORMAT } from './pageDates';
 import { lineClamp } from './lineClamp';
+import { SharedWith } from './note/SharedWith';
 
 const ELLIPSIS = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', ...DESCENDER_ROOM } as const;
 
@@ -134,14 +135,17 @@ function OpenerHeader({ trip, locale }: { trip: JournalTripDto; locale: string }
       >
         {trip.title}
       </h2>
-      {dates && (
-        <span
-          className="block font-numeric font-medium text-[var(--book-ink-2)]"
-          style={{ marginTop: OPENER_TITLE.datesGap, fontSize: OPENER_TITLE.datesSize, lineHeight: `${OPENER_TITLE.datesLine}px`, letterSpacing: '0.04em' }}
-        >
-          {dates}
-        </span>
-      )}
+      <div className="flex items-baseline gap-3" style={{ marginTop: OPENER_TITLE.datesGap }}>
+        {dates && (
+          <span
+            className="block shrink-0 font-numeric font-medium text-[var(--book-ink-2)]"
+            style={{ fontSize: OPENER_TITLE.datesSize, lineHeight: `${OPENER_TITLE.datesLine}px`, letterSpacing: '0.04em' }}
+          >
+            {dates}
+          </span>
+        )}
+        <SharedWith trip={trip} />
+      </div>
       {countries && (
         <span className="block truncate italic text-[var(--book-ink-3)]" style={{ fontSize: OPENER_TITLE.countriesSize, lineHeight: `${OPENER_TITLE.countriesLine}px`, ...DESCENDER_ROOM }}>
           {countries}

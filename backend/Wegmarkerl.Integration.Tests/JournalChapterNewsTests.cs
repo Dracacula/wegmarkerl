@@ -34,10 +34,6 @@ public sealed class JournalChapterNewsTests
         return (row.Revision, row.DocumentJson);
     }
 
-    private static async Task SetJoinedAsync(HttpClient client, Guid tripId, bool joined) =>
-        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync(
-            $"/api/trips/{tripId}/journal/membership", new UpdateJournalMembershipRequest(joined))).StatusCode);
-
     [Fact]
     public async Task OwnerAndJoinedEditor_LearnOfChanges_UntilSharingIsSwitchedOff()
     {
@@ -48,8 +44,8 @@ public sealed class JournalChapterNewsTests
         var editorMe = await RegisterAsync(editor, "editor@news.test", "Editor");
         var trip = await CreatePastTripAsync(owner, "News");
         await TestMembers.AddViaInvitationAsync(owner, editor, trip.Id, editorMe.Email, TripRole.Editor);
-        var shared = (await SetSharedAsync(owner, trip.Id, true)).ActiveChapter;
-        await SetJoinedAsync(editor, trip.Id, true);
+        var shared = (await SetSharedAsync(owner, trip.Id, true)).ActiveChapter!;
+        await AnswerAsync(editor, trip.Id, JournalMembershipAnswer.Accept);
 
         foreach (var client in new[] { owner, editor })
         {
@@ -73,10 +69,8 @@ public sealed class JournalChapterNewsTests
 
         await SetSharedAsync(owner, trip.Id, false);
 
-        foreach (var client in new[] { owner, editor })
-        {
-            Assert.Equal(HttpStatusCode.NotFound, (await AskAsync(client, trip.Id, shared.Id, saved.Revision)).StatusCode);
-        }
+        Assert.Equal(HttpStatusCode.NotFound, (await AskAsync(editor, trip.Id, shared.Id, saved.Revision)).StatusCode);
+        Assert.False((await NewsAsync(owner, trip.Id, shared.Id, saved.Revision)).IsShared);
     }
 
     [Fact]
@@ -95,7 +89,7 @@ public sealed class JournalChapterNewsTests
         var trip = await CreatePastTripAsync(owner, "Outside");
         await TestMembers.AddViaInvitationAsync(owner, editor, trip.Id, editorMe.Email, TripRole.Editor);
         await TestMembers.AddViaInvitationAsync(owner, viewer, trip.Id, viewerMe.Email, TripRole.Viewer);
-        var shared = (await SetSharedAsync(owner, trip.Id, true)).ActiveChapter;
+        var shared = (await SetSharedAsync(owner, trip.Id, true)).ActiveChapter!;
         shared = await WriteNoteAsync(owner, trip.Id, shared, "MEMBERS_ONLY");
 
         foreach (var client in new[] { editor, viewer })

@@ -27,7 +27,7 @@ public sealed class JournalReadService(
                 t.EndDate,
                 t.SharedJournalEnabled,
                 m.Role,
-                m.UseSharedJournal)
+                m.JournalState)
         ).ToListAsync(cancellationToken);
 
         var scratches = await db.LoadUserScratchesAsync(userId, cancellationToken);
@@ -70,7 +70,11 @@ public sealed class JournalReadService(
                 cancellationToken));
         }
 
-        return new JournalResponseDto(trips, eval.ScratchedCount, eval.UnderFoilCount, today);
+        // Read after the chapters were ensured, so that both describe the same moment.
+        var sharingByTrip = await JournalSharingLoader.LoadAsync(db, userId, tripIds, cancellationToken);
+        var withSharing = trips.Select(t => t with { Sharing = sharingByTrip.GetValueOrDefault(t.TripId) }).ToList();
+
+        return new JournalResponseDto(withSharing, eval.ScratchedCount, eval.UnderFoilCount, today);
     }
 
     private static Dictionary<Guid, DayMeta> NumberDays(
@@ -182,16 +186,13 @@ public sealed class JournalReadService(
         var dayDtos = BuildDayDtos(dayMetas, autoFillContext, today);
 
         var (activeChapter, activeDoc) = await journalService.EnsureAndGetActiveChapterAsync(
-            trip.TripId,
-            userId,
-            trip.Role,
-            trip.SharedJournalEnabled,
-            trip.UseSharedJournal,
+            new JournalService.Membership(
+                trip.TripId, userId, trip.Role, trip.SharedJournalEnabled, trip.JournalState),
             autoFillContext,
             displayNamesByUserId,
             cancellationToken);
 
-        var note = activeChapter.Revision == 1 && !string.IsNullOrEmpty(legacyNoteText)
+        var note = activeChapter is null or { Revision: 1 } && !string.IsNullOrEmpty(legacyNoteText)
             ? legacyNoteText
             : JournalAutoFillRules.ExtractPrimaryNoteText(activeDoc);
 
@@ -210,8 +211,6 @@ public sealed class JournalReadService(
             CurrentDayNumber: currentDayNumber,
             Days: dayDtos,
             Role: trip.Role,
-            SharedJournalEnabled: trip.SharedJournalEnabled,
-            UseSharedJournal: trip.UseSharedJournal,
             OwnerDisplayName: ownerDisplayName,
             ActiveChapter: activeChapter,
             IsUpcoming: isUpcoming);
@@ -331,7 +330,7 @@ public sealed class JournalReadService(
         DateOnly? EndDate,
         bool SharedJournalEnabled,
         TripRole Role,
-        bool? UseSharedJournal);
+        JournalMemberState JournalState);
 
     private sealed record DayMeta(
         JournalDayRow Day,

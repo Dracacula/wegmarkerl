@@ -1,3 +1,5 @@
+using Wegmarkerl.Entities.Enums;
+
 namespace Wegmarkerl.Entities;
 
 public sealed class CountryScratch
@@ -24,6 +26,10 @@ public sealed class JournalChapter
     public Guid Id { get; set; }
     public Guid TripId { get; set; }
     public Guid? OwnerUserId { get; set; }
+    public JournalChapterState State { get; set; }
+    public DateTimeOffset? ArchivedAt { get; set; }
+    public JournalCopyReason? CopyReason { get; set; }
+    public Guid? CopyCausedByUserId { get; set; }
     public int SchemaVersion { get; set; } = 1;
     public string DocumentJson { get; set; } = "{}";
     public int Revision { get; set; } = 1;

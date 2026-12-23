@@ -2,19 +2,17 @@ import { Share2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { JournalTripDto } from '@/lib/types';
 import { DESK_BUTTON, FOCUS } from '../config/shell';
-import type { ChapterSharing, ShareSurfaceAccess } from '../domain/chapterSharing';
+import type { ShareSurfaceAccess } from '../domain/chapterSharing';
 import type { FillMode } from '../domain/chapterTypes';
-import type { useChapterMembership } from '../state/useChapterMembership';
 import type { ChapterLinks } from '../state/useChapterLinks';
 import { ChapterSettingsBody, chapterSettingsSubtitle } from './ChapterSettingsBody';
 import { ChapterPopover } from './ChapterSurface';
 import { keepOnEscape, ShareChapterBody } from './ShareChapterBody';
 import { chromeButtonStyle } from './chromeButtonStyle';
 
-type Membership = ReturnType<typeof useChapterMembership>;
-
-export interface ShareSettings extends Membership {
-  sharing: ChapterSharing;
+export interface ShareSettings {
+  /** The settings are those of the person's own chapter, not the shared one. */
+  ownChapter: boolean;
   fillMode: FillMode;
   onOpenFill(returnFocusTo: HTMLElement | null): void;
 }
@@ -68,8 +66,8 @@ export function ShareChapterPopover({ trip, access, links, today, chapterName, d
               <h3 id="share-settings-heading" className="m-0 text-base font-semibold text-[var(--book-ink)]">
                 {t('book.chapterSettings.title')}
               </h3>
-              <p className="m-0 mb-3 mt-0.5 text-[13px] leading-snug text-[var(--book-ink-3)]">{chapterSettingsSubtitle(t, settings.sharing, chapterName)}</p>
-              <ChapterSettingsBody {...settings} trip={trip} onOpenFill={() => leaveFor(settings.onOpenFill)} />
+              <p className="m-0 mb-3 mt-0.5 text-[13px] leading-snug text-[var(--book-ink-3)]">{chapterSettingsSubtitle(t, settings.ownChapter, chapterName)}</p>
+              <ChapterSettingsBody fillMode={settings.fillMode} onOpenFill={() => leaveFor(settings.onOpenFill)} />
             </section>
           )}
         </>

@@ -97,6 +97,7 @@ public sealed class TripMemberConfiguration : IEntityTypeConfiguration<TripMembe
         builder.ToTable("trip_members");
         builder.HasKey(x => new { x.TripId, x.UserId });
         builder.Property(x => x.Role).HasConversion<string>().HasMaxLength(20);
+        builder.Property(x => x.JournalState).HasConversion<string>().HasMaxLength(20);
         builder.HasOne(x => x.Trip)
             .WithMany(t => t.Members)
             .HasForeignKey(x => x.TripId)
@@ -461,6 +462,8 @@ public sealed class JournalChapterConfiguration : IEntityTypeConfiguration<Journ
     {
         builder.ToTable("journal_chapters");
         builder.HasKey(x => x.Id);
+        builder.Property(x => x.State).HasConversion<string>().HasMaxLength(20);
+        builder.Property(x => x.CopyReason).HasConversion<string>().HasMaxLength(20);
         builder.Property(x => x.DocumentJson).IsRequired();
         builder.Property(x => x.Revision).IsConcurrencyToken();
         builder.HasIndex(x => x.TripId)
@@ -469,8 +472,11 @@ public sealed class JournalChapterConfiguration : IEntityTypeConfiguration<Journ
             .HasDatabaseName("IX_journal_chapters_TripId_Shared");
         builder.HasIndex(x => new { x.TripId, x.OwnerUserId })
             .IsUnique()
-            .HasFilter("\"OwnerUserId\" IS NOT NULL")
+            .HasFilter("\"OwnerUserId\" IS NOT NULL AND \"State\" = 'Active'")
             .HasDatabaseName("IX_journal_chapters_TripId_OwnerUserId");
+        builder.HasIndex(x => new { x.TripId, x.OwnerUserId }, "IX_journal_chapters_TripId_OwnerUserId_Waiting")
+            .IsUnique()
+            .HasFilter("\"State\" = 'Waiting'");
         builder.HasIndex(x => x.OwnerUserId);
         builder.HasOne(x => x.Trip)
             .WithMany(t => t.JournalChapters)

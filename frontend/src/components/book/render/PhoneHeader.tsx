@@ -65,16 +65,17 @@ export function PhoneHeader({ design, onDesign, history, logo, counter, quickAdd
 
 interface ViewerProps {
   logo?: ReactNode;
+  label?: ReactNode;
   counter?: ReactNode;
   end?: ReactNode;
   settings?: ReactNode;
 }
 
-export function PhoneViewerHeader({ logo, counter, end, settings }: ViewerProps) {
+export function PhoneViewerHeader({ logo, label, counter, end, settings }: ViewerProps) {
   return (
     <PhoneBar>
       {logo && <span className={SLOT}>{logo}</span>}
-      <div className="min-w-0 flex-1" />
+      <div className="min-w-0 flex-1 pl-2">{label}</div>
       {end}
       {counter}
       {settings && <span className={SLOT}>{settings}</span>}

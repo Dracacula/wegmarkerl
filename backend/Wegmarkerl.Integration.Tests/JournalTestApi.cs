@@ -112,6 +112,47 @@ internal static class JournalTestApi
         return (await resp.Content.ReadFromJsonAsync<JournalChapterStateDto>(JsonOptions))!;
     }
 
+    internal static async Task<JournalChapterStateDto> AnswerAsync(HttpClient client, Guid tripId, JournalMembershipAnswer answer)
+    {
+        var resp = await SendAnswerAsync(client, tripId, answer);
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        return (await resp.Content.ReadFromJsonAsync<JournalChapterStateDto>(JsonOptions))!;
+    }
+
+    internal static Task<HttpResponseMessage> SendAnswerAsync(HttpClient client, Guid tripId, JournalMembershipAnswer answer) =>
+        client.PutAsJsonAsync($"/api/trips/{tripId}/journal/membership", new AnswerJournalMembershipRequest(answer), JsonOptions);
+
+    internal static async Task<JournalPeopleDto> ActOnPersonAsync(HttpClient client, Guid tripId, Guid userId, JournalPersonAction action)
+    {
+        var resp = await SendPersonActionAsync(client, tripId, userId, action);
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        return (await resp.Content.ReadFromJsonAsync<JournalPeopleDto>(JsonOptions))!;
+    }
+
+    internal static Task<HttpResponseMessage> SendPersonActionAsync(
+        HttpClient client, Guid tripId, Guid userId, JournalPersonAction action) =>
+        client.PutAsJsonAsync($"/api/trips/{tripId}/journal/people/{userId}", new UpdateJournalPersonRequest(action), JsonOptions);
+
+    internal static async Task<JournalTripDto> JournalTripAsync(HttpClient client, Guid tripId) =>
+        (await GetJournalAsync(client)).Trips.Single(t => t.TripId == tripId);
+
+    internal static async Task<JournalChapterStateDto> TakeCopyAsync(HttpClient client, Guid tripId)
+    {
+        var resp = await client.PostAsync($"/api/trips/{tripId}/journal/copy", null);
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        return (await resp.Content.ReadFromJsonAsync<JournalChapterStateDto>(JsonOptions))!;
+    }
+
+    internal static async Task<JournalChapterDto> WaitingCopyAsync(HttpClient client, Guid tripId) =>
+        (await client.GetFromJsonAsync<JournalChapterDto>($"/api/trips/{tripId}/journal/copy", JsonOptions))!;
+
+    internal static async Task<List<JournalArchivedChapterDto>> ArchiveAsync(HttpClient client, Guid tripId) =>
+        (await client.GetFromJsonAsync<List<JournalArchivedChapterDto>>($"/api/trips/{tripId}/journal/archive", JsonOptions))!;
+
+    internal static async Task SetRoleAsync(HttpClient owner, Guid tripId, Guid userId, TripRole role) =>
+        Assert.Equal(HttpStatusCode.OK, (await owner.PatchAsJsonAsync(
+            $"/api/trips/{tripId}/members/{userId}", new UpdateMemberRequest(role))).StatusCode);
+
     internal static Task<TripDetailDto> CreatePastTripAsync(HttpClient client, string title) =>
         CreateTripAsync(client, title, new DateOnly(2025, 8, 1), new DateOnly(2025, 8, 3));
 

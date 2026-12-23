@@ -41,20 +41,22 @@ public sealed class BackupService(
             .FirstOrDefaultAsync(t => t.Id == tripId, cancellationToken)
             ?? throw new NotFoundException("Trip not found.");
 
-        var useSharedJournal = await db.TripMembers
+        var journalState = await db.TripMembers
             .AsNoTracking()
             .Where(m => m.TripId == tripId && m.UserId == userId)
-            .Select(m => m.UseSharedJournal)
+            .Select(m => m.JournalState)
             .FirstOrDefaultAsync(cancellationToken);
 
-        var exportSharedChapter = JournalService.ShouldUseSharedChapter(trip.SharedJournalEnabled, role, useSharedJournal);
+        var exportSharedChapter = JournalMembershipRules.IsInSharedChapter(trip.SharedJournalEnabled, role, journalState);
         var activeChapter = exportSharedChapter
             ? await db.JournalChapters
                 .AsNoTracking()
                 .FirstOrDefaultAsync(c => c.TripId == tripId && c.OwnerUserId == null, cancellationToken)
             : await db.JournalChapters
                 .AsNoTracking()
-                .FirstOrDefaultAsync(c => c.TripId == tripId && c.OwnerUserId == userId, cancellationToken);
+                .FirstOrDefaultAsync(
+                    c => c.TripId == tripId && c.OwnerUserId == userId && c.State == JournalChapterState.Active,
+                    cancellationToken);
 
         var exportedChapter = activeChapter is null
             ? null
@@ -149,7 +151,7 @@ public sealed class BackupService(
 
         var tripMembers = await db.TripMembers
             .AsNoTracking()
-            .Select(m => new { m.TripId, m.UserId, m.Role, m.UseSharedJournal, m.AddedAt })
+            .Select(m => new { m.TripId, m.UserId, m.Role, m.JournalState, m.JournalStateChangedAt, m.AddedAt })
             .ToListAsync(cancellationToken);
 
         var journalChapters = await db.JournalChapters

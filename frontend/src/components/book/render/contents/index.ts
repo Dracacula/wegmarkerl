@@ -6,8 +6,8 @@ import { LedgerDesign } from './LedgerDesign';
 import { RouteDesign } from './RouteDesign';
 import type { ContentsDesign, FoldInput } from './types';
 
-function foldAsRows({ counts, mode, pageIndex, chapterRows, hasDedication }: FoldInput): DayFoldOut[] {
-  return foldOutDays({ pageIndex, chapterRows, hasDedication, days: counts, perChapter: mode === 'all' ? CONTENTS_ALL_DAYS_PER_CHAPTER : undefined });
+function foldAsRows({ counts, mode, pageIndex, chapterRows, hasDedication, reserved }: FoldInput): DayFoldOut[] {
+  return foldOutDays({ pageIndex, chapterRows, hasDedication, reserved, days: counts, perChapter: mode === 'all' ? CONTENTS_ALL_DAYS_PER_CHAPTER : undefined });
 }
 
 function foldAsRange({ counts }: FoldInput): DayFoldOut[] {

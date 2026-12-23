@@ -41,6 +41,7 @@ export interface FoldInput {
   pageIndex: number;
   chapterRows: number;
   hasDedication: boolean;
+  reserved?: number;
 }
 
 export interface ContentsDesign {

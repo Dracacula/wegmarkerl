@@ -1,7 +1,6 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BOARD_RADIUS, BOOK_FRAME, BOOK_SCALE_VAR, LANDSCAPE_PHONE } from '../config/shell';
-import { OPT_IN } from '../config/sharing';
 import type { BookMode } from '../domain/stageScale';
 import { BookCase } from './BookCase';
 import { BookLeaf } from './BookLeaf';
@@ -33,7 +32,8 @@ interface BookShellProps {
   landscapePhone?: boolean;
   footSpace?: number;
   header?: ReactNode;
-  banner?: ReactNode;
+  /** Lies over the book in screen pixels, outside its scale. */
+  card?: ReactNode;
   leftFlag?: ReactNode;
   rightFlag?: ReactNode;
   leftSlip?: ReactNode;
@@ -84,7 +84,7 @@ function BookOnFrame({ mode, left, right, stack, canPrev, canNext, onPrev, onNex
 }
 
 export function BookShell(props: BookShellProps) {
-  const { mode, left, right, pageLabel, gesture, hasSelection = false, turning = false, designing, leftVoid = false, tray, landscapePhone = false, footSpace = 0, header, banner, leftFlag, rightFlag, rightSlip } = props;
+  const { mode, left, right, pageLabel, gesture, hasSelection = false, turning = false, designing, leftVoid = false, tray, landscapePhone = false, footSpace = 0, header, card, leftFlag, rightFlag, rightSlip } = props;
   const { i18n } = useTranslation();
   const design = leftFlag != null || rightFlag != null;
   const sideTray = landscapePhone && tray != null;
@@ -95,7 +95,6 @@ export function BookShell(props: BookShellProps) {
     leaves: (left || leftVoid ? 1 : 0) + (right ? 1 : 0),
     footSpace,
     hasHeader: header != null,
-    hasBanner: banner != null,
     hasTrayBelow: tray != null && !sideTray,
     hasSlipAbove: mode === 'single' && rightSlip != null,
   });
@@ -124,12 +123,6 @@ export function BookShell(props: BookShellProps) {
         </div>
       )}
 
-      {banner != null && (
-        <div ref={layout.bannerRef} className="flex shrink-0 justify-center px-3" style={{ paddingTop: OPT_IN.gapBelowHeader }}>
-          {banner}
-        </div>
-      )}
-
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center">
         <div className="relative shrink-0" onPointerDownCapture={layout.onPress} style={{ width: frameW * scale, height: frameH * scale, marginTop: layout.bandSpace, marginBottom: footSpace }}>
           <div
@@ -145,6 +138,7 @@ export function BookShell(props: BookShellProps) {
               <BookOnFrame {...props} leftVoid={leftVoid} design={design} covered={hasSelection || turning} />
             </div>
           </div>
+          {card}
         </div>
       </div>
 

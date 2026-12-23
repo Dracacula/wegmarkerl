@@ -13,6 +13,4 @@ export const SHARE_SURFACE = {
   openFromHeaderGap: 6,
 } as const;
 
-export const OPT_IN = { pillH: 40, buttonH: 32, cardButtonH: 44, gapBelowHeader: 8 } as const;
-
 export const shareLinksKey = (tripId: string) => ['journal-shares', tripId] as const;

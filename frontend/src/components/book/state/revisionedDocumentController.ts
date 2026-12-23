@@ -74,6 +74,7 @@ export class RevisionedDocumentController<T> {
   /** The server's version while `doc` hasn't taken it over yet. */
   private theirs: { doc: T } | null = null;
   private sending = false;
+  private abandoned = false;
   private serverRevision: number;
   private version = 0;
   private dirty = false;
@@ -180,6 +181,16 @@ export class RevisionedDocumentController<T> {
     if (this.dirty && !this.conflict) void this.persist();
   }
 
+  /** Stops saving and hands over what the server does not have yet. */
+  abandon(): { base: T; mine: T } | null {
+    this.clearTimer();
+    const work = this.dirty || this.sending ? { base: this.base, mine: this.doc } : null;
+    this.dirty = false;
+    this.opts = { ...this.opts, readOnly: true };
+    this.abandoned = true;
+    return work;
+  }
+
   settle = (): void => {
     const { combining } = this.opts;
     if (!this.theirs || !combining || this.sending || combining.held()) return;
@@ -225,7 +236,7 @@ export class RevisionedDocumentController<T> {
   private persist(): Promise<void> {
     this.clearTimer();
     if (this.pending) return this.pending;
-    if (!this.dirty || this.conflict) return Promise.resolve();
+    if (!this.dirty || this.conflict || this.abandoned) return Promise.resolve();
     this.pending = this.drain().finally(() => {
       this.pending = null;
     });
@@ -235,7 +246,7 @@ export class RevisionedDocumentController<T> {
   // Edits made during a save either wait for their debounce timer or, when immediate, go out right after.
   private async drain(): Promise<void> {
     let attempts = 0;
-    while (this.dirty && !this.conflict && this.timer === null) {
+    while (this.dirty && !this.conflict && !this.abandoned && this.timer === null) {
       const outcome = await this.saveOnce();
       if (outcome === 'failed') return;
       attempts = outcome === 'combined' ? attempts + 1 : 0;

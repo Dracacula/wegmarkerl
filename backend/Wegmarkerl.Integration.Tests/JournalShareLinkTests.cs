@@ -124,15 +124,13 @@ public sealed class JournalShareLinkTests
         Assert.Equal(HttpStatusCode.Forbidden, (await viewerClient.PostAsJsonAsync($"/api/trips/{trip.Id}/journal/shares", new CreateJournalShareRequest("Viewer Try"))).StatusCode);
 
         Assert.Equal(HttpStatusCode.OK, (await ownerClient.PatchAsJsonAsync($"/api/trips/{trip.Id}/journal/settings", new UpdateJournalSettingsRequest(true))).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await editorClient.PostAsJsonAsync($"/api/trips/{trip.Id}/journal/shares", new CreateJournalShareRequest("Before Opt Out"))).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await editorClient.PostAsJsonAsync($"/api/trips/{trip.Id}/journal/shares", new CreateJournalShareRequest("While Invited"))).StatusCode);
 
-        Assert.Equal(HttpStatusCode.OK, (await editorClient.PutAsJsonAsync($"/api/trips/{trip.Id}/journal/membership", new UpdateJournalMembershipRequest(true))).StatusCode);
+        await AnswerAsync(editorClient, trip.Id, JournalMembershipAnswer.Accept);
         Assert.Equal(HttpStatusCode.Forbidden, (await editorClient.PostAsJsonAsync($"/api/trips/{trip.Id}/journal/shares", new CreateJournalShareRequest("While Opted In"))).StatusCode);
 
-        var editorPersonalState = (await (await editorClient.PutAsJsonAsync(
-            $"/api/trips/{trip.Id}/journal/membership",
-            new UpdateJournalMembershipRequest(false))).Content.ReadFromJsonAsync<JournalChapterStateDto>(JsonOptions))!;
-        var editorDoc = JournalDocumentJson.TryDeserialize(editorPersonalState.ActiveChapter.DocumentJson)!;
+        var editorPersonalState = await AnswerAsync(editorClient, trip.Id, JournalMembershipAnswer.LeaveWithCopy);
+        var editorDoc = JournalDocumentJson.TryDeserialize(editorPersonalState.ActiveChapter!.DocumentJson)!;
         foreach (var page in editorDoc.Pages)
         {
             page.Elements.RemoveAll(e => e.Type is "gallery" or "photo");
@@ -154,14 +152,14 @@ public sealed class JournalShareLinkTests
         });
         Assert.Equal(HttpStatusCode.OK, (await editorClient.PutAsJsonAsync(
             $"/api/trips/{trip.Id}/journal/chapter",
-            new SaveJournalChapterRequest(editorPersonalState.ActiveChapter.Id, editorPersonalState.ActiveChapter.Revision, JournalDocumentJson.Serialize(editorDoc)))).StatusCode);
+            new SaveJournalChapterRequest(editorPersonalState.ActiveChapter!.Id, editorPersonalState.ActiveChapter!.Revision, JournalDocumentJson.Serialize(editorDoc)))).StatusCode);
 
         var editorShareResp = await editorClient.PostAsJsonAsync(
             $"/api/trips/{trip.Id}/journal/shares",
             new CreateJournalShareRequest("Bob's Scrapbook"));
         Assert.Equal(HttpStatusCode.Created, editorShareResp.StatusCode);
         var editorShare = (await editorShareResp.Content.ReadFromJsonAsync<ShareLinkDto>(JsonOptions))!;
-        Assert.Equal(editorPersonalState.ActiveChapter.Id, editorShare.JournalChapterId);
+        Assert.Equal(editorPersonalState.ActiveChapter!.Id, editorShare.JournalChapterId);
         Assert.Equal("Bob Editor", editorShare.CreatedByDisplayName);
 
         var editorSharedDto = (await (await anonClient.GetAsync($"/api/shares/{editorShare.Token}")).Content.ReadFromJsonAsync<SharedTripDto>(JsonOptions))!;
@@ -194,7 +192,7 @@ public sealed class JournalShareLinkTests
         Assert.Equal(HttpStatusCode.OK, demoteResp.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await anonClient.GetAsync($"/api/shares/{editorShare2.Token}")).StatusCode);
 
-        Assert.Equal(HttpStatusCode.OK, (await editor2Client.PutAsJsonAsync($"/api/trips/{trip.Id}/journal/membership", new UpdateJournalMembershipRequest(false))).StatusCode);
+        await AnswerAsync(editor2Client, trip.Id, JournalMembershipAnswer.Decline);
         var editor2Share = (await (await editor2Client.PostAsJsonAsync(
             $"/api/trips/{trip.Id}/journal/shares",
             new CreateJournalShareRequest("Cara's Scrapbook"))).Content.ReadFromJsonAsync<ShareLinkDto>(JsonOptions))!;
@@ -206,9 +204,9 @@ public sealed class JournalShareLinkTests
     }
 
     [Theory]
-    [InlineData(null)]
+    [InlineData(false)]
     [InlineData(true)]
-    public async Task EditorWithoutTheirOwnChapterInUse_StillListsAndRevokesTheirOpenLinks(bool? useShared)
+    public async Task Editor_StillListsAndRevokesTheirOpenLinks_WhileInvitedAndAfterJoining(bool joins)
     {
         using var factory = new WegmarkerlWebApplicationFactory();
         using var owner = factory.CreateCookieClient();
@@ -222,10 +220,9 @@ public sealed class JournalShareLinkTests
         var link = await CreateJournalShareAsync(editor, trip.Id, "link");
 
         await SetSharedAsync(owner, trip.Id, true);
-        if (useShared is { } choice)
+        if (joins)
         {
-            var joined = await editor.PutAsJsonAsync($"/api/trips/{trip.Id}/journal/membership", new UpdateJournalMembershipRequest(choice));
-            Assert.Equal(HttpStatusCode.OK, joined.StatusCode);
+            await AnswerAsync(editor, trip.Id, JournalMembershipAnswer.Accept);
         }
 
         Assert.Contains("EDITOR_NOTE", (await SharedRawAsync(anon, link))!);
@@ -263,7 +260,7 @@ public sealed class JournalShareLinkTests
     }
 
     [Fact]
-    public async Task OwnerLinks_OnTripWithTwoOwners_EachServeTheirOwnPersonalChapter()
+    public async Task OwnerLinks_OnTripWithTwoOwners_EachServeTheirOwnChapter_UntilSharingGivesBothTheSame()
     {
         using var factory = new WegmarkerlWebApplicationFactory();
         using var alice = factory.CreateCookieClient();
@@ -297,8 +294,9 @@ public sealed class JournalShareLinkTests
         Assert.DoesNotContain("BOB_PERSONAL", bobShared);
 
         await SetSharedAsync(alice, trip.Id, false);
-        Assert.Contains("BOB_PERSONAL", (await SharedRawAsync(anon, bobLink))!);
-        Assert.DoesNotContain("ALICE_PERSONAL", (await SharedRawAsync(anon, bobLink))!);
+        await WriteNoteAsync(alice, trip.Id, await ActiveChapterAsync(alice, trip.Id), "ALICE_ALONE_AGAIN");
+        Assert.Contains("ALICE_ALONE_AGAIN", (await SharedRawAsync(anon, aliceLink))!);
+        Assert.Contains("ALICE_PERSONAL", (await SharedRawAsync(anon, bobLink))!);
     }
 
     [Theory]

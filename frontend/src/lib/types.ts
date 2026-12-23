@@ -762,8 +762,7 @@ export interface JournalTripDto {
   currentDayNumber?: number | null;
   days?: JournalDayDto[] | null;
   role?: TripRole;
-  sharedJournalEnabled?: boolean;
-  useSharedJournal?: boolean | null;
+  sharing?: JournalSharingDto | null;
   ownerDisplayName?: string | null;
   activeChapter?: JournalChapterDto | null;
   isUpcoming?: boolean;
@@ -802,13 +801,58 @@ export interface UpdateJournalSettingsRequest {
   sharedJournalEnabled: boolean;
 }
 
-export interface UpdateJournalMembershipRequest {
-  useSharedJournal: boolean;
+export type JournalMemberState = 'None' | 'Invited' | 'Joined' | 'Declined' | 'Left' | 'Removed';
+export type JournalCopyReason = 'Left' | 'Removed' | 'SharingOff';
+export type JournalMembershipAnswer = 'Accept' | 'Decline' | 'LeaveWithCopy' | 'LeaveWithoutCopy' | 'Return';
+export type JournalPersonAction = 'Invite' | 'Withdraw' | 'Remove';
+
+export interface JournalWaitingCopyDto {
+  chapterId: string;
+  reason: JournalCopyReason;
+  causedByDisplayName: string | null;
+  createdAt: string;
+}
+
+export interface JournalSharingDto {
+  enabled: boolean;
+  state: JournalMemberState;
+  /** Differs for every new invitation. */
+  stateChangedAt: string | null;
+  inSharedChapter: boolean;
+  /** Names of the others in the shared chapter, owners first. */
+  sharedWith: string[];
+  waitingCopy: JournalWaitingCopyDto | null;
+  archivedChapterCount: number;
 }
 
 export interface JournalChapterStateDto {
   tripId: string;
-  sharedJournalEnabled: boolean;
-  useSharedJournal: boolean | null;
-  activeChapter: JournalChapterDto;
+  sharing: JournalSharingDto;
+  /** Null while a copy waits to be taken. */
+  activeChapter: JournalChapterDto | null;
+}
+
+export interface JournalPersonDto {
+  userId: string;
+  displayName: string;
+  role: TripRole;
+  state: JournalMemberState;
+  inSharedChapter: boolean;
+}
+
+export interface JournalPeopleDto {
+  sharingEnabled: boolean;
+  people: JournalPersonDto[];
+}
+
+export interface JournalArchivedChapterDto {
+  chapterId: string;
+  tripId: string;
+  tripTitle: string;
+  archivedAt: string;
+  createdAt: string;
+  /** A copy that was archived before it was ever taken. */
+  isUntakenCopy: boolean;
+  pageCount: number;
+  shareLinkCount: number;
 }

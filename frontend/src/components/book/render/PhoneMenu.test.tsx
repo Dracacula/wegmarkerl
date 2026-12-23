@@ -75,7 +75,7 @@ describe('PhoneMenu', () => {
     const { onOpen } = setup();
     open();
     fireEvent.click(sheet().getByTestId('phone-menu-share'));
-    expect(onOpen).toHaveBeenCalledWith('share');
+    expect(onOpen).toHaveBeenCalledWith('share', screen.getByTestId('phone-menu'));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
@@ -83,7 +83,7 @@ describe('PhoneMenu', () => {
     const { onOpen } = setup();
     open();
     fireEvent.click(sheet().getByTestId('phone-menu-chapter-settings'));
-    expect(onOpen).toHaveBeenCalledWith('settings');
+    expect(onOpen).toHaveBeenCalledWith('settings', screen.getByTestId('phone-menu'));
   });
 
   it('leaves out Share and Chapter settings when the chapter offers neither, and on the cover', () => {

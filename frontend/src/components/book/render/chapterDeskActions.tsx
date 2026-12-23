@@ -1,9 +1,12 @@
 import type { JournalTripDto } from '@/lib/types';
 import type { useChapterLinks } from '../state/useChapterLinks';
+import type { ChapterSharing } from '../domain/chapterSharing';
 import type { ChapterSurfaceName } from './ChapterSurfaceName';
 import { ChapterSettingsPopover } from './ChapterSettingsPopover';
 import type { DeskAction } from './DeskActions';
 import { ShareChapterPopover, type ShareSettings } from './ShareChapterPopover';
+import { TogetherPopover } from './together/TogetherPopover';
+import type { TogetherProps } from './together/useTogetherPanel';
 
 interface Inputs {
   trip: JournalTripDto;
@@ -12,14 +15,26 @@ interface Inputs {
   today: string;
   tripHref: string | undefined;
   links: ReturnType<typeof useChapterLinks>;
+  sharing: ChapterSharing;
   settings: ShareSettings;
+  together: TogetherProps;
+  initials: readonly string[];
   open: ChapterSurfaceName | null;
   setSurface(next: ChapterSurfaceName | null): void;
 }
 
-/** A chapter has one desk button: share where it can be shared, else its settings. */
-export function chapterDeskActions({ trip, chapterName, design, today, tripHref, links, settings, open, setSurface }: Inputs): DeskAction[] {
-  const access = settings.sharing.share;
+function togetherAction({ design, initials, together, open, setSurface }: Inputs): DeskAction {
+  return {
+    id: 'together',
+    render: (folded) => (
+      <TogetherPopover {...together} initials={initials} design={design} iconOnly={folded} open={open === 'together'} onOpenChange={(next) => setSurface(next ? 'together' : null)} />
+    ),
+  };
+}
+
+/** A chapter has one button for share and settings: share where it can be shared, else its settings. */
+function shareOrSettingsActions({ trip, chapterName, design, today, tripHref, links, sharing, settings, open, setSurface }: Inputs): DeskAction[] {
+  const access = sharing.share;
   if (access !== 'none') {
     return [
       {
@@ -35,20 +50,19 @@ export function chapterDeskActions({ trip, chapterName, design, today, tripHref,
             iconOnly={folded}
             open={open === 'share'}
             onOpenChange={(next) => setSurface(next ? 'share' : null)}
-            settings={settings.sharing.hasSettings ? settings : undefined}
+            settings={sharing.hasSettings ? settings : undefined}
             tripHref={tripHref}
           />
         ),
       },
     ];
   }
-  if (!settings.sharing.hasSettings) return [];
+  if (!sharing.hasSettings) return [];
   return [
     {
       id: 'chapterSettings',
       render: () => (
         <ChapterSettingsPopover
-          trip={trip}
           chapterName={chapterName}
           design={design}
           open={open === 'settings'}
@@ -59,4 +73,8 @@ export function chapterDeskActions({ trip, chapterName, design, today, tripHref,
       ),
     },
   ];
+}
+
+export function chapterDeskActions(inputs: Inputs): DeskAction[] {
+  return [...(inputs.sharing.together ? [togetherAction(inputs)] : []), ...shareOrSettingsActions(inputs)];
 }

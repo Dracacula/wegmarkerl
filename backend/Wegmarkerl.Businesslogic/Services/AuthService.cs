@@ -542,7 +542,10 @@ public sealed class AuthService(
                     .ThenBy(m => m.AddedAt)         // Oldest member tiebreaker
                     .ThenBy(m => m.UserId)
                     .First();
+                var previousRole = successor.Role;
                 successor.Role = TripRole.Owner;
+                await JournalChapterMoves.ApplyRoleChangeAsync(
+                    db, successor, previousRole, actingAdminId, DateTimeOffset.UtcNow, cancellationToken);
             }
         }
 

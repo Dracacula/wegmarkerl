@@ -94,7 +94,7 @@ public sealed class JournalBackupTests
         var ownerSharedState = (await (await ownerClient.PatchAsJsonAsync(
             $"/api/trips/{trip.Id}/journal/settings",
             new UpdateJournalSettingsRequest(true))).Content.ReadFromJsonAsync<JournalChapterStateDto>(JsonOptions))!;
-        var ownerDoc = JournalDocumentJson.TryDeserialize(ownerSharedState.ActiveChapter.DocumentJson)!;
+        var ownerDoc = JournalDocumentJson.TryDeserialize(ownerSharedState.ActiveChapter!.DocumentJson)!;
         ownerDoc.Pages.SelectMany(p => p.Elements).First(e => e.Type == "note").Text = "OWNER_SHARED_SCRAPBOOK_SECRET";
         ownerDoc.Pages.Single(p => p.DayId == day1.Id.ToString()).Elements.Add(new JournalElementDoc
         {
@@ -112,11 +112,10 @@ public sealed class JournalBackupTests
         });
         Assert.Equal(HttpStatusCode.OK, (await ownerClient.PutAsJsonAsync(
             $"/api/trips/{trip.Id}/journal/chapter",
-            new SaveJournalChapterRequest(ownerSharedState.ActiveChapter.Id, ownerSharedState.ActiveChapter.Revision, JournalDocumentJson.Serialize(ownerDoc)))).StatusCode);
+            new SaveJournalChapterRequest(ownerSharedState.ActiveChapter!.Id, ownerSharedState.ActiveChapter!.Revision, JournalDocumentJson.Serialize(ownerDoc)))).StatusCode);
 
-        var editorPersonal = (await (await editorClient.PutAsJsonAsync(
-            $"/api/trips/{trip.Id}/journal/membership",
-            new UpdateJournalMembershipRequest(false))).Content.ReadFromJsonAsync<JournalChapterStateDto>(JsonOptions))!.ActiveChapter;
+        var editorPersonal = await ActiveChapterAsync(editorClient, trip.Id);
+        await AnswerAsync(editorClient, trip.Id, JournalMembershipAnswer.Decline);
         var editorDoc = JournalDocumentJson.TryDeserialize(editorPersonal.DocumentJson)!;
         editorDoc.Pages.SelectMany(p => p.Elements).First(e => e.Type == "note").Text = "EDITOR_PERSONAL_ONLY_TEXT";
         Assert.Equal(HttpStatusCode.OK, (await editorClient.PutAsJsonAsync(
@@ -155,7 +154,7 @@ public sealed class JournalBackupTests
 
         var ownerJournalAfterImport = (await (await ownerClient.GetAsync("/api/atlas/journal")).Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions))!;
         var importedJournalTrip = ownerJournalAfterImport.Trips.Single(t => t.TripId == importedTrip.Id);
-        Assert.False(importedJournalTrip.SharedJournalEnabled);
+        Assert.False(importedJournalTrip.Sharing!.Enabled);
         Assert.False(importedJournalTrip.ActiveChapter!.IsShared);
 
         var importedDoc = JournalDocumentJson.TryDeserialize(importedJournalTrip.ActiveChapter.DocumentJson)!;
@@ -175,7 +174,8 @@ public sealed class JournalBackupTests
         Assert.Contains("EDITOR_PERSONAL_ONLY_TEXT", backupJson);
         Assert.Contains("VIEWER_PERSONAL_ONLY_TEXT", backupJson);
         Assert.Contains("\"sharedJournalEnabled\": true", backupJson);
-        Assert.Contains("\"useSharedJournal\": false", backupJson);
+        Assert.Contains("\"journalState\": \"Declined\"", backupJson);
+        Assert.Contains("\"state\": \"Active\"", backupJson);
         Assert.Contains("\"journalChapters\"", backupJson);
 
         var legacyZipBytes = StripJournalChapterFromZip(ownerZip);

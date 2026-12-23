@@ -17,7 +17,7 @@ namespace Wegmarkerl.DataAccess.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.0")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -326,6 +326,16 @@ namespace Wegmarkerl.DataAccess.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<DateTimeOffset?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CopyCausedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CopyReason")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -342,6 +352,11 @@ namespace Wegmarkerl.DataAccess.Persistence.Migrations
 
                     b.Property<int>("SchemaVersion")
                         .HasColumnType("integer");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<Guid>("TripId")
                         .HasColumnType("uuid");
@@ -364,7 +379,11 @@ namespace Wegmarkerl.DataAccess.Persistence.Migrations
                     b.HasIndex("TripId", "OwnerUserId")
                         .IsUnique()
                         .HasDatabaseName("IX_journal_chapters_TripId_OwnerUserId")
-                        .HasFilter("\"OwnerUserId\" IS NOT NULL");
+                        .HasFilter("\"OwnerUserId\" IS NOT NULL AND \"State\" = 'Active'");
+
+                    b.HasIndex(new[] { "TripId", "OwnerUserId" }, "IX_journal_chapters_TripId_OwnerUserId_Waiting")
+                        .IsUnique()
+                        .HasFilter("\"State\" = 'Waiting'");
 
                     b.ToTable("journal_chapters", (string)null);
                 });
@@ -910,13 +929,18 @@ namespace Wegmarkerl.DataAccess.Persistence.Migrations
                     b.Property<DateTimeOffset>("AddedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("Role")
+                    b.Property<string>("JournalState")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
-                    b.Property<bool?>("UseSharedJournal")
-                        .HasColumnType("boolean");
+                    b.Property<DateTimeOffset?>("JournalStateChangedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.HasKey("TripId", "UserId");
 

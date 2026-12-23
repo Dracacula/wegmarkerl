@@ -142,6 +142,9 @@ export const ADD_PAGE_BUTTON = {
 } as const;
 
 export const BOOK_SCALE_VAR = '--book-scale';
+/** At least 44 screen pixels for a finger, also inside the scaled book. */
+export const FINGER_HIT =
+  "relative before:absolute before:left-1/2 before:top-1/2 before:h-full before:w-full before:-translate-x-1/2 before:-translate-y-1/2 before:content-[''] pointer-coarse:before:min-h-[calc(44px/var(--book-scale,1))] pointer-coarse:before:min-w-[calc(44px/var(--book-scale,1))]";
 
 export const LIMIT_NOTE_BOTTOM = 44;
 

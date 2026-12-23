@@ -32,7 +32,7 @@ internal static class JournalShareResolver
             chapter = await db.JournalChapters
                 .AsNoTracking()
                 .FirstOrDefaultAsync(c => c.Id == share.JournalChapterId.Value && c.TripId == trip.Id, cancellationToken);
-            if (chapter is null)
+            if (chapter is null || chapter.OwnerUserId != share.CreatedByUserId)
             {
                 return null;
             }
@@ -52,7 +52,9 @@ internal static class JournalShareResolver
             var ownerUserId = trip.SharedJournalEnabled ? (Guid?)null : share.CreatedByUserId;
             chapter = await db.JournalChapters
                 .AsNoTracking()
-                .FirstOrDefaultAsync(c => c.TripId == trip.Id && c.OwnerUserId == ownerUserId, cancellationToken);
+                .FirstOrDefaultAsync(
+                    c => c.TripId == trip.Id && c.OwnerUserId == ownerUserId && c.State == JournalChapterState.Active,
+                    cancellationToken);
         }
 
         // Never publish another Owner's cover or markers: on a shared chapter use the link creator's own.
@@ -60,7 +62,9 @@ internal static class JournalShareResolver
 
         var context = JournalDayFactBuilder.Build(JournalDayFactBuilder.FromTrip(trip, today)).Context;
         var existing = JournalDocumentJson.TryDeserialize(chapter?.DocumentJson);
-        var filled = JournalAutoFillRules.EnsureAutoFilled(existing, context).Document;
+        var filled = existing is not null && chapter?.State == JournalChapterState.Archived
+            ? existing
+            : JournalAutoFillRules.EnsureAutoFilled(existing, context).Document;
 
         var tripImages = TripImages(trip, context.Days);
         var shownDayIds = JournalShareDocument.ShownDayIds(context.Days, today);

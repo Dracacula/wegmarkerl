@@ -32,7 +32,8 @@ public sealed class TripMember
     public Guid TripId { get; set; }
     public Guid UserId { get; set; }
     public TripRole Role { get; set; } = TripRole.Viewer;
-    public bool? UseSharedJournal { get; set; }
+    public JournalMemberState JournalState { get; set; }
+    public DateTimeOffset? JournalStateChangedAt { get; set; }
     public DateTimeOffset AddedAt { get; set; }
 
     public Trip? Trip { get; set; }

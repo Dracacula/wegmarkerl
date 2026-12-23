@@ -1,11 +1,14 @@
 import type { ReactNode } from 'react';
 import type { JournalTripDto } from '@/lib/types';
+import { chapterTitle } from '../domain/bookNavigation';
 import { BOOK_SCOPE_ID } from '../domain/bookScope';
 import type { BookLeaf } from '../domain/bookSequence';
 import type { JournalDocumentV2, JournalElement, JournalPageDocV2 } from '../domain/chapterDocument';
+import { copyWaits } from '../domain/chapterSharing';
 import { patchPageElement } from '../domain/patchElement';
 import type { UseBookResult } from '../state/useBook';
 import { FrontMatterLeaf, type FrontMatter } from './FrontMatterLeaf';
+import { WaitingPage } from './note/WaitingPage';
 import { PageStage } from './PageStage';
 
 interface Design {
@@ -36,13 +39,26 @@ interface Inputs {
   today: string;
   design: Design;
   limitNote(leaf: BookLeaf): ReactNode;
+  lostEditsIn: string | null;
 }
 
-export function journalLeafRenderer({ front, tripById, chapter, today, design, limitNote }: Inputs) {
+export function journalLeafRenderer({ front, tripById, chapter, today, design, limitNote, lostEditsIn }: Inputs) {
   return (leaf: BookLeaf | undefined) => {
     if (!leaf) return null;
     const trip = leaf.tripId ? tripById.get(leaf.tripId) : undefined;
     if (!trip || leaf.kind === 'padding') return <FrontMatterLeaf leaf={leaf} front={front} />;
+    if (leaf.pageIndex === undefined && copyWaits(trip)) {
+      return (
+        <PageStage
+          page={null}
+          leaf={leaf}
+          trip={trip}
+          today={today}
+          mode="read"
+          overlay={<WaitingPage trip={trip} leafKind={leaf.kind} title={chapterTitle(trip, front.book)} chapterOf={chapter} lost={lostEditsIn === trip.tripId} />}
+        />
+      );
+    }
     const doc = chapter(trip.tripId);
     const pageIndex = leaf.pageIndex;
     const canEdit = trip.activeChapter?.canEdit === true && pageIndex !== undefined;

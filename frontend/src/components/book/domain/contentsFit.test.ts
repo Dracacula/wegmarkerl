@@ -56,3 +56,10 @@ describe('foldOutDays', () => {
     expect(foldOutDays({ ...base, days: [0, 4] })[0]).toEqual({ shown: 0, more: 0 });
   });
 });
+
+describe('foldOutDays under a footer', () => {
+  it('folds away the days the footer takes the room of', () => {
+    const base = { pageIndex: 0, chapterRows: 1, hasDedication: false, days: [60] };
+    expect(foldOutDays({ ...base, reserved: 60 })[0].shown).toBeLessThan(foldOutDays(base)[0].shown);
+  });
+});

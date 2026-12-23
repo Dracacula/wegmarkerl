@@ -652,6 +652,8 @@ public sealed class TripService(
                 TripId = invitation.TripId,
                 UserId = userId,
                 Role = invitation.Role,
+                JournalState = await JournalChapterMoves.InitialStateAsync(
+                    db, invitation.TripId, invitation.Role, cancellationToken),
                 AddedAt = DateTimeOffset.UtcNow
             });
         }
@@ -741,6 +743,8 @@ public sealed class TripService(
             throw new ValidationException("Invalid trip role.");
         }
 
+        await using var tx = await db.BeginSerializableTransactionAsync(cancellationToken);
+
         var members = await db.TripMembers
             .Include(m => m.User)
             .Where(m => m.TripId == tripId)
@@ -756,12 +760,14 @@ public sealed class TripService(
 
         var wasDemotedToViewer = member.Role > TripRole.Viewer && request.Role == TripRole.Viewer;
         var leftOwnerRole = member.Role == TripRole.Owner && request.Role != TripRole.Owner;
+        var previousRole = member.Role;
         member.Role = request.Role;
+        await JournalChapterMoves.ApplyRoleChangeAsync(
+            db, member, previousRole, actingUserId, DateTimeOffset.UtcNow, cancellationToken);
 
         RevokedShareLinks? revokedLinks = null;
         if (wasDemotedToViewer)
         {
-            member.UseSharedJournal = null;
             revokedLinks = await MarkMemberShareLinksRevokedAsync(
                 tripId,
                 targetUserId,
@@ -780,6 +786,7 @@ public sealed class TripService(
         }
 
         await db.SaveChangesAsync(cancellationToken);
+        await tx.CommitAsync(cancellationToken);
         revokedLinks?.Publish();
 
         return DtoMapper.ToDto(member);
@@ -1036,12 +1043,16 @@ public sealed class TripService(
                 TripId = invite.TripId,
                 UserId = userId,
                 Role = invite.Role,
+                JournalState = await JournalChapterMoves.InitialStateAsync(db, invite.TripId, invite.Role, cancellationToken),
                 AddedAt = DateTimeOffset.UtcNow
             });
         }
         else
         {
+            var previousRole = existing.Role;
             existing.Role = invite.Role;
+            await JournalChapterMoves.ApplyRoleChangeAsync(
+                db, existing, previousRole, userId, DateTimeOffset.UtcNow, cancellationToken);
         }
 
         invite.UsedAt = DateTimeOffset.UtcNow;

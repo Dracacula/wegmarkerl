@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { Check, Compass, Ellipsis, Globe2, LoaderCircle, Settings, Share2, SlidersHorizontal, TriangleAlert } from 'lucide-react';
+import { Check, Compass, Ellipsis, Globe2, LoaderCircle, Settings, Share2, SlidersHorizontal, TriangleAlert, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { FOCUS, PHONE_CIRCLE } from '../config/shell';
@@ -9,12 +9,14 @@ import type { SaveState } from './saveState';
 import { OpenTripLink } from './OpenTripLink';
 import { SHEET_ICON, SHEET_ROW } from './sheetRows';
 import { chromeButtonStyle } from './chromeButtonStyle';
+import { Initials } from './together/Initials';
 
 export interface PhoneMenuChapter {
   share: boolean;
   settings: boolean;
+  together?: { initials: readonly string[] };
   tripHref?: string;
-  onOpen(surface: ChapterSurfaceName): void;
+  onOpen(surface: ChapterSurfaceName, returnFocusTo: HTMLElement | null): void;
 }
 
 interface Props {
@@ -58,7 +60,7 @@ export function PhoneMenu({ save, design, failures, chapter, settings }: Props) 
   const close = () => setOpen(false);
   const choose = (surface: ChapterSurfaceName) => () => {
     close();
-    chapter?.onOpen(surface);
+    chapter?.onOpen(surface, button.current);
   };
   const settingsRow = (
     <button type="button" data-testid="phone-menu-settings" className={SHEET_ROW}>
@@ -96,12 +98,19 @@ export function PhoneMenu({ save, design, failures, chapter, settings }: Props) 
         }}
       >
         <SaveRow save={save} design={design} failures={failures} />
-        {chapter && (chapter.share || chapter.settings || chapter.tripHref) && (
+        {chapter && (chapter.share || chapter.together || chapter.settings || chapter.tripHref) && (
           <div className="flex flex-col">
             {chapter.share && (
               <button type="button" data-testid="phone-menu-share" onClick={choose('share')} className={SHEET_ROW}>
                 <Share2 aria-hidden="true" width={ICON_SIZE} height={ICON_SIZE} className={SHEET_ICON} />
                 <span className="min-w-0 flex-1 break-words">{t('book.share.button')}</span>
+              </button>
+            )}
+            {chapter.together && (
+              <button type="button" data-testid="phone-menu-together" onClick={choose('together')} className={SHEET_ROW}>
+                <Users aria-hidden="true" width={ICON_SIZE} height={ICON_SIZE} className={SHEET_ICON} />
+                <span className="min-w-0 flex-1 break-words">{t('book.together.button')}</span>
+                <Initials initials={chapter.together.initials} />
               </button>
             )}
             {chapter.settings && (

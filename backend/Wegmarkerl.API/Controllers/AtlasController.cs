@@ -14,6 +14,8 @@ public sealed class AtlasController(
     AtlasService atlasService,
     JournalReadService journalReadService,
     JournalService journalService,
+    JournalMembershipService journalMembershipService,
+    JournalArchiveService journalArchiveService,
     JournalBookService journalBookService) : ControllerBase
 {
     [HttpGet]
@@ -131,7 +133,7 @@ public sealed class AtlasController(
             throw new ValidationException("Request body is required.");
         }
 
-        var state = await journalService.UpdateSettingsAsync(
+        var state = await journalMembershipService.SetSharingAsync(
             tripId,
             SessionAuthHelper.GetRequiredUserId(User),
             request.SharedJournalEnabled,
@@ -140,18 +142,81 @@ public sealed class AtlasController(
     }
 
     [HttpPut("/api/trips/{tripId:guid}/journal/membership")]
-    public async Task<IActionResult> UpdateJournalMembership(Guid tripId, UpdateJournalMembershipRequest? request, CancellationToken ct)
+    public async Task<IActionResult> AnswerJournalMembership(Guid tripId, AnswerJournalMembershipRequest? request, CancellationToken ct)
     {
-        if (request is null)
+        if (request?.Answer is not { } answer || !Enum.IsDefined(answer))
         {
-            throw new ValidationException("Request body is required.");
+            throw new ValidationException("Answer is required.");
         }
 
-        var state = await journalService.UpdateMembershipAsync(
-            tripId,
-            SessionAuthHelper.GetRequiredUserId(User),
-            request.UseSharedJournal,
-            ct);
-        return Ok(state);
+        return await MembershipResultAsync(() =>
+            journalMembershipService.AnswerAsync(tripId, SessionAuthHelper.GetRequiredUserId(User), answer, ct));
+    }
+
+    [HttpGet("/api/trips/{tripId:guid}/journal/people")]
+    public async Task<IActionResult> GetJournalPeople(Guid tripId, CancellationToken ct) =>
+        Ok(await journalMembershipService.GetPeopleAsync(tripId, SessionAuthHelper.GetRequiredUserId(User), ct));
+
+    [HttpPut("/api/trips/{tripId:guid}/journal/people/{userId:guid}")]
+    public async Task<IActionResult> UpdateJournalPerson(
+        Guid tripId,
+        Guid userId,
+        UpdateJournalPersonRequest? request,
+        CancellationToken ct)
+    {
+        if (request?.Action is not { } action || !Enum.IsDefined(action))
+        {
+            throw new ValidationException("Action is required.");
+        }
+
+        try
+        {
+            return Ok(await journalMembershipService.UpdatePersonAsync(
+                tripId, SessionAuthHelper.GetRequiredUserId(User), userId, action, ct));
+        }
+        catch (JournalPeopleConflictException ex)
+        {
+            return Conflict(new JournalPeopleConflictDto(ex.Message, ex.People));
+        }
+    }
+
+    [HttpGet("/api/trips/{tripId:guid}/journal/copy")]
+    public async Task<IActionResult> GetWaitingJournalCopy(Guid tripId, CancellationToken ct) =>
+        Ok(await journalMembershipService.GetWaitingCopyAsync(tripId, SessionAuthHelper.GetRequiredUserId(User), ct));
+
+    [HttpPost("/api/trips/{tripId:guid}/journal/copy")]
+    public Task<IActionResult> TakeWaitingJournalCopy(Guid tripId, CancellationToken ct) =>
+        MembershipResultAsync(() =>
+            journalMembershipService.TakeWaitingCopyAsync(tripId, SessionAuthHelper.GetRequiredUserId(User), ct));
+
+    [HttpGet("journal/archive")]
+    public async Task<IActionResult> ListJournalArchive(CancellationToken ct) =>
+        Ok(await journalArchiveService.ListAsync(SessionAuthHelper.GetRequiredUserId(User), tripId: null, ct));
+
+    [HttpGet("/api/trips/{tripId:guid}/journal/archive")]
+    public async Task<IActionResult> ListTripJournalArchive(Guid tripId, CancellationToken ct) =>
+        Ok(await journalArchiveService.ListAsync(SessionAuthHelper.GetRequiredUserId(User), tripId, ct));
+
+    [HttpGet("/api/trips/{tripId:guid}/journal/archive/{chapterId:guid}")]
+    public async Task<IActionResult> ReadArchivedJournalChapter(Guid tripId, Guid chapterId, CancellationToken ct) =>
+        Ok(await journalArchiveService.ReadAsync(tripId, chapterId, SessionAuthHelper.GetRequiredUserId(User), ct));
+
+    [HttpDelete("/api/trips/{tripId:guid}/journal/archive/{chapterId:guid}")]
+    public async Task<IActionResult> DeleteArchivedJournalChapter(Guid tripId, Guid chapterId, CancellationToken ct)
+    {
+        await journalArchiveService.DeleteAsync(tripId, chapterId, SessionAuthHelper.GetRequiredUserId(User), ct);
+        return NoContent();
+    }
+
+    private async Task<IActionResult> MembershipResultAsync(Func<Task<JournalChapterStateDto>> step)
+    {
+        try
+        {
+            return Ok(await step());
+        }
+        catch (JournalMembershipConflictException ex)
+        {
+            return Conflict(new JournalMembershipConflictDto(ex.Message, ex.State));
+        }
     }
 }

@@ -106,8 +106,7 @@ public sealed record JournalTripDto(
     int? CurrentDayNumber = null,
     IReadOnlyList<JournalDayDto>? Days = null,
     TripRole Role = TripRole.Viewer,
-    bool SharedJournalEnabled = false,
-    bool? UseSharedJournal = null,
+    JournalSharingDto? Sharing = null,
     string? OwnerDisplayName = null,
     JournalChapterDto? ActiveChapter = null,
     bool IsUpcoming = false);
@@ -128,14 +127,74 @@ public sealed record SaveJournalChapterRequest(
 public sealed record UpdateJournalSettingsRequest(
     bool SharedJournalEnabled);
 
-public sealed record UpdateJournalMembershipRequest(
-    bool UseSharedJournal);
+public enum JournalMembershipAnswer
+{
+    Accept,
+    Decline,
+    LeaveWithCopy,
+    LeaveWithoutCopy,
+    Return
+}
+
+public enum JournalPersonAction
+{
+    Invite,
+    Withdraw,
+    Remove
+}
+
+public sealed record AnswerJournalMembershipRequest(JournalMembershipAnswer? Answer);
+
+public sealed record UpdateJournalPersonRequest(JournalPersonAction? Action);
+
+public sealed record JournalWaitingCopyDto(
+    Guid ChapterId,
+    JournalCopyReason Reason,
+    string? CausedByDisplayName,
+    DateTimeOffset CreatedAt);
+
+public sealed record JournalSharingDto(
+    bool Enabled,
+    JournalMemberState State,
+    DateTimeOffset? StateChangedAt,
+    bool InSharedChapter,
+    IReadOnlyList<string> SharedWith,
+    JournalWaitingCopyDto? WaitingCopy,
+    int ArchivedChapterCount);
 
 public sealed record JournalChapterStateDto(
     Guid TripId,
-    bool SharedJournalEnabled,
-    bool? UseSharedJournal,
-    JournalChapterDto ActiveChapter);
+    JournalSharingDto Sharing,
+    JournalChapterDto? ActiveChapter);
+
+public sealed record JournalPersonDto(
+    Guid UserId,
+    string DisplayName,
+    TripRole Role,
+    JournalMemberState State,
+    bool InSharedChapter);
+
+public sealed record JournalPeopleDto(
+    bool SharingEnabled,
+    IReadOnlyList<JournalPersonDto> People);
+
+public sealed record JournalMembershipConflictDto(
+    string Message,
+    JournalChapterStateDto State);
+
+public sealed record JournalPeopleConflictDto(
+    string Message,
+    JournalPeopleDto People);
+
+public sealed record JournalArchivedChapterDto(
+    Guid ChapterId,
+    Guid TripId,
+    string TripTitle,
+    DateTimeOffset ArchivedAt,
+    DateTimeOffset CreatedAt,
+    bool IsUntakenCopy,
+    int PageCount,
+    int ShareLinkCount);
 
 public sealed record JournalConflictResponseDto(
     string Message,

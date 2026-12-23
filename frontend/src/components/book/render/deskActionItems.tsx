@@ -17,6 +17,7 @@ interface Inputs {
 
 export function deskActionItems({ book, chapters, design, history, chapterActions = [] }: Inputs): DeskAction[] {
   const hasShare = chapterActions.some((action) => action.id === 'share');
+  const together = chapterActions.filter((action) => action.id === 'together');
   return [
     {
       id: 'status',
@@ -35,7 +36,8 @@ export function deskActionItems({ book, chapters, design, history, chapterAction
         </span>
       ),
     },
+    ...together,
     ...(hasShare ? [] : [{ id: 'share', render: (folded: boolean) => <ShareUnavailable iconOnly={folded} /> }]),
-    ...chapterActions,
+    ...chapterActions.filter((action) => action.id !== 'together'),
   ];
 }

@@ -5,8 +5,9 @@ import { setAppLocale } from '@/i18n';
 import type { JournalBookDto, JournalChapterDto, JournalChapterStateDto, JournalResponseDto, JournalTripDto, TripRole } from '@/lib/types';
 import { defaultBookDocument } from '../domain/bookDocument';
 import { renderJournalBook, stubViewport } from '../bookHarness.testutil';
+import { sharingDto } from '../membership.testutil';
 
-const mocks = vi.hoisted(() => ({ journal: vi.fn(), book: vi.fn(), save: vi.fn(), membership: vi.fn(), settings: vi.fn(), list: vi.fn() }));
+const mocks = vi.hoisted(() => ({ journal: vi.fn(), book: vi.fn(), save: vi.fn(), answer: vi.fn(), settings: vi.fn(), people: vi.fn(), list: vi.fn() }));
 
 vi.mock('@/lib/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/api')>();
@@ -14,7 +15,7 @@ vi.mock('@/lib/api', async (importOriginal) => {
     ...actual,
     api: {
       ...actual.api,
-      atlas: { ...actual.api.atlas, journal: mocks.journal, book: mocks.book, saveJournalChapter: mocks.save, updateJournalMembership: mocks.membership, updateJournalSettings: mocks.settings },
+      atlas: { ...actual.api.atlas, journal: mocks.journal, book: mocks.book, saveJournalChapter: mocks.save, answerJournalMembership: mocks.answer, updateJournalSettings: mocks.settings, journalPeople: mocks.people },
       shares: { ...actual.api.shares, listJournal: mocks.list },
     },
   };
@@ -33,19 +34,26 @@ const DOC = JSON.stringify({ version: 2, fillMode: 'assist', generatedDayKeys: [
 interface Setup {
   role: TripRole;
   enabled?: boolean;
-  useShared?: boolean | null;
+  joined?: boolean;
   canEdit?: boolean;
 }
 
 const chapter = (canEdit: boolean, isShared: boolean): JournalChapterDto =>
   ({ id: isShared ? 'ch-shared' : 'ch-own', tripId: TRIP, isShared, ownerUserId: null, schemaVersion: 2, documentJson: DOC, revision: 1, canEdit, updatedByUserId: null, updatedByDisplayName: null, createdAt: '', updatedAt: '' }) as JournalChapterDto;
 
-function journalResponse({ role, enabled = false, useShared = null, canEdit = true }: Setup): JournalResponseDto {
+function sharingOf({ role, enabled = false, joined = false }: Setup) {
+  const inSharedChapter = enabled && (role === 'Owner' || joined);
+  return sharingDto({ enabled, inSharedChapter, state: joined ? 'Joined' : enabled && role === 'Editor' ? 'Invited' : 'None', sharedWith: inSharedChapter ? ['Jonas'] : [] });
+}
+
+const changed = (setup: Setup): JournalChapterStateDto => ({ tripId: TRIP, sharing: sharingOf(setup), activeChapter: journalResponse(setup).trips[0].activeChapter! });
+
+function journalResponse({ role, enabled = false, joined = false, canEdit = true }: Setup): JournalResponseDto {
   const trip = {
     tripId: TRIP, title: 'Vienna', startDate: '2026-06-14', endDate: null, countries: [], note: '', imageAttachmentIds: [], canUploadPhotos: true, stops: [], images: [],
-    role, sharedJournalEnabled: enabled, useSharedJournal: useShared, ownerDisplayName: 'Lena Hofer',
+    role, sharing: sharingOf({ role, enabled, joined }), ownerDisplayName: 'Lena Hofer',
     days: [{ dayId: DAY0, dayNumber: 1, kind: 'Day', date: '2026-06-14', title: 'Old town', isUpcoming: false }],
-    activeChapter: chapter(canEdit, role === 'Owner' ? enabled : enabled && useShared === true),
+    activeChapter: chapter(canEdit, sharingOf({ role, enabled, joined }).inSharedChapter),
   } as unknown as JournalTripDto;
   return { trips: [trip], scratchedCount: 0, underFoilCount: 0, today: TODAY };
 }
@@ -69,6 +77,7 @@ beforeEach(() => {
   mocks.book.mockResolvedValue(bookDto);
   mocks.save.mockImplementation(async (_t: string, body: { documentJson: string; expectedRevision: number }) => ({ ...chapter(true, false), documentJson: body.documentJson, revision: body.expectedRevision + 1 }));
   mocks.list.mockResolvedValue([]);
+  mocks.people.mockResolvedValue({ sharingEnabled: true, people: [] });
 });
 afterEach(() => vi.clearAllMocks());
 
@@ -76,7 +85,7 @@ describe('Share and chapter settings in the header', () => {
   it('owner: one Share button after the mode slot, with no separate settings button', async () => {
     await mounted({ role: 'Owner' });
     const ids = [...screen.getByTestId('desk-actions').querySelectorAll('[data-fold-item]')].map((node) => (node as HTMLElement).dataset.foldItem);
-    expect(ids).toEqual(['status', 'mode', 'share']);
+    expect(ids).toEqual(['status', 'mode', 'together', 'share']);
     expect(header().getByTestId('share-open')).toHaveAccessibleName('Share');
     expect(header().queryByTestId('chapter-settings-open')).toBeNull();
   });
@@ -88,7 +97,7 @@ describe('Share and chapter settings in the header', () => {
     expect(within(popover).getByTestId('share-create')).toBeInTheDocument();
     const settings = within(popover).getByTestId('share-chapter-settings');
     expect(within(settings).getByRole('heading', { name: 'Chapter settings' })).toBeInTheDocument();
-    expect(within(settings).getByRole('switch', { name: 'Shared chapter' })).toBeInTheDocument();
+    expect(within(settings).queryByRole('switch')).toBeNull();
     expect(within(settings).getByTestId('chapter-fill-row')).toBeInTheDocument();
     const link = within(popover).getByTestId('open-trip');
     expect(link).toHaveAttribute('href', `/trips/${TRIP}`);
@@ -104,26 +113,20 @@ describe('Share and chapter settings in the header', () => {
     await waitFor(() => expect(header().getByTestId('share-open')).toHaveFocus());
   });
 
-  it('editor on a personal chapter gets both; a joined editor still gets Share, which only explains', async () => {
-    await mounted({ role: 'Editor', enabled: true, useShared: true });
+  it('a joined editor gets a Share that only explains, with the chapter settings', async () => {
+    await mounted({ role: 'Editor', enabled: true, joined: true });
     fireEvent.click(header().getByTestId('share-open'));
     expect(await screen.findByTestId('share-explain')).toHaveTextContent('Lena Hofer shares the shared chapter');
     await waitFor(() => expect(mocks.list).toHaveBeenCalledWith(TRIP));
     expect(screen.queryByTestId('share-form')).toBeNull();
-    expect(screen.queryByTestId('share-open-settings')).toBeNull();
     expect(header().queryByTestId('chapter-settings-open')).toBeNull();
-    const settings = within(screen.getByTestId('share-popover')).getByTestId('share-chapter-settings');
-    expect(within(settings).getByRole('radio', { name: /Shared/ })).toHaveAttribute('aria-checked', 'true');
+    expect(within(screen.getByTestId('share-popover')).getByTestId('chapter-fill-row')).toBeInTheDocument();
   });
 
-  it('an editor who has not chosen is told to choose first instead of being given a form the server would refuse', async () => {
-    await mounted({ role: 'Editor', enabled: true, useShared: null });
+  it('an invited editor can share their own chapter', async () => {
+    await mounted({ role: 'Editor', enabled: true });
     fireEvent.click(header().getByTestId('share-open'));
-    expect(await screen.findByTestId('share-choose')).toHaveTextContent('Choose your chapter first');
-    expect(screen.queryByTestId('share-form')).toBeNull();
-    await waitFor(() => expect(mocks.list).toHaveBeenCalledWith(TRIP));
-    const settings = within(screen.getByTestId('share-popover')).getByTestId('share-chapter-settings');
-    expect(within(settings).getAllByRole('radio')).toHaveLength(2);
+    expect(await screen.findByTestId('share-form')).toBeInTheDocument();
   });
 
   it('viewer: Share is disabled; the chapter settings button holds the fill row alone, with the Open trip link', async () => {
@@ -154,41 +157,38 @@ describe('Share and chapter settings in the header', () => {
     await waitFor(() => expect(header().getByTestId('share-open')).toHaveFocus());
   });
 
-  it('turning sharing on as the owner calls the settings endpoint and the card shows the switch on', async () => {
-    mocks.settings.mockResolvedValue({ tripId: TRIP, sharedJournalEnabled: true, useSharedJournal: true, activeChapter: chapter(true, true) } as JournalChapterStateDto);
+});
+
+describe('Together', () => {
+  it('sits left of Share, names the count and returns focus on Escape', async () => {
+    await mounted({ role: 'Owner', enabled: true });
+    const button = header().getByTestId('together-open');
+    expect(button).toHaveAccessibleName('Together: 2 in the shared chapter');
+    fireEvent.click(button);
+    const popover = await screen.findByTestId('together-popover');
+    expect(within(popover).getByRole('switch', { name: 'Shared chapter' })).toBeChecked();
+    fireEvent.keyDown(popover, { key: 'Escape' });
+    await waitFor(() => expect(header().getByTestId('together-open')).toHaveFocus());
+  });
+
+  it('turning sharing on calls the settings endpoint and the panel stays open with the switch on', async () => {
+    mocks.settings.mockResolvedValue(changed({ role: 'Owner', enabled: true }));
     await mounted({ role: 'Owner' });
     mocks.journal.mockResolvedValue(journalResponse({ role: 'Owner', enabled: true }));
-    fireEvent.click(header().getByTestId('share-open'));
+    fireEvent.click(header().getByTestId('together-open'));
     fireEvent.click(await screen.findByRole('switch', { name: 'Shared chapter' }));
     await waitFor(() => expect(mocks.settings).toHaveBeenCalledWith(TRIP, { sharedJournalEnabled: true }));
     await waitFor(() => expect(screen.getByRole('switch', { name: 'Shared chapter' })).toBeChecked());
   });
-});
 
-describe('opt-in banner', () => {
-  it('shows for an undecided editor while sharing is on, joins on one press and is gone afterwards', async () => {
-    mocks.membership.mockResolvedValue({ tripId: TRIP, sharedJournalEnabled: true, useSharedJournal: true, activeChapter: chapter(true, true) } as JournalChapterStateDto);
-    await mounted({ role: 'Editor', enabled: true, useShared: null });
-    const banner = await screen.findByTestId('opt-in-banner');
-    expect(banner).toHaveTextContent('Lena Hofer shared this chapter.');
-    mocks.journal.mockResolvedValue(journalResponse({ role: 'Editor', enabled: true, useShared: true }));
-    fireEvent.click(within(banner).getByRole('button', { name: 'Join shared chapter' }));
-    await waitFor(() => expect(mocks.membership).toHaveBeenCalledWith(TRIP, { useSharedJournal: true }));
-    await waitFor(() => expect(screen.queryByTestId('opt-in-banner')).toBeNull());
-    expect(screen.getByTestId('book')).toHaveFocus();
+  it('is not offered to an editor while nothing is shared, nor on the cover', async () => {
+    await mounted({ role: 'Editor' });
+    expect(header().queryByTestId('together-open')).toBeNull();
   });
 
-  it.each([
-    ['a viewer', { role: 'Viewer', enabled: true } as Setup],
-    ['an editor who chose already', { role: 'Editor', enabled: true, useShared: false } as Setup],
-  ])('does not show for %s', async (_name, setup) => {
-    await mounted(setup);
-    expect(screen.queryByTestId('opt-in-banner')).toBeNull();
-  });
-
-  it('is not on the cover', async () => {
-    await mounted({ role: 'Editor', enabled: true, useShared: null }, { atCover: true });
-    expect(screen.queryByTestId('opt-in-banner')).toBeNull();
+  it('is not on the cover for an owner', async () => {
+    await mounted({ role: 'Owner', enabled: true }, { atCover: true });
+    expect(header().queryByTestId('together-open')).toBeNull();
   });
 });
 
@@ -237,8 +237,13 @@ describe('on the phone', () => {
     expect(await screen.findByTestId('chapter-settings-sheet')).toBeInTheDocument();
   });
 
-  it('shows the opt-in as a card', async () => {
-    await mounted({ role: 'Editor', enabled: true, useShared: null }, { desktop: false });
-    expect(await screen.findByTestId('opt-in-banner')).toHaveAttribute('data-layout', 'card');
+  it('opens Together from the menu sheet and gives focus back to the menu button', async () => {
+    await mounted({ role: 'Editor', enabled: true, joined: true }, { desktop: false });
+    openMenu();
+    fireEvent.click(await screen.findByTestId('phone-menu-together'));
+    const sheet = await screen.findByTestId('together-sheet');
+    expect(sheet).toHaveTextContent('You are in the shared chapter');
+    fireEvent.keyDown(sheet, { key: 'Escape' });
+    await waitFor(() => expect(screen.getByTestId('phone-menu')).toHaveFocus());
   });
 });

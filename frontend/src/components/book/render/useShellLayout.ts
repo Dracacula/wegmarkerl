@@ -12,15 +12,13 @@ interface ShellLayoutInput {
   leaves: number;
   footSpace: number;
   hasHeader: boolean;
-  hasBanner: boolean;
   hasTrayBelow: boolean;
   hasSlipAbove: boolean;
 }
 
-export function useShellLayout({ mode, landscapePhone, design, leaves, footSpace, hasHeader, hasBanner, hasTrayBelow, hasSlipAbove }: ShellLayoutInput) {
+export function useShellLayout({ mode, landscapePhone, design, leaves, footSpace, hasHeader, hasTrayBelow, hasSlipAbove }: ShellLayoutInput) {
   const desk = useDeskViewport();
   const header = useBoxHeight(hasHeader);
-  const banner = useBoxHeight(hasBanner);
   const tray = useBoxHeight(hasTrayBelow);
   const { room: trayRoom, onPress } = useTrayRoom(tray.height);
 
@@ -29,14 +27,13 @@ export function useShellLayout({ mode, landscapePhone, design, leaves, footSpace
   const scale = computeBookScale(desk.viewport, mode, {
     ...chrome,
     frameH: 2 * BOOK_FRAME.margin,
-    top: chrome.top + bandSpace + header.height + banner.height,
+    top: chrome.top + bandSpace + header.height,
     bottom: chrome.bottom + footSpace + trayRoom,
   });
 
   return {
     deskRef: desk.ref,
     headerRef: header.ref,
-    bannerRef: banner.ref,
     trayRef: tray.ref,
     trayHeight: tray.height,
     trayRoom,

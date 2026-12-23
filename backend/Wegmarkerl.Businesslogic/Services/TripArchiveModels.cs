@@ -41,7 +41,7 @@ internal sealed record ExportMemberData(
     Guid UserId,
     TripRole Role,
     DateTimeOffset AddedAt,
-    bool? UseSharedJournal = null);
+    JournalMemberState JournalState = JournalMemberState.None);
 
 internal sealed record ExportTripJournalChapterData(
     int SchemaVersion,
@@ -51,6 +51,10 @@ internal sealed record ExportJournalChapterData(
     Guid Id,
     Guid TripId,
     Guid? OwnerUserId,
+    JournalChapterState State,
+    DateTimeOffset? ArchivedAt,
+    JournalCopyReason? CopyReason,
+    Guid? CopyCausedByUserId,
     int SchemaVersion,
     string DocumentJson,
     int Revision,
@@ -62,6 +66,10 @@ internal sealed record ExportJournalChapterData(
         c.Id,
         c.TripId,
         c.OwnerUserId,
+        c.State,
+        c.ArchivedAt,
+        c.CopyReason,
+        c.CopyCausedByUserId,
         c.SchemaVersion,
         c.DocumentJson,
         c.Revision,

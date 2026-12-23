@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { useTranslation } from 'react-i18next';
 import { useOptionalAuth } from '@/app/AuthContext';
 import { api } from '@/lib/api';
+import type { JournalArchivedChapterDto } from '@/lib/types';
+import { ArchivedChapterView } from './render/archive/ArchivedChapterView';
 import { LANDSCAPE_PHONE } from './config/shell';
 import { footSpace } from './domain/bookLayout';
 import {
@@ -14,6 +16,7 @@ import {
   type TabItem,
 } from './domain/bookNavigation';
 import { contentsRows, leafIndexOf, type BookLeaf } from './domain/bookSequence';
+import { sharingFactsOf } from './domain/chapterSharing';
 import { resolveChapterTabs } from './domain/chapterTabs';
 import { visiblePages } from './domain/visiblePages';
 import { usePageManagement } from './edit/usePageManagement';
@@ -55,6 +58,9 @@ import { useBookTurning } from './render/useBookTurning';
 import { useOpenLeaf } from './render/useOpenLeaf';
 import { UnsavedDialog } from './render/UnsavedDialog';
 import { useChapterSharingChrome } from './render/useChapterSharingChrome';
+import { ChapterNote } from './render/note/ChapterNote';
+import { noteOf } from './render/note/noteModel';
+import { useLeaveDesign } from './render/note/useLeaveDesign';
 
 const LANDSCAPE_HEADER_VARS = { '--header-height': `${LANDSCAPE_PHONE.headerH}px`, '--mobile-header-height': `${LANDSCAPE_PHONE.headerH}px` } as CSSProperties;
 
@@ -81,6 +87,9 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
   const { mode, trayDock, landscapePhone } = useBookLayout();
 
   const lightbox = useLightbox();
+  const [reading, setReading] = useState<JournalArchivedChapterDto | null>(null);
+  /** Set while the contents page lists the archive. */
+  const [contentsArchive, setContentsArchive] = useState<{ readChapterId?: string } | null>(null);
   const [chapterListRequest, setChapterListRequest] = useState(0);
   const lastChapterId = useRef<string | undefined>(undefined);
 
@@ -100,7 +109,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
     mode,
     index,
     setLeafKey,
-    paused: lightbox.isOpen,
+    paused: lightbox.isOpen || reading !== null,
     onKey: (event) => designKey.current(event),
     gestureContext,
   });
@@ -108,7 +117,11 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
   const photos = usePhotoPicker({ trips, uploadPhoto: bookState.uploadPhoto });
   const visible = visiblePages(view, chapter);
   const edits = useBookEdits({ ...bookState, pickPhoto: photos.open, fitPhoto: photos.fit, displayName });
-  useHistoryShortcuts({ history: bookState.history, paused: lightbox.isOpen });
+  useHistoryShortcuts({ history: bookState.history, paused: lightbox.isOpen || reading !== null });
+  const contentsShown = shown.some((leaf) => leaf.kind === 'contents');
+  useEffect(() => {
+    if (!contentsShown) setContentsArchive(null);
+  }, [contentsShown]);
   const trayVariant = trayDock === 'side' ? 'side' : mode === 'spread' ? 'desk' : 'sheet';
   useBookFoil(book.doc.cover);
   const chapterLooks = resolveChapterTabs(book.doc, trips.map((trip) => trip.tripId));
@@ -145,6 +158,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
     mode,
     design: design.design,
     openFillMode: pages.openFillMode,
+    onReadArchived: setReading,
   });
   const visibleChapters = syncEntries(
     visible.map((v) => v.tripId),
@@ -156,6 +170,13 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
   designKey.current = design.handleKey;
   gestureContext.current = { hasSelection };
 
+  const chapterLeaf = [view.right, view.left].find((leaf) => leaf?.tripId && sharingFactsOf(trips.find((trip) => trip.tripId === leaf.tripId), leaf.kind).onChapterPage);
+  const chapterTrip = trips.find((trip) => trip.tripId === chapterLeaf?.tripId);
+  const note = noteOf(chapterTrip, chapterLeaf?.kind);
+  useLeaveDesign(chapterTrip, design.design, design.setMode);
+  const openTogether = useRef(sharingChrome.openTogether);
+  openTogether.current = sharingChrome.openTogether;
+
   const commitHistory = history.commit;
   const fitPhoto = useRef(design.fitPhoto);
   fitPhoto.current = design.fitPhoto;
@@ -165,6 +186,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
       openCountry: (code) => onNavigateToAtlas(code),
       commitEdit: commitHistory,
       fitPhoto: (attachmentId) => fitPhoto.current(attachmentId),
+      openTogether: () => openTogether.current(),
     }),
     [onNavigateToAtlas, commitHistory, lightbox.open]
   );
@@ -173,6 +195,30 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
   useChapterNews(trips.find((trip) => openTripIds.includes(trip.tripId) && trip.activeChapter?.isShared), chapter);
 
   if (isLoading || isError) return bookStatus(t, renderHeader?.({}), isLoading);
+
+  if (reading) {
+    return (
+      <>
+        <ArchivedChapterView
+          chapter={reading}
+          trip={trips.find((trip) => trip.tripId === reading.tripId)}
+          book={book.doc}
+          displayName={displayName}
+          today={today}
+          mode={mode}
+          landscapePhone={landscapePhone}
+          renderHeader={renderHeader}
+          app={app}
+          openCountry={onNavigateToAtlas}
+          onClose={() => {
+            setReading(null);
+            if (!contentsArchive) openTogether.current('archive');
+          }}
+        />
+        <UnsavedDialog blocker={blocker} />
+      </>
+    );
+  }
 
   const tripById = new Map(trips.map((trip) => [trip.tripId, trip]));
 
@@ -197,8 +243,19 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
     edits: design.design ? edits : undefined,
     onCoverTab: design.design ? coverToolbox.requestTab : undefined,
     decor: frontDecor(chapter, design),
+    archive: {
+      count: trips.reduce((sum, trip) => sum + (trip.sharing?.archivedChapterCount ?? 0), 0),
+      open: contentsArchive !== null,
+      readChapterId: contentsArchive?.readChapterId,
+      onOpen: () => setContentsArchive({}),
+      onClose: () => setContentsArchive(null),
+      onRead: (archived) => {
+        setContentsArchive({ readChapterId: archived.chapterId });
+        setReading(archived);
+      },
+    },
   };
-  const renderLeaf = journalLeafRenderer({ front, tripById, chapter, today, design, limitNote: pages.limitNote });
+  const renderLeaf = journalLeafRenderer({ front, tripById, chapter, today, design, limitNote: pages.limitNote, lostEditsIn: bookState.lostEditsIn });
 
   const title = activeTrip ? chapterTitle(activeTrip, book.doc) : contentsActive ? t('book.tabs.contents') : t('book.crumb.root');
   const chapterNumber = activeTrip ? trips.indexOf(activeTrip) + 1 : 0;
@@ -257,7 +314,21 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
           {...shell}
           stack={stack}
           header={phone.header}
-          banner={sharingChrome.banner}
+          card={
+            chapterTrip &&
+            note && (
+              <ChapterNote
+                trip={chapterTrip}
+                note={note}
+                chapterOf={chapter}
+                mode={mode}
+                side={chapterLeaf === view.left ? 'left' : 'right'}
+                alone={!shell.leftVoid && !(view.left && view.right)}
+                lost={bookState.lostEditsIn === chapterTrip.tripId}
+                hidden={Boolean(turning)}
+              />
+            )
+          }
           leftFlag={mode === 'spread' ? flagOf(view.left) : undefined}
           rightFlag={mode === 'spread' ? flagOf(view.right) : undefined}
           pageLabel={pageText}

@@ -12,6 +12,7 @@ import { PAGE_H } from '../config/stage';
 import { patchPageElement } from '../domain/patchElement';
 import { commitElement } from '../domain/reparent';
 import { JOURNAL_QUERY_KEY } from '@/lib/atlasCache';
+import { sharingDto, waitingCopyDto } from '../membership.testutil';
 import { useBook } from './useBook';
 
 const mocks = vi.hoisted(() => ({
@@ -20,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   saveBook: vi.fn(),
   saveChapter: vi.fn(),
   upload: vi.fn(),
+  waitingCopy: vi.fn(),
 }));
 
 vi.mock('@/lib/api', async (importOriginal) => {
@@ -34,6 +36,7 @@ vi.mock('@/lib/api', async (importOriginal) => {
         book: mocks.book,
         saveBook: mocks.saveBook,
         saveJournalChapter: mocks.saveChapter,
+        waitingJournalCopy: mocks.waitingCopy,
       },
       attachments: { ...actual.api.attachments, upload: mocks.upload },
     },
@@ -338,6 +341,69 @@ describe('useBook chapter sync', () => {
     await act(() => result.current.book.flush());
     expect(result.current.book.status).toBe('conflict');
     expect(result.current.book.conflict?.latestRevision).toBe(9);
+  });
+});
+
+describe('useBook when the shared chapter is no longer mine', () => {
+  const together = (): JournalResponseDto => {
+    const journal = journalResponse();
+    const [trip] = journal.trips;
+    return { ...journal, trips: [{ ...trip, role: 'Editor', sharing: sharingDto({ state: 'Joined', inSharedChapter: true }), activeChapter: { ...trip.activeChapter!, isShared: true } }] };
+  };
+  const removed = (): JournalResponseDto => {
+    const journal = together();
+    return { ...journal, trips: [{ ...journal.trips[0], sharing: sharingDto({ state: 'Removed', waitingCopy: waitingCopyDto() }), activeChapter: null }] };
+  };
+  const copyPages = (x: number): JournalPageDocV2[] => [
+    { id: 'op', kind: 'opener', arrangedBy: 'auto', elements: [] },
+    { id: 'd0', kind: 'day', dayId: DAY0, dayNumber: 1, arrangedBy: 'auto', elements: [legacyNote, sticker('s1', 60), sticker('theirs', x)] },
+    { id: 'd1', kind: 'day', dayId: DAY1, dayNumber: 2, arrangedBy: 'auto', elements: [] },
+  ];
+  const copy = (revision: number, x = 5) => ({ ...chapterDto(chapterJson(copyPages(x)), revision), id: 'copy' });
+
+  async function typeThenGetRemoved() {
+    mocks.journal.mockResolvedValue(together());
+    const view = await mount();
+    mocks.journal.mockResolvedValue(removed());
+    mocks.saveChapter.mockImplementation(async (_trip: string, body: { chapterId: string; expectedRevision: number; documentJson: string }) => {
+      if (body.chapterId === 'ch-1') throw new ApiError(403, 'no longer yours');
+      return { ...copy(body.expectedRevision + 1), documentJson: body.documentJson };
+    });
+    act(() => view.result.current.chapter(TRIP)!.update((d) => patchPageElement(d, 1, 's1', (el) => ({ ...el, x: 33 }) as JournalElement), { immediate: true }));
+    return view;
+  }
+  const savesTo = (id: string) => mocks.saveChapter.mock.calls.filter((call) => call[1].chapterId === id);
+
+  it('puts the refused edit into the waiting copy, next to what the copy holds, and never sends it to the shared chapter again', async () => {
+    mocks.waitingCopy.mockResolvedValue(copy(1));
+    const { result } = await typeThenGetRemoved();
+
+    await waitFor(() => expect(savesTo('copy')).toHaveLength(1));
+    const elements = JSON.parse(savesTo('copy')[0][1].documentJson).pages[1].elements as JournalElement[];
+    expect(elements.find((e) => e.id === 's1')).toMatchObject({ x: 33 });
+    expect(elements.some((e) => e.id === 'theirs')).toBe(true);
+    expect(savesTo('ch-1')).toHaveLength(1);
+    expect(result.current.chapter(TRIP)).toBeUndefined();
+    expect(result.current.lostEditsIn).toBeNull();
+  });
+
+  it('says so when the copy does not take the edit either', async () => {
+    mocks.waitingCopy.mockRejectedValue(new ApiError(404, 'no copy'));
+    const { result } = await typeThenGetRemoved();
+
+    await waitFor(() => expect(result.current.lostEditsIn).toBe(TRIP));
+    expect(savesTo('copy')).toHaveLength(0);
+  });
+
+  it('writes nothing to the copy when there was nothing unsaved', async () => {
+    mocks.journal.mockResolvedValue(together());
+    const { result, client } = await mount();
+    mocks.journal.mockResolvedValue(removed());
+    await act(async () => void (await client.invalidateQueries({ queryKey: JOURNAL_QUERY_KEY })));
+
+    await waitFor(() => expect(result.current.chapter(TRIP)).toBeUndefined());
+    expect(mocks.saveChapter).not.toHaveBeenCalled();
+    expect(mocks.waitingCopy).not.toHaveBeenCalled();
   });
 });
 

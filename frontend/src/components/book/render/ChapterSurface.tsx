@@ -1,4 +1,4 @@
-import type { ReactNode, RefObject } from 'react';
+import { useLayoutEffect, type ReactNode, type RefObject } from 'react';
 import { DialogContent, DialogDescription, DialogRoot, DialogTitle, PopoverContent, PopoverRoot, PopoverTrigger } from '@/components/ui';
 import { SHARE_SURFACE } from '../config/sharing';
 import { CHROME_TITLE } from '../config/shell';
@@ -56,6 +56,10 @@ interface PopoverProps extends Omit<SurfaceProps, 'children'> {
 
 export function ChapterPopover({ open, onOpenChange, trigger, design, tripHref, title, subtitle, testId, onEscapeKeyDown, children }: PopoverProps) {
   const surface = useSurfaceOffset(design);
+  // A surface opened from elsewhere never passes through onOpenChange.
+  useLayoutEffect(() => {
+    if (open) surface.measure();
+  }, [open]);
   const leaveFor: LeaveFor = (openNext) => {
     onOpenChange(false);
     openNext(surface.trigger.current);

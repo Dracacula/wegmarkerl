@@ -16,114 +16,99 @@ public sealed class JournalService(
 {
     private const int MaxSaveAttempts = 3;
 
-    public static bool ShouldUseSharedChapter(bool sharedJournalEnabled, TripRole role, bool? useSharedJournal) =>
-        sharedJournalEnabled &&
-        (role == TripRole.Owner || (role == TripRole.Editor && useSharedJournal == true));
-
-    public static bool CanEditChapter(
-        JournalChapter chapter,
-        bool sharedJournalEnabled,
-        TripRole role,
-        bool? useSharedJournal,
-        Guid userId)
+    internal sealed record Membership(Guid TripId, Guid UserId, TripRole Role, bool SharingEnabled, JournalMemberState State)
     {
-        if (chapter.OwnerUserId is null)
-        {
-            return ShouldUseSharedChapter(sharedJournalEnabled, role, useSharedJournal);
-        }
+        public bool InSharedChapter => JournalMembershipRules.IsInSharedChapter(SharingEnabled, Role, State);
 
-        return chapter.OwnerUserId == userId;
+        public bool CanEdit(JournalChapter chapter) =>
+            chapter.OwnerUserId is null
+                ? InSharedChapter
+                : chapter.OwnerUserId == UserId && chapter.State != JournalChapterState.Archived;
     }
 
-    public async Task<(JournalChapterDto Chapter, JournalDocument Document)> EnsureAndGetActiveChapterAsync(
-        Guid tripId,
-        Guid userId,
-        TripRole role,
-        bool sharedJournalEnabled,
-        bool? useSharedJournal,
+    internal async Task<Membership> LoadMembershipAsync(Guid tripId, Guid userId, CancellationToken cancellationToken) =>
+        await (
+            from m in db.TripMembers.AsNoTracking()
+            where m.TripId == tripId && m.UserId == userId
+            join t in db.Trips.AsNoTracking() on m.TripId equals t.Id
+            select new Membership(t.Id, m.UserId, m.Role, t.SharedJournalEnabled, m.JournalState))
+            .FirstOrDefaultAsync(cancellationToken)
+        ?? throw new ForbiddenException("You do not have access to this trip.");
+
+    /// Both parts are null while a copy waits to be taken: the person then has no active chapter.
+    internal async Task<(JournalChapterDto? Chapter, JournalDocument? Document)> EnsureAndGetActiveChapterAsync(
+        Membership membership,
         JournalAutoFillContext autoFillContext,
         IReadOnlyDictionary<Guid, string>? displayNamesByUserId = null,
         CancellationToken cancellationToken = default)
     {
-        var useShared = ShouldUseSharedChapter(sharedJournalEnabled, role, useSharedJournal);
-        Guid? targetOwnerUserId = useShared ? null : userId;
+        var (tripId, userId) = (membership.TripId, membership.UserId);
 
         for (var attempt = 0; attempt < MaxSaveAttempts; attempt++)
         {
-            var existing = await FindChapterAsync(tripId, targetOwnerUserId, cancellationToken);
-            var existingDoc = existing is null ? null : JournalDocumentJson.TryDeserialize(existing.DocumentJson);
-            var fillResult = JournalAutoFillRules.EnsureAutoFilled(existingDoc, autoFillContext);
-
+            var existing = await FindActiveChapterAsync(membership, cancellationToken);
             if (existing is null)
             {
-                var now = timeProvider.GetUtcNow();
-                var created = JournalChapterFactory.Create(
+                // The caller may have read the membership before someone joined, left or switched sharing.
+                var current = await LoadMembershipAsync(tripId, userId, cancellationToken);
+                if (current != membership)
+                {
+                    membership = current;
+                    existing = await FindActiveChapterAsync(membership, cancellationToken);
+                }
+            }
+
+            if (existing is null && !membership.InSharedChapter
+                && await db.JournalChapters.AnyAsync(
+                    c => c.TripId == tripId && c.OwnerUserId == userId && c.State == JournalChapterState.Waiting,
+                    cancellationToken))
+            {
+                return (null, null);
+            }
+
+            var existingDoc = existing is null ? null : JournalDocumentJson.TryDeserialize(existing.DocumentJson);
+            var fillResult = JournalAutoFillRules.EnsureAutoFilled(existingDoc, autoFillContext);
+            var chapter = existing;
+
+            if (chapter is null)
+            {
+                chapter = JournalChapterFactory.Create(
                     tripId,
-                    targetOwnerUserId,
+                    membership.InSharedChapter ? null : userId,
                     JournalDocumentJson.Serialize(fillResult.Document),
                     JournalDocumentValidator.CurrentSchemaVersion,
                     userId,
-                    now);
-                db.JournalChapters.Add(created);
-
-                try
-                {
-                    await db.SaveChangesAsync(cancellationToken);
-                    var dto = await ToChapterDtoAsync(
-                        created,
-                        canEdit: true,
-                        displayNamesByUserId,
-                        cancellationToken);
-                    return (dto, fillResult.Document);
-                }
-                catch (DbUpdateException)
-                {
-                    db.Entry(created).State = EntityState.Detached;
-                    if (attempt == MaxSaveAttempts - 1)
-                    {
-                        throw;
-                    }
-                }
+                    timeProvider.GetUtcNow());
+                db.JournalChapters.Add(chapter);
             }
             else if (fillResult.Changed)
             {
-                existing.Write(
+                chapter.Write(
                     JournalDocumentJson.Serialize(fillResult.Document),
                     timeProvider.GetUtcNow(),
                     schemaVersion: JournalDocumentValidator.CurrentSchemaVersion);
-
-                try
-                {
-                    await db.SaveChangesAsync(cancellationToken);
-                    var dto = await ToChapterDtoAsync(
-                        existing,
-                        CanEditChapter(existing, sharedJournalEnabled, role, useSharedJournal, userId),
-                        displayNamesByUserId,
-                        cancellationToken);
-                    return (dto, fillResult.Document);
-                }
-                catch (DbUpdateConcurrencyException)
-                {
-                    db.Entry(existing).State = EntityState.Detached;
-                    if (attempt == MaxSaveAttempts - 1)
-                    {
-                        throw;
-                    }
-                }
             }
-            else
+
+            try
             {
-                var dto = await ToChapterDtoAsync(
-                    existing,
-                    CanEditChapter(existing, sharedJournalEnabled, role, useSharedJournal, userId),
-                    displayNamesByUserId,
-                    cancellationToken);
+                await db.SaveChangesAsync(cancellationToken);
+                var dto = await ToChapterDtoAsync(chapter, canEdit: true, displayNamesByUserId, cancellationToken);
                 return (dto, fillResult.Document);
+            }
+            catch (DbUpdateException) when (attempt < MaxSaveAttempts - 1)
+            {
+                db.Entry(chapter).State = EntityState.Detached;
             }
         }
 
         throw new ConflictException("Unable to initialize journal chapter due to concurrent updates.");
     }
+
+    private Task<JournalChapter?> FindActiveChapterAsync(Membership membership, CancellationToken cancellationToken) =>
+        membership.InSharedChapter
+            ? JournalChapterMoves.FindSharedAsync(db, membership.TripId, cancellationToken)
+            : JournalChapterMoves.FindOwnAsync(
+                db, membership.TripId, membership.UserId, JournalChapterState.Active, cancellationToken);
 
     public async Task<JournalChapterDto> SaveChapterAsync(
         Guid tripId,
@@ -131,28 +116,20 @@ public sealed class JournalService(
         SaveJournalChapterRequest request,
         CancellationToken cancellationToken = default)
     {
-        var role = await auth.EnsureCanReadAsync(tripId, userId, cancellationToken);
-
+        await auth.EnsureCanReadAsync(tripId, userId, cancellationToken);
         EnsureChapterReference(request.ChapterId, request.ExpectedRevision, "ExpectedRevision");
 
-        var trip = await LoadJournalSharingAsync(tripId, cancellationToken);
-
-        var member = await LoadMemberAsync(tripId, userId, cancellationToken);
-
+        var membership = await LoadMembershipAsync(tripId, userId, cancellationToken);
         var chapter = await db.JournalChapters
             .FirstOrDefaultAsync(c => c.Id == request.ChapterId && c.TripId == tripId, cancellationToken)
             ?? throw new NotFoundException("Journal chapter not found.");
-
-        if (!CanEditChapter(chapter, trip.SharedJournalEnabled, role, member.UseSharedJournal, userId))
-        {
-            throw new ForbiddenException("You do not have permission to edit this journal chapter.");
-        }
+        EnsureCanEditChapter(membership, chapter);
 
         var validated = await ValidateIncomingDocumentAsync(chapter, request.DocumentJson, cancellationToken);
 
         if (chapter.Revision != request.ExpectedRevision)
         {
-            throw await ConflictAsync(chapter, canEdit: true, cancellationToken);
+            throw await ConflictAsync(tripId, userId, request.ChapterId, cancellationToken);
         }
 
         chapter.Write(
@@ -168,14 +145,7 @@ public sealed class JournalService(
         catch (DbUpdateConcurrencyException)
         {
             db.Entry(chapter).State = EntityState.Detached;
-            var latest = await db.JournalChapters
-                .AsNoTracking()
-                .FirstOrDefaultAsync(c => c.Id == request.ChapterId && c.TripId == tripId, cancellationToken)
-                ?? throw new NotFoundException("Journal chapter not found.");
-            throw await ConflictAsync(
-                latest,
-                CanEditChapter(latest, trip.SharedJournalEnabled, role, member.UseSharedJournal, userId),
-                cancellationToken);
+            throw await ConflictAsync(tripId, userId, request.ChapterId, cancellationToken);
         }
 
         return await ToChapterDtoAsync(chapter, canEdit: true, null, cancellationToken);
@@ -189,37 +159,36 @@ public sealed class JournalService(
         int revision,
         CancellationToken cancellationToken = default)
     {
-        var role = await auth.EnsureCanReadAsync(tripId, userId, cancellationToken);
+        await auth.EnsureCanReadAsync(tripId, userId, cancellationToken);
         EnsureChapterReference(chapterId, revision, "Revision");
 
-        var trip = await LoadJournalSharingAsync(tripId, cancellationToken);
-        var member = await LoadMemberAsync(tripId, userId, cancellationToken);
-        Guid? ownerUserId = ShouldUseSharedChapter(trip.SharedJournalEnabled, role, member.UseSharedJournal) ? null : userId;
-
-        var active = await db.JournalChapters
+        var membership = await LoadMembershipAsync(tripId, userId, cancellationToken);
+        Guid? ownerUserId = membership.InSharedChapter ? null : userId;
+        var active = db.JournalChapters
             .AsNoTracking()
-            .Where(c => c.TripId == tripId && c.OwnerUserId == ownerUserId)
-            .Select(c => new { c.Id, c.Revision })
-            .FirstOrDefaultAsync(cancellationToken);
-        if (active?.Id != chapterId)
-        {
-            throw new NotFoundException("Journal chapter not found.");
-        }
+            .Where(c => c.Id == chapterId
+                && c.TripId == tripId
+                && c.OwnerUserId == ownerUserId
+                && c.State == JournalChapterState.Active);
 
-        if (active.Revision == revision)
+        var activeRevision = await active.Select(c => (int?)c.Revision).FirstOrDefaultAsync(cancellationToken)
+            ?? throw new NotFoundException("Journal chapter not found.");
+        if (activeRevision == revision)
         {
             return null;
         }
 
-        var chapter = await db.JournalChapters
-            .AsNoTracking()
-            .FirstOrDefaultAsync(c => c.Id == chapterId && c.TripId == tripId, cancellationToken)
+        var chapter = await active.FirstOrDefaultAsync(cancellationToken)
             ?? throw new NotFoundException("Journal chapter not found.");
-        return await ToChapterDtoAsync(
-            chapter,
-            CanEditChapter(chapter, trip.SharedJournalEnabled, role, member.UseSharedJournal, userId),
-            null,
-            cancellationToken);
+        return await ToChapterDtoAsync(chapter, canEdit: true, null, cancellationToken);
+    }
+
+    private static void EnsureCanEditChapter(Membership membership, JournalChapter chapter)
+    {
+        if (!membership.CanEdit(chapter))
+        {
+            throw new ForbiddenException("You do not have permission to edit this journal chapter.");
+        }
     }
 
     private static void EnsureChapterReference(Guid chapterId, int revision, string revisionName)
@@ -234,22 +203,6 @@ public sealed class JournalService(
             throw new ValidationException($"{revisionName} must be at least 1.");
         }
     }
-
-    internal sealed record JournalSharing(Guid Id, bool SharedJournalEnabled);
-
-    internal async Task<JournalSharing> LoadJournalSharingAsync(Guid tripId, CancellationToken cancellationToken) =>
-        await db.Trips
-            .AsNoTracking()
-            .Where(t => t.Id == tripId)
-            .Select(t => new JournalSharing(t.Id, t.SharedJournalEnabled))
-            .FirstOrDefaultAsync(cancellationToken)
-        ?? throw new NotFoundException("Trip not found.");
-
-    internal async Task<TripMember> LoadMemberAsync(Guid tripId, Guid userId, CancellationToken cancellationToken) =>
-        await db.TripMembers
-            .AsNoTracking()
-            .FirstOrDefaultAsync(m => m.TripId == tripId && m.UserId == userId, cancellationToken)
-        ?? throw new ForbiddenException("You do not have access to this trip.");
 
     /// The document to store: validated against the trip, with the server-owned parts of the stored one carried over.
     private async Task<JournalDocument> ValidateIncomingDocumentAsync(
@@ -279,13 +232,23 @@ public sealed class JournalService(
         return validated;
     }
 
+    // Reads membership and chapter again: someone removed in the meantime must not get the latest shared document.
     private async Task<JournalConflictException> ConflictAsync(
-        JournalChapter latest,
-        bool canEdit,
-        CancellationToken cancellationToken) =>
-        new(
+        Guid tripId,
+        Guid userId,
+        Guid chapterId,
+        CancellationToken cancellationToken)
+    {
+        var membership = await LoadMembershipAsync(tripId, userId, cancellationToken);
+        var latest = await db.JournalChapters
+            .AsNoTracking()
+            .FirstOrDefaultAsync(c => c.Id == chapterId && c.TripId == tripId, cancellationToken)
+            ?? throw new NotFoundException("Journal chapter not found.");
+        EnsureCanEditChapter(membership, latest);
+        return new JournalConflictException(
             "This journal chapter was updated by someone else.",
-            await ToChapterDtoAsync(latest, canEdit, null, cancellationToken));
+            await ToChapterDtoAsync(latest, canEdit: true, null, cancellationToken));
+    }
 
     // Drop only ids with no attachment row (deleted meanwhile); foreign ids must still reach the validator.
     private async Task<string?> DropDeletedImageReferencesAsync(string? documentJson, CancellationToken cancellationToken)
@@ -313,198 +276,10 @@ public sealed class JournalService(
             : documentJson;
     }
 
-    public async Task<JournalChapterStateDto> UpdateSettingsAsync(
-        Guid tripId,
-        Guid userId,
-        bool sharedJournalEnabled,
-        CancellationToken cancellationToken = default)
-    {
-        await auth.EnsureIsOwnerAsync(tripId, userId, cancellationToken);
-
-        var trip = await db.Trips
-            .FirstOrDefaultAsync(t => t.Id == tripId, cancellationToken)
-            ?? throw new NotFoundException("Trip not found.");
-
-        var members = await db.TripMembers
-            .Where(m => m.TripId == tripId)
-            .ToListAsync(cancellationToken);
-
-        var ownerMember = members.FirstOrDefault(m => m.UserId == userId)
-            ?? throw new ForbiddenException("Owner permissions are required.");
-
-        var chapters = await db.JournalChapters
-            .Where(c => c.TripId == tripId)
-            .ToListAsync(cancellationToken);
-
-        var sharedChapter = chapters.FirstOrDefault(c => c.OwnerUserId is null);
-        var ownerPersonal = chapters.FirstOrDefault(c => c.OwnerUserId == userId);
-        var now = timeProvider.GetUtcNow();
-
-        var activeChapter = sharedJournalEnabled
-            ? await EnableSharedAsync(trip, ownerMember, sharedChapter, ownerPersonal, userId, now, cancellationToken)
-            : await DisableSharedAsync(trip, members, chapters, sharedChapter, ownerPersonal, userId, now, cancellationToken);
-
-        await db.SaveChangesAsync(cancellationToken);
-
-        var chapterDto = await ToChapterDtoAsync(activeChapter, canEdit: true, null, cancellationToken);
-        return new JournalChapterStateDto(
-            tripId,
-            trip.SharedJournalEnabled,
-            ownerMember.UseSharedJournal,
-            chapterDto);
-    }
-
-    private async Task<JournalChapter> EnableSharedAsync(
-        Trip trip,
-        TripMember ownerMember,
-        JournalChapter? sharedChapter,
-        JournalChapter? ownerPersonal,
-        Guid userId,
-        DateTimeOffset now,
-        CancellationToken cancellationToken)
-    {
-        trip.SharedJournalEnabled = true;
-        ownerMember.UseSharedJournal = true;
-
-        if (sharedChapter is null)
-        {
-            string initialJson;
-            int schemaVersion;
-            if (ownerPersonal is not null)
-            {
-                initialJson = ownerPersonal.DocumentJson;
-                schemaVersion = ownerPersonal.SchemaVersion;
-            }
-            else
-            {
-                initialJson = await NewDocumentJsonAsync(trip.Id, userId, cancellationToken);
-                schemaVersion = JournalDocumentValidator.CurrentSchemaVersion;
-            }
-
-            sharedChapter = JournalChapterFactory.Create(trip.Id, null, initialJson, schemaVersion, userId, now);
-            db.JournalChapters.Add(sharedChapter);
-            return sharedChapter;
-        }
-
-        var autoFill = await BuildAutoFillContextAsync(trip.Id, userId, cancellationToken);
-        var existingDoc = JournalDocumentJson.TryDeserialize(sharedChapter.DocumentJson);
-        var result = JournalAutoFillRules.EnsureAutoFilled(existingDoc, autoFill);
-        if (result.Changed)
-        {
-            sharedChapter.Write(JournalDocumentJson.Serialize(result.Document), now);
-        }
-
-        return sharedChapter;
-    }
-
-    private async Task<JournalChapter> DisableSharedAsync(
-        Trip trip,
-        IReadOnlyList<TripMember> members,
-        IReadOnlyList<JournalChapter> chapters,
-        JournalChapter? sharedChapter,
-        JournalChapter? ownerPersonal,
-        Guid userId,
-        DateTimeOffset now,
-        CancellationToken cancellationToken)
-    {
-        var wasEnabled = trip.SharedJournalEnabled;
-        trip.SharedJournalEnabled = false;
-
-        if (sharedChapter is not null && wasEnabled)
-        {
-            // Switching off never overwrites a personal chapter.
-            var withPersonal = chapters
-                .Where(c => c.OwnerUserId.HasValue)
-                .Select(c => c.OwnerUserId!.Value)
-                .ToHashSet();
-
-            foreach (var member in members.Where(m =>
-                !withPersonal.Contains(m.UserId) && ShouldUseSharedChapter(true, m.Role, m.UseSharedJournal)))
-            {
-                var copy = JournalChapterFactory.Create(
-                    trip.Id,
-                    member.UserId,
-                    sharedChapter.DocumentJson,
-                    sharedChapter.SchemaVersion,
-                    sharedChapter.UpdatedByUserId ?? member.UserId,
-                    now);
-                db.JournalChapters.Add(copy);
-                if (member.UserId == userId)
-                {
-                    ownerPersonal = copy;
-                }
-            }
-        }
-
-        foreach (var member in members)
-        {
-            member.UseSharedJournal = null;
-        }
-
-        if (ownerPersonal is null)
-        {
-            ownerPersonal = JournalChapterFactory.Create(
-                trip.Id,
-                userId,
-                await NewDocumentJsonAsync(trip.Id, userId, cancellationToken),
-                JournalDocumentValidator.CurrentSchemaVersion,
-                userId,
-                now);
-            db.JournalChapters.Add(ownerPersonal);
-        }
-
-        return ownerPersonal;
-    }
-
-    private async Task<string> NewDocumentJsonAsync(Guid tripId, Guid userId, CancellationToken cancellationToken)
+    internal async Task<string> NewDocumentJsonAsync(Guid tripId, Guid userId, CancellationToken cancellationToken)
     {
         var autoFill = await BuildAutoFillContextAsync(tripId, userId, cancellationToken);
         return JournalDocumentJson.Serialize(JournalAutoFillRules.EnsureAutoFilled(null, autoFill).Document);
-    }
-
-    public async Task<JournalChapterStateDto> UpdateMembershipAsync(
-        Guid tripId,
-        Guid userId,
-        bool useSharedJournal,
-        CancellationToken cancellationToken = default)
-    {
-        var role = await auth.EnsureCanEditAsync(tripId, userId, cancellationToken);
-
-        if (role == TripRole.Owner)
-        {
-            throw new ValidationException("Trip owners manage shared journal mode via journal settings.");
-        }
-
-        var trip = await LoadJournalSharingAsync(tripId, cancellationToken);
-
-        if (useSharedJournal && !trip.SharedJournalEnabled)
-        {
-            throw new ValidationException("Shared journal is not enabled for this trip.");
-        }
-
-        var member = await db.TripMembers
-            .FirstOrDefaultAsync(m => m.TripId == tripId && m.UserId == userId, cancellationToken)
-            ?? throw new ForbiddenException("You do not have access to this trip.");
-
-        member.UseSharedJournal = useSharedJournal;
-        await db.SaveChangesAsync(cancellationToken);
-
-        var autoFill = await BuildAutoFillContextAsync(tripId, userId, cancellationToken);
-        var (chapterDto, _) = await EnsureAndGetActiveChapterAsync(
-            tripId,
-            userId,
-            role,
-            trip.SharedJournalEnabled,
-            member.UseSharedJournal,
-            autoFill,
-            displayNamesByUserId: null,
-            cancellationToken);
-
-        return new JournalChapterStateDto(
-            tripId,
-            trip.SharedJournalEnabled,
-            member.UseSharedJournal,
-            chapterDto);
     }
 
     public async Task SyncLegacyNoteToExistingChapterAsync(
@@ -513,7 +288,8 @@ public sealed class JournalService(
         string normalizedText,
         CancellationToken cancellationToken = default)
     {
-        var chapter = await FindChapterAsync(tripId, userId, cancellationToken);
+        var chapter = await JournalChapterMoves.FindOwnAsync(
+            db, tripId, userId, JournalChapterState.Active, cancellationToken);
         if (chapter is null)
         {
             return;
@@ -596,15 +372,7 @@ public sealed class JournalService(
             .FirstOrDefaultAsync(cancellationToken)
         ?? throw new NotFoundException("Trip not found.");
 
-    private Task<JournalChapter?> FindChapterAsync(
-        Guid tripId,
-        Guid? ownerUserId,
-        CancellationToken cancellationToken) =>
-        db.JournalChapters.FirstOrDefaultAsync(
-            c => c.TripId == tripId && c.OwnerUserId == ownerUserId,
-            cancellationToken);
-
-    private async Task<JournalChapterDto> ToChapterDtoAsync(
+    internal async Task<JournalChapterDto> ToChapterDtoAsync(
         JournalChapter chapter,
         bool canEdit,
         IReadOnlyDictionary<Guid, string>? displayNamesByUserId,

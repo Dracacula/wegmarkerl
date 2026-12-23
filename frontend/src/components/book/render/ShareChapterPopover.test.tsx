@@ -5,7 +5,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { setAppLocale } from '@/i18n';
 import type { JournalTripDto, ShareLinkDto } from '@/lib/types';
 import { useChapterLinks } from '../state/useChapterLinks';
-import { ShareChapterBody } from './ShareChapterBody';
 import { ShareChapterPopover } from './ShareChapterPopover';
 
 const mocks = vi.hoisted(() => ({ list: vi.fn(), create: vi.fn(), revoke: vi.fn() }));
@@ -19,7 +18,7 @@ const TRIP = { tripId: '00000000-0000-4000-8000-000000000001', title: 'Vienna', 
 const link = (id: string, label: string, extra: Partial<ShareLinkDto> = {}): ShareLinkDto =>
   ({ id, token: `t-${id}`, label, scopeType: 'Journal', scopedDayIds: [], scopedStopIds: [], includePrivateNotes: false, includeTickets: false, expiresAt: null, createdAt: '2026-12-18T10:00:00Z', shareUrl: `http://x/s/t-${id}`, ...extra }) as ShareLinkDto;
 
-function Host({ access = 'create' }: { access?: 'create' | 'explain' | 'choose' }) {
+function Host({ access = 'create' }: { access?: 'create' | 'explain' | 'copyFirst' }) {
   const [open, setOpen] = useState(true);
   const links = useChapterLinks({ tripId: TRIP.tripId, enabled: open, untitled: 'Untitled link' });
   return <ShareChapterPopover trip={TRIP} access={access} links={links} today="2026-12-18" chapterName="Vienna" design={false} iconOnly={false} open={open} onOpenChange={setOpen} />;
@@ -183,23 +182,30 @@ describe('ShareChapterPopover', () => {
     await waitFor(() => expect(mocks.list).toHaveBeenCalledWith(TRIP.tripId));
     expect(await screen.findByTestId('share-explain')).toHaveTextContent('Lena Hofer shares the shared chapter');
     expect(screen.getByTestId('share-explain')).toHaveTextContent('only its owner, Lena Hofer, can create links');
-    expect(screen.getByTestId('share-explain')).toHaveTextContent('switch back in the chapter settings');
+    expect(screen.getByTestId('share-explain')).toHaveTextContent('leave the shared chapter in Together');
     expect(screen.queryByTestId('share-form')).toBeNull();
     expect(screen.queryByRole('heading', { name: /Links to your personal chapter/ })).toBeNull();
     expect(screen.queryByTestId('share-links-empty')).toBeNull();
-    expect(screen.queryByTestId('share-open-settings')).toBeNull();
   });
 
-  it.each(['explain', 'choose'] as const)('in the %s state lists the links that are still open, below the explanation and without a form', async (access) => {
+  it('in the explain state lists the links that are still open, below the explanation and without a form', async () => {
     mocks.list.mockResolvedValue([link('a', 'Grandma'), link('b', 'Club')]);
-    wrap(<Host access={access} />);
+    wrap(<Host access="explain" />);
     const heading = await screen.findByRole('heading', { name: /Links to your personal chapter/ });
     expect(heading).toHaveTextContent('2');
     expect(screen.getByText('Still open to anyone who has them. They show your personal chapter, not the shared one.')).toBeInTheDocument();
-    expect(screen.getByTestId(`share-${access}`).compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTestId('share-explain').compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByTestId('share-form')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Copy link Club' }));
     await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith('http://x/s/t-b'));
+  });
+
+  it('while only a copy waits says to make it first, and still lists the open links', async () => {
+    mocks.list.mockResolvedValue([link('a', 'Grandma')]);
+    wrap(<Host access="copyFirst" />);
+    expect(screen.getByTestId('share-copy-first')).toHaveTextContent('Make your copy first, then you can share it.');
+    expect(await screen.findByRole('button', { name: 'Revoke Grandma' })).toBeInTheDocument();
+    expect(screen.queryByTestId('share-form')).toBeNull();
   });
 
   it('a joined editor revokes a link; with the last one the section goes and focus stays in the popover', async () => {
@@ -210,18 +216,6 @@ describe('ShareChapterPopover', () => {
     await waitFor(() => expect(screen.queryByRole('heading', { name: /Links to your personal chapter/ })).toBeNull());
     expect(mocks.revoke).toHaveBeenCalledWith(TRIP.tripId, 'a');
     expect(screen.getByTestId('share-explain')).toHaveFocus();
-  });
-
-  it('on the phone focus moves to Open chapter settings after the last link is revoked', async () => {
-    mocks.list.mockResolvedValue([link('a', 'Grandma')]);
-    function Sheet() {
-      const links = useChapterLinks({ tripId: TRIP.tripId, enabled: true, untitled: 'Untitled link' });
-      return <ShareChapterBody trip={TRIP} access="explain" links={links} today="2026-12-18" sheet onOpenSettings={() => {}} />;
-    }
-    wrap(<Sheet />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Revoke Grandma' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Revoke link' }));
-    await waitFor(() => expect(screen.getByTestId('share-open-settings')).toHaveFocus());
   });
 
   it('a joined editor sees no placeholder while the links load, but is told when they could not', async () => {

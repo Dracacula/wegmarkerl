@@ -62,7 +62,10 @@ import type {
   TripSummaryDto,
   UndoImportPackingRequest,
   UpdateAdminSettingsRequest,
-  UpdateJournalMembershipRequest,
+  JournalArchivedChapterDto,
+  JournalMembershipAnswer,
+  JournalPeopleDto,
+  JournalPersonAction,
   UpdateJournalSettingsRequest,
   UpdateLegRequest,
   UpdateStopRequest,
@@ -100,6 +103,8 @@ export interface ApiErrorExtras {
   api?: string | null;
   latestChapter?: JournalChapterDto;
   latestBook?: JournalBookDto;
+  latestMembership?: JournalChapterStateDto;
+  latestPeople?: JournalPeopleDto;
 }
 
 export class ApiError extends Error {
@@ -110,6 +115,8 @@ export class ApiError extends Error {
   api?: string | null;
   latestChapter?: JournalChapterDto;
   latestBook?: JournalBookDto;
+  latestMembership?: JournalChapterStateDto;
+  latestPeople?: JournalPeopleDto;
 
   constructor(status: number, message: string, detail?: string, extras: ApiErrorExtras = {}) {
     super(message);
@@ -121,6 +128,8 @@ export class ApiError extends Error {
     this.api = extras.api;
     this.latestChapter = extras.latestChapter;
     this.latestBook = extras.latestBook;
+    this.latestMembership = extras.latestMembership;
+    this.latestPeople = extras.latestPeople;
   }
 }
 
@@ -156,6 +165,8 @@ async function readApiError(res: Response): Promise<ApiError> {
       api: data.api,
       latestChapter: data.latestChapter,
       latestBook: data.latest,
+      latestMembership: data.state,
+      latestPeople: data.people,
     };
   } catch {
     // ignore non-JSON errors
@@ -820,13 +831,30 @@ export const api = {
         method: 'PATCH',
         body: JSON.stringify(body),
       }),
-    updateJournalMembership: (
-      tripId: string,
-      body: UpdateJournalMembershipRequest
-    ): Promise<JournalChapterStateDto> =>
+    answerJournalMembership: (tripId: string, answer: JournalMembershipAnswer): Promise<JournalChapterStateDto> =>
       request<JournalChapterStateDto>(`/api/trips/${encodeURIComponent(tripId)}/journal/membership`, {
         method: 'PUT',
-        body: JSON.stringify(body),
+        body: JSON.stringify({ answer }),
+      }),
+    journalPeople: (tripId: string): Promise<JournalPeopleDto> =>
+      request<JournalPeopleDto>(`/api/trips/${encodeURIComponent(tripId)}/journal/people`),
+    updateJournalPerson: (tripId: string, userId: string, action: JournalPersonAction): Promise<JournalPeopleDto> =>
+      request<JournalPeopleDto>(`/api/trips/${encodeURIComponent(tripId)}/journal/people/${encodeURIComponent(userId)}`, {
+        method: 'PUT',
+        body: JSON.stringify({ action }),
+      }),
+    waitingJournalCopy: (tripId: string): Promise<JournalChapterDto> =>
+      request<JournalChapterDto>(`/api/trips/${encodeURIComponent(tripId)}/journal/copy`),
+    takeJournalCopy: (tripId: string): Promise<JournalChapterStateDto> =>
+      request<JournalChapterStateDto>(`/api/trips/${encodeURIComponent(tripId)}/journal/copy`, { method: 'POST' }),
+    /** The archived chapters of all trips. */
+    journalArchive: (): Promise<JournalArchivedChapterDto[]> => request<JournalArchivedChapterDto[]>('/api/atlas/journal/archive'),
+    archivedJournalChapter: (tripId: string, chapterId: string): Promise<JournalChapterDto> =>
+      request<JournalChapterDto>(`/api/trips/${encodeURIComponent(tripId)}/journal/archive/${encodeURIComponent(chapterId)}`),
+    deleteArchivedJournalChapter: (tripId: string, chapterId: string): Promise<void> =>
+      request<void>(`/api/trips/${encodeURIComponent(tripId)}/journal/archive/${encodeURIComponent(chapterId)}`, {
+        method: 'DELETE',
+        skipJson: true,
       }),
   },
 };

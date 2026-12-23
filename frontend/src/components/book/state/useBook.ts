@@ -51,6 +51,8 @@ export interface UseBookResult {
     kind: K,
     payload: QuickAddPayloads[K] & { tripId?: string }
   ): QuickAddResult | null;
+  /** The trip whose last edits could neither be saved nor put into the person's copy. */
+  lostEditsIn: string | null;
 }
 
 const structureCache = new WeakMap<JournalDocumentV2, string>();
@@ -108,7 +110,8 @@ export function useBook(): UseBookResult {
 
   const book = useBookDocument({ saved: bookQuery.data, history, bookRef });
 
-  const controllers = useChapterControllers({ trips, tripsRef, todayRef, history, onChange: bump });
+  const [lostEditsIn, setLostEditsIn] = useState<string | null>(null);
+  const controllers = useChapterControllers({ trips, tripsRef, todayRef, history, onChange: bump, onLost: setLostEditsIn });
   const { chapters } = controllers;
 
   const chapter = useCallback(
@@ -158,5 +161,6 @@ export function useBook(): UseBookResult {
     uploadPhoto,
     quickAddTarget,
     quickAdd,
+    lostEditsIn,
   };
 }

@@ -1,63 +1,54 @@
-import type { JournalTripDto, TripRole } from '@/lib/types';
+import type { JournalSharingDto, JournalTripDto, TripRole } from '@/lib/types';
 import type { BookLeafKind } from './bookSequence';
 import { parseIsoDay } from './isoDay';
 
 export interface SharingFacts {
   role: TripRole | undefined;
-  sharedJournalEnabled: boolean;
-  useSharedJournal: boolean | null;
+  sharing: JournalSharingDto | null;
   canEdit: boolean;
   onChapterPage: boolean;
 }
 
-export type ShareAccess = 'none' | 'create' | 'explain' | 'choose';
+/** `explain`: in the shared chapter. `copyFirst`: only a copy waits. Both have nothing of their own to share. */
+export type ShareAccess = 'none' | 'create' | 'explain' | 'copyFirst';
 export type ShareSurfaceAccess = Exclude<ShareAccess, 'none'>;
+
+export type ChapterNote = 'invitation' | 'copy';
 
 export interface ChapterSharing {
   share: ShareAccess;
-  settings: { sharedSwitch: boolean; membershipChoice: boolean; fillRow: boolean };
   hasSettings: boolean;
-  optIn: boolean;
-  membership: 'shared' | 'personal';
+  together: boolean;
+  /** The question the paper card asks. */
+  note: ChapterNote | null;
 }
 
 const CHAPTER_PAGE_KINDS: ReadonlySet<BookLeafKind> = new Set(['opener', 'day', 'custom']);
-const NOTHING: ChapterSharing = {
-  share: 'none',
-  settings: { sharedSwitch: false, membershipChoice: false, fillRow: false },
-  hasSettings: false,
-  optIn: false,
-  membership: 'personal',
-};
+const NOTHING: ChapterSharing = { share: 'none', hasSettings: false, together: false, note: null };
+
+export const copyWaits = (trip: JournalTripDto | undefined): boolean => !trip?.activeChapter && Boolean(trip?.sharing?.waitingCopy);
 
 export function sharingFactsOf(trip: JournalTripDto | undefined, leafKind: BookLeafKind | undefined): SharingFacts {
   return {
     role: trip?.role,
-    sharedJournalEnabled: trip?.sharedJournalEnabled === true,
-    useSharedJournal: trip?.useSharedJournal ?? null,
+    sharing: trip?.sharing ?? null,
     canEdit: trip?.activeChapter?.canEdit === true,
-    onChapterPage: Boolean(trip?.activeChapter) && leafKind !== undefined && CHAPTER_PAGE_KINDS.has(leafKind),
+    onChapterPage: (Boolean(trip?.activeChapter) || copyWaits(trip)) && leafKind !== undefined && CHAPTER_PAGE_KINDS.has(leafKind),
   };
 }
 
-export function chapterSharing(facts: SharingFacts): ChapterSharing {
-  const { role, sharedJournalEnabled, useSharedJournal, canEdit, onChapterPage } = facts;
+export function chapterSharing({ role, sharing, canEdit, onChapterPage }: SharingFacts): ChapterSharing {
   if (!onChapterPage || !role) return NOTHING;
 
   const editor = role === 'Editor';
-  const joined = editor && sharedJournalEnabled && useSharedJournal === true;
-  const settings = {
-    sharedSwitch: role === 'Owner',
-    membershipChoice: editor && sharedJournalEnabled,
-    fillRow: canEdit,
-  };
-  const undecided = editor && sharedJournalEnabled && useSharedJournal === null;
+  const enabled = sharing?.enabled === true;
+  const waits = Boolean(sharing?.waitingCopy);
+  const archived = (sharing?.archivedChapterCount ?? 0) > 0;
   return {
-    share: role === 'Viewer' ? 'none' : joined ? 'explain' : undecided ? 'choose' : 'create',
-    settings,
-    hasSettings: settings.sharedSwitch || settings.membershipChoice || settings.fillRow,
-    optIn: undecided,
-    membership: joined ? 'shared' : 'personal',
+    share: role === 'Viewer' ? 'none' : editor && sharing?.inSharedChapter ? 'explain' : editor && waits ? 'copyFirst' : 'create',
+    hasSettings: canEdit,
+    together: role === 'Owner' || waits || archived || (editor && enabled),
+    note: editor && enabled && sharing?.state === 'Invited' ? 'invitation' : waits ? 'copy' : null,
   };
 }
 

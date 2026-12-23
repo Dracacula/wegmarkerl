@@ -89,7 +89,7 @@ describe('foldHeader boundaries', () => {
 
 describe('the fold order', () => {
   it('folds Saved, Quick add and Share, and drops the hairline last; Done is always its icon', () => {
-    expect(HEADER_FOLD.order).toEqual(['status', 'mode', 'share']);
+    expect(HEADER_FOLD.order).toEqual(['status', 'mode', 'together', 'share']);
   });
 
 });

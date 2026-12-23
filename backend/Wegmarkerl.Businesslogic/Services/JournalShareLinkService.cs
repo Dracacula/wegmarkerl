@@ -29,7 +29,7 @@ public sealed class JournalShareLinkService(
             .Where(s => s.TripId == tripId && s.RevokedAt == null && s.ScopeType == ShareScopeType.Journal);
 
         query = role == TripRole.Owner
-            ? query.Where(s => s.JournalChapterId == null)
+            ? query.Where(s => s.JournalChapterId == null || s.CreatedByUserId == actingUserId)
             : query.Where(s => s.CreatedByUserId == actingUserId && s.JournalChapterId != null);
 
         var links = await query.ToListAsync(cancellationToken);
@@ -53,39 +53,21 @@ public sealed class JournalShareLinkService(
         Guid? journalChapterId = null;
         if (role == TripRole.Editor)
         {
-            var trip = await journalService.LoadJournalSharingAsync(tripId, cancellationToken);
-            var member = await journalService.LoadMemberAsync(tripId, actingUserId, cancellationToken);
-
-            var usingPersonalChapter = !trip.SharedJournalEnabled || member.UseSharedJournal == false;
-            if (!usingPersonalChapter)
+            var membership = await journalService.LoadMembershipAsync(tripId, actingUserId, cancellationToken);
+            if (membership.InSharedChapter)
             {
                 throw new ForbiddenException("Editors can only share a personal journal chapter when not using the shared journal.");
             }
 
-            var existingPersonalId = await db.JournalChapters
-                .AsNoTracking()
-                .Where(c => c.TripId == tripId && c.OwnerUserId == actingUserId)
-                .Select(c => (Guid?)c.Id)
-                .FirstOrDefaultAsync(cancellationToken);
+            var autoFill = await journalService.BuildAutoFillContextAsync(tripId, actingUserId, cancellationToken);
+            var (own, _) = await journalService.EnsureAndGetActiveChapterAsync(
+                membership, autoFill, displayNamesByUserId: null, cancellationToken);
+            if (own is null || own.IsShared)
+            {
+                throw new ForbiddenException("Take your copy of the chapter before sharing it.");
+            }
 
-            if (existingPersonalId.HasValue)
-            {
-                journalChapterId = existingPersonalId.Value;
-            }
-            else
-            {
-                var autoFill = await journalService.BuildAutoFillContextAsync(tripId, actingUserId, cancellationToken);
-                var (ensuredChapter, _) = await journalService.EnsureAndGetActiveChapterAsync(
-                    tripId,
-                    actingUserId,
-                    role,
-                    sharedJournalEnabled: false,
-                    useSharedJournal: false,
-                    autoFill,
-                    displayNamesByUserId: null,
-                    cancellationToken);
-                journalChapterId = ensuredChapter.Id;
-            }
+            journalChapterId = own.Id;
         }
 
         var link = ShareLinkFactory.NewLink(

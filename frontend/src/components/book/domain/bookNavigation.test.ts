@@ -13,6 +13,7 @@ import {
   chapterStrip,
   daysUntilStart,
   visibleTabs,
+  survivingLeaf,
 } from './bookNavigation';
 import type { BookLeaf } from './bookSequence';
 
@@ -128,5 +129,14 @@ describe('book navigation', () => {
     book.contents.chapters.A = { hidden: true };
     const items = buildTabItems([trip('A'), trip('B')], book, 'Contents', undefined, true);
     expect(items.map((item) => item.key)).toEqual(['contents', 'B']);
+  });
+});
+
+describe('survivingLeaf when a whole chapter is replaced', () => {
+  it('stays with the chapter though none of its pages survive', () => {
+    const leaf = (key: string, tripId?: string): BookLeaf => ({ key, kind: tripId ? 'opener' : 'cover', tripId, number: null, upcoming: false });
+    const before = [leaf('cover'), leaf('a:op', 'a'), leaf('a:d0', 'a')];
+    const now = [leaf('cover'), leaf('a:opener', 'a')];
+    expect(survivingLeaf(before, now, 'a:d0')?.key).toBe('a:opener');
   });
 });

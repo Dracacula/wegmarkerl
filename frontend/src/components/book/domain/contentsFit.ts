@@ -52,9 +52,9 @@ export function foldHiddenRows<T extends { hidden: boolean }>(rows: readonly T[]
   return { rows: kept, folded };
 }
 
-export function foldOutDays(options: { pageIndex: number; chapterRows: number; hasDedication: boolean; days: readonly number[]; perChapter?: number }): DayFoldOut[] {
-  const { pageIndex, chapterRows, hasDedication, days, perChapter = Infinity } = options;
-  let slots = Math.max(0, Math.floor((listRoom(pageIndex, hasDedication) - chapterRows * CONTENTS_STYLE.chapterRowH) / CONTENTS_STYLE.dayRowH));
+export function foldOutDays(options: { pageIndex: number; chapterRows: number; hasDedication: boolean; days: readonly number[]; perChapter?: number; reserved?: number }): DayFoldOut[] {
+  const { pageIndex, chapterRows, hasDedication, days, perChapter = Infinity, reserved = 0 } = options;
+  let slots = Math.max(0, Math.floor((listRoom(pageIndex, hasDedication) - reserved - chapterRows * CONTENTS_STYLE.chapterRowH) / CONTENTS_STYLE.dayRowH));
   return days.map((count) => {
     if (count === 0) return { shown: 0, more: 0 };
     const own = Math.min(slots, perChapter + 1);

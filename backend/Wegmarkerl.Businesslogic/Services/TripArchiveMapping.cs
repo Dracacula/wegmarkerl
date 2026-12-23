@@ -15,7 +15,7 @@ internal static class TripArchiveMapping
             ? trip.Members
                 .OrderByDescending(m => m.Role)
                 .ThenBy(m => m.AddedAt)
-                .Select(m => new ExportMemberData(m.UserId, m.Role, m.AddedAt, m.UseSharedJournal))
+                .Select(m => new ExportMemberData(m.UserId, m.Role, m.AddedAt, m.JournalState))
                 .ToList()
             : null;
 

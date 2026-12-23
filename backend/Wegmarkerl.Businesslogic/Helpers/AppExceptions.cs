@@ -25,6 +25,16 @@ public sealed class JournalConflictException(string message, JournalChapterDto l
 {
     public JournalChapterDto LatestChapter { get; } = latestChapter;
 }
+public sealed class JournalMembershipConflictException(string message, JournalChapterStateDto state)
+    : AppException(message, 409, "Conflict")
+{
+    public JournalChapterStateDto State { get; } = state;
+}
+public sealed class JournalPeopleConflictException(string message, JournalPeopleDto people)
+    : AppException(message, 409, "Conflict")
+{
+    public JournalPeopleDto People { get; } = people;
+}
 public sealed class JournalBookConflictException(string message, JournalBookDto latest)
     : AppException(message, 409, "Conflict")
 {

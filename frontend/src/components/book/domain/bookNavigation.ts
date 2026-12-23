@@ -154,5 +154,6 @@ export function survivingLeaf(before: readonly BookLeaf[], now: readonly BookLea
   const left = new Map(now.map((leaf) => [leaf.key, leaf]));
   const sameChapter = (leaf: BookLeaf) => leaf.tripId === tripId && left.has(leaf.key);
   const survivor = before.slice(at + 1).find(sameChapter) ?? before.slice(0, at).filter(sameChapter).pop();
-  return survivor && left.get(survivor.key);
+  if (survivor) return left.get(survivor.key);
+  return tripId ? now.find((leaf) => leaf.tripId === tripId) : undefined;
 }

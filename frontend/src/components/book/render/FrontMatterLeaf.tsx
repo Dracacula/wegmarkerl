@@ -9,6 +9,7 @@ import type { BookEdits } from '../state/editingApi';
 import { BlankPage } from './BlankPage';
 import { ElementLayer } from './ElementLayer';
 import { ContentsPage } from './ContentsPage';
+import type { ContentsArchiveProps } from './archive/ContentsArchive';
 import { CoverBoard } from './CoverBoard';
 import { CoverFace } from './CoverFace';
 import { InsideCover } from './InsideCover';
@@ -24,6 +25,7 @@ export interface FrontMatter {
   onJump(leafKey: string): void;
   edits?: BookEdits;
   onCoverTab?(tab: CoverTab): void;
+  archive?: ContentsArchiveProps;
   decor?: {
     selectedId?: string;
     overlayFor(pageId: string): ReactNode;
@@ -41,7 +43,7 @@ export function FrontMatterLeaf({ leaf, front }: { leaf: BookLeaf; front: FrontM
   }
   const contents = leaf.kind === 'contents';
   const designing = front.edits !== undefined;
-  const decor = leafDecor(leaf, front.book);
+  const decor = contents && front.archive?.open && !designing ? undefined : leafDecor(leaf, front.book);
   return (
     <BlankPage
       leaf={leaf}
@@ -60,6 +62,7 @@ export function FrontMatterLeaf({ leaf, front }: { leaf: BookLeaf; front: FrontM
           mode={designing ? 'design' : 'read'}
           edits={front.edits}
           onJump={front.onJump}
+          archive={front.archive}
         />
       )}
       {decor && (

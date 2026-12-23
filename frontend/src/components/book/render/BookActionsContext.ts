@@ -8,6 +8,7 @@ export interface BookActions {
   openCountry?(code: string): void;
   commitEdit?(label: string): void;
   fitPhoto?(attachmentId: string): void;
+  openTogether?(): void;
 }
 
 export const BookActionsContext = createContext<BookActions | null>(null);

@@ -1,6 +1,5 @@
 import { SlidersHorizontal } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { JournalTripDto } from '@/lib/types';
 import { FOCUS } from '../config/shell';
 import { ChapterSettingsBody, chapterSettingsSubtitle } from './ChapterSettingsBody';
 import { ChapterPopover } from './ChapterSurface';
@@ -8,7 +7,6 @@ import { chromeButtonStyle } from './chromeButtonStyle';
 import type { ShareSettings } from './ShareChapterPopover';
 
 interface Props extends ShareSettings {
-  trip: JournalTripDto;
   chapterName: string;
   design: boolean;
   open: boolean;
@@ -16,7 +14,7 @@ interface Props extends ShareSettings {
   tripHref?: string;
 }
 
-export function ChapterSettingsPopover({ trip, chapterName, design, open, onOpenChange, tripHref, ...settings }: Props) {
+export function ChapterSettingsPopover({ chapterName, design, open, onOpenChange, tripHref, ...settings }: Props) {
   const { t } = useTranslation();
   const label = t('book.chapterSettings.button');
   return (
@@ -26,7 +24,7 @@ export function ChapterSettingsPopover({ trip, chapterName, design, open, onOpen
       design={design}
       tripHref={tripHref}
       title={t('book.chapterSettings.title')}
-      subtitle={chapterSettingsSubtitle(t, settings.sharing, chapterName)}
+      subtitle={chapterSettingsSubtitle(t, settings.ownChapter, chapterName)}
       testId="chapter-settings-popover"
       trigger={
         <button
@@ -41,7 +39,7 @@ export function ChapterSettingsPopover({ trip, chapterName, design, open, onOpen
         </button>
       }
     >
-      {(leaveFor) => <ChapterSettingsBody {...settings} trip={trip} onOpenFill={() => leaveFor(settings.onOpenFill)} />}
+      {(leaveFor) => <ChapterSettingsBody fillMode={settings.fillMode} onOpenFill={() => leaveFor(settings.onOpenFill)} />}
     </ChapterPopover>
   );
 }
