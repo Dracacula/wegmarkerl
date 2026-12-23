@@ -13,17 +13,12 @@ public sealed class AtlasRulesTests
     [Fact]
     public void IsTripOver_HandlesEndDateStartDateOnlyAndUndated()
     {
-        // Over the day after EndDate.
         Assert.True(AtlasRules.IsTripOver(new DateOnly(2026, 6, 1), new DateOnly(2026, 6, 14), Today));
-        // Ending today is NOT over yet.
         Assert.False(AtlasRules.IsTripOver(new DateOnly(2026, 6, 1), Today, Today));
-        // StartDate-only trip is over the next day.
         Assert.True(AtlasRules.IsTripOver(new DateOnly(2026, 6, 14), null, Today));
         Assert.False(AtlasRules.IsTripOver(Today, null, Today));
-        // EndDate-only trip is over the next day.
         Assert.True(AtlasRules.IsTripOver(null, new DateOnly(2026, 6, 14), Today));
         Assert.False(AtlasRules.IsTripOver(null, Today, Today));
-        // Undated trip is never over.
         Assert.False(AtlasRules.IsTripOver(null, null, Today));
     }
 
@@ -198,7 +193,6 @@ public sealed class AtlasRulesTests
         var smallerId = new Guid("00000000-0000-0000-0000-000000000001");
         var largerId = new Guid("00000000-0000-0000-0000-000000000002");
 
-        // Repeat visit keeps earlier first visit.
         var repeatStops = new[]
         {
             new AtlasTripStopFact(largerId, "Second Visit", new DateOnly(2026, 5, 1), new DateOnly(2026, 5, 5), "FR"),
@@ -208,7 +202,6 @@ public sealed class AtlasRulesTests
         var repeatEval = AtlasRules.Evaluate(repeatStops, NoScratches, Today);
         Assert.Equal("First Visit", Assert.Single(repeatEval.Countries).FirstVisit!.TripTitle);
 
-        // Same start date -> earlier end date wins.
         var endTieStops = new[]
         {
             new AtlasTripStopFact(smallerId, "Longer Trip", new DateOnly(2026, 4, 1), new DateOnly(2026, 4, 10), "DE"),
@@ -218,7 +211,6 @@ public sealed class AtlasRulesTests
         var endTieEval = AtlasRules.Evaluate(endTieStops, NoScratches, Today);
         Assert.Equal("Shorter Trip", Assert.Single(endTieEval.Countries).FirstVisit!.TripTitle);
 
-        // Same start and end dates -> smaller TripId wins.
         var idTieStops = new[]
         {
             new AtlasTripStopFact(largerId, "Trip B", new DateOnly(2026, 4, 1), new DateOnly(2026, 4, 3), "ES"),

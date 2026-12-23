@@ -375,22 +375,18 @@ describe('AtlasPage', () => {
       expect(screen.getByTestId('mock-atlas-map')).toBeInTheDocument();
     });
 
-    // Top-left floating summary chip is completely removed
     expect(screen.queryByText(/countr(y|ies) on your map/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/to unlock/i)).not.toBeInTheDocument();
 
-    // No SegmentedControl switcher above map
     expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
     expect(screen.queryByRole('radio', { name: 'Map' })).not.toBeInTheDocument();
     expect(screen.queryByRole('radio', { name: 'Journal' })).not.toBeInTheDocument();
 
-    // Compact scratch progress pill renders country name, %, and Reveal for me button
     const progressPill = screen.getByTestId('atlas-scratch-progress-pill');
     expect(progressPill).toHaveTextContent('Italy');
     expect(progressPill).toHaveTextContent('0%');
     expect(screen.getByRole('button', { name: 'Reveal for me' })).toBeInTheDocument();
 
-    // Pulsing waiting circle for NO (not zoomed in) and coin button with count 2
     expect(screen.getByRole('button', { name: 'Fly to Norway' })).toBeInTheDocument();
     expect(
       screen.getByRole('button', {
@@ -398,7 +394,6 @@ describe('AtlasPage', () => {
       })
     ).toBeInTheDocument();
 
-    // AuthContext synced underFoilCount=2 -> AppHeader Atlas toggle shows gold waiting dot, Journal button sits next to it
     await waitFor(() => {
       expect(screen.getByTestId('atlas-waiting-dot')).toBeInTheDocument();
     });
@@ -422,7 +417,6 @@ describe('AtlasPage', () => {
 
     expect(screen.getByTestId('non-atlas-route')).toHaveTextContent('/trips/trip-42?tab=packing');
 
-    // Open Atlas from trip page
     const atlasFromTrip = await screen.findByRole('button', { name: /^Atlas/i });
     fireEvent.click(atlasFromTrip);
 
@@ -430,7 +424,6 @@ describe('AtlasPage', () => {
       expect(screen.getByTestId('mock-atlas-map')).toBeInTheDocument();
     });
 
-    // Click Atlas while already on /atlas -> closes back to /trips/trip-42?tab=packing
     fireEvent.click(screen.getByRole('button', { name: /^Atlas/i }));
     await waitFor(() => {
       expect(screen.getByTestId('non-atlas-route')).toHaveTextContent('/trips/trip-42?tab=packing');
@@ -524,7 +517,6 @@ describe('AtlasPage', () => {
     expect(revealSpy).toHaveBeenCalledTimes(1);
     expect(revealSpy).toHaveBeenCalledWith('IT');
 
-    // Optimistic update: stamp appears for Italy, compact progress pill hides, header dot gone
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Open Italy in journal' })).toBeInTheDocument();
       expect(screen.queryByTestId('atlas-scratch-progress-pill')).not.toBeInTheDocument();
@@ -547,7 +539,6 @@ describe('AtlasPage', () => {
       expect(screen.getAllByText('Alpine Spring')).not.toHaveLength(0);
     });
 
-    // Switch back to Map via AppHeader Atlas button
     fireEvent.click(screen.getByRole('button', { name: /^Atlas/i }));
 
     await waitFor(() => {
@@ -714,16 +705,13 @@ describe('AtlasPage', () => {
       screen.getByRole('progressbar', { name: 'Italy' }).getAttribute('aria-valuenow')
     );
 
-    // Reveal IT (pending, will reject)
     fireEvent.click(screen.getByRole('button', { name: 'Reveal for me' }));
 
-    // Next scratchable country becomes NO -> reveal NO concurrently (will resolve)
     await waitFor(() => {
       expect(screen.getByRole('progressbar', { name: 'Norway' })).toBeInTheDocument();
     });
     fireEvent.click(screen.getByRole('button', { name: 'Reveal for me' }));
 
-    // NO resolves first, then IT rejects
     resolveNorway();
     rejectItaly(new Error('IT reveal failed'));
 
@@ -733,7 +721,6 @@ describe('AtlasPage', () => {
       ).toBeInTheDocument();
     });
 
-    // NO stays Scratched, IT rolls back to UnderFoil (1 waiting)
     expect(
       screen.getByRole('button', {
         name: 'Atlas (1 country to unlock)',
@@ -746,7 +733,6 @@ describe('AtlasPage', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Open Norway in journal' })).toBeInTheDocument();
 
-    // IT unsaved strokes and progress survived hydration without being wiped
     const restoredBar = screen.getByRole('progressbar', { name: 'Italy' });
     expect(Number(restoredBar.getAttribute('aria-valuenow'))).toBe(progressBeforeReveal);
     expect(lastRenderedStrokesByCode.get('IT')?.length).toBeGreaterThan(0);
@@ -757,11 +743,9 @@ describe('AtlasPage', () => {
 
     renderAtlasPage('/atlas');
 
-    // Initial map mount emits pins
     expect(await screen.findByRole('button', { name: 'Fly to Norway' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Open Austria in journal' })).toBeInTheDocument();
 
-    // Leave Map -> Journal via header Journal button
     fireEvent.click(screen.getByRole('button', { name: 'Journal' }));
     await waitFor(() => {
       expect(screen.getByTestId('book')).toBeInTheDocument();

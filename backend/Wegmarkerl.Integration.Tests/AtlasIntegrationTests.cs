@@ -50,7 +50,6 @@ public sealed class AtlasIntegrationTests
         var trip = await CreateTripWithDayAsync(client, "Europe", new DateOnly(2026, 5, 1), new DateOnly(2026, 5, 5));
         var dayId = trip.Days[0].Id;
 
-        // Client attempts to spoof countryCode on create -> ignored, server computes AT from Vienna coords.
         var createResp = await SendRawJsonAsync(
             client, HttpMethod.Post,
             $"/api/trips/{trip.Id}/days/{dayId}/stops",
@@ -62,11 +61,9 @@ public sealed class AtlasIntegrationTests
 
         Assert.Equal("AT", (await ReadStopAsync(app, created.Stop.Id)).CountryCode);
 
-        // Stop without coordinates starts with null CountryCode.
         var bareStop = await CreateStopAsync(client, trip.Id, dayId, "TBD Stop", null, null);
         Assert.Null((await ReadStopAsync(app, bareStop.Stop.Id)).CountryCode);
 
-        // Single-coord PATCH: latitude alone keeps CountryCode null (even with spoofed countryCode).
         var latOnlyResp = await SendRawJsonAsync(
             client, HttpMethod.Patch,
             $"/api/trips/{trip.Id}/stops/{bareStop.Stop.Id}",
@@ -77,7 +74,6 @@ public sealed class AtlasIntegrationTests
         Assert.Null(dbStop.Longitude);
         Assert.Null(dbStop.CountryCode);
 
-        // Second single-coord PATCH: longitude alone completes the pair -> server computes DE.
         var lonOnlyResp = await SendRawJsonAsync(
             client, HttpMethod.Patch,
             $"/api/trips/{trip.Id}/stops/{bareStop.Stop.Id}",
@@ -85,7 +81,6 @@ public sealed class AtlasIntegrationTests
         lonOnlyResp.EnsureSuccessStatusCode();
         Assert.Equal("DE", (await ReadStopAsync(app, bareStop.Stop.Id)).CountryCode);
 
-        // Clearing latitude clears CountryCode.
         var clearLatResp = await SendRawJsonAsync(
             client, HttpMethod.Patch,
             $"/api/trips/{trip.Id}/stops/{bareStop.Stop.Id}",
@@ -114,7 +109,6 @@ public sealed class AtlasIntegrationTests
         using (var scope = app.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<WegmarkerlDbContext>();
-            // Remove startup marker to simulate an upgrade from a pre-atlas database.
             var marker = await db.AppSettings
                 .FirstOrDefaultAsync(s => s.Key == CountryCodeBackfillService.BackfillSettingKey);
             if (marker is not null)
@@ -146,7 +140,6 @@ public sealed class AtlasIntegrationTests
             Assert.Equal(CountryCodeBackfillService.CurrentVersion, marker!.Value);
         }
 
-        // Insert another null-code stop directly; second RunAsync must be a no-op due to marker.
         var skippedId = Guid.NewGuid();
         using (var scope = app.Services.CreateScope())
         {
@@ -264,7 +257,6 @@ public sealed class AtlasIntegrationTests
         var future = await CreateTripWithDayAsync(client, "Germany", new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 3));
         await CreateStopAsync(client, future.Id, future.Days[0].Id, "Berlin", 52.52, 13.405);
 
-        // Scratching or revealing planned (DE) or unvisited (FR) returns 404 and writes no row.
         Assert.Equal(HttpStatusCode.NotFound, (await client.PutAsJsonAsync("/api/atlas/countries/DE/scratch", new SaveScratchRequest("[]"))).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.PutAsJsonAsync("/api/atlas/countries/FR/scratch", new SaveScratchRequest("[]"))).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync("/api/atlas/countries/DE/reveal", null)).StatusCode);
@@ -276,7 +268,6 @@ public sealed class AtlasIntegrationTests
             Assert.Empty(await db.CountryScratches.AsNoTracking().Where(c => c.UserId == user.Id).ToListAsync());
         }
 
-        // Scratch AT using lowercase code -> normalized to AT, returns 204 and persists strokes.
         var scratchResp = await client.PutAsJsonAsync("/api/atlas/countries/at/scratch", new SaveScratchRequest("[[0.1,0.2],[0.3,0.4]]"));
         Assert.Equal(HttpStatusCode.NoContent, scratchResp.StatusCode);
 
@@ -285,7 +276,6 @@ public sealed class AtlasIntegrationTests
         Assert.Equal(AtlasCountryState.UnderFoil, at1.State);
         Assert.Equal("[[0.1,0.2],[0.3,0.4]]", at1.Strokes);
 
-        // Reveal AT at t1 -> sets ScratchedAt = t1 and clears Strokes.
         Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsync("/api/atlas/countries/AT/reveal", null)).StatusCode);
 
         using (var scope = app.Services.CreateScope())
@@ -296,7 +286,6 @@ public sealed class AtlasIntegrationTests
             Assert.Null(row.Strokes);
         }
 
-        // Advance clock to t2 and reveal again -> idempotent 204, ScratchedAt NOT overwritten.
         clock.CurrentUtc = t2;
         Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsync("/api/atlas/countries/AT/reveal", null)).StatusCode);
 
@@ -308,7 +297,6 @@ public sealed class AtlasIntegrationTests
             Assert.Null(row.Strokes);
         }
 
-        // Scratching an already-scratched country returns 404.
         Assert.Equal(HttpStatusCode.NotFound, (await client.PutAsJsonAsync("/api/atlas/countries/AT/scratch", new SaveScratchRequest("[]"))).StatusCode);
     }
 
@@ -323,20 +311,16 @@ public sealed class AtlasIntegrationTests
         var past = await CreateTripWithDayAsync(client, "Austria", new DateOnly(2026, 5, 1), new DateOnly(2026, 5, 2));
         await CreateStopAsync(client, past.Id, past.Days[0].Id, "Vienna", 48.2082, 16.3738);
 
-        // Exact 32,768 UTF-8 bytes using 2-byte characters ('é' * 16,384 = 32,768 bytes) -> 204.
         var exactMax = new string('\u00E9', 16_384);
         Assert.Equal(32_768, Encoding.UTF8.GetByteCount(exactMax));
         Assert.Equal(HttpStatusCode.NoContent, (await client.PutAsJsonAsync("/api/atlas/countries/AT/scratch", new SaveScratchRequest(exactMax))).StatusCode);
 
-        // 32,769 UTF-8 bytes -> 400.
         var oneByteOver = exactMax + "a";
         Assert.Equal(32_769, Encoding.UTF8.GetByteCount(oneByteOver));
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync("/api/atlas/countries/AT/scratch", new SaveScratchRequest(oneByteOver))).StatusCode);
 
-        // Missing strokes field -> 400.
         Assert.Equal(HttpStatusCode.BadRequest, (await SendRawJsonAsync(client, HttpMethod.Put, "/api/atlas/countries/AT/scratch", "{}")).StatusCode);
 
-        // Invalid country codes -> 400 on both scratch and reveal.
         foreach (var badCode in new[] { "XX", "123", "A", "AUT" })
         {
             Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync($"/api/atlas/countries/{badCode}/scratch", new SaveScratchRequest("[]"))).StatusCode);
@@ -359,11 +343,9 @@ public sealed class AtlasIntegrationTests
         await CreateStopAsync(ownerClient, trip.Id, trip.Days[0].Id, "Vienna", 48.2082, 16.3738);
         await TestMembers.AddViaInvitationAsync(ownerClient, editorClient, trip.Id, editor.Email, TripRole.Editor);
 
-        // Owner scratches and reveals AT.
         Assert.Equal(HttpStatusCode.NoContent, (await ownerClient.PutAsJsonAsync("/api/atlas/countries/AT/scratch", new SaveScratchRequest("owner-strokes"))).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await ownerClient.PostAsync("/api/atlas/countries/AT/reveal", null)).StatusCode);
 
-        // Editor still sees AT under foil with no strokes and atlasWaiting == 1.
         var editorAtlas = (await (await editorClient.GetAsync("/api/atlas")).Content.ReadFromJsonAsync<AtlasResponseDto>(JsonOptions))!;
         var editorAt = Assert.Single(editorAtlas.Countries);
         Assert.Equal("AT", editorAt.Code);
@@ -373,7 +355,6 @@ public sealed class AtlasIntegrationTests
         var editorMe = (await (await editorClient.GetAsync("/api/auth/me")).Content.ReadFromJsonAsync<UserMeDto>(JsonOptions))!;
         Assert.Equal(1, editorMe.AtlasWaiting);
 
-        // Editor saves their own strokes; Owner remains Scratched.
         Assert.Equal(HttpStatusCode.NoContent, (await editorClient.PutAsJsonAsync("/api/atlas/countries/AT/scratch", new SaveScratchRequest("editor-strokes"))).StatusCode);
 
         var ownerAtlas = (await (await ownerClient.GetAsync("/api/atlas")).Content.ReadFromJsonAsync<AtlasResponseDto>(JsonOptions))!;
@@ -399,18 +380,15 @@ public sealed class AtlasIntegrationTests
         await CreateStopAsync(ownerClient, trip1.Id, trip1.Days[0].Id, "Rome", 41.9028, 12.4964);
         await TestMembers.AddViaInvitationAsync(ownerClient, memberClient, trip1.Id, member.Email, TripRole.Editor);
 
-        // Member partially scratches AT and fully reveals IT.
         Assert.Equal(HttpStatusCode.NoContent, (await memberClient.PutAsJsonAsync("/api/atlas/countries/AT/scratch", new SaveScratchRequest("half-done"))).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await memberClient.PostAsync("/api/atlas/countries/IT/reveal", null)).StatusCode);
 
-        // Remove member from trip1 -> countries disappear from member's atlas.
         (await ownerClient.DeleteAsync($"/api/trips/{trip1.Id}/members/{member.Id}")).EnsureSuccessStatusCode();
         var emptyAtlas = (await (await memberClient.GetAsync("/api/atlas")).Content.ReadFromJsonAsync<AtlasResponseDto>(JsonOptions))!;
         Assert.Empty(emptyAtlas.Countries);
         Assert.Equal(0, emptyAtlas.ScratchedCount);
         Assert.Equal(0, emptyAtlas.UnderFoilCount);
 
-        // Member joins a new past trip with AT and IT -> prior scratch rows are restored.
         var trip2 = await CreateTripWithDayAsync(ownerClient, "Trip 2", new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 5));
         await CreateStopAsync(ownerClient, trip2.Id, trip2.Days[0].Id, "Salzburg", 47.8095, 13.0550);
         await CreateStopAsync(ownerClient, trip2.Id, trip2.Days[0].Id, "Milan", 45.4642, 9.1900);
@@ -447,12 +425,10 @@ public sealed class AtlasIntegrationTests
         await CreateStopAsync(ownerClient, trip.Id, trip.Days[0].Id, "Vienna", 48.2082, 16.3738);
         Assert.Equal(HttpStatusCode.NoContent, (await ownerClient.PostAsync("/api/atlas/countries/AT/reveal", null)).StatusCode);
 
-        // TripDetailDto leaks nothing.
         var detailJson = await (await ownerClient.GetAsync($"/api/trips/{trip.Id}")).Content.ReadAsStringAsync();
         Assert.DoesNotContain("countryCode", detailJson, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("countryScratch", detailJson, StringComparison.OrdinalIgnoreCase);
 
-        // ShareProjection leaks nothing.
         var shareResp = await ownerClient.PostAsJsonAsync(
             $"/api/trips/{trip.Id}/shares",
             new CreateShareLinkRequest("Public", ShareScopeType.FullTrip, [], [], false, false, null));
@@ -463,7 +439,6 @@ public sealed class AtlasIntegrationTests
         Assert.DoesNotContain("countryScratch", sharedJson, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("atlasWaiting", sharedJson, StringComparison.OrdinalIgnoreCase);
 
-        // Export ZIP leaks nothing.
         var exportResp = await ownerClient.GetAsync($"/api/trips/{trip.Id}/export");
         exportResp.EnsureSuccessStatusCode();
         var zipBytes = await exportResp.Content.ReadAsByteArrayAsync();
@@ -480,7 +455,6 @@ public sealed class AtlasIntegrationTests
             Assert.DoesNotContain("atlasWaiting", exportedJson, StringComparison.OrdinalIgnoreCase);
         }
 
-        // Import ZIP as a different user -> recomputes CountryCode = AT on imported stop.
         using var form = new MultipartFormDataContent();
         var fileContent = new ByteArrayContent(zipBytes);
         fileContent.Headers.ContentType = new MediaTypeHeaderValue("application/zip");
@@ -514,21 +488,18 @@ public sealed class AtlasIntegrationTests
         await CreateStopAsync(ownerClient, trip.Id, trip.Days[0].Id, "Vienna", 48.2082, 16.3738);
         await TestMembers.AddViaInvitationAsync(ownerClient, viewerClient, trip.Id, viewer.Email, TripRole.Viewer);
 
-        // Viewer sees AT under foil and atlasWaiting == 1.
         var viewerMeBefore = (await (await viewerClient.GetAsync("/api/auth/me")).Content.ReadFromJsonAsync<UserMeDto>(JsonOptions))!;
         Assert.Equal(1, viewerMeBefore.AtlasWaiting);
 
         var viewerAtlas = (await (await viewerClient.GetAsync("/api/atlas")).Content.ReadFromJsonAsync<AtlasResponseDto>(JsonOptions))!;
         Assert.Equal(AtlasCountryState.UnderFoil, Assert.Single(viewerAtlas.Countries).State);
 
-        // Viewer can scratch and reveal their own atlas country.
         Assert.Equal(HttpStatusCode.NoContent, (await viewerClient.PutAsJsonAsync("/api/atlas/countries/AT/scratch", new SaveScratchRequest("viewer-strokes"))).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await viewerClient.PostAsync("/api/atlas/countries/AT/reveal", null)).StatusCode);
 
         var viewerMeAfter = (await (await viewerClient.GetAsync("/api/auth/me")).Content.ReadFromJsonAsync<UserMeDto>(JsonOptions))!;
         Assert.Equal(0, viewerMeAfter.AtlasWaiting);
 
-        // Owner's own atlas is unaffected.
         var ownerAtlas = (await (await ownerClient.GetAsync("/api/atlas")).Content.ReadFromJsonAsync<AtlasResponseDto>(JsonOptions))!;
         Assert.Equal(AtlasCountryState.UnderFoil, Assert.Single(ownerAtlas.Countries).State);
     }
@@ -657,7 +628,6 @@ public sealed class AtlasIntegrationTests
         var bobClient = CreateCookieClient(app);
         await RegisterAsync(bobClient, "routes-bob@atlas.test", "Bob", password: Password);
 
-        // Bob's over trip must never appear in Alice's routes.
         var bobTrip = await CreateTripWithDayAsync(bobClient, "Bob Over", new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 3));
         await CreateStopAsync(bobClient, bobTrip.Id, bobTrip.Days[0].Id, "Zurich", 47.3769, 8.5417);
 
@@ -674,7 +644,6 @@ public sealed class AtlasIntegrationTests
         var day1Id = mayDetail.Days.OrderBy(d => d.SortOrder).First().Id;
         Assert.NotEqual(day1Id, day2Id);
 
-        // On Day 1: create Salzburg first, then insert Vienna at index 0, plus coordinate-less and ocean stops.
         await CreateStopAsync(aliceClient, mayTrip.Id, day1Id, "Salzburg", 47.8095, 13.0550);
         var viennaResp = await aliceClient.PostAsJsonAsync(
             $"/api/trips/{mayTrip.Id}/days/{day1Id}/stops",
@@ -701,15 +670,12 @@ public sealed class AtlasIntegrationTests
             await db.SaveChangesAsync();
         }
 
-        // On Day 2: Munich (DE) then Innsbruck (AT).
         await CreateStopAsync(aliceClient, mayTrip.Id, day2Id, "Munich", 48.1351, 11.5820);
         await CreateStopAsync(aliceClient, mayTrip.Id, day2Id, "Innsbruck", 47.2692, 11.4041);
 
-        // Alice's earlier April over trip (created second, should appear first in routes).
         var aprilTrip = await CreateTripWithDayAsync(aliceClient, "Rome Spring", new DateOnly(2026, 4, 1), new DateOnly(2026, 4, 3));
         await CreateStopAsync(aliceClient, aprilTrip.Id, aprilTrip.Days[0].Id, "Rome", 41.9028, 12.4964);
 
-        // Over trip with zero stops having coordinates + country code must be omitted from routes.
         var emptyOverTrip = await CreateTripWithDayAsync(aliceClient, "Notes Only", new DateOnly(2026, 2, 1), new DateOnly(2026, 2, 2));
         await CreateStopAsync(aliceClient, emptyOverTrip.Id, emptyOverTrip.Days[0].Id, "Idea", null, null);
         await CreateStopAsync(aliceClient, emptyOverTrip.Id, emptyOverTrip.Days[0].Id, "Open Ocean", 0.0, 0.0);
@@ -740,10 +706,8 @@ public sealed class AtlasIntegrationTests
 
         var mayStops = atlas.Routes[1].Stops;
         Assert.Equal(4, mayStops.Count);
-        // Day 1: Vienna (inserted at index 0), then Salzburg
         Assert.Equal((48.2082, 16.3738, "AT"), (Math.Round(mayStops[0].Latitude, 4), Math.Round(mayStops[0].Longitude, 4), mayStops[0].CountryCode));
         Assert.Equal((47.8095, 13.0550, "AT"), (Math.Round(mayStops[1].Latitude, 4), Math.Round(mayStops[1].Longitude, 4), mayStops[1].CountryCode));
-        // Day 2: Munich, then Innsbruck
         Assert.Equal((48.1351, 11.5820, "DE"), (Math.Round(mayStops[2].Latitude, 4), Math.Round(mayStops[2].Longitude, 4), mayStops[2].CountryCode));
         Assert.Equal((47.2692, 11.4041, "AT"), (Math.Round(mayStops[3].Latitude, 4), Math.Round(mayStops[3].Longitude, 4), mayStops[3].CountryCode));
     }

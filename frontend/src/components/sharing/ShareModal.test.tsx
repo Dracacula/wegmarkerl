@@ -166,7 +166,6 @@ describe('ShareModal', () => {
     const revokeItem = await screen.findByRole('menuitem', { name: /revoke|widerrufen/i });
     fireEvent.click(revokeItem);
 
-    // Must not revoke before confirmation
     expect(revokeMock).not.toHaveBeenCalled();
 
     const dialogs = await screen.findAllByRole('dialog');
@@ -207,7 +206,6 @@ describe('ShareModal', () => {
       ],
     });
 
-    // Public link tab & share creation controls must not be rendered or queried
     expect(screen.queryByRole('tab', { name: /public link|öffentlicher link/i })).toBeNull();
     expect(document.getElementById('share-label')).toBeNull();
     expect(listMock).not.toHaveBeenCalled();
