@@ -93,7 +93,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
   const [scale, setScale] = useState(1);
   const archiveCount = archivedCount(trips);
   const archivePages = useArchivePages({ count: archiveCount, scale, touch: mode === 'single' || landscapePhone });
-  const sequence = useMemo(() => withArchivePages(chaptersOnly.sequence, archivePages.pageCount), [chaptersOnly.sequence, archivePages.pageCount]);
+  const sequence = useMemo(() => withArchivePages(chaptersOnly.sequence, archivePages.pageCount, mode), [chaptersOnly.sequence, archivePages.pageCount, mode]);
   const bookState = { ...chaptersOnly, sequence };
 
   const lightbox = useLightbox();
@@ -224,7 +224,11 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
           onDeleted={() => {
             setReading(null);
             if (reading.from === 'together') openTogether.current('archive');
-            else focusOnLanding(neighbour ? `[data-archive-line="${neighbour}"]` : ARCHIVE_LINK);
+            else if (neighbour) focusOnLanding(`[data-archive-line="${neighbour}"]`);
+            else {
+              focusOnLanding(ARCHIVE_LINK);
+              setLeafKey(sequence[lastContentsIndex(sequence)]?.key ?? null);
+            }
           }}
         />
         <UnsavedDialog blocker={blocker} />

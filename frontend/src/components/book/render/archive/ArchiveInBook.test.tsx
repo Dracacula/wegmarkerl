@@ -19,8 +19,10 @@ vi.mock('../mapPlate', () => ({ drawJournalMapPlate: vi.fn() }));
 
 const opener = { id: 'op', kind: 'opener' as const, arrangedBy: 'auto' as const, elements: [] };
 
-function journal(archivedChapterCount: number) {
-  const trip = datedTrip('trip-a', 'Vienna', [['d1', '2026-06-14']], [opener]);
+const day = { id: 'd', kind: 'day' as const, dayId: 'd1', arrangedBy: 'auto' as const, elements: [] };
+
+function journal(archivedChapterCount: number, pages: Parameters<typeof datedTrip>[3] = [opener]) {
+  const trip = datedTrip('trip-a', 'Vienna', [['d1', '2026-06-14']], pages);
   return journalResponse([{ ...trip, role: 'Editor', sharing: sharingDto({ enabled: false, archivedChapterCount }) }], '2026-06-15');
 }
 
@@ -88,6 +90,27 @@ describe('the archive in the book', () => {
     await waitFor(() => expect(screen.queryByTestId('book-loading')).toBeNull());
     fireEvent.keyDown(document.body, { key: 'ArrowRight' });
     expect(openKeys()).toContain('archive-0');
+  });
+
+  it('lies beside the last chapter page when that ends on the left', async () => {
+    await openArchive();
+    await waitFor(() => expect(openKeys()).toEqual(['trip-a:op', 'archive-0']));
+  });
+
+  it('lies on the left of an open book when the last chapter ends on the right', async () => {
+    mocks.journal.mockResolvedValue(journal(1, [opener, day]));
+    await openArchive();
+    await waitFor(() => expect(openKeys()).toEqual(['archive-0', 'padding-archive']));
+    expect(document.querySelector('[data-page-key="padding-archive"]')).not.toHaveAttribute('data-page-number');
+  });
+
+  it('is the last page on a phone, without a blank one behind it', async () => {
+    stubViewport({ desktop: false, reducedMotion: true });
+    mocks.journal.mockResolvedValue(journal(1, [opener, day]));
+    renderJournalBook({ initialTripId: 'trip-a' });
+    await waitFor(() => expect(screen.queryByTestId('book-loading')).toBeNull());
+    for (let i = 0; i < 4; i += 1) fireEvent.keyDown(document.body, { key: 'ArrowRight' });
+    expect(openKeys()).toEqual(['archive-0']);
   });
 
   it('goes back to its link in the contents', async () => {

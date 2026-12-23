@@ -1,5 +1,6 @@
 import type { JournalArchivedChapterDto } from '@/lib/types';
 import type { BookLeaf } from './bookSequence';
+import type { BookMode } from './stageScale';
 
 /** Heights in page units. */
 export interface ArchiveRoom {
@@ -67,13 +68,14 @@ export const archivePageOf = (pages: readonly ArchivePage[], chapterId: string):
 
 export const archiveLeafKey = (pageIndex: number): string => `archive-${pageIndex}`;
 
-/** The archive starts on a new spread behind the last chapter, as chapters do. */
-export function withArchivePages(sequence: readonly BookLeaf[], pageCount: number): readonly BookLeaf[] {
+/** The archive follows the last page on whichever side is free. An open book has two sides, so a blank page closes it when the archive ends on the left. */
+export function withArchivePages(sequence: readonly BookLeaf[], pageCount: number, mode: BookMode): readonly BookLeaf[] {
   if (pageCount === 0) return sequence;
   const last = sequence.at(-1)?.number ?? 0;
-  const padding: Omit<BookLeaf, 'number'>[] = sequence.length % 2 === 0 ? [{ key: 'padding-archive', kind: 'padding', upcoming: false }] : [];
-  const pages = Array.from({ length: pageCount }, (_, pageIndex): Omit<BookLeaf, 'number'> => ({ key: archiveLeafKey(pageIndex), kind: 'archive', pageIndex, upcoming: false }));
-  return [...sequence, ...[...padding, ...pages].map((leaf, i) => ({ ...leaf, number: last + i + 1 }))];
+  const pages = Array.from({ length: pageCount }, (_, pageIndex): BookLeaf => ({ key: archiveLeafKey(pageIndex), kind: 'archive', pageIndex, number: last + pageIndex + 1, upcoming: false }));
+  const whole = [...sequence, ...pages];
+  const endsLeft = mode === 'spread' && whole.length % 2 === 0;
+  return endsLeft ? [...whole, { key: 'padding-archive', kind: 'padding', number: null, upcoming: false }] : whole;
 }
 
 /** The chapter that takes the place of a deleted one: the next, or the one before the last. */

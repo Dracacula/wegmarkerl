@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { JournalArchivedChapterDto } from '@/lib/types';
 import type { BookLeaf } from './bookSequence';
 import { archivePageOf, paginateArchive, withArchivePages, type ArchiveRoom } from './archivePages';
-import { leafIndexOf } from './bookSequence';
+import { leafIndexOf, spreadAt } from './bookSequence';
 
 const chapter = (chapterId: string, tripId = 'a', archivedAt = '2026-12-23T10:00:00Z'): JournalArchivedChapterDto => ({
   chapterId, tripId, tripTitle: `Trip ${tripId}`, archivedAt, createdAt: archivedAt, isUntakenCopy: false, pageCount: 3, shareLinkCount: 0,
@@ -59,17 +59,38 @@ describe('withArchivePages', () => {
   const leaf = (key: string, kind: BookLeaf['kind'], number: number | null): BookLeaf => ({ key, kind, number, upcoming: false });
   const book = [leaf('cover', 'cover', null), leaf('inside-cover', 'inside-cover', null), leaf('contents-0', 'contents', 1), leaf('t:op', 'opener', 2), leaf('t:d1', 'day', 3)];
 
-  it('leaves the book alone without an archive', () => expect(withArchivePages(book, 0)).toBe(book));
+  const shapeOf = (seq: readonly BookLeaf[]) => seq.map((l) => [l.key, l.kind, l.number]);
+  const endsRight = book;
+  const endsLeft = book.slice(0, 4);
 
-  it('puts the archive behind the last chapter, on a new spread, and counts on', () => {
-    const seq = withArchivePages(book, 2);
-    expect(seq.slice(5).map((l) => [l.key, l.number])).toEqual([['archive-0', 4], ['archive-1', 5]]);
-    const odd = withArchivePages(book.slice(0, 4), 1);
-    expect(odd.slice(4).map((l) => [l.key, l.kind, l.number])).toEqual([['padding-archive', 'padding', 3], ['archive-0', 'archive', 4]]);
+  it.each(['spread', 'single'] as const)('leaves the book alone without an archive (%s)', (mode) => expect(withArchivePages(book, 0, mode)).toBe(book));
+
+  it('takes the free right side when the last chapter ends on the left', () => {
+    const seq = withArchivePages(endsLeft, 1, 'spread');
+    expect(shapeOf(seq.slice(4))).toEqual([['archive-0', 'archive', 3]]);
+    expect(spreadAt(seq, 3, 'spread')).toMatchObject({ left: { key: 't:op' }, right: { key: 'archive-0' } });
+  });
+
+  it('starts on the left when the last chapter ends on the right, and closes the open book with a blank page without a number', () => {
+    const seq = withArchivePages(endsRight, 1, 'spread');
+    expect(shapeOf(seq.slice(5))).toEqual([['archive-0', 'archive', 4], ['padding-archive', 'padding', null]]);
+    expect(spreadAt(seq, 5, 'spread')).toMatchObject({ left: { key: 'archive-0' }, right: { kind: 'padding' } });
+  });
+
+  it.each([1, 2, 3, 4])('always ends on an open book with both sides (%i pages)', (count) => {
+    for (const start of [endsLeft, endsRight]) {
+      const seq = withArchivePages(start, count, 'spread');
+      expect(seq.length % 2).toBe(1);
+      expect(seq.slice(start.length, start.length + count).map((l) => l.number)).toEqual(Array.from({ length: count }, (_, i) => start.at(-1)!.number! + 1 + i));
+    }
+  });
+
+  it('adds no blank page where one page shows at a time', () => {
+    for (const start of [endsLeft, endsRight]) expect(withArchivePages(start, 1, 'single').slice(start.length).map((l) => l.key)).toEqual(['archive-0']);
   });
 
   it('moves to the last archive page when the open one is gone, and to the contents when all are', () => {
-    expect(leafIndexOf(withArchivePages(book, 1), 'archive-3')).toBe(5);
-    expect(leafIndexOf(withArchivePages(book, 0), 'archive-0')).toBe(2);
+    expect(leafIndexOf(withArchivePages(book, 1, 'spread'), 'archive-3')).toBe(5);
+    expect(leafIndexOf(withArchivePages(book, 0, 'spread'), 'archive-0')).toBe(2);
   });
 });
