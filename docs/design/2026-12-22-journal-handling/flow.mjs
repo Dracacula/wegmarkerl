@@ -453,7 +453,7 @@ async function ribbonOnToday(page, baseUrl, input, label, shot, saves, touch) {
   };
   const rest = await place();
   assert.ok(todayPages.includes(rest.pageId), `${label}: the ribbon is not on a page on screen`);
-  const dir = touch ? -1 : rest.share < 0.5 ? 1 : -1;
+  const dir = rest.share < 0.5 ? 1 : -1;
   let at = await handle();
   if (touch) {
     await input.drag(at, { x: at.x - page.viewportSize().width * PAST_HALF_TURN, y: at.y });
