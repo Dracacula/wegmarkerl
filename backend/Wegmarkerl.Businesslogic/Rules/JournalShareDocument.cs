@@ -28,42 +28,14 @@ public static class JournalShareDocument
     {
         var shownDayIds = ShownDayIds(days, today);
         var doc = JournalDocumentJson.Clone(filled);
-        doc.RetiredStamps = null;
-        doc.Pages = KeepShownPages(doc.Pages, shownDayIds, today, beforeStart: days.Count > 0 && shownDayIds.Count == 0);
-        doc.Pages.ForEach(p => p.RetiredDay = null);
-        DropLegacyNotes(doc.Pages);
-        doc.GeneratedDayKeys = doc.GeneratedDayKeys.Where(k => k == JournalAutoFillRules.IntroKey || IsShown(k, shownDayIds)).ToList();
-        doc.RemovedDayKeys = doc.RemovedDayKeys.Where(k => IsShown(k, shownDayIds)).ToList();
-
-        var shownCountries = (shownCountryCodes ?? new HashSet<string>())
-            .Select(CountryCode.Normalize)
-            .ToHashSet(StringComparer.Ordinal);
-        foreach (var page in doc.Pages)
-        {
-            page.Elements.RemoveAll(e => e.Type == JournalElementTypes.Stamp
-                && e.CountryCode is { } code
-                && !shownCountries.Contains(CountryCode.Normalize(code)));
-        }
-
+        KeepShownContent(doc, shownDayIds, today, beforeStart: days.Count > 0 && shownDayIds.Count == 0);
+        RemoveUnshownStamps(doc.Pages, shownCountryCodes);
         if (!includeTickets)
         {
-            foreach (var element in doc.Pages.SelectMany(p => p.Elements))
-            {
-                element.BookingRef = null;
-            }
+            RemoveBookingRefs(doc.Pages);
         }
 
-        var shareable = ShareableImages(days, tripImages, today);
-        var allowed = new HashSet<Guid>();
-        foreach (var element in doc.Pages.SelectMany(p => p.Elements))
-        {
-            allowed.UnionWith(JournalElementPhotos.Ids(element).Where(shareable.ContainsKey));
-            if (element.Type == JournalElementTypes.Gallery)
-            {
-                AllowGallery(element, shareable, days, allowed);
-            }
-        }
-
+        var allowed = AllowedImages(doc.Pages, days, tripImages, today);
         foreach (var element in doc.Pages.SelectMany(p => p.Elements))
         {
             element.Fits = JournalPhotoFits.Remap(element.Fits, id => allowed.Contains(id) ? id : null);
@@ -74,6 +46,57 @@ public static class JournalShareDocument
             allowed,
             doc.Pages.Any(p => p.Kind == JournalPageKinds.Day) ? null : BeginsOn(days, today),
             ShareableMarkers(bookMarkers ?? [], tripId, doc.Pages));
+    }
+
+    private static void KeepShownContent(JournalDocument doc, IReadOnlySet<Guid> shownDayIds, DateOnly today, bool beforeStart)
+    {
+        doc.RetiredStamps = null;
+        doc.Pages = KeepShownPages(doc.Pages, shownDayIds, today, beforeStart);
+        doc.Pages.ForEach(p => p.RetiredDay = null);
+        DropLegacyNotes(doc.Pages);
+        doc.GeneratedDayKeys = doc.GeneratedDayKeys.Where(k => k == JournalAutoFillRules.IntroKey || IsShown(k, shownDayIds)).ToList();
+        doc.RemovedDayKeys = doc.RemovedDayKeys.Where(k => IsShown(k, shownDayIds)).ToList();
+    }
+
+    private static void RemoveUnshownStamps(List<JournalPageDoc> pages, IReadOnlySet<string>? shownCountryCodes)
+    {
+        var shownCountries = (shownCountryCodes ?? new HashSet<string>())
+            .Select(CountryCode.Normalize)
+            .ToHashSet(StringComparer.Ordinal);
+        foreach (var page in pages)
+        {
+            page.Elements.RemoveAll(e => e.Type == JournalElementTypes.Stamp
+                && e.CountryCode is { } code
+                && !shownCountries.Contains(CountryCode.Normalize(code)));
+        }
+    }
+
+    private static void RemoveBookingRefs(List<JournalPageDoc> pages)
+    {
+        foreach (var element in pages.SelectMany(p => p.Elements))
+        {
+            element.BookingRef = null;
+        }
+    }
+
+    private static HashSet<Guid> AllowedImages(
+        List<JournalPageDoc> pages,
+        IReadOnlyList<JournalAutoFillDayFact> days,
+        IReadOnlyList<(Guid Id, Guid? DayId)> tripImages,
+        DateOnly today)
+    {
+        var shareable = ShareableImages(days, tripImages, today);
+        var allowed = new HashSet<Guid>();
+        foreach (var element in pages.SelectMany(p => p.Elements))
+        {
+            allowed.UnionWith(JournalElementPhotos.Ids(element).Where(shareable.ContainsKey));
+            if (element.Type == JournalElementTypes.Gallery)
+            {
+                AllowGallery(element, shareable, days, allowed);
+            }
+        }
+
+        return allowed;
     }
 
     public static IReadOnlySet<Guid> ShownDayIds(IEnumerable<JournalAutoFillDayFact> days, DateOnly today) =>

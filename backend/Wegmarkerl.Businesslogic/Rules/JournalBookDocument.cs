@@ -146,19 +146,10 @@ public static class JournalBookDocumentValidator
 
     public static JournalBookValidationResult Validate(string? documentJson, IReadOnlySet<Guid> readableImageIds)
     {
-        if (string.IsNullOrWhiteSpace(documentJson))
+        var envelopeError = JournalDocumentEnvelope.Check(documentJson, "Book", MaxDocumentUtf8Bytes);
+        if (envelopeError is not null)
         {
-            return Fail("Book document JSON is required.");
-        }
-
-        if (documentJson.Contains('\0'))
-        {
-            return Fail("Book document JSON contains invalid characters.");
-        }
-
-        if (Encoding.UTF8.GetByteCount(documentJson) > MaxDocumentUtf8Bytes)
-        {
-            return Fail($"Book document exceeds the maximum size of {MaxDocumentUtf8Bytes} bytes.");
+            return Fail(envelopeError);
         }
 
         var doc = JournalBookDocumentJson.TryDeserialize(documentJson);
@@ -220,39 +211,22 @@ public static class JournalBookDocumentValidator
 
     private static string? ValidateCover(JournalBookCoverDoc cover, IReadOnlySet<Guid> readableImageIds)
     {
-        if (!JournalCatalog.Linens.Contains(cover.Linen ?? string.Empty))
+        (string Name, string? Value, IReadOnlySet<string> Allowed)[] choices =
+        [
+            ("linen", cover.Linen, JournalCatalog.Linens),
+            ("foil", cover.Foil, JournalCatalog.Foils),
+            ("emblem", cover.Emblem, JournalCatalog.Emblems),
+            ("front", cover.Front, JournalCatalog.Fronts),
+            ("label shape", cover.LabelShape, JournalCatalog.LabelShapes),
+            ("label paper", cover.LabelPaper, JournalCatalog.LabelPapers),
+            ("window shape", cover.WindowShape, JournalCatalog.WindowShapes)
+        ];
+        foreach (var (name, value, allowed) in choices)
         {
-            return $"Unsupported cover linen '{cover.Linen}'.";
-        }
-
-        if (!JournalCatalog.Foils.Contains(cover.Foil ?? string.Empty))
-        {
-            return $"Unsupported cover foil '{cover.Foil}'.";
-        }
-
-        if (!JournalCatalog.Emblems.Contains(cover.Emblem ?? string.Empty))
-        {
-            return $"Unsupported cover emblem '{cover.Emblem}'.";
-        }
-
-        if (!JournalCatalog.Fronts.Contains(cover.Front ?? string.Empty))
-        {
-            return $"Unsupported cover front '{cover.Front}'.";
-        }
-
-        if (!JournalCatalog.LabelShapes.Contains(cover.LabelShape ?? string.Empty))
-        {
-            return $"Unsupported cover label shape '{cover.LabelShape}'.";
-        }
-
-        if (!JournalCatalog.LabelPapers.Contains(cover.LabelPaper ?? string.Empty))
-        {
-            return $"Unsupported cover label paper '{cover.LabelPaper}'.";
-        }
-
-        if (!JournalCatalog.WindowShapes.Contains(cover.WindowShape ?? string.Empty))
-        {
-            return $"Unsupported cover window shape '{cover.WindowShape}'.";
+            if (!allowed.Contains(value ?? string.Empty))
+            {
+                return $"Unsupported cover {name} '{value}'.";
+            }
         }
 
         if (JournalText.IsInvalid(cover.Title, MaxTextLength))
@@ -332,7 +306,12 @@ public static class JournalBookDocumentValidator
             return $"Contents may list at most {MaxChapterEntries} chapters.";
         }
 
-        foreach (var (tripId, entry) in contents.Chapters)
+        return ValidateChapterEntries(contents.Chapters) ?? ValidateDecor(contents.Decor, readableImageIds);
+    }
+
+    private static string? ValidateChapterEntries(Dictionary<string, JournalBookChapterEntryDoc> chapters)
+    {
+        foreach (var (tripId, entry) in chapters)
         {
             if (!Guid.TryParse(tripId, out _))
             {
@@ -355,12 +334,11 @@ public static class JournalBookDocumentValidator
             }
         }
 
-        return ValidateDecor(contents.Decor, readableImageIds);
+        return null;
     }
 
     private static string? ValidateDecor(List<JournalElementDoc> decor, IReadOnlySet<Guid> readableImageIds)
     {
-
         if (decor.Count > MaxDecorElements)
         {
             return $"Decor may hold at most {MaxDecorElements} decor elements.";

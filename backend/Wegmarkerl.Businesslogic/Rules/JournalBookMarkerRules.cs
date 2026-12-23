@@ -54,7 +54,9 @@ public static class JournalBookMarkerRules
             return anchorError;
         }
 
-        return marker.Kind == JournalMarkerKinds.Sticky ? ValidateSticky(marker, limits) : ValidateEdgeMarker(marker);
+        return marker.Kind == JournalMarkerKinds.Sticky
+            ? ValidateStickyContent(marker, limits) ?? ValidateStickyPlacement(marker, limits)
+            : ValidateEdgeMarker(marker);
     }
 
     private static string? ValidateAnchor(JournalMarkerDoc marker)
@@ -131,7 +133,7 @@ public static class JournalBookMarkerRules
         return JournalCatalog.TabColours.Contains(marker.Colour ?? string.Empty) ? null : $"unsupported colour '{marker.Colour}'.";
     }
 
-    private static string? ValidateSticky(JournalMarkerDoc marker, JournalMarkerLimits limits)
+    private static string? ValidateStickyContent(JournalMarkerDoc marker, JournalMarkerLimits limits)
     {
         if (marker.Edge is not null || marker.Offset is not null || marker.Colour is not null)
         {
@@ -158,6 +160,11 @@ public static class JournalBookMarkerRules
             return $"title must be at most {limits.StickyTitleMax} characters.";
         }
 
+        return null;
+    }
+
+    private static string? ValidateStickyPlacement(JournalMarkerDoc marker, JournalMarkerLimits limits)
+    {
         if (marker.X is not { } x || marker.Y is not { } y || marker.W is not { } w || marker.Rotation is not { } rotation
             || !double.IsFinite(x) || !double.IsFinite(y) || !double.IsFinite(w) || !double.IsFinite(rotation))
         {

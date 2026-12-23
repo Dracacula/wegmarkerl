@@ -51,85 +51,83 @@ public static class ShareScopeRules
         var scopedDaySet = share.ScopedDayIds.ToHashSet();
         var scopedStopSet = share.ScopedStopIds.ToHashSet();
 
-        var orderedDays = trip.Days.OrderBy(d => d.SortOrder).ToList();
-        var projectedDays = new List<ProjectedDay>();
-
         var allAttachments = trip.Attachments
             .Where(a => share.IncludeTickets || !IsTicketKind(a.Kind))
             .ToList();
 
-        foreach (var day in orderedDays)
+        var projectedDays = new List<ProjectedDay>();
+        foreach (var day in trip.Days.OrderBy(d => d.SortOrder))
         {
-            var orderedStops = day.Stops.OrderBy(s => s.SortOrder).ToList();
-            List<TripStop> includedStops;
-
-            switch (share.ScopeType)
+            if (StopsInScope(day, share.ScopeType, scopedDaySet, scopedStopSet) is { } includedStops)
             {
-                case ShareScopeType.FullTrip:
-                    includedStops = orderedStops;
-                    break;
-                case ShareScopeType.Days:
-                    if (!scopedDaySet.Contains(day.Id))
-                    {
-                        continue;
-                    }
-                    includedStops = orderedStops;
-                    break;
-                case ShareScopeType.Stops:
-                    includedStops = orderedStops.Where(s => scopedStopSet.Contains(s.Id)).ToList();
-                    if (includedStops.Count == 0)
-                    {
-                        continue;
-                    }
-                    break;
-                case ShareScopeType.Journal:
-                default:
-                    continue;
+                projectedDays.Add(ProjectDay(day, includedStops, share, allAttachments));
             }
-
-            var includedStopIds = includedStops.Select(s => s.Id).ToHashSet();
-
-            var projectedStops = includedStops.Select(stop =>
-            {
-                var notes = stop.IsPrivateNotes && !share.IncludePrivateNotes ? null : stop.Notes;
-                var bookingRef = share.IncludeTickets ? stop.BookingRef : null;
-                var stopAttachments = allAttachments
-                    .Where(a => a.OwnerType == AttachmentOwnerType.Stop && a.OwnerId == stop.Id)
-                    .ToList();
-                return new ProjectedStop(stop, notes, bookingRef, stopAttachments);
-            }).ToList();
-
-            var stopIndex = includedStops.Select((s, i) => (s.Id, i)).ToDictionary(x => x.Id, x => x.i);
-            var projectedLegs = day.Legs
-                .Where(l => includedStopIds.Contains(l.FromStopId) && includedStopIds.Contains(l.ToStopId))
-                .OrderBy(l => stopIndex.TryGetValue(l.FromStopId, out var idx) ? idx : int.MaxValue)
-                .Select(l => new ProjectedLeg(l, share.IncludeTickets ? l.BookingRef : null))
-                .ToList();
-
-            var dayAttachments = share.ScopeType == ShareScopeType.Stops
-                ? []
-                : allAttachments
-                    .Where(a => a.OwnerType == AttachmentOwnerType.Day && a.OwnerId == day.Id)
-                    .ToList();
-
-            var dayNotes = share.ScopeType == ShareScopeType.Stops ? null : day.Notes;
-
-            projectedDays.Add(new ProjectedDay(day, dayNotes, projectedStops, projectedLegs, dayAttachments));
         }
 
-        var tripAttachments = share.ScopeType == ShareScopeType.FullTrip
-            ? allAttachments.Where(a => a.OwnerType == AttachmentOwnerType.Trip && a.OwnerId == trip.Id).ToList()
-            : [];
-
-        var coverAttachmentId = share.ScopeType == ShareScopeType.FullTrip &&
+        var isFullTrip = share.ScopeType == ShareScopeType.FullTrip;
+        var tripAttachments = isFullTrip ? OwnedBy(allAttachments, AttachmentOwnerType.Trip, trip.Id) : [];
+        var coverAttachmentId = isFullTrip &&
             trip.CoverAttachmentId.HasValue &&
             allAttachments.Any(a => a.Id == trip.CoverAttachmentId.Value)
                 ? trip.CoverAttachmentId
                 : null;
-        var generalNotes = share.ScopeType == ShareScopeType.FullTrip ? trip.GeneralNotes : null;
+        var generalNotes = isFullTrip ? trip.GeneralNotes : null;
 
         return new ShareScopeProjection(coverAttachmentId, generalNotes, projectedDays, tripAttachments);
     }
+
+    // Null hides the whole day; any scope without its own case must hide everything.
+    private static List<TripStop>? StopsInScope(
+        TripDay day,
+        ShareScopeType scope,
+        HashSet<Guid> scopedDayIds,
+        HashSet<Guid> scopedStopIds)
+    {
+        var orderedStops = day.Stops.OrderBy(s => s.SortOrder);
+        switch (scope)
+        {
+            case ShareScopeType.FullTrip:
+                return orderedStops.ToList();
+            case ShareScopeType.Days:
+                return scopedDayIds.Contains(day.Id) ? orderedStops.ToList() : null;
+            case ShareScopeType.Stops:
+                var scoped = orderedStops.Where(s => scopedStopIds.Contains(s.Id)).ToList();
+                return scoped.Count == 0 ? null : scoped;
+            default:
+                return null;
+        }
+    }
+
+    private static ProjectedDay ProjectDay(
+        TripDay day,
+        List<TripStop> includedStops,
+        ShareLink share,
+        List<Attachment> allAttachments)
+    {
+        var includedStopIds = includedStops.Select(s => s.Id).ToHashSet();
+
+        var projectedStops = includedStops.Select(stop =>
+        {
+            var notes = stop.IsPrivateNotes && !share.IncludePrivateNotes ? null : stop.Notes;
+            var bookingRef = share.IncludeTickets ? stop.BookingRef : null;
+            return new ProjectedStop(stop, notes, bookingRef, OwnedBy(allAttachments, AttachmentOwnerType.Stop, stop.Id));
+        }).ToList();
+
+        var stopIndex = includedStops.Select((s, i) => (s.Id, i)).ToDictionary(x => x.Id, x => x.i);
+        var projectedLegs = day.Legs
+            .Where(l => includedStopIds.Contains(l.FromStopId) && includedStopIds.Contains(l.ToStopId))
+            .OrderBy(l => stopIndex.TryGetValue(l.FromStopId, out var idx) ? idx : int.MaxValue)
+            .Select(l => new ProjectedLeg(l, share.IncludeTickets ? l.BookingRef : null))
+            .ToList();
+
+        var isStopScope = share.ScopeType == ShareScopeType.Stops;
+        var dayAttachments = isStopScope ? [] : OwnedBy(allAttachments, AttachmentOwnerType.Day, day.Id);
+
+        return new ProjectedDay(day, isStopScope ? null : day.Notes, projectedStops, projectedLegs, dayAttachments);
+    }
+
+    private static List<Attachment> OwnedBy(List<Attachment> attachments, AttachmentOwnerType ownerType, Guid ownerId) =>
+        attachments.Where(a => a.OwnerType == ownerType && a.OwnerId == ownerId).ToList();
 
     public static bool CanAccessAttachment(
         Trip trip,

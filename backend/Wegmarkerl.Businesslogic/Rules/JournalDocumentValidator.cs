@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.Json;
 using Wegmarkerl.Businesslogic.Helpers;
 
@@ -218,25 +217,16 @@ public static class JournalDocumentValidator
         IReadOnlySet<string> unlockedCountryCodes,
         IReadOnlyDictionary<string, string?> existingStamps)
     {
-        if (string.IsNullOrWhiteSpace(documentJson))
+        var envelopeError = JournalDocumentEnvelope.Check(documentJson, "Journal", MaxDocumentUtf8Bytes);
+        if (envelopeError is not null)
         {
-            return Fail("Journal document JSON is required.");
-        }
-
-        if (documentJson.Contains('\0'))
-        {
-            return Fail("Journal document JSON contains invalid characters.");
-        }
-
-        if (Encoding.UTF8.GetByteCount(documentJson) > MaxDocumentUtf8Bytes)
-        {
-            return Fail($"Journal document exceeds the maximum size of {MaxDocumentUtf8Bytes} bytes.");
+            return Fail(envelopeError);
         }
 
         JournalDocument? doc;
         try
         {
-            doc = JsonSerializer.Deserialize<JournalDocument>(documentJson, JournalDocumentJson.SerializerOptions);
+            doc = JsonSerializer.Deserialize<JournalDocument>(documentJson!, JournalDocumentJson.SerializerOptions);
         }
         catch (JsonException)
         {
@@ -255,133 +245,147 @@ public static class JournalDocumentValidator
 
         doc = JournalDocumentUpgrade.ToCurrent(doc);
 
+        var context = new JournalValidationContext(tripImageAttachmentIds, unlockedCountryCodes, existingStamps);
+        var error = ValidateChapterFields(doc) ?? ValidatePages(doc.Pages, context);
+        return error is null ? new JournalDocumentValidationResult(true, null, doc) : Fail(error);
+    }
+
+    private static string? ValidateChapterFields(JournalDocument doc)
+    {
         if (doc.FillMode is null || !JournalFillModes.All.Contains(doc.FillMode))
         {
-            return Fail($"Unknown fillMode '{doc.FillMode}'.");
+            return $"Unknown fillMode '{doc.FillMode}'.";
         }
 
         if (doc.RemovedDayKeys is null)
         {
-            return Fail("removedDayKeys is required.");
+            return "removedDayKeys is required.";
         }
 
         if (doc.RemovedDayKeys.Count > MaxGeneratedDayKeys)
         {
-            return Fail($"removedDayKeys exceeds the maximum of {MaxGeneratedDayKeys} entries.");
+            return $"removedDayKeys exceeds the maximum of {MaxGeneratedDayKeys} entries.";
         }
 
         if (doc.RemovedDayKeys.Any(key => !Guid.TryParse(key, out _)))
         {
-            return Fail("removedDayKeys contains an invalid day id.");
+            return "removedDayKeys contains an invalid day id.";
         }
 
         if (doc.GeneratedDayKeys is null)
         {
-            return Fail("generatedDayKeys is required.");
+            return "generatedDayKeys is required.";
         }
 
         if (doc.GeneratedDayKeys.Count > MaxGeneratedDayKeys)
         {
-            return Fail($"generatedDayKeys exceeds the maximum of {MaxGeneratedDayKeys} entries.");
+            return $"generatedDayKeys exceeds the maximum of {MaxGeneratedDayKeys} entries.";
         }
 
-        foreach (var key in doc.GeneratedDayKeys)
+        if (doc.GeneratedDayKeys.Any(key => string.IsNullOrWhiteSpace(key) || JournalText.IsInvalid(key, MaxIdLength)))
         {
-            if (string.IsNullOrWhiteSpace(key) || JournalText.IsInvalid(key, MaxIdLength))
-            {
-                return Fail("generatedDayKeys contains an invalid key.");
-            }
+            return "generatedDayKeys contains an invalid key.";
         }
 
         if (doc.Pages is null)
         {
-            return Fail("pages is required.");
+            return "pages is required.";
         }
 
-        if (doc.Pages.Count > MaxPages)
-        {
-            return Fail($"Journal chapter may contain at most {MaxPages} pages.");
-        }
+        return doc.Pages.Count > MaxPages ? $"Journal chapter may contain at most {MaxPages} pages." : null;
+    }
 
+    private static string? ValidatePages(List<JournalPageDoc> pages, JournalValidationContext context)
+    {
         var pageIds = new HashSet<string>(StringComparer.Ordinal);
         var elementIds = new HashSet<string>(StringComparer.Ordinal);
-        var context = new JournalValidationContext(tripImageAttachmentIds, unlockedCountryCodes, existingStamps);
 
-        for (var p = 0; p < doc.Pages.Count; p++)
+        for (var p = 0; p < pages.Count; p++)
         {
-            var page = doc.Pages[p];
+            var page = pages[p];
             if (page is null)
             {
-                return Fail($"Page at index {p} is null.");
+                return $"Page at index {p} is null.";
             }
 
             if (string.IsNullOrWhiteSpace(page.Id) || JournalText.IsInvalid(page.Id, MaxIdLength))
             {
-                return Fail($"Page at index {p} has an invalid id.");
+                return $"Page at index {p} has an invalid id.";
             }
 
             if (!pageIds.Add(page.Id))
             {
-                return Fail($"Duplicate page id '{page.Id}'.");
+                return $"Duplicate page id '{page.Id}'.";
             }
 
-            if (page.RetiredDay?.Date is { } retiredOn && !JournalRetiredDays.TryParseDate(retiredOn, out _))
+            var error = ValidatePageFields(page) ?? ValidatePageElements(page, elementIds, context);
+            if (error is not null)
             {
-                return Fail($"Page '{page.Id}' has an invalid retired day date.");
-            }
-
-            if (page.Kind is null || !JournalPageKinds.All.Contains(page.Kind))
-            {
-                return Fail($"Page '{page.Id}' has an unknown kind '{page.Kind}'.");
-            }
-
-            if (page.ArrangedBy is null || !JournalArrangedBy.All.Contains(page.ArrangedBy))
-            {
-                return Fail($"Page '{page.Id}' has an unknown arrangedBy '{page.ArrangedBy}'.");
-            }
-
-            if (JournalText.IsInvalid(page.LayoutId, MaxIdLength))
-            {
-                return Fail($"Page '{page.Id}' has an invalid layoutId.");
-            }
-
-            if (page.DayId is not null && !Guid.TryParse(page.DayId, out _))
-            {
-                return Fail($"Page '{page.Id}' has an invalid dayId.");
-            }
-
-            if (page.DayNumber is <= 0)
-            {
-                return Fail($"Page '{page.Id}' has an invalid dayNumber.");
-            }
-
-            if (page.Elements is null)
-            {
-                return Fail($"Page '{page.Id}' must include an elements array.");
-            }
-
-            if (page.Elements.Count > MaxElementsPerPage)
-            {
-                return Fail($"Page '{page.Id}' exceeds the maximum of {MaxElementsPerPage} elements.");
-            }
-
-            for (var e = 0; e < page.Elements.Count; e++)
-            {
-                var element = page.Elements[e];
-                if (element is null)
-                {
-                    return Fail($"Page '{page.Id}' contains a null element at index {e}.");
-                }
-
-                var elementError = ValidateElement(element, elementIds, context);
-                if (elementError is not null)
-                {
-                    return Fail(elementError);
-                }
+                return error;
             }
         }
 
-        return new JournalDocumentValidationResult(true, null, doc);
+        return null;
+    }
+
+    private static string? ValidatePageFields(JournalPageDoc page)
+    {
+        if (page.RetiredDay?.Date is { } retiredOn && !JournalRetiredDays.TryParseDate(retiredOn, out _))
+        {
+            return $"Page '{page.Id}' has an invalid retired day date.";
+        }
+
+        if (page.Kind is null || !JournalPageKinds.All.Contains(page.Kind))
+        {
+            return $"Page '{page.Id}' has an unknown kind '{page.Kind}'.";
+        }
+
+        if (page.ArrangedBy is null || !JournalArrangedBy.All.Contains(page.ArrangedBy))
+        {
+            return $"Page '{page.Id}' has an unknown arrangedBy '{page.ArrangedBy}'.";
+        }
+
+        if (JournalText.IsInvalid(page.LayoutId, MaxIdLength))
+        {
+            return $"Page '{page.Id}' has an invalid layoutId.";
+        }
+
+        if (page.DayId is not null && !Guid.TryParse(page.DayId, out _))
+        {
+            return $"Page '{page.Id}' has an invalid dayId.";
+        }
+
+        return page.DayNumber is <= 0 ? $"Page '{page.Id}' has an invalid dayNumber." : null;
+    }
+
+    private static string? ValidatePageElements(JournalPageDoc page, HashSet<string> elementIds, JournalValidationContext context)
+    {
+        if (page.Elements is null)
+        {
+            return $"Page '{page.Id}' must include an elements array.";
+        }
+
+        if (page.Elements.Count > MaxElementsPerPage)
+        {
+            return $"Page '{page.Id}' exceeds the maximum of {MaxElementsPerPage} elements.";
+        }
+
+        for (var e = 0; e < page.Elements.Count; e++)
+        {
+            var element = page.Elements[e];
+            if (element is null)
+            {
+                return $"Page '{page.Id}' contains a null element at index {e}.";
+            }
+
+            var elementError = ValidateElement(element, elementIds, context);
+            if (elementError is not null)
+            {
+                return elementError;
+            }
+        }
+
+        return null;
     }
 
     internal static string? ValidateElement(
@@ -404,6 +408,31 @@ public static class JournalDocumentValidator
             return $"Element '{element.Id}' has an invalid slotId.";
         }
 
+        var geometryError = ValidateGeometry(element);
+        if (geometryError is not null)
+        {
+            return geometryError;
+        }
+
+        if (!JournalElementRuleRegistry.Rules.TryGetValue(element.Type, out var rule))
+        {
+            return $"Element '{element.Id}' has an unknown type '{element.Type}'.";
+        }
+
+        if (rule.OnePerDay)
+        {
+            var dayKey = Guid.TryParse(element.DayId, out var dayId) ? dayId.ToString() : element.DayId;
+            if (!context.SeenDayScoped.Add((element.Type, dayKey)))
+            {
+                return $"A journal chapter may contain at most 1 {element.Type} element per day and 1 without a day.";
+            }
+        }
+
+        return rule.Validate(element, context);
+    }
+
+    private static string? ValidateGeometry(JournalElementDoc element)
+    {
         if (!double.IsFinite(element.X) || !double.IsFinite(element.Y) ||
             !double.IsFinite(element.W) || !double.IsFinite(element.H))
         {
@@ -431,26 +460,9 @@ public static class JournalDocumentValidator
             return $"Element '{element.Id}' rotation must be between {MinRotation} and {MaxRotation}.";
         }
 
-        if (element.ZIndex < MinZIndex || element.ZIndex > MaxZIndex)
-        {
-            return $"Element '{element.Id}' zIndex must be between {MinZIndex} and {MaxZIndex}.";
-        }
-
-        if (!JournalElementRuleRegistry.Rules.TryGetValue(element.Type, out var rule))
-        {
-            return $"Element '{element.Id}' has an unknown type '{element.Type}'.";
-        }
-
-        if (rule.OnePerDay)
-        {
-            var dayKey = Guid.TryParse(element.DayId, out var dayId) ? dayId.ToString() : element.DayId;
-            if (!context.SeenDayScoped.Add((element.Type, dayKey)))
-            {
-                return $"A journal chapter may contain at most 1 {element.Type} element per day and 1 without a day.";
-            }
-        }
-
-        return rule.Validate(element, context);
+        return element.ZIndex < MinZIndex || element.ZIndex > MaxZIndex
+            ? $"Element '{element.Id}' zIndex must be between {MinZIndex} and {MaxZIndex}."
+            : null;
     }
 
     private static JournalDocumentValidationResult Fail(string error) =>

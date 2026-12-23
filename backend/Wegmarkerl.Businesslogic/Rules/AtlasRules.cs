@@ -113,17 +113,37 @@ public static class AtlasRules
         IReadOnlyDictionary<string, AtlasScratchFact> scratches,
         DateOnly today)
     {
-        var normalizedScratches = new Dictionary<string, AtlasScratchFact>(StringComparer.Ordinal);
+        var normalizedScratches = NormalizeScratches(scratches);
+        var countries = GroupDatedStops(stops)
+            .OrderBy(group => group.Key, StringComparer.Ordinal)
+            .Select(group => EvaluateCountry(group.Key, group.Value, normalizedScratches.GetValueOrDefault(group.Key), today))
+            .ToList();
+
+        return new AtlasEvaluation(
+            countries,
+            countries.Count(c => c.State == AtlasCountryState.Scratched),
+            countries.Count(c => c.State == AtlasCountryState.UnderFoil),
+            countries.Count(c => c.State == AtlasCountryState.Planned));
+    }
+
+    private static Dictionary<string, AtlasScratchFact> NormalizeScratches(IReadOnlyDictionary<string, AtlasScratchFact> scratches)
+    {
+        var normalized = new Dictionary<string, AtlasScratchFact>(StringComparer.Ordinal);
         foreach (var (key, fact) in scratches)
         {
             var code = CountryCode.Normalize(string.IsNullOrWhiteSpace(fact.CountryCode) ? key : fact.CountryCode);
             if (code is not null)
             {
-                normalizedScratches[code] = fact;
+                normalized[code] = fact;
             }
         }
 
-        var stopsByCountry = new Dictionary<string, List<AtlasTripStopFact>>(StringComparer.Ordinal);
+        return normalized;
+    }
+
+    private static Dictionary<string, List<AtlasTripStopFact>> GroupDatedStops(IReadOnlyList<AtlasTripStopFact> stops)
+    {
+        var byCountry = new Dictionary<string, List<AtlasTripStopFact>>(StringComparer.Ordinal);
         foreach (var stop in stops)
         {
             if (stop.StartDate is null && stop.EndDate is null)
@@ -137,98 +157,50 @@ public static class AtlasRules
                 continue;
             }
 
-            if (!stopsByCountry.TryGetValue(code, out var list))
+            if (!byCountry.TryGetValue(code, out var list))
             {
-                list = [];
-                stopsByCountry[code] = list;
+                byCountry[code] = list = [];
             }
 
             list.Add(stop);
         }
 
-        if (stopsByCountry.Count == 0)
+        return byCountry;
+    }
+
+    private static AtlasCountryEvaluation EvaluateCountry(
+        string code,
+        IReadOnlyList<AtlasTripStopFact> stops,
+        AtlasScratchFact? scratch,
+        DateOnly today)
+    {
+        var earliestUnlocked = stops
+            .Where(s => IsStopUnlocked(s.StartDate, s.EndDate, s.StopDate, today))
+            .Min(Comparer<AtlasTripStopFact>.Create(CompareFirstVisit));
+
+        if (earliestUnlocked is null)
         {
-            return new AtlasEvaluation([], 0, 0, 0);
+            return new AtlasCountryEvaluation(
+                code,
+                AtlasCountryState.Planned,
+                FirstVisit: null,
+                AvailableOn: stops.Min(s => AvailableOn(s.StartDate, s.EndDate, s.StopDate)),
+                Strokes: null);
         }
 
-        var sortedCodes = stopsByCountry.Keys.ToList();
-        sortedCodes.Sort(StringComparer.Ordinal);
+        var firstVisit = new AtlasFirstVisit(
+            earliestUnlocked.TripId,
+            earliestUnlocked.TripTitle,
+            earliestUnlocked.StartDate,
+            earliestUnlocked.EndDate);
+        var scratched = scratch?.ScratchedAt is not null;
 
-        var countries = new List<AtlasCountryEvaluation>(sortedCodes.Count);
-        var scratchedCount = 0;
-        var underFoilCount = 0;
-        var plannedCount = 0;
-
-        foreach (var code in sortedCodes)
-        {
-            var countryStops = stopsByCountry[code];
-            AtlasTripStopFact? earliestUnlocked = null;
-            DateOnly? earliestAvailableOn = null;
-
-            foreach (var stop in countryStops)
-            {
-                if (IsStopUnlocked(stop.StartDate, stop.EndDate, stop.StopDate, today))
-                {
-                    if (earliestUnlocked is null || CompareFirstVisit(stop, earliestUnlocked) < 0)
-                    {
-                        earliestUnlocked = stop;
-                    }
-                }
-                else
-                {
-                    var availableOn = AvailableOn(stop.StartDate, stop.EndDate, stop.StopDate);
-                    if (availableOn.HasValue && (!earliestAvailableOn.HasValue || availableOn.Value < earliestAvailableOn.Value))
-                    {
-                        earliestAvailableOn = availableOn.Value;
-                    }
-                }
-            }
-
-            if (earliestUnlocked is not null)
-            {
-                var firstVisit = new AtlasFirstVisit(
-                    earliestUnlocked.TripId,
-                    earliestUnlocked.TripTitle,
-                    earliestUnlocked.StartDate,
-                    earliestUnlocked.EndDate);
-
-                normalizedScratches.TryGetValue(code, out var scratch);
-
-                if (scratch?.ScratchedAt is not null)
-                {
-                    scratchedCount++;
-                    countries.Add(new AtlasCountryEvaluation(
-                        code,
-                        AtlasCountryState.Scratched,
-                        firstVisit,
-                        AvailableOn: null,
-                        Strokes: null));
-                }
-                else
-                {
-                    underFoilCount++;
-                    var strokes = string.IsNullOrEmpty(scratch?.Strokes) ? null : scratch.Strokes;
-                    countries.Add(new AtlasCountryEvaluation(
-                        code,
-                        AtlasCountryState.UnderFoil,
-                        firstVisit,
-                        AvailableOn: null,
-                        Strokes: strokes));
-                }
-            }
-            else
-            {
-                plannedCount++;
-                countries.Add(new AtlasCountryEvaluation(
-                    code,
-                    AtlasCountryState.Planned,
-                    FirstVisit: null,
-                    AvailableOn: earliestAvailableOn,
-                    Strokes: null));
-            }
-        }
-
-        return new AtlasEvaluation(countries, scratchedCount, underFoilCount, plannedCount);
+        return new AtlasCountryEvaluation(
+            code,
+            scratched ? AtlasCountryState.Scratched : AtlasCountryState.UnderFoil,
+            firstVisit,
+            AvailableOn: null,
+            Strokes: scratched || string.IsNullOrEmpty(scratch?.Strokes) ? null : scratch.Strokes);
     }
 
     private static int CompareFirstVisit(AtlasTripStopFact left, AtlasTripStopFact right)

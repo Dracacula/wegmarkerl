@@ -104,44 +104,16 @@ public sealed class LocalFileStorage : IFileStorage
         }
     }
 
-    private static bool MatchesMagicBytes(string normalizedMimeType, ReadOnlySpan<byte> header)
-    {
-        if (normalizedMimeType.Equals("image/jpeg", StringComparison.OrdinalIgnoreCase))
+    private static bool MatchesMagicBytes(string normalizedMimeType, ReadOnlySpan<byte> header) =>
+        normalizedMimeType.ToLowerInvariant() switch
         {
-            return header.Length >= 3 && header[0] == 0xFF && header[1] == 0xD8 && header[2] == 0xFF;
-        }
-
-        if (normalizedMimeType.Equals("image/png", StringComparison.OrdinalIgnoreCase))
-        {
-            return header.Length >= 8 &&
-                   header[0] == 0x89 && header[1] == 0x50 && header[2] == 0x4E && header[3] == 0x47 &&
-                   header[4] == 0x0D && header[5] == 0x0A && header[6] == 0x1A && header[7] == 0x0A;
-        }
-
-        if (normalizedMimeType.Equals("image/gif", StringComparison.OrdinalIgnoreCase))
-        {
-            return header.Length >= 6 &&
-                   header[0] == (byte)'G' && header[1] == (byte)'I' && header[2] == (byte)'F' &&
-                   header[3] == (byte)'8' && (header[4] == (byte)'7' || header[4] == (byte)'9') &&
-                   header[5] == (byte)'a';
-        }
-
-        if (normalizedMimeType.Equals("image/webp", StringComparison.OrdinalIgnoreCase))
-        {
-            return header.Length >= 12 &&
-                   header[0] == (byte)'R' && header[1] == (byte)'I' && header[2] == (byte)'F' && header[3] == (byte)'F' &&
-                   header[8] == (byte)'W' && header[9] == (byte)'E' && header[10] == (byte)'B' && header[11] == (byte)'P';
-        }
-
-        if (normalizedMimeType.Equals("application/pdf", StringComparison.OrdinalIgnoreCase))
-        {
-            return header.Length >= 5 &&
-                   header[0] == (byte)'%' && header[1] == (byte)'P' && header[2] == (byte)'D' &&
-                   header[3] == (byte)'F' && header[4] == (byte)'-';
-        }
-
-        return false;
-    }
+            "image/jpeg" => header.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xD8, 0xFF]),
+            "image/png" => header.StartsWith((ReadOnlySpan<byte>)[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]),
+            "image/gif" => header.StartsWith("GIF87a"u8) || header.StartsWith("GIF89a"u8),
+            "image/webp" => header.Length >= 12 && header.StartsWith("RIFF"u8) && header[8..].StartsWith("WEBP"u8),
+            "application/pdf" => header.StartsWith("%PDF-"u8),
+            _ => false
+        };
 
     public Task<Stream> OpenReadAsync(string storageKey, CancellationToken cancellationToken = default)
     {

@@ -44,6 +44,33 @@ internal static class SharedJournalProjection
                 IsUpcoming: false))
             .ToList();
 
+        var (stops, countries) = StopsAndCountries(shownDays, tripDayById, categoryNameById);
+        var visibleImages = VisibleImages(trip, share, resolved, now);
+
+        return new SharedJournalDto(
+            trip.Id,
+            trip.Title,
+            trip.StartDate,
+            trip.EndDate,
+            isActive,
+            currentDayNumber,
+            dayDtos,
+            countries,
+            stops,
+            visibleImages,
+            JournalDocumentValidator.CurrentSchemaVersion,
+            JournalDocumentJson.Serialize(resolved.View.Document),
+            resolved.Cover,
+            today,
+            resolved.View.BeginsOn,
+            resolved.View.Markers);
+    }
+
+    private static (List<JournalStopDto> Stops, List<JournalCountryDto> Countries) StopsAndCountries(
+        List<JournalAutoFillDayFact> shownDays,
+        Dictionary<Guid, TripDay> tripDayById,
+        IReadOnlyDictionary<Guid, string> categoryNameById)
+    {
         var stops = new List<JournalStopDto>();
         var seenCountries = new HashSet<string>(StringComparer.Ordinal);
         var countries = new List<JournalCountryDto>();
@@ -84,11 +111,21 @@ internal static class SharedJournalProjection
             }
         }
 
+        return (stops, countries);
+    }
+
+    private static List<JournalImageDto> VisibleImages(
+        Trip trip,
+        ShareLink share,
+        ResolvedJournalShare resolved,
+        DateTimeOffset now)
+    {
+        var dayFacts = resolved.Context.Days;
         var rawDayByImageId = dayFacts
             .SelectMany(d => d.PhotoAttachmentIds.Select(id => (Id: id, DayId: d.DayId)))
             .ToDictionary(x => x.Id, x => x.DayId);
 
-        var visibleImages = trip.Attachments
+        return trip.Attachments
             .Where(a => a.Kind == AttachmentKind.Image)
             .OrderByDescending(a => a.CreatedAt)
             .ThenByDescending(a => a.Id)
@@ -104,23 +141,5 @@ internal static class SharedJournalProjection
                     : null,
                 a.CreatedAt))
             .ToList();
-
-        return new SharedJournalDto(
-            trip.Id,
-            trip.Title,
-            trip.StartDate,
-            trip.EndDate,
-            isActive,
-            currentDayNumber,
-            dayDtos,
-            countries,
-            stops,
-            visibleImages,
-            JournalDocumentValidator.CurrentSchemaVersion,
-            JournalDocumentJson.Serialize(resolved.View.Document),
-            resolved.Cover,
-            today,
-            resolved.View.BeginsOn,
-            resolved.View.Markers);
     }
 }

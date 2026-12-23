@@ -50,17 +50,22 @@ public static class JournalElementRuleRegistry
         return list.ToDictionary(rule => rule.Type, StringComparer.Ordinal);
     }
 
+    // Optional fields restricted to a fixed set: absent is fine.
+    private static string? UnknownValue(
+        JournalElementDoc element,
+        string label,
+        string field,
+        string? value,
+        IReadOnlySet<string> allowed) =>
+        value is null || allowed.Contains(value) ? null : $"{label} element '{element.Id}' has an invalid {field} '{value}'.";
+
     private static string? ValidateMap(JournalElementDoc element, JournalValidationContext context)
     {
         if (element.DayId is not null && !Guid.TryParse(element.DayId, out _))
         {
             return $"Map element '{element.Id}' has an invalid dayId.";
         }
-        if (element.Style is not null && !JournalDocumentValidator.AllowedMapStyles.Contains(element.Style))
-        {
-            return $"Map element '{element.Id}' has an invalid style '{element.Style}'.";
-        }
-        return null;
+        return UnknownValue(element, "Map", "style", element.Style, JournalDocumentValidator.AllowedMapStyles);
     }
 
     private static string? ValidateStamp(JournalElementDoc element, JournalValidationContext context)
@@ -89,42 +94,23 @@ public static class JournalElementRuleRegistry
             return $"Duplicate stamp for country '{countryKey}' in chapter.";
         }
 
-        if (element.StampStyle is not null && !JournalDocumentValidator.AllowedStampStyles.Contains(element.StampStyle))
-        {
-            return $"Stamp element '{element.Id}' has an invalid stampStyle '{element.StampStyle}'.";
-        }
-
-        if (element.InkColor is not null && !JournalDocumentValidator.AllowedInkColors.Contains(element.InkColor))
-        {
-            return $"Stamp element '{element.Id}' has an invalid inkColor '{element.InkColor}'.";
-        }
-
-        return null;
+        return UnknownValue(element, "Stamp", "stampStyle", element.StampStyle, JournalDocumentValidator.AllowedStampStyles)
+            ?? UnknownValue(element, "Stamp", "inkColor", element.InkColor, JournalDocumentValidator.AllowedInkColors);
     }
 
     private static bool IsGrandfatheredStamp(string id, string? upperCountryCode, JournalValidationContext context) =>
         context.ExistingStamps.TryGetValue(id, out var stored) &&
         string.Equals(stored, upperCountryCode, StringComparison.OrdinalIgnoreCase);
 
-    private static string? ValidateStops(JournalElementDoc element, JournalValidationContext _)
-    {
-        var scopedError = ValidateScoped(element);
-        if (scopedError is not null) return scopedError;
-        if (element.Layout is not null && !JournalDocumentValidator.AllowedStopsLayouts.Contains(element.Layout))
-        {
-            return $"Stops element '{element.Id}' has an invalid layout '{element.Layout}'.";
-        }
-        return null;
-    }
+    private static string? ValidateStops(JournalElementDoc element, JournalValidationContext _) =>
+        ValidateScoped(element)
+        ?? UnknownValue(element, "Stops", "layout", element.Layout, JournalDocumentValidator.AllowedStopsLayouts);
 
     private static string? ValidateGallery(JournalElementDoc element, JournalValidationContext _)
     {
-        var scopedError = ValidateScoped(element);
-        if (scopedError is not null) return scopedError;
-        if (element.Layout is not null && !JournalDocumentValidator.AllowedGalleryLayouts.Contains(element.Layout))
-        {
-            return $"Gallery element '{element.Id}' has an invalid layout '{element.Layout}'.";
-        }
+        var error = ValidateScoped(element)
+            ?? UnknownValue(element, "Gallery", "layout", element.Layout, JournalDocumentValidator.AllowedGalleryLayouts);
+        if (error is not null) return error;
         if (element.Fits is { } fits &&
             (fits.Count > JournalPhotoFits.MaxPerGallery || fits.Any(f => !Guid.TryParse(f.Key, out Guid _) || !JournalPhotoFits.IsValid(f.Value))))
         {
@@ -198,23 +184,10 @@ public static class JournalElementRuleRegistry
         {
             return $"Note element '{element.Id}' fontScale must be between {JournalDocumentValidator.MinFontScale} and {JournalDocumentValidator.MaxFontScale}.";
         }
-        if (element.Variant is not null && !JournalDocumentValidator.AllowedNoteVariants.Contains(element.Variant))
-        {
-            return $"Note element '{element.Id}' has an invalid variant '{element.Variant}'.";
-        }
-        if (element.StickyColor is not null && !JournalDocumentValidator.AllowedStickyColors.Contains(element.StickyColor))
-        {
-            return $"Note element '{element.Id}' has an invalid stickyColor '{element.StickyColor}'.";
-        }
-        if (element.StickyDesign is not null && !JournalCatalog.StickyDesigns.Contains(element.StickyDesign))
-        {
-            return $"Note element '{element.Id}' has an invalid stickyDesign '{element.StickyDesign}'.";
-        }
-        if (element.FontFamily is not null && !JournalDocumentValidator.AllowedNoteFontFamilies.Contains(element.FontFamily))
-        {
-            return $"Note element '{element.Id}' has an invalid fontFamily '{element.FontFamily}'.";
-        }
-        return null;
+        return UnknownValue(element, "Note", "variant", element.Variant, JournalDocumentValidator.AllowedNoteVariants)
+            ?? UnknownValue(element, "Note", "stickyColor", element.StickyColor, JournalDocumentValidator.AllowedStickyColors)
+            ?? UnknownValue(element, "Note", "stickyDesign", element.StickyDesign, JournalCatalog.StickyDesigns)
+            ?? UnknownValue(element, "Note", "fontFamily", element.FontFamily, JournalDocumentValidator.AllowedNoteFontFamilies);
     }
 
     private static string? ValidateSticker(JournalElementDoc element, JournalValidationContext _)
@@ -223,19 +196,13 @@ public static class JournalElementRuleRegistry
         {
             return $"Sticker element '{element.Id}' has an unsupported stickerId '{element.StickerId}'.";
         }
-        if (element.ColorVariant is not null && !JournalDocumentValidator.AllowedStickerColorVariants.Contains(element.ColorVariant))
-        {
-            return $"Sticker element '{element.Id}' has an invalid colorVariant '{element.ColorVariant}'.";
-        }
-        return null;
+        return UnknownValue(element, "Sticker", "colorVariant", element.ColorVariant, JournalDocumentValidator.AllowedStickerColorVariants);
     }
 
     private static string? ValidateStats(JournalElementDoc element, JournalValidationContext _)
     {
-        if (element.Style is not null && !JournalDocumentValidator.AllowedStatsStyles.Contains(element.Style))
-        {
-            return $"Stats element '{element.Id}' has an invalid style '{element.Style}'.";
-        }
+        var styleError = UnknownValue(element, "Stats", "style", element.Style, JournalDocumentValidator.AllowedStatsStyles);
+        if (styleError is not null) return styleError;
         if (element.DistanceUnit is not null && element.DistanceUnit is not ("km" or "mi"))
         {
             return $"Stats element '{element.Id}' has an invalid distanceUnit '{element.DistanceUnit}'.";
@@ -253,19 +220,13 @@ public static class JournalElementRuleRegistry
         {
             return $"Quote element '{element.Id}' contains an overlong or invalid field.";
         }
-        if (element.Style is not null && !JournalDocumentValidator.AllowedQuoteStyles.Contains(element.Style))
-        {
-            return $"Quote element '{element.Id}' has an invalid style '{element.Style}'.";
-        }
-        return null;
+        return UnknownValue(element, "Quote", "style", element.Style, JournalDocumentValidator.AllowedQuoteStyles);
     }
 
     private static string? ValidateTicket(JournalElementDoc element, JournalValidationContext _)
     {
-        if (element.Mode is not null && !JournalDocumentValidator.AllowedTicketModes.Contains(element.Mode))
-        {
-            return $"Ticket element '{element.Id}' has an invalid mode '{element.Mode}'.";
-        }
+        var modeError = UnknownValue(element, "Ticket", "mode", element.Mode, JournalDocumentValidator.AllowedTicketModes);
+        if (modeError is not null) return modeError;
         if (JournalText.IsInvalid(element.OriginCode, 12) ||
             JournalText.IsInvalid(element.DestinationCode, 12) ||
             JournalText.IsInvalid(element.FromCode, 12) ||
@@ -288,18 +249,10 @@ public static class JournalElementRuleRegistry
 
     private static string? ValidateWeather(JournalElementDoc element, JournalValidationContext _)
     {
-        if (element.Condition is not null && !JournalDocumentValidator.AllowedWeatherConditions.Contains(element.Condition))
-        {
-            return $"Weather element '{element.Id}' has an invalid condition '{element.Condition}'.";
-        }
-        if (element.TempHighC is { } high && (!double.IsFinite(high) || high < JournalFieldLimits.MinTempC || high > JournalFieldLimits.MaxTempC))
-        {
-            return $"Weather element '{element.Id}' tempHighC must be between {JournalFieldLimits.MinTempC} and {JournalFieldLimits.MaxTempC}.";
-        }
-        if (element.TempLowC is { } low && (!double.IsFinite(low) || low < JournalFieldLimits.MinTempC || low > JournalFieldLimits.MaxTempC))
-        {
-            return $"Weather element '{element.Id}' tempLowC must be between {JournalFieldLimits.MinTempC} and {JournalFieldLimits.MaxTempC}.";
-        }
+        var error = UnknownValue(element, "Weather", "condition", element.Condition, JournalDocumentValidator.AllowedWeatherConditions)
+            ?? TemperatureError(element, "tempHighC", element.TempHighC)
+            ?? TemperatureError(element, "tempLowC", element.TempLowC);
+        if (error is not null) return error;
         if (element.Unit is not null && element.Unit is not ("C" or "F"))
         {
             return $"Weather element '{element.Id}' has an invalid unit '{element.Unit}'.";
@@ -311,31 +264,31 @@ public static class JournalElementRuleRegistry
         return null;
     }
 
+    private static string? TemperatureError(JournalElementDoc element, string field, double? celsius) =>
+        celsius is { } value && (!double.IsFinite(value) || value < JournalFieldLimits.MinTempC || value > JournalFieldLimits.MaxTempC)
+            ? $"Weather element '{element.Id}' {field} must be between {JournalFieldLimits.MinTempC} and {JournalFieldLimits.MaxTempC}."
+            : null;
+
     private static string? ValidateChecklist(JournalElementDoc element, JournalValidationContext _)
     {
         if (JournalText.IsInvalid(element.Title, 80))
         {
             return $"Checklist element '{element.Id}' title is invalid.";
         }
-        if (element.Tint is not null && !JournalDocumentValidator.AllowedStickyColors.Contains(element.Tint))
+        return UnknownValue(element, "Checklist", "tint", element.Tint, JournalDocumentValidator.AllowedStickyColors)
+            ?? ValidateChecklistItems(element);
+    }
+
+    private static string? ValidateChecklistItems(JournalElementDoc element)
+    {
+        if (element.Items is null) return null;
+        if (element.Items.Count > MaxChecklistItems)
         {
-            return $"Checklist element '{element.Id}' has an invalid tint '{element.Tint}'.";
+            return $"Checklist element '{element.Id}' exceeds {MaxChecklistItems} items.";
         }
-        if (element.Items is not null)
-        {
-            if (element.Items.Count > MaxChecklistItems)
-            {
-                return $"Checklist element '{element.Id}' exceeds {MaxChecklistItems} items.";
-            }
-            foreach (var item in element.Items)
-            {
-                if (item is null || JournalText.IsInvalid(item.Text, MaxChecklistItemLength))
-                {
-                    return $"Checklist element '{element.Id}' contains an invalid item.";
-                }
-            }
-        }
-        return null;
+        return element.Items.Any(item => item is null || JournalText.IsInvalid(item.Text, MaxChecklistItemLength))
+            ? $"Checklist element '{element.Id}' contains an invalid item."
+            : null;
     }
 
     private static string? ValidateLocationPin(JournalElementDoc element, JournalValidationContext _)
@@ -344,11 +297,7 @@ public static class JournalElementRuleRegistry
         {
             return $"Location pin element '{element.Id}' contains an overlong or invalid field.";
         }
-        if (element.Style is not null && !JournalDocumentValidator.AllowedLocationPinStyles.Contains(element.Style))
-        {
-            return $"Location pin element '{element.Id}' has an invalid style '{element.Style}'.";
-        }
-        return null;
+        return UnknownValue(element, "Location pin", "style", element.Style, JournalDocumentValidator.AllowedLocationPinStyles);
     }
 
     private static string? ValidateDivider(JournalElementDoc element, JournalValidationContext _)
@@ -357,23 +306,14 @@ public static class JournalElementRuleRegistry
         {
             return $"Divider element '{element.Id}' label is invalid.";
         }
-        if (element.Style is not null && !JournalDocumentValidator.AllowedDividerStyles.Contains(element.Style))
-        {
-            return $"Divider element '{element.Id}' has an invalid style '{element.Style}'.";
-        }
-        if (element.InkColor is not null && !JournalDocumentValidator.AllowedInkColors.Contains(element.InkColor))
-        {
-            return $"Divider element '{element.Id}' has an invalid inkColor '{element.InkColor}'.";
-        }
-        return null;
+        return UnknownValue(element, "Divider", "style", element.Style, JournalDocumentValidator.AllowedDividerStyles)
+            ?? UnknownValue(element, "Divider", "inkColor", element.InkColor, JournalDocumentValidator.AllowedInkColors);
     }
 
     private static string? ValidatePhotoStrip(JournalElementDoc element, JournalValidationContext context)
     {
-        if (element.StripStyle is not null && !JournalDocumentValidator.AllowedPhotoStripStyles.Contains(element.StripStyle))
-        {
-            return $"Photo strip element '{element.Id}' has an invalid stripStyle '{element.StripStyle}'.";
-        }
+        var styleError = UnknownValue(element, "Photo strip", "stripStyle", element.StripStyle, JournalDocumentValidator.AllowedPhotoStripStyles);
+        if (styleError is not null) return styleError;
         if (JournalText.IsInvalid(element.Caption, JournalDocumentValidator.MaxCaptionLength))
         {
             return $"Photo strip element '{element.Id}' caption is invalid.";
