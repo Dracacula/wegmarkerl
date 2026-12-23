@@ -143,12 +143,7 @@ public sealed class JournalService(
             throw new ValidationException("ExpectedRevision must be at least 1.");
         }
 
-        var trip = await db.Trips
-            .AsNoTracking()
-            .Where(t => t.Id == tripId)
-            .Select(t => new { t.Id, t.SharedJournalEnabled })
-            .FirstOrDefaultAsync(cancellationToken)
-            ?? throw new NotFoundException("Trip not found.");
+        var trip = await LoadJournalSharingAsync(tripId, cancellationToken);
 
         var member = await db.TripMembers
             .AsNoTracking()
@@ -164,32 +159,11 @@ public sealed class JournalService(
             throw new ForbiddenException("You do not have permission to edit this journal chapter.");
         }
 
-        var tripImageIds = await db.Attachments
-            .AsNoTracking()
-            .Where(a => a.TripId == tripId && a.Kind == AttachmentKind.Image)
-            .Select(a => a.Id)
-            .ToListAsync(cancellationToken);
-
-        var allowedImageSet = new HashSet<Guid>(tripImageIds);
-        var documentJson = await DropDeletedImageReferencesAsync(request.DocumentJson, cancellationToken);
-        var unlockedCountryCodes = await GetUnlockedCountryCodesAsync(tripId, cancellationToken);
-        var storedDocument = JournalDocumentJson.TryDeserialize(chapter.DocumentJson);
-        var existingStamps = JournalStampRules.ExistingStamps(storedDocument);
-        var validated = JournalDocumentValidator.ValidateOrThrow(
-            documentJson,
-            allowedImageSet,
-            unlockedCountryCodes,
-            existingStamps);
-        JournalLegacyNoteMarker.Reconcile(validated, storedDocument);
-        JournalRetiredDays.Carry(storedDocument, validated);
-        JournalStampRules.CarryRetiredStamps(storedDocument, validated);
+        var validated = await ValidateIncomingDocumentAsync(chapter, request.DocumentJson, cancellationToken);
 
         if (chapter.Revision != request.ExpectedRevision)
         {
-            var latestDto = await ToChapterDtoAsync(chapter, canEdit: true, null, cancellationToken);
-            throw new JournalConflictException(
-                "This journal chapter was updated by someone else.",
-                latestDto);
+            throw await ConflictAsync(chapter, canEdit: true, cancellationToken);
         }
 
         chapter.Write(
@@ -209,18 +183,60 @@ public sealed class JournalService(
                 .AsNoTracking()
                 .FirstOrDefaultAsync(c => c.Id == request.ChapterId && c.TripId == tripId, cancellationToken)
                 ?? throw new NotFoundException("Journal chapter not found.");
-            var latestDto = await ToChapterDtoAsync(
+            throw await ConflictAsync(
                 latest,
                 CanEditChapter(latest, trip.SharedJournalEnabled, role, member.UseSharedJournal, userId),
-                null,
                 cancellationToken);
-            throw new JournalConflictException(
-                "This journal chapter was updated by someone else.",
-                latestDto);
         }
 
         return await ToChapterDtoAsync(chapter, canEdit: true, null, cancellationToken);
     }
+
+    private sealed record JournalSharing(Guid Id, bool SharedJournalEnabled);
+
+    private async Task<JournalSharing> LoadJournalSharingAsync(Guid tripId, CancellationToken cancellationToken) =>
+        await db.Trips
+            .AsNoTracking()
+            .Where(t => t.Id == tripId)
+            .Select(t => new JournalSharing(t.Id, t.SharedJournalEnabled))
+            .FirstOrDefaultAsync(cancellationToken)
+        ?? throw new NotFoundException("Trip not found.");
+
+    /// The document to store: validated against the trip, with the server-owned parts of the stored one carried over.
+    private async Task<JournalDocument> ValidateIncomingDocumentAsync(
+        JournalChapter chapter,
+        string? incomingJson,
+        CancellationToken cancellationToken)
+    {
+        var tripImageIds = await db.Attachments
+            .AsNoTracking()
+            .Where(a => a.TripId == chapter.TripId && a.Kind == AttachmentKind.Image)
+            .Select(a => a.Id)
+            .ToListAsync(cancellationToken);
+
+        var allowedImageSet = new HashSet<Guid>(tripImageIds);
+        var documentJson = await DropDeletedImageReferencesAsync(incomingJson, cancellationToken);
+        var unlockedCountryCodes = await GetUnlockedCountryCodesAsync(chapter.TripId, cancellationToken);
+        var storedDocument = JournalDocumentJson.TryDeserialize(chapter.DocumentJson);
+        var existingStamps = JournalStampRules.ExistingStamps(storedDocument);
+        var validated = JournalDocumentValidator.ValidateOrThrow(
+            documentJson,
+            allowedImageSet,
+            unlockedCountryCodes,
+            existingStamps);
+        JournalLegacyNoteMarker.Reconcile(validated, storedDocument);
+        JournalRetiredDays.Carry(storedDocument, validated);
+        JournalStampRules.CarryRetiredStamps(storedDocument, validated);
+        return validated;
+    }
+
+    private async Task<JournalConflictException> ConflictAsync(
+        JournalChapter latest,
+        bool canEdit,
+        CancellationToken cancellationToken) =>
+        new(
+            "This journal chapter was updated by someone else.",
+            await ToChapterDtoAsync(latest, canEdit, null, cancellationToken));
 
     // Drop only ids with no attachment row (deleted meanwhile); foreign ids must still reach the validator.
     private async Task<string?> DropDeletedImageReferencesAsync(string? documentJson, CancellationToken cancellationToken)
@@ -410,12 +426,7 @@ public sealed class JournalService(
             throw new ValidationException("Trip owners manage shared journal mode via journal settings.");
         }
 
-        var trip = await db.Trips
-            .AsNoTracking()
-            .Where(t => t.Id == tripId)
-            .Select(t => new { t.Id, t.SharedJournalEnabled })
-            .FirstOrDefaultAsync(cancellationToken)
-            ?? throw new NotFoundException("Trip not found.");
+        var trip = await LoadJournalSharingAsync(tripId, cancellationToken);
 
         if (useSharedJournal && !trip.SharedJournalEnabled)
         {

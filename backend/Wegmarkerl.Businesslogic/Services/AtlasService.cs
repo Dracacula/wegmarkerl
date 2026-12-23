@@ -159,52 +159,7 @@ public sealed class AtlasService(
             throw new NotFoundException("Country is not under foil.");
         }
 
-        for (var attempt = 0; attempt < MaxSaveAttempts; attempt++)
-        {
-            var existing = await db.CountryScratches
-                .FirstOrDefaultAsync(c => c.UserId == userId && c.CountryCode == code, cancellationToken);
-
-            if (existing?.ScratchedAt is not null)
-            {
-                throw new NotFoundException("Country is already scratched.");
-            }
-
-            var now = timeProvider.GetUtcNow();
-            CountryScratch tracked;
-            if (existing is not null)
-            {
-                existing.Strokes = strokes;
-                existing.UpdatedAt = now;
-                tracked = existing;
-            }
-            else
-            {
-                tracked = new CountryScratch
-                {
-                    UserId = userId,
-                    CountryCode = code,
-                    Strokes = strokes,
-                    ScratchedAt = null,
-                    UpdatedAt = now
-                };
-                db.CountryScratches.Add(tracked);
-            }
-
-            try
-            {
-                await db.SaveChangesAsync(cancellationToken);
-                return;
-            }
-            catch (DbUpdateException)
-            {
-                db.Entry(tracked).State = EntityState.Detached;
-
-                if (attempt == MaxSaveAttempts - 1)
-                {
-                    throw;
-                }
-            }
-        }
+        await UpsertScratchAsync(userId, code, rejectScratched: true, (row, _) => row.Strokes = strokes, cancellationToken);
     }
 
     public async Task RevealAsync(
@@ -219,6 +174,26 @@ public sealed class AtlasService(
             throw new NotFoundException("Country is not earned.");
         }
 
+        // Revealing twice is a no-op, so the first ScratchedAt stays.
+        await UpsertScratchAsync(
+            userId,
+            code,
+            rejectScratched: false,
+            (row, now) =>
+            {
+                row.ScratchedAt = now;
+                row.Strokes = null;
+            },
+            cancellationToken);
+    }
+
+    private async Task UpsertScratchAsync(
+        Guid userId,
+        string code,
+        bool rejectScratched,
+        Action<CountryScratch, DateTimeOffset> apply,
+        CancellationToken cancellationToken)
+    {
         for (var attempt = 0; attempt < MaxSaveAttempts; attempt++)
         {
             var existing = await db.CountryScratches
@@ -226,29 +201,20 @@ public sealed class AtlasService(
 
             if (existing?.ScratchedAt is not null)
             {
-                // Idempotent reveal: do not overwrite original ScratchedAt.
+                if (rejectScratched)
+                {
+                    throw new NotFoundException("Country is already scratched.");
+                }
+
                 return;
             }
 
             var now = timeProvider.GetUtcNow();
-            CountryScratch tracked;
-            if (existing is not null)
+            var tracked = existing ?? new CountryScratch { UserId = userId, CountryCode = code };
+            apply(tracked, now);
+            tracked.UpdatedAt = now;
+            if (existing is null)
             {
-                existing.ScratchedAt = now;
-                existing.Strokes = null;
-                existing.UpdatedAt = now;
-                tracked = existing;
-            }
-            else
-            {
-                tracked = new CountryScratch
-                {
-                    UserId = userId,
-                    CountryCode = code,
-                    Strokes = null,
-                    ScratchedAt = now,
-                    UpdatedAt = now
-                };
                 db.CountryScratches.Add(tracked);
             }
 
@@ -395,25 +361,8 @@ public sealed class AtlasService(
         var byTrip = new Dictionary<Guid, List<AtlasStopRow>>();
         foreach (var row in rows)
         {
-            var trip = tripMap[row.TripId];
-            if (!AtlasRules.IsTripStarted(trip.StartDate, trip.EndDate, today))
-            {
-                continue;
-            }
-
             dayDateMap.TryGetValue(row.DayId, out var stopDate);
-            if (!AtlasRules.IsStopUnlocked(trip.StartDate, trip.EndDate, stopDate, today))
-            {
-                continue;
-            }
-
-            if (row.Latitude is not { } lat || row.Longitude is not { } lon ||
-                !double.IsFinite(lat) || !double.IsFinite(lon))
-            {
-                continue;
-            }
-
-            if (string.IsNullOrWhiteSpace(row.CountryCode))
+            if (!IsRouteStop(row, tripMap[row.TripId], stopDate, today))
             {
                 continue;
             }
@@ -467,6 +416,13 @@ public sealed class AtlasService(
 
         return routes;
     }
+
+    private static bool IsRouteStop(AtlasStopRow row, TripDateHeader trip, DateOnly? stopDate, DateOnly today) =>
+        AtlasRules.IsTripStarted(trip.StartDate, trip.EndDate, today)
+        && AtlasRules.IsStopUnlocked(trip.StartDate, trip.EndDate, stopDate, today)
+        && row.Latitude is { } lat && double.IsFinite(lat)
+        && row.Longitude is { } lon && double.IsFinite(lon)
+        && !string.IsNullOrWhiteSpace(row.CountryCode);
 
     private async Task<bool> IsCountryEarnedAsync(Guid userId, string code, CancellationToken cancellationToken)
     {

@@ -51,95 +51,17 @@ public sealed class AttachmentService(
             throw new ValidationException("Invalid attachment kind.");
         }
 
-        var trimmedBookingCode = string.IsNullOrWhiteSpace(bookingCode) ? null : bookingCode.Trim();
-        if (trimmedBookingCode is not null && trimmedBookingCode.Length > MaxBookingCodeLength)
-        {
-            throw new ValidationException($"Booking code must be at most {MaxBookingCodeLength} characters.");
-        }
-
-        var trimmedExternalUrl = string.IsNullOrWhiteSpace(externalUrl) ? null : externalUrl.Trim();
-        if (trimmedExternalUrl is not null && trimmedExternalUrl.Length > MaxExternalUrlLength)
-        {
-            throw new ValidationException($"External URL must be at most {MaxExternalUrlLength} characters.");
-        }
-
-        var normalizedFileName = string.IsNullOrWhiteSpace(fileName) ? null : fileName.Trim();
-        if (normalizedFileName is not null && normalizedFileName.Length > MaxFileNameLength)
-        {
-            throw new ValidationException($"File name must be at most {MaxFileNameLength} characters.");
-        }
-
-        string normalizedLabel;
-        if (string.IsNullOrWhiteSpace(label))
-        {
-            var fallback = (normalizedFileName ?? trimmedExternalUrl ?? "Attachment").Trim();
-            normalizedLabel = fallback.Length > MaxLabelLength ? fallback[..MaxLabelLength] : fallback;
-        }
-        else
-        {
-            normalizedLabel = label.Trim();
-            if (normalizedLabel.Length > MaxLabelLength)
-            {
-                throw new ValidationException($"Attachment label must be at most {MaxLabelLength} characters.");
-            }
-        }
-
-        if (kind == AttachmentKind.Link)
-        {
-            if (string.IsNullOrWhiteSpace(trimmedExternalUrl) ||
-                !Uri.TryCreate(trimmedExternalUrl, UriKind.Absolute, out var uri) ||
-                (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
-            {
-                throw new ValidationException("A valid http/https externalUrl is required for Link attachments.");
-            }
-        }
-        else
-        {
-            if (fileStream is null || string.IsNullOrWhiteSpace(normalizedFileName))
-            {
-                throw new ValidationException("A file upload is required for non-link attachments.");
-            }
-        }
+        var trimmedBookingCode = TrimWithin(bookingCode, MaxBookingCodeLength, "Booking code");
+        var trimmedExternalUrl = TrimWithin(externalUrl, MaxExternalUrlLength, "External URL");
+        var normalizedFileName = TrimWithin(fileName, MaxFileNameLength, "File name");
+        var normalizedLabel = NormalizeLabel(label, normalizedFileName, trimmedExternalUrl);
+        EnsureSourceMatchesKind(kind, trimmedExternalUrl, fileStream, normalizedFileName);
 
         await ValidateOwnerBelongsToTripAsync(tripId, ownerType, ownerId, cancellationToken);
 
-        string? storageKey = null;
-        string? storedContentType = null;
-        long sizeBytes = 0;
-
-        if (kind != AttachmentKind.Link)
-        {
-            var settings = await settingsStore.GetAsync(cancellationToken);
-            var maxBytes = (long)settings.MaxUploadMb * 1024L * 1024L;
-            var declaredContentType = contentType ?? "application/octet-stream";
-
-            var (streamToSave, shouldDispose) = await ImageMetadataStripper.StripIfSupportedAsync(
-                fileStream!,
-                declaredContentType,
-                maxBytes,
-                cancellationToken);
-
-            try
-            {
-                var stored = await fileStorage.SaveAsync(
-                    streamToSave,
-                    normalizedFileName!,
-                    declaredContentType,
-                    maxBytes,
-                    cancellationToken);
-
-                storageKey = stored.StorageKey;
-                storedContentType = stored.ContentType;
-                sizeBytes = stored.SizeBytes;
-            }
-            finally
-            {
-                if (shouldDispose)
-                {
-                    await streamToSave.DisposeAsync();
-                }
-            }
-        }
+        var stored = kind == AttachmentKind.Link
+            ? null
+            : await StoreUploadAsync(fileStream!, normalizedFileName!, contentType, cancellationToken);
 
         var attachment = new Attachment
         {
@@ -150,14 +72,74 @@ public sealed class AttachmentService(
             Kind = kind,
             Label = normalizedLabel,
             FileName = normalizedFileName,
-            StorageKey = storageKey,
-            ContentType = storedContentType,
-            SizeBytes = sizeBytes,
+            StorageKey = stored?.StorageKey,
+            ContentType = stored?.ContentType,
+            SizeBytes = stored?.SizeBytes ?? 0,
             ExternalUrl = trimmedExternalUrl,
             BookingCode = trimmedBookingCode,
             CreatedAt = DateTimeOffset.UtcNow
         };
 
+        await PersistAsync(attachment, cancellationToken);
+        return DtoMapper.ToDto(attachment);
+    }
+
+    private static string? TrimWithin(string? value, int maxLength, string fieldName)
+    {
+        var trimmed = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        if (trimmed is not null && trimmed.Length > maxLength)
+        {
+            throw new ValidationException($"{fieldName} must be at most {maxLength} characters.");
+        }
+
+        return trimmed;
+    }
+
+    private static string NormalizeLabel(string label, string? fileName, string? externalUrl)
+    {
+        if (!string.IsNullOrWhiteSpace(label))
+        {
+            return TrimWithin(label, MaxLabelLength, "Attachment label")!;
+        }
+
+        var fallback = (fileName ?? externalUrl ?? "Attachment").Trim();
+        return fallback.Length > MaxLabelLength ? fallback[..MaxLabelLength] : fallback;
+    }
+
+    private static void EnsureSourceMatchesKind(AttachmentKind kind, string? externalUrl, Stream? fileStream, string? fileName)
+    {
+        if (kind != AttachmentKind.Link)
+        {
+            if (fileStream is null || string.IsNullOrWhiteSpace(fileName))
+            {
+                throw new ValidationException("A file upload is required for non-link attachments.");
+            }
+
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(externalUrl) ||
+            !Uri.TryCreate(externalUrl, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        {
+            throw new ValidationException("A valid http/https externalUrl is required for Link attachments.");
+        }
+    }
+
+    private async Task<StoredFileResult> StoreUploadAsync(
+        Stream content,
+        string fileName,
+        string? contentType,
+        CancellationToken cancellationToken)
+    {
+        var settings = await settingsStore.GetAsync(cancellationToken);
+        var maxBytes = (long)settings.MaxUploadMb * 1024L * 1024L;
+        return await fileStorage.SaveStrippedAsync(
+            content, fileName, contentType ?? "application/octet-stream", maxBytes, cancellationToken);
+    }
+
+    private async Task PersistAsync(Attachment attachment, CancellationToken cancellationToken)
+    {
         try
         {
             db.Attachments.Add(attachment);
@@ -165,11 +147,11 @@ public sealed class AttachmentService(
         }
         catch
         {
-            if (!string.IsNullOrEmpty(storageKey))
+            if (!string.IsNullOrEmpty(attachment.StorageKey))
             {
                 try
                 {
-                    await fileStorage.DeleteAsync(storageKey, CancellationToken.None);
+                    await fileStorage.DeleteAsync(attachment.StorageKey, CancellationToken.None);
                 }
                 catch
                 {
@@ -178,8 +160,6 @@ public sealed class AttachmentService(
             }
             throw;
         }
-
-        return DtoMapper.ToDto(attachment);
     }
 
     public async Task<(Stream Stream, string ContentType, string FileName)> OpenAuthorizedAsync(

@@ -183,19 +183,7 @@ public sealed class WeatherService(
             return Unavailable(provider.ProviderKey, date, now);
         }
 
-        var stopBuckets = new List<(TripStop Stop, (double Lat, double Lng) Bucket)>(geocodedStops.Count);
-        var uniqueBuckets = new List<(double Lat, double Lng)>(MaxBucketsPerDay);
-        var seenBuckets = new HashSet<(double Lat, double Lng)>();
-
-        foreach (var stop in geocodedStops)
-        {
-            var bucket = BucketCoordinates(stop.Latitude!.Value, stop.Longitude!.Value);
-            stopBuckets.Add((stop, bucket));
-            if (seenBuckets.Count < MaxBucketsPerDay && seenBuckets.Add(bucket))
-            {
-                uniqueBuckets.Add(bucket);
-            }
-        }
+        var (stopBuckets, uniqueBuckets) = AssignBuckets(geocodedStops);
 
         var baseUrl = settings.WeatherBaseUrl?.Trim() ?? string.Empty;
         var targetDate = date.Value;
@@ -218,6 +206,37 @@ public sealed class WeatherService(
             forecastByBucket[uniqueBuckets[i]] = results[i];
         }
 
+        return ToDayWeather(provider.ProviderKey, targetDate, stopBuckets, forecastByBucket)
+            ?? Unavailable(provider.ProviderKey, date, now);
+    }
+
+    private static (List<(TripStop Stop, (double Lat, double Lng) Bucket)> Stops, List<(double Lat, double Lng)> Unique)
+        AssignBuckets(IReadOnlyList<TripStop> geocodedStops)
+    {
+        var stopBuckets = new List<(TripStop Stop, (double Lat, double Lng) Bucket)>(geocodedStops.Count);
+        var uniqueBuckets = new List<(double Lat, double Lng)>(MaxBucketsPerDay);
+        var seenBuckets = new HashSet<(double Lat, double Lng)>();
+
+        foreach (var stop in geocodedStops)
+        {
+            var bucket = BucketCoordinates(stop.Latitude!.Value, stop.Longitude!.Value);
+            stopBuckets.Add((stop, bucket));
+            if (seenBuckets.Count < MaxBucketsPerDay && seenBuckets.Add(bucket))
+            {
+                uniqueBuckets.Add(bucket);
+            }
+        }
+
+        return (stopBuckets, uniqueBuckets);
+    }
+
+    /// The day is summarised from the first stop that got a forecast; null when none did.
+    private static DayWeatherDto? ToDayWeather(
+        string providerKey,
+        DateOnly date,
+        IReadOnlyList<(TripStop Stop, (double Lat, double Lng) Bucket)> stopBuckets,
+        IReadOnlyDictionary<(double Lat, double Lng), CachedWeatherEntry> forecastByBucket)
+    {
         var stopsDto = new Dictionary<Guid, StopWeatherDto>();
         TripStop? anchorStop = null;
         CachedWeatherEntry? anchorEntry = null;
@@ -240,11 +259,10 @@ public sealed class WeatherService(
 
         if (anchorStop is null || anchorEntry?.Forecast is null)
         {
-            return Unavailable(provider.ProviderKey, date, now);
+            return null;
         }
 
         var anchorForecast = anchorEntry.Forecast;
-        var slots = ExtractDaytimeSlots(anchorForecast.Hours);
         var daySummary = new DayWeatherSummaryDto(
             anchorForecast.Condition,
             anchorForecast.TempMinC,
@@ -252,11 +270,11 @@ public sealed class WeatherService(
             anchorForecast.PrecipitationProbability,
             anchorForecast.WindSpeedKmh,
             anchorStop.Title,
-            slots);
+            ExtractDaytimeSlots(anchorForecast.Hours));
 
         return new DayWeatherDto(
             Available: true,
-            Provider: provider.ProviderKey,
+            Provider: providerKey,
             Date: date,
             FetchedAt: anchorEntry.FetchedAt,
             DaySummary: daySummary,

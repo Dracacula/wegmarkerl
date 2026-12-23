@@ -155,29 +155,12 @@ internal sealed class TripImportAttachments(
 
         var declaredContentType = att.ContentType ?? "application/octet-stream";
         await using var fileStream = fileEntry.Open();
-        // Imported images get the same EXIF/GPS stripping as direct uploads.
-        var (streamToSave, shouldDispose) = await ImageMetadataStripper.StripIfSupportedAsync(
+        var stored = await fileStorage.SaveStrippedAsync(
             fileStream,
+            fileName ?? "attachment",
             declaredContentType,
             perFileMax,
             cancellationToken);
-        StoredFileResult stored;
-        try
-        {
-            stored = await fileStorage.SaveAsync(
-                streamToSave,
-                fileName ?? "attachment",
-                declaredContentType,
-                perFileMax,
-                cancellationToken);
-        }
-        finally
-        {
-            if (shouldDispose)
-            {
-                await streamToSave.DisposeAsync();
-            }
-        }
         _savedStorageKeys.Add(stored.StorageKey);
         _totalBytes += stored.SizeBytes;
         return stored;
