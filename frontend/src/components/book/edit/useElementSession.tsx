@@ -3,10 +3,9 @@ import type { JournalTripDto } from '@/lib/types';
 import { DESIGN } from '../config/design';
 import { withChoice } from '../config/itemOptions';
 import { isBookScope } from '../domain/bookScope';
-import type { BookLeaf } from '../domain/bookSequence';
 import { type JournalDocumentV2, type JournalElement, type JournalPageDocV2 } from '../domain/chapterDocument';
 import { keyAction } from '../domain/gestures';
-import { applyDrag, bringForward, sendBackward } from '../domain/geometry';
+import { bringForward, sendBackward } from '../domain/geometry';
 import { isSingleUseElement } from '../domain/pageOps';
 import { withPlacedPhoto } from '../domain/placedPhoto';
 import { commitElement, commitPageElements, reparent } from '../domain/reparent';
@@ -14,14 +13,14 @@ import type { UseBookResult } from '../state/useBook';
 import { DesignLayer } from './DesignLayer';
 import type { GuideStore } from './guideStore';
 import type { ItemActions } from './ItemTag';
-import { MoveToPageDialog, type MoveTarget } from './MoveToPageDialog';
+import { MoveToPageDialog } from './MoveToPageDialog';
 import type { PhotoPickRequest } from './PhotoPickerDialog';
 import type { DropResult, ElementRef } from './useDragController';
 import type { PhotoFitRequest } from './usePhotoPicker';
 import type { PageRef } from './useTraySession';
 import { ARROW_DELTA } from '../domain/arrows';
 import { useCoalescedCommit } from './useCoalescedCommit';
-import { applyDrop, duplicateOf, fitRequest } from './elementEdits';
+import { applyDrop, duplicateOf, fitRequest, moveTargets, nudged } from './elementEdits';
 
 interface Options {
   book: Pick<UseBookResult, 'chapter' | 'history' | 'sequence' | 'trips'>;
@@ -141,13 +140,7 @@ export function useElementSession({ book, design, visible, guides, pickPhoto, op
     const delta = ARROW_DELTA[event.key];
     if (keyAction(event.key, true) !== 'nudge' || !delta) return false;
     nudge.touch();
-    update(selected.tripId, (doc) =>
-      commitPageElements(
-        doc,
-        selected.pageId,
-        (pageOf(doc, selected)?.elements ?? []).map((e) => (e.id === selected.elementId ? applyDrag(e, delta[0] * DESIGN.nudgePct, delta[1] * DESIGN.nudgePct) : e))
-      )
-    );
+    update(selected.tripId, (doc) => nudged(doc, selected, delta));
     return true;
   };
 
@@ -164,10 +157,7 @@ export function useElementSession({ book, design, visible, guides, pickPhoto, op
   const moveDialog = (tripById: ReadonlyMap<string, JournalTripDto>): ReactNode => {
     const trip = selected ? tripById.get(selected.tripId) : undefined;
     const pages = selected ? (getDoc(selected.tripId)?.pages ?? []) : [];
-    const numbers = new Map<string, number | null>(
-      sequence.filter((l: BookLeaf) => l.tripId === selected?.tripId && l.pageIndex !== undefined).map((l) => [pages[l.pageIndex!]?.id ?? '', l.number])
-    );
-    const targets: MoveTarget[] = pages.map((page) => ({ page, number: numbers.get(page.id) ?? null }));
+    const targets = moveTargets(pages, sequence, selected?.tripId);
     return (
       <MoveToPageDialog
         open={moveOpen && !!element}

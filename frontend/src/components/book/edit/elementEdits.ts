@@ -5,11 +5,13 @@ import { CHAPTER_LIMITS } from '../config/stage';
 import { createClientId, getMaxZIndex, type JournalDocumentV2, type JournalElement, type JournalPageDocV2 } from '../domain/chapterDocument';
 import { moveElementAcross } from '../domain/crossDocument';
 import { galleryPhotos } from '../domain/galleryPhotos';
-import { clampMove } from '../domain/geometry';
+import type { BookLeaf } from '../domain/bookSequence';
+import { applyDrag, clampMove } from '../domain/geometry';
 import { photoImage } from '../domain/photoImage';
 import { withGalleryFits, withPlacedPhoto } from '../domain/placedPhoto';
-import { resolveDrop } from '../domain/reparent';
-import type { DropResult } from './useDragController';
+import { commitPageElements, resolveDrop } from '../domain/reparent';
+import type { MoveTarget } from './MoveToPageDialog';
+import type { DropResult, ElementRef } from './useDragController';
 import type { PhotoFitRequest } from './usePhotoPicker';
 
 /** A free copy beside the original, on top; null when the page is full. */
@@ -66,4 +68,17 @@ export function applyDrop(result: DropResult, getDoc: (tripId: string) => Journa
   } else {
     update(result.tripId, (doc) => resolveDrop(doc, carry, toTripId === result.tripId ? target : null));
   }
+}
+
+export function nudged(doc: JournalDocumentV2, ref: ElementRef, [dx, dy]: readonly [number, number]): JournalDocumentV2 {
+  const elements = doc.pages.find((p) => p.id === ref.pageId)?.elements ?? [];
+  return commitPageElements(doc, ref.pageId, elements.map((e) => (e.id === ref.elementId ? applyDrag(e, dx * DESIGN.nudgePct, dy * DESIGN.nudgePct) : e)));
+}
+
+/** Every page of the chapter with the number it carries in the book. */
+export function moveTargets(pages: readonly JournalPageDocV2[], sequence: readonly BookLeaf[], tripId: string | undefined): MoveTarget[] {
+  const numbers = new Map<string, number | null>(
+    sequence.filter((l) => l.tripId === tripId && l.pageIndex !== undefined).map((l) => [pages[l.pageIndex!]?.id ?? '', l.number])
+  );
+  return pages.map((page) => ({ page, number: numbers.get(page.id) ?? null }));
 }
