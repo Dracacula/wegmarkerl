@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { assertBookRestored, bookState, LIMITS, MOBILE_SIZE, openBook, settled, testId, undoAll, waitForTurnEnd, watchSaves } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
 import { closeSheet, counterText, jumpToRail, openOwnChapter, openSheet, railCount, railItems, sheetOf } from './pageSheet.mjs';
+import { PHONE_MAX_WIDTH } from '../../ui-check/helpers.mjs';
 
-const PHONE_MAX_WIDTH = 600;
 const SHOT_DIR = process.env.PAGE_SHEET_SHOT_DIR ?? path.join(tmpdir(), 'ui-check-page-sheet');
 const SETTLE_MS = 300;
 const NARROW_SIZE = Object.freeze({ width: 320, height: 640 });

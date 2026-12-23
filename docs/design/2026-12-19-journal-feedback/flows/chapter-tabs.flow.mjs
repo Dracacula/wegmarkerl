@@ -3,11 +3,9 @@ import { mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { LIMITS, MOBILE_SIZE, openBook, settled, undoAll, watchSaves } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
-import { setTheme } from '../../ui-check/helpers.mjs';
+import { setTheme, PHONE_MAX_WIDTH, MIN_HIT_PX } from '../../ui-check/helpers.mjs';
 
-const PHONE_MAX_WIDTH = 600;
 const SETTLE_MS = 300;
-const MIN_HIT_PX = 44;
 const MAX_TAB_HEIGHT_PX = 92;
 const PICK = { colour: 'oxblood', divider: 'flag' };
 const SHOT_DIR = process.env.CHAPTER_TABS_SHOT_DIR ?? path.join(tmpdir(), 'ui-check-chapter-tabs');

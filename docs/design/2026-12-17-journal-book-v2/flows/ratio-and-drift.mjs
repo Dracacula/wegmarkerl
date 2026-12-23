@@ -11,8 +11,8 @@ import {
   turnUntil,
   watchCspViolations,
 } from './book.mjs';
+import { DESKTOP_MIN_WIDTH } from '../../ui-check/helpers.mjs';
 
-const DESKTOP_MIN_WIDTH = 1024;
 const withElements = (boxes) => boxes.find((box) => box.elements.length > 0);
 
 async function showUpcomingDay(page, shot) {

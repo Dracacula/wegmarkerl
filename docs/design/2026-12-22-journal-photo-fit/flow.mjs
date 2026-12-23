@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { assertBookRestored, bookState, LIMITS, MOBILE_SIZE, openBook, settled, turn, undoAll, waitForTurnEnd, watchSaves } from '../2026-12-17-journal-book-v2/flows/book.mjs';
-import { centreOf as centre } from '../ui-check/helpers.mjs';
+import { centreOf as centre, PHONE_MAX_WIDTH } from '../ui-check/helpers.mjs';
 
-const PHONE_MAX_WIDTH = 600;
 const PAGES = '[data-testid="book-page"][data-mode="design"]:not([data-testid="book-parked"] *)';
 const DAY_PAGES = '[data-testid="book-page"][data-page-kind="day"]:not([data-testid="book-parked"] *)';
 const MAX_ELEMENTS = 30;

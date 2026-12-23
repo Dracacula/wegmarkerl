@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { clearHeaderBand } from './headerBand.mjs';
+import { TURN_LAYERS } from '../../ui-check/helpers.mjs';
 
 export const JOURNAL_ROUTE = '/journal';
 export const DESKTOP_SIZE = Object.freeze({ width: 1280, height: 800 });
@@ -27,8 +28,6 @@ export async function openBook(page, baseUrl, route = JOURNAL_ROUTE) {
   await page.goto(`${baseUrl}${route}`);
   await testId(page, 'book').waitFor({ timeout: LIMITS.waitMs });
 }
-
-const TURN_LAYERS = '[data-testid="book-turn"], [data-testid="book-board"], [data-testid="book-fade"]';
 
 export async function waitForTurnEnd(page) {
   await page.waitForFunction((layers) => !document.querySelector(layers), TURN_LAYERS, { timeout: LIMITS.waitMs });

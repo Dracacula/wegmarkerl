@@ -3,12 +3,10 @@ import { mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { assertBookRestored, bookState, LIMITS, MOBILE_SIZE, openBook, settled, undoAll, watchSaves } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
-import { enterDesign } from '../../ui-check/helpers.mjs';
+import { enterDesign, PHONE_MAX_WIDTH, MIN_HIT_PX } from '../../ui-check/helpers.mjs';
 
-const PHONE_MAX_WIDTH = 600;
 const SETTLE_MS = 300;
 const LANDSCAPE_SETTLE_MS = 1000;
-const MIN_HIT_PX = 44;
 const SLACK_PX = 1;
 const LANDSCAPE_SIZE = Object.freeze({ width: 844, height: 390 });
 const SHOT_DIR = process.env.COVER_TOOLBOX_SHOT_DIR ?? path.join(tmpdir(), 'ui-check-cover-toolbox');

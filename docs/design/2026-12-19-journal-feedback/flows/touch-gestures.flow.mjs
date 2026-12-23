@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { assertBookRestored, bookState, LIMITS, MOBILE_SIZE, movedOnPage, openBook, pageBoxes, placeOnPage, settled, stableBox, turn, undoAll, waitForTurnEnd, watchSaves } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
-import { centre, touchPointer } from '../../ui-check/helpers.mjs';
+import { centre, touchPointer, PHONE_MAX_WIDTH } from '../../ui-check/helpers.mjs';
 
-const PHONE_MAX_WIDTH = 600;
 const SWIPE_PX = 220;
 const DRAG_DELTA = { x: 36, y: 48 };
 const DRAG_TOLERANCE_PX = 12;

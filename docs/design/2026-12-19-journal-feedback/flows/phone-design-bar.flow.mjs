@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
 import { closeSheet, jumpToRail, openSheet } from '../../2026-12-20-journal-phone-topbar/flows/pageSheet.mjs';
 import { LIMITS, openBook, testId } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
+import { PHONE_MAX_WIDTH, MIN_HIT_PX } from '../../ui-check/helpers.mjs';
 
-const PHONE_MAX_WIDTH = 600;
-const MIN_HIT_PX = 44;
 const SETTLE_MS = 300;
 const TURN_SETTLE_MS = 1000;
 const APP_HEADER = 'header:not([data-testid="phone-header"]):not([data-testid="book-parked"] *)';

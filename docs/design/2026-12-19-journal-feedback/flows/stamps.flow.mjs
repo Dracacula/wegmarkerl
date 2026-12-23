@@ -3,13 +3,11 @@ import { mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { assertBookRestored, bookState, LIMITS, MOBILE_SIZE, openBook, settled, turn, undoAll, watchSaves } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
-import { enterDesign } from '../../ui-check/helpers.mjs';
+import { enterDesign, PHONE_MAX_WIDTH, TURN_LAYERS } from '../../ui-check/helpers.mjs';
 
-const PHONE_MAX_WIDTH = 600;
 const SETTLE_MS = 300;
 const FIT_SLACK = 0.5;
 const SHOT_DIR = process.env.STAMPS_SHOT_DIR ?? path.join(tmpdir(), 'ui-check-stamps');
-const TURN_LAYERS = '[data-testid="book-turn"], [data-testid="book-board"], [data-testid="book-fade"]';
 const FOIL_INK = { brass: 'rgb(53, 38, 10)', silver: 'rgb(21, 34, 43)', blind: 'rgb(21, 34, 43)' };
 const OUTLINE_TAG = { visa: 'rect', round: 'circle', rectangle: 'rect', oval: 'ellipse', diamond: 'polygon', 'wax-seal': 'path' };
 

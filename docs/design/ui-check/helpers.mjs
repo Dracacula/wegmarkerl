@@ -1,5 +1,10 @@
 import { LIMITS } from '../2026-12-17-journal-book-v2/flows/book.mjs';
 
+export const PHONE_MAX_WIDTH = 600;
+export const DESKTOP_MIN_WIDTH = 1024;
+export const MIN_HIT_PX = 44;
+export const TURN_LAYERS = '[data-testid="book-turn"], [data-testid="book-board"], [data-testid="book-fade"]';
+
 const TOUCH_STEP_MS = 16;
 const TOUCH_STEPS = 10;
 
@@ -23,6 +28,27 @@ export async function enterDesign(page, settleMs = 0) {
     await page.locator('[data-testid="design-toggle"][aria-checked="true"]').waitFor({ timeout: LIMITS.waitMs });
   }
   if (settleMs) await page.waitForTimeout(settleMs);
+}
+
+export const api = (page, method, path, body) =>
+  page.evaluate(
+    async ({ method, path, body }) => {
+      const me = await (await fetch('/api/auth/me', { credentials: 'include' })).json();
+      const response = await fetch(path, {
+        method,
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': me.csrfToken },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      if (!response.ok) throw new Error(`${method} ${path} -> ${response.status}`);
+      return response.status === 204 ? null : response.json();
+    },
+    { method, path, body },
+  );
+
+export async function leaveDesign(page) {
+  await page.getByTestId('read-toggle').click();
+  await page.getByTestId('design-toggle').waitFor({ timeout: LIMITS.waitMs });
 }
 
 /** Real touch input through the browser's input pipeline, so implicit pointer capture behaves as on a phone. */

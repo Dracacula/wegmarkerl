@@ -3,8 +3,8 @@ import { mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { LIMITS, MOBILE_SIZE, openBook, settled, waitForTurnEnd, watchSaves } from '../2026-12-17-journal-book-v2/flows/book.mjs';
+import { PHONE_MAX_WIDTH } from '../ui-check/helpers.mjs';
 
-const PHONE_MAX_WIDTH = 600;
 const SETTLE_MS = 250;
 /** A page turn runs about 0.7 s: this lands in its middle. */
 const MID_TURN_MS = 330;

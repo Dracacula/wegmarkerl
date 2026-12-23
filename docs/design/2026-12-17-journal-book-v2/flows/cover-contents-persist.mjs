@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
 import { LIMITS, openBook, waitForTurnEnd } from './book.mjs';
-import { enterDesign } from '../../ui-check/helpers.mjs';
+import { enterDesign, api, leaveDesign, DESKTOP_MIN_WIDTH, TURN_LAYERS } from '../../ui-check/helpers.mjs';
 
 const BOOK_ENDPOINT = '/api/atlas/journal/book';
-const DESKTOP_MIN_WIDTH = 1024;
 const SAVE_WAIT_MS = 8000;
 const POLL_MS = 150;
 const TITLE_MAX = 80;
@@ -11,7 +10,6 @@ const NEW_HEADING = 'Unsere Tage, geordnet';
 const LONG_TRIP_DAYS = 14;
 const ROW_PROBE_FILLERS = 14;
 const OVERFLOW_ROWS = 2;
-const TURN_LAYERS = '[data-testid="book-turn"], [data-testid="book-board"], [data-testid="book-fade"]';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const LONG_TRIP_BEFORE_TODAY_DAYS = 8;
 const FILLER_YEARS_AHEAD = 4;
@@ -45,22 +43,6 @@ async function until(page, what, check) {
   assert.fail(`${what} was not saved within ${SAVE_WAIT_MS} ms: ${JSON.stringify(last)}`);
 }
 
-const api = (page, method, path, body) =>
-  page.evaluate(
-    async ({ method, path, body }) => {
-      const me = await (await fetch('/api/auth/me', { credentials: 'include' })).json();
-      const response = await fetch(path, {
-        method,
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': me.csrfToken },
-        body: body ? JSON.stringify(body) : undefined,
-      });
-      if (!response.ok) throw new Error(`${method} ${path} -> ${response.status}`);
-      return response.status === 204 ? null : response.json();
-    },
-    { method, path, body },
-  );
-
 const tripIds = async (page) => (await api(page, 'GET', '/api/trips')).map((trip) => trip.id).sort();
 
 async function dropChapterEntries(page, ids) {
@@ -69,11 +51,6 @@ async function dropChapterEntries(page, ids) {
   if (!ids.some((id) => id in doc.contents.chapters)) return;
   for (const id of ids) delete doc.contents.chapters[id];
   await api(page, 'PUT', '/api/atlas/journal/book', { documentJson: JSON.stringify(doc), expectedRevision: current.revision });
-}
-
-async function leaveDesign(page) {
-  await page.getByTestId('read-toggle').click();
-  await page.getByTestId('design-toggle').waitFor({ timeout: LIMITS.waitMs });
 }
 
 async function typeInto(page, testId, text) {

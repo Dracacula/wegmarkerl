@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { assertBookRestored, bookState, LIMITS, MOBILE_SIZE, openBook, pageBoxes, settled, turn, watchSaves } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
-import { centre } from '../../ui-check/helpers.mjs';
+import { centre, PHONE_MAX_WIDTH } from '../../ui-check/helpers.mjs';
 
-const PHONE_MAX_WIDTH = 600;
 const SETTLE_MS = 250;
 const STEP_MS = 16;
 const TYPED = ' (edited by flow)';

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { LIMITS, openBook, turn } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
+import { TURN_LAYERS } from '../../ui-check/helpers.mjs';
 
-const TURN_LAYERS = '[data-testid="book-turn"], [data-testid="book-board"], [data-testid="book-fade"]';
 const TRIGGER = 'button[aria-label^="Open photo"]';
 const MISSING = '[data-testid="book-image-missing"]';
 const MIN_GROUP = 2;

@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { assertBookRestored, bookState, LIMITS, MOBILE_SIZE, movedOnPage, openBook, pageBoxes, placeOnPage, settled, stableBox, turn, undoAll, waitForTurnEnd, watchSaves } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
-import { centre } from '../../ui-check/helpers.mjs';
+import { centre, PHONE_MAX_WIDTH, TURN_LAYERS } from '../../ui-check/helpers.mjs';
 
-const PHONE_MAX_WIDTH = 600;
 const SWIPE_PX = 220;
 const DRAG_STEPS = 10;
 const DRAG_DELTA = { x: 36, y: 48 };
@@ -16,7 +15,6 @@ const SPOT_GRID = 14;
 const EDGE_INSETS_PX = [12, 32];
 /** The browser moves a tap this close to a button onto the button. */
 const CONTROL_CLEARANCE_PX = 24;
-const TURN_LAYERS = '[data-testid="book-turn"], [data-testid="book-board"], [data-testid="book-fade"]';
 
 const pageKeys = (page) =>
   page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)').evaluateAll((nodes, layers) => nodes.filter((n) => !n.closest(layers)).map((n) => n.dataset.pageKey).join('|'), TURN_LAYERS);

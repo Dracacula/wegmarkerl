@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
 import { LIMITS, openBook, waitForTurnEnd } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
-import { setTheme } from '../../ui-check/helpers.mjs';
+import { setTheme, DESKTOP_MIN_WIDTH } from '../../ui-check/helpers.mjs';
 
 const TOLERANCE_PX = 1;
 const MARGIN_UNITS = 4;
-const DESKTOP_MIN_WIDTH = 1024;
 const COVER_MID_MS = 330;
 
 const box = (page, id) => page.getByTestId(id).first().boundingBox();

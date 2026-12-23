@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import { JOURNAL_ROUTE, LIMITS, openBook } from './book.mjs';
-import { enterDesign } from '../../ui-check/helpers.mjs';
+import { enterDesign, api, leaveDesign, DESKTOP_MIN_WIDTH } from '../../ui-check/helpers.mjs';
 
 const ME_ENDPOINT = '/api/auth/me';
 const JOURNAL_ENDPOINT = '/api/atlas/journal';
 const LOCALE_STORAGE_KEY = 'wegmarkerl.locale';
-const DESKTOP_MIN_WIDTH = 1024;
 const SIZES = [
   { width: 1100, height: 800 },
   { width: 1024, height: 768 },
@@ -13,22 +12,6 @@ const SIZES = [
 const LOCALES = ['en', 'de'];
 const CLEARANCE_PX = 16;
 const ROUNDING_PX = 1;
-
-const api = (page, method, path, body) =>
-  page.evaluate(
-    async ({ method, path, body }) => {
-      const me = await (await fetch('/api/auth/me', { credentials: 'include' })).json();
-      const response = await fetch(path, {
-        method,
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': me.csrfToken },
-        body: body ? JSON.stringify(body) : undefined,
-      });
-      if (!response.ok) throw new Error(`${method} ${path} -> ${response.status}`);
-      return response.status === 204 ? null : response.json();
-    },
-    { method, path, body },
-  );
 
 async function openChapterBook(page, baseUrl) {
   const { trips } = await api(page, 'GET', JOURNAL_ENDPOINT);
@@ -68,11 +51,6 @@ function assertHeader(boxes, label) {
   assert.ok(clearance >= CLEARANCE_PX - ROUNDING_PX, `${label}: the action group is only ${clearance.toFixed(1)}px clear of the switch`);
   assert.ok(Math.abs(centreOffset) <= ROUNDING_PX, `${label}: the switch is ${centreOffset.toFixed(1)}px off the header centre`);
   assert.ok(boxes.row.right <= boxes.header.right + ROUNDING_PX, `${label}: the header's right side runs ${(boxes.row.right - boxes.header.right).toFixed(1)}px out of the header`);
-}
-
-async function leaveDesign(page) {
-  await page.getByTestId('read-toggle').click();
-  await page.getByTestId('design-toggle').waitFor({ timeout: LIMITS.waitMs });
 }
 
 export default async function ({ page, baseUrl, viewport, shot }) {

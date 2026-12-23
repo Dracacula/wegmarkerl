@@ -3,11 +3,9 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { LIMITS, MOBILE_SIZE, openBook, testId, waitForTurnEnd } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
-import { centre, touchPointer } from '../../ui-check/helpers.mjs';
+import { centre, touchPointer, PHONE_MAX_WIDTH, MIN_HIT_PX, TURN_LAYERS } from '../../ui-check/helpers.mjs';
 
-const PHONE_MAX_WIDTH = 600;
 const LANDSCAPE_SIZE = { width: 844, height: 390 };
-const MIN_HIT_PX = 44;
 const LANDSCAPE_SHARE = 0.55;
 const HEADER_MAX_PX = 44;
 const SHEET_PX = 280;
@@ -16,7 +14,6 @@ const SETTLE_MS = 300;
 /** The touch context is the flow's own, so ui-check's shooter cannot see it: its screenshots go here. */
 const MIN_TAIL_PX = 24;
 const SHOT_DIR = process.env.RIBBON_SHOT_DIR ?? path.join(tmpdir(), 'ui-check-ribbon-landscape');
-const TURN_LAYERS = '[data-testid="book-turn"], [data-testid="book-board"], [data-testid="book-fade"]';
 const TOLERANCE = 1;
 
 async function todayTrip(page) {

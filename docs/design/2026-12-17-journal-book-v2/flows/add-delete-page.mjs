@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
 import { closeSheet, jumpToRail, openSheet, railCount, railItems, sheetOf } from '../../2026-12-20-journal-phone-topbar/flows/pageSheet.mjs';
 import { assertBookRestored, assertOpaque, bookState, LIMITS, openBook, settled, undoAll, waitForTurnEnd, watchSaves } from './book.mjs';
-import { setTheme } from '../../ui-check/helpers.mjs';
+import { setTheme, DESKTOP_MIN_WIDTH } from '../../ui-check/helpers.mjs';
 
-const DESKTOP_MIN_WIDTH = 1024;
 const SETTLE_MS = 300;
 const SLIP_TUCK_PX = 6;
 const SLIP_HEADER_GAP_PX = 4;

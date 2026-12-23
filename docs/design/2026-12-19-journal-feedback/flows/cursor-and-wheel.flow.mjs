@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { LIMITS, openBook, testId, turn } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
+import { PHONE_MAX_WIDTH } from '../../ui-check/helpers.mjs';
 
-const PHONE_MAX_WIDTH = 600;
 const WHEEL_DELTA = 400;
 const SETTLE_MS = 250;
 const POINTER_TEST_IDS = ['design-toggle', 'share-open', 'chapter-tab'];

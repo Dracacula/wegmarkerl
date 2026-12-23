@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { LIMITS, openBook, pageBoxes, waitForTurnEnd } from './book.mjs';
-import { setTheme } from '../../ui-check/helpers.mjs';
+import { setTheme, DESKTOP_MIN_WIDTH } from '../../ui-check/helpers.mjs';
 
-const DESKTOP_MIN_WIDTH = 1024;
 const COVER_MID_MS = 330;
 const COVER_INNER_MS = 230;
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { LIMITS, openBook, settled, waitForTurnEnd, watchSaves } from './book.mjs';
-import { enterDesign } from '../../ui-check/helpers.mjs';
+import { enterDesign, api, leaveDesign } from '../../ui-check/helpers.mjs';
 
 const BOOK_ENDPOINT = '/api/atlas/journal/book';
 const ME_ENDPOINT = '/api/auth/me';
@@ -11,22 +11,6 @@ const POLL_MS = 150;
 const OVERFLOW_TOLERANCE_PX = 1;
 const GERMAN = 'de';
 const LONG_TITLE = 'Hochgebirgswanderungsführerprüfungsvorbereitungskurs über Donaudampfschifffahrtsgesellschaftskapitänsmützen';
-
-const api = (page, method, path, body) =>
-  page.evaluate(
-    async ({ method, path, body }) => {
-      const me = await (await fetch('/api/auth/me', { credentials: 'include' })).json();
-      const response = await fetch(path, {
-        method,
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': me.csrfToken },
-        body: body ? JSON.stringify(body) : undefined,
-      });
-      if (!response.ok) throw new Error(`${method} ${path} -> ${response.status}`);
-      return response.status === 204 ? null : response.json();
-    },
-    { method, path, body },
-  );
 
 const readBook = (page) => api(page, 'GET', BOOK_ENDPOINT);
 
@@ -39,11 +23,6 @@ async function until(page, what, check) {
     await page.waitForTimeout(POLL_MS);
   }
   assert.fail(`${what} was not saved within ${SAVE_WAIT_MS} ms: ${JSON.stringify(last)}`);
-}
-
-async function leaveDesign(page) {
-  await page.getByTestId('read-toggle').click();
-  await page.getByTestId('design-toggle').waitFor({ timeout: LIMITS.waitMs });
 }
 
 async function typeInto(page, testId, text) {

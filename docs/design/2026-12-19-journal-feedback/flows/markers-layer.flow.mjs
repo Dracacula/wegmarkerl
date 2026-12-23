@@ -3,10 +3,9 @@ import { mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { LIMITS, MOBILE_SIZE, openBook, settled, stableBox, waitForTurnEnd, watchSaves } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
-import { centre } from '../../ui-check/helpers.mjs';
+import { centre, PHONE_MAX_WIDTH, MIN_HIT_PX } from '../../ui-check/helpers.mjs';
 
 const SWIPE_PX = 220;
-const PHONE_MAX_WIDTH = 600;
 const SETTLE_MS = 300;
 const STEP_MS = 16;
 const DRAG_STEPS = 14;
@@ -16,7 +15,6 @@ const OVERHANG_CAP = 0.45;
 const SPINE_CAP = 0.5;
 const TOLERANCE_PX = 1.5;
 const PERSIST_TOLERANCE_PCT = 0.5;
-const MIN_HIT_PX = 44;
 const MAX_TURNS = 8;
 const SHOT_DIR = process.env.MARKERS_LAYER_SHOT_DIR ?? path.join(tmpdir(), 'ui-check-markers-layer');
 

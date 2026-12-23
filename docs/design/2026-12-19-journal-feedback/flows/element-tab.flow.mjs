@@ -3,12 +3,10 @@ import { mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { assertBookRestored, bookState, LIMITS, MOBILE_SIZE, openBook, settled, turn, undoAll, watchSaves } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
-import { enterDesign, setTheme } from '../../ui-check/helpers.mjs';
+import { enterDesign, setTheme, PHONE_MAX_WIDTH, MIN_HIT_PX, TURN_LAYERS } from '../../ui-check/helpers.mjs';
 
-const PHONE_MAX_WIDTH = 600;
 const SETTLE_MS = 300;
 const LANDSCAPE_SETTLE_MS = 1000;
-const MIN_HIT_PX = 44;
 const OVERLAP_SLACK_PX = 1;
 const NARROW_DESK_SIZE = Object.freeze({ width: 480, height: 800 });
 const FADE_SCROLL_PX = 4000;
@@ -17,7 +15,6 @@ const LANDSCAPE_SIZE = Object.freeze({ width: 844, height: 390 });
 const PREFERRED_TYPES = ['note', 'quote', 'divider', 'photo', 'stamp', 'map'];
 const STYLED_TYPES = [...PREFERRED_TYPES, 'gallery', 'stops', 'stats', 'ticket', 'photo-strip', 'checklist', 'location-pin'];
 const SHOT_DIR = process.env.ELEMENT_TAB_SHOT_DIR ?? path.join(tmpdir(), 'ui-check-element-tab');
-const TURN_LAYERS = '[data-testid="book-turn"], [data-testid="book-board"], [data-testid="book-fade"]';
 
 async function candidates(page) {
   return page.locator('[data-testid="book-page"]:not([data-testid="book-parked"] *)[data-mode="design"]').evaluateAll((pages, layers) =>

@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { LIMITS, MOBILE_SIZE, openBook, pageBoxes, turn, waitForTurnEnd } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
-import { centre, setTheme, touchPointer } from '../../ui-check/helpers.mjs';
+import { centre, setTheme, touchPointer, PHONE_MAX_WIDTH, TURN_LAYERS } from '../../ui-check/helpers.mjs';
 
-const PHONE_MAX_WIDTH = 600;
 const CURL_SETTLE_MS = 320;
 const SETTLE_MS = 300;
 const TARGET_PX = 44;
@@ -12,7 +11,6 @@ const SIZE_TOLERANCE_PX = 1.5;
 const TAB_LIMIT = 60;
 const SWIPE_PX = 220;
 const SPOT_GRID = 14;
-const TURN_LAYERS = '[data-testid="book-turn"], [data-testid="book-board"], [data-testid="book-fade"]';
 
 const NEXT = 'book-turn-next';
 const PREV = 'book-turn-prev';

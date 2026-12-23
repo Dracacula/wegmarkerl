@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { LIMITS, MOBILE_SIZE, openBook, testId } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
-import { setTheme } from '../../ui-check/helpers.mjs';
+import { setTheme, PHONE_MAX_WIDTH } from '../../ui-check/helpers.mjs';
 
-const PHONE_MAX_WIDTH = 600;
 const SETTLE_MS = 300;
 const DESIGN_ORDER = ['status', 'mode', 'share'];
 const APP_HEADER = 'header:not([data-testid="phone-header"])';

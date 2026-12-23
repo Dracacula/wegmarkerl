@@ -4,14 +4,12 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { LIMITS, MOBILE_SIZE, openBook, testId } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
 import { openOwnChapter } from './pageSheet.mjs';
-import { enterDesign, setTheme } from '../../ui-check/helpers.mjs';
+import { enterDesign, setTheme, PHONE_MAX_WIDTH, MIN_HIT_PX } from '../../ui-check/helpers.mjs';
 
-const PHONE_MAX_WIDTH = 600;
 const SHOT_DIR = process.env.TOP_BAR_A_SHOT_DIR ?? path.join(tmpdir(), 'ui-check-top-bar-a');
 const SETTLE_MS = 300;
 const NARROW_SIZE = Object.freeze({ width: 320, height: 640 });
 const BAR_HEIGHT = 56;
-const MIN_HIT_PX = 44;
 const SLACK = 0.5;
 const BOOK_TOP_MAX = 64;
 const NARROW_LOGO_MIN = 360;

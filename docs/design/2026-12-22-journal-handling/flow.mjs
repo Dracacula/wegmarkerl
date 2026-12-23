@@ -3,9 +3,8 @@ import { mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { assertBookRestored, bookState, LIMITS, MOBILE_SIZE, movedOnPage, openBook, placeOnPage, settled, stableBox, turn, undoAll, waitForTurnEnd, watchSaves } from '../2026-12-17-journal-book-v2/flows/book.mjs';
-import { centre } from '../ui-check/helpers.mjs';
+import { centre, PHONE_MAX_WIDTH, TURN_LAYERS } from '../ui-check/helpers.mjs';
 
-const PHONE_MAX_WIDTH = 600;
 const SETTLE_MS = 300;
 /** A press right after another one counts as a double press; wait past that before the next. */
 const RESCALE_WAIT_MS = 700;
@@ -31,7 +30,6 @@ const PEEK_STICKY = { id: 'flow-handling-peek-sticky', kind: 'sticky', anchor: {
 const PEEK_TAB_ID = 'flow-handling-peek-tab';
 const TEXT_DRAG_PX = 160;
 const SHOT_DIR = process.env.HANDLING_SHOT_DIR ?? path.join(tmpdir(), 'ui-check-journal-handling');
-const TURN_LAYERS = '[data-testid="book-turn"], [data-testid="book-board"], [data-testid="book-fade"]';
 
 const bookDto = (page) => page.evaluate(async () => (await fetch('/api/atlas/journal/book', { credentials: 'include' })).json());
 const bookDoc = async (page) => JSON.parse((await bookDto(page)).documentJson);

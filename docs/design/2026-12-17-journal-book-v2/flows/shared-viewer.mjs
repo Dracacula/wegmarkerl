@@ -1,25 +1,9 @@
 import assert from 'node:assert/strict';
 import { LIMITS, MOBILE_SIZE, DESKTOP_SIZE, assertPageRatio, pageBoxes, testId, turn, waitForTurnEnd } from './book.mjs';
+import { api, DESKTOP_MIN_WIDTH } from '../../ui-check/helpers.mjs';
 
-const DESKTOP_MIN_WIDTH = 1024;
 const JOURNAL_ENDPOINT = '/api/atlas/journal';
 const OWNER_ONLY = ['design-toggle', 'read-toggle', 'tray', 'quick-add', 'add-page-sheet', 'page-move-later', 'page-delete', 'page-duplicate', 'chapter-tab', 'book-contents', 'book-endpaper'];
-
-const api = (page, method, path, body) =>
-  page.evaluate(
-    async ({ method, path, body }) => {
-      const me = await (await fetch('/api/auth/me', { credentials: 'include' })).json();
-      const response = await fetch(path, {
-        method,
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': me.csrfToken },
-        body: body ? JSON.stringify(body) : undefined,
-      });
-      if (!response.ok) throw new Error(`${method} ${path} -> ${response.status}`);
-      return response.status === 204 ? null : response.json();
-    },
-    { method, path, body },
-  );
 
 const hasShownDay = (trip, today) => (trip.days ?? []).some((day) => day.date && day.date <= today);
 

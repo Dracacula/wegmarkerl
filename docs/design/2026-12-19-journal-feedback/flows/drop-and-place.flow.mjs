@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { assertBookRestored, bookState, LIMITS, MOBILE_SIZE, openBook, pageBoxes, settled, turn, undoAll, watchSaves } from '../../2026-12-17-journal-book-v2/flows/book.mjs';
-import { enterDesign } from '../../ui-check/helpers.mjs';
+import { enterDesign, PHONE_MAX_WIDTH, TURN_LAYERS } from '../../ui-check/helpers.mjs';
 
-const PHONE_MAX_WIDTH = 600;
 const DRAG_STEPS = 14;
 const STEP_MS = 16;
 const SETTLE_MS = 300;
@@ -12,7 +11,6 @@ const PAST_GUTTER_PX = 8;
 const OVERHANG_PX = 10;
 const MIN_VISIBLE_FRACTION = 0.12;
 const MAX_ELEMENT_SHARE = 0.7;
-const TURN_LAYERS = '[data-testid="book-turn"], [data-testid="book-board"], [data-testid="book-fade"]';
 
 const pause = (ms = STEP_MS) => new Promise((resolve) => setTimeout(resolve, ms));
 

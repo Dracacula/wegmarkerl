@@ -3,9 +3,8 @@ import { mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { LIMITS, MOBILE_SIZE, openBook, settled, turn, undoAll, watchSaves } from '../2026-12-17-journal-book-v2/flows/book.mjs';
-import { centreOf as centre } from '../ui-check/helpers.mjs';
+import { centreOf as centre, PHONE_MAX_WIDTH } from '../ui-check/helpers.mjs';
 
-const PHONE_MAX_WIDTH = 600;
 const TOLERANCE_PX = 1.5;
 const STILL_PX = 0.5;
 const DRAG = { x: 30, y: 14 };

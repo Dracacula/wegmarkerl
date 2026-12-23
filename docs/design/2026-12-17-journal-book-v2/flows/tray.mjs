@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { assertBookRestored, assertOpaque, bookState, LIMITS, openBook, settled, undoAll, waitForTurnEnd, watchSaves } from './book.mjs';
-import { enterDesign, setTheme } from '../../ui-check/helpers.mjs';
+import { enterDesign, setTheme, DESKTOP_MIN_WIDTH } from '../../ui-check/helpers.mjs';
 
-const DESKTOP_MIN_WIDTH = 1024;
 const MIN_TRAY_WIDTH_RATIO = 0.9;
 const DRAG_STEPS = 16;
 const SETTLE_MS = 300;

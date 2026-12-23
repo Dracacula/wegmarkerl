@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import login from '../ui-check/login.mjs';
 import { LIMITS, assertOpaque, testId, waitForTurnEnd } from '../2026-12-17-journal-book-v2/flows/book.mjs';
+import { api, DESKTOP_MIN_WIDTH } from '../ui-check/helpers.mjs';
 
-const DESKTOP_MIN_WIDTH = 1024;
 const JOURNAL_ENDPOINT = '/api/atlas/journal';
 const ME_ENDPOINT = '/api/auth/me';
 const LOCALE_STORAGE_KEY = 'wegmarkerl.locale';
@@ -14,22 +14,6 @@ const OPT_IN_PILL = { height: 40, gapBelowHeader: 8, tolerance: 2 };
 const MIN_TOUCH_PX = 44;
 const POPOVER_DESIGN_GAP = { min: 6, tolerance: 3 };
 const PROBE_TIMEOUT = 2000;
-
-const api = (page, method, path, body) =>
-  page.evaluate(
-    async ({ method, path, body }) => {
-      const me = await (await fetch('/api/auth/me', { credentials: 'include' })).json();
-      const response = await fetch(path, {
-        method,
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': me.csrfToken },
-        body: body ? JSON.stringify(body) : undefined,
-      });
-      if (!response.ok) throw new Error(`${method} ${path} -> ${response.status}`);
-      return response.status === 204 ? null : response.json();
-    },
-    { method, path, body },
-  );
 
 async function loginAs(page, baseUrl, name) {
   const original = process.env.WAYMARK_UI_EMAIL;
