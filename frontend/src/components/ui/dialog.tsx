@@ -2,6 +2,7 @@ import React from 'react';
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { cva } from 'class-variance-authority';
 import { X } from 'lucide-react';
+import { BackLayer } from '@/lib/backLayers';
 import { cn } from '@/lib/utils';
 
 export type DialogSize = 'sm' | 'md' | 'lg' | 'xl';
@@ -69,6 +70,7 @@ export const DialogContent = React.forwardRef<
       {...props}
     >
       {children}
+      <BackLayer />
     </RadixDialog.Content>
   </DialogPortal>
 ));

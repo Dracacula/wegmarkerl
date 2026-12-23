@@ -1,5 +1,6 @@
 import React from 'react';
 import * as RadixPopover from '@radix-ui/react-popover';
+import { BackLayer } from '@/lib/backLayers';
 import { cn } from '@/lib/utils';
 
 export const PopoverRoot = RadixPopover.Root;
@@ -9,7 +10,7 @@ export const PopoverAnchor = RadixPopover.Anchor;
 export const PopoverContent = React.forwardRef<
   React.ComponentRef<typeof RadixPopover.Content>,
   React.ComponentPropsWithoutRef<typeof RadixPopover.Content>
->(({ className, align = 'center', sideOffset = 6, collisionPadding = 12, ...props }, ref) => (
+>(({ className, align = 'center', sideOffset = 6, collisionPadding = 12, children, ...props }, ref) => (
   <RadixPopover.Portal>
     <RadixPopover.Content
       ref={ref}
@@ -21,7 +22,10 @@ export const PopoverContent = React.forwardRef<
         className
       )}
       {...props}
-    />
+    >
+      {children}
+      <BackLayer />
+    </RadixPopover.Content>
   </RadixPopover.Portal>
 ));
 PopoverContent.displayName = 'PopoverContent';

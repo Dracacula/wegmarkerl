@@ -5,6 +5,7 @@ import { Lock, Trash2, X } from 'lucide-react';
 import { ApiError } from '@/lib/api';
 import { JOURNAL_QUERY_KEY } from '@/lib/atlasCache';
 import type { JournalArchivedChapterDto, JournalTripDto } from '@/lib/types';
+import { useBackLayer } from '@/lib/backLayers';
 import { JOURNAL_ARCHIVE_KEY } from '../../config/membership';
 import { FOCUS, TOUCH_HIT } from '../../config/shell';
 import type { JournalBookDocument } from '../../domain/bookDocument';
@@ -37,6 +38,7 @@ interface Props {
 export function ArchivedChapterView({ chapter, trip, book, displayName, today, mode, landscapePhone, renderHeader, app, openCountry, onClose, onDeleted }: Props) {
   const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
+  useBackLayer();
   const { data, error, refetch } = useArchivedChapter(chapter);
   const { chapters: siblings, remove } = useJournalArchive({ enabled: true });
   const [asking, setAsking] = useState(false);

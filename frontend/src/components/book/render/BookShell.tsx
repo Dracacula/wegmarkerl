@@ -6,6 +6,7 @@ import { BookCase } from './BookCase';
 import { BookLeaf } from './BookLeaf';
 import { LeafSlips } from './LeafSlips';
 import { TurnCurl } from './TurnCurl';
+import { useOwnTouch } from './useOwnTouch';
 import { useShellLayout } from './useShellLayout';
 
 interface BookShellProps {
@@ -104,6 +105,7 @@ export function BookShell(props: BookShellProps) {
   });
   const { scale, frameW, frameH, trayRoom } = layout;
   const { onScale } = props;
+  useOwnTouch(layout.deskRef, tray != null, sideTray);
   useLayoutEffect(() => onScale?.(scale), [onScale, scale]);
 
   const shell = (

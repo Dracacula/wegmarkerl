@@ -4,6 +4,7 @@ import { AppHeader, BrandMark } from '@/components/layout/Shell';
 import { SettingsMenu } from '@/components/layout/SettingsMenu';
 import { BOOK_APP_CHROME } from '@/components/layout/bookAppChrome';
 import { JournalBook, type BookHeaderChrome } from '@/components/book';
+import { BackLayersProvider } from '@/lib/backLayers';
 
 export function JournalPage() {
   const navigate = useNavigate();
@@ -40,7 +41,9 @@ export function JournalPage() {
 
   return (
     <div className="h-[100dvh] flex flex-col min-w-0 bg-[var(--canvas)] overflow-hidden">
-      <JournalBook initialTripId={tripId} onNavigateToAtlas={handleNavigateToAtlas} renderHeader={renderHeader} app={BOOK_APP_CHROME} />
+      <BackLayersProvider>
+        <JournalBook initialTripId={tripId} onNavigateToAtlas={handleNavigateToAtlas} renderHeader={renderHeader} app={BOOK_APP_CHROME} />
+      </BackLayersProvider>
     </div>
   );
 }

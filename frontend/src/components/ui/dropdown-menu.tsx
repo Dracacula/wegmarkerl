@@ -2,6 +2,7 @@ import React from 'react';
 import * as RadixDropdownMenu from '@radix-ui/react-dropdown-menu';
 import { cva } from 'class-variance-authority';
 import { Link } from 'react-router-dom';
+import { BackLayer } from '@/lib/backLayers';
 import { cn } from '@/lib/utils';
 
 export const DropdownMenu = RadixDropdownMenu.Root;
@@ -12,7 +13,7 @@ export const DropdownMenuPortal = RadixDropdownMenu.Portal;
 export const DropdownMenuContent = React.forwardRef<
   React.ComponentRef<typeof RadixDropdownMenu.Content>,
   React.ComponentPropsWithoutRef<typeof RadixDropdownMenu.Content>
->(({ className, align = 'end', sideOffset = 6, collisionPadding = 12, ...props }, ref) => (
+>(({ className, align = 'end', sideOffset = 6, collisionPadding = 12, children, ...props }, ref) => (
   <RadixDropdownMenu.Portal>
     <RadixDropdownMenu.Content
       ref={ref}
@@ -24,7 +25,10 @@ export const DropdownMenuContent = React.forwardRef<
         className
       )}
       {...props}
-    />
+    >
+      {children}
+      <BackLayer />
+    </RadixDropdownMenu.Content>
   </RadixDropdownMenu.Portal>
 ));
 DropdownMenuContent.displayName = 'DropdownMenuContent';

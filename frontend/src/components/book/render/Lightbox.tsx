@@ -2,6 +2,7 @@ import { useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import * as Dialog from '@radix-ui/react-dialog';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { BackLayer } from '@/lib/backLayers';
 import { LIGHTBOX, FOCUS } from '../config/shell';
 import { STAGE_UNIT_PX } from '../config/stage';
 import type { LightboxImage } from './BookActionsContext';
@@ -94,6 +95,7 @@ export function Lightbox({ state, onIndexChange, onClose }: LightboxProps) {
           className="fixed inset-0 z-[90] flex items-center justify-center p-4 outline-none"
         >
           <Dialog.Title className="sr-only">{t('book.lightbox.title')}</Dialog.Title>
+          <BackLayer />
           <div
             className="flex items-center justify-center"
             style={{ '--ju': `${STAGE_UNIT_PX}px` } as CSSProperties}

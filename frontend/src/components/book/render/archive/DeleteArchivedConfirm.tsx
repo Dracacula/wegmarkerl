@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Loader2, Trash2 } from 'lucide-react';
+import { useBackLayer } from '@/lib/backLayers';
 import { SUBTLE } from '../sharingStyles';
 
 interface Props {
@@ -17,6 +18,7 @@ interface Props {
 
 export function DeleteArchivedConfirm({ links, busy, failed, onKeep, onDelete, className, styles, framed = true }: Props) {
   const { t } = useTranslation();
+  useBackLayer();
   const titleId = useId();
   const textId = useId();
   const keep = useRef<HTMLButtonElement>(null);
