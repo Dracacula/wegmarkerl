@@ -1,10 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { JournalTripDto } from '@/lib/types';
 import type { CountriesDataset, CountryGeometry, LngLat } from '@/components/atlas/countriesData';
-import {
-  drawJournalMapPlate,
-  prepareCanvas,
-} from './mapPlate';
+import { prepareCanvas } from './mapLayers/surface';
+import { drawJournalMapPlate } from './mapPlate';
 
 interface RecordedFillText {
   text: string;
