@@ -37,20 +37,11 @@ const TripWorkspace = lazy(() => import('@/pages/TripWorkspace').then((m) => ({ 
 const SharedTripViewer = lazy(() => import('@/pages/SharedTripViewer').then((m) => ({ default: m.SharedTripViewer })));
 const AdminSettingsPage = lazy(() => import('@/pages/AdminSettingsPage').then((m) => ({ default: m.AdminSettingsPage })));
 
-function AtlasRouteFallback() {
+function AppLoading({ labelKey = 'app.loading' }: { labelKey?: string }) {
   const { t } = useTranslation();
   return (
     <div className="min-h-[100dvh] flex items-center justify-center text-sm text-[var(--ink-muted)] bg-[var(--canvas)]">
-      {t('atlas.loading')}
-    </div>
-  );
-}
-
-function AppLoading() {
-  const { t } = useTranslation();
-  return (
-    <div className="min-h-[100dvh] flex items-center justify-center text-sm text-[var(--ink-muted)] bg-[var(--canvas)]">
-      {t('app.loading')}
+      {t(labelKey)}
     </div>
   );
 }
@@ -149,7 +140,7 @@ function AppRoutes() {
         path="/atlas"
         element={
           <RequireAuth>
-            <Suspense fallback={<AtlasRouteFallback />}>
+            <Suspense fallback={<AppLoading labelKey="atlas.loading" />}>
               <AtlasPage />
             </Suspense>
           </RequireAuth>
@@ -159,7 +150,7 @@ function AppRoutes() {
         path="/journal"
         element={
           <RequireAuth>
-            <Suspense fallback={<AtlasRouteFallback />}>
+            <Suspense fallback={<AppLoading labelKey="atlas.loading" />}>
               <JournalPage />
             </Suspense>
           </RequireAuth>
@@ -169,7 +160,7 @@ function AppRoutes() {
         path="/journal/:tripId"
         element={
           <RequireAuth>
-            <Suspense fallback={<AtlasRouteFallback />}>
+            <Suspense fallback={<AppLoading labelKey="atlas.loading" />}>
               <JournalPage />
             </Suspense>
           </RequireAuth>

@@ -110,16 +110,15 @@ export function resetPwaUpdateState(): void {
   listeners.clear();
 }
 
+function isInstallSettled({ state }: InstallingWorkerLike): boolean {
+  return state === 'installed' || state === 'activated' || state === 'redundant';
+}
+
 function waitForInstallingWorker(
   worker: InstallingWorkerLike,
   timeoutMs = INSTALLING_WAIT_TIMEOUT_MS
 ): Promise<void> {
-  if (
-    !worker.addEventListener ||
-    worker.state === 'installed' ||
-    worker.state === 'activated' ||
-    worker.state === 'redundant'
-  ) {
+  if (!worker.addEventListener || isInstallSettled(worker)) {
     return Promise.resolve();
   }
 
@@ -133,13 +132,7 @@ function waitForInstallingWorker(
       resolve();
     };
     const onStateChange = () => {
-      if (
-        worker.state === 'installed' ||
-        worker.state === 'activated' ||
-        worker.state === 'redundant'
-      ) {
-        finish();
-      }
+      if (isInstallSettled(worker)) finish();
     };
     const timer = window.setTimeout(finish, timeoutMs);
     worker.addEventListener?.('statechange', onStateChange);

@@ -433,10 +433,8 @@ export interface GeocodingResultDto {
   address: string;
 }
 
-export interface CreateStopRequest {
-  title: string;
+interface StopFields {
   categoryId?: string | null;
-  insertAtIndex?: number;
   startTime?: string | null;
   endTime?: string | null;
   isTimeFixed?: boolean;
@@ -450,20 +448,13 @@ export interface CreateStopRequest {
   isPrivateNotes?: boolean;
 }
 
-export interface UpdateStopRequest {
+export interface CreateStopRequest extends StopFields {
+  title: string;
+  insertAtIndex?: number;
+}
+
+export interface UpdateStopRequest extends StopFields {
   title?: string;
-  categoryId?: string | null;
-  startTime?: string | null;
-  endTime?: string | null;
-  isTimeFixed?: boolean;
-  latitude?: number | null;
-  longitude?: number | null;
-  address?: string | null;
-  websiteUrl?: string | null;
-  bookingRef?: string | null;
-  metadataJson?: string | null;
-  notes?: string | null;
-  isPrivateNotes?: boolean;
   rippleDeltaMinutes?: number;
 }
 

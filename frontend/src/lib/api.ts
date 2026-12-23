@@ -124,11 +124,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(
-  path: string,
-  options: RequestInit & { skipJson?: boolean } = {}
-): Promise<T> {
-  const method = (options.method ?? 'GET').toUpperCase();
+function buildHeaders(method: string, options: RequestInit): Headers {
   const headers = new Headers(options.headers);
 
   if (method !== 'GET' && method !== 'HEAD' && csrfToken) {
@@ -143,44 +139,58 @@ async function request<T>(
     headers.set('Content-Type', 'application/json');
   }
 
+  return headers;
+}
+
+async function readApiError(res: Response): Promise<ApiError> {
+  let message = `Request failed (${res.status})`;
+  let detail: string | undefined;
+  let extras: ApiErrorExtras = {};
+  try {
+    const data = await res.json();
+    detail = data.detail;
+    message = data.detail || data.title || data.error || data.message || message;
+    extras = {
+      code: data.code,
+      field: data.field,
+      api: data.api,
+      latestChapter: data.latestChapter,
+      latestBook: data.latest,
+    };
+  } catch {
+    // ignore non-JSON errors
+  }
+  return new ApiError(res.status, message, detail, extras);
+}
+
+function notifyUnauthorized(path: string) {
+  if (UNAUTHORIZED_EXCLUDED_PATHS.has(path.split('?')[0])) return;
+  for (const listener of unauthorizedListeners) {
+    try {
+      listener();
+    } catch {
+      // ignore listener errors
+    }
+  }
+}
+
+async function request<T>(
+  path: string,
+  options: RequestInit & { skipJson?: boolean } = {}
+): Promise<T> {
+  const method = (options.method ?? 'GET').toUpperCase();
+
   const res = await fetch(path, {
     ...options,
     method,
-    headers,
+    headers: buildHeaders(method, options),
     credentials: 'include',
   });
 
   if (!res.ok) {
-    let message = `Request failed (${res.status})`;
-    let detail: string | undefined;
-    let extras: ApiErrorExtras = {};
-    try {
-      const data = await res.json();
-      detail = data.detail;
-      message = data.detail || data.title || data.error || data.message || message;
-      extras = {
-        code: data.code,
-        field: data.field,
-        api: data.api,
-        latestChapter: data.latestChapter,
-        latestBook: data.latest,
-      };
-    } catch {
-      // ignore non-JSON errors
-    }
-    if (res.status === 401) {
-      const cleanPath = path.split('?')[0];
-      if (!UNAUTHORIZED_EXCLUDED_PATHS.has(cleanPath)) {
-        for (const listener of unauthorizedListeners) {
-          try {
-            listener();
-          } catch {
-            // ignore listener errors
-          }
-        }
-      }
-    }
-    throw new ApiError(res.status, message, detail, extras);
+    const error = await readApiError(res);
+    if (res.status === 401) notifyUnauthorized(path);
+    throw error;
   }
 
   if (res.status === 204 || options.skipJson) {

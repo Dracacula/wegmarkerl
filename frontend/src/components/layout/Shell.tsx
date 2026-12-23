@@ -101,23 +101,20 @@ function AtlasHeaderNav({ waitingCount }: { waitingCount: number }) {
   const journalAccessibleLabel = t('nav.journal');
   const journalTitle = isJournalActive ? t('nav.closeJournal') : journalAccessibleLabel;
 
-  const handleToggleAtlas = () => {
-    if (isAtlasActive) {
+  const toggleSection = (active: boolean, target: string) => {
+    if (active) {
       navigate(getLastNonAtlasPath());
       return;
     }
     rememberNonAtlasPath(location.pathname, location.search);
-    navigate('/atlas');
+    navigate(target);
   };
 
+  const handleToggleAtlas = () => toggleSection(isAtlasActive, '/atlas');
+
   const handleToggleJournal = () => {
-    if (isJournalActive) {
-      navigate(getLastNonAtlasPath());
-      return;
-    }
-    rememberNonAtlasPath(location.pathname, location.search);
     const tripMatch = /^\/trips\/([^/?#]+)/.exec(location.pathname);
-    navigate(journalPath(tripMatch?.[1]));
+    toggleSection(isJournalActive, journalPath(tripMatch?.[1]));
   };
 
   const baseBtnClass =
