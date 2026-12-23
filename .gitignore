@@ -29,4 +29,8 @@ uploads/
 .ui-check/
 .superpowers/
 CLAUDE.local.md
+ui-check.config.mjs
+# Mockups, flows and decisions stay local; only global design sheets are shared
+/docs/design/*
+!/docs/design/global/
 .claude/settings.local.json
