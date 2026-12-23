@@ -135,7 +135,7 @@ export function StopsView({ element, trip, today }: ElementViewProps<StopsElemen
               className="italic text-[var(--book-ink-3)]"
               style={{ fontSize: pageType(1.75), paddingInlineStart: 'calc(3.5 * var(--ju))' }}
             >
-              +{overflow} {t('book.elements.moreStops', { count: overflow })}
+              {t('book.elements.moreStops', { count: overflow })}
             </li>
           )}
         </ol>
