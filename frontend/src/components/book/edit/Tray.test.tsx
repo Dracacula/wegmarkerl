@@ -208,6 +208,20 @@ describe('tray in design mode', () => {
     expect(await screen.findByTestId('book-element-photo-1', {}, { timeout: 3000 })).toBeInTheDocument();
   });
 
+  it('turning the page lets go of a selected page item, so the tray never adds to a page nobody sees', async () => {
+    await mounted({}, 'book-element-photo-1', true);
+    await enterDesign();
+    const item = screen.getByTestId('book-element-photo-1');
+    fireEvent.pointerDown(item, { pointerId: 1, pointerType: 'mouse', clientX: 200, clientY: 200, button: 0 });
+    fireEvent.pointerUp(item, { pointerId: 1, pointerType: 'mouse', clientX: 200, clientY: 200 });
+    await screen.findByTestId('tray-tab-element');
+    fireEvent.click(screen.getByTestId('contents-tab'));
+    await waitFor(() => expect(screen.queryByTestId('book-element-photo-1')).toBeNull(), { timeout: 3000 });
+    await waitFor(() => expect(screen.queryByTestId('tray-tab-element')).toBeNull());
+    fireEvent.click(screen.getByTestId('chapter-tab'));
+    expect(await screen.findByTestId('book-element-photo-1', {}, { timeout: 3000 })).not.toHaveAttribute('data-selected', 'true');
+  });
+
   it('tap on note adds it into the first free note slot', async () => {
     const layoutPage = page('d0', 'day', { dayId: DAY0, dayNumber: 1, layoutId: 'photo-note.v1' }, [{ ...photo, slotId: 'p1', x: 10, y: 14, w: 80, h: 46 } as JournalElement]);
     await mounted({ pages: [page('op', 'opener'), layoutPage] });

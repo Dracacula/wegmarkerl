@@ -46,10 +46,11 @@ export function useElementSession({ book, design, visible, guides, pickPhoto, op
   const element: JournalElement | undefined = selected
     ? findElement(getDoc(selected.tripId), selected)
     : undefined;
-  const vanished = selected !== null && !element;
+  const onScreen = selected !== null && visible.some((ref) => ref.tripId === selected.tripId && ref.pageId === selected.pageId);
+  const lost = selected !== null && (!element || !onScreen);
   useEffect(() => {
-    if (vanished) select(null);
-  }, [vanished]);
+    if (lost) select(null);
+  }, [lost]);
 
   const edit = (label: string, fn: (doc: JournalDocumentV2, ref: ElementRef) => JournalDocumentV2, ref = selected) => {
     if (!ref) return;
@@ -137,7 +138,7 @@ export function useElementSession({ book, design, visible, guides, pickPhoto, op
       select(null);
       return true;
     }
-    if (!element || !visible.some((ref) => ref.tripId === selected.tripId && ref.pageId === selected.pageId)) return false;
+    if (!element || !onScreen) return false;
     if (event.key === 'Delete' || event.key === 'Backspace') {
       actions.remove();
       return true;

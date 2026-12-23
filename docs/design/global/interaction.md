@@ -10,6 +10,7 @@ Status: started with the decisions made for the journal. Whether a journal rule 
 |---|---|---|
 | Nothing scrolls inside the book. What does not fit goes on more pages, or gets a better layout or size. Panels and sheets outside the book may scroll. | A scroll area breaks the feeling of a book | `frontend/src/components/book/domain/archivePages.ts` |
 | A tap opens something or acts on an element. A swipe turns the page wherever it starts, while nothing is selected. | One gesture, one meaning | `render/useTurnGesture.ts`, `render/useOwnTouch.ts` |
+| Turning the page lets go of what is selected on it. Nothing is ever added to or changed on a page that is not open. | An edit nobody sees looks like a lost one | `edit/useElementSession.tsx`, `edit/useMarkerSession.tsx` |
 | Back closes what is open, innermost first, and only then leaves the page. Escape does the same. | Nobody loses their place | `frontend/src/lib/backLayers.tsx` |
 | Controls sit in the top bar or inside the book. No title row above the book, no page buttons below it. | The book is the page | `render/deskHeader.tsx` |
 | On desktop the open book always shows two sides at the archive. The archive follows the last page directly, left or right, whichever is free; a blank page without a number closes the book when it ends on the left. The phone gets no blank page. | A lone page does not look like a book, and an empty page before the archive separates it for no reason | `frontend/src/components/book/domain/archivePages.ts` |
