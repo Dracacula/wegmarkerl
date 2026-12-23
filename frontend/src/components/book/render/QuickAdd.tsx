@@ -14,6 +14,33 @@ type QuickAddBook = Pick<UseBookResult, 'quickAddTarget' | 'quickAdd' | 'uploadP
 
 const PAD_BUTTON = `flex min-h-[38px] w-full items-center gap-2 rounded-lg border-0 px-2.5 py-1 text-left text-[13px] font-semibold leading-tight ${FOCUS}`;
 
+function NoteForm({ text, onText, onSubmit, onCancel }: { text: string; onText(next: string): void; onSubmit(): void; onCancel(): void }) {
+  const { t } = useTranslation();
+  return (
+    <div data-no-book-swipe="true" className="flex flex-col gap-1.5">
+      <textarea
+        autoFocus
+        rows={4}
+        value={text}
+        maxLength={CHAPTER_LIMITS.noteChars}
+        aria-label={t('book.tray.quick.noteLabel')}
+        data-testid="quick-add-text"
+        onChange={(e) => onText(e.target.value)}
+        className={`w-full resize-none rounded-lg border-0 p-2 text-[13px] ${FOCUS}`}
+        style={FIELD_STYLE}
+      />
+      <div className="flex gap-1.5">
+        <button type="button" data-testid="quick-add-submit" disabled={!text.trim()} onClick={onSubmit} className={`${PAD_BUTTON} justify-center disabled:opacity-50`} style={{ background: 'var(--book-brass-soft)' }}>
+          {t('book.tray.quick.add')}
+        </button>
+        <button type="button" onClick={onCancel} className={`${PAD_BUTTON} justify-center`} style={{ boxShadow: 'inset 0 0 0 1px var(--book-rule-strong)' }}>
+          {t('book.tray.quick.cancel')}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function QuickAddBody({ book }: { book: QuickAddBook }) {
   const { t, i18n } = useTranslation();
   const { quickAddTarget: target, today } = book;
@@ -68,27 +95,7 @@ function QuickAddBody({ book }: { book: QuickAddBook }) {
       </b>
       {doc && <SyncNotice doc={doc} />}
       {writing ? (
-        <div data-no-book-swipe="true" className="flex flex-col gap-1.5">
-          <textarea
-            autoFocus
-            rows={4}
-            value={text}
-            maxLength={CHAPTER_LIMITS.noteChars}
-            aria-label={t('book.tray.quick.noteLabel')}
-            data-testid="quick-add-text"
-            onChange={(e) => setText(e.target.value)}
-            className={`w-full resize-none rounded-lg border-0 p-2 text-[13px] ${FOCUS}`}
-            style={FIELD_STYLE}
-          />
-          <div className="flex gap-1.5">
-            <button type="button" data-testid="quick-add-submit" disabled={!text.trim()} onClick={addNote} className={`${PAD_BUTTON} justify-center disabled:opacity-50`} style={{ background: 'var(--book-brass-soft)' }}>
-              {t('book.tray.quick.add')}
-            </button>
-            <button type="button" onClick={() => setWriting(false)} className={`${PAD_BUTTON} justify-center`} style={{ boxShadow: 'inset 0 0 0 1px var(--book-rule-strong)' }}>
-              {t('book.tray.quick.cancel')}
-            </button>
-          </div>
-        </div>
+        <NoteForm text={text} onText={setText} onSubmit={addNote} onCancel={() => setWriting(false)} />
       ) : (
         <>
           <button type="button" data-testid="quick-add-note" onClick={() => { setWriting(true); setAdded(false); }} className={PAD_BUTTON} style={{ background: 'var(--book-brass-soft)' }}>

@@ -4,37 +4,19 @@ import { REDUCED_FADE_MS, REDUCED_MOTION_QUERY, WARM_DELAY_MS } from '../config/
 import { canStep, normalizeIndex, stepIndex } from '../domain/bookNavigation';
 import { spreadAt, type BookLeaf } from '../domain/bookSequence';
 import type { BookMode } from '../domain/stageScale';
-import { CoverBoardTurn } from './CoverBoard';
-import { FadeLayer } from './FadeLayer';
 import { LeafPool, LeafSlot, useLeafHosts } from './LeafPool';
 import { PageMarkers } from './MarkerLayer';
 import type { PlacedMarker } from '../domain/markerLooks';
-import { TurnLayer, type SpreadView, type TurnDirection, type TurnDriver } from './TurnLayer';
+import type { SpreadView, TurnDirection, TurnDriver } from './TurnLayer';
+import { leafUses, leavesOf, poolId } from './leafUses';
+import { turnOverlays, type ActiveTurn } from './turnOverlays';
 import { newTurnDrive, type TurnDrive } from './turnDrive';
 import { useTurnGesture, type GestureContext } from './useTurnGesture';
-import { EDITABLE_TARGET } from '../selectors';
-
-const NEXT_KEYS = ['ArrowRight', 'PageDown'];
-const PREV_KEYS = ['ArrowLeft', 'PageUp'];
+import { useTurnKeys } from './useTurnKeys';
 
 export interface MarkerTurn {
   to: number;
   pivot: 'left' | 'right';
-}
-
-interface LeafUse {
-  leaf: BookLeaf;
-  copy: boolean;
-}
-const poolId = ({ leaf, copy }: LeafUse) => (copy ? `${leaf.key}|lifted` : leaf.key);
-
-interface ActiveTurn {
-  id: number;
-  to: number;
-  dir: TurnDirection;
-  driver: TurnDriver;
-  grab: 'top' | 'bottom';
-  board: boolean;
 }
 
 interface Options {
@@ -130,32 +112,7 @@ export function useBookTurning({ sequence, mode, index, setLeafKey, paused, onKe
     drive,
   });
 
-  const stepRef = useRef(step);
-  stepRef.current = step;
-  const onKeyRef = useRef(onKey);
-  onKeyRef.current = onKey;
-  useEffect(() => {
-    if (paused) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
-      if (event.target instanceof Element && event.target.closest(EDITABLE_TARGET)) return;
-      const turnKey = NEXT_KEYS.includes(event.key) || PREV_KEYS.includes(event.key);
-      if (turnKey && event.repeat && running.current) {
-        event.preventDefault();
-        return;
-      }
-      if (onKeyRef.current?.(event)) {
-        event.preventDefault();
-        return;
-      }
-      if (NEXT_KEYS.includes(event.key)) stepRef.current(1);
-      else if (PREV_KEYS.includes(event.key)) stepRef.current(-1);
-      else return;
-      event.preventDefault();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [paused]);
+  useTurnKeys({ paused, running, step, onKey });
 
   const shownIndex = turning?.board && turning.to !== 0 ? turning.to : index;
 
@@ -167,26 +124,9 @@ export function useBookTurning({ sequence, mode, index, setLeafKey, paused, onKe
     return () => clearTimeout(timer);
   }, [turning, index, length]);
 
-  const leavesOf = (view: SpreadView | null) => (view ? [view.left, view.right].filter((leaf) => leaf !== undefined) : []);
   const open = leavesOf(spreadAt(sequence, shownIndex, mode));
   const lifts = (leaf: BookLeaf) => turning !== null && !turning.board && open.some((other) => other.key === leaf.key);
-
-  const usedLeaves = (warm: boolean): LeafUse[] => {
-    const uses: LeafUse[] = open.map((leaf) => ({ leaf, copy: false }));
-    if (turning) {
-      for (const leaf of leavesOf(spreadAt(sequence, turning.to, mode))) uses.push({ leaf, copy: false });
-      if (turning.board) uses.push({ leaf: sequence[0], copy: false });
-      else for (const leaf of open) uses.push({ leaf, copy: true });
-    }
-    for (const leaf of leavesOf(fadeFrom)) uses.push({ leaf, copy: false });
-    if (warm && !reducedMotion && warmIndex !== null && warmIndex < length) {
-      for (const dir of [1, -1] as const) {
-        if (canStep(warmIndex, dir, mode, length)) for (const leaf of leavesOf(spreadAt(sequence, stepIndex(warmIndex, dir, mode, length), mode))) uses.push({ leaf, copy: false });
-      }
-      if (warmIndex > 0) for (const leaf of leavesOf(spreadAt(sequence, warmIndex, mode))) uses.push({ leaf, copy: true });
-    }
-    return [...new Map(uses.map((use) => [poolId(use), use])).values()];
-  };
+  const usedLeaves = (warm: boolean) => leafUses({ sequence, mode, open, turn: turning, fadeFrom, warmIndex: warm && !reducedMotion ? warmIndex : null });
 
   /** Warming while designing would render the neighbour pages on every edit. */
   const pool = (renderLeaf: (leaf: BookLeaf) => ReactNode, warm: boolean) => (
@@ -196,42 +136,7 @@ export function useBookTurning({ sequence, mode, index, setLeafKey, paused, onKe
 
   const overlays = (renderPaper: (leaf: BookLeaf | undefined, lifted?: boolean) => ReactNode) => {
     const renderLeaf = (leaf: BookLeaf | undefined) => renderPaper(leaf, leaf !== undefined && lifts(leaf));
-    const turnSide = turning && !turning.board && mode === 'spread' && turning.dir === 'prev' ? 'left' : 'right';
-    const turnNode = turning ? (
-      turning.board ? (
-        <CoverBoardTurn
-          key={turning.id}
-          dir={turning.to === 0 ? 'close' : 'open'}
-          mode={mode}
-          driver={turning.driver}
-          drive={drive}
-          front={renderLeaf(sequence[0])}
-          back={mode === 'spread' ? renderLeaf(spreadAt(sequence, shownIndex, mode).left) : null}
-          onSettle={(completes) => settleTurn(turning, completes)}
-          onDone={(completed) => finishTurn(turning, completed)}
-        />
-      ) : (
-        <TurnLayer
-          key={turning.id}
-          from={spreadAt(sequence, index, mode)}
-          to={spreadAt(sequence, turning.to, mode)}
-          dir={turning.dir}
-          driver={turning.driver}
-          mode={mode}
-          grab={turning.grab}
-          drive={drive}
-          renderLeaf={renderLeaf}
-          onSettle={(completes) => settleTurn(turning, completes)}
-          onDone={(completed) => finishTurn(turning, completed)}
-        />
-      )
-    ) : null;
-    const fadeNode = (leaf: BookLeaf | undefined) => (fadeFrom && leaf ? <FadeLayer>{renderLeaf(leaf)}</FadeLayer> : null);
-    return {
-      leftVoid: turning?.board === true && mode === 'spread',
-      leftOverlay: turnSide === 'left' ? turnNode : fadeNode(fadeFrom?.left),
-      rightOverlay: turnSide === 'right' ? turnNode : fadeNode(fadeFrom?.right),
-    };
+    return turnOverlays({ sequence, mode, index, shownIndex, turning, fadeFrom, drive, renderLeaf, settleTurn, finishTurn });
   };
 
   const markerTurn: MarkerTurn | null = turning && { to: turning.to, pivot: turning.board || mode === 'single' || turning.dir === 'next' ? 'right' : 'left' };

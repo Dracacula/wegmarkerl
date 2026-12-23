@@ -19,6 +19,41 @@ type Expiry = 'none' | 'date';
 
 const OPTIONS: readonly Expiry[] = ['none', 'date'];
 
+function ExpiryChoice({ value, sheet, onChange }: { value: Expiry; sheet: boolean; onChange(next: Expiry): void }) {
+  const { t } = useTranslation();
+  const move = (event: KeyboardEvent<HTMLButtonElement>, from: number) => {
+    const next = radioArrowTarget(event, OPTIONS, from);
+    if (next === null) return;
+    onChange(next);
+    event.currentTarget.parentElement?.querySelector<HTMLElement>(`[data-expiry="${next}"]`)?.focus();
+  };
+
+  return (
+    <div role="radiogroup" aria-labelledby="share-expiry-label" className="grid grid-cols-2 gap-0.5 rounded-full p-[3px]" style={{ background: 'var(--book-rule)' }}>
+      {OPTIONS.map((option, index) => {
+        const on = option === value;
+        return (
+          <button
+            key={option}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            tabIndex={on ? 0 : -1}
+            data-expiry={option}
+            data-testid={`share-expiry-choice-${option}`}
+            onClick={() => onChange(option)}
+            onKeyDown={(event) => move(event, index)}
+            className={`rounded-full border-0 px-2 text-[13px] ${sheet ? 'h-11' : 'h-8'} ${on ? 'font-semibold' : 'bg-transparent font-medium text-[var(--book-ink-3)]'} ${FOCUS}`}
+            style={on ? { background: 'var(--book-pop)', color: 'var(--book-ink)', boxShadow: '0 0 0 1px var(--book-rule-strong), 0 1px 2px rgb(40 30 10/.12)' } : undefined}
+          >
+            {t(option === 'none' ? 'book.share.noExpiry' : 'book.share.pickDate')}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export function ShareLinkForm({ today, sheet, creating, failed, create }: Props) {
   const { t } = useTranslation();
   const [label, setLabel] = useState('');
@@ -34,13 +69,6 @@ export function ShareLinkForm({ today, sheet, creating, failed, create }: Props)
       setExpiry('none');
       setDate('');
     }
-  };
-
-  const move = (event: KeyboardEvent<HTMLButtonElement>, from: number) => {
-    const next = radioArrowTarget(event, OPTIONS, from);
-    if (next === null) return;
-    setExpiry(next);
-    event.currentTarget.parentElement?.querySelector<HTMLElement>(`[data-expiry="${next}"]`)?.focus();
   };
 
   return (
@@ -66,28 +94,7 @@ export function ShareLinkForm({ today, sheet, creating, failed, create }: Props)
         <span id="share-expiry-label" className={LABEL}>
           {t('book.share.expiry')}
         </span>
-        <div role="radiogroup" aria-labelledby="share-expiry-label" className="grid grid-cols-2 gap-0.5 rounded-full p-[3px]" style={{ background: 'var(--book-rule)' }}>
-          {OPTIONS.map((option, index) => {
-            const on = option === expiry;
-            return (
-              <button
-                key={option}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                tabIndex={on ? 0 : -1}
-                data-expiry={option}
-                data-testid={`share-expiry-choice-${option}`}
-                onClick={() => setExpiry(option)}
-                onKeyDown={(event) => move(event, index)}
-                className={`rounded-full border-0 px-2 text-[13px] ${sheet ? 'h-11' : 'h-8'} ${on ? 'font-semibold' : 'bg-transparent font-medium text-[var(--book-ink-3)]'} ${FOCUS}`}
-                style={on ? { background: 'var(--book-pop)', color: 'var(--book-ink)', boxShadow: '0 0 0 1px var(--book-rule-strong), 0 1px 2px rgb(40 30 10/.12)' } : undefined}
-              >
-                {t(option === 'none' ? 'book.share.noExpiry' : 'book.share.pickDate')}
-              </button>
-            );
-          })}
-        </div>
+        <ExpiryChoice value={expiry} sheet={sheet} onChange={setExpiry} />
         {expiry === 'date' && (
           <input
             type="date"

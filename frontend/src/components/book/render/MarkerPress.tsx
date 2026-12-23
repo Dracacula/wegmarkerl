@@ -31,18 +31,31 @@ function ribbonWidth(offset: number, neighbours: readonly number[]): number {
   return Math.min(RIBBON.w + 2 * RIBBON.hitPad, ...gaps);
 }
 
+/** How far a press reaches past the page edge. */
+function outwards(edge: PeekSide, phone: boolean, depth: number): string {
+  const upright = edge === 'left' || edge === 'right';
+  // On the desk a press grows inwards only: outside it would cover the chapter tabs.
+  if (upright && !phone) return `${depth}px`;
+  const least = phone && edge === 'bottom' ? RIBBON.foot : phone && upright ? MARKER_PRESS.sideDesk : MARKER_PRESS.min;
+  return `max(${depth}px, ${screenPx(least)})`;
+}
+
+/** How far it reaches onto the page; a side press stops short of today's ribbon. */
+function inwards(edge: PeekSide, phone: boolean, depth: number, todayRibbon?: MarkerLook): string {
+  if (edge === 'top' || edge === 'bottom') return '0px';
+  const reach = phone ? screenPx(MARKER_PRESS.inset) : `max(0px, ${screenPx(MARKER_PRESS.min)} - ${depth}px)`;
+  const room = roomBesideRibbon(todayRibbon, edge);
+  return Number.isFinite(room) ? `min(${reach}, ${room}px)` : reach;
+}
+
 function pressBox(look: MarkerLook, edge: PeekSide, mode: BookMode, neighbours: readonly number[], todayRibbon?: MarkerLook): CSSProperties {
   const { centre, along, depth } = stretch(look, edge);
   const phone = mode === 'single';
   const upright = edge === 'left' || edge === 'right';
   const least = screenPx(phone && upright ? MARKER_PRESS.touch : MARKER_PRESS.min);
   const long = look.marker.kind === 'ribbon' ? `${ribbonWidth(look.marker.offset ?? 0, neighbours)}px` : `max(${along}px, ${least})`;
-  const min = screenPx(MARKER_PRESS.min);
-  // On the desk a press grows inwards only: outside it would cover the chapter tabs.
-  const out = upright && !phone ? `${depth}px` : `max(${depth}px, ${phone && edge === 'bottom' ? screenPx(RIBBON.foot) : phone && upright ? screenPx(MARKER_PRESS.sideDesk) : min})`;
-  const reach = phone ? screenPx(MARKER_PRESS.inset) : `max(0px, ${min} - ${depth}px)`;
-  const room = roomBesideRibbon(todayRibbon, edge);
-  const inside = !upright ? '0px' : Number.isFinite(room) ? `min(${reach}, ${room}px)` : reach;
+  const out = outwards(edge, phone, depth);
+  const inside = inwards(edge, phone, depth, todayRibbon);
   const across = `calc(${out} + ${inside})`;
   const start = edge === 'top' || edge === 'left' ? `calc(-1 * ${out})` : `calc(${edge === 'right' ? PAGE_W : PAGE_H}px - ${inside})`;
   return upright ? { left: start, width: across, top: centre, height: long, transform: 'translateY(-50%)' } : { top: start, height: across, left: centre, width: long, transform: 'translateX(-50%)' };

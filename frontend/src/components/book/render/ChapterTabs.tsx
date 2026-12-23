@@ -13,6 +13,29 @@ const LABEL_STYLE: CSSProperties = {
   maxHeight: TABS.labelMax,
 };
 
+function tabStyle(item: TabItem, shape: ReturnType<typeof dividerStyleOf>, coloured: boolean): CSSProperties {
+  return {
+    writingMode: 'vertical-rl',
+    minHeight: TABS.minHeight,
+    maxHeight: TABS.maxHeight,
+    padding: tabPadding(coloured ? shape.tailPad : 0),
+    borderRadius: coloured ? shape.radius : TAB_STYLE.radius,
+    ...(coloured
+      ? {
+          clipPath: shape.clip,
+          background: CHAPTER_COLOUR_TOKENS[item.colour!],
+          color: CHAPTER_INK_TOKENS[item.colour!],
+          boxShadow: shape.clip ? undefined : item.active ? TAB_STYLE.shadowActiveColour : TAB_STYLE.shadowIdle,
+        }
+      : {
+          background: item.active ? 'var(--book-paper)' : 'var(--book-paper-warm)',
+          color: item.active ? 'var(--book-ink)' : 'var(--book-ink-3)',
+          boxShadow: item.active ? TAB_STYLE.shadowActive : TAB_STYLE.shadowIdle,
+        }),
+    font: TAB_STYLE.font,
+  };
+}
+
 interface ChapterTabsProps {
   items: readonly TabItem[];
   hidden: number;
@@ -41,26 +64,7 @@ export function ChapterTabs({ items, hidden, underCover = false, onSelect, onMor
             aria-label={item.kind === 'chapter' ? t('book.tabs.chapter', { title: item.label }) : t('book.tabs.contents')}
             onClick={() => onSelect(item)}
             className={`overflow-hidden text-center ${FOCUS}`}
-            style={{
-              writingMode: 'vertical-rl',
-              minHeight: TABS.minHeight,
-              maxHeight: TABS.maxHeight,
-              padding: tabPadding(coloured ? shape.tailPad : 0),
-              borderRadius: coloured ? shape.radius : TAB_STYLE.radius,
-              ...(coloured
-                ? {
-                    clipPath: shape.clip,
-                    background: CHAPTER_COLOUR_TOKENS[item.colour!],
-                    color: CHAPTER_INK_TOKENS[item.colour!],
-                    boxShadow: shape.clip ? undefined : item.active ? TAB_STYLE.shadowActiveColour : TAB_STYLE.shadowIdle,
-                  }
-                : {
-                    background: item.active ? 'var(--book-paper)' : 'var(--book-paper-warm)',
-                    color: item.active ? 'var(--book-ink)' : 'var(--book-ink-3)',
-                    boxShadow: item.active ? TAB_STYLE.shadowActive : TAB_STYLE.shadowIdle,
-                  }),
-              font: TAB_STYLE.font,
-            }}
+            style={tabStyle(item, shape, coloured)}
           >
             <span data-tab-label style={LABEL_STYLE}>
               {item.label}

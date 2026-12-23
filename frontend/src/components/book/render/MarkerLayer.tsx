@@ -119,10 +119,7 @@ function MarkerView({ marker, look, interactive, selected, editing }: { marker: 
       data-marker-id={look.today ? undefined : marker.id}
       data-marker-kind={marker.kind}
       data-selected={selected ? 'true' : undefined}
-      role={interactive ? 'button' : undefined}
-      aria-label={interactive ? t(`book.markers.${marker.kind}`) : undefined}
-      aria-pressed={interactive ? selected : undefined}
-      tabIndex={interactive ? (selected ? 0 : -1) : undefined}
+      {...(interactive && { role: 'button', 'aria-label': t(`book.markers.${marker.kind}`), 'aria-pressed': selected, tabIndex: selected ? 0 : -1 })}
       className={`absolute ${FOCUS}`}
       style={{ ...markerBox(look), pointerEvents: interactive ? 'auto' : 'none', touchAction: 'none', cursor: interactive ? 'grab' : undefined }}
     >
@@ -174,6 +171,15 @@ export function MarkerLayer({ placed, openIndex, mode, leaves, leftVoid, turn, i
     return mode === 'single' && at !== 0 ? SPINE_CLIP[look.side] : undefined;
   };
 
+  const clippedMarker = (entry: PlacedMarker, look: MarkerLook, live: boolean, at: number) => {
+    const selected = live && interactive && entry.marker.id === selectedId;
+    return (
+      <div data-marker-leaf={live ? look.side : undefined} data-marker-leaf-key={live ? entry.leafKey : undefined} className="pointer-events-none absolute inset-0" style={{ clipPath: clipOf(look, at) }}>
+        <MarkerView marker={entry.marker} look={look.marker} interactive={live && interactive && !entry.marker.today} selected={selected} editing={live && editing?.id === entry.marker.id ? editing : null} />
+      </div>
+    );
+  };
+
   const slot = (entry: PlacedMarker, look: MarkerLook, moving: boolean, phase: MarkerPhase) => {
     const live = phase === 'from' && look.open && !turn;
     const selected = live && interactive && entry.marker.id === selectedId;
@@ -187,9 +193,7 @@ export function MarkerLayer({ placed, openIndex, mode, leaves, leftVoid, turn, i
         className="pointer-events-none absolute"
         style={{ ...PAGE_BOX, left: leftOf(moving && turn ? turn.pivot : look.side), zIndex: turn && phase === 'from' && !reachesTabs(look) ? BOOK_LAYERS.curl : layerOf(entry, look, openIndex, selected), ...(moving && TURNING_SLOT_STYLE) }}
       >
-        <div data-marker-leaf={live ? look.side : undefined} data-marker-leaf-key={live ? entry.leafKey : undefined} className="pointer-events-none absolute inset-0" style={{ clipPath: clipOf(look, phase === 'from' ? openIndex : turn!.to) }}>
-          <MarkerView marker={entry.marker} look={look.marker} interactive={live && interactive && !entry.marker.today} selected={selected} editing={live && editing?.id === entry.marker.id ? editing : null} />
-        </div>
+        {clippedMarker(entry, look, live, phase === 'from' ? openIndex : turn!.to)}
       </div>
     );
   };

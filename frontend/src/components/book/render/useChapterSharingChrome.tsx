@@ -8,14 +8,12 @@ import { useChapterLinks } from '../state/useChapterLinks';
 import { useChapterMembership } from '../state/useChapterMembership';
 import type { UseBookResult } from '../state/useBook';
 import type { ChapterSurfaceName } from './ChapterSurfaceName';
-import { ChapterSettingsBody, chapterSettingsSubtitle } from './ChapterSettingsBody';
-import { ChapterSettingsPopover } from './ChapterSettingsPopover';
-import { ChapterSheet } from './ChapterSurface';
+import { chapterDeskActions } from './chapterDeskActions';
+import { ChapterSheets } from './ChapterSheets';
 import type { DeskAction } from './DeskActions';
 import { tripHref as tripHrefOf } from './OpenTripLink';
 import { OptInBanner } from './OptInBanner';
-import { keepOnEscape, ShareChapterBody } from './ShareChapterBody';
-import { ShareChapterPopover, type ShareSettings } from './ShareChapterPopover';
+import type { ShareSettings } from './ShareChapterPopover';
 import { focusBook } from '../selectors';
 
 interface Inputs {
@@ -25,7 +23,6 @@ interface Inputs {
   design: boolean;
   openFillMode(tripId: string, returnFocusTo: HTMLElement | null): void;
 }
-
 
 export function useChapterSharingChrome({ book, leaves, mode, design, openFillMode }: Inputs) {
   const { t } = useTranslation();
@@ -40,8 +37,7 @@ export function useChapterSharingChrome({ book, leaves, mode, design, openFillMo
   const tripHref = trip ? tripHrefOf(trip.tripId) : undefined;
 
   useEffect(() => setSurface(null), [tripId]);
-  const open = surface === 'share' && sharing.share !== 'none' ? 'share' : surface === 'settings' && sharing.hasSettings ? 'settings' : null;
-  const close = () => setSurface(null);
+  const open: ChapterSurfaceName | null = surface === 'share' && sharing.share !== 'none' ? 'share' : surface === 'settings' && sharing.hasSettings ? 'settings' : null;
 
   const links = useChapterLinks({ tripId, enabled: open === 'share' && sharing.share === 'create', untitled: t('book.share.untitled') });
 
@@ -51,51 +47,9 @@ export function useChapterSharingChrome({ book, leaves, mode, design, openFillMo
   const fillMode = book.chapter(tripId)?.doc.fillMode ?? 'autopilot';
   const desk = mode === 'spread';
 
-  const access = sharing.share;
   const settings: ShareSettings = { ...membership, sharing, fillMode, onOpenFill: (returnFocusTo) => openFillMode(tripId, returnFocusTo) };
-  const shareAction: DeskAction[] =
-    desk && access !== 'none'
-      ? [
-          {
-            id: 'share',
-            render: (folded) => (
-              <ShareChapterPopover
-                trip={trip}
-                access={access}
-                links={links}
-                today={book.today}
-                chapterName={chapterName}
-                design={design}
-                iconOnly={folded}
-                open={open === 'share'}
-                onOpenChange={(next) => setSurface(next ? 'share' : null)}
-                settings={sharing.hasSettings ? settings : undefined}
-                tripHref={tripHref}
-              />
-            ),
-          },
-        ]
-      : [];
-  const settingsAction: DeskAction[] =
-    desk && access === 'none' && sharing.hasSettings
-      ? [
-          {
-            id: 'chapterSettings',
-            render: () => (
-              <ChapterSettingsPopover
-                trip={trip}
-                chapterName={chapterName}
-                design={design}
-                open={open === 'settings'}
-                onOpenChange={(next) => setSurface(next ? 'settings' : null)}
-                tripHref={tripHref}
-                {...settings}
-              />
-            ),
-          },
-        ]
-      : [];
-  const deskItems = [...shareAction, ...settingsAction];
+  const chapter = { trip, chapterName, today: book.today, links, settings, open, setSurface };
+  const deskItems = desk ? chapterDeskActions({ ...chapter, design, tripHref }) : [];
 
   const banner: ReactNode = sharing.optIn ? (
     <OptInBanner trip={trip} layout={desk ? 'pill' : 'card'} chooseMembership={membership.chooseMembership} onChosen={focusBook} />
@@ -103,32 +57,10 @@ export function useChapterSharingChrome({ book, leaves, mode, design, openFillMo
 
   const onOpen = (name: ChapterSurfaceName) => setSurface(name);
 
-  const sheets: ReactNode = desk ? undefined : (
-    <>
-      {access !== 'none' && (
-        <ChapterSheet open={open === 'share'} onOpenChange={(next) => !next && close()} title={t('book.share.title')} subtitle={chapterName} testId="share-sheet" onEscapeKeyDown={keepOnEscape(links)}>
-          <ShareChapterBody trip={trip} access={access} links={links} today={book.today} sheet onOpenSettings={() => setSurface('settings')} />
-        </ChapterSheet>
-      )}
-      {sharing.hasSettings && (
-        <ChapterSheet open={open === 'settings'} onOpenChange={(next) => !next && close()} title={t('book.chapterSettings.title')} subtitle={chapterSettingsSubtitle(t, sharing, chapterName)} testId="chapter-settings-sheet">
-          <ChapterSettingsBody
-            {...settings}
-            trip={trip}
-            onOpenFill={() => {
-              close();
-              settings.onOpenFill(null);
-            }}
-          />
-        </ChapterSheet>
-      )}
-    </>
-  );
-
   return {
     deskItems,
     banner,
-    phoneChapter: desk ? undefined : { share: access !== 'none', settings: sharing.hasSettings, tripHref, onOpen },
-    sheets,
+    phoneChapter: desk ? undefined : { share: sharing.share !== 'none', settings: sharing.hasSettings, tripHref, onOpen },
+    sheets: desk ? undefined : <ChapterSheets {...chapter} />,
   };
 }

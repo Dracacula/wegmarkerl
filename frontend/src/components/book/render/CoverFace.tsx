@@ -38,6 +38,109 @@ const TITLE_STYLE = {
 const FOIL_SELECTION = 'selection:bg-white/25 selection:[-webkit-text-fill-color:var(--book-foil-flat)]';
 const NAME_STYLE = { ...CLAMP(COVER_FACE.nameMaxLines), fontSize: COVER_FACE.nameSize, letterSpacing: '0.08em' } as const;
 
+interface PartProps {
+  book: JournalBookDocument;
+  displayName: string;
+  nameLine: string;
+  edits?: BookEdits;
+}
+
+type Foil = (typeof COVER_FOILS)[keyof typeof COVER_FOILS];
+
+function CoverName({ book, displayName, nameLine, edits, foil }: PartProps & { foil: Foil }) {
+  const { t } = useTranslation();
+  return (
+    <div className="w-full" style={{ marginTop: COVER_FACE.nameGap }}>
+      {edits ? (
+        <EditableText
+          testId="book-cover-name"
+          label={t('book.cover.nameLabel')}
+          value={book.cover.nameLine ?? ''}
+          fallback={displayName}
+          max={BOOK_LIMITS.textChars}
+          className={`font-numeric font-semibold ${FOIL_SELECTION}`}
+          style={{ ...NAME_STYLE, color: foil.flat, caretColor: foil.flat }}
+          onChange={edits.cover.setNameLine}
+          {...edits.field}
+        />
+      ) : (
+        <span data-testid="book-cover-name" className="font-numeric block font-semibold" style={{ ...NAME_STYLE, color: foil.flat }}>
+          {nameLine}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function CoverWindow({ book, photoUrl, edits, foil, onTab }: Pick<CoverFaceProps, 'book' | 'photoUrl' | 'edits' | 'onTab'> & { foil: Foil }) {
+  const { t } = useTranslation();
+  return (
+    <div
+      data-testid="book-cover-window"
+      data-empty={photoUrl ? undefined : 'true'}
+      onClick={() => onTab?.('photo')}
+      className="relative mt-auto shrink-0"
+      style={{ width: COVER_FACE.windowW, aspectRatio: COVER_FACE.windowRatio, marginBottom: COVER_FACE.windowBottom, boxShadow: COVER_STYLE.windowShadow }}
+    >
+      {photoUrl ? (
+        <span className="absolute inset-0 overflow-hidden">
+          <img src={photoUrl} alt={t('book.cover.photoAlt')} className="block h-full w-full object-cover" style={fitImageStyle(book.cover.photoFit)} draggable={false} />
+        </span>
+      ) : (
+        <button
+          type="button"
+          aria-label={t('book.cover.pickPhoto')}
+          onClick={edits?.cover.pickPhoto}
+          data-no-book-swipe="true"
+          className="flex h-full w-full cursor-pointer items-center justify-center border-0 p-0"
+          style={{ background: COVER_STYLE.windowEmpty, color: foil.flat, filter: foil.lift }}
+        >
+          <ImagePlus aria-hidden="true" width={COVER_FACE.windowIcon} height={COVER_FACE.windowIcon} strokeWidth={1.5} />
+        </button>
+      )}
+      <span aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ boxShadow: COVER_STYLE.windowInset }} />
+    </div>
+  );
+}
+
+function CoverLabel({ book, displayName, nameLine, edits, onTab }: PartProps & Pick<CoverFaceProps, 'onTab'>) {
+  const { t } = useTranslation();
+  return (
+    <div
+      data-testid="book-cover-label"
+      onClick={() => onTab?.('label')}
+      className="relative mt-auto flex shrink-0 items-center justify-center text-center text-[var(--book-ink)]"
+      style={{
+        width: COVER_FACE.windowW,
+        aspectRatio: COVER_FACE.windowRatio,
+        marginBottom: COVER_FACE.windowBottom,
+        padding: COVER_FACE.labelPad,
+        background: 'var(--book-grain), var(--book-paper)',
+        boxShadow: COVER_STYLE.windowShadow,
+        fontFamily: 'var(--font-hand)',
+        fontSize: COVER_FACE.labelSize,
+        lineHeight: 1.2,
+      }}
+    >
+      {edits ? (
+        <EditableText
+          testId="book-cover-name"
+          label={t('book.cover.nameLabel')}
+          value={book.cover.nameLine ?? ''}
+          fallback={displayName}
+          max={BOOK_LIMITS.textChars}
+          style={CLAMP(COVER_FACE.labelMaxLines)}
+          onChange={edits.cover.setNameLine}
+          {...edits.field}
+        />
+      ) : (
+        <span style={CLAMP(COVER_FACE.labelMaxLines)}>{nameLine}</span>
+      )}
+      <span aria-hidden="true" data-testid="book-cover-label-inset" className="pointer-events-none absolute inset-0" style={{ boxShadow: COVER_STYLE.labelInset }} />
+    </div>
+  );
+}
+
 export function CoverFace({ book, displayName, photoUrl, edits, onTab }: CoverFaceProps) {
   const { t } = useTranslation();
   const { cover } = book;
@@ -86,88 +189,9 @@ export function CoverFace({ book, displayName, photoUrl, edits, onTab }: CoverFa
             {title}
           </h2>
         )}
-        {front !== 'label' && (edits || nameLine) && (
-          <div className="w-full" style={{ marginTop: COVER_FACE.nameGap }}>
-            {edits ? (
-              <EditableText
-                testId="book-cover-name"
-                label={t('book.cover.nameLabel')}
-                value={cover.nameLine ?? ''}
-                fallback={displayName}
-                max={BOOK_LIMITS.textChars}
-                className={`font-numeric font-semibold ${FOIL_SELECTION}`}
-                style={{ ...NAME_STYLE, color: foil.flat, caretColor: foil.flat }}
-                onChange={edits.cover.setNameLine}
-                {...edits.field}
-              />
-            ) : (
-              <span data-testid="book-cover-name" className="font-numeric block font-semibold" style={{ ...NAME_STYLE, color: foil.flat }}>
-                {nameLine}
-              </span>
-            )}
-          </div>
-        )}
-        {front === 'photo' && (photoUrl || edits) && (
-          <div
-            data-testid="book-cover-window"
-            data-empty={photoUrl ? undefined : 'true'}
-            onClick={() => onTab?.('photo')}
-            className="relative mt-auto shrink-0"
-            style={{ width: COVER_FACE.windowW, aspectRatio: COVER_FACE.windowRatio, marginBottom: COVER_FACE.windowBottom, boxShadow: COVER_STYLE.windowShadow }}
-          >
-            {photoUrl ? (
-              <span className="absolute inset-0 overflow-hidden">
-                <img src={photoUrl} alt={t('book.cover.photoAlt')} className="block h-full w-full object-cover" style={fitImageStyle(cover.photoFit)} draggable={false} />
-              </span>
-            ) : (
-              <button
-                type="button"
-                aria-label={t('book.cover.pickPhoto')}
-                onClick={edits?.cover.pickPhoto}
-                data-no-book-swipe="true"
-                className="flex h-full w-full cursor-pointer items-center justify-center border-0 p-0"
-                style={{ background: COVER_STYLE.windowEmpty, color: foil.flat, filter: foil.lift }}
-              >
-                <ImagePlus aria-hidden="true" width={COVER_FACE.windowIcon} height={COVER_FACE.windowIcon} strokeWidth={1.5} />
-              </button>
-            )}
-            <span aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ boxShadow: COVER_STYLE.windowInset }} />
-          </div>
-        )}
-        {front === 'label' && (
-          <div
-            data-testid="book-cover-label"
-            onClick={() => onTab?.('label')}
-            className="relative mt-auto flex shrink-0 items-center justify-center text-center text-[var(--book-ink)]"
-            style={{
-              width: COVER_FACE.windowW,
-              aspectRatio: COVER_FACE.windowRatio,
-              marginBottom: COVER_FACE.windowBottom,
-              padding: COVER_FACE.labelPad,
-              background: 'var(--book-grain), var(--book-paper)',
-              boxShadow: COVER_STYLE.windowShadow,
-              fontFamily: 'var(--font-hand)',
-              fontSize: COVER_FACE.labelSize,
-              lineHeight: 1.2,
-            }}
-          >
-            {edits ? (
-              <EditableText
-                testId="book-cover-name"
-                label={t('book.cover.nameLabel')}
-                value={cover.nameLine ?? ''}
-                fallback={displayName}
-                max={BOOK_LIMITS.textChars}
-                style={CLAMP(COVER_FACE.labelMaxLines)}
-                onChange={edits.cover.setNameLine}
-                {...edits.field}
-              />
-            ) : (
-              <span style={CLAMP(COVER_FACE.labelMaxLines)}>{nameLine}</span>
-            )}
-            <span aria-hidden="true" data-testid="book-cover-label-inset" className="pointer-events-none absolute inset-0" style={{ boxShadow: COVER_STYLE.labelInset }} />
-          </div>
-        )}
+        {front !== 'label' && (edits || nameLine) && <CoverName book={book} displayName={displayName} nameLine={nameLine} edits={edits} foil={foil} />}
+        {front === 'photo' && (photoUrl || edits) && <CoverWindow book={book} photoUrl={photoUrl} edits={edits} foil={foil} onTab={onTab} />}
+        {front === 'label' && <CoverLabel book={book} displayName={displayName} nameLine={nameLine} edits={edits} onTab={onTab} />}
       </div>
     </div>
   );

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type { JournalTripDto } from '@/lib/types';
 import type { CoverTab } from '../config/frontMatter';
 import type { JournalBookDocument } from '../domain/bookDocument';
-import { BOOK_LEVEL_TRIP, BOOK_SCOPE_ID, BOOKPLATE_PAGE_ID, CONTENTS_PAGE_ID } from '../domain/bookScope';
+import { BOOK_LEVEL_TRIP, BOOK_SCOPE_ID } from '../domain/bookScope';
 import type { BookLeaf, ContentsRow } from '../domain/bookSequence';
 import type { JournalElement } from '../domain/chapterDocument';
 import type { BookEdits } from '../state/editingApi';
@@ -12,6 +12,7 @@ import { ContentsPage } from './ContentsPage';
 import { CoverBoard } from './CoverBoard';
 import { CoverFace } from './CoverFace';
 import { InsideCover } from './InsideCover';
+import { leafDecor } from './leafDecor';
 
 export interface FrontMatter {
   book: JournalBookDocument;
@@ -40,15 +41,13 @@ export function FrontMatterLeaf({ leaf, front }: { leaf: BookLeaf; front: FrontM
   }
   const contents = leaf.kind === 'contents';
   const designing = front.edits !== undefined;
-  const decorPageId = contents && (leaf.pageIndex ?? 0) === 0 ? CONTENTS_PAGE_ID : leaf.kind === 'inside-cover' ? BOOKPLATE_PAGE_ID : null;
-  const decorList = decorPageId === CONTENTS_PAGE_ID ? front.book.contents.decor : front.book.bookplate.decor;
-  const decor = decorPageId ? [...decorList].sort((a, b) => a.zIndex - b.zIndex) : [];
+  const decor = leafDecor(leaf, front.book);
   return (
     <BlankPage
       leaf={leaf}
-      mode={(contents || decorPageId) && designing ? 'design' : 'read'}
-      scope={decorPageId && designing ? { tripId: BOOK_SCOPE_ID, pageId: decorPageId } : undefined}
-      overlay={decorPageId && designing ? front.decor?.overlayFor(decorPageId) : undefined}
+      mode={(contents || decor) && designing ? 'design' : 'read'}
+      scope={decor && designing ? { tripId: BOOK_SCOPE_ID, pageId: decor.pageId } : undefined}
+      overlay={decor && designing ? front.decor?.overlayFor(decor.pageId) : undefined}
     >
       {leaf.kind === 'inside-cover' && <InsideCover book={front.book} displayName={front.displayName} edits={front.edits} />}
       {contents && (
@@ -63,16 +62,16 @@ export function FrontMatterLeaf({ leaf, front }: { leaf: BookLeaf; front: FrontM
           onJump={front.onJump}
         />
       )}
-      {decorPageId && (
+      {decor && (
         /* Own stacking context: item z-indexes never reach the ribbon or the tabs. */
         <div className="pointer-events-none absolute inset-0 isolate [&>*]:pointer-events-auto">
           <ElementLayer
-            elements={decor}
+            elements={decor.elements}
             trip={BOOK_LEVEL_TRIP}
             today={front.today}
             mode={designing ? 'design' : 'read'}
             selectedId={front.decor?.selectedId}
-            onPatchElement={designing && front.decor ? (elementId, fn) => front.decor!.onPatchElement(decorPageId, elementId, fn) : undefined}
+            onPatchElement={designing && front.decor ? (elementId, fn) => front.decor!.onPatchElement(decor.pageId, elementId, fn) : undefined}
           />
         </div>
       )}

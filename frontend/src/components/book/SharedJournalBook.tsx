@@ -2,8 +2,8 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/lib/api';
 import { useMediaQuery } from '@/lib/useMediaQuery';
-import type { JournalTripDto, SharedJournalDto } from '@/lib/types';
-import { DESK_BAR_H, SPREAD_MEDIA_QUERY } from './config/shell';
+import type { SharedJournalDto } from '@/lib/types';
+import { SPREAD_MEDIA_QUERY } from './config/shell';
 import { footSpace } from './domain/bookLayout';
 import { chapterStrip, normalizeIndex } from './domain/bookNavigation';
 import { buildShareSequence, leafIndexOf, type BookLeaf } from './domain/bookSequence';
@@ -31,6 +31,8 @@ import { useBookFoil } from './render/useBookFoil';
 import { useBookTurning } from './render/useBookTurning';
 import { useLightbox } from './render/useLightbox';
 import { pageDayNumber } from './render/pageDayNumber';
+import { sharedTripOf } from './render/sharedTrip';
+import { SharedTitleBar } from './render/SharedTitleBar';
 
 export interface SharedJournalBookProps {
   journal: SharedJournalDto;
@@ -45,24 +47,7 @@ export function SharedJournalBook({ journal, shareToken, appHeader, app }: Share
   const [leafKey, setLeafKey] = useState<string | null>(null);
   const lightbox = useLightbox();
 
-  const trip = useMemo<JournalTripDto>(
-    () => ({
-      tripId: journal.tripId,
-      title: journal.title,
-      startDate: journal.startDate,
-      endDate: journal.endDate,
-      isActive: journal.isActive,
-      currentDayNumber: journal.currentDayNumber,
-      days: journal.days,
-      countries: journal.countries,
-      stops: journal.stops,
-      note: '',
-      imageAttachmentIds: journal.images.map((image) => image.id),
-      images: journal.images,
-      canUploadPhotos: false,
-    }),
-    [journal]
-  );
+  const trip = useMemo(() => sharedTripOf(journal), [journal]);
   const pages = useMemo(() => parseChapterDocument(journal.documentJson).pages, [journal.documentJson]);
   const sequence = useMemo(() => buildShareSequence(journal.tripId, pages, journal.days, journal.today), [journal.tripId, journal.days, journal.today, pages]);
   const book = useMemo(() => shareBookDocument(journal.cover, journal.title), [journal.cover, journal.title]);
@@ -128,12 +113,7 @@ export function SharedJournalBook({ journal, shareToken, appHeader, app }: Share
             phoneBar ? (
               <PhoneViewerHeader logo={app.logo} counter={counter} settings={app.settings(<SettingsTrigger />)} />
             ) : (
-            <div className="flex shrink-0 items-center px-6 text-[var(--book-desk-muted)]" style={{ height: DESK_BAR_H }}>
-              <b className="min-w-0 flex-1 truncate text-lg font-semibold text-[var(--book-desk-ink)]" style={{ fontFamily: 'var(--font-serif)' }}>
-                {journal.title}
-              </b>
-              {mode === 'single' && counter}
-            </div>
+              <SharedTitleBar title={journal.title} counter={mode === 'single' && counter} />
             )
           }
           pageLabel={pageText}

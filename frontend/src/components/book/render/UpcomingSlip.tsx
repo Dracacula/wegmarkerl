@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import type { TFunction } from 'i18next';
 import { Clock, EyeOff } from 'lucide-react';
@@ -60,6 +60,48 @@ function SlipNote({ kind, title, days }: Omit<Props, 'interactive'>) {
   );
 }
 
+/** Mounted while open, so each opening is measured afresh. */
+function SlipTooltip({ id, anchor, text }: { id: string; anchor: RefObject<HTMLButtonElement | null>; text: string }) {
+  const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
+  const tooltip = useRef<HTMLSpanElement>(null);
+
+  useLayoutEffect(() => {
+    const button = anchor.current;
+    const bubble = tooltip.current;
+    if (!button || !bubble) return;
+    const box = bubble.getBoundingClientRect();
+    setPlace(
+      placeTooltip({
+        anchor: button.getBoundingClientRect(),
+        size: { w: box.width, h: box.height },
+        viewport: { w: window.innerWidth, h: window.innerHeight },
+        gap: SLIPS.tooltip.gap,
+        margin: SLIPS.tooltip.margin,
+      })
+    );
+  }, [anchor]);
+
+  return createPortal(
+    <span
+      ref={tooltip}
+      id={id}
+      role="tooltip"
+      className="fixed z-50 w-max rounded-md px-2.5 py-1.5 text-[12.5px] leading-[1.35] text-[var(--book-ink)]"
+      style={{
+        left: place?.left ?? 0,
+        top: place?.top ?? 0,
+        maxWidth: SLIPS.tooltip.maxWidth,
+        visibility: place ? 'visible' : 'hidden',
+        background: 'var(--book-pop)',
+        boxShadow: '0 0 0 1px var(--book-desk-line), 0 4px 10px -3px rgb(40 30 10/.3)',
+      }}
+    >
+      {text}
+    </span>,
+    document.body
+  );
+}
+
 function SlipButton({ kind, title, days }: Omit<Props, 'interactive'>) {
   const { t } = useTranslation();
   const { full, style, icon } = slipParts(kind, title, days, t);
@@ -67,10 +109,8 @@ function SlipButton({ kind, title, days }: Omit<Props, 'interactive'>) {
   const [pinned, setPinned] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
-  const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
   const root = useRef<HTMLSpanElement>(null);
   const button = useRef<HTMLButtonElement>(null);
-  const tooltip = useRef<HTMLSpanElement>(null);
   const lastPointer = useRef('');
 
   const open = pinned || hovered || focused;
@@ -79,22 +119,6 @@ function SlipButton({ kind, title, days }: Omit<Props, 'interactive'>) {
     setHovered(false);
     setFocused(false);
   };
-
-  useLayoutEffect(() => {
-    const anchor = button.current;
-    const bubble = tooltip.current;
-    if (!open || !anchor || !bubble) return setPlace(null);
-    const box = bubble.getBoundingClientRect();
-    setPlace(
-      placeTooltip({
-        anchor: anchor.getBoundingClientRect(),
-        size: { w: box.width, h: box.height },
-        viewport: { w: window.innerWidth, h: window.innerHeight },
-        gap: SLIPS.tooltip.gap,
-        margin: SLIPS.tooltip.margin,
-      })
-    );
-  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -138,26 +162,7 @@ function SlipButton({ kind, title, days }: Omit<Props, 'interactive'>) {
         {icon}
         <b className="font-semibold text-[var(--book-ink)]">{kind === 'starts' ? t('book.upcoming.startsShort', { count: days }) : t('book.upcoming.shareShort')}</b>
       </button>
-      {open &&
-        createPortal(
-          <span
-            ref={tooltip}
-            id={tooltipId}
-            role="tooltip"
-            className="fixed z-50 w-max rounded-md px-2.5 py-1.5 text-[12.5px] leading-[1.35] text-[var(--book-ink)]"
-            style={{
-              left: place?.left ?? 0,
-              top: place?.top ?? 0,
-              maxWidth: SLIPS.tooltip.maxWidth,
-              visibility: place ? 'visible' : 'hidden',
-              background: 'var(--book-pop)',
-              boxShadow: '0 0 0 1px var(--book-desk-line), 0 4px 10px -3px rgb(40 30 10/.3)',
-            }}
-          >
-            {full}
-          </span>,
-          document.body
-        )}
+      {open && <SlipTooltip id={tooltipId} anchor={button} text={full} />}
     </span>
   );
 }
