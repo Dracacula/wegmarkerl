@@ -78,4 +78,27 @@ public sealed class JournalLegacyNoteMarkerTests
         Assert.Equal(["keep"], view.Document.Pages[0].Elements.Select(e => e.Id).ToArray());
         Assert.Equal(["m2"], view.Document.Pages[2].Elements.Select(e => e.Id).ToArray());
     }
+
+    [Fact]
+    public void LeaveOut_EmptiesEveryMarkedNoteAndKeepsTheRest()
+    {
+        var doc = DocOf(
+            ("a", JournalPageKinds.Opener, [Note("n1", "first part", true), Note("n2", "written in the book")]),
+            ("b", JournalPageKinds.Custom, [Note("n3", "second part", true), Note("n4", null, true)]));
+
+        var removed = JournalLegacyNoteMarker.LeaveOut(doc);
+
+        Assert.Equal(["first part", "second part"], removed);
+        var notes = doc.Pages.SelectMany(p => p.Elements).ToList();
+        Assert.Equal(["", "written in the book", "", ""], notes.Select(n => n.Text ?? string.Empty));
+        Assert.All(notes, n => Assert.Null(n.LegacyNote));
+    }
+
+    [Theory]
+    [InlineData(null, "one|two", "one\n\ntwo")]
+    [InlineData("one\r\nand two", "one\nand|two", "one\r\nand two")]
+    [InlineData("own words", "old words", "own words\n\nold words")]
+    [InlineData("same", "same|same", "same")]
+    public void KeepIn_HoldsEveryRemovedTextOnce(string? stored, string removed, string expected) =>
+        Assert.Equal(expected, JournalLegacyNoteMarker.KeepIn(stored, removed.Split('|')));
 }

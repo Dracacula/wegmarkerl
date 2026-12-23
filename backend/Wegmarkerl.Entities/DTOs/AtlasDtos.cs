@@ -125,7 +125,8 @@ public sealed record SaveJournalChapterRequest(
     string DocumentJson);
 
 public sealed record UpdateJournalSettingsRequest(
-    bool SharedJournalEnabled);
+    bool SharedJournalEnabled,
+    bool SharePrivateNote = false);
 
 public enum JournalMembershipAnswer
 {
@@ -160,7 +161,8 @@ public sealed record JournalSharingDto(
     bool InSharedChapter,
     IReadOnlyList<string> SharedWith,
     JournalWaitingCopyDto? WaitingCopy,
-    int ArchivedChapterCount);
+    int ArchivedChapterCount,
+    string? OldPrivateNote);
 
 public sealed record JournalChapterStateDto(
     Guid TripId,

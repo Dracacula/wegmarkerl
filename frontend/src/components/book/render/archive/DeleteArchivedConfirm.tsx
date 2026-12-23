@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Loader2, Trash2 } from 'lucide-react';
-import { useBackLayer } from '@/lib/backLayers';
 import { SUBTLE } from '../sharingStyles';
+import { useInnerEscape } from '../useInnerEscape';
 
 interface Props {
   links: number;
@@ -18,25 +18,12 @@ interface Props {
 
 export function DeleteArchivedConfirm({ links, busy, failed, onKeep, onDelete, className, styles, framed = true }: Props) {
   const { t } = useTranslation();
-  useBackLayer();
   const titleId = useId();
   const textId = useId();
   const keep = useRef<HTMLButtonElement>(null);
-  const cancel = useRef(onKeep);
-  cancel.current = busy ? () => {} : onKeep;
+  useInnerEscape(busy ? null : onKeep);
 
   useEffect(() => keep.current?.focus({ preventScroll: true }), []);
-  useEffect(() => {
-    // Window capture runs before the popover's document listener, so Escape closes only this question.
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      event.preventDefault();
-      event.stopPropagation();
-      cancel.current();
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, []);
 
   return (
     <div

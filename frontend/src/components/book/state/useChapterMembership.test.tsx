@@ -68,6 +68,13 @@ describe('useChapterMembership', () => {
     expect(tripNow().sharing?.enabled).toBe(false);
   });
 
+  it.each([true, false])('passes on whether the private note is shared: %s', async (share) => {
+    mocks.settings.mockResolvedValue(state({ enabled: true }, chapter('personal', true)));
+    const { result } = setup();
+    await act(async () => void (await result.current.setSharing(TRIP, true, share)));
+    expect(mocks.settings).toHaveBeenCalledWith(TRIP, { sharedJournalEnabled: true, sharePrivateNote: share });
+  });
+
   it.each(['conflict', 'error'] as const)('does not swap the chapter under edits that are %s', async (status) => {
     const { result, tripNow } = setup(status);
     let outcome: string | undefined;

@@ -1570,6 +1570,14 @@
       "copyBody": "Eine Kopie des Kapitels im Stand vom {{date}} wartet auf dich. Damit machst du allein weiter; nichts fließt zurück.",
       "makeCopy": "Meine Kopie holen",
       "notNow": "Jetzt nicht",
+      "shareNoteTitle": "Deine alte private Notiz auch teilen?",
+      "shareNoteBody": "In diesem Kapitel steht eine private Notiz, die du früher geschrieben hast. Alle, die dem gemeinsamen Kapitel beitreten, können sie lesen.",
+      "shareNoteKept": "Wenn du sie weglässt, bleibt sie privat und gespeichert. Du findest sie hier unter „Alte private Notiz“.",
+      "shareNoteLeave": "Notiz weglassen",
+      "shareNoteShare": "Notiz auch teilen",
+      "oldNote": "Alte private Notiz",
+      "oldNoteRow": "Nur du kannst sie lesen.",
+      "oldNoteSubtitle": "Nur du kannst sie lesen. Die Notiz gehört nicht zum gemeinsamen Kapitel.",
       "copyWaitsTitle": "Eine Kopie vom {{date}} wartet",
       "copyWaitsBody": "Hol sie dir, um allein weiterzumachen.",
       "ownTitle": "Du bist in deinem eigenen Kapitel",
@@ -1596,7 +1604,8 @@
         "invite": "Lade ein",
         "withdraw": "Ziehe zurück",
         "remove": "Entferne",
-        "off": "Schalte aus"
+        "off": "Schalte aus",
+        "on": "Schalte ein"
       }
     },
     "chapterSettings": {

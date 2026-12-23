@@ -5,6 +5,7 @@ import type { JournalChapterStateDto, JournalMembershipAnswer, JournalResponseDt
 import { JOURNAL_ARCHIVE_KEY, journalPeopleKey } from '../config/membership';
 import { shareLinksKey } from '../config/sharing';
 import { JOURNAL_QUERY_KEY } from '@/lib/atlasCache';
+import type { JournalDocumentV2 } from '../domain/chapterDocument';
 import { isFailed } from './revisionedDocumentController';
 import type { UseBookResult } from './useBook';
 
@@ -12,7 +13,9 @@ import type { UseBookResult } from './useBook';
 export type MembershipOutcome = 'ok' | 'unsaved' | 'failed' | 'changed';
 
 export interface ChapterMembership {
-  setSharing(tripId: string, enabled: boolean): Promise<MembershipOutcome>;
+  /** The chapter as the book shows it, unsaved edits included. */
+  docOf(tripId: string): JournalDocumentV2 | undefined;
+  setSharing(tripId: string, enabled: boolean, sharePrivateNote?: boolean): Promise<MembershipOutcome>;
   answer(tripId: string, answer: JournalMembershipAnswer): Promise<MembershipOutcome>;
   takeCopy(tripId: string): Promise<MembershipOutcome>;
 }
@@ -63,10 +66,11 @@ export function useChapterMembership(chapterOf: UseBookResult['chapter']): Chapt
 
   return useMemo(
     () => ({
-      setSharing: (tripId, sharedJournalEnabled) => apply(tripId, () => api.atlas.updateJournalSettings(tripId, { sharedJournalEnabled })),
+      docOf: (tripId) => chapterOf(tripId)?.getDoc(),
+      setSharing: (tripId, sharedJournalEnabled, sharePrivateNote) => apply(tripId, () => api.atlas.updateJournalSettings(tripId, { sharedJournalEnabled, sharePrivateNote })),
       answer: (tripId, answer) => apply(tripId, () => api.atlas.answerJournalMembership(tripId, answer)),
       takeCopy: (tripId) => apply(tripId, () => api.atlas.takeJournalCopy(tripId)),
     }),
-    [apply]
+    [apply, chapterOf]
   );
 }

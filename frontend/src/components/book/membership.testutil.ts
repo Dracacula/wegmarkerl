@@ -8,6 +8,7 @@ export const sharingDto = (overrides: Partial<JournalSharingDto> = {}): JournalS
   sharedWith: [],
   waitingCopy: null,
   archivedChapterCount: 0,
+  oldPrivateNote: null,
   ...overrides,
 });
 

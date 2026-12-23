@@ -1570,6 +1570,14 @@
       "copyBody": "A copy of the chapter as it was on {{date}} waits for you. With it you continue alone; nothing goes back.",
       "makeCopy": "Make my copy",
       "notNow": "Not now",
+      "shareNoteTitle": "Share your old private note too?",
+      "shareNoteBody": "This chapter holds a private note you wrote earlier. Everyone who joins the shared chapter can read it.",
+      "shareNoteKept": "If you leave it out, it stays private and saved. You find it here under “Old private note”.",
+      "shareNoteLeave": "Leave the note out",
+      "shareNoteShare": "Share the note too",
+      "oldNote": "Old private note",
+      "oldNoteRow": "Only you can read it.",
+      "oldNoteSubtitle": "Only you can read it. It is not part of the shared chapter.",
       "copyWaitsTitle": "A copy from {{date}} waits",
       "copyWaitsBody": "Take it to continue alone.",
       "ownTitle": "You are in your own chapter",
@@ -1596,7 +1604,8 @@
         "invite": "Inviting",
         "withdraw": "Withdrawing",
         "remove": "Removing",
-        "off": "Turning off"
+        "off": "Turning off",
+        "on": "Turning on"
       }
     },
     "chapterSettings": {

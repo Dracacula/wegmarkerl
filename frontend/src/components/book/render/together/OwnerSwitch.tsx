@@ -5,26 +5,39 @@ import type { JournalTripDto } from '@/lib/types';
 import type { ChapterMembership } from '../../state/useChapterMembership';
 import { SUBTLE } from '../sharingStyles';
 import { ActionButton, Actions, Box, Failure, type Size } from './parts';
-import { sharingOf } from './togetherModel';
+import { PrivateNoteQuestion } from './PrivateNoteQuestion';
+import { privateNoteIn, sharingOf } from './togetherModel';
 import type { Step } from './useStep';
 
 interface Props extends Size {
   trip: JournalTripDto;
   membership: ChapterMembership;
   step: Step;
-  confirming: boolean;
-  setConfirming(next: boolean): void;
+  question: OwnerQuestion | null;
+  ask(next: OwnerQuestion | null): void;
+  aim(focusKey: string): void;
 }
+
+export type OwnerQuestion = { kind: 'off' } | { kind: 'note'; excerpt: string };
 
 const AT = 'switch';
 
-export function OwnerSwitch({ trip, membership, step, confirming, setConfirming, sheet }: Props) {
+export function OwnerSwitch({ trip, membership, step, question, ask, aim, sheet }: Props) {
   const { t, i18n } = useTranslation();
   const { enabled, sharedWith } = sharingOf(trip);
   const { busy, pending } = step;
   const change = (key: string, next: boolean) => step.run(key, AT, () => membership.setSharing(trip.tripId, next));
   const turnOff = async () => {
-    if (await change('off', false)) setConfirming(false);
+    if (await change('off', false)) ask(null);
+  };
+  const turnOn = () => {
+    const excerpt = privateNoteIn(membership.docOf(trip.tripId));
+    if (excerpt) ask({ kind: 'note', excerpt });
+    else void change('on', true);
+  };
+  const answer = async (key: string, sharePrivateNote: boolean) => {
+    aim(key);
+    if (await step.run(key, AT, () => membership.setSharing(trip.tripId, true, sharePrivateNote))) ask(null);
   };
 
   return (
@@ -46,13 +59,18 @@ export function OwnerSwitch({ trip, membership, step, confirming, setConfirming,
           disabled={busy}
           onCheckedChange={(next) => {
             step.clear();
-            if (next) void change('on', true);
-            else setConfirming(true);
+            if (next) turnOn();
+            else ask({ kind: 'off' });
           }}
           className={`mt-0.5 data-[state=checked]:bg-[var(--book-green)] disabled:opacity-60 ${sheet ? "before:absolute before:-inset-x-1 before:-inset-y-3 before:content-['']" : ''}`}
         />
       </div>
-      {confirming && enabled && (
+      {question?.kind === 'note' && !enabled && (
+        <div className="mt-3">
+          <PrivateNoteQuestion excerpt={question.excerpt} step={step} onAnswer={(key, share) => void answer(key, share)} onCancel={() => ask(null)} sheet={sheet} />
+        </div>
+      )}
+      {question?.kind === 'off' && enabled && (
         <div className="mt-3">
           <Box title={t('book.together.offTitle')} plain busy={busy}>
             <p className="m-0">
@@ -62,7 +80,7 @@ export function OwnerSwitch({ trip, membership, step, confirming, setConfirming,
               <ActionButton sheet={sheet} focusKey="off-yes" green disabled={busy} busyText={pending === 'off' && t('book.together.busy.off')} onClick={() => void turnOff()}>
                 {t('book.together.offConfirm')}
               </ActionButton>
-              <ActionButton sheet={sheet} focusKey="off-no" disabled={busy} onClick={() => setConfirming(false)}>
+              <ActionButton sheet={sheet} focusKey="off-no" disabled={busy} onClick={() => ask(null)}>
                 {t('book.together.offKeep')}
               </ActionButton>
             </Actions>

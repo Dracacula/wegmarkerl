@@ -27,6 +27,7 @@ public sealed class JournalMembershipService(
         Guid tripId,
         Guid userId,
         bool enabled,
+        bool sharePrivateNote,
         CancellationToken cancellationToken = default)
     {
         await JournalChapterMoves.RunAsync(
@@ -40,7 +41,7 @@ public sealed class JournalMembershipService(
                 {
                     var members = await db.TripMembers.Where(m => m.TripId == tripId).ToListAsync(cancellationToken);
                     await (enabled
-                        ? TurnOnAsync(trip, members, userId, cancellationToken)
+                        ? TurnOnAsync(trip, members, userId, sharePrivateNote, cancellationToken)
                         : TurnOffAsync(trip, members, userId, cancellationToken));
                 }
 
@@ -143,6 +144,7 @@ public sealed class JournalMembershipService(
         Trip trip,
         IReadOnlyList<TripMember> members,
         Guid actingUserId,
+        bool sharePrivateNote,
         CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow();
@@ -162,13 +164,18 @@ public sealed class JournalMembershipService(
             db.JournalChapters.Add(JournalChapterFactory.Create(
                 trip.Id,
                 null,
-                await journalService.NewDocumentJsonAsync(trip.Id, actingUserId, cancellationToken),
+                await journalService.NewDocumentJsonAsync(trip.Id, sharePrivateNote ? actingUserId : null, cancellationToken),
                 JournalDocumentValidator.CurrentSchemaVersion,
                 actingUserId,
                 now));
         }
         else
         {
+            if (!sharePrivateNote)
+            {
+                await LeaveOutPrivateNoteAsync(chapter, actingUserId, now, cancellationToken);
+            }
+
             if (chapter.State == JournalChapterState.Waiting)
             {
                 chapter.Take();
@@ -195,6 +202,45 @@ public sealed class JournalMembershipService(
         {
             await JournalChapterMoves.ArchiveOwnAsync(db, trip.Id, owner.UserId, now, cancellationToken);
         }
+    }
+
+    private async Task LeaveOutPrivateNoteAsync(
+        JournalChapter chapter,
+        Guid userId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        // An unreadable chapter may hold the note, so it must not be shared.
+        var doc = JournalDocumentJson.TryDeserialize(chapter.DocumentJson)
+            ?? throw new ValidationException("The journal chapter could not be read.");
+        var removed = JournalLegacyNoteMarker.LeaveOut(doc);
+        if (removed.Count == 0)
+        {
+            return;
+        }
+
+        var note = await db.JournalNotes
+            .FirstOrDefaultAsync(n => n.TripId == chapter.TripId && n.UserId == userId, cancellationToken);
+        var kept = JournalLegacyNoteMarker.KeepIn(note?.Text, removed);
+        if (kept != note?.Text)
+        {
+            if (kept.Length > AtlasService.MaxJournalNoteLength)
+            {
+                throw new ValidationException($"Journal note must be at most {AtlasService.MaxJournalNoteLength} characters.");
+            }
+
+            if (note is null)
+            {
+                db.JournalNotes.Add(new JournalNote { TripId = chapter.TripId, UserId = userId, Text = kept, UpdatedAt = now });
+            }
+            else
+            {
+                note.Text = kept;
+                note.UpdatedAt = now;
+            }
+        }
+
+        chapter.Write(JournalDocumentJson.Serialize(doc), now, userId);
     }
 
     private async Task TurnOffAsync(

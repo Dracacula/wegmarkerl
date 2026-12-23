@@ -1,6 +1,7 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
-import { LoaderCircle, type LucideIcon } from 'lucide-react';
+import { ChevronRight, LoaderCircle, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { FOCUS } from '../../config/shell';
 import { PILL, PILL_GREEN, PILL_OUTLINE, SUBTLE, WIDE_BUTTON } from '../sharingStyles';
 import type { Problem } from './useStep';
 
@@ -33,6 +34,28 @@ export function InfoRow({ icon, title, text, children }: { icon: LucideIcon; tit
       </span>
       {children && <span className="ml-auto">{children}</span>}
     </div>
+  );
+}
+
+interface LinkRowProps {
+  icon: LucideIcon;
+  title: string;
+  text: string;
+  focusKey: string;
+  testId: string;
+  onOpen(): void;
+}
+
+export function LinkRow({ icon, title, text, focusKey, testId, onOpen }: LinkRowProps) {
+  return (
+    <button type="button" data-focus={focusKey} data-testid={testId} onClick={onOpen} className={`flex min-h-11 w-full items-center gap-2.5 rounded-lg border-0 bg-transparent p-0 text-left ${FOCUS}`}>
+      <Chip icon={icon} />
+      <span className="min-w-0 flex-1">
+        <b className={ROW_TITLE}>{title}</b>
+        <small className={ROW_TEXT}>{text}</small>
+      </span>
+      <ChevronRight aria-hidden="true" width={16} height={16} className="shrink-0 text-[var(--book-ink-3)]" />
+    </button>
   );
 }
 

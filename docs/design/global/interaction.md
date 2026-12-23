@@ -16,6 +16,7 @@ Status: started with the decisions made for the journal. Whether a journal rule 
 | On desktop the open book always shows two sides at the archive. The archive follows the last page directly, left or right, whichever is free; a blank page without a number closes the book when it ends on the left. The phone gets no blank page. | A lone page does not look like a book, and an empty page before the archive separates it for no reason | `frontend/src/components/book/domain/archivePages.ts` |
 | Overviews come first and link to what lies at the end. The archive is the last pages, its link the last entry of the contents. | The first page stays about the trips | `render/ContentsPage.tsx` |
 | Deleting for good asks first, says what is lost, and puts the focus on "Keep". | No accidental loss | `render/archive/DeleteArchivedConfirm.tsx` |
+| Private text never becomes shared without asking; the safe choice is preselected. | Sharing cannot be taken back once someone has read it | `render/together/PrivateNoteQuestion.tsx` |
 
 Short paths are below `frontend/src/components/book/`.
 

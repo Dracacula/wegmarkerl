@@ -493,3 +493,35 @@ describe('useBook header band', () => {
     expect(first(result, 'd0').y).toBe(5);
   });
 });
+
+describe('undo after the chapter became shared', () => {
+  const SECRET = 'Door code 4417';
+  const notes = (ids: readonly string[], text: string) =>
+    ids.map((id) => ({ ...legacyNote, id, text: text && `${text} ${id}`, legacyNote: text ? true : undefined }) as JournalElement);
+  const pages = (elements: JournalElement[]): JournalPageDocV2[] => [{ id: 'd0', kind: 'day', dayId: DAY0, dayNumber: 1, arrangedBy: 'user', elements }];
+
+  it('never brings the left-out private note back, not even through a step from before', async () => {
+    mocks.journal.mockResolvedValue(journalResponse(chapterJson(pages(notes(['a', 'b'], SECRET)))));
+    mocks.book.mockResolvedValue(bookDto());
+    mocks.saveChapter.mockImplementation(async (_trip, body) => chapterDto(body.documentJson, body.expectedRevision + 1));
+    const { result, client } = await mount();
+
+    act(() => result.current.chapter(TRIP)!.update((doc) => ({ ...doc, pages: doc.pages.map((page) => ({ ...page, elements: page.elements.filter((e) => e.id !== 'a') })) })));
+    act(() => result.current.history.commit('delete'));
+    await act(async () => void (await result.current.chapter(TRIP)!.flush()));
+    expect(result.current.history.canUndo).toBe(true);
+
+    const shared = { ...chapterDto(chapterJson(pages(notes(['b'], ''))), 9), isShared: true };
+    const response = journalResponse();
+    mocks.journal.mockResolvedValue({ ...response, trips: [{ ...response.trips[0], activeChapter: shared }] });
+    await act(async () => void (await client.refetchQueries({ queryKey: JOURNAL_QUERY_KEY })));
+    await waitFor(() => expect(result.current.chapter(TRIP)!.doc.pages[0].elements[0]).toMatchObject({ id: 'b', text: '' }));
+
+    act(() => result.current.history.undo());
+    expect(JSON.stringify(result.current.chapter(TRIP)!.getDoc())).not.toContain(SECRET);
+    await act(async () => void (await result.current.chapter(TRIP)!.flush()));
+
+    expect(mocks.saveChapter.mock.calls.slice(1).map((call) => call[1].documentJson).join()).not.toContain(SECRET);
+    expect(result.current.history.canUndo).toBe(false);
+  });
+});

@@ -1,10 +1,11 @@
+import type { JournalDocumentV2 } from '../../domain/chapterDocument';
 import type { JournalCopyReason, JournalSharingDto, JournalTripDto } from '@/lib/types';
 
 export type MineBlock =
   | { kind: 'invitation' | 'joined' | 'declined' | 'copyWaits' | 'ownChapter' | 'notShared' | 'return' | 'needsInvite' | 'ownerKeeps' }
   | { kind: 'copyOffer'; why: Exclude<JournalCopyReason, 'Left'> };
 
-const NOT_SHARED: JournalSharingDto = { enabled: false, state: 'None', stateChangedAt: null, inSharedChapter: false, sharedWith: [], waitingCopy: null, archivedChapterCount: 0 };
+const NOT_SHARED: JournalSharingDto = { oldPrivateNote: null, enabled: false, state: 'None', stateChangedAt: null, inSharedChapter: false, sharedWith: [], waitingCopy: null, archivedChapterCount: 0 };
 
 export const sharingOf = (trip: JournalTripDto): JournalSharingDto => trip.sharing ?? NOT_SHARED;
 
@@ -28,6 +29,30 @@ export function minePlan(trip: JournalTripDto, dismissed: boolean): MineBlock[] 
   if (enabled && state === 'Removed') blocks.push({ kind: 'needsInvite' });
   if (!enabled && waitingCopy?.reason === 'SharingOff') blocks.push({ kind: 'ownerKeeps' });
   return blocks;
+}
+
+const noteElements = (doc: JournalDocumentV2 | undefined) => (doc?.pages ?? []).flatMap((page) => page.elements).filter((element) => element.type === 'note');
+
+const unixLines = (text: string) => text.replace(/\r\n/g, '\n').trim();
+
+/** The old private note as far as the chapter holds it. */
+export const privateNoteIn = (doc: JournalDocumentV2 | undefined): string =>
+  noteElements(doc)
+    .filter((note) => note.legacyNote)
+    .map((note) => note.text.trim())
+    .filter(Boolean)
+    .join(' ');
+
+/** A kept note the chapter no longer holds. A long one is split over several note elements, so they count together. */
+export function keptPrivateNote(sharing: JournalSharingDto, doc: JournalDocumentV2 | undefined): string | null {
+  const kept = sharing.oldPrivateNote;
+  if (!kept?.trim()) return null;
+  const inChapter = noteElements(doc)
+    .map((note) => unixLines(note.text))
+    .filter(Boolean)
+    .sort((a, b) => b.length - a.length);
+  const rest = inChapter.reduce((left, text) => left.replace(text, ''), unixLines(kept));
+  return rest.trim() ? kept : null;
 }
 
 export const initialOf = (name: string): string => (Array.from(name.trim())[0] ?? '?').toUpperCase();

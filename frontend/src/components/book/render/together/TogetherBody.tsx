@@ -1,23 +1,22 @@
 import { useState, type ReactNode } from 'react';
-import { Archive, ChevronRight } from 'lucide-react';
+import { Archive, Lock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { JournalTripDto } from '@/lib/types';
-import { FOCUS } from '../../config/shell';
 import { useChapterPeople } from '../../state/useChapterPeople';
 import { ArchiveList } from '../archive/ArchiveList';
 import { MinePart } from './MinePart';
-import { OwnerSwitch } from './OwnerSwitch';
-import { Chip, ROW_TEXT, ROW_TITLE, type Size } from './parts';
+import { OwnerSwitch, type OwnerQuestion } from './OwnerSwitch';
+import { OldNoteView } from './OldNoteView';
+import { LinkRow, type Size } from './parts';
 import { PeopleList } from './PeopleList';
-import { minePlan, sharingOf } from './togetherModel';
+import { keptPrivateNote, minePlan, sharingOf } from './togetherModel';
 import { useKeptFocus } from './useKeptFocus';
 import { useStep } from './useStep';
-import type { TogetherProps } from './useTogetherPanel';
+import type { TogetherProps, TogetherView } from './useTogetherPanel';
 
-type Confirm = { kind: 'leave' } | { kind: 'off' } | { kind: 'remove'; userId: string };
+type Confirm = { kind: 'leave' } | { kind: 'remove'; userId: string } | OwnerQuestion;
 
-const FIRST_FOCUS = { leave: 'stay', off: 'off-no', remove: 'remove-no' } as const;
-const openedBy = (confirm: Confirm) => (confirm.kind === 'remove' ? `remove:${confirm.userId}` : confirm.kind === 'off' ? 'switch' : 'leave');
+const FIRST_FOCUS = { leave: 'stay', off: 'off-no', remove: 'remove-no', note: 'note-leave' } as const;
+const openedBy = (confirm: Confirm) => (confirm.kind === 'remove' ? `remove:${confirm.userId}` : confirm.kind === 'leave' ? 'leave' : 'switch');
 
 function Sections({ parts }: { parts: readonly ReactNode[] }) {
   return parts.filter(Boolean).map((part, index) => (
@@ -25,21 +24,6 @@ function Sections({ parts }: { parts: readonly ReactNode[] }) {
       {part}
     </div>
   ));
-}
-
-function ArchiveRow({ trip, onOpen }: { trip: JournalTripDto; onOpen(): void }) {
-  const { t } = useTranslation();
-  const count = sharingOf(trip).archivedChapterCount;
-  return (
-    <button type="button" data-focus="archive" data-testid="together-archive" onClick={onOpen} className={`flex min-h-11 w-full items-center gap-2.5 rounded-lg border-0 bg-transparent p-0 text-left ${FOCUS}`}>
-      <Chip icon={Archive} />
-      <span className="min-w-0 flex-1">
-        <b className={ROW_TITLE}>{t('book.together.archiveRow')}</b>
-        <small className={ROW_TEXT}>{count > 0 ? t('book.together.archiveCount', { count }) : t('book.together.archiveEmpty')}</small>
-      </span>
-      <ChevronRight aria-hidden="true" width={16} height={16} className="shrink-0 text-[var(--book-ink-3)]" />
-    </button>
-  );
 }
 
 export function TogetherBody({ trip, userId, membership, view, setView, onReadArchived, sheet }: TogetherProps & Size) {
@@ -51,6 +35,12 @@ export function TogetherBody({ trip, userId, membership, view, setView, onReadAr
   const step = useStep();
   const focus = useKeptFocus(step.busy);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
+  const question = confirm?.kind === 'off' || (confirm?.kind === 'note' && !sharing.enabled) ? confirm : null;
+  const keptNote = owner ? keptPrivateNote(sharing, membership.docOf(trip.tripId)) : null;
+  const open = (next: TogetherView, focusKey: string) => {
+    focus.aim(focusKey);
+    setView(next);
+  };
 
   const ask = (next: Confirm | null) => {
     if (next) focus.aim(FIRST_FOCUS[next.kind]);
@@ -83,14 +73,13 @@ export function TogetherBody({ trip, userId, membership, view, setView, onReadAr
 
   return (
     <div ref={focus.root} tabIndex={-1} onFocus={focus.onFocus} className="outline-none" data-testid="together-body">
-      {view === 'archive' ? (
+      {view === 'note' && keptNote ? (
+        <OldNoteView text={keptNote} sheet={sheet} onBack={() => open('main', 'old-note')} />
+      ) : view === 'archive' ? (
         <ArchiveList
           tripId={trip.tripId}
           backLabel={t('book.together.back')}
-          onBack={() => {
-            focus.aim('archive');
-            setView('main');
-          }}
+          onBack={() => open('main', 'archive')}
           onRead={onReadArchived}
         />
       ) : (
@@ -98,10 +87,25 @@ export function TogetherBody({ trip, userId, membership, view, setView, onReadAr
           parts={
             owner
               ? [
-                  <OwnerSwitch key="switch" trip={trip} membership={membership} step={step} confirming={confirm?.kind === 'off'} setConfirming={(next) => ask(next ? { kind: 'off' } : null)} sheet={sheet} />,
-                  confirm?.kind !== 'off' && people,
+                  <OwnerSwitch key="switch" trip={trip} membership={membership} step={step} question={question} ask={ask} aim={focus.aim} sheet={sheet} />,
+                  !question && people,
+                  !question && keptNote && (
+                    <LinkRow key="note" icon={Lock} title={t('book.together.oldNote')} text={t('book.together.oldNoteRow')} focusKey="old-note" testId="together-old-note-row" onOpen={() => open('note', 'note-back')} />
+                  ),
                 ]
-              : [mine, people, <ArchiveRow key="archive" trip={trip} onOpen={() => setView('archive')} />]
+              : [
+                  mine,
+                  people,
+                  <LinkRow
+                    key="archive"
+                    icon={Archive}
+                    title={t('book.together.archiveRow')}
+                    text={sharing.archivedChapterCount > 0 ? t('book.together.archiveCount', { count: sharing.archivedChapterCount }) : t('book.together.archiveEmpty')}
+                    focusKey="archive"
+                    testId="together-archive"
+                    onOpen={() => setView('archive')}
+                  />,
+                ]
           }
         />
       )}

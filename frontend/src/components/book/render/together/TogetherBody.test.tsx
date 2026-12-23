@@ -10,6 +10,7 @@ import type { MembershipOutcome } from '../../state/useChapterMembership';
 import { forgetSessionNotes } from '../note/noteStore';
 import { TogetherBody } from './TogetherBody';
 import type { TogetherView } from './useTogetherPanel';
+import type { JournalDocumentV2 } from '../../domain/chapterDocument';
 
 const mocks = vi.hoisted(() => ({ people: vi.fn(), person: vi.fn() }));
 
@@ -39,10 +40,13 @@ interface Setup {
   sharing?: Partial<JournalSharingDto>;
   own?: boolean;
   outcome?: MembershipOutcome;
+  /** Texts of the note elements of the chapter on screen; `true` marks the old private note. */
+  notes?: readonly (readonly [string, boolean?])[];
 }
 
-function setup({ role = 'Editor', sharing = {}, own = true, outcome = 'ok' }: Setup = {}) {
-  const membership = { setSharing: vi.fn(async () => outcome), answer: vi.fn(async () => outcome), takeCopy: vi.fn(async () => outcome) };
+function setup({ role = 'Editor', sharing = {}, own = true, outcome = 'ok', notes = [] }: Setup = {}) {
+  const elements = notes.map(([text, legacyNote], index) => ({ id: `n${index}`, type: 'note', text, legacyNote }));
+  const membership = { docOf: vi.fn(() => ({ pages: [{ id: 'p', elements }] }) as unknown as JournalDocumentV2), setSharing: vi.fn(async () => outcome), answer: vi.fn(async () => outcome), takeCopy: vi.fn(async () => outcome) };
   const trip = { tripId: 't', role, ownerDisplayName: 'Lena', sharing: sharingDto(sharing), activeChapter: own ? { id: 'c' } : null } as JournalTripDto;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   function Host() {
@@ -197,5 +201,106 @@ describe('member', () => {
     expect(mocks.people).not.toHaveBeenCalled();
     expect(screen.getByTestId('together-archive')).toBeInTheDocument();
     missing('Accept');
+  });
+});
+
+describe('owner with an old private note', () => {
+  const SECRET = 'Door code 4417';
+  const asking: Setup = { role: 'Owner', sharing: { enabled: false }, notes: [[SECRET, true], ['written in the book']] };
+  const flip = () => fireEvent.click(screen.getByRole('switch', { name: 'Shared chapter' }));
+  const question = () => screen.queryByRole('group', { name: 'Share your old private note too?' });
+
+  it('asks before turning on, quoting the note, with the safe choice focused', () => {
+    const membership = setup(asking);
+    flip();
+    expect(membership.setSharing).not.toHaveBeenCalled();
+    expect(screen.getByRole('switch', { name: 'Shared chapter' })).not.toBeChecked();
+    expect(question()).toHaveTextContent('Everyone who joins the shared chapter can read it.');
+    expect(question()).toHaveTextContent(SECRET);
+    expect(question()).not.toHaveTextContent('written in the book');
+    expect(button('Leave the note out')).toHaveFocus();
+  });
+
+  it.each([
+    ['Leave the note out', false],
+    ['Share the note too', true],
+  ])('%s turns sharing on with that choice and returns to the switch', async (name, share) => {
+    const membership = setup(asking);
+    flip();
+    fireEvent.click(button(name));
+    await waitFor(() => expect(question()).toBeNull());
+    expect(membership.setSharing).toHaveBeenCalledWith('t', true, share);
+    expect(screen.getByRole('switch', { name: 'Shared chapter' })).toHaveFocus();
+  });
+
+  it.each(['button', 'Escape'])('closes on %s without saving and returns to the switch', (how) => {
+    const membership = setup(asking);
+    flip();
+    if (how === 'button') fireEvent.click(button('Not now'));
+    else expect(fireEvent.keyDown(button('Leave the note out'), { key: 'Escape' })).toBe(false);
+    expect(question()).toBeNull();
+    expect(membership.setSharing).not.toHaveBeenCalled();
+    expect(screen.getByRole('switch', { name: 'Shared chapter' })).toHaveFocus();
+  });
+
+  it('shows progress on the pressed button, keeps everything else off and ignores Escape', () => {
+    const membership = setup(asking);
+    membership.setSharing.mockReturnValue(new Promise(() => {}));
+    flip();
+    fireEvent.click(button('Share the note too'));
+    expect(button('Turning on')).toBeDisabled();
+    expect(button('Leave the note out')).toBeDisabled();
+    expect(button('Not now')).toBeDisabled();
+    expect(screen.getByRole('switch', { name: 'Shared chapter' })).toBeDisabled();
+    expect(question()).toHaveAttribute('aria-busy', 'true');
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(question()).not.toBeNull();
+  });
+
+  it('stays open after a failure, with the focus back on the pressed button', async () => {
+    setup({ ...asking, outcome: 'failed' });
+    flip();
+    fireEvent.click(button('Share the note too'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('That could not be saved. Try again.');
+    expect(question()).not.toBeNull();
+    expect(button('Share the note too')).toHaveFocus();
+  });
+
+  it.each([
+    ['there is none', []],
+    ['it is empty', [['  ', true]]],
+    ['the text was written in the book', [[SECRET]]],
+  ] as const)('turns on at once when %s', async (_case, notes) => {
+    const membership = setup({ ...asking, notes });
+    flip();
+    await waitFor(() => expect(membership.setSharing).toHaveBeenCalledWith('t', true));
+    expect(question()).toBeNull();
+  });
+
+  const kept: Setup = { role: 'Owner', sharing: { inSharedChapter: true, oldPrivateNote: `${SECRET}\n\nsecond line` } };
+
+  it('offers the left-out note and shows it read-only, returning to the row on Back', () => {
+    setup(kept);
+    const row = () => button(/Old private note.*Only you can read it\./);
+    fireEvent.click(row());
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(screen.getByTestId('together-old-note').textContent).toContain(`${SECRET}\n\nsecond line`);
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(button('Back')).toHaveFocus();
+    fireEvent.click(button('Back'));
+    expect(row()).toHaveFocus();
+  });
+
+  it.each([
+    ['one note holds it', [[`${SECRET}\r\nmore`]], `${SECRET}\nmore`],
+    ['it is split over several notes', [['more', true], [SECRET, true]], `${SECRET} more`],
+  ] as const)('has no row while %s', (_case, notes, oldPrivateNote) => {
+    setup({ ...kept, sharing: { ...kept.sharing, oldPrivateNote }, notes });
+    expect(screen.queryByText('Old private note')).toBeNull();
+  });
+
+  it.each([null, '  '])('has no row when nothing was kept (%j)', (oldPrivateNote) => {
+    setup({ ...kept, sharing: { ...kept.sharing, oldPrivateNote } });
+    expect(screen.queryByText('Old private note')).toBeNull();
   });
 });

@@ -107,7 +107,10 @@ export function useChapterControllers({ trips, tripsRef, todayRef, history, onCh
       history.rebase(trip.tripId, controller.getDoc(), swapped);
       chapters.set(trip.tripId, controller);
     }
+    // An older step could put text that was private, or deleted, in front of everyone who joins.
+    const becameShared = previous?.id === chapter.id && !previous.isShared && chapter.isShared;
     openChapters.set(trip.tripId, { id: chapter.id, isShared: chapter.isShared });
+    if (becameShared) history.forget(trip.tripId);
     return controller;
   };
   for (const trip of trips) ensureChapter(trip);

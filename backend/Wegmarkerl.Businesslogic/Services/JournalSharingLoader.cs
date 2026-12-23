@@ -49,6 +49,7 @@ internal static class JournalSharingLoader
                 .ToDictionaryAsync(u => u.Id, u => u.DisplayName, cancellationToken);
 
         var chaptersByTrip = putAway.ToLookup(c => c.TripId);
+        var oldNotes = await LoadOldPrivateNotesAsync(db, userId, members, cancellationToken);
         var result = new Dictionary<Guid, JournalSharingDto>();
         foreach (var trip in members.GroupBy(m => m.TripId))
         {
@@ -71,7 +72,8 @@ internal static class JournalSharingLoader
                         waiting.CopyReason ?? JournalCopyReason.Left,
                         waiting.CopyCausedByUserId is { } id ? causedByNames.GetValueOrDefault(id) : null,
                         waiting.CreatedAt),
-                chaptersByTrip[trip.Key].Count(c => c.State == JournalChapterState.Archived));
+                chaptersByTrip[trip.Key].Count(c => c.State == JournalChapterState.Archived),
+                oldNotes.GetValueOrDefault(trip.Key));
         }
 
         return result;
@@ -88,6 +90,25 @@ internal static class JournalSharingLoader
             InDisplayOrder(members)
                 .Select(m => new JournalPersonDto(m.UserId, m.DisplayName, m.Role, m.State, m.InSharedChapter))
                 .ToList());
+    }
+
+    /// Private: only ever the caller's own note, and only for a trip they own.
+    private static async Task<Dictionary<Guid, string>> LoadOldPrivateNotesAsync(
+        IWegmarkerlDbContext db,
+        Guid userId,
+        IReadOnlyCollection<MemberRow> members,
+        CancellationToken cancellationToken)
+    {
+        var owned = members
+            .Where(m => m.UserId == userId && m.Role == TripRole.Owner && m.StateChangedAt != null)
+            .Select(m => m.TripId)
+            .ToList();
+        return owned.Count == 0
+            ? []
+            : await db.JournalNotes
+                .AsNoTracking()
+                .Where(n => n.UserId == userId && owned.Contains(n.TripId))
+                .ToDictionaryAsync(n => n.TripId, n => n.Text, cancellationToken);
     }
 
     private static IEnumerable<MemberRow> InDisplayOrder(IEnumerable<MemberRow> members) =>

@@ -148,7 +148,8 @@ export class BookHistory {
     return true;
   }
 
-  private forget(key: string): void {
+  /** Takes back every step that touched this document. */
+  forget(key: string): void {
     const touches = (e: HistoryEntry) => (key === BOOK_HISTORY_KEY ? !!e.book : key in e.chapters);
     this.stack = {
       ...this.stack,

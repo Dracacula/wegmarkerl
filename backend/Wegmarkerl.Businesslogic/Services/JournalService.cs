@@ -278,9 +278,9 @@ public sealed class JournalService(
             : documentJson;
     }
 
-    internal async Task<string> NewDocumentJsonAsync(Guid tripId, Guid userId, CancellationToken cancellationToken)
+    internal async Task<string> NewDocumentJsonAsync(Guid tripId, Guid? legacyNoteUserId, CancellationToken cancellationToken)
     {
-        var autoFill = await BuildAutoFillContextAsync(tripId, userId, cancellationToken);
+        var autoFill = await BuildAutoFillContextAsync(tripId, legacyNoteUserId, cancellationToken);
         return JournalDocumentJson.Serialize(JournalAutoFillRules.EnsureAutoFilled(null, autoFill).Document);
     }
 

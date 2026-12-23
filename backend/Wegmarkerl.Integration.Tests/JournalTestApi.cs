@@ -105,9 +105,9 @@ internal static class JournalTestApi
         return SaveChapterAsync(client, tripId, chapter, doc);
     }
 
-    internal static async Task<JournalChapterStateDto> SetSharedAsync(HttpClient client, Guid tripId, bool enabled)
+    internal static async Task<JournalChapterStateDto> SetSharedAsync(HttpClient client, Guid tripId, bool enabled, bool sharePrivateNote = false)
     {
-        var resp = await client.PatchAsJsonAsync($"/api/trips/{tripId}/journal/settings", new UpdateJournalSettingsRequest(enabled));
+        var resp = await client.PatchAsJsonAsync($"/api/trips/{tripId}/journal/settings", new UpdateJournalSettingsRequest(enabled, sharePrivateNote));
         Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
         return (await resp.Content.ReadFromJsonAsync<JournalChapterStateDto>(JsonOptions))!;
     }

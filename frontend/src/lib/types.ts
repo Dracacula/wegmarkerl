@@ -799,6 +799,7 @@ export interface SaveJournalChapterRequest {
 
 export interface UpdateJournalSettingsRequest {
   sharedJournalEnabled: boolean;
+  sharePrivateNote?: boolean;
 }
 
 export type JournalMemberState = 'None' | 'Invited' | 'Joined' | 'Declined' | 'Left' | 'Removed';
@@ -823,6 +824,8 @@ export interface JournalSharingDto {
   sharedWith: string[];
   waitingCopy: JournalWaitingCopyDto | null;
   archivedChapterCount: number;
+  /** The caller's own old private trip note; only for Owners who have switched sharing. */
+  oldPrivateNote: string | null;
 }
 
 export interface JournalChapterStateDto {

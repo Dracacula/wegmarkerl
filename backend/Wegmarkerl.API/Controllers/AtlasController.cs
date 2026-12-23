@@ -137,6 +137,7 @@ public sealed class AtlasController(
             tripId,
             SessionAuthHelper.GetRequiredUserId(User),
             request.SharedJournalEnabled,
+            request.SharePrivateNote,
             ct);
         return Ok(state);
     }
