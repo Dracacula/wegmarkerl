@@ -67,7 +67,9 @@ public sealed class JournalService(
             }
 
             var existingDoc = existing is null ? null : JournalDocumentJson.TryDeserialize(existing.DocumentJson);
-            var fillResult = JournalAutoFillRules.EnsureAutoFilled(existingDoc, autoFillContext);
+            // A private journal note must never reach the shared chapter; decided after membership is current.
+            var fillContext = membership.InSharedChapter ? autoFillContext with { LegacyNoteText = null } : autoFillContext;
+            var fillResult = JournalAutoFillRules.EnsureAutoFilled(existingDoc, fillContext);
             var chapter = existing;
 
             if (chapter is null)

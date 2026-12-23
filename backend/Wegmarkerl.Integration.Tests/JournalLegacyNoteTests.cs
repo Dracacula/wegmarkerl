@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Wegmarkerl.Businesslogic.Rules;
+using Wegmarkerl.DataAccess.Persistence;
 using Wegmarkerl.Entities;
 using Wegmarkerl.Entities.DTOs;
 using Wegmarkerl.Entities.Enums;
@@ -153,4 +154,49 @@ public sealed class JournalLegacyNoteTests
         var share = await CreateJournalShareAsync(client, trip.Id);
         Assert.Contains("Written in the book", (await GetSharedJournalAsync(anon, share.Token)).DocumentJson, StringComparison.Ordinal);
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task APrivateNote_IsNeverFilledIntoTheSharedChapter(bool chapterRowExists)
+    {
+        using var stage = await JournalStage.CreateAsync(samiJoined: true);
+        await SaveLegacyNoteAsync(stage.Lena, stage.TripId, "OWNER_SECRET");
+        if (chapterRowExists)
+        {
+            await DropOpenerAsync(stage.Sami, stage.TripId);
+        }
+        else
+        {
+            using var scope = stage.Factory.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<WegmarkerlDbContext>();
+            await db.JournalChapters.Where(c => c.TripId == stage.TripId && c.OwnerUserId == null).ExecuteDeleteAsync();
+        }
+
+        var shown = (await stage.TripAsync(stage.Lena)).ActiveChapter!;
+
+        Assert.True(shown.IsShared);
+        Assert.DoesNotContain("OWNER_SECRET", shown.DocumentJson, StringComparison.Ordinal);
+        Assert.DoesNotContain("OWNER_SECRET", (await ActiveChapterAsync(stage.Sami, stage.TripId)).DocumentJson, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task APrivateNote_IsStillFilledIntoTheOwnChapter()
+    {
+        using var stage = await JournalStage.CreateAsync();
+        await SaveLegacyNoteAsync(stage.Lena, stage.TripId, "OWNER_SECRET");
+        await DropOpenerAsync(stage.Lena, stage.TripId);
+
+        var shown = (await stage.TripAsync(stage.Lena)).ActiveChapter!;
+
+        Assert.False(shown.IsShared);
+        Assert.Contains("OWNER_SECRET", shown.DocumentJson, StringComparison.Ordinal);
+    }
+
+    private static Task DropOpenerAsync(HttpClient client, Guid tripId) =>
+        SaveChapterDocumentAsync(client, tripId, doc =>
+        {
+            doc.Pages.RemoveAll(p => p.Kind == JournalPageKinds.Opener);
+            doc.GeneratedDayKeys.Remove(JournalAutoFillRules.IntroKey);
+        });
 }
