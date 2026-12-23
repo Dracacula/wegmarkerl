@@ -143,6 +143,7 @@ function SlipButton({ kind, title, days }: Omit<Props, 'interactive'>) {
         ref={button}
         type="button"
         data-testid={`upcoming-${kind}`}
+        data-turn-through="true"
         aria-expanded={open}
         aria-describedby={open ? tooltipId : undefined}
         onPointerDown={(event) => {

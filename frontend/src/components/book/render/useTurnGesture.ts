@@ -8,7 +8,8 @@ import type { TurnDirection } from './TurnLayer';
 import type { TurnDrive } from './turnDrive';
 import { ELEMENT, LEAF, LEFT_LEAF, MARKER, PAPER, RIGHT_LEAF, TEXT_FIELD } from '../selectors';
 
-const CONTROL = 'button, a, input, textarea, select, [contenteditable="true"], [data-no-book-swipe="true"]';
+const NO_SWIPE = '[data-no-book-swipe="true"]';
+const CONTROL = `button, a, input, textarea, select, [contenteditable="true"], ${NO_SWIPE}`;
 const PREV_CURL = '[data-testid="book-turn-prev"]';
 const TURN_CURL = `${PREV_CURL}, [data-testid="book-turn-next"]`;
 const EDITABLE_TEXT = '[data-editable-text="true"]';
@@ -71,13 +72,13 @@ export function useTurnGesture({ enabled, canStep, onStart, onEdgeTap, context, 
     if (target.closest(TURN_CURL)) return 'turn-curl';
     if (target.closest(EDITABLE_TEXT)) return 'idle-text';
     const control = target.closest(CONTROL);
-    if (control && !control.closest(fine ? `${SWIPE_THROUGH}, ${DRAG_TURNS}` : SWIPE_THROUGH)) return 'control';
+    if (control && !control.closest(fine ? `${SWIPE_THROUGH}, ${DRAG_TURNS}` : SWIPE_THROUGH)) return fine || target.closest(NO_SWIPE) ? 'control' : 'press';
     if (target.closest(MARKER)) return 'marker';
     return target.closest(ELEMENT) ? 'element' : 'empty-paper';
   };
 
   const onPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
-    if (!(enabled() || drive.current.release) || event.button > 0 || !(event.target instanceof Element)) return;
+    if (!(enabled() || drive.current.release) || event.button > 0 || !(event.target instanceof Element) || !event.currentTarget.contains(event.target)) return;
     const target = itemUnderControl(event.target, event.clientX, event.clientY) ?? event.target;
     const active = document.activeElement;
     const pointerType = pointerTypeOf(event);
@@ -92,7 +93,7 @@ export function useTurnGesture({ enabled, canStep, onStart, onEdgeTap, context, 
       pointerType,
       onText: fine && mode === 'read' && isOnText(target, event.clientX, event.clientY),
     });
-    const paper = target.closest(PAPER) ?? (target.closest(`${SWIPE_THROUGH}, ${MARKER}, ${EDITABLE_TEXT}`) ? (target.closest(LEAF) ?? event.currentTarget.querySelector(RIGHT_LEAF))?.querySelector(PAPER) : null);
+    const paper = target.closest(PAPER) ?? (target.closest(`${SWIPE_THROUGH}, ${MARKER}, ${EDITABLE_TEXT}`) ? (target.closest(LEAF) ?? event.currentTarget.querySelector(RIGHT_LEAF) ?? event.currentTarget.querySelector(LEFT_LEAF))?.querySelector(PAPER) : null);
     if (intent !== 'turn' || !paper) return;
     const box = paper.getBoundingClientRect();
     const leaf = paper.closest(LEAF);

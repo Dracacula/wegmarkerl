@@ -48,7 +48,7 @@ export function ContentsArchiveList({ readChapterId, onClose, onRead }: Pick<Con
       <p className="shrink-0 text-[var(--book-ink-2)]" style={{ marginTop: CONTENTS_STYLE.dedicationGap, fontFamily: 'var(--font-hand)', fontSize: CONTENTS_STYLE.daySize }}>
         {t('book.archive.subtitle')}
       </p>
-      <div data-no-book-swipe="true" className="min-h-0 flex-1 overflow-y-auto p-1" style={{ marginTop: CONTENTS_STYLE.listTop }}>
+      <div className="min-h-0 flex-1 touch-pan-y overflow-y-auto p-1" style={{ marginTop: CONTENTS_STYLE.listTop }}>
         <ArchiveList backLabel={t('book.tabs.contents')} onBack={onClose} onRead={onRead} focusChapterId={readChapterId} />
       </div>
     </div>

@@ -61,7 +61,7 @@ const bookTrigger = (placement: 'spine' | 'foreEdge', label: string, open: boole
   <button
     type="button"
     data-testid={placement === 'spine' ? 'add-page-spine' : 'add-page-fore-edge'}
-    data-no-book-swipe="true"
+    data-turn-through="true"
     aria-label={label}
     title={label}
     className={`relative grid shrink-0 ${ADD_PAGE_BUTTON.hit[placement]} place-items-center rounded-full p-0 ${ADD_PAGE_BUTTON.rest} ${open ? ADD_PAGE_BUTTON.active : ADD_PAGE_BUTTON.hover} before:absolute before:left-1/2 before:top-1/2 before:size-[var(--add-hit)] before:-translate-x-1/2 before:-translate-y-1/2 before:content-[''] ${FOCUS}`}

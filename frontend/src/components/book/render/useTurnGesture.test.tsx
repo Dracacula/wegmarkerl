@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../pointerEvent.testutil';
+import { createPortal } from 'react-dom';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { newTurnDrive } from './turnDrive';
 import { useTurnGesture } from './useTurnGesture';
@@ -25,6 +26,9 @@ function setup(context: { design: boolean; hasSelection: boolean } = { design: f
             <button data-testid="photo" data-turn-through="true" />
             <ul><li data-turn-through="true"><button data-testid="contents-chapter" /></li></ul>
             <button data-testid="stamp" data-drag-turns="true" />
+            <button data-testid="button" />
+            <a data-testid="link" href="#x" />
+            {createPortal(<div data-book-page=""><button data-testid="menu-item" data-turn-through="true" /></div>, document.body)}
           </div>
         </div>
         <div data-marker-leaf="right"><div data-testid="marker-outside" data-marker-id="m2" /></div>
@@ -113,9 +117,30 @@ describe('useTurnGesture turn intent', () => {
     swipe('paper-child');
     expect(onStart).not.toHaveBeenCalled();
   });
-  it('a swipe from inside the text field does not turn', () => {
+  it.each(['stamp', 'button', 'link', 'note-text'])('a finger tap on %s is its own press, a swipe from it turns the page', (target) => {
+    const { onStart, onEdgeTap } = setup();
+    fireEvent.pointerDown(screen.getByTestId(target), { ...finger, clientX: 5, clientY: 400 });
+    fireEvent.pointerUp(screen.getByTestId('book'), { ...finger, clientX: 5, clientY: 400 });
+    expect(onStart).not.toHaveBeenCalled();
+    expect(onEdgeTap).not.toHaveBeenCalled();
+    swipe(target);
+    expect(onStart).toHaveBeenCalledWith('next', expect.any(String));
+  });
+  it.each(['stamp', 'button', 'link'])('design mode: with a selection a swipe from %s does not turn', (target) => {
+    const { onStart } = setup({ design: true, hasSelection: true });
+    swipe(target);
+    expect(onStart).not.toHaveBeenCalled();
+  });
+  it('a mouse drag that starts on a button or in a text field does not turn', () => {
     const { onStart } = setup();
-    swipe('note-text');
+    swipe('button', mouse);
+    swipe('note-text', mouse);
+    expect(onStart).not.toHaveBeenCalled();
+  });
+  it('a swipe in a menu that is drawn outside the book does not turn', () => {
+    const { onStart } = setup();
+    fireEvent.pointerDown(screen.getByTestId('menu-item'), { ...finger, clientX: 300, clientY: 400 });
+    fireEvent.pointerMove(screen.getByTestId('menu-item'), { ...finger, clientX: 250, clientY: 402 });
     expect(onStart).not.toHaveBeenCalled();
   });
 
@@ -199,11 +224,6 @@ describe('useTurnGesture turn intent', () => {
       expect(onEdgeTap).not.toHaveBeenCalled();
     });
 
-    it('a finger on a stamp keeps its press', () => {
-      const { onStart } = setup();
-      swipe('stamp');
-      expect(onStart).not.toHaveBeenCalled();
-    });
 
     it('a drag from the curl turns, also with a selection', () => {
       const { onStart } = setup({ design: true, hasSelection: true });

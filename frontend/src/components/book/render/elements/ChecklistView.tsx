@@ -26,8 +26,6 @@ function ChecklistRow({ item, tint, editable, interactive, removable, onToggle, 
     <div className="flex items-center gap-[calc(1.0*var(--ju))] min-w-0">
       <button
         type="button"
-        data-no-book-swipe="true"
-        onPointerDown={(e) => e.stopPropagation()}
         onClick={onToggle}
         disabled={!interactive}
         aria-label={item.checked ? t('book.elements.checklist.uncheck') : t('book.elements.checklist.check')}

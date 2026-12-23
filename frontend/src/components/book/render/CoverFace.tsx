@@ -91,7 +91,6 @@ function CoverWindow({ book, photoUrl, edits, foil, onTab }: Pick<CoverFaceProps
           type="button"
           aria-label={t('book.cover.pickPhoto')}
           onClick={edits?.cover.pickPhoto}
-          data-no-book-swipe="true"
           className="flex h-full w-full cursor-pointer items-center justify-center border-0 p-0"
           style={{ background: COVER_STYLE.windowEmpty, color: foil.flat, filter: foil.lift }}
         >

@@ -63,7 +63,7 @@ function Question({ trip, note, chapterOf, mode, side, alone = false, lost, card
       aria-label={heading}
       tabIndex={-1}
       data-testid="chapter-note"
-      data-no-book-swipe="true"
+      data-turn-through="true"
       className={`pointer-events-auto absolute flex flex-col rounded-[3px] font-sans text-[13px] leading-[1.45] text-[var(--book-ink-2)] ${FOCUS}`}
       style={{
         ...place(mode, side === 'left' && !alone, CARD.spread.side, { left: CARD.single.left, right: CARD.single.right }),
@@ -86,7 +86,7 @@ function Question({ trip, note, chapterOf, mode, side, alone = false, lost, card
           <X aria-hidden="true" width={15} height={15} />
         </button>
       )}
-      <div className="flex min-h-0 flex-col gap-3 overflow-y-auto px-4 pb-3.5 pt-4 [overflow-wrap:anywhere]">
+      <div className="flex min-h-0 touch-pan-y flex-col gap-3 overflow-y-auto px-4 pb-3.5 pt-4 [overflow-wrap:anywhere]">
         <div>
           <h5 className="m-0 mb-1 mr-8 text-[18px] font-normal leading-[1.3] text-[var(--book-ink)]" style={{ fontFamily: 'var(--font-hand)' }}>
             {heading}
@@ -164,7 +164,7 @@ export function ChapterNote({ hidden = false, ...props }: Props) {
           ref={tab}
           type="button"
           aria-label={t('book.note.pullOut')}
-          data-no-book-swipe="true"
+          data-turn-through="true"
           onClick={() => setDismissed(note.key, false)}
           className={`pointer-events-auto absolute flex items-center gap-2 rounded-t-[3px] border-0 px-3.5 text-[15px] leading-none text-[var(--book-ink)] ${mode === 'single' ? 'h-11' : 'h-[30px]'} ${FOCUS}`}
           style={{
