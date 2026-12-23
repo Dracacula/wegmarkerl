@@ -44,6 +44,41 @@ function caretToEnd(node: HTMLElement) {
   selection?.addRange(range);
 }
 
+/** Where the selection lies in the node's text; the end of the text when it is elsewhere. */
+function selectedSpan(node: HTMLElement): { start: number; end: number } {
+  const range = window.getSelection()?.rangeCount ? window.getSelection()!.getRangeAt(0) : null;
+  const length = (node.textContent ?? '').length;
+  if (!range || !node.contains(range.startContainer) || !node.contains(range.endContainer)) return { start: length, end: length };
+  const lead = document.createRange();
+  lead.selectNodeContents(node);
+  lead.setEnd(range.startContainer, range.startOffset);
+  const start = lead.toString().length;
+  return { start, end: start + range.toString().length };
+}
+
+function EmptyCue({ placeholder, style, hintOpacity }: Pick<Props, 'placeholder' | 'style' | 'hintOpacity'>) {
+  return (
+    <>
+      {placeholder && (
+        <span aria-hidden="true" data-testid="text-placeholder" className="pointer-events-none absolute inset-x-0 top-0 opacity-50" style={{ ...style, opacity: hintOpacity }}>
+          {placeholder}
+        </span>
+      )}
+      <i aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0" style={{ borderBottom: TEXT_EDIT.cueLine, opacity: TEXT_EDIT.cueOpacity }} />
+    </>
+  );
+}
+
+function SelectionFrame() {
+  return (
+    <span aria-hidden="true" data-testid="text-frame" className="pointer-events-none absolute" style={{ inset: -TEXT_EDIT.frameInset, background: THREAD_BG }}>
+      {CORNERS.map((corner, i) => (
+        <span key={i} style={{ ...PIN, ...corner }} />
+      ))}
+    </span>
+  );
+}
+
 export function EditableText({ value, fallback, max, label, placeholder, hintOpacity, as: Tag = 'span', testId, className, style, autoFocus, onChange, onBegin, onCancel, onCommit }: Props) {
   const ref = useRef<HTMLElement>(null);
   const [focused, setFocused] = useState(false);
@@ -81,17 +116,8 @@ export function EditableText({ value, fallback, max, label, placeholder, hintOpa
     event.preventDefault();
     const node = event.currentTarget;
     const pasted = event.clipboardData.getData('text/plain');
-    const range = window.getSelection()?.rangeCount ? window.getSelection()!.getRangeAt(0) : null;
     const current = node.textContent ?? '';
-    let start = current.length;
-    let end = current.length;
-    if (range && node.contains(range.startContainer) && node.contains(range.endContainer)) {
-      const lead = document.createRange();
-      lead.selectNodeContents(node);
-      lead.setEnd(range.startContainer, range.startOffset);
-      start = lead.toString().length;
-      end = start + range.toString().length;
-    }
+    const { start, end } = selectedSpan(node);
     const joined = current.slice(0, start) + plainText(pasted, max) + current.slice(end);
     apply(node, joined);
   };
@@ -155,21 +181,8 @@ export function EditableText({ value, fallback, max, label, placeholder, hintOpa
         onPaste={onPaste}
         onKeyDown={onKeyDown}
       />
-      {value === '' && !focused && fallback === '' && placeholder && (
-        <span aria-hidden="true" data-testid="text-placeholder" className="pointer-events-none absolute inset-x-0 top-0 opacity-50" style={{ ...style, opacity: hintOpacity }}>
-          {placeholder}
-        </span>
-      )}
-      {value === '' && !focused && fallback === '' && (
-        <i aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0" style={{ borderBottom: TEXT_EDIT.cueLine, opacity: TEXT_EDIT.cueOpacity }} />
-      )}
-      {focused && (
-        <span aria-hidden="true" data-testid="text-frame" className="pointer-events-none absolute" style={{ inset: -TEXT_EDIT.frameInset, background: THREAD_BG }}>
-          {CORNERS.map((corner, i) => (
-            <span key={i} style={{ ...PIN, ...corner }} />
-          ))}
-        </span>
-      )}
+      {value === '' && !focused && fallback === '' && <EmptyCue placeholder={placeholder} style={style} hintOpacity={hintOpacity} />}
+      {focused && <SelectionFrame />}
     </div>
   );
 }

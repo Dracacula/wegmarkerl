@@ -39,6 +39,115 @@ const PLACEMENT_STYLE: Record<AddPlacement, CSSProperties | undefined> = {
 
 const LABEL: Record<AddPlacement, string> = { spine: 'book.pages.add.spine', foreEdge: 'book.pages.add.foreEdge', sheet: 'book.strip.add' };
 
+const sheetTrigger = (label: string, caption: string, open: boolean) => (
+  <button
+    type="button"
+    data-testid="add-page-sheet"
+    aria-label={label}
+    title={label}
+    className={`flex shrink-0 flex-col items-center gap-1 border-0 bg-transparent p-0 text-[11px] font-medium text-[var(--book-ink-3)] ${FOCUS}`}
+  >
+    <span
+      className="grid place-items-center rounded-[3px] text-[var(--book-brass-ink)]"
+      style={{ width: PAGE_RAIL.boxW, height: PAGE_RAIL.boxH, border: `1.5px dashed ${open ? 'var(--book-brass)' : 'var(--book-pencil)'}` }}
+    >
+      <Plus aria-hidden="true" width={18} height={18} />
+    </span>
+    <span aria-hidden="true">{caption}</span>
+  </button>
+);
+
+const bookTrigger = (placement: 'spine' | 'foreEdge', label: string, open: boolean) => (
+  <button
+    type="button"
+    data-testid={placement === 'spine' ? 'add-page-spine' : 'add-page-fore-edge'}
+    data-no-book-swipe="true"
+    aria-label={label}
+    title={label}
+    className={`relative grid shrink-0 ${ADD_PAGE_BUTTON.hit[placement]} place-items-center rounded-full p-0 ${ADD_PAGE_BUTTON.rest} ${open ? ADD_PAGE_BUTTON.active : ADD_PAGE_BUTTON.hover} before:absolute before:left-1/2 before:top-1/2 before:size-[var(--add-hit)] before:-translate-x-1/2 before:-translate-y-1/2 before:content-[''] ${FOCUS}`}
+    style={{
+      ...PLACEMENT_STYLE[placement],
+      zIndex: BOOK_LAYERS.flags,
+      width: ADD_PAGE_BUTTON.size,
+      height: ADD_PAGE_BUTTON.size,
+    } as CSSProperties}
+  >
+    <Plus aria-hidden="true" width={ADD_PAGE_BUTTON.iconSize} height={ADD_PAGE_BUTTON.iconSize} />
+  </button>
+);
+
+function LayoutChoices({ onBack, onPick }: { onBack(): void; onPick(layoutId: string): void }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <button type="button" data-testid="add-page-back" onClick={onBack} className={`${ROW} text-[13px] text-[var(--book-ink-3)]`}>
+        <ChevronLeft aria-hidden="true" width={16} height={16} />
+        {t('book.pages.add.back')}
+      </button>
+      <div className="grid max-h-[46dvh] grid-cols-3 gap-1.5 overflow-y-auto p-1">
+        {LAYOUTS.filter((layout) => !layout.internal).map((layout) => (
+          <button
+            key={layout.id}
+            type="button"
+            data-testid={`add-page-layout-${layout.id}`}
+            onClick={() => onPick(layout.id)}
+            className={`flex flex-col items-center gap-1 rounded-lg border-0 bg-transparent px-1 pb-1.5 pt-2 hover:bg-[var(--book-brass-soft)] ${FOCUS}`}
+          >
+            <LayoutThumbnail layout={layout} />
+            <span className="line-clamp-2 break-words text-center text-[11px] leading-[1.2] text-[var(--book-ink-2)] [overflow-wrap:anywhere]">{t(`book.layouts.${layout.name}`)}</span>
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+
+interface AddChoicesProps {
+  page: number | null;
+  restorable: readonly RestorableDay[];
+  onLayouts(): void;
+  onBlank(): void;
+  onRestore(dayKey: string): void;
+}
+
+function AddChoices({ page, restorable, onLayouts, onBlank, onRestore }: AddChoicesProps) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <h5 className="m-0 px-2.5 pb-1 pt-1.5 text-xs font-semibold text-[var(--book-ink-3)]">{t('book.pages.add.after', { page: page ?? '' })}</h5>
+      <button type="button" data-testid="add-page-layout" onClick={onLayouts} className={ROW}>
+        <LayoutGrid aria-hidden="true" width={17} height={17} className="shrink-0" />
+        {t('book.pages.add.layout')}
+      </button>
+      <button type="button" data-testid="add-page-blank" onClick={onBlank} className={ROW}>
+        <StickyNote aria-hidden="true" width={17} height={17} className="shrink-0" />
+        {t('book.pages.add.blank')}
+      </button>
+      {restorable.length > 0 && (
+        <>
+          <hr className="mx-1 my-1.5 h-px border-0 bg-[var(--book-rule)]" />
+          <h5 className="m-0 px-2.5 pb-1 pt-1.5 text-xs font-semibold text-[var(--book-ink-3)]">{t('book.pages.add.restore')}</h5>
+          {restorable.map((day) => (
+            <button
+              key={day.dayId}
+              type="button"
+              data-testid={`restore-day-${day.dayId}`}
+              onClick={() => onRestore(day.dayId)}
+              className={ROW}
+            >
+              <Undo2 aria-hidden="true" width={17} height={17} className="shrink-0" />
+              <span className="min-w-0 flex-1 break-words">
+                {day.label}
+                {day.after && <small className="block text-xs font-normal text-[var(--book-ink-3)]">{t('book.pages.add.restoreAfter', { title: day.after })}</small>}
+              </span>
+            </button>
+          ))}
+        </>
+      )}
+    </>
+  );
+}
+
 export function PageAddButton({ placement, after, restorable, onAdd, onRestore }: Props) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -66,100 +175,23 @@ export function PageAddButton({ placement, after, restorable, onAdd, onRestore }
       padding="menu"
       className="w-[264px]"
       trigger={
-        placement === 'sheet' ? (
-          <button
-            type="button"
-            data-testid="add-page-sheet"
-            aria-label={label}
-            title={label}
-            className={`flex shrink-0 flex-col items-center gap-1 border-0 bg-transparent p-0 text-[11px] font-medium text-[var(--book-ink-3)] ${FOCUS}`}
-          >
-            <span
-              className="grid place-items-center rounded-[3px] text-[var(--book-brass-ink)]"
-              style={{ width: PAGE_RAIL.boxW, height: PAGE_RAIL.boxH, border: `1.5px dashed ${open ? 'var(--book-brass)' : 'var(--book-pencil)'}` }}
-            >
-              <Plus aria-hidden="true" width={18} height={18} />
-            </span>
-            <span aria-hidden="true">{t('book.sheet.add')}</span>
-          </button>
-        ) : (
-          <button
-            type="button"
-            data-testid={placement === 'spine' ? 'add-page-spine' : 'add-page-fore-edge'}
-            data-no-book-swipe="true"
-            aria-label={label}
-            title={label}
-            className={`relative grid shrink-0 ${ADD_PAGE_BUTTON.hit[placement === 'spine' ? 'spine' : 'foreEdge']} place-items-center rounded-full p-0 ${ADD_PAGE_BUTTON.rest} ${open ? ADD_PAGE_BUTTON.active : ADD_PAGE_BUTTON.hover} before:absolute before:left-1/2 before:top-1/2 before:size-[var(--add-hit)] before:-translate-x-1/2 before:-translate-y-1/2 before:content-[''] ${FOCUS}`}
-            style={{
-              ...PLACEMENT_STYLE[placement],
-              zIndex: BOOK_LAYERS.flags,
-              width: ADD_PAGE_BUTTON.size,
-              height: ADD_PAGE_BUTTON.size,
-            } as CSSProperties}
-          >
-            <Plus aria-hidden="true" width={ADD_PAGE_BUTTON.iconSize} height={ADD_PAGE_BUTTON.iconSize} />
-          </button>
-        )
+        placement === 'sheet' ? sheetTrigger(label, t('book.sheet.add'), open) : bookTrigger(placement, label, open)
       }
     >
       <div data-no-book-swipe="true" onPointerDown={(event) => event.stopPropagation()}>
         {layouts ? (
-          <>
-            <button type="button" data-testid="add-page-back" onClick={() => setLayouts(false)} className={`${ROW} text-[13px] text-[var(--book-ink-3)]`}>
-              <ChevronLeft aria-hidden="true" width={16} height={16} />
-              {t('book.pages.add.back')}
-            </button>
-            <div className="grid max-h-[46dvh] grid-cols-3 gap-1.5 overflow-y-auto p-1">
-              {LAYOUTS.filter((layout) => !layout.internal).map((layout) => (
-                <button
-                  key={layout.id}
-                  type="button"
-                  data-testid={`add-page-layout-${layout.id}`}
-                  onClick={() => add(layout.id)}
-                  className={`flex flex-col items-center gap-1 rounded-lg border-0 bg-transparent px-1 pb-1.5 pt-2 hover:bg-[var(--book-brass-soft)] ${FOCUS}`}
-                >
-                  <LayoutThumbnail layout={layout} />
-                  <span className="line-clamp-2 break-words text-center text-[11px] leading-[1.2] text-[var(--book-ink-2)] [overflow-wrap:anywhere]">{t(`book.layouts.${layout.name}`)}</span>
-                </button>
-              ))}
-            </div>
-          </>
+          <LayoutChoices onBack={() => setLayouts(false)} onPick={add} />
         ) : (
-          <>
-            <h5 className="m-0 px-2.5 pb-1 pt-1.5 text-xs font-semibold text-[var(--book-ink-3)]">{t('book.pages.add.after', { page: after.number ?? '' })}</h5>
-            <button type="button" data-testid="add-page-layout" onClick={() => setLayouts(true)} className={ROW}>
-              <LayoutGrid aria-hidden="true" width={17} height={17} className="shrink-0" />
-              {t('book.pages.add.layout')}
-            </button>
-            <button type="button" data-testid="add-page-blank" onClick={() => add()} className={ROW}>
-              <StickyNote aria-hidden="true" width={17} height={17} className="shrink-0" />
-              {t('book.pages.add.blank')}
-            </button>
-            {restorable.length > 0 && (
-              <>
-                <hr className="mx-1 my-1.5 h-px border-0 bg-[var(--book-rule)]" />
-                <h5 className="m-0 px-2.5 pb-1 pt-1.5 text-xs font-semibold text-[var(--book-ink-3)]">{t('book.pages.add.restore')}</h5>
-                {restorable.map((day) => (
-                  <button
-                    key={day.dayId}
-                    type="button"
-                    data-testid={`restore-day-${day.dayId}`}
-                    onClick={() => {
-                      close();
-                      onRestore(day.dayId);
-                    }}
-                    className={ROW}
-                  >
-                    <Undo2 aria-hidden="true" width={17} height={17} className="shrink-0" />
-                    <span className="min-w-0 flex-1 break-words">
-                      {day.label}
-                      {day.after && <small className="block text-xs font-normal text-[var(--book-ink-3)]">{t('book.pages.add.restoreAfter', { title: day.after })}</small>}
-                    </span>
-                  </button>
-                ))}
-              </>
-            )}
-          </>
+          <AddChoices
+            page={after.number}
+            restorable={restorable}
+            onLayouts={() => setLayouts(true)}
+            onBlank={() => add()}
+            onRestore={(dayId) => {
+              close();
+              onRestore(dayId);
+            }}
+          />
         )}
       </div>
     </Popover>

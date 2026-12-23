@@ -18,6 +18,51 @@ interface Props {
   onClose(): void;
 }
 
+interface OptionProps {
+  option: (typeof FILL_MODE_OPTIONS)[number];
+  on: boolean;
+  onSelect(): void;
+  onKeyDown(event: KeyboardEvent): void;
+}
+
+function FillOption({ option, on, onSelect, onKeyDown }: OptionProps) {
+  const { t } = useTranslation();
+  const layout = findLayout(option.diagram.layoutId);
+  const Icon = option.icon;
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={on}
+      tabIndex={on ? 0 : -1}
+      data-testid={`fill-mode-${option.id}`}
+      onClick={onSelect}
+      onKeyDown={onKeyDown}
+      className={`relative flex flex-col items-stretch justify-start rounded-xl border-0 p-3.5 pb-4 text-left ${FOCUS}`}
+      style={{
+        background: on ? 'var(--book-green-soft)' : 'var(--book-pop)',
+        boxShadow: on ? 'inset 0 0 0 2px var(--book-green)' : 'inset 0 0 0 1px var(--book-rule-strong)',
+      }}
+    >
+      <span
+        aria-hidden="true"
+        className="absolute right-3.5 top-3.5 size-[18px] rounded-full"
+        style={{ boxShadow: on ? 'inset 0 0 0 5.5px var(--book-green)' : 'inset 0 0 0 1.5px var(--book-ink-3)' }}
+      />
+      <span className="mb-3 flex items-end gap-2" style={{ height: FILL_CARD.diagram.h + 6 }}>
+        {layout && <LayoutThumbnail layout={layout} width={FILL_CARD.diagram.w} height={FILL_CARD.diagram.h} outlined={option.diagram.outlined} />}
+        <span className="text-[11.5px] leading-[1.3] text-[var(--book-ink-3)]">{t(`book.fill.modes.${option.id}.who`)}</span>
+      </span>
+      <b className="flex items-center gap-[7px] text-base font-semibold">
+        <Icon aria-hidden="true" width={18} height={18} className="text-[var(--book-green-ink)]" />
+        {t(`book.fill.modes.${option.id}.name`)}
+      </b>
+      <span className="my-1 block text-[13px] font-semibold">{t(`book.fill.modes.${option.id}.line`)}</span>
+      <span className="block text-[13px] leading-[1.45] text-[var(--book-ink-2)]">{t(`book.fill.modes.${option.id}.body`)}</span>
+    </button>
+  );
+}
+
 export function FillModeCard({ open, chapterTitle, mode, counts, returnFocusTo, onSelect, onClose }: Props) {
   const { t } = useTranslation();
   const group = useRef<HTMLDivElement>(null);
@@ -51,44 +96,9 @@ export function FillModeCard({ open, chapterTitle, mode, counts, returnFocusTo, 
         </DialogTitle>
 
         <div ref={group} role="radiogroup" aria-label={t('book.fill.label')} className="grid gap-3 sm:grid-cols-3">
-          {FILL_MODE_OPTIONS.map((option, index) => {
-            const on = option.id === mode;
-            const layout = findLayout(option.diagram.layoutId);
-            const Icon = option.icon;
-            return (
-              <button
-                key={option.id}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                tabIndex={on ? 0 : -1}
-                data-testid={`fill-mode-${option.id}`}
-                onClick={() => onSelect(option.id)}
-                onKeyDown={(event) => move(event, index)}
-                className={`relative flex flex-col items-stretch justify-start rounded-xl border-0 p-3.5 pb-4 text-left ${FOCUS}`}
-                style={{
-                  background: on ? 'var(--book-green-soft)' : 'var(--book-pop)',
-                  boxShadow: on ? 'inset 0 0 0 2px var(--book-green)' : 'inset 0 0 0 1px var(--book-rule-strong)',
-                }}
-              >
-                <span
-                  aria-hidden="true"
-                  className="absolute right-3.5 top-3.5 size-[18px] rounded-full"
-                  style={{ boxShadow: on ? 'inset 0 0 0 5.5px var(--book-green)' : 'inset 0 0 0 1.5px var(--book-ink-3)' }}
-                />
-                <span className="mb-3 flex items-end gap-2" style={{ height: FILL_CARD.diagram.h + 6 }}>
-                  {layout && <LayoutThumbnail layout={layout} width={FILL_CARD.diagram.w} height={FILL_CARD.diagram.h} outlined={option.diagram.outlined} />}
-                  <span className="text-[11.5px] leading-[1.3] text-[var(--book-ink-3)]">{t(`book.fill.modes.${option.id}.who`)}</span>
-                </span>
-                <b className="flex items-center gap-[7px] text-base font-semibold">
-                  <Icon aria-hidden="true" width={18} height={18} className="text-[var(--book-green-ink)]" />
-                  {t(`book.fill.modes.${option.id}.name`)}
-                </b>
-                <span className="my-1 block text-[13px] font-semibold">{t(`book.fill.modes.${option.id}.line`)}</span>
-                <span className="block text-[13px] leading-[1.45] text-[var(--book-ink-2)]">{t(`book.fill.modes.${option.id}.body`)}</span>
-              </button>
-            );
-          })}
+          {FILL_MODE_OPTIONS.map((option, index) => (
+            <FillOption key={option.id} option={option} on={option.id === mode} onSelect={() => onSelect(option.id)} onKeyDown={(event) => move(event, index)} />
+          ))}
         </div>
 
         <ul className="m-0 mt-4 grid list-none gap-1.5 p-0 text-[13px] text-[var(--book-ink-2)]">

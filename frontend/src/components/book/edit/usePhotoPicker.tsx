@@ -23,9 +23,8 @@ interface Upload {
   attachmentId?: string;
 }
 
-export function usePhotoPicker({ trips, uploadPhoto }: Options) {
-  const [request, setRequest] = useState<PhotoPickRequest | null>(null);
-  const [fitting, setFitting] = useState<PhotoFitRequest | null>(null);
+/** The one upload on its way, with its preview url. */
+function useUpload(uploadPhoto: Options['uploadPhoto']) {
   const [upload, setUpload] = useState<Upload | null>(null);
   const uploadUrl = upload?.url;
   useEffect(() => () => {
@@ -33,6 +32,25 @@ export function usePhotoPicker({ trips, uploadPhoto }: Options) {
   }, [uploadUrl]);
   const uploaded = useRef<string | undefined>(undefined);
   uploaded.current = upload?.attachmentId;
+
+  const send = async (tripId: string, file: File, url: string) => {
+    setUpload({ file, url, status: 'busy' });
+    // Leaving the step drops its upload state, so a late answer finds another url and changes nothing.
+    const settle = (change: Partial<Upload>) => setUpload((now) => (now?.url === url ? { ...now, ...change } : now));
+    try {
+      settle({ status: 'done', attachmentId: (await uploadPhoto(tripId, file)).id });
+    } catch {
+      settle({ status: 'failed' });
+    }
+  };
+
+  return { upload, uploaded, setUpload, send };
+}
+
+export function usePhotoPicker({ trips, uploadPhoto }: Options) {
+  const [request, setRequest] = useState<PhotoPickRequest | null>(null);
+  const [fitting, setFitting] = useState<PhotoFitRequest | null>(null);
+  const { upload, uploaded, setUpload, send } = useUpload(uploadPhoto);
 
   const trip = request ? trips.find((t) => t.tripId === request.tripId) : undefined;
   const dayPhotos = trip && request?.dayId ? imagesForScope(trip, 'day', request.dayId, request.dayNumber) : [];
@@ -61,17 +79,6 @@ export function usePhotoPicker({ trips, uploadPhoto }: Options) {
     });
   };
 
-  const send = async (current: PhotoPickRequest, file: File, url: string) => {
-    setUpload({ file, url, status: 'busy' });
-    // Leaving the step drops its upload state, so a late answer finds another url and changes nothing.
-    const settle = (change: Partial<Upload>) => setUpload((now) => (now?.url === url ? { ...now, ...change } : now));
-    try {
-      settle({ status: 'done', attachmentId: (await uploadPhoto(current.tripId, file)).id });
-    } catch {
-      settle({ status: 'failed' });
-    }
-  };
-
   const pick = (id: string) => {
     if (!request) return;
     if (!request.into) {
@@ -84,7 +91,7 @@ export function usePhotoPicker({ trips, uploadPhoto }: Options) {
   const takeFile = (file: File) => {
     const url = URL.createObjectURL(file);
     fitInto(request!, url, file.name, () => uploaded.current);
-    void send(request!, file, url);
+    void send(request!.tripId, file, url);
   };
 
   const dialog: ReactNode = (
@@ -102,7 +109,7 @@ export function usePhotoPicker({ trips, uploadPhoto }: Options) {
       <PhotoFitDialog
         subject={fitting?.subject ?? null}
         upload={upload?.status}
-        onRetry={() => request && upload && void send(request, upload.file, upload.url)}
+        onRetry={() => request && upload && void send(request.tripId, upload.file, upload.url)}
         onBack={request ? leaveFit : undefined}
         onDone={(result) => {
           if (!request) leaveFit();
