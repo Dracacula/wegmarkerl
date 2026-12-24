@@ -29,19 +29,7 @@ public static class SessionAuthHelper
             : existingCsrfToken;
         var now = DateTimeOffset.UtcNow;
 
-        var claims = new List<Claim>
-        {
-            new(ClaimTypes.NameIdentifier, user.Id.ToString()),
-            new(ClaimTypes.Email, user.Email),
-            new(ClaimTypes.Name, user.DisplayName),
-            new(ClaimTypes.Role, user.Role.ToString()),
-            new(CsrfClaimType, csrfToken),
-            new(SecurityStampClaimType, user.SecurityStamp),
-            new(AuthTimeClaimType, now.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture))
-        };
-
-        var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-        var principal = new ClaimsPrincipal(identity);
+        var principal = CreatePrincipal(user, csrfToken, now, CookieAuthenticationDefaults.AuthenticationScheme);
 
         await context.SignInAsync(
             CookieAuthenticationDefaults.AuthenticationScheme,
@@ -55,6 +43,21 @@ public static class SessionAuthHelper
             });
 
         return csrfToken;
+    }
+
+    public static ClaimsPrincipal CreatePrincipal(User user, string csrfToken, DateTimeOffset authTime, string scheme)
+    {
+        Claim[] claims =
+        [
+            new(ClaimTypes.NameIdentifier, user.Id.ToString()),
+            new(ClaimTypes.Email, user.Email),
+            new(ClaimTypes.Name, user.DisplayName),
+            new(ClaimTypes.Role, user.Role.ToString()),
+            new(CsrfClaimType, csrfToken),
+            new(SecurityStampClaimType, user.SecurityStamp),
+            new(AuthTimeClaimType, authTime.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture))
+        ];
+        return new ClaimsPrincipal(new ClaimsIdentity(claims, scheme));
     }
 
     public static Guid GetRequiredUserId(ClaimsPrincipal user)

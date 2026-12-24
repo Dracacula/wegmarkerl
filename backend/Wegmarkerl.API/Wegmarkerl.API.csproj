@@ -11,6 +11,7 @@
     <ProjectReference Include="..\Wegmarkerl.Entities\Wegmarkerl.Entities.csproj" />
     <ProjectReference Include="..\Wegmarkerl.Businesslogic\Wegmarkerl.Businesslogic.csproj" />
     <ProjectReference Include="..\Wegmarkerl.DataAccess\Wegmarkerl.DataAccess.csproj" />
+    <ProjectReference Include="..\Wegmarkerl.DataAccess.Sqlite\Wegmarkerl.DataAccess.Sqlite.csproj" />
   </ItemGroup>
 
 </Project>

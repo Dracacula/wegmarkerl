@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Wegmarkerl.DataAccess.Interfaces;
 using Wegmarkerl.Entities;
 using Wegmarkerl.Entities.Helpers;
@@ -11,7 +13,7 @@ public sealed class DatabaseInitializer(WegmarkerlDbContext db, ISettingsStore s
     {
         if (db.Database.IsSqlite())
         {
-            await db.Database.EnsureCreatedAsync(cancellationToken);
+            await PrepareSqliteAsync(cancellationToken);
         }
         else
         {
@@ -20,6 +22,20 @@ public sealed class DatabaseInitializer(WegmarkerlDbContext db, ISettingsStore s
 
         await SeedDefaultCategoriesAsync(cancellationToken);
         await settingsStore.EnsureDefaultsAsync(cancellationToken);
+    }
+
+    private async Task PrepareSqliteAsync(CancellationToken cancellationToken)
+    {
+        // A connection set up without the SQLite migrations (tests in memory) only needs the current schema.
+        if (db.GetService<IMigrationsAssembly>().Assembly == typeof(WegmarkerlDbContext).Assembly)
+        {
+            await db.Database.EnsureCreatedAsync(cancellationToken);
+            return;
+        }
+
+        // EF waits for this table forever when the process died during an upgrade. The file has only one user, this process.
+        await db.Database.ExecuteSqlRawAsync("DROP TABLE IF EXISTS \"__EFMigrationsLock\";", cancellationToken);
+        await db.Database.MigrateAsync(cancellationToken);
     }
 
     private async Task SeedDefaultCategoriesAsync(CancellationToken cancellationToken)

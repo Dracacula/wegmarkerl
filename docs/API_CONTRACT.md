@@ -4,7 +4,8 @@ All routes are prefixed with `/api`. JSON uses `camelCase` and strict numbers (`
 Auth uses HTTP-only session cookie (`wegmarkerl_session`) + `X-CSRF-Token` header on mutating requests (returned in `/api/auth/me` & `/api/auth/csrf`).
 
 ## Auth & Users (`/api/auth`)
-- `GET /api/auth/status` → `{ hasUsers: boolean, allowLocalRegistration: boolean, oidcEnabled: boolean, oidcDisplayName: string }`
+- `GET /api/auth/status` → `{ hasUsers: boolean, allowLocalRegistration: boolean, oidcEnabled: boolean, oidcDisplayName: string, singleUser: boolean }`
+  - `singleUser` is true when the server runs for one person without accounts (`Wegmarkerl:SingleUser`, used by the Android app). Every request then needs the cookie `wegmarkerl_app` with the access key, otherwise it gets an empty `403`; `GET /api/auth/me` always answers with the owner.
 - `GET /api/auth/me` → `200 { id, email, displayName, role: "Admin"|"User", locale: "en"|"de", csrfToken, atlasWaiting }` or `401`
 - `POST /api/auth/register` `{ email, displayName, password, inviteToken?, setupToken? }` → `201` (sets session cookie; first user becomes `Admin` and must send the setup token from the server log or `Wegmarkerl:SetupToken`, else `403`)
 - `POST /api/auth/login` `{ email, password }` → `200` (sets session cookie)
