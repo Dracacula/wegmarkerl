@@ -38,7 +38,7 @@ const unixLines = (text: string) => text.replace(/\r\n/g, '\n').trim();
 /** The old private note as far as the chapter holds it, edited or not. */
 export const privateNoteIn = (doc: JournalDocumentV2 | undefined): string =>
   noteElements(doc)
-    .filter((note) => note.legacyNote || note.legacyNoteEdited)
+    .filter((note) => note.legacyNote)
     .map((note) => note.text.trim())
     .filter(Boolean)
     .join(' ');

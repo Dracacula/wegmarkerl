@@ -34,7 +34,7 @@ const FIELDS: Record<string, readonly unknown[]> = {
   zIndex: [3.6, -5],
   locked: [true],
   slotId: ['slot', ' slot '],
-  legacyNote: [true],
+  legacyNote: ['private'],
   dayId: ['d1', ' d1 '],
   dayNumber: [2, 0, -1],
   scope: ['day', 'all'],

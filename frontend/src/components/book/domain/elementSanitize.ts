@@ -23,6 +23,7 @@ import {
 } from '@/components/book/config/elementStyles';
 import { CHAPTER_LIMITS, ELEMENT_LIMITS, MIN_VISIBLE_FRACTION } from '../config/stage';
 import {
+  LEGACY_NOTE_MARKS,
   STICKER_COLOR_VARIANT_IDS,
   STICKER_IDS,
   type ChecklistItem,
@@ -350,8 +351,7 @@ function normalizeElement(
     obj.slotId.length <= ELEMENT_LIMITS.idChars
       ? obj.slotId
       : undefined;
-  const legacyNote = obj.legacyNote === true ? true : undefined;
-  const legacyNoteEdited = obj.legacyNoteEdited === true ? true : undefined;
+  const legacyNote = oneOf(obj.legacyNote, LEGACY_NOTE_MARKS, undefined);
 
   const base = {
     id,
@@ -364,7 +364,6 @@ function normalizeElement(
     ...(locked ? { locked } : {}),
     ...(slotId ? { slotId } : {}),
     ...(legacyNote ? { legacyNote } : {}),
-    ...(legacyNoteEdited ? { legacyNoteEdited } : {}),
   };
 
   if (!Object.hasOwn(NORMALIZERS, type)) return null;

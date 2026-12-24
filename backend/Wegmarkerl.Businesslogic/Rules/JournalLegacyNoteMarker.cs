@@ -3,14 +3,8 @@ namespace Wegmarkerl.Businesslogic.Rules;
 // The legacy note is private and README promises journal notes are never shared. Only the server removes the marker.
 public static class JournalLegacyNoteMarker
 {
-    public static void Mark(JournalElementDoc note)
-    {
-        if (!string.IsNullOrEmpty(note.Text))
-        {
-            note.LegacyNote = true;
-            note.LegacyNoteEdited = null;
-        }
-    }
+    public static void Mark(JournalElementDoc note) =>
+        note.LegacyNote = string.IsNullOrEmpty(note.Text) ? null : JournalLegacyNoteMarks.Private;
 
     /// <summary>The note a legacy save may write to: one it filled before, else the opener's still empty note. Never text written in the book.</summary>
     public static JournalElementDoc? FindSyncTarget(JournalDocument doc)
@@ -19,7 +13,7 @@ public static class JournalLegacyNoteMarker
             .SelectMany(p => (p.Elements ?? []).Select(e => (Page: p, Element: e)))
             .Where(n => n.Element.Type == JournalElementTypes.Note)
             .ToList();
-        return notes.Find(n => n.Element.LegacyNote == true).Element
+        return notes.Find(n => n.Element.LegacyNote == JournalLegacyNoteMarks.Private).Element
             ?? notes.Find(n => n.Page.Kind == JournalPageKinds.Opener && string.IsNullOrEmpty(n.Element.Text)).Element;
     }
 
@@ -27,7 +21,7 @@ public static class JournalLegacyNoteMarker
     public static IReadOnlyList<string> LeaveOut(JournalDocument doc)
     {
         var removed = new List<string>();
-        foreach (var element in doc.Pages.SelectMany(p => p.Elements ?? []).Where(e => e.LegacyNote == true || e.LegacyNoteEdited == true))
+        foreach (var element in doc.Pages.SelectMany(p => p.Elements ?? []).Where(e => e.LegacyNote is not null))
         {
             if (!string.IsNullOrWhiteSpace(element.Text))
             {
@@ -36,7 +30,6 @@ public static class JournalLegacyNoteMarker
 
             element.Text = string.Empty;
             element.LegacyNote = null;
-            element.LegacyNoteEdited = null;
         }
 
         return removed;
@@ -78,19 +71,28 @@ public static class JournalLegacyNoteMarker
     {
         var storedMarked = (stored?.Pages ?? [])
             .SelectMany(p => p.Elements)
-            .Where(e => e.LegacyNote == true || e.LegacyNoteEdited == true)
+            .Where(e => e.LegacyNote is not null)
             .GroupBy(e => e.Id, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
 
         foreach (var element in incoming.Pages.SelectMany(p => p.Elements))
         {
-            var known = storedMarked.TryGetValue(element.Id, out var storedNote);
-            var unedited = known && storedNote!.LegacyNote == true
-                ? string.Equals(element.Text ?? string.Empty, storedNote.Text ?? string.Empty, StringComparison.Ordinal)
-                : element.LegacyNote == true;
-            var edited = !unedited && (known || element.LegacyNoteEdited == true) && !string.IsNullOrWhiteSpace(element.Text);
-            element.LegacyNote = unedited ? true : null;
-            element.LegacyNoteEdited = edited ? true : null;
+            if (storedMarked.TryGetValue(element.Id, out var storedNote))
+            {
+                element.LegacyNote = storedNote.LegacyNote == JournalLegacyNoteMarks.Private
+                    ? MarkAfterSave(element, storedNote)
+                    : element.LegacyNote ?? JournalLegacyNoteMarks.Edited;
+            }
+
+            if (element.LegacyNote == JournalLegacyNoteMarks.Edited && string.IsNullOrWhiteSpace(element.Text))
+            {
+                element.LegacyNote = null;
+            }
         }
     }
+
+    private static string MarkAfterSave(JournalElementDoc incoming, JournalElementDoc storedPrivate) =>
+        string.Equals(incoming.Text ?? string.Empty, storedPrivate.Text ?? string.Empty, StringComparison.Ordinal)
+            ? JournalLegacyNoteMarks.Private
+            : JournalLegacyNoteMarks.Edited;
 }

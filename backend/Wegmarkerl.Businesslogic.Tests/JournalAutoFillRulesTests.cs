@@ -607,7 +607,7 @@ public sealed class JournalAutoFillRulesTests
         var actualWords = string.Join(" ", spill.Select(n => n.Text)).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
         Assert.Equal(expectedWords, actualWords);
         Assert.All(spill, n => Assert.True(n.Text!.Length <= JournalDocumentValidator.MaxNoteTextLength));
-        Assert.All(spill, n => Assert.True(n.LegacyNote));
+        Assert.All(spill, n => Assert.Equal(JournalLegacyNoteMarks.Private, n.LegacyNote));
 
         var blank = Fill(null, Ctx([Day(1, new DateOnly(2026, 5, 1))]));
         Assert.All(blank.Pages.SelectMany(p => p.Elements).Where(e => e.Type == "note"), n => Assert.Null(n.LegacyNote));

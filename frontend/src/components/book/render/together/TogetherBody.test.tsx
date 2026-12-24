@@ -45,7 +45,7 @@ interface Setup {
 }
 
 function setup({ role = 'Editor', sharing = {}, own = true, outcome = 'ok', notes = [] }: Setup = {}) {
-  const elements = notes.map(([text, mark], index) => ({ id: `n${index}`, type: 'note', text, ...(mark && { [mark === true ? 'legacyNote' : 'legacyNoteEdited']: true }) }));
+  const elements = notes.map(([text, mark], index) => ({ id: `n${index}`, type: 'note', text, ...(mark && { legacyNote: mark === true ? 'private' : mark }) }));
   const membership = { docOf: vi.fn(() => ({ pages: [{ id: 'p', elements }] }) as unknown as JournalDocumentV2), setSharing: vi.fn(async () => outcome), answer: vi.fn(async () => outcome), takeCopy: vi.fn(async () => outcome) };
   const trip = { tripId: 't', role, ownerDisplayName: 'Lena', sharing: sharingDto(sharing), activeChapter: own ? { id: 'c' } : null } as JournalTripDto;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

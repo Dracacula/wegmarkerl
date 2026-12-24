@@ -53,7 +53,7 @@ const sticker = (id: string, x: number): JournalElement =>
   ({ id, type: 'sticker', stickerId: 'sunburst', x, y: 10, w: 10, h: 10, rotation: 0, zIndex: 1 }) as JournalElement;
 
 const legacyNote = {
-  id: 'legacy', type: 'note', text: LEGACY_TEXT, fontScale: 1, x: 10, y: 40, w: 50, h: 20, rotation: 0, zIndex: 2, legacyNote: true,
+  id: 'legacy', type: 'note', text: LEGACY_TEXT, fontScale: 1, x: 10, y: 40, w: 50, h: 20, rotation: 0, zIndex: 2, legacyNote: 'private',
 } as JournalElement;
 
 function chapterJson(pages?: JournalPageDocV2[]): string {
@@ -212,7 +212,7 @@ describe('useBook chapter sync', () => {
     const sent = JSON.parse(savedChapterJson());
     const note = sent.pages[1].elements.find((el: { id: string }) => el.id === 'legacy');
     expect(note.text).toBe(LEGACY_TEXT);
-    expect(note.legacyNote).toBe(true);
+    expect(note.legacyNote).toBe('private');
     expect(sent.pages[1].elements.find((el: { id: string }) => el.id === 's1').x).toBe(33);
     expect(mocks.saveChapter).toHaveBeenCalledWith(TRIP, expect.objectContaining({ chapterId: 'ch-1', expectedRevision: 1 }));
   });
@@ -224,7 +224,7 @@ describe('useBook chapter sync', () => {
     act(() => result.current.history.undo());
     await act(() => result.current.chapter(TRIP)!.flush());
     const note = JSON.parse(savedChapterJson(0)).pages[1].elements.find((el: { id: string }) => el.id === 'legacy');
-    expect(note).toMatchObject({ text: LEGACY_TEXT, legacyNote: true });
+    expect(note).toMatchObject({ text: LEGACY_TEXT, legacyNote: 'private' });
   });
 
   it('an edited migrated note stays shareable on later saves, and undoing the edit makes it private again', async () => {
@@ -239,14 +239,12 @@ describe('useBook chapter sync', () => {
     write('now public, twice');
     act(() => result.current.history.commit('text'));
     await act(() => result.current.chapter(TRIP)!.flush());
-    expect(sentNote()).toMatchObject({ text: 'now public, twice', legacyNoteEdited: true });
-    expect(sentNote().legacyNote).toBeUndefined();
+    expect(sentNote()).toMatchObject({ text: 'now public, twice', legacyNote: 'edited' });
 
     act(() => result.current.history.undo());
     act(() => result.current.history.undo());
     await act(() => result.current.chapter(TRIP)!.flush());
-    expect(sentNote()).toMatchObject({ text: LEGACY_TEXT, legacyNote: true });
-    expect(sentNote().legacyNoteEdited).toBeUndefined();
+    expect(sentNote()).toMatchObject({ text: LEGACY_TEXT, legacyNote: 'private' });
   });
 
   it('a save refused because of a server fill is combined with it and sent again', async () => {
@@ -513,7 +511,7 @@ describe('useBook header band', () => {
 describe('undo after the chapter became shared', () => {
   const SECRET = 'Door code 4417';
   const notes = (ids: readonly string[], text: string) =>
-    ids.map((id) => ({ ...legacyNote, id, text: text && `${text} ${id}`, legacyNote: text ? true : undefined }) as JournalElement);
+    ids.map((id) => ({ ...legacyNote, id, text: text && `${text} ${id}`, legacyNote: text ? 'private' : undefined }) as JournalElement);
   const pages = (elements: JournalElement[]): JournalPageDocV2[] => [{ id: 'd0', kind: 'day', dayId: DAY0, dayNumber: 1, arrangedBy: 'user', elements }];
 
   it('never brings the left-out private note back, not even through a step from before', async () => {
