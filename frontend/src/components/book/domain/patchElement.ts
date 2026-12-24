@@ -2,10 +2,9 @@ import type { JournalDocumentV2, JournalElement } from './chapterDocument';
 
 /** The server never puts a migrated note on a link. Its marker goes with the old text, so an undo brings both back. An emptied note is no old note any more. */
 function withFittingMarker(before: JournalElement, after: JournalElement): JournalElement {
-  if (before.type !== 'note' || after.type !== 'note' || after.text === before.text) return after;
-  if (!after.legacyNote && !after.legacyNoteEdited) return after;
-  const { legacyNote: _unedited, legacyNoteEdited: _edited, ...rest } = after;
-  return rest.text.trim() ? { ...rest, legacyNoteEdited: true } : rest;
+  if (before.type !== 'note' || after.type !== 'note' || after.text === before.text || !after.legacyNote) return after;
+  const { legacyNote: _mark, ...rest } = after;
+  return rest.text.trim() ? { ...rest, legacyNote: 'edited' } : rest;
 }
 
 export function patchPageElement(

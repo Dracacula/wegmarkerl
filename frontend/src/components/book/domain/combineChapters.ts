@@ -17,8 +17,8 @@ interface Version {
 }
 
 const PLACE = ['pageId', 'x', 'y', 'w', 'h', 'rotation', 'slotId'];
-/** The markers keep an old private note off share links and out of a shared chapter, so they must never part from their text. */
-const TEXT = ['text', 'legacyNote', 'legacyNoteEdited'];
+/** The mark keeps an old private note off share links and out of a shared chapter, so it must never part from its text. */
+const TEXT = ['text', 'legacyNote'];
 const DAY = ['kind', 'dayId', 'dayNumber'];
 const OVERFLOW_NUDGE = 3;
 

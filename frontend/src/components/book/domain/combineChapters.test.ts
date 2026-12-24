@@ -78,14 +78,12 @@ describe('combining two versions of a chapter', () => {
   });
 
   it('keeps private text and its marker together', () => {
-    const start = edit('n1', { text: 'private', legacyNote: true })(base);
-    const rewritten = edit('n1', { text: 'public', legacyNote: undefined, legacyNoteEdited: true });
+    const start = edit('n1', { text: 'private', legacyNote: 'private' })(base);
+    const rewritten = edit('n1', { text: 'public', legacyNote: 'edited' });
     const moved = edit('n1', { x: 40 });
-    expect(find(sync(moved, rewritten, start), 'n1')).toMatchObject({ text: 'public', legacyNoteEdited: true, x: 40 });
-    expect(find(sync(moved, rewritten, start), 'n1')?.legacyNote).toBeUndefined();
+    expect(find(sync(moved, rewritten, start), 'n1')).toMatchObject({ text: 'public', legacyNote: 'edited', x: 40 });
     const undone = combineChapters(rewritten(start), start, moved(rewritten(start)), 'theirs');
-    expect(find(undone, 'n1')).toMatchObject({ text: 'private', legacyNote: true, x: 40 });
-    expect(find(undone, 'n1')?.legacyNoteEdited).toBeUndefined();
+    expect(find(undone, 'n1')).toMatchObject({ text: 'private', legacyNote: 'private', x: 40 });
   });
 });
 

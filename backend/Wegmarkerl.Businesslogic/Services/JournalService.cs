@@ -310,7 +310,6 @@ public sealed class JournalService(
         }
 
         note.Text = normalizedText;
-        note.LegacyNote = null;
         JournalLegacyNoteMarker.Mark(note);
         chapter.Write(JournalDocumentJson.Serialize(doc), timeProvider.GetUtcNow(), userId);
         await db.SaveChangesAsync(cancellationToken);

@@ -60,11 +60,11 @@ describe('commits mark the page user-arranged', () => {
   });
   it('text round-trips byte for byte, legacyNote included', () => {
     const text = ' \u00a0 line one \r\n\r\n\tline two   ';
-    const d = doc(page('p1', [note('a', { text, legacyNote: true } as Partial<JournalElement>)]));
+    const d = doc(page('p1', [note('a', { text, legacyNote: 'private' } as Partial<JournalElement>)]));
     const out = commitElement(d, 'p1', applyDrag(els(d, 'p1')[0], 1, 1));
     const el = els(out, 'p1')[0] as NoteElement;
     expect(el.text).toBe(text);
-    expect(el.legacyNote).toBe(true);
+    expect(el.legacyNote).toBe('private');
   });
 });
 

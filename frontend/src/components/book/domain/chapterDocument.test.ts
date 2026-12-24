@@ -102,24 +102,24 @@ describe('parseChapterDocument', () => {
           id: 'p1',
           kind: 'opener',
           arrangedBy: 'auto',
-          elements: [noteEl({ text, legacyNote: true })],
+          elements: [noteEl({ text, legacyNote: 'private' })],
         },
       ],
     });
 
     const doc = parseChapterDocument(json);
     const note = doc.pages[0].elements[0];
-    expect(note).toMatchObject({ type: 'note', legacyNote: true });
+    expect(note).toMatchObject({ type: 'note', legacyNote: 'private' });
     expect(note.type === 'note' && note.text).toBe(text);
 
     const again = parseChapterDocument(serializeChapterDocument(doc)).pages[0].elements[0];
     expect(again.type === 'note' && again.text).toBe(text);
-    expect(again.legacyNote).toBe(true);
+    expect(again.legacyNote).toBe('private');
   });
 
   it('keeps the mark of an edited old note, so sharing the chapter still asks', () => {
-    const elements = parseChapterDocument(JSON.stringify({ version: 2, pages: [{ id: 'p', kind: 'custom', elements: [noteEl({ text: 'edited', legacyNoteEdited: true }), noteEl({ id: 'own', legacyNoteEdited: 'yes' })] }] })).pages[0].elements;
-    expect(elements.map((element) => element.legacyNoteEdited)).toEqual([true, undefined]);
+    const elements = parseChapterDocument(JSON.stringify({ version: 2, pages: [{ id: 'p', kind: 'custom', elements: [noteEl({ text: 'edited', legacyNote: 'edited' }), noteEl({ id: 'own', legacyNote: 'yes' })] }] })).pages[0].elements;
+    expect(elements.map((element) => element.legacyNote)).toEqual(['edited', undefined]);
   });
 
   it('keeps the day a ticket belongs to, so a share link can hold it back until then', () => {

@@ -210,8 +210,8 @@ public static class JournalShareDocument
     {
         pages.RemoveAll(page =>
         {
-            var removed = page.Elements.RemoveAll(e => e.LegacyNote == true);
-            page.Elements.ForEach(e => e.LegacyNoteEdited = null);
+            var removed = page.Elements.RemoveAll(e => e.LegacyNote == JournalLegacyNoteMarks.Private);
+            page.Elements.ForEach(e => e.LegacyNote = null);
             return removed > 0 && page.Kind == JournalPageKinds.Custom && page.Elements.Count == 0;
         });
     }

@@ -52,6 +52,15 @@ public static class JournalFillModes
     };
 }
 
+public static class JournalLegacyNoteMarks
+{
+    /// <summary>Unedited: never on a share link.</summary>
+    public const string Private = "private";
+
+    /// <summary>The text was edited: share links show the note, but starting a shared chapter still asks.</summary>
+    public const string Edited = "edited";
+}
+
 public static class JournalPageKinds
 {
     public const string Opener = "opener";
@@ -340,11 +349,15 @@ public sealed class JournalElementDoc
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? StripStyle { get; set; }
 
-    /// <summary>Set on notes seeded from the pre-journal legacy note, which README promises is never shared. The server owns it: see <c>JournalLegacyNoteMarker</c>.</summary>
+    /// <summary>One of <see cref="JournalLegacyNoteMarks"/> on a note seeded from the pre-journal legacy note, which README promises is never shared. The server owns it: see <c>JournalLegacyNoteMarker</c>.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public bool? LegacyNote { get; set; }
+    [JsonConverter(typeof(JournalLegacyNoteMarkConverter))]
+    public string? LegacyNote { get; set; }
 
-    /// <summary>Takes the place of <see cref="LegacyNote"/> once the text was edited: share links show the note, but starting a shared chapter still asks.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public bool? LegacyNoteEdited { get; set; }
+    /// <summary>Read only, for trip archives and open tabs of release 0.4.0. Never replaces a mark that is already there, so private wins.</summary>
+    [JsonInclude]
+    private bool? LegacyNoteEdited
+    {
+        set => LegacyNote ??= value == true ? JournalLegacyNoteMarks.Edited : null;
+    }
 }

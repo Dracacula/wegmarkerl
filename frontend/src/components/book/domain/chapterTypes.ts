@@ -17,6 +17,9 @@ import type {
 import type { PhotoFit } from './photoFit';
 
 export const JOURNAL_SCHEMA_VERSION = 2;
+/** `private` never goes onto a link. `edited` does, but sharing the chapter still asks about it. */
+export const LEGACY_NOTE_MARKS = ['private', 'edited'] as const;
+export type LegacyNoteMark = (typeof LEGACY_NOTE_MARKS)[number];
 export const FILL_MODES = ['autopilot', 'assist', 'manual'] as const;
 export type FillMode = (typeof FILL_MODES)[number];
 export const PAGE_KINDS = ['opener', 'day', 'custom'] as const;
@@ -92,10 +95,8 @@ export interface JournalElementBase {
   zIndex: number;
   locked?: boolean;
   slotId?: string;
-  /** Server-owned: marks the note seeded from the pre-journal note. Never set or cleared by the client. */
-  legacyNote?: boolean;
-  /** Takes the place of `legacyNote` once the text was edited: links show the note, sharing the chapter still asks. */
-  legacyNoteEdited?: boolean;
+  /** Server-owned: marks the note seeded from the pre-journal note. The client only swaps it together with the text (`patchElement.ts`). */
+  legacyNote?: LegacyNoteMark;
 }
 
 export interface MapElement extends JournalElementBase {

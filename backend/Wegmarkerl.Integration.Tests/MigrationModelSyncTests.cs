@@ -12,6 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Wegmarkerl.API.Json;
 using Wegmarkerl.Businesslogic.Interfaces;
+using Wegmarkerl.Businesslogic.Rules;
 using Wegmarkerl.DataAccess.Interfaces;
 using Wegmarkerl.Entities.DTOs;
 using Wegmarkerl.Entities.Enums;
@@ -37,6 +38,7 @@ public sealed class MigrationModelSyncTests
     private const string JournalBookMigrationId = "20261217120000_JournalBook";
     private const string DayWeatherMigrationId = "20261217130000_DayWeather";
     private const string JournalMembershipMigrationId = "20261223143036_JournalMembership";
+    private const string JournalOldNoteMarkMigrationId = "20261224030000_JournalOldNoteMark";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -74,6 +76,7 @@ public sealed class MigrationModelSyncTests
         Assert.Contains(JournalBookMigrationId, migrationsAssembly.Migrations.Keys);
         Assert.Contains(DayWeatherMigrationId, migrationsAssembly.Migrations.Keys);
         Assert.Contains(JournalMembershipMigrationId, migrationsAssembly.Migrations.Keys);
+        Assert.Contains(JournalOldNoteMarkMigrationId, migrationsAssembly.Migrations.Keys);
         Assert.NotNull(migrationsAssembly.ModelSnapshot);
 
         var snapshotModel = runtimeInitializer.Initialize(migrationsAssembly.ModelSnapshot!.Model);
@@ -87,7 +90,7 @@ public sealed class MigrationModelSyncTests
             string.Join("\n", diffs.Select(op => $"- {op.GetType().Name}: {op}")));
 
         var latestMigrationId = migrationsAssembly.Migrations.Keys.OrderBy(k => k, StringComparer.Ordinal).Last();
-        Assert.Equal(JournalMembershipMigrationId, latestMigrationId);
+        Assert.Equal(JournalOldNoteMarkMigrationId, latestMigrationId);
         var latestMigration = migrationsAssembly.CreateMigration(
             migrationsAssembly.Migrations[latestMigrationId],
             context.Database.ProviderName!);
@@ -242,10 +245,17 @@ public sealed class MigrationModelSyncTests
             dayWeatherDiffs.Select(op => op.GetType()).OrderBy(t => t.Name),
             dayWeatherMigrationForDiff.UpOperations.Select(op => op.GetType()).OrderBy(t => t.Name));
 
-        var membershipDiffs = modelDiffer.GetDifferences(dayWeatherTargetModel, latestTargetModel);
+        var membershipMigration = migrationsAssembly.CreateMigration(
+            migrationsAssembly.Migrations[JournalMembershipMigrationId],
+            context.Database.ProviderName!);
+        var membershipTargetModel = runtimeInitializer.Initialize(membershipMigration.TargetModel).GetRelationalModel();
+        var membershipDiffs = modelDiffer.GetDifferences(dayWeatherTargetModel, membershipTargetModel);
         Assert.Equal(
             membershipDiffs.Select(op => op.GetType()).OrderBy(t => t.Name),
-            latestMigration.UpOperations.Where(op => op is not SqlOperation).Select(op => op.GetType()).OrderBy(t => t.Name));
+            membershipMigration.UpOperations.Where(op => op is not SqlOperation).Select(op => op.GetType()).OrderBy(t => t.Name));
+
+        Assert.Empty(modelDiffer.GetDifferences(membershipTargetModel, latestTargetModel));
+        Assert.All(latestMigration.UpOperations, op => Assert.IsType<SqlOperation>(op));
     }
 
     [Fact]
@@ -768,6 +778,66 @@ public sealed class MigrationModelSyncTests
 
             await migrator.MigrateAsync(DayWeatherMigrationId);
             await migrator.MigrateAsync();
+        }
+        finally
+        {
+            NpgsqlConnection.ClearAllPools();
+            await db.Database.EnsureDeletedAsync();
+        }
+    }
+
+    [Fact]
+    public async Task LivePostgres_UpgradeToJournalOldNoteMark_RewritesBothMarksAndNoText()
+    {
+        var baseConnectionString = Environment.GetEnvironmentVariable("WEGMARKERL_TEST_POSTGRES");
+        if (string.IsNullOrWhiteSpace(baseConnectionString))
+        {
+            return;
+        }
+
+        var options = new DbContextOptionsBuilder<WegmarkerlDbContext>()
+            .UseNpgsql(BuildIsolatedPostgresConnectionString(baseConnectionString, "oldnote"))
+            .Options;
+        await using var db = new WegmarkerlDbContext(options);
+        try
+        {
+            await db.Database.EnsureDeletedAsync();
+            var migrator = db.GetService<IMigrator>();
+            await migrator.MigrateAsync(JournalMembershipMigrationId);
+
+            const string typed = "typed: \"legacyNote\":true, \"legacyNoteEdited\":true";
+            string Chapter(string first, string second) => JournalDocumentJson.Serialize(new JournalDocument
+            {
+                Pages = [new JournalPageDoc { Id = "p", Kind = JournalPageKinds.Opener, Elements = [Element("first"), Element("second"), Element("own")] }]
+            }).Replace("\"id\":\"first\"", $"\"id\":\"first\",{first}", StringComparison.Ordinal)
+              .Replace("\"id\":\"second\"", $"\"id\":\"second\",{second}", StringComparison.Ordinal);
+            JournalElementDoc Element(string id) => new() { Id = id, Type = "note", Text = typed };
+
+            var now = new DateTimeOffset(2026, 8, 1, 10, 0, 0, TimeSpan.Zero);
+            var (owner, tripId, chapterId) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+            var before = Chapter("\"legacyNote\":true", "\"legacyNoteEdited\":true");
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO users ("Id", "Email", "DisplayName", "PasswordHash", "Role", "Locale", "IsActive", "IsBootstrapAdmin", "SecurityStamp", "RegisteredViaInviteId", "CreatedAt")
+                VALUES ({owner}, {"oldnote@wegmarkerl.test"}, {"Someone"}, NULL, {"User"}, {"en"}, {true}, {false}, {"stamp"}, NULL, {now})
+                """);
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO trips ("Id", "Title", "CreatedByUserId", "SharedJournalEnabled", "RowVersion", "CreatedAt", "UpdatedAt")
+                VALUES ({tripId}, {"Trip"}, {owner}, {false}, {1}, {now}, {now})
+                """);
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO journal_chapters ("Id", "TripId", "OwnerUserId", "State", "SchemaVersion", "DocumentJson", "Revision", "CreatedAt", "UpdatedAt")
+                VALUES ({chapterId}, {tripId}, {owner}, {"Active"}, {2}, {before}, {7}, {now}, {now})
+                """);
+
+            await migrator.MigrateAsync();
+
+            var after = await db.JournalChapters.AsNoTracking().SingleAsync();
+            Assert.Equal((7, now), (after.Revision, after.UpdatedAt));
+            Assert.Equal(Chapter("\"legacyNote\":\"private\"", "\"legacyNote\":\"edited\""), after.DocumentJson);
+            Assert.All(JournalDocumentJson.TryDeserialize(after.DocumentJson)!.Pages[0].Elements, e => Assert.Equal(typed, e.Text));
+
+            await migrator.MigrateAsync(JournalMembershipMigrationId);
+            Assert.Equal(before, (await db.JournalChapters.AsNoTracking().SingleAsync()).DocumentJson);
         }
         finally
         {
