@@ -22,6 +22,7 @@ public sealed class BackupService(
     CountryLookup countryLookup,
     ILogger<BackupService> logger)
 {
+    public const long MaxImportBytes = 104_857_600;
     private const int ZipFileBufferSize = 65536;
 
     public async Task<(Stream ZipStream, string FileName)> ExportTripZipAsync(

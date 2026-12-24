@@ -43,7 +43,8 @@ import {
 } from '@/components/ui';
 import { formatDateRange, getAppLocale } from '@/i18n';
 import { keepsTripsOnPhone } from '@/lib/androidApp';
-import { cacheTripForOffline, useOnlineStatus } from '@/lib/offline';
+import { useCanReachTrips } from '@/lib/connection';
+import { cacheTripForOffline } from '@/lib/offline';
 import { ImageEditorModal } from '@/components/media/ImageEditorModal';
 import { EditTripDialog } from '@/components/trips/EditTripDialog';
 import { PendingInvitations } from '@/components/trips/PendingInvitations';
@@ -352,7 +353,7 @@ export function TripsDashboard() {
   const queryClient = useQueryClient();
   const auth = useOptionalAuth();
   const { pushToast } = useToast();
-  const online = useOnlineStatus();
+  const online = useCanReachTrips();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const coverInputRef = useRef<HTMLInputElement>(null);
 

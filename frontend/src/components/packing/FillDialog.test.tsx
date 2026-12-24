@@ -15,8 +15,12 @@ import type {
 import { FillDialog } from './FillDialog';
 import { PackingPanel } from './PackingPanel';
 
+vi.mock('@/lib/connection', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/connection')>()),
+  useCanReachTrips: () => true,
+}));
+
 vi.mock('@/lib/offline', () => ({
-  useOnlineStatus: () => true,
   cachePackingForOffline: vi.fn(async () => {}),
   getCachedPacking: vi.fn(async () => null),
   cacheGroupPackingForOffline: vi.fn(async () => {}),

@@ -78,7 +78,6 @@ public sealed class SingleUserModeTests : IDisposable
         Assert.Equal("Admin", me.GetProperty("role").GetString());
         Assert.Equal("de", me.GetProperty("locale").GetString());
         Assert.False(string.IsNullOrEmpty(me.GetProperty("csrfToken").GetString()));
-        Assert.True(status.GetProperty("singleUser").GetBoolean());
         Assert.True(status.GetProperty("hasUsers").GetBoolean());
     }
 
@@ -131,15 +130,6 @@ public sealed class SingleUserModeTests : IDisposable
         (await client.PostAsync("/api/auth/logout", null)).EnsureSuccessStatusCode();
 
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/auth/me")).StatusCode);
-    }
-
-    [Fact]
-    public async Task ANormalServer_ReportsNoSingleUserMode()
-    {
-        await using var host = new WegmarkerlWebApplicationFactory();
-        var status = await host.CreateClient().GetFromJsonAsync<JsonElement>("/api/auth/status");
-
-        Assert.False(status.GetProperty("singleUser").GetBoolean());
     }
 
     private static async Task<JsonElement> AddCsrfAsync(HttpClient client)

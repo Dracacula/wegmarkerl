@@ -7,7 +7,7 @@ import type {
 } from './types';
 import { keepsTripsOnPhone } from './androidApp';
 import { api } from './api';
-import { canReachTrips, useInternetStatus } from './connection';
+import { canReachTrips, useCanReachTrips } from './connection';
 import { clearLastNonAtlasPath } from './sessionKeys';
 import { clearWeatherCache } from './weather';
 
@@ -458,13 +458,8 @@ export async function readAttachment(url: string): Promise<Blob> {
   return response.blob();
 }
 
-export function useOnlineStatus(): boolean {
-  const online = useInternetStatus();
-  return online || keepsTripsOnPhone();
-}
-
 export function useOfflineAttachmentUrl(url: string | null): string | null {
-  const online = useOnlineStatus();
+  const online = useCanReachTrips();
   const [offlineSrc, setOfflineSrc] = useState<string | null>(null);
 
   useEffect(() => {

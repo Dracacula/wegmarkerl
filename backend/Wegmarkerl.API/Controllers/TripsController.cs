@@ -47,7 +47,7 @@ public sealed class TripsController(TripService service, IConfiguration config) 
     }
 
     [HttpPost("import")]
-    [RequestSizeLimit(104_857_600)]
+    [RequestSizeLimit(BackupService.MaxImportBytes)]
     public async Task<IActionResult> Import([FromServices] BackupService backupService, CancellationToken ct)
     {
         var form = await Request.ReadFormAsync(ct);

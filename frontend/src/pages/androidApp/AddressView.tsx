@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { PageHeading } from '@/components/androidApp/PageHeading';
 import { Alert, Button, Input, Label } from '@/components/ui';
 import { androidApp, type AppState } from '@/lib/androidApp';
+import { CHECK_ERROR_KEYS } from './serverCheck';
 import { FoundCard } from './FoundCard';
 import { useReturnToPlace } from './places';
 import { useAddressCheck } from './useAddressCheck';
@@ -72,7 +73,7 @@ export function AddressView({ state, initialAddress }: { state: AppState; initia
           )}
           {phase.kind === 'error' && (
             <p id="server-address-error" role="alert" className="text-xs text-[var(--danger-ink)]">
-              {t(phase.messageKey, { host: phase.host })}
+              {t(CHECK_ERROR_KEYS[phase.outcome], { host: phase.host })}
             </p>
           )}
           {phase.kind === 'error' && phase.outcome === 'notEncrypted' && (

@@ -6,8 +6,7 @@ public sealed record AuthStatusDto(
     bool HasUsers,
     bool AllowLocalRegistration,
     bool OidcEnabled,
-    string OidcDisplayName,
-    bool SingleUser = false);
+    string OidcDisplayName);
 
 public sealed record UserMeDto(
     Guid Id,

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/app/AuthContext';
 import { useToast } from '@/components/ui';
-import { androidApp, type AppState } from '@/lib/androidApp';
+import { APP_PAGES_PATH, androidApp, type AppState } from '@/lib/androidApp';
 import { clearAllOfflineData } from '@/lib/offline';
 import { queryClient } from '@/lib/queryClient';
 
@@ -35,6 +35,6 @@ export function useReturnToPlace(state: AppState | null) {
   return useCallback(() => {
     if (!state) return;
     if (state.mode === 'server' && state.serverOrigin) androidApp.openServer(state.serverOrigin).catch(console.error);
-    else navigate(state.mode === 'new' ? '/app/start' : '/', { replace: true });
+    else navigate(state.mode === 'new' ? `${APP_PAGES_PATH}/start` : '/', { replace: true });
   }, [state, navigate]);
 }

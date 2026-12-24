@@ -5,7 +5,8 @@ import { Smartphone, WifiOff } from 'lucide-react';
 import { PageHeading } from '@/components/androidApp/PageHeading';
 import { AuthLayout } from '@/components/layout/AuthLayout';
 import { Button } from '@/components/ui';
-import { androidApp } from '@/lib/androidApp';
+import { OrDivider } from '@/components/layout/OrDivider';
+import { APP_PAGES_PATH, androidApp } from '@/lib/androidApp';
 import { useShowDeviceTrips } from './places';
 
 const FACTS = [
@@ -56,21 +57,14 @@ export function StartPage() {
         >
           {t('androidApp.start.useDevice')}
         </Button>
-        <div className="relative my-5 [@media(orientation:landscape)_and_(max-height:480px)]:my-4 text-center">
-          <div className="absolute inset-0 flex items-center">
-            <div className="w-full border-t border-[var(--border-subtle)]" />
-          </div>
-          <span className="relative px-2.5 text-xs text-[var(--ink-muted)] bg-[var(--surface)]">
-            {t('auth.orContinueWith')}
-          </span>
-        </div>
+        <OrDivider className="my-5 [@media(orientation:landscape)_and_(max-height:480px)]:my-4" />
         <p className="text-[13px] text-[var(--ink-muted)]">{t('androidApp.start.serverText')}</p>
         <Button
           variant="secondary"
           size="lg"
           className="w-full mt-3"
           disabled={switching}
-          onClick={() => navigate('/app/connect?view=address')}
+          onClick={() => navigate(`${APP_PAGES_PATH}/connect?view=address`)}
         >
           {t('androidApp.start.connect')}
         </Button>

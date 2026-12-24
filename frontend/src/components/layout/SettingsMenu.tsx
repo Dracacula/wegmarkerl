@@ -43,6 +43,7 @@ export function SettingsMenu({
 
   const password = useChangePasswordForm();
 
+  const hasAccounts = place === 'browser' || place === 'server';
   const showInstall = place === 'browser' && canInstall;
   const showCopyTrips = place === 'server' && Boolean(user) && (app?.phoneTrips ?? 0) > 0;
   const showAdminLink = !hideAdminLink && user?.role === 'Admin';
@@ -75,7 +76,7 @@ export function SettingsMenu({
           </>
         )}
 
-        {(place === 'browser' || place === 'server') && (user || place === 'server') && (
+        {hasAccounts && (user || place === 'server') && (
           <>
             {user && <AccountHeader user={user} />}
             {place === 'server' && <PlaceRow place="server" />}
@@ -87,7 +88,7 @@ export function SettingsMenu({
 
         {place === 'device' && <DeviceActions showServices={!hideAdminLink} />}
 
-        {(place === 'browser' || place === 'server') && (
+        {hasAccounts && (
           <>
             {hasActions && <MenuSeparator />}
 

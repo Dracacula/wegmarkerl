@@ -81,12 +81,11 @@ import {
   isTripPinnedOffline,
   removeCachedTrip,
   unpinOfflineTrip,
-  useOnlineStatus,
 } from '@/lib/offline';
 import { getInitials, makeToastError } from '@/lib/formatters';
 import { useBreakpoint } from '@/lib/useBreakpoint';
 import { keepsTripsOnPhone } from '@/lib/androidApp';
-import { usePhoneOffline } from '@/lib/connection';
+import { useCanReachTrips, usePhoneOffline } from '@/lib/connection';
 import { useTemperatureUnit, useTripDayWeather } from '@/lib/weather';
 import { formatDateRange, formatLocalDate, getAppLocale } from '@/i18n';
 import { AppHeader, BrandMark } from '@/components/layout/Shell';
@@ -154,7 +153,7 @@ export function TripWorkspace() {
   const queryClient = useQueryClient();
   const auth = useOptionalAuth();
   const { pushToast } = useToast();
-  const online = useOnlineStatus();
+  const online = useCanReachTrips();
   const phoneOffline = usePhoneOffline();
   const onPhone = keepsTripsOnPhone();
   const breakpoint = useBreakpoint();

@@ -25,8 +25,6 @@ public enum CopyOutcome
 /// <summary>Copies trips from the phone to the connected server, as an export here and an import there. The phone keeps them.</summary>
 public sealed class TripCopier(IServiceProvider phone, HttpClient http, string serverOrigin, Func<string?> serverCookies)
 {
-    private const long MaxImportBytes = 104_857_600;
-
     public async Task<IReadOnlyList<PhoneTrip>> ListAsync(CancellationToken cancellationToken = default)
     {
         await using var scope = phone.CreateAsyncScope();
@@ -53,7 +51,7 @@ public sealed class TripCopier(IServiceProvider phone, HttpClient http, string s
                 .ExportTripZipAsync(tripId, owner.Id, cancellationToken);
             await using (zip)
             {
-                if (zip.Length > MaxImportBytes) return CopyOutcome.TooLarge;
+                if (zip.Length > BackupService.MaxImportBytes) return CopyOutcome.TooLarge;
 
                 using var import = Request(HttpMethod.Post, "/api/trips/import");
                 import.Headers.Add("X-CSRF-Token", csrf);

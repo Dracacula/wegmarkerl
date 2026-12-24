@@ -18,8 +18,7 @@ public sealed class AuthService(
     IFileStorage fileStorage,
     SetupTokenProvider setupTokens,
     ShareTokenCache? shareTokenCache = null,
-    LoginThrottle? loginThrottle = null,
-    SingleUserOptions? singleUser = null)
+    LoginThrottle? loginThrottle = null)
 {
     private const int MaxPasswordLength = 128;
     private const string DummyPasswordHash = "v1.600000.AAAAAAAAAAAAAAAAAAAAAA==.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
@@ -34,8 +33,7 @@ public sealed class AuthService(
             hasUsers,
             settings.AllowLocalRegistration,
             settings.OidcEnabled,
-            settings.OidcDisplayName,
-            singleUser is not null);
+            settings.OidcDisplayName);
     }
 
     public async Task<User> RegisterAsync(RegisterRequest request, CancellationToken cancellationToken = default)

@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { PageHeading } from '@/components/androidApp/PageHeading';
 import { PlaceChip } from '@/components/androidApp/PlaceChip';
 import { Badge, Button } from '@/components/ui';
-import { androidApp, hostOf, type AppState } from '@/lib/androidApp';
+import { APP_PAGES_PATH, androidApp, hostOf, type AppState } from '@/lib/androidApp';
 import { useReturnToPlace, useSwitchToDevice } from './places';
 import { CHECK_ERROR_KEYS, checkServer } from './serverCheck';
 import { useLatestRun } from './useLatestRun';
@@ -69,15 +69,15 @@ export function PlaceView({ state }: { state: AppState }) {
     setServerError(null);
     const result = await checkServer(serverOrigin);
     if (!isCurrent()) return;
-    if (result.outcome === 'found' && result.origin) {
+    if (result.outcome === 'found') {
       androidApp.openServer(result.origin).catch(console.error);
       return;
     }
-    setServerError(CHECK_ERROR_KEYS[result.outcome === 'found' ? 'notWegmarkerl' : result.outcome]);
+    setServerError(CHECK_ERROR_KEYS[result.outcome]);
     setSwitching(null);
   };
 
-  const openAddress = () => navigate('/app/connect?view=address');
+  const openAddress = () => navigate(`${APP_PAGES_PATH}/connect?view=address`);
 
   const device = (
     <PlaceOption
@@ -104,7 +104,7 @@ export function PlaceView({ state }: { state: AppState }) {
             {t('androidApp.place.switchToDevice')}
           </Button>
           {phoneTrips >= 1 && (
-            <Button variant="ghost" size="lg" className="w-full mt-2" disabled={busy} onClick={() => navigate('/app/copy')}>
+            <Button variant="ghost" size="lg" className="w-full mt-2" disabled={busy} onClick={() => navigate(`${APP_PAGES_PATH}/copy`)}>
               {t('androidApp.menu.copyTrips')}
             </Button>
           )}

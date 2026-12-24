@@ -1,8 +1,7 @@
 import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installFakeApp, keepTripsOnPhone, removeFakeApp } from '@/test/fakeAndroidApp';
-import { canReachTrips, useInternetStatus } from './connection';
-import { useOnlineStatus } from './offline';
+import { canReachTrips, useCanReachTrips, useInternetStatus } from './connection';
 
 describe('trips without a connection', () => {
   beforeEach(() => {
@@ -15,7 +14,7 @@ describe('trips without a connection', () => {
 
   const read = () => ({
     trips: canReachTrips(),
-    editing: renderHook(() => useOnlineStatus()).result.current,
+    editing: renderHook(() => useCanReachTrips()).result.current,
     internet: renderHook(() => useInternetStatus()).result.current,
   });
 

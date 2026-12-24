@@ -32,8 +32,12 @@ let mockBreakpoint: 'phone' | 'tablet' | 'desktop' = 'phone';
 let mockCachedPacking: PackingListDto | null = null;
 let mockCachedGroupPacking: GroupPackingCardDto | null = null;
 
+vi.mock('@/lib/connection', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/connection')>()),
+  useCanReachTrips: () => mockOnline,
+}));
+
 vi.mock('@/lib/offline', () => ({
-  useOnlineStatus: () => mockOnline,
   cachePackingForOffline: vi.fn().mockResolvedValue(undefined),
   getCachedPacking: vi.fn(async () => mockCachedPacking),
   cacheGroupPackingForOffline: vi.fn().mockResolvedValue(undefined),

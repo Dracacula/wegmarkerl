@@ -5,7 +5,7 @@ import { PageHeading } from '@/components/androidApp/PageHeading';
 import { AuthLayout } from '@/components/layout/AuthLayout';
 import { Button } from '@/components/ui';
 import { formatLocalDate, getAppLocale } from '@/i18n';
-import { androidApp, hostOf, useAppState, type AppState } from '@/lib/androidApp';
+import { APP_PAGES_PATH, androidApp, hostOf, useAppState, type AppState } from '@/lib/androidApp';
 import { useSwitchToDevice } from './places';
 import { checkServer } from './serverCheck';
 import { useLatestRun } from './useLatestRun';
@@ -36,7 +36,7 @@ function Unreachable({ state }: { state: AppState }) {
     const result = await checkServer(serverOrigin);
     pending.current = false;
     if (!isCurrent()) return;
-    if (result.outcome === 'found' && result.origin) {
+    if (result.outcome === 'found') {
       androidApp.openServer(result.origin).catch(console.error);
       return;
     }
@@ -101,7 +101,7 @@ function Unreachable({ state }: { state: AppState }) {
         size="lg"
         className="w-full mt-3"
         disabled={switching}
-        onClick={() => navigate('/app/connect?view=address&from=unreachable')}
+        onClick={() => navigate(`${APP_PAGES_PATH}/connect?view=address&from=unreachable`)}
       >
         {t('androidApp.unreachable.changeServer')}
       </Button>

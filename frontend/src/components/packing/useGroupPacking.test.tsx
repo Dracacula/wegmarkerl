@@ -22,8 +22,12 @@ const mockOffline = vi.hoisted(() => ({
   getCachedGroupPacking: vi.fn(async (): Promise<GroupPackingCardDto | null> => null),
 }));
 
+vi.mock('@/lib/connection', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/connection')>()),
+  useCanReachTrips: () => mockOnline,
+}));
+
 vi.mock('@/lib/offline', () => ({
-  useOnlineStatus: () => mockOnline,
   cachePackingForOffline: mockOffline.cachePackingForOffline,
   cacheGroupPackingForOffline: mockOffline.cacheGroupPackingForOffline,
   getCachedGroupPacking: mockOffline.getCachedGroupPacking,

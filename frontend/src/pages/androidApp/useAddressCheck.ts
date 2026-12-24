@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { hostOf } from '@/lib/androidApp';
-import { CHECK_ERROR_KEYS, checkServer, typedHost, type FailedOutcome } from './serverCheck';
+import { checkServer, typedHost, type FailedOutcome } from './serverCheck';
 import { useLatestRun } from './useLatestRun';
 
 export type AddressPhase =
   | { kind: 'idle' }
   | { kind: 'checking'; host: string }
-  | { kind: 'error'; messageKey: string; host: string; outcome: FailedOutcome | 'empty' }
+  | { kind: 'error'; host: string; outcome: FailedOutcome | 'empty' }
   | { kind: 'found'; origin: string; host: string; version: string; encrypted: boolean };
 
 export function useAddressCheck(initialAddress: string) {
@@ -23,7 +23,7 @@ export function useAddressCheck(initialAddress: string) {
   const check = async (text: string) => {
     const typed = text.trim();
     if (!typed) {
-      setPhase({ kind: 'error', messageKey: 'androidApp.connect.errorEmpty', host: '', outcome: 'empty' });
+      setPhase({ kind: 'error', host: '', outcome: 'empty' });
       return;
     }
     const host = typedHost(typed);
@@ -31,12 +31,11 @@ export function useAddressCheck(initialAddress: string) {
     setPhase({ kind: 'checking', host });
     const result = await checkServer(typed);
     if (!isCurrent()) return;
-    if (result.outcome === 'found' && result.origin) {
+    if (result.outcome === 'found') {
       const { origin, version, encrypted } = result;
-      setPhase({ kind: 'found', origin, host: hostOf(origin), version: version ?? '', encrypted });
+      setPhase({ kind: 'found', origin, host: hostOf(origin), version, encrypted });
     } else {
-      const outcome = result.outcome === 'found' ? 'notWegmarkerl' : result.outcome;
-      setPhase({ kind: 'error', messageKey: CHECK_ERROR_KEYS[outcome], host, outcome });
+      setPhase({ kind: 'error', host, outcome: result.outcome });
     }
   };
 
