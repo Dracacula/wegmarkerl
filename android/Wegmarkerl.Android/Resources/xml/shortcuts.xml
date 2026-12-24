@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The way back when a connected server runs a version without the app's own menu entries. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+  <shortcut
+    android:shortcutId="place"
+    android:enabled="true"
+    android:icon="@mipmap/ic_launcher"
+    android:shortcutShortLabel="@string/shortcut_place">
+    <intent
+      android:action="android.intent.action.VIEW"
+      android:targetPackage="io.github.dracacula.wegmarkerl"
+      android:targetClass="io.github.dracacula.wegmarkerl.MainActivity">
+      <extra
+        android:name="page"
+        android:value="connect" />
+    </intent>
+  </shortcut>
+</shortcuts>

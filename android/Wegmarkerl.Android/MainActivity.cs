@@ -1,0 +1,385 @@
+using Android;
+using Android.App;
+using Android.Content;
+using Android.Content.PM;
+using Android.Graphics;
+using Android.OS;
+using Android.Provider;
+using Android.Runtime;
+using Android.Views;
+using Android.Webkit;
+using Android.Widget;
+using AndroidX.Activity;
+using AndroidX.Core.View;
+using AndroidX.WebKit;
+using Wegmarkerl.Android.Files;
+using Wegmarkerl.Android.Web;
+using Wegmarkerl.Mobile;
+using ActivityFlags = Android.Content.ActivityFlags;
+using Uri = Android.Net.Uri;
+
+namespace Wegmarkerl.Android;
+
+[Activity(
+    Name = "io.github.dracacula.wegmarkerl.MainActivity",
+    MainLauncher = true,
+    Exported = true,
+    LaunchMode = LaunchMode.SingleTask,
+    Theme = "@style/Theme.Wegmarkerl",
+    WindowSoftInputMode = SoftInput.AdjustResize,
+    // The page keeps its place and unsaved text when the phone is turned or the theme changes.
+    ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.SmallestScreenSize |
+                           ConfigChanges.ScreenLayout | ConfigChanges.Density | ConfigChanges.FontScale | ConfigChanges.UiMode |
+                           ConfigChanges.Keyboard | ConfigChanges.KeyboardHidden | ConfigChanges.Navigation | ConfigChanges.LayoutDirection)]
+[MetaData("android.app.shortcuts", Resource = "@xml/shortcuts")]
+public sealed partial class MainActivity : ComponentActivity
+{
+    private const string PageExtra = "page";
+    private const int LocationRequest = 1;
+    private const int NothingReceivedYet = 10;
+    private static readonly TimeSpan LongestSplash = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan ServerAnswersWithin = TimeSpan.FromSeconds(8);
+    private static readonly TimeSpan InstallerAnswersWithin = TimeSpan.FromSeconds(10);
+
+    private AppHost _host = null!;
+    private AppBridge _bridge = null!;
+    private FrameLayout _root = null!;
+    private WebView _web = null!;
+    private FileActions _files = null!;
+    private JavaScriptReplyProxy? _page;
+    private Action<bool>? _locationAnswer;
+    private bool _splash = true;
+    private bool _forgetBefore;
+
+    internal FilePicker Picker { get; private set; } = null!;
+    internal string? PhoneOrigin => _host.Server?.Origin;
+    internal string? ServerOrigin => _host.Settings.Mode == AppMode.Server ? _host.Settings.ServerOrigin : null;
+
+    protected override void OnCreate(Bundle? savedInstanceState)
+    {
+        base.OnCreate(savedInstanceState);
+        _host = AppHost.For(this);
+        _bridge = new AppBridge(this);
+        _files = new FileActions(this, _host.Http);
+        Picker = new FilePicker(this);
+
+        BuildScreen();
+        OnBackPressedDispatcher.AddCallback(this, new BackThroughPages(this));
+        _host.UpdateChanged += SendUpdate;
+
+        _ = OpenFirstPageAsync(Intent, savedInstanceState);
+    }
+
+    protected override void OnResume()
+    {
+        base.OnResume();
+        _web.OnResume();
+        _host.LookForUpdate();
+        _ = Task.Run(_host.Updates.ContinueAfterSettingsAsync);
+        // Leaving Android's question with the home button sends no answer.
+        if (_host.Updates.State.Step == UpdateStep.Installing)
+        {
+            _root.PostDelayed(() => _host.Updates.InstallEnded(declined: true), (long)InstallerAnswersWithin.TotalMilliseconds);
+        }
+    }
+
+    protected override void OnPause()
+    {
+        _web.OnPause();
+        // Otherwise a sign-in from the last half minute is lost when Android ends the app.
+        CookieManager.Instance!.Flush();
+        base.OnPause();
+    }
+
+    protected override void OnDestroy()
+    {
+        _host.UpdateChanged -= SendUpdate;
+        _page = null;
+        _root.RemoveAllViews();
+        _web.Destroy();
+        base.OnDestroy();
+    }
+
+    protected override void OnSaveInstanceState(Bundle outState)
+    {
+        base.OnSaveInstanceState(outState);
+        _web.SaveState(outState);
+    }
+
+    protected override void OnNewIntent(Intent? intent)
+    {
+        base.OnNewIntent(intent);
+        if (intent?.GetStringExtra(PageExtra) is { } page) OpenPage(page);
+    }
+
+    protected override void OnActivityResult(int requestCode, [GeneratedEnum] Result resultCode, Intent? data)
+    {
+        base.OnActivityResult(requestCode, resultCode, data);
+        Picker.OnResult(requestCode, resultCode, data);
+    }
+
+    // ---- Screen -----------------------------------------------------------------------------------------------------
+
+    private void BuildScreen()
+    {
+        _web = new WebView(this);
+        var settings = _web.Settings;
+        settings.JavaScriptEnabled = true;
+        settings.DomStorageEnabled = true;
+        settings.AllowFileAccess = false;
+        settings.AllowContentAccess = false;
+        settings.MixedContentMode = MixedContentHandling.NeverAllow;
+        settings.SetSupportMultipleWindows(true);
+        settings.SetGeolocationEnabled(true);
+        CookieManager.Instance!.SetAcceptThirdPartyCookies(_web, false);
+        _web.SetWebViewClient(new PageRules(this));
+        _web.SetWebChromeClient(new PageRequests(this));
+        _web.Download += async (_, e) => await SaveDownloadAsync(e);
+#if INSPECTABLE_WEBVIEW
+        WebView.SetWebContentsDebuggingEnabled(true);
+#endif
+
+        _root = new FrameLayout(this);
+        _root.AddView(_web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent));
+        SetContentView(_root);
+        WindowCompat.SetDecorFitsSystemWindows(Window!, false);
+        ViewCompat.SetOnApplyWindowInsetsListener(_root, new RoomForSystemBars());
+        Paint(IsNight, GetColor(Resource.Color.canvas));
+
+        _root.ViewTreeObserver!.AddOnPreDrawListener(new SplashUntilReady(this));
+        _root.PostDelayed(() => _splash = false, (long)LongestSplash.TotalMilliseconds);
+    }
+
+    private bool IsNight => (Resources!.Configuration!.UiMode & global::Android.Content.Res.UiMode.NightMask) == global::Android.Content.Res.UiMode.NightYes;
+
+    private void Paint(bool dark, int canvas)
+    {
+        _root.SetBackgroundColor(new Color(canvas));
+        _web.SetBackgroundColor(new Color(canvas));
+        var bars = WindowCompat.GetInsetsController(Window!, _root)!;
+        bars.AppearanceLightStatusBars = !dark;
+        bars.AppearanceLightNavigationBars = !dark;
+    }
+
+    internal void PageIsVisible()
+    {
+        _splash = false;
+        if (!_forgetBefore) return;
+        _forgetBefore = false;
+        _web.ClearHistory();
+    }
+
+    // ---- Which page -------------------------------------------------------------------------------------------------
+
+    private async Task OpenFirstPageAsync(Intent? intent, Bundle? saved)
+    {
+        try
+        {
+            var asked = intent?.GetStringExtra(PageExtra);
+            if (_host.Settings.Mode == AppMode.Server && asked is null)
+            {
+                AllowPages();
+                if (saved is null || _web.RestoreState(saved) is null) LoadServer();
+                return;
+            }
+
+            await StartPhoneAsync();
+            if (asked is not null) LoadPhonePage(asked);
+            else if (_host.Settings.Mode == AppMode.New) LoadPhonePage("start");
+            else if (saved is null || _web.RestoreState(saved) is null) _web.LoadUrl(_host.Server!.Origin);
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            ShowStartFailure(e);
+        }
+    }
+
+    private async Task StartPhoneAsync()
+    {
+        var server = await Task.Run(_host.StartServerAsync);
+        var cookies = CookieManager.Instance!;
+        cookies.SetCookie(server.Origin, server.AccessCookie);
+        AllowPages();
+    }
+
+    /// <summary>Only pages from the phone and from the connected server get the bridge at all.</summary>
+    private void AllowPages()
+    {
+        if (!WebViewFeature.IsFeatureSupported(WebViewFeature.WebMessageListener)) return;
+        WebViewCompat.RemoveWebMessageListener(_web, AppBridge.ObjectName);
+        var origins = new[] { PhoneOrigin, ServerOrigin }.OfType<string>().ToList();
+        WebViewCompat.AddWebMessageListener(_web, AppBridge.ObjectName, origins, new Messages(this));
+    }
+
+    private void LoadServer()
+    {
+        _web.LoadUrl(_host.Settings.ServerOrigin!);
+        // Without this limit a server that swallows the request keeps the person waiting for minutes.
+        _root.PostDelayed(() =>
+        {
+            if (_web.Progress > NothingReceivedYet || ServerOrigin is null || Uri.Parse(_web.Url ?? ServerOrigin) is not { } url || OriginOf(url) != ServerOrigin) return;
+            _web.StopLoading();
+            PageFailed(url);
+        }, (long)ServerAnswersWithin.TotalMilliseconds);
+    }
+
+    private void LoadPhonePage(string page) => _web.LoadUrl($"{_host.Server!.Origin}/app/{page}");
+
+    internal void PageFailed(Uri url)
+    {
+        if (OriginOf(url) != ServerOrigin || ServerOrigin is null) return;
+        OpenPage("unreachable");
+    }
+
+    private void ShowStartFailure(Exception error)
+    {
+        global::Android.Util.Log.Error(LogcatLogs.Tag, $"The app could not start: {error}");
+        _splash = false;
+        new AlertDialog.Builder(this)
+            .SetTitle(Resource.String.start_failed_title)!
+            .SetMessage(Resource.String.start_failed_text)!
+            .SetPositiveButton(Resource.String.try_again, (_, _) => _ = OpenFirstPageAsync(null, null))!
+            .SetNegativeButton(Resource.String.close, (_, _) => Finish())!
+            .SetCancelable(false)!
+            .Show();
+    }
+
+    internal static string? OriginOf(Uri url) =>
+        url is { Scheme: { } scheme, EncodedAuthority: { Length: > 0 } authority } ? $"{scheme}://{authority}".ToLowerInvariant() : null;
+
+    // ---- Leaving the app --------------------------------------------------------------------------------------------
+
+    internal void OpenNewWindow(Uri target)
+    {
+        var ours = OriginOf(target) is { } origin && (origin == PhoneOrigin || origin == ServerOrigin);
+        if (ours && target.Path?.StartsWith("/api/", StringComparison.Ordinal) == true) _ = OpenFileAsync(target.ToString()!);
+        else if (ours && OriginOf(target) == PhoneOrigin) _web.LoadUrl(target.ToString()!);
+        else OpenOutside(target);
+    }
+
+    internal void OpenOutside(Uri target)
+    {
+        if (target.Scheme is not ("https" or "http" or "mailto" or "tel" or "geo")) return;
+        try
+        {
+            StartActivity(new Intent(Intent.ActionView, target).AddFlags(ActivityFlags.NewTask));
+        }
+        catch (ActivityNotFoundException)
+        {
+            Say(Resource.String.no_app_for_this);
+        }
+    }
+
+    private async Task OpenFileAsync(string url)
+    {
+        if (!await _files.OpenAsync(url)) Say(Resource.String.file_not_opened);
+    }
+
+    private async Task SaveDownloadAsync(DownloadEventArgs e)
+    {
+        if (e.Url is not { } url || Uri.Parse(url) is not { } target) return;
+        if (OriginOf(target) is not { } origin || (origin != PhoneOrigin && origin != ServerOrigin))
+        {
+            OpenOutside(target);
+            return;
+        }
+        // A PDF shown inside a page. The web view cannot do that and reports it as a download.
+        var isAttachment = e.ContentDisposition?.StartsWith("attachment", StringComparison.OrdinalIgnoreCase) == true;
+        if (e.Mimetype == "application/pdf" && !isAttachment)
+        {
+            await OpenFileAsync(url);
+            return;
+        }
+        var saved = await _files.SaveToDownloadsAsync(url, e.ContentDisposition, e.Mimetype);
+        Say(saved ? Resource.String.saved_to_downloads : Resource.String.file_not_saved);
+    }
+
+    private void Say(int text) => RunOnUiThread(() => Toast.MakeText(this, text, ToastLength.Long)!.Show());
+
+    // ---- Location ---------------------------------------------------------------------------------------------------
+
+    internal void AskForLocation(Action<bool> answer)
+    {
+        if (CheckSelfPermission(Manifest.Permission.AccessFineLocation) == Permission.Granted ||
+            CheckSelfPermission(Manifest.Permission.AccessCoarseLocation) == Permission.Granted)
+        {
+            answer(true);
+            return;
+        }
+        _locationAnswer?.Invoke(false);
+        _locationAnswer = answer;
+        RequestPermissions([Manifest.Permission.AccessFineLocation, Manifest.Permission.AccessCoarseLocation], LocationRequest);
+    }
+
+    public override void OnRequestPermissionsResult(int requestCode, string[] permissions, [GeneratedEnum] Permission[] grantResults)
+    {
+        base.OnRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != LocationRequest) return;
+        _locationAnswer?.Invoke(grantResults.Contains(Permission.Granted));
+        _locationAnswer = null;
+    }
+
+    // ---- Small Android listeners ------------------------------------------------------------------------------------
+
+    private sealed class Messages(MainActivity activity) : Java.Lang.Object, WebViewCompat.IWebMessageListener
+    {
+        public async void OnPostMessage(WebView? view, WebMessageCompat? message, Uri? sourceOrigin, bool isMainFrame, JavaScriptReplyProxy? replyProxy)
+        {
+            if (!isMainFrame || message is null || sourceOrigin is null || replyProxy is null) return;
+            activity._page = replyProxy;
+            var fromPhone = activity.PhoneOrigin is { } phone && OriginOf(sourceOrigin) == phone;
+            string? answer;
+            try
+            {
+                answer = await activity._bridge.HandleAsync(message.Data, fromPhone);
+            }
+            catch (Exception e) when (e is not OutOfMemoryException)
+            {
+                global::Android.Util.Log.Error(LogcatLogs.Tag, $"A request from the page failed: {e}");
+                return;
+            }
+            if (answer is null) return;
+            activity.RunOnUiThread(() =>
+            {
+                try
+                {
+                    replyProxy.PostMessage(answer);
+                }
+                catch (Java.Lang.IllegalStateException)
+                {
+                    // The page that asked is gone.
+                }
+            });
+        }
+    }
+
+    private sealed class BackThroughPages(MainActivity activity) : OnBackPressedCallback(true)
+    {
+        public override void HandleOnBackPressed()
+        {
+            if (activity._web.CanGoBack()) activity._web.GoBack();
+            else activity.MoveTaskToBack(true);
+        }
+    }
+
+    private sealed class RoomForSystemBars : Java.Lang.Object, IOnApplyWindowInsetsListener
+    {
+        public WindowInsetsCompat OnApplyWindowInsets(View? view, WindowInsetsCompat? insets)
+        {
+            var room = insets!.GetInsets(
+                WindowInsetsCompat.Type.SystemBars() | WindowInsetsCompat.Type.DisplayCutout() | WindowInsetsCompat.Type.Ime())!;
+            view!.SetPadding(room.Left, room.Top, room.Right, room.Bottom);
+            return WindowInsetsCompat.Consumed!;
+        }
+    }
+
+    private sealed class SplashUntilReady(MainActivity activity) : Java.Lang.Object, ViewTreeObserver.IOnPreDrawListener
+    {
+        public bool OnPreDraw()
+        {
+            if (activity._splash) return false;
+            activity._root.ViewTreeObserver!.RemoveOnPreDrawListener(this);
+            return true;
+        }
+    }
+}

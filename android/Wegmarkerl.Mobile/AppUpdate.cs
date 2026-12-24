@@ -1,10 +1,11 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace Wegmarkerl.Mobile;
 
-/// <summary>What the release pipeline publishes next to the APK (see scripts/android-manifest.sh).</summary>
+/// <summary>What the release pipeline publishes next to the APK (see scripts/build-android.sh).</summary>
 public sealed record AppRelease(int VersionCode, string VersionName, string Url, string Sha256, long Size);
 
 public enum DownloadProblem
@@ -33,6 +34,11 @@ public sealed class AppUpdate(HttpClient http, string releasesUrl, int installed
         {
             release = await http.GetFromJsonAsync<AppRelease>(
                 $"{releasesUrl}/latest/download/{ManifestName}", JsonSerializerOptions.Web, cancellationToken);
+        }
+        catch (HttpRequestException e) when (e.StatusCode == HttpStatusCode.NotFound)
+        {
+            // The newest release came without an app.
+            return null;
         }
         catch (Exception e) when (e is JsonException or NotSupportedException)
         {

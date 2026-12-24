@@ -1,3 +1,5 @@
+using Microsoft.Data.Sqlite;
+
 namespace Wegmarkerl.Mobile;
 
 /// <summary>Where the phone keeps its trips. Everything a backup must hold lives below <see cref="Live"/>.</summary>
@@ -27,5 +29,21 @@ public sealed class PhoneData(string root)
 
         Directory.CreateDirectory(Uploads);
         Directory.CreateDirectory(Keys);
+    }
+
+    /// <summary>Needs no running server, so a start with a connected server stays quick.</summary>
+    public int CountTrips()
+    {
+        if (!File.Exists(Database)) return 0;
+        return CountTrips(Database);
+    }
+
+    internal static int CountTrips(string database)
+    {
+        using var connection = new SqliteConnection($"Data Source={database};Mode=ReadOnly;Pooling=False");
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT COUNT(*) FROM trips";
+        return Convert.ToInt32(command.ExecuteScalar());
     }
 }

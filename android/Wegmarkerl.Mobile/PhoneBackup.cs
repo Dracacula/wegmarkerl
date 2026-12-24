@@ -45,7 +45,7 @@ public sealed class PhoneBackup(PhoneData data, string appVersion, TimeProvider 
             }
 
             await using var archive = new ZipArchive(target, ZipArchiveMode.Create, leaveOpen: true);
-            var info = new BackupInfo(CurrentFormat, appVersion, time.GetUtcNow(), await CountTripsAsync(copy, cancellationToken));
+            var info = new BackupInfo(CurrentFormat, appVersion, time.GetUtcNow(), PhoneData.CountTrips(copy));
             await using (var entry = await archive.CreateEntry(InfoName).OpenAsync(cancellationToken))
             {
                 await JsonSerializer.SerializeAsync(entry, info, Json, cancellationToken);
@@ -131,15 +131,6 @@ public sealed class PhoneBackup(PhoneData data, string appVersion, TimeProvider 
 
         var check = await db.Database.SqlQueryRaw<string>("SELECT quick_check AS Value FROM pragma_quick_check LIMIT 1").ToListAsync(cancellationToken);
         if (check is not ["ok"]) throw new BackupException(BackupProblem.Unreadable);
-    }
-
-    private static async Task<int> CountTripsAsync(string database, CancellationToken cancellationToken)
-    {
-        await using var connection = new SqliteConnection($"Data Source={database};Mode=ReadOnly;Pooling=False");
-        await connection.OpenAsync(cancellationToken);
-        await using var command = connection.CreateCommand();
-        command.CommandText = "SELECT COUNT(*) FROM trips";
-        return Convert.ToInt32(await command.ExecuteScalarAsync(cancellationToken));
     }
 
     private static async Task AddFolderAsync(ZipArchive archive, string folder, string name, CancellationToken cancellationToken)

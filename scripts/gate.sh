@@ -14,12 +14,18 @@ run_frontend() {
   (cd "$ROOT_DIR/frontend" && npx tsc -b --noEmit && npm test && npm run build)
 }
 
+run_android() {
+  echo "==> Android: test the phone core"
+  (cd "$ROOT_DIR/android" && dotnet test Wegmarkerl.Mobile.Tests -c Release --nologo)
+}
+
 case "$MODE" in
   --backend)  run_backend ;;
   --frontend) run_frontend ;;
-  all|"")     run_backend; run_frontend ;;
+  --android)  run_android ;;
+  all|"")     run_backend; run_frontend; run_android ;;
   *)
-    echo "Usage: $0 [--backend|--frontend]" >&2
+    echo "Usage: $0 [--backend|--frontend|--android]" >&2
     exit 1
     ;;
 esac

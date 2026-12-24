@@ -32,6 +32,14 @@ public sealed class AppUpdateTests : IDisposable
         Assert.Equal(offered ? "0.5.1" : null, release?.VersionName);
     }
 
+    [Fact]
+    public async Task ANewestReleaseWithoutAnApp_IsNoUpdate()
+    {
+        var update = new AppUpdate(new HttpClient(new FakeHttp(_ => new HttpResponseMessage(HttpStatusCode.NotFound))), Releases, 1);
+
+        Assert.Null(await update.FindAsync());
+    }
+
     [Theory]
     [InlineData("https://example.com/wegmarkerl.apk")]
     [InlineData("http://github.com/Dracacula/wegmarkerl/releases/download/v1/x.apk")]

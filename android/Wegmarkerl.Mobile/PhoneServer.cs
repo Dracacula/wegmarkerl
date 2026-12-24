@@ -75,9 +75,8 @@ public sealed class PhoneServer : IAsyncDisposable
     }
 
     private static bool IsPortTaken(IOException error) =>
-        error is AddressInUseException ||
-        error.InnerException is AddressInUseException ||
-        error.InnerException is SocketException { SocketErrorCode: SocketError.AddressAlreadyInUse or SocketError.AccessDenied };
+        error.InnerException is AddressInUseException or
+            SocketException { SocketErrorCode: SocketError.AddressAlreadyInUse or SocketError.AccessDenied };
 
     private static WebApplication Build(PhoneServerOptions options, int port, string accessKey)
     {
