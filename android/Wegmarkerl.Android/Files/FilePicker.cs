@@ -38,8 +38,10 @@ internal sealed class FilePicker(Activity activity)
     public async Task<global::Android.Net.Uri[]?> ChooseForPageAsync(WebChromeClient.FileChooserParams field)
     {
         var types = field.GetAcceptTypes()?.Where(t => !string.IsNullOrWhiteSpace(t)).SelectMany(t => t.Split(',')).ToArray() ?? [];
-        var files = new Intent(Intent.ActionGetContent).AddCategory(Intent.CategoryOpenable)!;
         var mimeTypes = types.Where(t => t.Contains('/')).ToArray();
+        var picturesOnly = mimeTypes.Length > 0 && mimeTypes.All(t => t.StartsWith("image/", StringComparison.OrdinalIgnoreCase));
+        // Asked for content of mixed types, Android calls its file list "Media picker", where nobody looks for a PDF.
+        var files = new Intent(picturesOnly ? Intent.ActionGetContent : Intent.ActionOpenDocument).AddCategory(Intent.CategoryOpenable)!;
         files.SetType(mimeTypes.Length == 1 ? mimeTypes[0] : "*/*");
         if (mimeTypes.Length > 1) files.PutExtra(Intent.ExtraMimeTypes, mimeTypes);
         files.PutExtra(Intent.ExtraAllowMultiple, field.Mode == ChromeFileChooserMode.OpenMultiple);

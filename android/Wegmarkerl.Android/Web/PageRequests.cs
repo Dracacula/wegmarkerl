@@ -1,4 +1,5 @@
 using Android.OS;
+using Android.Util;
 using Android.Webkit;
 using Uri = Android.Net.Uri;
 
@@ -32,11 +33,13 @@ internal sealed class PageRequests(MainActivity activity) : WebChromeClient
             {
                 chosen = await activity.Picker.ChooseForPageAsync(fileChooserParams);
             }
-            finally
+            catch (Exception e) when (e is not OutOfMemoryException)
             {
-                // The page never opens another file dialog when this one stays without an answer.
-                filePathCallback.OnReceiveValue(chosen is null ? null : Java.Util.Arrays.CopyOf(chosen, chosen.Length));
+                Log.Error(LogcatLogs.Tag, $"Choosing a file failed: {e}");
             }
+            // The page never opens another file dialog when this one stays without an answer.
+            // WebView casts the answer to Uri[]; a plain object array fails there.
+            filePathCallback.OnReceiveValue(chosen is null ? null : Java.Lang.Object.FromArray(chosen));
         }
     }
 
