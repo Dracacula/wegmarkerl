@@ -8,6 +8,9 @@ const DECKLE_EDGE =
 
 export const CAPTION_STYLE = { fontSize: 'calc(2.9 * var(--ju))', fontFamily: 'var(--font-hand)' };
 
+/** These frames are a print, light in both themes. The others leave the caption on the page. */
+const onPrint = (frame: FrameId | undefined): boolean => frame === 'polaroid' || frame === 'deckle';
+
 interface Props extends HTMLAttributes<HTMLDivElement> {
   frame: FrameId | undefined;
   openingRef?: Ref<HTMLDivElement>;
@@ -18,6 +21,7 @@ interface Props extends HTMLAttributes<HTMLDivElement> {
 export function PhotoFrame({ frame, openingRef, caption, children, ...rest }: Props) {
   const polaroid = frame === 'polaroid';
   const deckle = frame === 'deckle';
+  const captionInk = onPrint(frame) ? 'var(--book-print-ink)' : 'var(--book-ink-2)';
   return (
     <div
       {...rest}
@@ -43,10 +47,10 @@ export function PhotoFrame({ frame, openingRef, caption, children, ...rest }: Pr
       <div ref={openingRef} className="min-h-0 flex-1 overflow-hidden bg-[var(--book-paper-warm)]">
         {children}
       </div>
-      {caption !== undefined && <div style={{ paddingTop: 'calc(0.9 * var(--ju))', paddingInline: 'calc(0.4 * var(--ju))' }}>{caption}</div>}
+      {caption !== undefined && <div style={{ paddingTop: 'calc(0.9 * var(--ju))', paddingInline: 'calc(0.4 * var(--ju))', color: captionInk }}>{caption}</div>}
     </div>
   );
 }
 
 export const hasCaptionLine = (element: { frame?: FrameId; showCaption?: boolean; caption?: string }, editable: boolean): boolean =>
-  element.showCaption !== false && (element.frame === 'polaroid' || element.frame === 'deckle' || editable || Boolean(element.caption?.trim()));
+  element.showCaption !== false && (onPrint(element.frame) || editable || Boolean(element.caption?.trim()));

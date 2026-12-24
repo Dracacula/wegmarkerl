@@ -77,7 +77,7 @@ export function FitStage({ boxRef, openingRef, item, fit, photo, ratio, frameRat
             <PhotoFrame
               frame={element ? element.frame : 'clean'}
               openingRef={openingRef}
-              caption={element && hasCaptionLine(element, false) ? <p className="truncate text-center text-[var(--book-print-ink)]" style={CAPTION_STYLE}>{element.caption || '\u00a0'}</p> : undefined}
+              caption={element && hasCaptionLine(element, false) ? <p className="truncate text-center" style={CAPTION_STYLE}>{element.caption || '\u00a0'}</p> : undefined}
             >
               {image}
             </PhotoFrame>

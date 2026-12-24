@@ -27,11 +27,11 @@ export function PhotoView(props: ElementViewProps<PhotoElement>) {
       onValue={(caption) => patch({ caption })}
       placeholder={t('book.elements.captionPlaceholder')}
       maxLength={INPUT_LIMITS.photoCaptionChars}
-      className="w-full text-center text-[var(--book-print-ink)] placeholder:text-[var(--book-ink-3)]/50"
+      className="w-full text-center"
       style={CAPTION_STYLE}
     />
   ) : (
-    <p className="truncate text-center text-[var(--book-print-ink)]" style={CAPTION_STYLE}>
+    <p className="truncate text-center" style={CAPTION_STYLE}>
       {element.caption}
     </p>
   );

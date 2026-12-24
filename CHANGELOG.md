@@ -61,6 +61,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - On a phone, the first tap after swiping to another journal page counts; it used to need a second one.
+- Captions of journal photos without a print frame ("Clean", "Taped") are readable in the dark theme, and so is the caption hint while designing.
 - The Back button in the journal closes an open panel, menu, photo, archived chapter or question first, and only then leaves the page.
 - A journal page whose day was removed from the trip keeps its date on share links when the page is deleted and brought back with undo. Before, a link could show it too early.
 - Undo no longer reaches into the chapter you had before switching between your own and the shared one.
