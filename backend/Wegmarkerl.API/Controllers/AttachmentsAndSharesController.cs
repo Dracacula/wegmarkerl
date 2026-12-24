@@ -179,7 +179,7 @@ public sealed class AttachmentsAndSharesController(
     public async Task<IActionResult> GetSharedTrip(string token, CancellationToken ct) =>
         Ok(await shares.GetSharedTripAsync(token, ct));
 
-    [EnableRateLimiting("public")]
+    [EnableRateLimiting("sharePhotos")]
     [HttpGet("shares/{token}/attachments/{attachmentId:guid}")]
     public async Task<IActionResult> DownloadShared(string token, Guid attachmentId, [FromQuery] string? size, CancellationToken ct)
     {

@@ -61,6 +61,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - A journal share link no longer shows the ticket of the return journey before that day arrives, and such a ticket carries its own date.
+- The journal stays open when refreshing it in the background fails, for example on a weak connection.
+- Journal share links with many photos no longer run into the request limit while someone flips through the book.
 - On a phone, the first tap after swiping to another journal page counts; it used to need a second one.
 - When another owner turns the shared journal chapter on while you still have unsaved changes in your own, the app now says that your last changes could not be saved.
 - Captions of journal photos without a print frame ("Clean", "Taped") are readable in the dark theme, and so is the caption hint while designing.

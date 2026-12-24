@@ -44,4 +44,29 @@ public sealed class RateLimitAndProxyTests
         Assert.Equal(HttpStatusCode.Unauthorized, statuses[2]);
         Assert.Equal(HttpStatusCode.TooManyRequests, statuses[3]);
     }
+
+    // One visitor of a photo book asks for far more photos than pages of data.
+    [Fact]
+    public async Task SharedPhotos_HaveTheirOwnLimit_ApartFromTheLinkItself()
+    {
+        using var baseFactory = new WegmarkerlWebApplicationFactory();
+        using var factory = baseFactory.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("RateLimiting:PublicPermitLimit", "1");
+            builder.UseSetting("RateLimiting:SharePhotoPermitLimit", "3");
+        });
+        using var client = factory.CreateClient();
+
+        async Task<HttpStatusCode> PhotoAsync() => (await client.GetAsync($"/api/shares/unknown/attachments/{Guid.NewGuid()}?size=page")).StatusCode;
+        async Task<HttpStatusCode> LinkAsync() => (await client.GetAsync("/api/shares/unknown")).StatusCode;
+
+        Assert.Equal(HttpStatusCode.NotFound, await LinkAsync());
+        Assert.Equal(HttpStatusCode.TooManyRequests, await LinkAsync());
+        for (var i = 0; i < 3; i++)
+        {
+            Assert.Equal(HttpStatusCode.NotFound, await PhotoAsync());
+        }
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, await PhotoAsync());
+    }
 }

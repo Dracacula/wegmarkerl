@@ -104,6 +104,7 @@ var isTesting = builder.Environment.IsEnvironment("Testing");
 var authPermitLimit = Math.Max(1, builder.Configuration.GetValue<int?>("RateLimiting:AuthPermitLimit") ?? (isTesting ? 10_000 : 20));
 var tilePermitLimit = Math.Max(1, builder.Configuration.GetValue<int?>("RateLimiting:TilePermitLimit") ?? (isTesting ? 10_000 : 1200));
 var publicPermitLimit = Math.Max(1, builder.Configuration.GetValue<int?>("RateLimiting:PublicPermitLimit") ?? (isTesting ? 10_000 : 90));
+var sharePhotoPermitLimit = Math.Max(1, builder.Configuration.GetValue<int?>("RateLimiting:SharePhotoPermitLimit") ?? (isTesting ? 10_000 : 600));
 var routingPermitLimit = Math.Max(1, builder.Configuration.GetValue<int?>("RateLimiting:RoutingPermitLimit") ?? (isTesting ? 10_000 : 30));
 var weatherPermitLimit = Math.Max(1, builder.Configuration.GetValue<int?>("RateLimiting:WeatherPermitLimit") ?? (isTesting ? 10_000 : 60));
 
@@ -156,6 +157,17 @@ builder.Services.AddRateLimiter(options =>
             factory: _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = publicPermitLimit,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+
+    // A shared photo book asks for every photo again when a page comes back into view.
+    options.AddPolicy("sharePhotos", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: ClientIpPartition.KeyFor(httpContext),
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = sharePhotoPermitLimit,
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0
             }));
