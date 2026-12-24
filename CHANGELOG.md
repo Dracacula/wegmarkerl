@@ -22,6 +22,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Android app looks for new versions and installs them after you agree. The download is checked before it is installed.
 - Every release has the Android app (APK) attached, and every pull request builds one to try out.
 
+### Changed
+- Trip covers and stop photos load in the size they are shown in. The trips page now needs about a tenth of the data on an ordinary computer screen and about a third on a phone. The first visit after the update makes the smaller pictures once.
+- Large trips, shared trips and the journal are sent compressed, so they open much faster on slow connections.
+- The first visit to a trip needs less data before the plan appears, because the map loads separately. Taps on stops and routes answer a little faster.
+
 ### Fixed
 - Changing between light and dark while a trip's map is open no longer ends on the error page. The stops also stay on the map when the language changes.
 
