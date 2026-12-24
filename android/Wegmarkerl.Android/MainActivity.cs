@@ -39,6 +39,7 @@ public sealed partial class MainActivity : ComponentActivity
     private const string ShownOriginState = "shown-origin";
     private const int LocationRequest = 1;
     private const int NothingReceivedYet = 10;
+    private const int FirstWebViewWithKeyboardRoom = 139;
     private static readonly TimeSpan LongestSplash = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan ServerAnswersWithin = TimeSpan.FromSeconds(8);
     private static readonly TimeSpan InstallerAnswersWithin = TimeSpan.FromSeconds(10);
@@ -52,7 +53,9 @@ public sealed partial class MainActivity : ComponentActivity
     private IReadOnlyList<string> _bridgedOrigins = [];
     private Action<bool>? _locationAnswer;
     private bool _splash = true;
-    private bool _forgetBefore;
+    /// <summary>The first page from this address leaves nothing behind it for the Back button.</summary>
+    private string? _forgetBefore;
+    private Java.Lang.IRunnable _noInstallAnswer = null!;
 
     internal FilePicker Picker { get; private set; } = null!;
     internal string? PhoneOrigin => _host.Server?.Origin;
@@ -66,11 +69,14 @@ public sealed partial class MainActivity : ComponentActivity
         _files = new FileActions(this, _host.Http);
         Picker = new FilePicker(this);
 
+        _noInstallAnswer = new Java.Lang.Runnable(_host.Updates.StopWaitingForAnswer);
+
         BuildScreen();
         OnBackPressedDispatcher.AddCallback(this, new BackThroughPages(this));
         _host.UpdateChanged += SendUpdate;
 
-        _ = OpenFirstPageAsync(Intent, savedInstanceState);
+        // Android hands out the first intent again when it brings the app back later.
+        _ = OpenFirstPageAsync(savedInstanceState is null ? Intent : null, savedInstanceState);
     }
 
     protected override void OnResume()
@@ -79,16 +85,13 @@ public sealed partial class MainActivity : ComponentActivity
         _web.OnResume();
         _host.LookForUpdate();
         _ = Task.Run(_host.Updates.ContinueAfterSettingsAsync);
-        // Leaving Android's question with the home button sends no answer.
-        if (_host.Updates.State.Step == UpdateStep.Installing)
-        {
-            _root.PostDelayed(() => _host.Updates.InstallEnded(declined: true), (long)InstallerAnswersWithin.TotalMilliseconds);
-        }
+        if (_host.Updates.State.Step == UpdateStep.Installing) _root.PostDelayed(_noInstallAnswer, (long)InstallerAnswersWithin.TotalMilliseconds);
     }
 
     protected override void OnPause()
     {
         _web.OnPause();
+        _root.RemoveCallbacks(_noInstallAnswer);
         // Otherwise a sign-in from the last half minute is lost when Android ends the app.
         CookieManager.Instance!.Flush();
         base.OnPause();
@@ -125,7 +128,11 @@ public sealed partial class MainActivity : ComponentActivity
     protected override void OnActivityResult(int requestCode, [GeneratedEnum] Result resultCode, Intent? data)
     {
         base.OnActivityResult(requestCode, resultCode, data);
-        Picker.OnResult(requestCode, resultCode, data);
+        if (Picker.OnResult(requestCode, resultCode, data)) return;
+        // Android ended the app while the person chose a place. The new file is empty and must not look like a backup.
+        if (requestCode != FilePicker.NewFileRequest || data?.Data is not { } empty) return;
+        DeleteUnfinished(empty);
+        Say(Resource.String.backup_not_saved);
     }
 
     // ---- Screen -----------------------------------------------------------------------------------------------------
@@ -153,12 +160,17 @@ public sealed partial class MainActivity : ComponentActivity
         _root.AddView(_web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.MatchParent));
         SetContentView(_root);
         WindowCompat.SetDecorFitsSystemWindows(Window!, false);
-        ViewCompat.SetOnApplyWindowInsetsListener(_root, new RoomForSystemBars());
+        ViewCompat.SetOnApplyWindowInsetsListener(_root, new RoomForSystemBars(WebMakesRoomForKeyboard));
         Paint(IsNight, GetColor(Resource.Color.canvas));
 
         _root.ViewTreeObserver!.AddOnPreDrawListener(new SplashUntilReady(this));
         _root.PostDelayed(() => _splash = false, (long)LongestSplash.TotalMilliseconds);
     }
+
+    /// <summary>Older web views leave the field behind the keyboard, so for them the whole page gets smaller.</summary>
+    private bool WebMakesRoomForKeyboard =>
+        WebViewCompat.GetCurrentWebViewPackage(this)?.VersionName?.Split('.')[0] is { } major &&
+        int.TryParse(major, out var version) && version >= FirstWebViewWithKeyboardRoom;
 
     private bool IsNight => (Resources!.Configuration!.UiMode & global::Android.Content.Res.UiMode.NightMask) == global::Android.Content.Res.UiMode.NightYes;
 
@@ -174,8 +186,8 @@ public sealed partial class MainActivity : ComponentActivity
     internal void PageIsVisible()
     {
         _splash = false;
-        if (!_forgetBefore) return;
-        _forgetBefore = false;
+        if (_forgetBefore is null || ShownOrigin != _forgetBefore) return;
+        _forgetBefore = null;
         _web.ClearHistory();
     }
 
@@ -267,7 +279,7 @@ public sealed partial class MainActivity : ComponentActivity
     internal void PageFailed(Uri url)
     {
         if (OriginOf(url) != ServerOrigin || ServerOrigin is null) return;
-        OpenPage("unreachable");
+        OpenPage("unreachable", forgetBefore: true);
     }
 
     private void ShowStartFailure(Exception error)
@@ -380,14 +392,16 @@ public sealed partial class MainActivity : ComponentActivity
         }
     }
 
-    private sealed class RoomForSystemBars : Java.Lang.Object, IOnApplyWindowInsetsListener
+    private sealed class RoomForSystemBars(bool webMakesRoomForKeyboard) : Java.Lang.Object, IOnApplyWindowInsetsListener
     {
         public WindowInsetsCompat OnApplyWindowInsets(View? view, WindowInsetsCompat? insets)
         {
-            var room = insets!.GetInsets(
-                WindowInsetsCompat.Type.SystemBars() | WindowInsetsCompat.Type.DisplayCutout() | WindowInsetsCompat.Type.Ime())!;
+            var types = WindowInsetsCompat.Type.SystemBars() | WindowInsetsCompat.Type.DisplayCutout();
+            if (!webMakesRoomForKeyboard) types |= WindowInsetsCompat.Type.Ime();
+            var room = insets!.GetInsets(types)!;
             view!.SetPadding(room.Left, room.Top, room.Right, room.Bottom);
-            return WindowInsetsCompat.Consumed!;
+            // The rest is the keyboard. The web view scrolls to the field like Chrome does, and the page keeps its size.
+            return insets.Inset(room)!;
         }
     }
 

@@ -22,6 +22,8 @@ public sealed record UpdateState(UpdateStep Step, string? Version = null, long R
 public interface IApkInstaller
 {
     bool IsAllowed { get; }
+    /// <summary>The person has agreed and Android is at work. Its answer still comes, however long that takes.</summary>
+    bool IsInstalling { get; }
     /// <summary>Hands the file to Android. The answer comes later through <see cref="UpdateFlow.InstallEnded"/>.</summary>
     Task StartAsync(string apk);
 }
@@ -133,6 +135,12 @@ public sealed class UpdateFlow(AppUpdate update, IApkInstaller installer, string
                 ? new UpdateState(UpdateStep.Available, _release.VersionName, 0, _release.Size)
                 : new UpdateState(UpdateStep.InstallFailed, _release.VersionName));
         }
+    }
+
+    /// <summary>Leaving Android's question with the home button sends no answer, so the update is offered again.</summary>
+    public void StopWaitingForAnswer()
+    {
+        if (!installer.IsInstalling) InstallEnded(declined: true);
     }
 
     private void Set(UpdateState state)

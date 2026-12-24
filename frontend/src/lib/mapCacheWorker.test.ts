@@ -105,6 +105,15 @@ describe('map cache worker', () => {
     expect(network).not.toHaveBeenCalled();
   });
 
+  it('makes room again after every start, because Android ends the worker long before it has saved many pieces', async () => {
+    const { get, network, stored } = loadWorker();
+    for (let i = 0; i < 2600; i += 1) stored.set(`https://tile.example.org/old/${i}.png`, ok('old'));
+    network.mockResolvedValue(ok('tile'));
+    await get(TILE);
+    expect(stored.size).toBe(2500);
+    expect(stored.has(TILE)).toBe(true);
+  });
+
   it('forgets the oldest pieces first when there are too many, and still answers when the phone is full', async () => {
     const { get, network, stored, cache } = loadWorker();
     network.mockImplementation(async () => ok('tile'));

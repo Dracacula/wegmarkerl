@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Connections;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Wegmarkerl.API;
@@ -43,6 +44,8 @@ public sealed class PhoneServer : IAsyncDisposable
     public string Origin => OriginFor(Port).GetLeftPart(UriPartial.Authority);
     public string AccessCookie => $"{SingleUserMode.AccessCookieName}={AccessKey}; Path=/; HttpOnly; SameSite=Strict";
     public IServiceProvider Services => _app.Services;
+    /// <summary>The app could not start with a restored backup, so the trips from before are back.</summary>
+    public bool RestoreUndone { get; private init; }
 
     /// <summary>
     /// Every port has a loopback address of its own. The web view sends cookies to all ports of a host, so on a shared
@@ -55,6 +58,22 @@ public sealed class PhoneServer : IAsyncDisposable
     public static async Task<PhoneServer> StartAsync(PhoneServerOptions options, CancellationToken cancellationToken = default)
     {
         options.Data.Prepare();
+        PhoneServer server;
+        try
+        {
+            server = await ListenAsync(options, restoreUndone: false, cancellationToken);
+        }
+        catch (Exception e) when (e is not OperationCanceledException && options.Data.IsRestoreUnproven)
+        {
+            options.Data.UndoRestore();
+            return await ListenAsync(options, restoreUndone: true, cancellationToken);
+        }
+        options.Data.KeepRestored();
+        return server;
+    }
+
+    private static async Task<PhoneServer> ListenAsync(PhoneServerOptions options, bool restoreUndone, CancellationToken cancellationToken)
+    {
         var accessKey = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
 
         for (var attempt = 0; ; attempt++)
@@ -68,7 +87,7 @@ public sealed class PhoneServer : IAsyncDisposable
                 await app.InitializeWegmarkerlAsync();
                 app.UseWegmarkerlServer();
                 await app.StartAsync(cancellationToken);
-                return new PhoneServer(app, port, accessKey);
+                return new PhoneServer(app, port, accessKey) { RestoreUndone = restoreUndone };
             }
             catch (IOException e) when (IsPortTaken(e) && attempt < PortAttempts)
             {
@@ -77,6 +96,7 @@ public sealed class PhoneServer : IAsyncDisposable
             catch
             {
                 await app.DisposeAsync();
+                SqliteConnection.ClearAllPools();
                 throw;
             }
         }
@@ -129,6 +149,6 @@ public sealed class PhoneServer : IAsyncDisposable
         }
         await _app.DisposeAsync();
         // Pooled connections keep the old file open, which a restore is about to replace.
-        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        SqliteConnection.ClearAllPools();
     }
 }

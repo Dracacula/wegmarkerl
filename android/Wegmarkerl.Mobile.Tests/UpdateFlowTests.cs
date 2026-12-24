@@ -69,6 +69,21 @@ public sealed class UpdateFlowTests : IDisposable
         Assert.Equal(1, _downloads);
     }
 
+    [Theory]
+    [InlineData(true, UpdateStep.Installing)]
+    [InlineData(false, UpdateStep.Available)]
+    public async Task WithoutAnAnswer_ItIsOfferedAgain_UnlessAndroidIsAlreadyInstalling(bool installing, UpdateStep expected)
+    {
+        var flow = Flow();
+        await flow.CheckAsync(asked: false);
+        await flow.InstallAsync();
+        _installer.IsInstalling = installing;
+
+        flow.StopWaitingForAnswer();
+
+        Assert.Equal(expected, flow.State.Step);
+    }
+
     [Fact]
     public async Task AQuietCheck_SaysNothingWithoutNews()
     {
@@ -164,6 +179,7 @@ public sealed class UpdateFlowTests : IDisposable
     private sealed class Installer : IApkInstaller
     {
         public bool IsAllowed { get; set; } = true;
+        public bool IsInstalling { get; set; }
         public bool Fails { get; set; }
         public byte[]? Received { get; private set; }
 

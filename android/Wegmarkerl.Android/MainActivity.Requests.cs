@@ -19,11 +19,14 @@ public sealed partial class MainActivity : IAppShell
         return new AppState(settings.Mode, settings.ServerOrigin, _host.Version, trips, offerCopy, _host.Updates.State);
     }
 
-    public async void OpenPage(string page)
+    public void OpenPage(string page) => OpenPage(page, forgetBefore: false);
+
+    private async void OpenPage(string page, bool forgetBefore)
     {
         try
         {
             await StartPhoneAsync();
+            if (forgetBefore) _forgetBefore = PhoneOrigin;
             LoadPhonePage(page);
         }
         catch (Exception e) when (e is not OutOfMemoryException)
@@ -74,7 +77,7 @@ public sealed partial class MainActivity : IAppShell
         _host.Settings.ServerOrigin = address.GetLeftPart(UriPartial.Authority);
         _host.Settings.Save();
         AllowPages();
-        _forgetBefore = true;
+        _forgetBefore = ServerOrigin;
         LoadServer();
     }
 
@@ -104,16 +107,21 @@ public sealed partial class MainActivity : IAppShell
         catch (Exception e) when (e is IOException or Java.IO.IOException or Java.Lang.SecurityException or Microsoft.Data.Sqlite.SqliteException)
         {
             global::Android.Util.Log.Warn(LogcatLogs.Tag, $"Backup not written: {e}");
-            // Half a backup must not look like one.
-            try
-            {
-                DocumentsContract.DeleteDocument(ContentResolver!, target);
-            }
-            catch (Exception notDeleted) when (notDeleted is Java.IO.FileNotFoundException or Java.Lang.UnsupportedOperationException or Java.Lang.SecurityException)
-            {
-                global::Android.Util.Log.Warn(LogcatLogs.Tag, $"Unfinished backup left behind: {notDeleted.Message}");
-            }
+            DeleteUnfinished(target);
             return SaveOutcome.Failed;
+        }
+    }
+
+    /// <summary>Half a backup must not look like one.</summary>
+    private void DeleteUnfinished(Uri backup)
+    {
+        try
+        {
+            DocumentsContract.DeleteDocument(ContentResolver!, backup);
+        }
+        catch (Exception e) when (e is Java.IO.FileNotFoundException or Java.Lang.UnsupportedOperationException or Java.Lang.SecurityException)
+        {
+            global::Android.Util.Log.Warn(LogcatLogs.Tag, $"Unfinished backup left behind: {e.Message}");
         }
     }
 
@@ -152,11 +160,7 @@ public sealed partial class MainActivity : IAppShell
         var before = _host.Server?.Origin;
         try
         {
-            await Task.Run(async () =>
-            {
-                await _host.StopServerAsync();
-                _host.Backup.Apply();
-            });
+            await Task.Run(_host.RestoreAsync);
         }
         finally
         {

@@ -9,7 +9,8 @@ const FRESH_MS = 14 * 24 * 60 * 60 * 1000;
 const DESCRIPTION_TIMEOUT_MS = 4000;
 const MAX_ENTRIES = 2500;
 const TRIM_EVERY = 100;
-let savedSinceTrim = 0;
+// Android ends an idle worker within a minute, so the first piece after every start counts as due.
+let savedSinceTrim = TRIM_EVERY;
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));

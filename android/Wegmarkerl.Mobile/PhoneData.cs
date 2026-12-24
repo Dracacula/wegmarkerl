@@ -19,14 +19,24 @@ public sealed class PhoneData(string root)
     internal const string BackupCopyPrefix = "backup-";
     internal string BeforeRestore => Path.Combine(Root, "phone-before-restore");
 
+    /// <summary>A backup has replaced the trips, and the app has not started with it yet.</summary>
+    internal bool IsRestoreUnproven => Directory.Exists(BeforeRestore);
+
+    internal void KeepRestored()
+    {
+        if (IsRestoreUnproven) Directory.Delete(BeforeRestore, recursive: true);
+    }
+
+    internal void UndoRestore()
+    {
+        if (Directory.Exists(Live)) Directory.Delete(Live, recursive: true);
+        Directory.Move(BeforeRestore, Live);
+    }
+
     /// <summary>Puts the folders in order before the server opens them, also after a restore that was cut off.</summary>
     public void Prepare()
     {
-        if (Directory.Exists(BeforeRestore))
-        {
-            if (Directory.Exists(Live)) Directory.Delete(BeforeRestore, recursive: true);
-            else Directory.Move(BeforeRestore, Live);
-        }
+        if (IsRestoreUnproven && !Directory.Exists(Live)) UndoRestore();
 
         // Android may end the app in the middle of a backup or before a restore is confirmed.
         if (Directory.Exists(RestoreStaging)) Directory.Delete(RestoreStaging, recursive: true);

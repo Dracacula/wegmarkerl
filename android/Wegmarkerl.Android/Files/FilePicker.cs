@@ -9,12 +9,15 @@ namespace Wegmarkerl.Android.Files;
 /// <summary>Waits for Android's own file dialogs and answers with what was chosen.</summary>
 internal sealed class FilePicker(Activity activity)
 {
+    /// <summary>Always the same number, so the answer is still recognised when nobody waits for it any more.</summary>
+    public const int NewFileRequest = 99;
+
     private readonly Dictionary<int, TaskCompletionSource<Intent?>> _waiting = [];
     private int _nextRequest = 100;
 
     public Task<Intent?> AskAsync(Intent intent)
     {
-        var request = _nextRequest++;
+        var request = intent.Action == Intent.ActionCreateDocument ? NewFileRequest : _nextRequest++;
         var answer = new TaskCompletionSource<Intent?>();
         _waiting[request] = answer;
         try
@@ -29,9 +32,12 @@ internal sealed class FilePicker(Activity activity)
         return answer.Task;
     }
 
-    public void OnResult(int request, Result result, Intent? data)
+    /// <returns>Whether someone was waiting for it.</returns>
+    public bool OnResult(int request, Result result, Intent? data)
     {
-        if (_waiting.Remove(request, out var answer)) answer.SetResult(result == Result.Ok ? data ?? new Intent() : null);
+        if (!_waiting.Remove(request, out var answer)) return false;
+        answer.SetResult(result == Result.Ok ? data ?? new Intent() : null);
+        return true;
     }
 
     /// <summary>For a file field in a page. Offers the camera next to the files when the field takes photos.</summary>

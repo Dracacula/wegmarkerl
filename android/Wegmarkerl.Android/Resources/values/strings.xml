@@ -9,6 +9,7 @@
   <string name="close">Close</string>
   <string name="saved_to_downloads">Saved to Downloads</string>
   <string name="file_not_saved">Unable to save the file. Check the connection and the free space.</string>
+  <string name="backup_not_saved">The backup was not saved. Save it once more.</string>
   <string name="file_not_opened">Unable to open the file. Check the connection, or install an app for this file type.</string>
   <string name="no_app_for_this">No app on this device opens this link.</string>
 </resources>

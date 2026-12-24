@@ -21,6 +21,10 @@ Needs Android 10 or newer on a 64-bit ARM device. The internet is still needed f
 - `frontend/dist` is packed into the APK and unpacked once per version.
 - **What a connected server may do:** its pages come from somewhere else, so `AppBridge` lets them show the app's state, open one of the app's own pages, start an update and open a PDF or picture they bring along. Backup, restore, copying and switching work only from pages the app itself brings. Keep it that way when you add a request.
 - Unencrypted `http://` is allowed for addresses in the home network only (`ServerAddress`).
+- **Keyboard:** the shell leaves room for the system bars only and hands the rest of the insets on, so the web view scrolls to the field and the page keeps its size, as in Chrome. Web views before version 139 cannot do that; there the page gets smaller.
+- **Backup file:** it holds the database, the uploads and the keys that protect stored settings, so whoever has the file can read saved API keys too. After a restore the earlier data is deleted only when the app has started with the backup; if it cannot start, the earlier trips come back.
+- **Copying trips to a server** uses the trip ZIP export and import. Packing lists and the journal book's cover are not part of it.
+- **Signing in with Google** as the identity provider of a server is not tested in the app. Google generally refuses sign-in inside a web view.
 - Maps seen once stay available offline through `frontend/public/map-cache-sw.js`. Google tiles are left out, because they may not be stored.
 
 ### Two databases, two sets of migrations

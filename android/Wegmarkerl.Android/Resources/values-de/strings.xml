@@ -8,6 +8,7 @@
   <string name="close">Schließen</string>
   <string name="saved_to_downloads">In Downloads gespeichert</string>
   <string name="file_not_saved">Die Datei konnte nicht gespeichert werden. Prüf die Verbindung und den freien Speicher.</string>
+  <string name="backup_not_saved">Die Sicherung wurde nicht gespeichert. Speichere sie noch einmal.</string>
   <string name="file_not_opened">Die Datei konnte nicht geöffnet werden. Prüf die Verbindung, oder installiere eine App für diesen Dateityp.</string>
   <string name="no_app_for_this">Keine App auf diesem Gerät öffnet diesen Link.</string>
 </resources>

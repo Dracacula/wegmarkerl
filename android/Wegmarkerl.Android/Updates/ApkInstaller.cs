@@ -8,10 +8,15 @@ namespace Wegmarkerl.Android.Updates;
 /// <summary>Hands a downloaded APK to Android, which checks the signature and asks the person itself.</summary>
 internal sealed class ApkInstaller(Context context) : IApkInstaller
 {
+    /// <summary>Android reports 0.8 as soon as it has the whole file, and more only after the person has agreed.</summary>
+    private const float HasTheFile = 0.85f;
+
     /// <summary>The attempt in progress. Android also answers for older ones that are given up here.</summary>
     public static int CurrentSession { get; private set; } = -1;
 
     public bool IsAllowed => context.PackageManager!.CanRequestPackageInstalls();
+
+    public bool IsInstalling => context.PackageManager!.PackageInstaller.GetSessionInfo(CurrentSession) is { } session && session.Progress > HasTheFile;
 
     public async Task StartAsync(string apk)
     {

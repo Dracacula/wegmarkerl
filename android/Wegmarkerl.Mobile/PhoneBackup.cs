@@ -101,16 +101,18 @@ public sealed class PhoneBackup(PhoneData data, string appVersion, TimeProvider 
         }
     }
 
-    /// <summary>Replaces the live data with the staged backup. The server must be stopped.</summary>
+    /// <summary>
+    /// Replaces the live data with the staged backup. The server must be stopped. The data from before stays until the
+    /// server has started with the backup, see <see cref="PhoneServer.StartAsync"/>.
+    /// </summary>
     public void Apply()
     {
         if (!Directory.Exists(data.RestoreStaging)) throw new InvalidOperationException("No backup was staged.");
 
         // PhoneData.Prepare brings the old folder back if the phone goes off between the two moves.
-        if (Directory.Exists(data.BeforeRestore)) Directory.Delete(data.BeforeRestore, recursive: true);
+        data.KeepRestored();
         if (Directory.Exists(data.Live)) Directory.Move(data.Live, data.BeforeRestore);
         Directory.Move(data.RestoreStaging, data.Live);
-        if (Directory.Exists(data.BeforeRestore)) Directory.Delete(data.BeforeRestore, recursive: true);
     }
 
     public void Discard()

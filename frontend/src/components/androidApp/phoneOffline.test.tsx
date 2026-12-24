@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import i18n from '@/i18n';
 import { ToastProvider } from '@/components/ui';
@@ -10,7 +10,7 @@ import { installFakeApp, keepTripsOnPhone, removeFakeApp } from '@/test/fakeAndr
 import { QuickAddBar } from '@/components/timeline/QuickAddBar';
 import { RouteConnector } from '@/components/timeline/RouteConnector';
 import { TicketPreviewDialog } from '@/components/tickets/TicketsPanel';
-import { useRouteCatchUp } from './useRouteCatchUp';
+import { RouteCatchUp } from './RouteCatchUp';
 
 const signIn = vi.hoisted(() => ({ user: null as object | null }));
 vi.mock('@/app/AuthContext', async (original) => ({ ...(await original<object>()), useOptionalAuth: () => signIn }));
@@ -104,7 +104,7 @@ describe('waiting routes', () => {
   const catchUp = () => {
     const client = new QueryClient();
     const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
-    return renderHook(() => useRouteCatchUp(), { wrapper });
+    return render(<RouteCatchUp />, { wrapper });
   };
 
   it('are calculated once when the internet is back', async () => {
@@ -137,6 +137,20 @@ describe('waiting routes', () => {
     await waitFor(() => expect(recalculate).toHaveBeenCalledTimes(2));
   });
 
+  it('are continued at the next start when there were more than the server takes at once', async () => {
+    installFakeApp({});
+    keepTripsOnPhone();
+    localStorage.setItem('wegmarkerl.routesWait', '1');
+    const recalculate = vi.spyOn(api.admin, 'recalculateAllRoutes').mockResolvedValue({ queuedCount: 60, skippedCount: 40, truncated: true });
+    catchUp().unmount();
+    await waitFor(() => expect(recalculate).toHaveBeenCalledTimes(1));
+
+    recalculate.mockResolvedValue({ queuedCount: 40, skippedCount: 0, truncated: false });
+    catchUp().unmount();
+    await waitFor(() => expect(recalculate).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(localStorage).toHaveLength(0));
+  });
+
   it('wait after a restart until the device has signed its person in', async () => {
     installFakeApp({});
     keepTripsOnPhone();
@@ -147,7 +161,7 @@ describe('waiting routes', () => {
     expect(recalculate).not.toHaveBeenCalled();
 
     signIn.user = { displayName: 'Ada' };
-    view.rerender();
+    view.rerender(<RouteCatchUp />);
     await waitFor(() => expect(recalculate).toHaveBeenCalledTimes(1));
   });
 

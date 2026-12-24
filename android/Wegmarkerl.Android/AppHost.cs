@@ -72,23 +72,7 @@ internal sealed class AppHost
         await _starting.WaitAsync();
         try
         {
-            if (Server is not null) return Server;
-
-            var web = new WebAppFiles(_webRoot, _installed);
-            if (!web.AreCurrent)
-            {
-                await using var packed = _context.Assets!.Open("web.zip");
-                await web.UnpackAsync(packed);
-            }
-            var language = Java.Util.Locale.Default.Language ?? "en";
-            Server = await PhoneServer.StartAsync(new PhoneServerOptions(
-                Data, web.Folder, Version, language, _context.GetString(Resource.String.owner_name)!, Settings.PhonePort, new LogcatLogs()));
-            if (Settings.PhonePort != Server.Port)
-            {
-                Settings.PhonePort = Server.Port;
-                Settings.Save();
-            }
-            return Server;
+            return Server ??= await StartAsync();
         }
         finally
         {
@@ -96,18 +80,41 @@ internal sealed class AppHost
         }
     }
 
-    public async Task StopServerAsync()
+    /// <summary>Stops, replaces and starts in one go, so that nothing starts the server in between.</summary>
+    /// <exception cref="BackupException">The app cannot start with this backup, and the trips from before are back.</exception>
+    public async Task RestoreAsync()
     {
         await _starting.WaitAsync();
         try
         {
-            if (Server is null) return;
-            await Server.DisposeAsync();
+            if (Server is not null) await Server.DisposeAsync();
             Server = null;
+            Backup.Apply();
+            Server = await StartAsync();
+            if (Server.RestoreUndone) throw new BackupException(BackupProblem.Unreadable);
         }
         finally
         {
             _starting.Release();
         }
+    }
+
+    private async Task<PhoneServer> StartAsync()
+    {
+        var web = new WebAppFiles(_webRoot, _installed);
+        if (!web.AreCurrent)
+        {
+            await using var packed = _context.Assets!.Open("web.zip");
+            await web.UnpackAsync(packed);
+        }
+        var language = Java.Util.Locale.Default.Language ?? "en";
+        var server = await PhoneServer.StartAsync(new PhoneServerOptions(
+            Data, web.Folder, Version, language, _context.GetString(Resource.String.owner_name)!, Settings.PhonePort, new LogcatLogs()));
+        if (Settings.PhonePort != server.Port)
+        {
+            Settings.PhonePort = server.Port;
+            Settings.Save();
+        }
+        return server;
     }
 }

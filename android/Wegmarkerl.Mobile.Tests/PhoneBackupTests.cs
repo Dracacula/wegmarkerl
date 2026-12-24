@@ -165,6 +165,49 @@ public sealed class PhoneBackupTests : IDisposable
         Assert.Equal(["Bleibt"], await PhoneFolder.TripTitlesAsync(again));
     }
 
+    [Fact]
+    public async Task ABackupTheAppCannotStartWith_BringsTheOldTripsBack()
+    {
+        byte[] backup;
+        await using (var server = await _phone.StartAsync())
+        {
+            await PhoneFolder.CreateTripAsync(server, "Triest");
+            backup = WithDatabaseChange(await WriteAsync(_phone), "DROP TABLE users");
+        }
+        await using (var server = await _newPhone.StartAsync()) await PhoneFolder.CreateTripAsync(server, "Bleibt");
+        var restore = BackupOf(_newPhone);
+        await restore.StageAsync(new MemoryStream(backup));
+        restore.Apply();
+
+        await using var again = await _newPhone.StartAsync();
+
+        Assert.True(again.RestoreUndone);
+        Assert.Equal(["Bleibt"], await PhoneFolder.TripTitlesAsync(again));
+        Assert.Equal(["phone"], Directory.GetFileSystemEntries(_newPhone.Data.Root).Select(Path.GetFileName));
+    }
+
+    [Fact]
+    public async Task TheOldTrips_AreKeptUntilTheAppHasStartedWithTheBackup()
+    {
+        byte[] backup;
+        await using (var server = await _phone.StartAsync())
+        {
+            await PhoneFolder.CreateTripAsync(server, "Triest");
+            backup = await WriteAsync(_phone);
+        }
+        await using (var server = await _newPhone.StartAsync()) await PhoneFolder.CreateTripAsync(server, "Alt");
+        var restore = BackupOf(_newPhone);
+        await restore.StageAsync(new MemoryStream(backup));
+
+        restore.Apply();
+        Assert.Equal(["phone", "phone-before-restore"], Directory.GetFileSystemEntries(_newPhone.Data.Root).Select(Path.GetFileName).Order());
+
+        await using var again = await _newPhone.StartAsync();
+        Assert.False(again.RestoreUndone);
+        Assert.Equal(["Triest"], await PhoneFolder.TripTitlesAsync(again));
+        Assert.Equal(["phone"], Directory.GetFileSystemEntries(_newPhone.Data.Root).Select(Path.GetFileName));
+    }
+
     private static byte[] Rewrite(byte[] zip, Func<string, bool> keep, Action<ZipArchive>? add = null)
     {
         using var result = new MemoryStream();
@@ -183,19 +226,24 @@ public sealed class PhoneBackupTests : IDisposable
         stream.Write(Encoding.UTF8.GetBytes(text));
     }
 
-    private byte[] WithNewerDatabase(byte[] zip)
+    private byte[] WithNewerDatabase(byte[] zip) =>
+        WithDatabaseChange(zip, """INSERT INTO "__EFMigrationsHistory" VALUES ('20990101000000_FromTheFuture', '20.0.0')""");
+
+    private byte[] WithDatabaseChange(byte[] zip, string sql)
     {
-        var path = Path.Combine(_newPhone.Data.Root, "newer.db");
+        var path = Path.Combine(_newPhone.Data.Root, "changed.db");
         Directory.CreateDirectory(_newPhone.Data.Root);
         using (var archive = new ZipArchive(new MemoryStream(zip))) archive.GetEntry(PhoneData.DatabaseName)!.ExtractToFile(path);
         using (var connection = new SqliteConnection($"Data Source={path};Pooling=False"))
         {
             connection.Open();
             using var command = connection.CreateCommand();
-            command.CommandText = """INSERT INTO "__EFMigrationsHistory" VALUES ('20990101000000_FromTheFuture', '20.0.0')""";
+            command.CommandText = $"PRAGMA foreign_keys = OFF; {sql}";
             command.ExecuteNonQuery();
         }
-        return Rewrite(zip, name => name != PhoneData.DatabaseName, archive => archive.CreateEntryFromFile(path, PhoneData.DatabaseName));
+        var changed = Rewrite(zip, name => name != PhoneData.DatabaseName, archive => archive.CreateEntryFromFile(path, PhoneData.DatabaseName));
+        File.Delete(path);
+        return changed;
     }
 
     public void Dispose()
