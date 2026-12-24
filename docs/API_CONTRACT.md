@@ -1,6 +1,7 @@
 # Wegmarkerl REST API Contract (v1)
 
 All routes are prefixed with `/api`. JSON uses `camelCase` and strict numbers (`JsonNumberHandling.Strict`).
+Large answers without tokens (`GET /api/trips/{tripId}`, `GET /api/shares/{token}`, `GET /api/atlas/journal`) are compressed when the client accepts it; all others never are.
 Auth uses HTTP-only session cookie (`wegmarkerl_session`) + `X-CSRF-Token` header on mutating requests (returned in `/api/auth/me` & `/api/auth/csrf`).
 
 ## Auth & Users (`/api/auth`)

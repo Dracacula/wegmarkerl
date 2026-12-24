@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Net.Http.Headers;
 using Wegmarkerl.API.Auth;
+using Wegmarkerl.API.Middleware;
 using Wegmarkerl.Businesslogic.Helpers;
 using Wegmarkerl.Businesslogic.Interfaces;
 using Wegmarkerl.Businesslogic.Services;
@@ -176,6 +177,7 @@ public sealed class AttachmentsAndSharesController(
 
     [EnableRateLimiting("public")]
     [HttpGet("shares/{token}")]
+    [CompressedAnswer]
     public async Task<IActionResult> GetSharedTrip(string token, CancellationToken ct) =>
         Ok(await shares.GetSharedTripAsync(token, ct));
 
