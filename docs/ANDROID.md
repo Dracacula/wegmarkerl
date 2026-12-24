@@ -37,7 +37,7 @@ You need .NET 10, a JDK 21 (`JAVA_HOME`), the Android SDK with `platforms;androi
 
 ```bash
 npm --prefix frontend ci
-scripts/build-android.sh                               # APK in android/dist/
+scripts/build-android.sh                               # APK in android/dist/ (takes a few minutes: the app is compiled ahead of time)
 PHONE_PROCESSORS=android-x64 scripts/build-android.sh  # for an emulator on a PC
 bash scripts/gate.sh --android                         # tests, without Android tools
 ```

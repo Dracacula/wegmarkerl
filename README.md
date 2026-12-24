@@ -13,6 +13,7 @@ Self-hosted travel planner for day-by-day itineraries on a map. Keep stops, rout
 - **Collaboration & sharing:** Invite editors or viewers by email or invite link. Create read-only share links for a whole trip, selected days, or single stops (private stop notes, packing lists, journal notes, and emails are never shared; tickets are opt-in).
 - **Atlas & travel journal:** Interactive country scratch map and a travel journal that is one linen-bound book per user (cover, bookplate, contents and a chapter per trip) that fills itself from your trips and photos. Invite trip editors to design a chapter together; anyone who leaves can go on in a copy.
 - **Self-hosted & offline-ready:** Installable PWA with offline reading for pinned trips, ZIP export/import, EN/DE UI, light/dark themes (including dark maps), self-hosted fonts (no outside font requests), local accounts or OIDC SSO, and zero telemetry.
+- **Android app:** Keeps trips on the phone or tablet itself, without a server, account or internet, or opens your own server. See [Android app](#android-app).
 
 ## Screenshots
 
@@ -181,6 +182,15 @@ See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) for OIDC, Google Maps, and self-h
 
 - Share and invite tokens are stored in plaintext in the database. If a database dump leaks, revoke active links in the Share dialog.
 - Uploaded and imported photos have EXIF/XMP metadata stripped (JPEG, PNG, WebP, GIF). Of a JPEG only the rotation is kept.
+
+## Android app
+
+For Android 10 or newer (64-bit ARM). Download `wegmarkerl-<version>.apk` from the [latest release](https://github.com/Dracacula/wegmarkerl/releases/latest), open it on the device and allow the installation. Later versions are offered inside the app.
+
+- **On this device** (default): no server and no account. Trips, photos, journal and packing lists stay on the device and work without internet; only new map areas, place search, routes and weather need a connection. Save a backup file now and then under **Settings → Backup**, because uninstalling the app deletes the trips.
+- **On a server:** connect the app to your own Wegmarkerl server at any time. Trips on the device stay there and can be copied to the server.
+
+How it works, building it yourself and signing: [`docs/ANDROID.md`](docs/ANDROID.md).
 
 ## Backups and updates
 
