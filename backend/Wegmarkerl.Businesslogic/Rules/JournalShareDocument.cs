@@ -29,6 +29,7 @@ public static class JournalShareDocument
         var shownDayIds = ShownDayIds(days, today);
         var doc = JournalDocumentJson.Clone(filled);
         KeepShownContent(doc, shownDayIds, today, beforeStart: days.Count > 0 && shownDayIds.Count == 0);
+        RemoveTicketsOfHiddenDays(doc.Pages, days.Select(d => d.DayId).Except(shownDayIds).ToHashSet());
         RemoveUnshownStamps(doc.Pages, shownCountryCodes);
         if (!includeTickets)
         {
@@ -57,6 +58,17 @@ public static class JournalShareDocument
         DropLegacyNotes(doc.Pages);
         doc.GeneratedDayKeys = doc.GeneratedDayKeys.Where(k => k == JournalAutoFillRules.IntroKey || IsShown(k, shownDayIds)).ToList();
         doc.RemovedDayKeys = doc.RemovedDayKeys.Where(k => IsShown(k, shownDayIds)).ToList();
+    }
+
+    // An outbound or return day has no page: its ticket lies on the first or last day's page, which may be shown earlier.
+    private static void RemoveTicketsOfHiddenDays(List<JournalPageDoc> pages, IReadOnlySet<Guid> hiddenDayIds)
+    {
+        foreach (var page in pages)
+        {
+            page.Elements.RemoveAll(e => e.Type == JournalElementTypes.Ticket
+                && Guid.TryParse(e.DayId, out var dayId)
+                && hiddenDayIds.Contains(dayId));
+        }
     }
 
     private static void RemoveUnshownStamps(List<JournalPageDoc> pages, IReadOnlySet<string>? shownCountryCodes)

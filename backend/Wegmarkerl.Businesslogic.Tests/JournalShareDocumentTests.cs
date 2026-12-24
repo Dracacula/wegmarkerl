@@ -274,6 +274,32 @@ public sealed class JournalShareDocumentTests
     }
 
     [Fact]
+    public void Build_HoldsATicketBack_UntilTheDayItBelongsToArrives()
+    {
+        var day1 = Guid.NewGuid();
+        var ret = Guid.NewGuid();
+        var undated = Guid.NewGuid();
+        var deleted = Guid.NewGuid();
+        var days = new[]
+        {
+            Day(undated, 0, null, TripDayKind.Outbound),
+            Day(day1, 1, Today, dayNumber: 1),
+            Day(ret, 2, Today.AddDays(1), TripDayKind.Return)
+        };
+        var doc = Doc(
+            Opener(),
+            DayPage(day1, Ticket("own", day1), Ticket("return", ret), Ticket("undated", undated), Ticket("deleted", deleted), Ticket("typed", null)));
+
+        string[] ShownOn(DateOnly today) => JournalShareDocument.Build(doc, days, [], today, includeTickets: true)
+            .Document.Pages.Single(p => p.DayId == day1.ToString()).Elements.Select(e => e.Id).ToArray();
+
+        Assert.Equal(["own", "deleted", "typed"], ShownOn(Today));
+        Assert.Equal(["own", "return", "deleted", "typed"], ShownOn(Today.AddDays(1)));
+    }
+
+    private static JournalElementDoc Ticket(string id, Guid? dayId) => new() { Id = id, Type = "ticket", LineNumber = "NH205", DayId = dayId?.ToString() };
+
+    [Fact]
     public void Build_BeforeStart_OpenerOnlyWithBeginsOn()
     {
         var day1 = Guid.NewGuid();

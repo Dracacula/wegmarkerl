@@ -227,6 +227,11 @@ public static class JournalElementRuleRegistry
     {
         var modeError = UnknownValue(element, "Ticket", "mode", element.Mode, JournalDocumentValidator.AllowedTicketModes);
         if (modeError is not null) return modeError;
+        if (element.DayId is not null && !Guid.TryParse(element.DayId, out Guid _))
+        {
+            return $"Ticket element '{element.Id}' has an invalid dayId '{element.DayId}'.";
+        }
+
         if (JournalText.IsInvalid(element.OriginCode, JournalFieldLimits.CodeLength) ||
             JournalText.IsInvalid(element.DestinationCode, JournalFieldLimits.CodeLength) ||
             JournalText.IsInvalid(element.FromCode, JournalFieldLimits.CodeLength) ||

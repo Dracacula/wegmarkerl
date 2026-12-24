@@ -4,10 +4,10 @@ internal sealed record JournalDayView(
     JournalAutoFillDayFact Fact,
     bool Upcoming,
     IReadOnlyList<Guid> PhotoIds,
-    JournalAutoFillTicketFact? Ticket)
+    JournalAutoFillDayFact? TicketDay)
 {
     public string DayKey => Fact.DayId.ToString();
-    public bool HasTicket => Ticket is not null;
+    public bool HasTicket => TicketDay is not null;
 
     public IReadOnlyList<Guid> VisiblePhotoIds => Upcoming ? [] : PhotoIds;
     public bool HasWeather => !Upcoming && Fact.HasWeather;
@@ -34,9 +34,9 @@ internal static class JournalPagePlacement
             content.Add(Scoped(JournalElementTypes.Stops, day));
         }
 
-        if (day.Ticket is { } ticket)
+        if (day.TicketDay is { Ticket: { } ticket } ticketDay)
         {
-            content.Add(TicketElement(ticket, day.Fact.ResolvedDate));
+            content.Add(TicketElement(ticket, ticketDay));
         }
 
         if (day.Fact.Weather is { } weather && day.HasWeather)
@@ -172,17 +172,18 @@ internal static class JournalPagePlacement
         element.DateLabel = weather.DateLabel;
     }
 
-    private static JournalElementDoc TicketElement(JournalAutoFillTicketFact ticket, DateOnly? date) => new()
+    private static JournalElementDoc TicketElement(JournalAutoFillTicketFact ticket, JournalAutoFillDayFact day) => new()
     {
         Id = NewId(),
         Type = JournalElementTypes.Ticket,
+        DayId = day.DayId.ToString(),
         Mode = ticket.Mode,
         OriginLabel = JournalText.Clip(ticket.FromLabel, JournalFieldLimits.LabelLength),
         DestinationLabel = JournalText.Clip(ticket.ToLabel, JournalFieldLimits.LabelLength),
         Carrier = JournalText.Clip(ticket.Carrier, JournalFieldLimits.LabelLength),
         LineNumber = JournalText.Clip(ticket.LineNumber, JournalFieldLimits.LineLength),
         TimeLabel = JournalText.Clip(ticket.DepartureTime?.ToString("HH:mm"), JournalFieldLimits.TimeLength),
-        DateLabel = date is { } value ? JournalDates.Format(value) : null
+        DateLabel = day.ResolvedDate is { } value ? JournalDates.Format(value) : null
     };
 
     private static void Snap(JournalElementDoc element, JournalLayoutSlot slot)

@@ -60,6 +60,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Tap-to-check PWA updates on the Settings version label with `Cache-Control: no-cache` on `/sw.js`, `/index.html`, and `/manifest.webmanifest`
 
 ### Fixed
+- A journal share link no longer shows the ticket of the return journey before that day arrives, and such a ticket carries its own date.
 - On a phone, the first tap after swiping to another journal page counts; it used to need a second one.
 - When another owner turns the shared journal chapter on while you still have unsaved changes in your own, the app now says that your last changes could not be saved.
 - Captions of journal photos without a print frame ("Clean", "Taped") are readable in the dark theme, and so is the caption hint while designing.

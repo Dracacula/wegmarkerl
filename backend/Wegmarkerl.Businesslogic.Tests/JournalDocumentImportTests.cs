@@ -65,6 +65,19 @@ public sealed class JournalDocumentImportTests
     }
 
     [Fact]
+    public void TicketsFollowTheirDay_AndStayWithoutOneWhenItWasNotImported()
+    {
+        var ticket = Element("ticket", JournalElementTypes.Ticket);
+        ticket.DayId = OldDay.ToString();
+        var lost = Element("lost", JournalElementTypes.Ticket);
+        lost.DayId = LostDay.ToString();
+
+        var (document, _) = Import(new JournalDocument { Pages = [new JournalPageDoc { Id = "p", Kind = JournalPageKinds.Custom, Elements = [ticket, lost] }] });
+
+        Assert.Equal([("ticket", NewDay.ToString()), ("lost", null)], document.Pages[0].Elements.Select(e => (e.Id, e.DayId)));
+    }
+
+    [Fact]
     public void DropsTheServerOwnedRetiredLists()
     {
         var (document, _) = Import(new JournalDocument

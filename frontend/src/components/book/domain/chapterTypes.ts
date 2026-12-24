@@ -176,6 +176,8 @@ export interface QuoteElement extends JournalElementBase {
 export interface TicketElement extends JournalElementBase {
   type: 'ticket';
   mode?: TicketMode;
+  /** The day the ticket was filled from. A share link holds the ticket back until that day. */
+  dayId?: string | null;
   originCode?: string;
   originLabel?: string;
   destinationCode?: string;

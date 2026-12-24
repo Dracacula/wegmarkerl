@@ -715,6 +715,19 @@ public sealed class JournalAutoFillRulesTests
     }
 
     [Fact]
+    public void ReturnDayTicket_OnTheLastDaysPage_KeepsItsOwnDayAndDate()
+    {
+        var last = Day(1, Today);
+        var ret = Day(2, Today.AddDays(3), ticket: true, kind: TripDayKind.Return);
+
+        var page = DayPage(Fill(null, Ctx([last, ret])), last);
+
+        var ticket = Assert.Single(page.Elements, e => e.Type == "ticket");
+        Assert.Equal(ret.DayId.ToString(), ticket.DayId);
+        Assert.Equal(Today.AddDays(3).ToString("yyyy-MM-dd"), ticket.DateLabel);
+    }
+
+    [Fact]
     public void TicketDay_WithoutDetails_StillGetsATicketWithTheDate_EvenWhenUpcoming()
     {
         var day = Day(1, Today.AddDays(5), ticket: true);

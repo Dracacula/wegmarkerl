@@ -122,6 +122,12 @@ describe('parseChapterDocument', () => {
     expect(elements.map((element) => element.legacyNoteEdited)).toEqual([true, undefined]);
   });
 
+  it('keeps the day a ticket belongs to, so a share link can hold it back until then', () => {
+    const ticket = { id: 't', type: 'ticket', x: 0, y: 0, w: 50, h: 20, rotation: 0, zIndex: 1, mode: 'flight', dayId: 'return-day' };
+    const elements = parseChapterDocument(JSON.stringify({ version: 2, pages: [{ id: 'p', kind: 'custom', elements: [ticket, { ...ticket, id: 'own', dayId: '  ' }] }] })).pages[0].elements;
+    expect(elements.map((element) => ('dayId' in element ? element.dayId : 'none'))).toEqual(['return-day', 'none']);
+  });
+
   it('never sets legacyNote on elements that did not carry it', () => {
     const doc = parseChapterDocument(
       JSON.stringify({ version: 2, pages: [{ id: 'p', kind: 'custom', elements: [noteEl()] }] })

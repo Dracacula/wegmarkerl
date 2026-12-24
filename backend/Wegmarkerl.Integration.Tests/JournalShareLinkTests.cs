@@ -30,6 +30,41 @@ public sealed class JournalShareLinkTests
     }
 
     [Fact]
+    public async Task ReturnFlight_StaysOffTheLink_UntilTheReturnDay()
+    {
+        using var baseFactory = new WegmarkerlWebApplicationFactory();
+        var (app, clock) = CreateApp(baseFactory, new DateTimeOffset(2026, 7, 2, 10, 0, 0, TimeSpan.Zero));
+        using var _app = app;
+        var owner = CreateCookieClient(app);
+        var anon = CreateCookieClient(app);
+        await RegisterAsync(owner, "return@jshare.test", "Owner", TestSetup.Token);
+        var trip = await CreateTripAsync(owner, "Japan", new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 3), createDefaultJourneys: true);
+        var lastNumbered = trip.Days.Last(d => d.Kind == TripDayKind.Day);
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.DeleteAsync($"/api/trips/{trip.Id}/days/{lastNumbered.Id}")).StatusCode);
+        var returnDay = trip.Days.Single(d => d.Kind == TripDayKind.Return);
+        var from = (await CreateStopAsync(owner, trip.Id, returnDay.Id, "Narita", 35.77, 140.39)).Stop;
+        var to = (await CreateStopAsync(owner, trip.Id, returnDay.Id, "Vienna Airport", 48.11, 16.56)).Stop;
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<WegmarkerlDbContext>();
+            var leg = new Wegmarkerl.Entities.TravelLeg { Id = Guid.NewGuid(), TripDayId = returnDay.Id, FromStopId = from.Id, ToStopId = to.Id, Mode = TravelMode.Flight, LineOrFlightNumber = "NH205" };
+            db.TravelLegs.Add(leg);
+            db.Attachments.Add(new Wegmarkerl.Entities.Attachment { Id = Guid.NewGuid(), TripId = trip.Id, OwnerType = AttachmentOwnerType.Leg, OwnerId = leg.Id, Kind = AttachmentKind.TicketPdf, Label = "Flight home", CreatedAt = DateTimeOffset.UtcNow });
+            await db.SaveChangesAsync();
+        }
+
+        var created = await owner.PostAsJsonAsync($"/api/trips/{trip.Id}/shares", new CreateShareLinkRequest("Journal", ShareScopeType.Journal));
+        var link = (await created.Content.ReadFromJsonAsync<ShareLinkDto>(JsonOptions))!;
+
+        var before = (await SharedRawAsync(anon, link))!;
+        Assert.DoesNotContain("NH205", before);
+        Assert.DoesNotContain("Vienna Airport", before);
+
+        clock.CurrentUtc = clock.CurrentUtc.AddDays(1);
+        Assert.Contains("NH205", (await SharedRawAsync(anon, link))!);
+    }
+
+    [Fact]
     public async Task PublicJournalShareLinks_EnforceScopingRevocationMemberRemovalAndDemotion()
     {
         using var baseFactory = new WegmarkerlWebApplicationFactory();

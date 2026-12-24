@@ -351,7 +351,7 @@ public static class JournalAutoFillRules
                 day,
                 IsUpcoming(day.ResolvedDate, context.Today),
                 photoOrder.SelectMany(f => f.PhotoAttachmentIds).ToList(),
-                folded.Select(f => f.Ticket).FirstOrDefault(t => t is not null)));
+                folded.FirstOrDefault(f => f.Ticket is not null)));
         }
 
         return views;

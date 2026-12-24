@@ -241,7 +241,8 @@ const NORMALIZERS: Normalizers = {
       const text = clampString(obj[key] ?? (legacyKey && obj[legacyKey]), maxChars);
       if (text) texts[key] = text;
     }
-    return { ...base, type: 'ticket', mode, ...texts };
+    const dayId = trimmedOrNull(obj.dayId);
+    return { ...base, type: 'ticket', mode, ...(dayId ? { dayId } : {}), ...texts };
   },
   weather: (obj, base) => {
     const condition = oneOf(obj.condition, WEATHER_CONDITION_IDS, ELEMENT_DEFAULTS.weather.condition);
