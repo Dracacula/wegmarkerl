@@ -1,7 +1,7 @@
-import { act, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/i18n';
-import type { PublicConfigDto, TravelLegDto, TripStopDto } from '@/lib/types';
+import type { CategoryDto, PublicConfigDto, TravelLegDto, TripStopDto } from '@/lib/types';
 import { TripMap } from './TripMap';
 
 const theme = vi.hoisted(() => ({ resolvedTheme: 'light' }));
@@ -16,9 +16,9 @@ const maps = vi.hoisted(() => {
     style: unknown;
     loaded = false;
     removed = false;
-    sources = new Map<string, { data: unknown; setData: (data: unknown) => void }>();
+    sources = new Map<string, { data: unknown; drawn: number; setData: (data: unknown) => void }>();
     layers = new Set<string>();
-    markers = new Set<unknown>();
+    markers = new Set<{ element: HTMLElement }>();
     private listeners = new Map<string, Listener[]>();
 
     constructor(options: { style: unknown }) {
@@ -43,7 +43,14 @@ const maps = vi.hoisted(() => {
     getLayer = (id: string) => (this.layers.has(id) ? { id } : undefined);
     addSource(id: string, { data }: { data: unknown }) {
       this.needStyle();
-      const source = { data, setData: (next: unknown) => void (source.data = next) };
+      const source = {
+        data,
+        drawn: 1,
+        setData: (next: unknown) => {
+          source.data = next;
+          source.drawn++;
+        },
+      };
       this.sources.set(id, source);
     }
     addLayer({ id }: { id: string }) {
@@ -65,6 +72,10 @@ const maps = vi.hoisted(() => {
   }
   class Marker {
     private map?: FakeMap;
+    readonly element: HTMLElement;
+    constructor({ element }: { element: HTMLElement }) {
+      this.element = element;
+    }
     setLngLat = () => this;
     addTo(map: FakeMap) {
       this.map = map;
@@ -93,6 +104,8 @@ const leg = {
   mode: 'Car',
   routingStatus: 'Calculated',
 } as unknown as TravelLegDto;
+
+const noCategories: CategoryDto[] = [];
 
 const newestMap = () => maps.FakeMap.all[maps.FakeMap.all.length - 1];
 
@@ -132,5 +145,51 @@ describe('TripMap', () => {
     await act(() => i18n.changeLanguage('de'));
     expect(newestMap()).not.toBe(englishMap);
     expect(newestMap().markers.size).toBe(2);
+  });
+
+  const pins = () => [...newestMap().markers].map((marker) => marker.element);
+
+  it('keeps the pins when the page redraws, and a pin calls the newest handler', () => {
+    const map = (onSelectStop: (id: string) => void) => <TripMap config={config} stops={stops} legs={[leg]} categories={noCategories} onSelectStop={onSelectStop} />;
+    const older = vi.fn();
+    const newer = vi.fn();
+    const view = render(map(older));
+    act(() => newestMap().load());
+    const before = pins();
+
+    view.rerender(map(newer));
+    expect(pins()).toEqual(before);
+    pins().forEach((pin, i) => expect(pin).toBe(before[i]));
+    fireEvent.click(pins()[1]);
+    expect(newer).toHaveBeenCalledWith('krems');
+    expect(older).not.toHaveBeenCalled();
+  });
+
+  it('enlarges the picked pin only, without making the pins again', () => {
+    const map = (selectedStopId: string | null) => <TripMap config={config} stops={stops} legs={[leg]} categories={noCategories} selectedStopId={selectedStopId} />;
+    const view = render(map('melk'));
+    act(() => newestMap().load());
+    const [melk, krems] = pins();
+    expect([melk.style.width, krems.style.width]).toEqual(['32px', '28px']);
+
+    view.rerender(map('krems'));
+    expect(pins()).toEqual([melk, krems]);
+    expect([melk.style.width, krems.style.width]).toEqual(['28px', '32px']);
+    view.rerender(map(null));
+    expect([melk.style.width, krems.style.width]).toEqual(['28px', '28px']);
+    expect(krems.style.boxShadow).toBe(melk.style.boxShadow);
+  });
+
+  it('draws only the highlight again when a route is pointed at', () => {
+    const legs = [leg];
+    const map = (highlightedLegId: string | null) => <TripMap config={config} stops={stops} legs={legs} categories={noCategories} highlightedLegId={highlightedLegId} />;
+    const view = render(map(null));
+    act(() => newestMap().load());
+    const drawn = () => Object.fromEntries([...newestMap().sources].map(([id, source]) => [id, source.drawn]));
+    const before = drawn();
+
+    view.rerender(map('leg'));
+    expect(drawn()).toEqual({ ...before, 'wegmarkerl-highlight-leg': before['wegmarkerl-highlight-leg'] + 1 });
+    expect(newestMap().sources.get('wegmarkerl-highlight-leg')?.data).toMatchObject({ features: [{ properties: { id: 'leg' } }] });
   });
 });

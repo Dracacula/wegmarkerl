@@ -121,7 +121,7 @@ export function SharedTimeline({
                     showScheduleStatus={false}
                     weather={dayWeather?.stops[stop.id]}
                     tempUnit={tempUnit}
-                    onSelect={() => selection.selectStop(stop.id)}
+                    onSelect={selection.selectStop}
                   />
                   {nextStop && (
                     <RouteConnector

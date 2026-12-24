@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@/i18n';
@@ -72,6 +73,39 @@ function wrap(ui: React.ReactElement) {
 describe('StopCard schedule features', () => {
   beforeEach(async () => {
     await i18n.changeLanguage('en');
+  });
+
+  it('does not redraw with its page, only when something about it changed', () => {
+    const drawn = vi.fn();
+    const stop = Object.defineProperty(makeStop(), 'title', { get: () => (drawn(), 'Mirabell Gardens') });
+    const days = [makeDay([stop])];
+    const onSelect = vi.fn();
+    function Page() {
+      const [selected, setSelected] = useState(false);
+      const [, setOther] = useState(0);
+      return (
+        <>
+          <button onClick={() => setOther((n) => n + 1)}>other</button>
+          <button onClick={() => setSelected(true)}>pick</button>
+          <StopCard stop={stop} index={0} days={days} selected={selected} onSelect={onSelect} />
+        </>
+      );
+    }
+    render(wrap(<Page />));
+    drawn.mockClear();
+
+    fireEvent.click(screen.getByText('other'));
+    expect(drawn).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('pick'));
+    expect(drawn).toHaveBeenCalled();
+  });
+
+  it('says which stop was tapped', () => {
+    const stop = makeStop({ id: 's7' });
+    const onSelect = vi.fn();
+    render(wrap(<StopCard stop={stop} index={0} days={[makeDay([stop])]} onSelect={onSelect} />));
+    fireEvent.click(screen.getByText('Mirabell Gardens'));
+    expect(onSelect).toHaveBeenCalledWith('s7');
   });
 
   it('renders an inset fixed-time plate with sr-only label and no lock icon in the time column', () => {

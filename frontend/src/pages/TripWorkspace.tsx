@@ -59,6 +59,7 @@ import type {
   StopTimeUpdateItem,
   TripDayDto,
   TripDetailDto,
+  TravelLegDto,
   TripStopDto,
   UpdateLegRequest,
   UpdateStopRequest,
@@ -114,7 +115,8 @@ import {
 } from '@/components/timeline/AdjustTimesControl';
 import { RouteConnector } from '@/components/timeline/RouteConnector';
 import { QuickAddBar } from '@/components/timeline/QuickAddBar';
-import { TripMap, type MapCameraState, type MapFocusTarget } from '@/components/map/TripMap';
+import { TripMap, useTripMapPreload } from '@/components/map/LazyTripMap';
+import type { MapCameraState, MapFocusTarget } from '@/components/map/TripMap';
 import { useGoogleLegReroute } from '@/components/map/useGoogleLegReroute';
 import { StopDetailDrawer } from '@/components/stops/StopDetailDrawer';
 import { TicketsPanel } from '@/components/tickets/TicketsPanel';
@@ -127,10 +129,15 @@ import { SharingNeedsServerDialog } from '@/components/androidApp/SharingNeedsSe
 import { EditTripDialog } from '@/components/trips/EditTripDialog';
 import { ImageEditorModal } from '@/components/media/ImageEditorModal';
 import { DayWeatherStrip, DayWeatherToggle } from '@/components/weather/WeatherWidgets';
+import { useStableCallback } from '@/lib/useStableCallback';
 
-const POINTER_DRAG_DISTANCE_PX = 6;
-const TOUCH_LONG_PRESS_MS = 300;
-const TOUCH_TOLERANCE_PX = 8;
+// Kept outside the component: with new options on every redraw, all cards and days would redraw too.
+const POINTER_DRAG = { activationConstraint: { distance: 6 } };
+const TOUCH_DRAG = { activationConstraint: { delay: 300, tolerance: 8 } };
+const KEYBOARD_DRAG = { coordinateGetter: sortableKeyboardCoordinates };
+
+const NO_STOPS: TripStopDto[] = [];
+const NO_LEGS: TravelLegDto[] = [];
 
 function parseViewParam(raw: string | null): TripView {
   if (
@@ -157,6 +164,7 @@ export function TripWorkspace() {
   const phoneOffline = usePhoneOffline();
   const onPhone = keepsTripsOnPhone();
   const breakpoint = useBreakpoint();
+  useTripMapPreload();
 
   const toastError = useMemo(() => makeToastError(pushToast), [pushToast]);
   const toastRecalcError = useCallback(
@@ -756,12 +764,40 @@ export function TripWorkspace() {
   };
 
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: POINTER_DRAG_DISTANCE_PX } }),
-    useSensor(TouchSensor, {
-      activationConstraint: { delay: TOUCH_LONG_PRESS_MS, tolerance: TOUCH_TOLERANCE_PX },
-    }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+    useSensor(PointerSensor, POINTER_DRAG),
+    useSensor(TouchSensor, TOUCH_DRAG),
+    useSensor(KeyboardSensor, KEYBOARD_DRAG)
   );
+  const activeStopIds = useMemo(() => activeDay?.stops.map((s) => s.id) ?? [], [activeDay]);
+
+  const selectStop = useCallback(
+    (stopId: string) => {
+      setSelectedStopId(stopId);
+      focusStopOnMap(stopId);
+    },
+    [focusStopOnMap]
+  );
+  const saveAndAdjustFollowing = useStableCallback(handleSaveAndAdjustFollowing);
+  const updateStopTime = useStableCallback(
+    async (stopId: string, startTime: string | null, endTime: string | null, isTimeFixed: boolean) => {
+      await updateStopMutation.mutateAsync({ stopId, body: { startTime, endTime, isTimeFixed } });
+    }
+  );
+  const updateLeg = useStableCallback(async (legId: string, body: UpdateLegRequest) => {
+    await updateLegMutation.mutateAsync({ legId, body });
+  });
+  const deleteStop = useStableCallback((stop: TripStopDto) => deleteStopMutation.mutate(stop));
+  const moveStopToDay = useStableCallback((stopId: string, targetDayId: string) => {
+    const targetDay = trip?.days.find((d) => d.id === targetDayId);
+    const movingStop = activeDay?.stops.find((s) => s.id === stopId);
+    reorderStopMutation.mutate({
+      stopId,
+      targetDayId,
+      targetIndex: movingStop
+        ? computeCrossDayTargetIndex(movingStop, targetDay)
+        : (targetDay?.stops.length ?? 0),
+    });
+  });
 
   const handleDragEnd = (event: DragEndEvent) => {
     if (readOnly || !activeDay || !tripId) return;
@@ -775,17 +811,7 @@ export function TripWorkspace() {
     // Dropped onto a day in the DayRail
     if (overId.startsWith('day-drop:')) {
       const targetDayId = overId.replace('day-drop:', '');
-      if (targetDayId !== activeDay.id) {
-        const targetDay = trip?.days.find((d) => d.id === targetDayId);
-        const movingStop = activeDay.stops.find((s) => s.id === stopId);
-        reorderStopMutation.mutate({
-          stopId,
-          targetDayId,
-          targetIndex: movingStop
-            ? computeCrossDayTargetIndex(movingStop, targetDay)
-            : (targetDay?.stops.length ?? 0),
-        });
-      }
+      if (targetDayId !== activeDay.id) moveStopToDay(stopId, targetDayId);
       return;
     }
 
@@ -1234,7 +1260,7 @@ export function TripWorkspace() {
           </div>
         ) : (
           <SortableContext
-            items={activeDay.stops.map((s) => s.id)}
+            items={activeStopIds}
             strategy={verticalListSortingStrategy}
           >
             <div className="space-y-0">
@@ -1286,34 +1312,11 @@ export function TripWorkspace() {
                       readOnly={readOnly}
                       weather={dayWeather?.stops[stop.id]}
                       tempUnit={tempUnit}
-                      onSelect={() => {
-                        setSelectedStopId(stop.id);
-                        focusStopOnMap(stop.id);
-                      }}
-                      onUpdateTime={async (
-                        stopId,
-                        startTime,
-                        endTime,
-                        isTimeFixed
-                      ) => {
-                        await updateStopMutation.mutateAsync({
-                          stopId,
-                          body: { startTime, endTime, isTimeFixed },
-                        });
-                      }}
-                      onSaveAndAdjustFollowing={handleSaveAndAdjustFollowing}
-                      onMoveToDay={(stopId, targetDayId) => {
-                        const targetDay = trip.days.find((d) => d.id === targetDayId);
-                        const movingStop = activeDay.stops.find((s) => s.id === stopId);
-                        reorderStopMutation.mutate({
-                          stopId,
-                          targetDayId,
-                          targetIndex: movingStop
-                            ? computeCrossDayTargetIndex(movingStop, targetDay)
-                            : (targetDay?.stops.length ?? 0),
-                        });
-                      }}
-                      onDelete={(s) => deleteStopMutation.mutate(s)}
+                      onSelect={selectStop}
+                      onUpdateTime={updateStopTime}
+                      onSaveAndAdjustFollowing={saveAndAdjustFollowing}
+                      onMoveToDay={moveStopToDay}
+                      onDelete={deleteStop}
                     />
                     {nextStop && (
                       <RouteConnector
@@ -1329,10 +1332,9 @@ export function TripWorkspace() {
                         showScheduleStatus
                         onHighlight={setHighlightedLegId}
                         onFocusLeg={focusLegOnMap}
-                        onUpdateLeg={async (legId, body) => {
-                          await updateLegMutation.mutateAsync({ legId, body });
-                        }}
-                        onInsertStopBetween={() => setInsertAtIndex(idx + 1)}
+                        onUpdateLeg={updateLeg}
+                        insertIndex={idx + 1}
+                        onInsertStopBetween={setInsertAtIndex}
                       />
                     )}
                   </React.Fragment>
@@ -1362,8 +1364,8 @@ export function TripWorkspace() {
   const renderMap = ({ showSearch }: { showSearch: boolean }) => (
     <TripMap
       config={configQuery.data}
-      stops={activeDay?.stops ?? []}
-      legs={activeDay?.legs ?? []}
+      stops={activeDay?.stops ?? NO_STOPS}
+      legs={activeDay?.legs ?? NO_LEGS}
       categories={trip.categories}
       selectedStopId={selectedStopId}
       highlightedLegId={highlightedLegId}
@@ -1372,10 +1374,7 @@ export function TripWorkspace() {
       showSearch={showSearch}
       activeDayTitle={activeDay?.title}
       cameraRef={mapCameraRef}
-      onSelectStop={(id) => {
-        setSelectedStopId(id);
-        focusStopOnMap(id);
-      }}
+      onSelectStop={selectStop}
       onSelectLeg={(legId) => {
         setHighlightedLegId(legId);
         focusLegOnMap(legId);

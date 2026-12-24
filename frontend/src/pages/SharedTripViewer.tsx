@@ -10,7 +10,8 @@ import { SettingsMenu } from '@/components/layout/SettingsMenu';
 import { BOOK_APP_CHROME } from '@/components/layout/bookAppChrome';
 import { SharedJournalBook } from '@/components/book/SharedJournalBook';
 import { TripLayout, type TripView } from '@/components/layout/TripLayout';
-import { TripMap, type MapCameraState } from '@/components/map/TripMap';
+import { TripMap, useTripMapPreload } from '@/components/map/LazyTripMap';
+import type { MapCameraState } from '@/components/map/TripMap';
 import { StopDetailDrawer } from '@/components/stops/StopDetailDrawer';
 import { TicketsPanel } from '@/components/tickets/TicketsPanel';
 import { NotesPanel } from '@/components/notes/NotesPanel';
@@ -32,6 +33,7 @@ export function SharedTripViewer() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { t } = useTranslation();
   const [layoutMode, handleLayoutModeChange] = useSharedLayoutMode();
+  useTripMapPreload();
   const mapCameraRef = useRef<MapCameraState | null>(null);
 
   const configQuery = useQuery({

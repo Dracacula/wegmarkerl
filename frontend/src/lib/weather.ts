@@ -3,6 +3,7 @@ import { QueryClient, QueryClientContext, useQuery } from '@tanstack/react-query
 import { isTempStopId } from './tripCache';
 import { api } from './api';
 import { keepsTripsOnPhone } from './androidApp';
+import { dateFormatter } from './dateFormat';
 import type {
   DayWeatherDto,
   DistanceUnit,
@@ -325,7 +326,7 @@ export function formatFetchedTime(
   const date = new Date(fetchedAt);
   if (Number.isNaN(date.getTime())) return '';
   try {
-    return new Intl.DateTimeFormat(locale === 'de' ? 'de-DE' : 'en-GB', {
+    return dateFormatter(locale === 'de' ? 'de-DE' : 'en-GB', {
       hour: '2-digit',
       minute: '2-digit',
     }).format(date);

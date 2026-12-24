@@ -48,15 +48,21 @@ export function useSharedSelection(trip: SharedTripDto | undefined) {
     setSelectedStopId(stopId);
   };
 
-  const selectStop = (stopId: string) => {
-    setSelectedStopId(stopId);
-    focusStopOnMap(stopId);
-  };
+  const selectStop = useCallback(
+    (stopId: string) => {
+      setSelectedStopId(stopId);
+      focusStopOnMap(stopId);
+    },
+    [focusStopOnMap]
+  );
 
-  const selectLeg = (legId: string) => {
-    setHighlightedLegId(legId);
-    focusLegOnMap(legId);
-  };
+  const selectLeg = useCallback(
+    (legId: string) => {
+      setHighlightedLegId(legId);
+      focusLegOnMap(legId);
+    },
+    [focusLegOnMap]
+  );
 
   return {
     activeDayId,

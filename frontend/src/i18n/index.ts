@@ -2,6 +2,7 @@ import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import en from './en.json';
 import de from './de.json';
+import { dateFormatter } from '@/lib/dateFormat';
 import type { Locale } from '@/lib/types';
 
 const STORAGE_KEY = 'wegmarkerl.locale';
@@ -47,7 +48,7 @@ export function formatLocalDate(
   if (!isoDate) return '';
   const date = new Date(isoDate.length === 10 ? `${isoDate}T12:00:00` : isoDate);
   if (Number.isNaN(date.getTime())) return isoDate;
-  return new Intl.DateTimeFormat(locale === 'de' ? 'de-DE' : 'en-GB', options).format(date);
+  return dateFormatter(locale === 'de' ? 'de-DE' : 'en-GB', options).format(date);
 }
 
 export function formatDateRange(

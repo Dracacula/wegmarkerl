@@ -24,6 +24,7 @@ import { api } from '@/lib/api';
 import { getAppLocale } from '@/i18n';
 import { getContrastInk } from '@/lib/categories';
 import { useBreakpoint } from '@/lib/useBreakpoint';
+import { useStableCallback } from '@/lib/useStableCallback';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Button, IconButton, useToast } from '@/components/ui';
 import {
@@ -117,12 +118,14 @@ export interface TripMapProps {
   cameraRef?: React.MutableRefObject<MapCameraState | null>;
   onSelectStop?: (stopId: string) => void;
   onSelectLeg?: (legId: string) => void;
-  onAddStopAtCoords?: (payload: {
-    title: string;
-    latitude: number;
-    longitude: number;
-    address?: string;
-  }) => void;
+  onAddStopAtCoords?: (payload: NewStopPlace) => void;
+}
+
+interface NewStopPlace {
+  title: string;
+  latitude: number;
+  longitude: number;
+  address?: string;
 }
 
 
@@ -130,6 +133,16 @@ interface LineFeature {
   type: 'Feature';
   properties: Record<string, unknown>;
   geometry: { type: 'LineString'; coordinates: [number, number][] };
+}
+
+const NO_FEATURES: LineFeature[] = [];
+
+interface StopPin {
+  stopId: string;
+  element: HTMLButtonElement;
+  marker: maplibregl.Marker;
+  /** How it is drawn now; null before the first time. */
+  selected: boolean | null;
 }
 
 function readCssVar(name: string, fallback: string): string {
@@ -161,9 +174,16 @@ export function TripMap({
   const breakpoint = useBreakpoint();
   const isDesktop = breakpoint === 'desktop';
 
+  // Pages pass new handlers on every redraw. The map keeps its pins and listeners through that.
+  const selectStop = useStableCallback((stopId: string) => onSelectStop?.(stopId));
+  const selectLeg = useStableCallback((legId: string) => onSelectLeg?.(legId));
+  const addStopAtCoords = useStableCallback((payload: NewStopPlace) => onAddStopAtCoords?.(payload));
+  const canSelectLeg = Boolean(onSelectLeg);
+  const canAddStop = Boolean(onAddStopAtCoords);
+
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
-  const markersRef = useRef<maplibregl.Marker[]>([]);
+  const pinsRef = useRef<StopPin[]>([]);
   const userMarkerRef = useRef<maplibregl.Marker | null>(null);
   const pendingMarkerRef = useRef<maplibregl.Marker | null>(null);
   const watchIdRef = useRef<number | null>(null);
@@ -325,11 +345,11 @@ export function TripMap({
     [stops]
   );
 
-  const legFeatures = useMemo(() => {
+  const routeFeatures = useMemo(() => {
     const walkFeatures: LineFeature[] = [];
     const primaryFeatures: LineFeature[] = [];
     const pendingFeatures: LineFeature[] = [];
-    const highlightFeatures: LineFeature[] = [];
+    const byLegId = new Map<string, LineFeature>();
 
     for (const leg of legs) {
       const coords = legLine(leg, stopsById, isGoogle);
@@ -339,9 +359,7 @@ export function TripMap({
         properties: { id: leg.id, mode: leg.mode },
         geometry: { type: 'LineString', coordinates: coords },
       };
-      if (leg.id === highlightedLegId) {
-        highlightFeatures.push(feature);
-      }
+      byLegId.set(leg.id, feature);
       if (leg.routingStatus === 'Pending') {
         pendingFeatures.push(feature);
       } else if (leg.mode === 'Walk') {
@@ -350,11 +368,18 @@ export function TripMap({
         primaryFeatures.push(feature);
       }
     }
-    return { walkFeatures, primaryFeatures, pendingFeatures, highlightFeatures };
-  }, [legs, stopsById, highlightedLegId, isGoogle]);
+    return { walkFeatures, primaryFeatures, pendingFeatures, byLegId };
+  }, [legs, stopsById, isGoogle]);
+
+  const legFeatures = useMemo(() => {
+    const { byLegId, ...features } = routeFeatures;
+    const highlighted = highlightedLegId ? byLegId.get(highlightedLegId) : undefined;
+    return { ...features, highlightFeatures: highlighted ? [highlighted] : NO_FEATURES };
+  }, [routeFeatures, highlightedLegId]);
 
   const legFeaturesRef = useRef(legFeatures);
   legFeaturesRef.current = legFeatures;
+  const drawnFeaturesRef = useRef(new WeakMap<maplibregl.Source, LineFeature[]>());
 
   const resolvedThemeRef = useRef(resolvedTheme);
   resolvedThemeRef.current = resolvedTheme;
@@ -387,11 +412,14 @@ export function TripMap({
     const upsertSource = (id: string, features: LineFeature[]) => {
       const data = { type: 'FeatureCollection' as const, features };
       const existing = map.getSource(id) as maplibregl.GeoJSONSource | undefined;
+      if (existing && drawnFeaturesRef.current.get(existing) === features) return;
       if (existing) {
         existing.setData(data);
       } else {
         map.addSource(id, { type: 'geojson', data });
       }
+      const source = map.getSource(id);
+      if (source) drawnFeaturesRef.current.set(source, features);
     };
 
     upsertSource('wegmarkerl-walk-legs', walkFeatures);
@@ -554,8 +582,8 @@ export function TripMap({
     return () => {
       saveCamera();
       setLoadedMap(null);
-      markersRef.current.forEach((m) => m.remove());
-      markersRef.current = [];
+      pinsRef.current.forEach(({ marker }) => marker.remove());
+      pinsRef.current = [];
       pendingMarkerRef.current?.remove();
       pendingMarkerRef.current = null;
       userMarkerRef.current?.remove();
@@ -649,7 +677,7 @@ export function TripMap({
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || readOnly || !onAddStopAtCoords) return;
+    if (!map || readOnly || !canAddStop) return;
 
     const handleClick = (e: maplibregl.MapMouseEvent) => {
       if (!dropMode) return;
@@ -666,14 +694,14 @@ export function TripMap({
             getAppLocale()
           );
           const first = matches[0];
-          onAddStopAtCoords({
+          addStopAtCoords({
             title: first?.name || first?.displayName?.split(',')[0] || `${lat.toFixed(4)}, ${lng.toFixed(4)}`,
             latitude: latNum,
             longitude: lngNum,
             address: first?.address || first?.displayName,
           });
         } catch {
-          onAddStopAtCoords({
+          addStopAtCoords({
             title: `${lat.toFixed(4)}, ${lng.toFixed(4)}`,
             latitude: latNum,
             longitude: lngNum,
@@ -688,40 +716,30 @@ export function TripMap({
       map.off('click', handleClick);
       if (map.getCanvas()) map.getCanvas().style.cursor = '';
     };
-  }, [currentMap, dropMode, readOnly, onAddStopAtCoords]);
+  }, [currentMap, dropMode, readOnly, canAddStop, addStopAtCoords]);
 
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
 
-    markersRef.current.forEach((m) => m.remove());
-    markersRef.current = [];
-
+    pinsRef.current.forEach(({ marker }) => marker.remove());
+    pinsRef.current = [];
     const fallbackColor = readCssVar('--route-primary', '#1B5E4B');
-    const ringColor = readCssVar('--surface', '#FFFFFF');
-    const inkColor = readCssVar('--ink-primary', '#15222B');
 
     stops.forEach((stop, index) => {
       if (stop.latitude == null || stop.longitude == null) return;
       const cat = stop.categoryId ? categoriesById.get(stop.categoryId) : undefined;
-      const isSelected = stop.id === selectedStopId;
       const bg = cat?.colorHex || fallbackColor;
 
       const el = document.createElement('button');
       el.type = 'button';
       el.setAttribute('aria-label', `${index + 1}. ${stop.title}`);
-      el.style.width = isSelected ? '32px' : '28px';
-      el.style.height = isSelected ? '32px' : '28px';
       el.style.borderRadius = '9999px';
       el.style.backgroundColor = bg;
       el.style.color = getContrastInk(
         bg,
         resolvedTheme === 'dark' ? '#0E1419' : '#FFFFFF'
       );
-      el.style.border = isSelected ? `3px solid ${ringColor}` : `2px solid ${ringColor}`;
-      el.style.boxShadow = isSelected
-        ? `0 0 0 2px ${inkColor}, 0 4px 10px rgba(0,0,0,0.3)`
-        : '0 2px 6px rgba(0,0,0,0.28)';
       el.style.fontFamily = 'var(--font-numeric)';
       el.style.fontWeight = '600';
       el.style.fontSize = '13px';
@@ -734,15 +752,33 @@ export function TripMap({
       el.title = stop.title;
       el.addEventListener('click', (ev) => {
         ev.stopPropagation();
-        onSelectStop?.(stop.id);
+        selectStop(stop.id);
       });
 
       const marker = new maplibregl.Marker({ element: el })
         .setLngLat([stop.longitude, stop.latitude])
         .addTo(map);
-      markersRef.current.push(marker);
+      pinsRef.current.push({ stopId: stop.id, element: el, marker, selected: null });
     });
-  }, [currentMap, stops, categoriesById, selectedStopId, onSelectStop, resolvedTheme]);
+  }, [currentMap, stops, categoriesById, selectStop, resolvedTheme]);
+
+  // Runs after the pins above are made anew, and alone when only the selection changes.
+  useEffect(() => {
+    const ringColor = readCssVar('--surface', '#FFFFFF');
+    const inkColor = readCssVar('--ink-primary', '#15222B');
+    for (const pin of pinsRef.current) {
+      const selected = pin.stopId === selectedStopId;
+      if (pin.selected === selected) continue;
+      pin.selected = selected;
+      const size = selected ? '32px' : '28px';
+      pin.element.style.width = size;
+      pin.element.style.height = size;
+      pin.element.style.border = `${selected ? 3 : 2}px solid ${ringColor}`;
+      pin.element.style.boxShadow = selected
+        ? `0 0 0 2px ${inkColor}, 0 4px 10px rgba(0,0,0,0.3)`
+        : '0 2px 6px rgba(0,0,0,0.28)';
+    }
+  }, [currentMap, stops, categoriesById, selectedStopId, resolvedTheme]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -847,7 +883,7 @@ export function TripMap({
   // Allow clicking route lines directly on the map to highlight and focus them.
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !mapReady || !onSelectLeg || dropMode) return;
+    if (!map || !mapReady || !canSelectLeg || dropMode) return;
     const layerIds = [
       'wegmarkerl-primary-legs-layer',
       'wegmarkerl-walk-legs-layer',
@@ -856,7 +892,7 @@ export function TripMap({
     const handleLineClick = (e: maplibregl.MapLayerMouseEvent) => {
       const legId = e.features?.[0]?.properties?.id;
       if (typeof legId === 'string' && legId) {
-        onSelectLeg(legId);
+        selectLeg(legId);
       }
     };
     const handleLineEnter = () => {
@@ -877,7 +913,7 @@ export function TripMap({
         map.off('mouseleave', id, handleLineLeave);
       }
     };
-  }, [mapReady, onSelectLeg, dropMode]);
+  }, [mapReady, canSelectLeg, selectLeg, dropMode]);
 
   const searchAbortRef = useRef<AbortController | null>(null);
 

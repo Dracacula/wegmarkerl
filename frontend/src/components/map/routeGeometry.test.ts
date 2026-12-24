@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { isGoogleRouted, legLine, shouldRerouteGoogleLegs } from './routeGeometry';
 import type { TravelLegDto, TripStopDto } from '@/lib/types';
 
@@ -45,6 +45,18 @@ describe('isGoogleRouted', () => {
 });
 
 describe('legLine', () => {
+  it('reads the points of a leg only once, and again when the leg changed', () => {
+    const parse = vi.spyOn(JSON, 'parse');
+    const drive = leg(JSON.stringify(line));
+    const first = legLine(drive, stops, false);
+    expect(legLine(drive, stops, false)).toBe(first);
+    expect(isGoogleRouted(drive)).toBe(false);
+    expect(parse).toHaveBeenCalledTimes(1);
+
+    expect(legLine({ ...drive, routeGeoJson: null }, stops, false)).toEqual(straight);
+    parse.mockRestore();
+  });
+
   it('draws a Google route on the Google map', () => {
     expect(legLine(leg(googleFeature), stops, true)).toEqual(line.coordinates);
   });
