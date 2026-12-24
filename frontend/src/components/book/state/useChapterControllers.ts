@@ -22,7 +22,7 @@ interface ChapterControllerOptions {
   todayRef: RefObject<string>;
   history: BookHistory;
   onChange: () => void;
-  /** Unsaved edits of a chapter the person is no longer in could not be put into their copy. */
+  /** Unsaved edits of a chapter the person no longer has open could be saved nowhere. */
   onLost: (tripId: string) => void;
 }
 
@@ -145,9 +145,9 @@ export function useChapterControllers({ trips, tripsRef, todayRef, history, onCh
       const sharing = trips.find((t) => t.tripId === tripId)?.sharing;
       // Only an own copy of the same chapter may take the edits; they never go into a shared one.
       if (wasShared && sharing && !sharing.inSharedChapter) void rescue(tripId, controller);
-      else controller.detach();
+      else void controller.detach().then((saved) => saved || onLost(tripId));
     }
-  }, [trips, swappedOut, rescue]);
+  }, [trips, swappedOut, rescue, onLost]);
 
   useEffect(() => {
     for (const trip of trips) {
@@ -161,7 +161,7 @@ export function useChapterControllers({ trips, tripsRef, todayRef, history, onCh
 
   useEffect(
     () => () => {
-      for (const controller of chapters.values()) controller.detach();
+      for (const controller of chapters.values()) void controller.detach();
     },
     [chapters]
   );

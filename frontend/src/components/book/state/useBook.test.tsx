@@ -326,6 +326,20 @@ describe('useBook chapter sync', () => {
     expect(result.current.lostEditsIn).toBeNull();
   });
 
+  it.each(['before', 'after'] as const)('says so when the old chapter refuses the unsaved edit, sent %s the swap', async (sent) => {
+    const { result, client } = await mount();
+    mocks.saveChapter.mockRejectedValue(new ApiError(403, 'archived'));
+    const swapped = journalResponse(chapterJson([{ id: 'op2', kind: 'opener', arrangedBy: 'auto', elements: [] }]), 1);
+    swapped.trips[0].activeChapter = { ...swapped.trips[0].activeChapter!, id: 'ch-shared', isShared: true };
+    mocks.journal.mockResolvedValue(swapped);
+    act(() => result.current.chapter(TRIP)!.update((d) => ({ ...d, fillMode: 'manual' }), { immediate: sent === 'before' }));
+    if (sent === 'after') await act(() => client.invalidateQueries({ queryKey: JOURNAL_QUERY_KEY }));
+
+    await waitFor(() => expect(result.current.lostEditsIn).toBe(TRIP));
+    expect(result.current.chapter(TRIP)!.doc.pages.map((p) => p.id)).toEqual(['op2']);
+    expect(mocks.saveChapter.mock.calls.map((call) => call[1].chapterId)).not.toContain('ch-shared');
+  });
+
   it('saves the book with its revision', async () => {
     const { result } = await mount();
     act(() => result.current.book.update((d) => ({ ...d, cover: { ...d.cover, title: 'Alps' } })));

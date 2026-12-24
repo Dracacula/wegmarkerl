@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { expect, vi } from 'vitest';
+import { ToastProvider } from '@/components/ui';
 import type { JournalChapterDto, JournalResponseDto, JournalTripDto } from '@/lib/types';
 import type { JournalDocumentV2, JournalPageDocV2 } from './domain/chapterDocument';
 import { JournalBook, type JournalBookProps } from './JournalBook';
@@ -26,7 +27,9 @@ export function renderJournalBook({ initialTripId, renderHeader = headerHost }: 
   ]);
   const view = render(
     <QueryClientProvider client={client}>
-      <RouterProvider router={router} />
+      <ToastProvider>
+        <RouterProvider router={router} />
+      </ToastProvider>
     </QueryClientProvider>
   );
   return { ...view, client };

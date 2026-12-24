@@ -176,9 +176,10 @@ export class RevisionedDocumentController<T> {
     this.replace(this.opts.parse(json), revision);
   }
 
-  detach(): void {
-    this.clearTimer();
-    if (this.dirty && !this.conflict) void this.persist();
+  /** False when the last edits could not be saved. */
+  async detach(): Promise<boolean> {
+    await this.persist();
+    return !this.dirty;
   }
 
   /** Stops saving and hands over what the server does not have yet. */

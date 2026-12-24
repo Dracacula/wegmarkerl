@@ -51,7 +51,7 @@ export interface UseBookResult {
     kind: K,
     payload: QuickAddPayloads[K] & { tripId?: string }
   ): QuickAddResult | null;
-  /** The trip whose last edits could neither be saved nor put into the person's copy. */
+  /** The trip whose last edits could be saved nowhere. */
   lostEditsIn: string | null;
 }
 

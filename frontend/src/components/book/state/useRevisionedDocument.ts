@@ -15,7 +15,7 @@ export function useRevisionedDocument<T>(opts: RevisionedDocumentOptions<T>): Re
     controller.configure(opts);
     controller.syncServer(opts.json, opts.revision);
   });
-  useEffect(() => () => controller.detach(), [controller]);
+  useEffect(() => () => void controller.detach(), [controller]);
 
   return useSyncExternalStore(controller.subscribe, controller.getSnapshot);
 }

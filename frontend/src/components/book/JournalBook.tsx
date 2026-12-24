@@ -64,6 +64,7 @@ import { UnsavedDialog } from './render/UnsavedDialog';
 import { useChapterSharingChrome } from './render/useChapterSharingChrome';
 import { ChapterNote } from './render/note/ChapterNote';
 import { LostNotice } from './render/note/LostNotice';
+import { useLostToast } from './render/note/useLostToast';
 import { noteOf } from './render/note/noteModel';
 import { useLeaveDesign } from './render/note/useLeaveDesign';
 
@@ -178,6 +179,7 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
   const chapterLeaf = [view.right, view.left].find((leaf) => leaf?.tripId && sharingFactsOf(trips.find((trip) => trip.tripId === leaf.tripId), leaf.kind).onChapterPage);
   const chapterTrip = trips.find((trip) => trip.tripId === chapterLeaf?.tripId);
   const note = noteOf(chapterTrip, chapterLeaf?.kind);
+  useLostToast(bookState.lostEditsIn, trips);
   useLeaveDesign(chapterTrip, design.design, design.setMode);
   const openTogether = useRef(sharingChrome.openTogether);
   openTogether.current = sharingChrome.openTogether;

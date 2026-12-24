@@ -4,6 +4,7 @@ import { Profiler } from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import { ToastProvider } from '@/components/ui';
 import { setAppLocale } from '@/i18n';
 import type { JournalBookDto, JournalResponseDto } from '@/lib/types';
 import { defaultBookDocument } from './domain/bookDocument';
@@ -511,9 +512,11 @@ describe('JournalBook', () => {
       const router = createMemoryRouter([{ path: '*', element: <JournalBook initialTripId={TRIP_A} onNavigateToAtlas={vi.fn()} renderHeader={headerHost} /> }]);
       render(
         <QueryClientProvider client={client}>
-          <Profiler id="book" onRender={commits}>
-            <RouterProvider router={router} />
-          </Profiler>
+          <ToastProvider>
+            <Profiler id="book" onRender={commits}>
+              <RouterProvider router={router} />
+            </Profiler>
+          </ToastProvider>
         </QueryClientProvider>
       );
       await screen.findByTestId('book');

@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import type { ReactNode } from 'react';
+import { ToastProvider } from '@/components/ui';
 import { setAppLocale } from '@/i18n';
 import type { JournalBookDto, JournalResponseDto } from '@/lib/types';
 import { defaultBookDocument } from '../domain/bookDocument';
@@ -296,7 +297,9 @@ describe('desk without chrome', () => {
       const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
       render(
         <QueryClientProvider client={client}>
-          <RouterProvider router={createMemoryRouter([{ path: '*', element: <JournalBook onNavigateToAtlas={vi.fn()} renderHeader={renderHeader} /> }])} />
+          <ToastProvider>
+            <RouterProvider router={createMemoryRouter([{ path: '*', element: <JournalBook onNavigateToAtlas={vi.fn()} renderHeader={renderHeader} /> }])} />
+          </ToastProvider>
         </QueryClientProvider>
       );
       expect(await screen.findByTestId('book-loading')).toBeInTheDocument();

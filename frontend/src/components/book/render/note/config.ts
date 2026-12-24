@@ -17,3 +17,6 @@ export const FULL_NAME_CHARS = 18;
 export const PAGE_BUTTON_PX = 40;
 
 export const COPY_DATE_FORMAT: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' };
+
+/** Longer than an ordinary toast: lost work must not go unread. */
+export const LOST_TOAST_MS = 12_000;
