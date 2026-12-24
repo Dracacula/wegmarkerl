@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-24
+
 ### Added
 - Sharing a journal chapter is now by invitation. The owner turns sharing on, and everyone who can edit the trip accepts or declines, on a card in the book or in the new "Together" panel. There the owner also invites again, withdraws an invitation or removes someone. The chapter's first page says who designs it with you.
 - Before a chapter that holds your old private trip note is shared, the journal asks whether to share the note too, also when you have edited the note in the book. By default it is left out, stays readable only to you under "Old private note" in the "Together" panel, and undo cannot put it back into the shared chapter.
