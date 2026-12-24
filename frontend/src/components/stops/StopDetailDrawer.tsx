@@ -62,6 +62,7 @@ import {
   Textarea,
   useToast,
 } from '@/components/ui';
+import { AttachmentPhoto } from '@/components/media/AttachmentPhoto';
 import { ImageEditorModal } from '@/components/media/ImageEditorModal';
 import { AttachmentRow, TicketPreviewDialog } from '@/components/tickets/TicketsPanel';
 import { StopWeatherDetail } from '@/components/weather/WeatherWidgets';
@@ -1244,9 +1245,11 @@ export function StopDetailDrawer({
                       className="w-full h-full block cursor-pointer"
                       aria-label={photo.label}
                     >
-                      <img
-                        src={api.attachments.url(photo.id, shareToken)}
+                      <AttachmentPhoto
+                        attachmentId={photo.id}
+                        shareToken={shareToken}
                         alt={photo.label}
+                        sizes="150px"
                         className="w-full h-full object-cover"
                       />
                     </button>
