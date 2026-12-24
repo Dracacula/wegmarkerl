@@ -338,7 +338,7 @@ export function DayRail({
 
   return (
     <>
-      <aside className="w-full h-full flex flex-col bg-[var(--canvas)] border-e border-[var(--border-subtle)] min-w-0">
+      <aside className="w-full h-full flex flex-col bg-[var(--canvas)] border-e border-[var(--border-subtle)] min-h-0 min-w-0">
         <div className="flex-1 overflow-y-auto atlas-scroll p-2.5 space-y-1">
           {days.map((day) => (
             <DroppableDayItem

@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The first visit to a trip needs less data before the plan appears, because the map loads separately. Taps on stops and routes answer a little faster.
 
 ### Fixed
+- Long trips on a computer: the list of days now scrolls when it is longer than the screen. Before, the last days, the button to add a day and the lower part of the map could not be reached.
 - Changing between light and dark while a trip's map is open no longer ends on the error page. The stops also stay on the map when the language changes.
 
 ## [0.4.0] - 2026-12-24
