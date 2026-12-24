@@ -6,6 +6,7 @@ import type { JournalBookDto, JournalChapterDto, JournalChapterStateDto, Journal
 import { defaultBookDocument } from '../domain/bookDocument';
 import { renderJournalBook, stubViewport } from '../bookHarness.testutil';
 import { sharingDto } from '../membership.testutil';
+import { installFakeApp, keepTripsOnPhone, removeFakeApp } from '@/test/fakeAndroidApp';
 
 const mocks = vi.hoisted(() => ({ journal: vi.fn(), book: vi.fn(), save: vi.fn(), answer: vi.fn(), settings: vi.fn(), people: vi.fn(), list: vi.fn() }));
 
@@ -245,5 +246,32 @@ describe('on the phone', () => {
     expect(sheet).toHaveTextContent('You are in the shared chapter');
     fireEvent.keyDown(sheet, { key: 'Escape' });
     await waitFor(() => expect(screen.getByTestId('phone-menu')).toHaveFocus());
+  });
+});
+
+describe('A journal kept on the device', () => {
+  beforeEach(() => {
+    installFakeApp({});
+    keepTripsOnPhone();
+  });
+  afterEach(removeFakeApp);
+
+  it('explains that sharing needs a server, and keeps the chapter settings', async () => {
+    await mounted({ role: 'Owner' });
+    expect(header().queryByTestId('together-open')).toBeNull();
+    expect(header().getByTestId('chapter-settings-open')).toBeInTheDocument();
+
+    fireEvent.click(header().getByTestId('share-open'));
+    const dialog = await screen.findByRole('dialog', { name: 'Sharing needs a server' });
+    expect(within(dialog).getByRole('link', { name: 'Export trip' })).toHaveAttribute('href', expect.stringContaining(TRIP));
+    expect(within(dialog).getByRole('button', { name: 'Connect to a server' })).toBeInTheDocument();
+    expect(mocks.list).not.toHaveBeenCalled();
+  });
+
+  it('opens the same dialog from the menu on a small screen', async () => {
+    await mounted({ role: 'Owner' }, { desktop: false });
+    fireEvent.click(screen.getByTestId('phone-menu'));
+    fireEvent.click(await screen.findByTestId('phone-menu-share'));
+    expect(await screen.findByRole('dialog', { name: 'Sharing needs a server' })).toBeInTheDocument();
   });
 });

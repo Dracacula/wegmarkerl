@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOptionalAuth } from '@/app/AuthContext';
+import { SharingNeedsServerDialog } from '@/components/androidApp/SharingNeedsServerDialog';
+import { keepsTripsOnPhone } from '@/lib/androidApp';
 import type { JournalArchivedChapterDto } from '@/lib/types';
 import { chapterTitle } from '../domain/bookNavigation';
 import type { BookLeaf } from '../domain/bookSequence';
-import { chapterSharing, sharingFactsOf } from '../domain/chapterSharing';
+import { chapterSharing, sharingFactsOf, withoutSharing } from '../domain/chapterSharing';
 import type { BookMode } from '../domain/stageScale';
 import { focusBook } from '../selectors';
 import { useChapterLinks } from '../state/useChapterLinks';
@@ -14,6 +16,7 @@ import type { ChapterSurfaceName } from './ChapterSurfaceName';
 import { chapterDeskActions } from './chapterDeskActions';
 import { ChapterSheets } from './ChapterSheets';
 import type { DeskAction } from './DeskActions';
+import { ShareNeedsServerButton } from './ShareNeedsServerButton';
 import { tripHref as tripHrefOf } from './OpenTripLink';
 import { togetherInitials } from './together/togetherModel';
 import type { TogetherView } from './together/useTogetherPanel';
@@ -38,7 +41,10 @@ export function useChapterSharingChrome({ book, leaves, mode, design, openFillMo
   const tripOf = (leaf: BookLeaf | undefined) => (leaf?.tripId ? book.trips.find((candidate) => candidate.tripId === leaf.tripId) : undefined);
   const leaf = leaves.find((candidate) => sharingFactsOf(tripOf(candidate), candidate?.kind).onChapterPage);
   const trip = tripOf(leaf);
-  const sharing = chapterSharing(sharingFactsOf(trip, leaf?.kind));
+  const withServer = chapterSharing(sharingFactsOf(trip, leaf?.kind));
+  const onPhone = keepsTripsOnPhone();
+  const sharing = onPhone ? withoutSharing(withServer) : withServer;
+  const shareNeedsServer = onPhone && withServer.share !== 'none';
   const tripId = trip?.tripId ?? '';
   const tripHref = trip ? tripHrefOf(trip.tripId) : undefined;
 
@@ -88,14 +94,27 @@ export function useChapterSharingChrome({ book, leaves, mode, design, openFillMo
   };
   const initials = togetherInitials(trip, user?.displayName);
   const chapter = { trip, chapterName, today: book.today, links, sharing, settings, together, open, setSurface: show };
-  const deskItems = desk ? chapterDeskActions({ ...chapter, design, tripHref, initials }) : [];
+  const serverQuestionOpen = shareNeedsServer && surface === 'share';
+  const deskItems: DeskAction[] = !desk
+    ? []
+    : [
+        ...(shareNeedsServer
+          ? [{ id: 'share', render: (folded: boolean) => <ShareNeedsServerButton iconOnly={folded} open={serverQuestionOpen} onOpen={() => show('share')} /> }]
+          : []),
+        ...chapterDeskActions({ ...chapter, design, tripHref, initials }),
+      ];
 
   return {
     deskItems,
     phoneChapter: desk
       ? undefined
-      : { share: sharing.share !== 'none', settings: sharing.hasSettings, together: sharing.together ? { initials } : undefined, tripHref, onOpen: show },
-    sheets: desk ? undefined : <ChapterSheets {...chapter} returnFocus={returnFocus} />,
+      : { share: withServer.share !== 'none', settings: sharing.hasSettings, together: sharing.together ? { initials } : undefined, tripHref, onOpen: show },
+    sheets: (
+      <>
+        {!desk && <ChapterSheets {...chapter} returnFocus={returnFocus} />}
+        {shareNeedsServer && <SharingNeedsServerDialog tripId={tripId} open={serverQuestionOpen} onOpenChange={(next) => !next && show(null, returnFocus.current)} />}
+      </>
+    ),
     openTogether,
   };
 }

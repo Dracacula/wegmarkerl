@@ -42,6 +42,7 @@ import {
   useToast,
 } from '@/components/ui';
 import { formatDateRange, getAppLocale } from '@/i18n';
+import { keepsTripsOnPhone } from '@/lib/androidApp';
 import { cacheTripForOffline, useOnlineStatus } from '@/lib/offline';
 import { ImageEditorModal } from '@/components/media/ImageEditorModal';
 import { EditTripDialog } from '@/components/trips/EditTripDialog';
@@ -227,9 +228,9 @@ function TripCard({
               {' · '}
               {t('trips.stopsCount', { count: trip.stopCount })}
             </span>
-            <Badge tone={trip.role === 'Owner' ? 'primary' : 'neutral'}>
-              {roleLabel(trip.role)}
-            </Badge>
+            {!keepsTripsOnPhone() && (
+              <Badge tone={trip.role === 'Owner' ? 'primary' : 'neutral'}>{roleLabel(trip.role)}</Badge>
+            )}
           </div>
         </div>
       </Link>
@@ -326,9 +327,9 @@ function NextDepartureHero({
                 {' · '}
                 {t('trips.stopsCount', { count: trip.stopCount })}
               </span>
-              <Badge tone={trip.role === 'Owner' ? 'primary' : 'neutral'}>
-                {roleLabel(trip.role)}
-              </Badge>
+              {!keepsTripsOnPhone() && (
+                <Badge tone={trip.role === 'Owner' ? 'primary' : 'neutral'}>{roleLabel(trip.role)}</Badge>
+              )}
             </div>
           </div>
         </Link>
@@ -635,7 +636,7 @@ export function TripsDashboard() {
           )}
         </div>
 
-        <PendingInvitations enabled={online} />
+        {!keepsTripsOnPhone() && <PendingInvitations enabled={online} />}
 
         {tripsQuery.isLoading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">

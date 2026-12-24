@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import {
@@ -20,6 +20,8 @@ import type {
 import { api } from '@/lib/api';
 import { invalidateAtlas } from '@/lib/atlasCache';
 import { useOfflineAttachmentUrl } from '@/lib/offline';
+import { isAndroidApp } from '@/lib/androidApp';
+import { openPdfInApp } from '@/components/androidApp/openAttachment';
 import { copyToClipboard } from '@/lib/clipboard';
 import { makeToastError } from '@/lib/formatters';
 import { safeExternalUrl } from '@/lib/safeUrl';
@@ -211,10 +213,18 @@ export function TicketPreviewDialog({
     attachment?.contentType === 'application/pdf';
   const rawUrl = attachment ? api.attachments.url(attachment.id, shareToken) : null;
   const url = useOfflineAttachmentUrl(rawUrl) ?? '';
+  const { pushToast } = useToast();
+  const opensOutside = isPdf && isAndroidApp();
+
+  useEffect(() => {
+    if (!opensOutside || !attachment || !rawUrl) return;
+    onClose();
+    openPdfInApp(rawUrl, attachment.label).catch(() => pushToast({ title: t('app.loadFailed'), tone: 'danger' }));
+  }, [opensOutside, attachment, rawUrl, onClose, pushToast, t]);
 
   return (
     <Dialog
-      open={Boolean(attachment)}
+      open={Boolean(attachment) && !opensOutside}
       onOpenChange={(isOpen) => {
         if (!isOpen) onClose();
       }}

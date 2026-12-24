@@ -27,3 +27,13 @@ export function useInternetStatus(): boolean {
 
   return online;
 }
+
+/** Trips can be edited, but maps, search, routes and weather have to wait. */
+export function isPhoneOffline(): boolean {
+  return keepsTripsOnPhone() && !hasConnection();
+}
+
+export function usePhoneOffline(): boolean {
+  const online = useInternetStatus();
+  return keepsTripsOnPhone() && !online;
+}

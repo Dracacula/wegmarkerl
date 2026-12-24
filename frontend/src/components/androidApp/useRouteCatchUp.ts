@@ -1,0 +1,30 @@
+import { useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { api } from '@/lib/api';
+import { keepsTripsOnPhone } from '@/lib/androidApp';
+import { usePhoneOffline } from '@/lib/connection';
+
+const ROUTES_WAIT_KEY = 'wegmarkerl.routesWait';
+
+/** Routes made without internet are straight-line estimates. They are calculated once the connection is back. */
+export function useRouteCatchUp() {
+  const queryClient = useQueryClient();
+  const offline = usePhoneOffline();
+
+  useEffect(() => {
+    if (!keepsTripsOnPhone()) return;
+    if (offline) {
+      localStorage.setItem(ROUTES_WAIT_KEY, '1');
+      return;
+    }
+    if (localStorage.getItem(ROUTES_WAIT_KEY) === null) return;
+
+    api.admin
+      .recalculateAllRoutes(true)
+      .then(() => {
+        localStorage.removeItem(ROUTES_WAIT_KEY);
+        return queryClient.invalidateQueries({ queryKey: ['trip'] });
+      })
+      .catch((error: unknown) => console.warn('Waiting routes were not calculated', error));
+  }, [offline, queryClient]);
+}

@@ -7,7 +7,7 @@ import type {
 } from './types';
 import { keepsTripsOnPhone } from './androidApp';
 import { api } from './api';
-import { useInternetStatus } from './connection';
+import { canReachTrips, useInternetStatus } from './connection';
 import { clearLastNonAtlasPath } from './sessionKeys';
 import { clearWeatherCache } from './weather';
 
@@ -429,21 +429,33 @@ export async function clearAllOfflineData(): Promise<void> {
   }
 }
 
+async function getCachedAttachment(url: string): Promise<Blob | null> {
+  if (!url || typeof caches === 'undefined') return null;
+  try {
+    const cache = await caches.open(OFFLINE_ATTACHMENT_CACHE);
+    const match = await cache.match(url);
+    return match ? await match.blob() : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Reads an attachment response from the explicit offline attachment cache and returns
  * a blob object URL if present. Caller is responsible for revoking the returned URL.
  */
 export async function getCachedAttachmentObjectUrl(url: string): Promise<string | null> {
-  if (!url || typeof caches === 'undefined') return null;
-  try {
-    const cache = await caches.open(OFFLINE_ATTACHMENT_CACHE);
-    const match = await cache.match(url);
-    if (!match) return null;
-    const blob = await match.blob();
-    return URL.createObjectURL(blob);
-  } catch {
-    return null;
-  }
+  const blob = await getCachedAttachment(url);
+  return blob ? URL.createObjectURL(blob) : null;
+}
+
+/** The file itself, from the offline copy when the trips cannot be reached. */
+export async function readAttachment(url: string): Promise<Blob> {
+  const stored = canReachTrips() ? null : await getCachedAttachment(url);
+  if (stored) return stored;
+  const response = await fetch(url, { credentials: 'include' });
+  if (!response.ok) throw new Error(`The file could not be read (${response.status}).`);
+  return response.blob();
 }
 
 export function useOnlineStatus(): boolean {

@@ -2,6 +2,7 @@ import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { QueryClient, QueryClientContext, useQuery } from '@tanstack/react-query';
 import { isTempStopId } from './tripCache';
 import { api } from './api';
+import { keepsTripsOnPhone } from './androidApp';
 import type {
   DayWeatherDto,
   DistanceUnit,
@@ -357,6 +358,8 @@ function useDayWeatherQuery({
     queryKey: ['weather', scope, scopeId, day?.id, day?.date, stopSignature],
     enabled,
     staleTime: WEATHER_QUERY_STALE_TIME_MS,
+    // On the phone an answer without weather counts as fresh, although it only means that there was no internet.
+    refetchOnReconnect: keepsTripsOnPhone() ? 'always' : true,
     retry: 1,
     placeholderData: () => {
       if (!cacheKey || !day?.date) return undefined;

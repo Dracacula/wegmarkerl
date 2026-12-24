@@ -20,6 +20,8 @@ import type {
 } from '@/lib/types';
 import { api } from '@/lib/api';
 import { getAppLocale } from '@/i18n';
+import { usePhoneOffline } from '@/lib/connection';
+import { OfflineHint } from '@/components/androidApp/OfflineHint';
 import { Button, Chip, Input } from '@/components/ui';
 
 export interface QuickAddBarProps {
@@ -50,6 +52,7 @@ export function QuickAddBar({
   const searchReqIdRef = useRef(0);
   const searchAbortRef = useRef<AbortController | null>(null);
   const isSubmitOnlyGeocoder = geocodingProvider === 'nominatim';
+  const phoneOffline = usePhoneOffline();
 
   const [query, setQuery] = useState('');
   const [chip, setChip] = useState<QuickChip>('place');
@@ -61,6 +64,7 @@ export function QuickAddBar({
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [submitting, setSubmitting] = useState(false);
+  const needsInternet = phoneOffline && !searching && hasSearched && results.length === 0;
 
   useEffect(() => {
     if (insertAtIndex != null) {
@@ -324,14 +328,18 @@ export function QuickAddBar({
             </div>
           )}
 
-          {!searching && searchError && (
+          {needsInternet && (
+            <OfflineHint title={t('androidApp.offline.search')} text={t('androidApp.offline.searchHint')} />
+          )}
+
+          {!searching && searchError && !needsInternet && (
             <div className="px-2.5 py-2.5 flex items-center gap-2 text-xs text-[var(--danger-ink)]">
               <AlertCircle className="h-3.5 w-3.5 shrink-0" />
               <span>{t('app.loadFailed')}</span>
             </div>
           )}
 
-          {!searching && !searchError && hasSearched && results.length === 0 && (
+          {!searching && !searchError && !needsInternet && hasSearched && results.length === 0 && (
             <div className="px-2.5 py-2 text-xs text-[var(--ink-muted)]">
               {t('app.noResults')}
             </div>

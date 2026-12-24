@@ -85,6 +85,8 @@ import {
 } from '@/lib/offline';
 import { getInitials, makeToastError } from '@/lib/formatters';
 import { useBreakpoint } from '@/lib/useBreakpoint';
+import { keepsTripsOnPhone } from '@/lib/androidApp';
+import { usePhoneOffline } from '@/lib/connection';
 import { useTemperatureUnit, useTripDayWeather } from '@/lib/weather';
 import { formatDateRange, formatLocalDate, getAppLocale } from '@/i18n';
 import { AppHeader, BrandMark } from '@/components/layout/Shell';
@@ -121,6 +123,8 @@ import { NotesPanel } from '@/components/notes/NotesPanel';
 import { PackingPanel } from '@/components/packing/PackingPanel';
 import { groupPackingQueryKey } from '@/components/packing/useGroupPacking';
 import { ShareDialog } from '@/components/sharing/ShareDialog';
+import { OfflineLine } from '@/components/androidApp/OfflineHint';
+import { SharingNeedsServerDialog } from '@/components/androidApp/SharingNeedsServerDialog';
 import { EditTripDialog } from '@/components/trips/EditTripDialog';
 import { ImageEditorModal } from '@/components/media/ImageEditorModal';
 import { DayWeatherStrip, DayWeatherToggle } from '@/components/weather/WeatherWidgets';
@@ -151,6 +155,8 @@ export function TripWorkspace() {
   const auth = useOptionalAuth();
   const { pushToast } = useToast();
   const online = useOnlineStatus();
+  const phoneOffline = usePhoneOffline();
+  const onPhone = keepsTripsOnPhone();
   const breakpoint = useBreakpoint();
 
   const toastError = useMemo(() => makeToastError(pushToast), [pushToast]);
@@ -984,7 +990,7 @@ export function TripWorkspace() {
         }}
       />
 
-      {trip.members.length > 0 && (
+      {trip.members.length > 0 && !onPhone && (
         <button
           type="button"
           disabled={!online}
@@ -1061,16 +1067,18 @@ export function TripWorkspace() {
             </span>
           </MenuItem>
         )}
-        <MenuItem onSelect={() => void toggleOfflinePin()}>
-          <HardDriveDownload className="h-4 w-4 text-[var(--ink-secondary)]" />
-          <span className="flex-1">{t('app.keepOffline')}</span>
-          {pinnedOffline && (
-            <span
-              aria-label={t('app.offlineReady')}
-              className="h-2 w-2 rounded-full bg-[var(--route-primary)] shrink-0"
-            />
-          )}
-        </MenuItem>
+        {!onPhone && (
+          <MenuItem onSelect={() => void toggleOfflinePin()}>
+            <HardDriveDownload className="h-4 w-4 text-[var(--ink-secondary)]" />
+            <span className="flex-1">{t('app.keepOffline')}</span>
+            {pinnedOffline && (
+              <span
+                aria-label={t('app.offlineReady')}
+                className="h-2 w-2 rounded-full bg-[var(--route-primary)] shrink-0"
+              />
+            )}
+          </MenuItem>
+        )}
         <MenuSeparator />
         <MenuLink href={api.trips.exportUrl(trip.id)} download>
           <Download className="h-4 w-4 text-[var(--ink-secondary)]" />
@@ -1113,6 +1121,8 @@ export function TripWorkspace() {
                   onToggle={() => setWeatherExpanded((prev) => !prev)}
                   compact
                 />
+              ) : phoneOffline && dayWeatherQuery.isEnabled ? (
+                <OfflineLine>{t('androidApp.offline.weather')}</OfflineLine>
               ) : undefined
             }
             actions={
@@ -1550,18 +1560,22 @@ export function TripWorkspace() {
         }}
       />
 
-      <ShareDialog
-        tripId={trip.id}
-        tripTitle={trip.title}
-        open={shareOpen}
-        onOpenChange={setShareOpen}
-        defaultTab={shareDefaultTab}
-        trip={trip}
-        members={trip.members}
-        isOwner={trip.role === 'Owner'}
-        onChanged={refreshTrip}
-        onLeftTrip={() => navigate('/', { replace: true })}
-      />
+      {onPhone ? (
+        <SharingNeedsServerDialog tripId={trip.id} open={shareOpen} onOpenChange={setShareOpen} />
+      ) : (
+        <ShareDialog
+          tripId={trip.id}
+          tripTitle={trip.title}
+          open={shareOpen}
+          onOpenChange={setShareOpen}
+          defaultTab={shareDefaultTab}
+          trip={trip}
+          members={trip.members}
+          isOwner={trip.role === 'Owner'}
+          onChanged={refreshTrip}
+          onLeftTrip={() => navigate('/', { replace: true })}
+        />
+      )}
 
       <ImageEditorModal
         open={Boolean(coverFile)}

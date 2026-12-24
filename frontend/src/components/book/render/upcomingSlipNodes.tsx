@@ -1,3 +1,4 @@
+import { keepsTripsOnPhone } from '@/lib/androidApp';
 import type { JournalTripDto } from '@/lib/types';
 import { daysUntilStart } from '../domain/bookNavigation';
 import type { BookLeaf } from '../domain/bookSequence';
@@ -11,7 +12,7 @@ export function upcomingSlipNodes(view: { left?: BookLeaf; right?: BookLeaf }, t
     const days = trip ? daysUntilStart(trip, today) : null;
     return trip && days !== null ? { tripId: trip.tripId, title: trip.title, days } : undefined;
   };
-  const slips = upcomingSlips({ left: chapterOf(view.left), right: chapterOf(view.right) });
+  const slips = upcomingSlips({ left: chapterOf(view.left), right: chapterOf(view.right) }, !keepsTripsOnPhone());
   const nodes = (specs: SlipSpec[] | undefined) => specs?.map((spec) => <UpcomingSlip key={spec.kind} {...spec} interactive={interactive} />);
   return { left: nodes(slips.left), right: nodes(slips.right) };
 }

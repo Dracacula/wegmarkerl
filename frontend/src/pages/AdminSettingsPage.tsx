@@ -65,6 +65,7 @@ import { SettingsMenu } from '@/components/layout/SettingsMenu';
 import { useAuth } from '@/app/AuthContext';
 import { TILE_PRESETS, resolveBasemapPreset, type BasemapPresetId } from '@/components/map/mapPresets';
 import { keyErrorMessage, keySaveWarning } from '@/lib/googleKeyError';
+import { keepsTripsOnPhone } from '@/lib/androidApp';
 
 type AdminTab = 'general' | 'maps' | 'users' | 'backup';
 
@@ -224,6 +225,7 @@ export function AdminSettingsPage() {
   const toastError = makeToastError(pushToast);
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<AdminTab>('general');
+  const deviceOnly = keepsTripsOnPhone();
 
   const settingsQuery = useQuery({
     queryKey: ['admin-settings'],
@@ -574,6 +576,602 @@ export function AdminSettingsPage() {
     );
   };
 
+  const mapsSettings =
+    settingsQuery.isLoading ? (
+      <SettingsSkeleton />
+    ) : settingsQuery.isError ? (
+      <Alert
+        tone="danger"
+        title={t('app.loadFailed')}
+        description={errorMessage(settingsQuery.error)}
+        action={
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => settingsQuery.refetch()}
+          >
+            {t('app.retry')}
+          </Button>
+        }
+      />
+    ) : mapsForm ? (
+      <form onSubmit={handleSaveMaps} className="atlas-card p-5 space-y-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div className="sm:col-span-2">
+            <FieldLabel>{t('admin.basemap')}</FieldLabel>
+            <Select
+              value={basemap}
+              onValueChange={(v) => handleBasemapChange(v as BasemapPresetId)}
+              options={[
+                ...TILE_PRESETS.map((p) => ({ value: p.id, label: p.label })),
+                { value: 'custom', label: t('admin.basemapCustom') },
+                { value: 'google', label: 'Google Maps' },
+              ]}
+            />
+          </div>
+
+          {mapsForm.mapProvider === 'google' ? (
+            <>
+              <div>
+                <FieldLabel>{t('admin.googleMapType')}</FieldLabel>
+                <Select
+                  value={mapsForm.googleMapType}
+                  onValueChange={(v) =>
+                    setMapsForm({ ...mapsForm, googleMapType: v as GoogleMapType })
+                  }
+                  options={[
+                    { value: 'roadmap', label: t('admin.googleMapTypeRoadmap') },
+                    { value: 'satellite', label: t('admin.googleMapTypeSatellite') },
+                    { value: 'hybrid', label: t('admin.googleMapTypeHybrid') },
+                    { value: 'terrain', label: t('admin.googleMapTypeTerrain') },
+                  ]}
+                />
+              </div>
+              <div>
+                <FieldLabel
+                  htmlFor="google-key"
+                  hint={
+                    mapsForm.clearGoogleApiKey
+                      ? t('admin.secretWillBeCleared')
+                      : settingsQuery.data?.googleApiKeyConfigured
+                        ? t('admin.secretConfigured')
+                        : t('admin.googleApiKeyRequired')
+                  }
+                >
+                  {t('admin.googleApiKey')}
+                </FieldLabel>
+                <div className="flex items-start gap-2">
+                  <div className="flex-1 min-w-0">
+                    <Input
+                      id="google-key"
+                      type="password"
+                      autoComplete="off"
+                      disabled={mapsForm.clearGoogleApiKey}
+                      value={mapsForm.googleApiKey}
+                      invalid={googleKeyError !== null}
+                      errorMessage={googleKeyError ?? undefined}
+                      onChange={(e) => {
+                        setGoogleKeyError(null);
+                        setMapsForm({
+                          ...mapsForm,
+                          googleApiKey: e.target.value,
+                          clearGoogleApiKey: false,
+                        });
+                      }}
+                    />
+                  </div>
+                  {settingsQuery.data?.googleApiKeyConfigured && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={mapsForm.clearGoogleApiKey ? 'secondary' : 'ghost'}
+                      className={
+                        mapsForm.clearGoogleApiKey
+                          ? 'shrink-0'
+                          : 'shrink-0 text-[var(--danger-ink)] hover:bg-[var(--danger-soft)]'
+                      }
+                      onClick={() => {
+                        setGoogleKeyError(null);
+                        setMapsForm({
+                          ...mapsForm,
+                          googleApiKey: '',
+                          clearGoogleApiKey: !mapsForm.clearGoogleApiKey,
+                        });
+                      }}
+                    >
+                      {mapsForm.clearGoogleApiKey
+                        ? t('admin.keepSecret')
+                        : t('admin.clearSecret')}
+                    </Button>
+                  )}
+                </div>
+              </div>
+              <p className="sm:col-span-2 text-sm text-[var(--ink-muted)]">
+                {t('admin.googleHint')}
+              </p>
+              <div className="sm:col-span-2">
+                <Alert
+                  tone="warning"
+                  title={t('admin.googleComplianceTitle')}
+                  description={t('admin.googleComplianceNotice')}
+                />
+              </div>
+            </>
+          ) : basemap === 'custom' ? (
+            <>
+              <div className="sm:col-span-2">
+                <FieldLabel htmlFor="osm-tile">
+                  {t('admin.osmTileUrl')}
+                </FieldLabel>
+                <Input
+                  id="osm-tile"
+                  value={mapsForm.osmTileUrl}
+                  onChange={(e) =>
+                    setMapsForm({ ...mapsForm, osmTileUrl: e.target.value })
+                  }
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <FieldLabel htmlFor="osm-attrib">
+                  {t('admin.osmTileAttribution')}
+                </FieldLabel>
+                <Input
+                  id="osm-attrib"
+                  value={mapsForm.osmTileAttribution}
+                  onChange={(e) =>
+                    setMapsForm({
+                      ...mapsForm,
+                      osmTileAttribution: e.target.value,
+                    })
+                  }
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <FieldLabel htmlFor="tile-max-zoom">{t('admin.tileMaxZoom')}</FieldLabel>
+                <Input
+                  id="tile-max-zoom"
+                  type="number"
+                  min={1}
+                  max={22}
+                  className="tabular-nums sm:max-w-xs"
+                  value={mapsForm.tileMaxZoom}
+                  onChange={(e) =>
+                    setMapsForm({
+                      ...mapsForm,
+                      tileMaxZoom: Number(e.target.value) || 19,
+                    })
+                  }
+                />
+              </div>
+            </>
+          ) : null}
+
+          <div>
+            <FieldLabel>{t('admin.routingProvider')}</FieldLabel>
+            <Select
+              value={mapsForm.routingProvider}
+              onValueChange={(v) => {
+                const nextProvider = v as RoutingProvider;
+                setMapsForm({
+                  ...mapsForm,
+                  routingProvider: nextProvider,
+                  routingBaseUrl: resolveDefaultRoutingUrl(
+                    nextProvider,
+                    mapsForm.routingBaseUrl
+                  ),
+                });
+              }}
+              options={[
+                { value: 'none', label: t('admin.routingProviderNone') },
+                { value: 'osrm', label: t('admin.routingProviderOsrm') },
+                { value: 'openrouteservice', label: 'OpenRouteService' },
+                { value: 'valhalla', label: 'Valhalla' },
+                ...(mapsForm.mapProvider === 'google'
+                  ? [{ value: 'google', label: 'Google Maps' }]
+                  : []),
+              ]}
+            />
+          </div>
+          {mapsForm.routingProvider === 'none' && (
+            <p className="sm:col-span-2 text-xs text-[var(--ink-muted)]">
+              {t('admin.routingNoneHint')}
+            </p>
+          )}
+          {mapsForm.routingProvider === 'osrm' && (
+            <div className="sm:col-span-2">
+              <Alert
+                tone="warning"
+                title={t('admin.osrmDemoTitle')}
+                description={t('admin.osrmDemoNotice')}
+              />
+            </div>
+          )}
+          {mapsForm.routingProvider !== 'google' &&
+            mapsForm.routingProvider !== 'none' && (
+            <>
+          <div>
+            <FieldLabel htmlFor="route-url">
+              {t('admin.routingBaseUrl')}
+            </FieldLabel>
+            <Input
+              id="route-url"
+              value={mapsForm.routingBaseUrl}
+              onChange={(e) =>
+                setMapsForm({
+                  ...mapsForm,
+                  routingBaseUrl: e.target.value,
+                })
+              }
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <FieldLabel
+              htmlFor="route-key"
+              hint={
+                mapsForm.clearRoutingApiKey
+                  ? t('admin.secretWillBeCleared')
+                  : settingsQuery.data?.routingApiKeyConfigured
+                    ? t('admin.secretConfigured')
+                    : t('app.optional')
+              }
+            >
+              {t('admin.routingApiKey')}
+            </FieldLabel>
+            <div className="flex items-center gap-2">
+              <Input
+                id="route-key"
+                type="password"
+                disabled={mapsForm.clearRoutingApiKey}
+                value={mapsForm.routingApiKey}
+                onChange={(e) =>
+                  setMapsForm({
+                    ...mapsForm,
+                    routingApiKey: e.target.value,
+                    clearRoutingApiKey: false,
+                  })
+                }
+              />
+              {settingsQuery.data?.routingApiKeyConfigured && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={mapsForm.clearRoutingApiKey ? 'secondary' : 'ghost'}
+                  className={
+                    mapsForm.clearRoutingApiKey
+                      ? 'shrink-0'
+                      : 'shrink-0 text-[var(--danger-ink)] hover:bg-[var(--danger-soft)]'
+                  }
+                  onClick={() =>
+                    setMapsForm({
+                      ...mapsForm,
+                      routingApiKey: '',
+                      clearRoutingApiKey: !mapsForm.clearRoutingApiKey,
+                    })
+                  }
+                >
+                  {mapsForm.clearRoutingApiKey
+                    ? t('admin.keepSecret')
+                    : t('admin.clearSecret')}
+                </Button>
+              )}
+            </div>
+          </div>
+            </>
+          )}
+
+          {mapsForm.routingProvider !== 'google' && (
+            <>
+              <div>
+                <FieldLabel>{t('admin.transitRoutingProvider')}</FieldLabel>
+                <Select
+                  value={mapsForm.transitRoutingProvider}
+                  onValueChange={(v) => {
+                    const next = v as TransitRoutingProvider;
+                    setMapsForm({
+                      ...mapsForm,
+                      transitRoutingProvider: next,
+                      transitRoutingBaseUrl:
+                        next === 'motis' && !mapsForm.transitRoutingBaseUrl.trim()
+                          ? 'https://api.transitous.org'
+                          : mapsForm.transitRoutingBaseUrl,
+                    });
+                  }}
+                  options={[
+                    { value: 'none', label: t('admin.transitRoutingNone') },
+                    { value: 'motis', label: t('admin.transitRoutingMotis') },
+                  ]}
+                />
+              </div>
+              {mapsForm.transitRoutingProvider === 'motis' && (
+                <div>
+                  <FieldLabel htmlFor="transit-route-url">
+                    {t('admin.transitRoutingBaseUrl')}
+                  </FieldLabel>
+                  <Input
+                    id="transit-route-url"
+                    value={mapsForm.transitRoutingBaseUrl}
+                    onChange={(e) =>
+                      setMapsForm({
+                        ...mapsForm,
+                        transitRoutingBaseUrl: e.target.value,
+                      })
+                    }
+                  />
+                </div>
+              )}
+            </>
+          )}
+
+          {(mapsForm.routingProvider !== 'none' ||
+            mapsForm.transitRoutingProvider === 'motis') && (
+            <div className="sm:col-span-2 flex flex-wrap items-center gap-2 pt-1">
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                loading={bulkRecalcMutation.isPending}
+                onClick={() => bulkRecalcMutation.mutate(true)}
+              >
+                {t('admin.retryFallbackRoutes')}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                loading={bulkRecalcMutation.isPending}
+                onClick={() => bulkRecalcMutation.mutate(false)}
+              >
+                {t('admin.recalculateAllRoutes')}
+              </Button>
+            </div>
+          )}
+
+          <div>
+            <FieldLabel>{t('admin.geocodingProvider')}</FieldLabel>
+            <Select
+              value={mapsForm.geocodingProvider}
+              onValueChange={(v) => {
+                const nextProvider = v as GeocodingProvider;
+                const prevUrl = mapsForm.geocodingBaseUrl.trim();
+                const nextBaseUrl =
+                  nextProvider === 'nominatim' &&
+                  (!prevUrl || prevUrl === 'https://photon.komoot.io')
+                    ? 'https://nominatim.openstreetmap.org'
+                    : nextProvider === 'photon' &&
+                        (!prevUrl || prevUrl === 'https://nominatim.openstreetmap.org')
+                      ? 'https://photon.komoot.io'
+                      : mapsForm.geocodingBaseUrl;
+                setMapsForm({
+                  ...mapsForm,
+                  geocodingProvider: nextProvider,
+                  geocodingBaseUrl: nextBaseUrl,
+                });
+              }}
+              options={[
+                { value: 'photon', label: 'Photon' },
+                { value: 'nominatim', label: 'Nominatim' },
+                ...(mapsForm.mapProvider === 'google'
+                  ? [{ value: 'google', label: 'Google Maps' }]
+                  : []),
+              ]}
+            />
+          </div>
+          {mapsForm.geocodingProvider !== 'google' && (
+          <div>
+            <FieldLabel htmlFor="geo-url">
+              {t('admin.geocodingBaseUrl')}
+            </FieldLabel>
+            <Input
+              id="geo-url"
+              value={mapsForm.geocodingBaseUrl}
+              onChange={(e) =>
+                setMapsForm({
+                  ...mapsForm,
+                  geocodingBaseUrl: e.target.value,
+                })
+              }
+            />
+          </div>
+          )}
+          {mapsForm.geocodingProvider === 'nominatim' && (
+            <div className="sm:col-span-2">
+              <Alert
+                tone="info"
+                title={t('admin.nominatimPolicyTitle')}
+                description={t('admin.nominatimPolicyNotice')}
+              />
+            </div>
+          )}
+
+          {!deviceOnly && (
+            <>
+              <div className="sm:col-span-2">
+                <FieldLabel htmlFor="max-upload">
+                  {t('admin.maxUploadMb')}
+                </FieldLabel>
+                <Input
+                  id="max-upload"
+                  type="number"
+                  min={1}
+                  max={200}
+                  className="tabular-nums sm:max-w-xs"
+                  value={mapsForm.maxUploadMb}
+                  onChange={(e) =>
+                    setMapsForm({
+                      ...mapsForm,
+                      maxUploadMb: Number(e.target.value) || 20,
+                    })
+                  }
+                />
+              </div>
+              <div>
+                <FieldLabel>{t('admin.defaultUnits')}</FieldLabel>
+                <Select
+                  value={mapsForm.defaultUnits}
+                  onValueChange={(v) =>
+                    setMapsForm({
+                      ...mapsForm,
+                      defaultUnits: v as DistanceUnit,
+                    })
+                  }
+                  options={[
+                    { value: 'km', label: t('admin.unitsKm') },
+                    { value: 'mi', label: t('admin.unitsMi') },
+                  ]}
+                />
+              </div>
+              <div>
+                <FieldLabel>{t('admin.defaultTemperatureUnit')}</FieldLabel>
+                <Select
+                  value={mapsForm.defaultTemperatureUnit}
+                  onValueChange={(v) =>
+                    setMapsForm({
+                      ...mapsForm,
+                      defaultTemperatureUnit: v as TemperatureUnit,
+                    })
+                  }
+                  options={[
+                    { value: 'c', label: t('weather.unitCelsius') },
+                    { value: 'f', label: t('weather.unitFahrenheit') },
+                  ]}
+                />
+              </div>
+            </>
+          )}
+        </div>
+
+        <div className="pt-4 border-t border-[var(--border-subtle)] space-y-3.5">
+          <SectionLabel>{t('admin.weatherSection')}</SectionLabel>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <FieldLabel>{t('admin.weatherProvider')}</FieldLabel>
+              <Select
+                value={mapsForm.weatherProvider}
+                onValueChange={(v) =>
+                  setMapsForm({
+                    ...mapsForm,
+                    weatherProvider: v as WeatherProvider,
+                  })
+                }
+                options={[
+                  {
+                    value: 'open-meteo',
+                    label: t('admin.weatherProviderOpenMeteo'),
+                  },
+                  {
+                    value: 'openweathermap',
+                    label: t('admin.weatherProviderOpenWeatherMap'),
+                  },
+                  {
+                    value: 'weatherapi',
+                    label: t('admin.weatherProviderWeatherApi'),
+                  },
+                  {
+                    value: 'disabled',
+                    label: t('admin.weatherProviderDisabled'),
+                  },
+                ]}
+              />
+            </div>
+
+            {mapsForm.weatherProvider !== 'disabled' && (
+              <div>
+                <FieldLabel
+                  htmlFor="weather-url"
+                  hint={t('app.optional')}
+                >
+                  {t('admin.weatherBaseUrl')}
+                </FieldLabel>
+                <Input
+                  id="weather-url"
+                  type="url"
+                  value={mapsForm.weatherBaseUrl}
+                  placeholder={
+                    WEATHER_BASE_URL_PLACEHOLDERS[mapsForm.weatherProvider]
+                  }
+                  onChange={(e) =>
+                    setMapsForm({
+                      ...mapsForm,
+                      weatherBaseUrl: e.target.value,
+                    })
+                  }
+                />
+              </div>
+            )}
+
+            {(mapsForm.weatherProvider === 'openweathermap' ||
+              mapsForm.weatherProvider === 'weatherapi') && (
+              <div className="sm:col-span-2">
+                <FieldLabel
+                  htmlFor="weather-key"
+                  hint={
+                    mapsForm.clearWeatherApiKey
+                      ? t('admin.secretWillBeCleared')
+                      : settingsQuery.data?.weatherApiKeyConfigured
+                        ? t('admin.secretConfigured')
+                        : t('app.optional')
+                  }
+                >
+                  {t('admin.weatherApiKey')}
+                </FieldLabel>
+                <div className="flex items-center gap-2">
+                  <Input
+                    id="weather-key"
+                    type="password"
+                    disabled={mapsForm.clearWeatherApiKey}
+                    value={mapsForm.weatherApiKey}
+                    onChange={(e) =>
+                      setMapsForm({
+                        ...mapsForm,
+                        weatherApiKey: e.target.value,
+                        clearWeatherApiKey: false,
+                      })
+                    }
+                  />
+                  {settingsQuery.data?.weatherApiKeyConfigured && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={mapsForm.clearWeatherApiKey ? 'secondary' : 'ghost'}
+                      className={
+                        mapsForm.clearWeatherApiKey
+                          ? 'shrink-0'
+                          : 'shrink-0 text-[var(--danger-ink)] hover:bg-[var(--danger-soft)]'
+                      }
+                      onClick={() =>
+                        setMapsForm({
+                          ...mapsForm,
+                          weatherApiKey: '',
+                          clearWeatherApiKey: !mapsForm.clearWeatherApiKey,
+                        })
+                      }
+                    >
+                      {mapsForm.clearWeatherApiKey
+                        ? t('admin.keepSecret')
+                        : t('admin.clearSecret')}
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="flex justify-end pt-2">
+          <Button
+            type="submit"
+            variant="primary"
+            loading={saveMapsMutation.isPending}
+            disabled={!settingsReady || saveMapsMutation.isPending}
+          >
+            {t('app.save')}
+          </Button>
+        </div>
+      </form>
+    ) : (
+      <SettingsSkeleton />
+    );
+
   return (
     <div className="min-h-[100dvh] flex flex-col">
       <AppHeader
@@ -589,7 +1187,7 @@ export function AdminSettingsPage() {
               <ArrowLeft className="h-4 w-4" />
             </Link>
             <h1 className="text-base font-semibold tracking-tight truncate">
-              {t('admin.title')}
+              {deviceOnly ? t('androidApp.services.title') : t('admin.title')}
             </h1>
           </>
         }
@@ -597,1019 +1195,432 @@ export function AdminSettingsPage() {
       />
 
       <main className="w-full max-w-4xl mx-auto px-4 sm:px-6 py-5 space-y-5 flex-1">
-        <p className="text-sm text-[var(--ink-muted)]">{t('admin.subtitle')}</p>
+        <p className="text-sm text-[var(--ink-muted)]">
+          {deviceOnly ? t('androidApp.services.subtitle') : t('admin.subtitle')}
+        </p>
 
-        <Tabs
-          value={tab}
-          onValueChange={(value) => setTab(value as AdminTab)}
-          className="space-y-5"
-        >
-          <TabsList>
-            <TabsTrigger value="general">
-              <Shield className="h-3.5 w-3.5 shrink-0" />
-              <span>{t('admin.tabGeneral')}</span>
-            </TabsTrigger>
-            <TabsTrigger value="maps">
-              <Map className="h-3.5 w-3.5 shrink-0" />
-              <span>{t('admin.tabMaps')}</span>
-            </TabsTrigger>
-            <TabsTrigger value="users">
-              <Users className="h-3.5 w-3.5 shrink-0" />
-              <span>{t('admin.tabUsers')}</span>
-            </TabsTrigger>
-            <TabsTrigger value="backup">
-              <HardDrive className="h-3.5 w-3.5 shrink-0" />
-              <span>{t('admin.tabBackup')}</span>
-            </TabsTrigger>
-          </TabsList>
+        {deviceOnly ? mapsSettings : (
+          <Tabs
+            value={tab}
+            onValueChange={(value) => setTab(value as AdminTab)}
+            className="space-y-5"
+          >
+            <TabsList>
+              <TabsTrigger value="general">
+                <Shield className="h-3.5 w-3.5 shrink-0" />
+                <span>{t('admin.tabGeneral')}</span>
+              </TabsTrigger>
+              <TabsTrigger value="maps">
+                <Map className="h-3.5 w-3.5 shrink-0" />
+                <span>{t('admin.tabMaps')}</span>
+              </TabsTrigger>
+              <TabsTrigger value="users">
+                <Users className="h-3.5 w-3.5 shrink-0" />
+                <span>{t('admin.tabUsers')}</span>
+              </TabsTrigger>
+              <TabsTrigger value="backup">
+                <HardDrive className="h-3.5 w-3.5 shrink-0" />
+                <span>{t('admin.tabBackup')}</span>
+              </TabsTrigger>
+            </TabsList>
 
-          <TabsContent value="general">
-            {settingsQuery.isLoading ? (
-              <SettingsSkeleton />
-            ) : settingsQuery.isError ? (
-              <Alert
-                tone="danger"
-                title={t('app.loadFailed')}
-                description={errorMessage(settingsQuery.error)}
-                action={
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => settingsQuery.refetch()}
-                  >
-                    {t('app.retry')}
-                  </Button>
-                }
-              />
-            ) : generalForm ? (
-              <form onSubmit={handleSaveGeneral} className="atlas-card p-5 space-y-4">
-                <div className="divide-y divide-[var(--border-subtle)]">
-                  <Switch
-                    id="admin-allow-local"
-                    checked={generalForm.allowLocalRegistration}
-                    onCheckedChange={(checked) =>
-                      setGeneralForm({
-                        ...generalForm,
-                        allowLocalRegistration: checked,
-                      })
-                    }
-                    label={t('admin.allowLocalRegistration')}
-                  />
-                  <Switch
-                    id="admin-oidc-enabled"
-                    checked={generalForm.oidcEnabled}
-                    onCheckedChange={(checked) =>
-                      setGeneralForm({ ...generalForm, oidcEnabled: checked })
-                    }
-                    label={t('admin.oidcEnabled')}
-                  />
-                  <Switch
-                    id="admin-oidc-autoprovision"
-                    checked={generalForm.allowOidcAutoProvision}
-                    onCheckedChange={(checked) =>
-                      setGeneralForm({
-                        ...generalForm,
-                        allowOidcAutoProvision: checked,
-                      })
-                    }
-                    label={t('admin.allowOidcAutoProvision')}
-                  />
-                  <Switch
-                    id="admin-oidc-require-verified-email"
-                    checked={generalForm.oidcRequireVerifiedEmail}
-                    onCheckedChange={(checked) =>
-                      setGeneralForm({
-                        ...generalForm,
-                        oidcRequireVerifiedEmail: checked,
-                      })
-                    }
-                    label={t('admin.oidcRequireVerifiedEmail')}
-                    hint={t('admin.oidcRequireVerifiedEmailHint')}
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-3 border-t border-[var(--border-subtle)]">
-                  <div>
-                    <FieldLabel htmlFor="oidc-label">
-                      {t('admin.oidcDisplayName')}
-                    </FieldLabel>
-                    <Input
-                      id="oidc-label"
-                      value={generalForm.oidcDisplayName}
-                      onChange={(e) =>
-                        setGeneralForm({
-                          ...generalForm,
-                          oidcDisplayName: e.target.value,
-                        })
-                      }
-                    />
-                  </div>
-                  <div>
-                    <FieldLabel htmlFor="oidc-issuer">
-                      {t('admin.oidcIssuerUrl')}
-                    </FieldLabel>
-                    <Input
-                      id="oidc-issuer"
-                      type="url"
-                      value={generalForm.oidcIssuerUrl}
-                      onChange={(e) =>
-                        setGeneralForm({
-                          ...generalForm,
-                          oidcIssuerUrl: e.target.value,
-                        })
-                      }
-                      placeholder="https://auth.example.com/application/o/wegmarkerl/"
-                    />
-                  </div>
-                  <div>
-                    <FieldLabel htmlFor="oidc-cid">
-                      {t('admin.oidcClientId')}
-                    </FieldLabel>
-                    <Input
-                      id="oidc-cid"
-                      value={generalForm.oidcClientId}
-                      onChange={(e) =>
-                        setGeneralForm({
-                          ...generalForm,
-                          oidcClientId: e.target.value,
-                        })
-                      }
-                    />
-                  </div>
-                  <div>
-                    <FieldLabel
-                      htmlFor="oidc-secret"
-                      hint={
-                        generalForm.clearOidcClientSecret
-                          ? t('admin.secretWillBeCleared')
-                          : settingsQuery.data?.oidcClientSecretConfigured
-                            ? t('admin.secretConfigured')
-                            : undefined
-                      }
-                    >
-                      {t('admin.oidcClientSecret')}
-                    </FieldLabel>
-                    <div className="flex items-center gap-2">
-                      <Input
-                        id="oidc-secret"
-                        type="password"
-                        disabled={generalForm.clearOidcClientSecret}
-                        value={generalForm.oidcClientSecret}
-                        onChange={(e) =>
-                          setGeneralForm({
-                            ...generalForm,
-                            oidcClientSecret: e.target.value,
-                            clearOidcClientSecret: false,
-                          })
-                        }
-                      />
-                      {settingsQuery.data?.oidcClientSecretConfigured && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant={generalForm.clearOidcClientSecret ? 'secondary' : 'ghost'}
-                          className={
-                            generalForm.clearOidcClientSecret
-                              ? 'shrink-0'
-                              : 'shrink-0 text-[var(--danger-ink)] hover:bg-[var(--danger-soft)]'
-                          }
-                          onClick={() =>
-                            setGeneralForm({
-                              ...generalForm,
-                              oidcClientSecret: '',
-                              clearOidcClientSecret: !generalForm.clearOidcClientSecret,
-                            })
-                          }
-                        >
-                          {generalForm.clearOidcClientSecret
-                            ? t('admin.keepSecret')
-                            : t('admin.clearSecret')}
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                  <div>
-                    <FieldLabel htmlFor="oidc-scopes">
-                      {t('admin.oidcScopes')}
-                    </FieldLabel>
-                    <Input
-                      id="oidc-scopes"
-                      value={generalForm.oidcScopes}
-                      onChange={(e) =>
-                        setGeneralForm({
-                          ...generalForm,
-                          oidcScopes: e.target.value,
-                        })
-                      }
-                    />
-                  </div>
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                    <div>
-                      <FieldLabel htmlFor="oidc-gclaim">
-                        {t('admin.oidcAdminGroupClaim')}
-                      </FieldLabel>
-                      <Input
-                        id="oidc-gclaim"
-                        value={generalForm.oidcAdminGroupClaim}
-                        onChange={(e) =>
-                          setGeneralForm({
-                            ...generalForm,
-                            oidcAdminGroupClaim: e.target.value,
-                          })
-                        }
-                      />
-                    </div>
-                    <div>
-                      <FieldLabel htmlFor="oidc-gval">
-                        {t('admin.oidcAdminGroupValue')}
-                      </FieldLabel>
-                      <Input
-                        id="oidc-gval"
-                        value={generalForm.oidcAdminGroupValue}
-                        onChange={(e) =>
-                          setGeneralForm({
-                            ...generalForm,
-                            oidcAdminGroupValue: e.target.value,
-                          })
-                        }
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex justify-end pt-2">
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    loading={saveGeneralMutation.isPending}
-                    disabled={!settingsReady || saveGeneralMutation.isPending}
-                  >
-                    {t('app.save')}
-                  </Button>
-                </div>
-              </form>
-            ) : (
-              <SettingsSkeleton />
-            )}
-          </TabsContent>
-
-          <TabsContent value="maps">
-            {settingsQuery.isLoading ? (
-              <SettingsSkeleton />
-            ) : settingsQuery.isError ? (
-              <Alert
-                tone="danger"
-                title={t('app.loadFailed')}
-                description={errorMessage(settingsQuery.error)}
-                action={
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => settingsQuery.refetch()}
-                  >
-                    {t('app.retry')}
-                  </Button>
-                }
-              />
-            ) : mapsForm ? (
-              <form onSubmit={handleSaveMaps} className="atlas-card p-5 space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  <div className="sm:col-span-2">
-                    <FieldLabel>{t('admin.basemap')}</FieldLabel>
-                    <Select
-                      value={basemap}
-                      onValueChange={(v) => handleBasemapChange(v as BasemapPresetId)}
-                      options={[
-                        ...TILE_PRESETS.map((p) => ({ value: p.id, label: p.label })),
-                        { value: 'custom', label: t('admin.basemapCustom') },
-                        { value: 'google', label: 'Google Maps' },
-                      ]}
-                    />
-                  </div>
-
-                  {mapsForm.mapProvider === 'google' ? (
-                    <>
-                      <div>
-                        <FieldLabel>{t('admin.googleMapType')}</FieldLabel>
-                        <Select
-                          value={mapsForm.googleMapType}
-                          onValueChange={(v) =>
-                            setMapsForm({ ...mapsForm, googleMapType: v as GoogleMapType })
-                          }
-                          options={[
-                            { value: 'roadmap', label: t('admin.googleMapTypeRoadmap') },
-                            { value: 'satellite', label: t('admin.googleMapTypeSatellite') },
-                            { value: 'hybrid', label: t('admin.googleMapTypeHybrid') },
-                            { value: 'terrain', label: t('admin.googleMapTypeTerrain') },
-                          ]}
-                        />
-                      </div>
-                      <div>
-                        <FieldLabel
-                          htmlFor="google-key"
-                          hint={
-                            mapsForm.clearGoogleApiKey
-                              ? t('admin.secretWillBeCleared')
-                              : settingsQuery.data?.googleApiKeyConfigured
-                                ? t('admin.secretConfigured')
-                                : t('admin.googleApiKeyRequired')
-                          }
-                        >
-                          {t('admin.googleApiKey')}
-                        </FieldLabel>
-                        <div className="flex items-start gap-2">
-                          <div className="flex-1 min-w-0">
-                            <Input
-                              id="google-key"
-                              type="password"
-                              autoComplete="off"
-                              disabled={mapsForm.clearGoogleApiKey}
-                              value={mapsForm.googleApiKey}
-                              invalid={googleKeyError !== null}
-                              errorMessage={googleKeyError ?? undefined}
-                              onChange={(e) => {
-                                setGoogleKeyError(null);
-                                setMapsForm({
-                                  ...mapsForm,
-                                  googleApiKey: e.target.value,
-                                  clearGoogleApiKey: false,
-                                });
-                              }}
-                            />
-                          </div>
-                          {settingsQuery.data?.googleApiKeyConfigured && (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant={mapsForm.clearGoogleApiKey ? 'secondary' : 'ghost'}
-                              className={
-                                mapsForm.clearGoogleApiKey
-                                  ? 'shrink-0'
-                                  : 'shrink-0 text-[var(--danger-ink)] hover:bg-[var(--danger-soft)]'
-                              }
-                              onClick={() => {
-                                setGoogleKeyError(null);
-                                setMapsForm({
-                                  ...mapsForm,
-                                  googleApiKey: '',
-                                  clearGoogleApiKey: !mapsForm.clearGoogleApiKey,
-                                });
-                              }}
-                            >
-                              {mapsForm.clearGoogleApiKey
-                                ? t('admin.keepSecret')
-                                : t('admin.clearSecret')}
-                            </Button>
-                          )}
-                        </div>
-                      </div>
-                      <p className="sm:col-span-2 text-sm text-[var(--ink-muted)]">
-                        {t('admin.googleHint')}
-                      </p>
-                      <div className="sm:col-span-2">
-                        <Alert
-                          tone="warning"
-                          title={t('admin.googleComplianceTitle')}
-                          description={t('admin.googleComplianceNotice')}
-                        />
-                      </div>
-                    </>
-                  ) : basemap === 'custom' ? (
-                    <>
-                      <div className="sm:col-span-2">
-                        <FieldLabel htmlFor="osm-tile">
-                          {t('admin.osmTileUrl')}
-                        </FieldLabel>
-                        <Input
-                          id="osm-tile"
-                          value={mapsForm.osmTileUrl}
-                          onChange={(e) =>
-                            setMapsForm({ ...mapsForm, osmTileUrl: e.target.value })
-                          }
-                        />
-                      </div>
-                      <div className="sm:col-span-2">
-                        <FieldLabel htmlFor="osm-attrib">
-                          {t('admin.osmTileAttribution')}
-                        </FieldLabel>
-                        <Input
-                          id="osm-attrib"
-                          value={mapsForm.osmTileAttribution}
-                          onChange={(e) =>
-                            setMapsForm({
-                              ...mapsForm,
-                              osmTileAttribution: e.target.value,
-                            })
-                          }
-                        />
-                      </div>
-                      <div className="sm:col-span-2">
-                        <FieldLabel htmlFor="tile-max-zoom">{t('admin.tileMaxZoom')}</FieldLabel>
-                        <Input
-                          id="tile-max-zoom"
-                          type="number"
-                          min={1}
-                          max={22}
-                          className="tabular-nums sm:max-w-xs"
-                          value={mapsForm.tileMaxZoom}
-                          onChange={(e) =>
-                            setMapsForm({
-                              ...mapsForm,
-                              tileMaxZoom: Number(e.target.value) || 19,
-                            })
-                          }
-                        />
-                      </div>
-                    </>
-                  ) : null}
-
-                  <div>
-                    <FieldLabel>{t('admin.routingProvider')}</FieldLabel>
-                    <Select
-                      value={mapsForm.routingProvider}
-                      onValueChange={(v) => {
-                        const nextProvider = v as RoutingProvider;
-                        setMapsForm({
-                          ...mapsForm,
-                          routingProvider: nextProvider,
-                          routingBaseUrl: resolveDefaultRoutingUrl(
-                            nextProvider,
-                            mapsForm.routingBaseUrl
-                          ),
-                        });
-                      }}
-                      options={[
-                        { value: 'none', label: t('admin.routingProviderNone') },
-                        { value: 'osrm', label: t('admin.routingProviderOsrm') },
-                        { value: 'openrouteservice', label: 'OpenRouteService' },
-                        { value: 'valhalla', label: 'Valhalla' },
-                        ...(mapsForm.mapProvider === 'google'
-                          ? [{ value: 'google', label: 'Google Maps' }]
-                          : []),
-                      ]}
-                    />
-                  </div>
-                  {mapsForm.routingProvider === 'none' && (
-                    <p className="sm:col-span-2 text-xs text-[var(--ink-muted)]">
-                      {t('admin.routingNoneHint')}
-                    </p>
-                  )}
-                  {mapsForm.routingProvider === 'osrm' && (
-                    <div className="sm:col-span-2">
-                      <Alert
-                        tone="warning"
-                        title={t('admin.osrmDemoTitle')}
-                        description={t('admin.osrmDemoNotice')}
-                      />
-                    </div>
-                  )}
-                  {mapsForm.routingProvider !== 'google' &&
-                    mapsForm.routingProvider !== 'none' && (
-                    <>
-                  <div>
-                    <FieldLabel htmlFor="route-url">
-                      {t('admin.routingBaseUrl')}
-                    </FieldLabel>
-                    <Input
-                      id="route-url"
-                      value={mapsForm.routingBaseUrl}
-                      onChange={(e) =>
-                        setMapsForm({
-                          ...mapsForm,
-                          routingBaseUrl: e.target.value,
-                        })
-                      }
-                    />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <FieldLabel
-                      htmlFor="route-key"
-                      hint={
-                        mapsForm.clearRoutingApiKey
-                          ? t('admin.secretWillBeCleared')
-                          : settingsQuery.data?.routingApiKeyConfigured
-                            ? t('admin.secretConfigured')
-                            : t('app.optional')
-                      }
-                    >
-                      {t('admin.routingApiKey')}
-                    </FieldLabel>
-                    <div className="flex items-center gap-2">
-                      <Input
-                        id="route-key"
-                        type="password"
-                        disabled={mapsForm.clearRoutingApiKey}
-                        value={mapsForm.routingApiKey}
-                        onChange={(e) =>
-                          setMapsForm({
-                            ...mapsForm,
-                            routingApiKey: e.target.value,
-                            clearRoutingApiKey: false,
-                          })
-                        }
-                      />
-                      {settingsQuery.data?.routingApiKeyConfigured && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant={mapsForm.clearRoutingApiKey ? 'secondary' : 'ghost'}
-                          className={
-                            mapsForm.clearRoutingApiKey
-                              ? 'shrink-0'
-                              : 'shrink-0 text-[var(--danger-ink)] hover:bg-[var(--danger-soft)]'
-                          }
-                          onClick={() =>
-                            setMapsForm({
-                              ...mapsForm,
-                              routingApiKey: '',
-                              clearRoutingApiKey: !mapsForm.clearRoutingApiKey,
-                            })
-                          }
-                        >
-                          {mapsForm.clearRoutingApiKey
-                            ? t('admin.keepSecret')
-                            : t('admin.clearSecret')}
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                    </>
-                  )}
-
-                  {mapsForm.routingProvider !== 'google' && (
-                    <>
-                      <div>
-                        <FieldLabel>{t('admin.transitRoutingProvider')}</FieldLabel>
-                        <Select
-                          value={mapsForm.transitRoutingProvider}
-                          onValueChange={(v) => {
-                            const next = v as TransitRoutingProvider;
-                            setMapsForm({
-                              ...mapsForm,
-                              transitRoutingProvider: next,
-                              transitRoutingBaseUrl:
-                                next === 'motis' && !mapsForm.transitRoutingBaseUrl.trim()
-                                  ? 'https://api.transitous.org'
-                                  : mapsForm.transitRoutingBaseUrl,
-                            });
-                          }}
-                          options={[
-                            { value: 'none', label: t('admin.transitRoutingNone') },
-                            { value: 'motis', label: t('admin.transitRoutingMotis') },
-                          ]}
-                        />
-                      </div>
-                      {mapsForm.transitRoutingProvider === 'motis' && (
-                        <div>
-                          <FieldLabel htmlFor="transit-route-url">
-                            {t('admin.transitRoutingBaseUrl')}
-                          </FieldLabel>
-                          <Input
-                            id="transit-route-url"
-                            value={mapsForm.transitRoutingBaseUrl}
-                            onChange={(e) =>
-                              setMapsForm({
-                                ...mapsForm,
-                                transitRoutingBaseUrl: e.target.value,
-                              })
-                            }
-                          />
-                        </div>
-                      )}
-                    </>
-                  )}
-
-                  {(mapsForm.routingProvider !== 'none' ||
-                    mapsForm.transitRoutingProvider === 'motis') && (
-                    <div className="sm:col-span-2 flex flex-wrap items-center gap-2 pt-1">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="secondary"
-                        loading={bulkRecalcMutation.isPending}
-                        onClick={() => bulkRecalcMutation.mutate(true)}
-                      >
-                        {t('admin.retryFallbackRoutes')}
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        loading={bulkRecalcMutation.isPending}
-                        onClick={() => bulkRecalcMutation.mutate(false)}
-                      >
-                        {t('admin.recalculateAllRoutes')}
-                      </Button>
-                    </div>
-                  )}
-
-                  <div>
-                    <FieldLabel>{t('admin.geocodingProvider')}</FieldLabel>
-                    <Select
-                      value={mapsForm.geocodingProvider}
-                      onValueChange={(v) => {
-                        const nextProvider = v as GeocodingProvider;
-                        const prevUrl = mapsForm.geocodingBaseUrl.trim();
-                        const nextBaseUrl =
-                          nextProvider === 'nominatim' &&
-                          (!prevUrl || prevUrl === 'https://photon.komoot.io')
-                            ? 'https://nominatim.openstreetmap.org'
-                            : nextProvider === 'photon' &&
-                                (!prevUrl || prevUrl === 'https://nominatim.openstreetmap.org')
-                              ? 'https://photon.komoot.io'
-                              : mapsForm.geocodingBaseUrl;
-                        setMapsForm({
-                          ...mapsForm,
-                          geocodingProvider: nextProvider,
-                          geocodingBaseUrl: nextBaseUrl,
-                        });
-                      }}
-                      options={[
-                        { value: 'photon', label: 'Photon' },
-                        { value: 'nominatim', label: 'Nominatim' },
-                        ...(mapsForm.mapProvider === 'google'
-                          ? [{ value: 'google', label: 'Google Maps' }]
-                          : []),
-                      ]}
-                    />
-                  </div>
-                  {mapsForm.geocodingProvider !== 'google' && (
-                  <div>
-                    <FieldLabel htmlFor="geo-url">
-                      {t('admin.geocodingBaseUrl')}
-                    </FieldLabel>
-                    <Input
-                      id="geo-url"
-                      value={mapsForm.geocodingBaseUrl}
-                      onChange={(e) =>
-                        setMapsForm({
-                          ...mapsForm,
-                          geocodingBaseUrl: e.target.value,
-                        })
-                      }
-                    />
-                  </div>
-                  )}
-                  {mapsForm.geocodingProvider === 'nominatim' && (
-                    <div className="sm:col-span-2">
-                      <Alert
-                        tone="info"
-                        title={t('admin.nominatimPolicyTitle')}
-                        description={t('admin.nominatimPolicyNotice')}
-                      />
-                    </div>
-                  )}
-
-                  <div className="sm:col-span-2">
-                    <FieldLabel htmlFor="max-upload">
-                      {t('admin.maxUploadMb')}
-                    </FieldLabel>
-                    <Input
-                      id="max-upload"
-                      type="number"
-                      min={1}
-                      max={200}
-                      className="tabular-nums sm:max-w-xs"
-                      value={mapsForm.maxUploadMb}
-                      onChange={(e) =>
-                        setMapsForm({
-                          ...mapsForm,
-                          maxUploadMb: Number(e.target.value) || 20,
-                        })
-                      }
-                    />
-                  </div>
-                  <div>
-                    <FieldLabel>{t('admin.defaultUnits')}</FieldLabel>
-                    <Select
-                      value={mapsForm.defaultUnits}
-                      onValueChange={(v) =>
-                        setMapsForm({
-                          ...mapsForm,
-                          defaultUnits: v as DistanceUnit,
-                        })
-                      }
-                      options={[
-                        { value: 'km', label: t('admin.unitsKm') },
-                        { value: 'mi', label: t('admin.unitsMi') },
-                      ]}
-                    />
-                  </div>
-                  <div>
-                    <FieldLabel>{t('admin.defaultTemperatureUnit')}</FieldLabel>
-                    <Select
-                      value={mapsForm.defaultTemperatureUnit}
-                      onValueChange={(v) =>
-                        setMapsForm({
-                          ...mapsForm,
-                          defaultTemperatureUnit: v as TemperatureUnit,
-                        })
-                      }
-                      options={[
-                        { value: 'c', label: t('weather.unitCelsius') },
-                        { value: 'f', label: t('weather.unitFahrenheit') },
-                      ]}
-                    />
-                  </div>
-                </div>
-
-                <div className="pt-4 border-t border-[var(--border-subtle)] space-y-3.5">
-                  <SectionLabel>{t('admin.weatherSection')}</SectionLabel>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                    <div>
-                      <FieldLabel>{t('admin.weatherProvider')}</FieldLabel>
-                      <Select
-                        value={mapsForm.weatherProvider}
-                        onValueChange={(v) =>
-                          setMapsForm({
-                            ...mapsForm,
-                            weatherProvider: v as WeatherProvider,
-                          })
-                        }
-                        options={[
-                          {
-                            value: 'open-meteo',
-                            label: t('admin.weatherProviderOpenMeteo'),
-                          },
-                          {
-                            value: 'openweathermap',
-                            label: t('admin.weatherProviderOpenWeatherMap'),
-                          },
-                          {
-                            value: 'weatherapi',
-                            label: t('admin.weatherProviderWeatherApi'),
-                          },
-                          {
-                            value: 'disabled',
-                            label: t('admin.weatherProviderDisabled'),
-                          },
-                        ]}
-                      />
-                    </div>
-
-                    {mapsForm.weatherProvider !== 'disabled' && (
-                      <div>
-                        <FieldLabel
-                          htmlFor="weather-url"
-                          hint={t('app.optional')}
-                        >
-                          {t('admin.weatherBaseUrl')}
-                        </FieldLabel>
-                        <Input
-                          id="weather-url"
-                          type="url"
-                          value={mapsForm.weatherBaseUrl}
-                          placeholder={
-                            WEATHER_BASE_URL_PLACEHOLDERS[mapsForm.weatherProvider]
-                          }
-                          onChange={(e) =>
-                            setMapsForm({
-                              ...mapsForm,
-                              weatherBaseUrl: e.target.value,
-                            })
-                          }
-                        />
-                      </div>
-                    )}
-
-                    {(mapsForm.weatherProvider === 'openweathermap' ||
-                      mapsForm.weatherProvider === 'weatherapi') && (
-                      <div className="sm:col-span-2">
-                        <FieldLabel
-                          htmlFor="weather-key"
-                          hint={
-                            mapsForm.clearWeatherApiKey
-                              ? t('admin.secretWillBeCleared')
-                              : settingsQuery.data?.weatherApiKeyConfigured
-                                ? t('admin.secretConfigured')
-                                : t('app.optional')
-                          }
-                        >
-                          {t('admin.weatherApiKey')}
-                        </FieldLabel>
-                        <div className="flex items-center gap-2">
-                          <Input
-                            id="weather-key"
-                            type="password"
-                            disabled={mapsForm.clearWeatherApiKey}
-                            value={mapsForm.weatherApiKey}
-                            onChange={(e) =>
-                              setMapsForm({
-                                ...mapsForm,
-                                weatherApiKey: e.target.value,
-                                clearWeatherApiKey: false,
-                              })
-                            }
-                          />
-                          {settingsQuery.data?.weatherApiKeyConfigured && (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant={mapsForm.clearWeatherApiKey ? 'secondary' : 'ghost'}
-                              className={
-                                mapsForm.clearWeatherApiKey
-                                  ? 'shrink-0'
-                                  : 'shrink-0 text-[var(--danger-ink)] hover:bg-[var(--danger-soft)]'
-                              }
-                              onClick={() =>
-                                setMapsForm({
-                                  ...mapsForm,
-                                  weatherApiKey: '',
-                                  clearWeatherApiKey: !mapsForm.clearWeatherApiKey,
-                                })
-                              }
-                            >
-                              {mapsForm.clearWeatherApiKey
-                                ? t('admin.keepSecret')
-                                : t('admin.clearSecret')}
-                            </Button>
-                          )}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div className="flex justify-end pt-2">
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    loading={saveMapsMutation.isPending}
-                    disabled={!settingsReady || saveMapsMutation.isPending}
-                  >
-                    {t('app.save')}
-                  </Button>
-                </div>
-              </form>
-            ) : (
-              <SettingsSkeleton />
-            )}
-          </TabsContent>
-
-          <TabsContent value="users">
-            <div className="atlas-card p-5 space-y-4">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold">{t('admin.usersTitle')}</h2>
-                <Button
-                  size="sm"
-                  variant="primary"
-                  onClick={() => setCreateUserOpen(true)}
-                >
-                  <UserPlus className="h-3.5 w-3.5" />
-                  {t('admin.addUser')}
-                </Button>
-              </div>
-
-              {resetResult && (
-                <InsetPanel className="space-y-2.5 bg-[var(--route-primary-soft)] border-transparent">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="text-xs font-semibold text-[var(--route-ink)] leading-snug">
-                      {resetResult.email} -{' '}
-                      {t('admin.resetLinkReady', {
-                        expiresAt: formatExpiry(resetResult.data.expiresAt, true),
-                      })}
-                    </div>
-                    <IconButton
-                      variant="ghost"
-                      aria-label={t('app.close')}
-                      className="h-7 w-7 sm:h-7 sm:w-7 -mt-1 -me-1 text-[var(--route-ink)] shrink-0"
-                      onClick={() => setResetResult(null)}
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </IconButton>
-                  </div>
-                  <CopyField
-                    value={fullResetUrl}
-                    ariaLabel={t('admin.generateResetLink')}
-                  />
-                </InsetPanel>
-              )}
-
-              {usersQuery.isLoading ? (
-                <div className="space-y-2.5">
-                  <Skeleton className="h-14 w-full" />
-                  <Skeleton className="h-14 w-full" />
-                  <Skeleton className="h-14 w-full" />
-                </div>
-              ) : usersQuery.isError ? (
+            <TabsContent value="general">
+              {settingsQuery.isLoading ? (
+                <SettingsSkeleton />
+              ) : settingsQuery.isError ? (
                 <Alert
                   tone="danger"
                   title={t('app.loadFailed')}
-                  description={errorMessage(usersQuery.error)}
+                  description={errorMessage(settingsQuery.error)}
                   action={
                     <Button
                       size="sm"
                       variant="secondary"
-                      onClick={() => usersQuery.refetch()}
+                      onClick={() => settingsQuery.refetch()}
                     >
                       {t('app.retry')}
                     </Button>
                   }
                 />
-              ) : (
-                <>
-                  <div className="hidden md:block overflow-x-auto -mx-5 px-5">
-                    <table className="w-full text-sm border-collapse">
-                      <thead>
-                        <tr className="border-b border-[var(--border-subtle)] text-start text-xs font-semibold text-[var(--ink-muted)]">
-                          <th className="py-2.5 pe-3 text-start font-semibold">
-                            {t('auth.displayName')}
-                          </th>
-                          <th className="py-2.5 px-3 text-start font-semibold">
-                            {t('auth.email')}
-                          </th>
-                          <th className="py-2.5 px-3 text-start font-semibold">
-                            {t('admin.role')}
-                          </th>
-                          <th className="py-2.5 px-3 text-start font-semibold">
-                            {t('admin.status')}
-                          </th>
-                          <th className="py-2.5 ps-3 text-end font-semibold w-12">
-                            <span className="sr-only">{t('app.edit')}</span>
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[var(--border-subtle)]">
-                        {usersQuery.data?.map((u) => (
-                          <tr
-                            key={u.id}
-                            className="hover:bg-[var(--surface-hover)] transition-colors"
+              ) : generalForm ? (
+                <form onSubmit={handleSaveGeneral} className="atlas-card p-5 space-y-4">
+                  <div className="divide-y divide-[var(--border-subtle)]">
+                    <Switch
+                      id="admin-allow-local"
+                      checked={generalForm.allowLocalRegistration}
+                      onCheckedChange={(checked) =>
+                        setGeneralForm({
+                          ...generalForm,
+                          allowLocalRegistration: checked,
+                        })
+                      }
+                      label={t('admin.allowLocalRegistration')}
+                    />
+                    <Switch
+                      id="admin-oidc-enabled"
+                      checked={generalForm.oidcEnabled}
+                      onCheckedChange={(checked) =>
+                        setGeneralForm({ ...generalForm, oidcEnabled: checked })
+                      }
+                      label={t('admin.oidcEnabled')}
+                    />
+                    <Switch
+                      id="admin-oidc-autoprovision"
+                      checked={generalForm.allowOidcAutoProvision}
+                      onCheckedChange={(checked) =>
+                        setGeneralForm({
+                          ...generalForm,
+                          allowOidcAutoProvision: checked,
+                        })
+                      }
+                      label={t('admin.allowOidcAutoProvision')}
+                    />
+                    <Switch
+                      id="admin-oidc-require-verified-email"
+                      checked={generalForm.oidcRequireVerifiedEmail}
+                      onCheckedChange={(checked) =>
+                        setGeneralForm({
+                          ...generalForm,
+                          oidcRequireVerifiedEmail: checked,
+                        })
+                      }
+                      label={t('admin.oidcRequireVerifiedEmail')}
+                      hint={t('admin.oidcRequireVerifiedEmailHint')}
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-3 border-t border-[var(--border-subtle)]">
+                    <div>
+                      <FieldLabel htmlFor="oidc-label">
+                        {t('admin.oidcDisplayName')}
+                      </FieldLabel>
+                      <Input
+                        id="oidc-label"
+                        value={generalForm.oidcDisplayName}
+                        onChange={(e) =>
+                          setGeneralForm({
+                            ...generalForm,
+                            oidcDisplayName: e.target.value,
+                          })
+                        }
+                      />
+                    </div>
+                    <div>
+                      <FieldLabel htmlFor="oidc-issuer">
+                        {t('admin.oidcIssuerUrl')}
+                      </FieldLabel>
+                      <Input
+                        id="oidc-issuer"
+                        type="url"
+                        value={generalForm.oidcIssuerUrl}
+                        onChange={(e) =>
+                          setGeneralForm({
+                            ...generalForm,
+                            oidcIssuerUrl: e.target.value,
+                          })
+                        }
+                        placeholder="https://auth.example.com/application/o/wegmarkerl/"
+                      />
+                    </div>
+                    <div>
+                      <FieldLabel htmlFor="oidc-cid">
+                        {t('admin.oidcClientId')}
+                      </FieldLabel>
+                      <Input
+                        id="oidc-cid"
+                        value={generalForm.oidcClientId}
+                        onChange={(e) =>
+                          setGeneralForm({
+                            ...generalForm,
+                            oidcClientId: e.target.value,
+                          })
+                        }
+                      />
+                    </div>
+                    <div>
+                      <FieldLabel
+                        htmlFor="oidc-secret"
+                        hint={
+                          generalForm.clearOidcClientSecret
+                            ? t('admin.secretWillBeCleared')
+                            : settingsQuery.data?.oidcClientSecretConfigured
+                              ? t('admin.secretConfigured')
+                              : undefined
+                        }
+                      >
+                        {t('admin.oidcClientSecret')}
+                      </FieldLabel>
+                      <div className="flex items-center gap-2">
+                        <Input
+                          id="oidc-secret"
+                          type="password"
+                          disabled={generalForm.clearOidcClientSecret}
+                          value={generalForm.oidcClientSecret}
+                          onChange={(e) =>
+                            setGeneralForm({
+                              ...generalForm,
+                              oidcClientSecret: e.target.value,
+                              clearOidcClientSecret: false,
+                            })
+                          }
+                        />
+                        {settingsQuery.data?.oidcClientSecretConfigured && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant={generalForm.clearOidcClientSecret ? 'secondary' : 'ghost'}
+                            className={
+                              generalForm.clearOidcClientSecret
+                                ? 'shrink-0'
+                                : 'shrink-0 text-[var(--danger-ink)] hover:bg-[var(--danger-soft)]'
+                            }
+                            onClick={() =>
+                              setGeneralForm({
+                                ...generalForm,
+                                oidcClientSecret: '',
+                                clearOidcClientSecret: !generalForm.clearOidcClientSecret,
+                              })
+                            }
                           >
-                            <td className="py-2.5 pe-3 font-semibold text-[var(--ink-primary)] max-w-[200px] truncate">
+                            {generalForm.clearOidcClientSecret
+                              ? t('admin.keepSecret')
+                              : t('admin.clearSecret')}
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                    <div>
+                      <FieldLabel htmlFor="oidc-scopes">
+                        {t('admin.oidcScopes')}
+                      </FieldLabel>
+                      <Input
+                        id="oidc-scopes"
+                        value={generalForm.oidcScopes}
+                        onChange={(e) =>
+                          setGeneralForm({
+                            ...generalForm,
+                            oidcScopes: e.target.value,
+                          })
+                        }
+                      />
+                    </div>
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                      <div>
+                        <FieldLabel htmlFor="oidc-gclaim">
+                          {t('admin.oidcAdminGroupClaim')}
+                        </FieldLabel>
+                        <Input
+                          id="oidc-gclaim"
+                          value={generalForm.oidcAdminGroupClaim}
+                          onChange={(e) =>
+                            setGeneralForm({
+                              ...generalForm,
+                              oidcAdminGroupClaim: e.target.value,
+                            })
+                          }
+                        />
+                      </div>
+                      <div>
+                        <FieldLabel htmlFor="oidc-gval">
+                          {t('admin.oidcAdminGroupValue')}
+                        </FieldLabel>
+                        <Input
+                          id="oidc-gval"
+                          value={generalForm.oidcAdminGroupValue}
+                          onChange={(e) =>
+                            setGeneralForm({
+                              ...generalForm,
+                              oidcAdminGroupValue: e.target.value,
+                            })
+                          }
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex justify-end pt-2">
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      loading={saveGeneralMutation.isPending}
+                      disabled={!settingsReady || saveGeneralMutation.isPending}
+                    >
+                      {t('app.save')}
+                    </Button>
+                  </div>
+                </form>
+              ) : (
+                <SettingsSkeleton />
+              )}
+            </TabsContent>
+
+            <TabsContent value="maps">{mapsSettings}</TabsContent>
+
+            <TabsContent value="users">
+              <div className="atlas-card p-5 space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-sm font-semibold">{t('admin.usersTitle')}</h2>
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    onClick={() => setCreateUserOpen(true)}
+                  >
+                    <UserPlus className="h-3.5 w-3.5" />
+                    {t('admin.addUser')}
+                  </Button>
+                </div>
+
+                {resetResult && (
+                  <InsetPanel className="space-y-2.5 bg-[var(--route-primary-soft)] border-transparent">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="text-xs font-semibold text-[var(--route-ink)] leading-snug">
+                        {resetResult.email} -{' '}
+                        {t('admin.resetLinkReady', {
+                          expiresAt: formatExpiry(resetResult.data.expiresAt, true),
+                        })}
+                      </div>
+                      <IconButton
+                        variant="ghost"
+                        aria-label={t('app.close')}
+                        className="h-7 w-7 sm:h-7 sm:w-7 -mt-1 -me-1 text-[var(--route-ink)] shrink-0"
+                        onClick={() => setResetResult(null)}
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </IconButton>
+                    </div>
+                    <CopyField
+                      value={fullResetUrl}
+                      ariaLabel={t('admin.generateResetLink')}
+                    />
+                  </InsetPanel>
+                )}
+
+                {usersQuery.isLoading ? (
+                  <div className="space-y-2.5">
+                    <Skeleton className="h-14 w-full" />
+                    <Skeleton className="h-14 w-full" />
+                    <Skeleton className="h-14 w-full" />
+                  </div>
+                ) : usersQuery.isError ? (
+                  <Alert
+                    tone="danger"
+                    title={t('app.loadFailed')}
+                    description={errorMessage(usersQuery.error)}
+                    action={
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => usersQuery.refetch()}
+                      >
+                        {t('app.retry')}
+                      </Button>
+                    }
+                  />
+                ) : (
+                  <>
+                    <div className="hidden md:block overflow-x-auto -mx-5 px-5">
+                      <table className="w-full text-sm border-collapse">
+                        <thead>
+                          <tr className="border-b border-[var(--border-subtle)] text-start text-xs font-semibold text-[var(--ink-muted)]">
+                            <th className="py-2.5 pe-3 text-start font-semibold">
+                              {t('auth.displayName')}
+                            </th>
+                            <th className="py-2.5 px-3 text-start font-semibold">
+                              {t('auth.email')}
+                            </th>
+                            <th className="py-2.5 px-3 text-start font-semibold">
+                              {t('admin.role')}
+                            </th>
+                            <th className="py-2.5 px-3 text-start font-semibold">
+                              {t('admin.status')}
+                            </th>
+                            <th className="py-2.5 ps-3 text-end font-semibold w-12">
+                              <span className="sr-only">{t('app.edit')}</span>
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[var(--border-subtle)]">
+                          {usersQuery.data?.map((u) => (
+                            <tr
+                              key={u.id}
+                              className="hover:bg-[var(--surface-hover)] transition-colors"
+                            >
+                              <td className="py-2.5 pe-3 font-semibold text-[var(--ink-primary)] max-w-[200px] truncate">
+                                {u.displayName}
+                              </td>
+                              <td className="py-2.5 px-3 text-[var(--ink-secondary)] max-w-[240px] truncate">
+                                {u.email}
+                              </td>
+                              <td className="py-2.5 px-3">
+                                <Badge tone={u.role === 'Admin' ? 'primary' : 'neutral'}>
+                                  {roleLabel(u.role)}
+                                </Badge>
+                              </td>
+                              <td className="py-2.5 px-3">
+                                <Badge tone={u.isActive ? 'primary' : 'danger'}>
+                                  {u.isActive ? t('admin.active') : t('admin.disabled')}
+                                </Badge>
+                              </td>
+                              <td className="py-2.5 ps-3 text-end">
+                                {renderUserMenu(u)}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <div className="md:hidden space-y-2.5">
+                      {usersQuery.data?.map((u) => (
+                        <div
+                          key={u.id}
+                          className="p-3 rounded-[var(--radius-control)] bg-[var(--surface-inset)] flex items-start justify-between gap-2.5"
+                        >
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="text-sm font-semibold text-[var(--ink-primary)] truncate">
                               {u.displayName}
-                            </td>
-                            <td className="py-2.5 px-3 text-[var(--ink-secondary)] max-w-[240px] truncate">
+                            </div>
+                            <div className="text-xs text-[var(--ink-muted)] truncate">
                               {u.email}
-                            </td>
-                            <td className="py-2.5 px-3">
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                               <Badge tone={u.role === 'Admin' ? 'primary' : 'neutral'}>
                                 {roleLabel(u.role)}
                               </Badge>
-                            </td>
-                            <td className="py-2.5 px-3">
                               <Badge tone={u.isActive ? 'primary' : 'danger'}>
                                 {u.isActive ? t('admin.active') : t('admin.disabled')}
                               </Badge>
-                            </td>
-                            <td className="py-2.5 ps-3 text-end">
-                              {renderUserMenu(u)}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-
-                  <div className="md:hidden space-y-2.5">
-                    {usersQuery.data?.map((u) => (
-                      <div
-                        key={u.id}
-                        className="p-3 rounded-[var(--radius-control)] bg-[var(--surface-inset)] flex items-start justify-between gap-2.5"
-                      >
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <div className="text-sm font-semibold text-[var(--ink-primary)] truncate">
-                            {u.displayName}
+                            </div>
                           </div>
-                          <div className="text-xs text-[var(--ink-muted)] truncate">
-                            {u.email}
-                          </div>
-                          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                            <Badge tone={u.role === 'Admin' ? 'primary' : 'neutral'}>
-                              {roleLabel(u.role)}
-                            </Badge>
-                            <Badge tone={u.isActive ? 'primary' : 'danger'}>
-                              {u.isActive ? t('admin.active') : t('admin.disabled')}
-                            </Badge>
-                          </div>
+                          <div className="shrink-0">{renderUserMenu(u)}</div>
                         </div>
-                        <div className="shrink-0">{renderUserMenu(u)}</div>
-                      </div>
-                    ))}
-                  </div>
-                </>
-              )}
-            </div>
-          </TabsContent>
-
-          <TabsContent value="backup">
-            <div className="atlas-card p-5 space-y-3.5">
-              <h2 className="text-sm font-semibold">{t('admin.backupTitle')}</h2>
-              <p className="text-sm text-[var(--ink-muted)]">
-                {t('admin.backupDescription')}
-              </p>
-              <div>
-                <a
-                  href={api.admin.backupUrl()}
-                  download
-                  className={buttonClass('primary', 'md')}
-                >
-                  <Download className="h-4 w-4" />
-                  {t('admin.downloadBackup')}
-                </a>
+                      ))}
+                    </div>
+                  </>
+                )}
               </div>
-            </div>
-          </TabsContent>
-        </Tabs>
+            </TabsContent>
+
+            <TabsContent value="backup">
+              <div className="atlas-card p-5 space-y-3.5">
+                <h2 className="text-sm font-semibold">{t('admin.backupTitle')}</h2>
+                <p className="text-sm text-[var(--ink-muted)]">
+                  {t('admin.backupDescription')}
+                </p>
+                <div>
+                  <a
+                    href={api.admin.backupUrl()}
+                    download
+                    className={buttonClass('primary', 'md')}
+                  >
+                    <Download className="h-4 w-4" />
+                    {t('admin.downloadBackup')}
+                  </a>
+                </div>
+              </div>
+            </TabsContent>
+          </Tabs>
+        )}
 
         <Dialog
           open={createUserOpen}

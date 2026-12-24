@@ -37,6 +37,9 @@ import {
 } from './mapSource';
 import { legLine } from './routeGeometry';
 import { attachMissingStyleImageFallback, buildPmTilesStyle } from './pmtilesStyle';
+import { useMissingTiles } from './useMissingTiles';
+import { usePhoneOffline } from '@/lib/connection';
+import { MapOfflinePill, OfflineHint } from '@/components/androidApp/OfflineHint';
 import { REDUCED_MOTION_QUERY } from '@/lib/useMediaQuery';
 
 const googleLogoForLightMap = '/google-maps-logo-light-outline.svg';
@@ -168,7 +171,10 @@ export function TripMap({
   const lastStopsKeyRef = useRef<string | null>(null);
   const lastHandledFocusNonceRef = useRef<number | null>(null);
 
-  const [mapReady, setMapReady] = useState(false);
+  /** What sits on the map (stops, the click handler) is lost with it, so those effects depend on the map in use. */
+  const [currentMap, setCurrentMap] = useState<maplibregl.Map | null>(null);
+  const [loadedMap, setLoadedMap] = useState<maplibregl.Map | null>(null);
+  const mapReady = loadedMap !== null;
   const [dropMode, setDropMode] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [locating, setLocating] = useState(false);
@@ -176,6 +182,10 @@ export function TripMap({
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<GeocodingResultDto[]>([]);
   const [searching, setSearching] = useState(false);
+  const [foundNothing, setFoundNothing] = useState(false);
+  const phoneOffline = usePhoneOffline();
+  const searchNeedsInternet = foundNothing && phoneOffline && searchQuery.trim() !== '';
+  const { missing: tilesMissing, attempt: mapAttempt, watchTiles } = useMissingTiles();
   const [pendingPlace, setPendingPlace] = useState<GeocodingResultDto | null>(null);
 
   useEffect(() => {
@@ -530,29 +540,34 @@ export function TripMap({
     };
 
     const detachMissingImage = attachMissingStyleImageFallback(map);
+    const stopWatchingTiles = watchTiles(map);
 
     map.on('load', () => {
-      setMapReady(true);
+      setLoadedMap(map);
       handleStyleData();
     });
     map.on('styledata', handleStyleData);
     map.on('moveend', saveCamera);
 
     mapRef.current = map;
+    setCurrentMap(map);
     return () => {
       saveCamera();
-      setMapReady(false);
+      setLoadedMap(null);
       markersRef.current.forEach((m) => m.remove());
       markersRef.current = [];
       pendingMarkerRef.current?.remove();
       pendingMarkerRef.current = null;
+      userMarkerRef.current?.remove();
+      userMarkerRef.current = null;
       detachMissingImage();
+      stopWatchingTiles();
       map.off('styledata', handleStyleData);
       map.off('moveend', saveCamera);
       map.remove();
       mapRef.current = null;
     };
-  }, [tileUrl, attribution, tileMaxZoom, isGoogle, isVector, isPmTiles, pmTilesTheme, appLocale, shareToken, hasLocalTileFonts, cameraRef, applyThemeAndRouteLayers]);
+  }, [tileUrl, attribution, tileMaxZoom, isGoogle, isVector, isPmTiles, pmTilesTheme, appLocale, shareToken, hasLocalTileFonts, cameraRef, applyThemeAndRouteLayers, watchTiles, mapAttempt]);
 
   // Google Map Tiles terms: show Google's copyright for the visible area.
   useEffect(() => {
@@ -627,10 +642,10 @@ export function TripMap({
   }, [mapReady, isGoogle, appLocale, shareToken]);
 
   useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !mapReady) return;
-    applyThemeAndRouteLayers(map);
-  }, [legFeatures, resolvedTheme, mapReady, applyThemeAndRouteLayers]);
+    // A theme change builds a new map, which must not be drawn on before it has loaded.
+    if (!loadedMap || loadedMap !== mapRef.current) return;
+    applyThemeAndRouteLayers(loadedMap);
+  }, [legFeatures, resolvedTheme, loadedMap, applyThemeAndRouteLayers]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -673,7 +688,7 @@ export function TripMap({
       map.off('click', handleClick);
       if (map.getCanvas()) map.getCanvas().style.cursor = '';
     };
-  }, [dropMode, readOnly, onAddStopAtCoords]);
+  }, [currentMap, dropMode, readOnly, onAddStopAtCoords]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -727,7 +742,7 @@ export function TripMap({
         .addTo(map);
       markersRef.current.push(marker);
     });
-  }, [stops, categoriesById, selectedStopId, onSelectStop, resolvedTheme]);
+  }, [currentMap, stops, categoriesById, selectedStopId, onSelectStop, resolvedTheme]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -746,7 +761,7 @@ export function TripMap({
     pendingMarkerRef.current = new maplibregl.Marker({ element: el })
       .setLngLat([pendingPlace.longitude, pendingPlace.latitude])
       .addTo(map);
-  }, [pendingPlace, resolvedTheme]);
+  }, [currentMap, pendingPlace, resolvedTheme]);
 
   const fitDayBounds = useCallback(() => {
     const map = mapRef.current;
@@ -874,6 +889,7 @@ export function TripMap({
 
   const executeSearch = useCallback(async (rawQuery: string) => {
     const q = rawQuery.trim();
+    setFoundNothing(false);
     if (q.length < 2) {
       searchAbortRef.current?.abort();
       setSearchResults([]);
@@ -889,10 +905,12 @@ export function TripMap({
       const res = await api.geocoding.search(q, getAppLocale(), controller.signal);
       if (reqId === searchReqIdRef.current && !controller.signal.aborted) {
         setSearchResults(res.slice(0, 6));
+        setFoundNothing(res.length === 0);
       }
     } catch {
       if (reqId === searchReqIdRef.current && !controller.signal.aborted) {
         setSearchResults([]);
+        setFoundNothing(true);
       }
     } finally {
       if (reqId === searchReqIdRef.current) {
@@ -967,6 +985,8 @@ export function TripMap({
     >
       <div ref={containerRef} className="w-full h-full" />
 
+      {tilesMissing && !dropMode && <MapOfflinePill belowSearch={showSearch}>{t('androidApp.offline.map')}</MapOfflinePill>}
+
       {showSearch && (
         <div className="absolute top-3 start-3 z-10 w-[calc(100%-5rem)] max-w-xs">
           <form
@@ -1011,9 +1031,11 @@ export function TripMap({
               </button>
             )}
           </form>
-          {(searchResults.length > 0 || searching) && (
+          {(searchResults.length > 0 || searching || searchNeedsInternet) && (
             <div className="mt-1.5 atlas-popover p-1 max-h-60 overflow-y-auto atlas-scroll">
-              {searching ? (
+              {searchNeedsInternet ? (
+                <OfflineHint title={t('androidApp.offline.search')} text={t('androidApp.offline.searchHint')} />
+              ) : searching ? (
                 <div className="px-2.5 py-2 text-xs text-[var(--ink-muted)]">
                   {t('timeline.searching')}
                 </div>

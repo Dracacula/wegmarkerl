@@ -52,6 +52,9 @@ export function chapterSharing({ role, sharing, canEdit, onChapterPage }: Sharin
   };
 }
 
+/** Without a server there is nobody to share with. A chapter then keeps only its settings. */
+export const withoutSharing = (sharing: ChapterSharing): ChapterSharing => ({ ...sharing, share: 'none', together: false, note: null });
+
 export function addDays(iso: string, days: number): string {
   const parts = parseIsoDay(iso);
   if (!parts) return iso;

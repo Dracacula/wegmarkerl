@@ -3,6 +3,7 @@ import { Link, useInRouterContext, useLocation, useNavigate } from 'react-router
 import { BookOpen, Compass, Globe2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useOptionalAuth } from '@/app/AuthContext';
+import { isAppPage } from '@/lib/androidApp';
 
 import { isAtlasPath, isJournalPath, journalPath } from '@/lib/routes';
 import { LAST_NON_ATLAS_PATH_KEY } from '@/lib/sessionKeys';
@@ -117,6 +118,8 @@ function AtlasHeaderNav({ waitingCount }: { waitingCount: number }) {
     toggleSection(isJournalActive, journalPath(tripMatch?.[1]));
   };
 
+  if (isAppPage(location.pathname)) return null;
+
   const baseBtnClass =
     'relative inline-flex items-center justify-center h-9 sm:h-8 coarse:h-10 px-2 sm:px-2.5 rounded-[var(--radius-control)] transition-colors shrink-0 cursor-pointer';
   const activeBtnClass = 'bg-[var(--route-primary-soft)] text-[var(--route-ink)]';
@@ -185,6 +188,7 @@ export function AppHeader({
 
   return (
     <header
+      data-app-header
       className={`h-[var(--mobile-header-height)] md:h-[var(--header-height)] px-2.5 sm:px-5 bg-[var(--surface)] border-b border-[var(--border-subtle)] flex items-center justify-between gap-1.5 sm:gap-3 shrink-0 ${
         sticky ? 'sticky top-0 z-20' : ''
       } ${className}`}
