@@ -239,13 +239,14 @@ describe('useBook chapter sync', () => {
     write('now public, twice');
     act(() => result.current.history.commit('text'));
     await act(() => result.current.chapter(TRIP)!.flush());
-    expect(sentNote().text).toBe('now public, twice');
+    expect(sentNote()).toMatchObject({ text: 'now public, twice', legacyNoteEdited: true });
     expect(sentNote().legacyNote).toBeUndefined();
 
     act(() => result.current.history.undo());
     act(() => result.current.history.undo());
     await act(() => result.current.chapter(TRIP)!.flush());
     expect(sentNote()).toMatchObject({ text: LEGACY_TEXT, legacyNote: true });
+    expect(sentNote().legacyNoteEdited).toBeUndefined();
   });
 
   it('a save refused because of a server fill is combined with it and sent again', async () => {
@@ -322,6 +323,7 @@ describe('useBook chapter sync', () => {
     expect(targets).toEqual([oldChapterId]);
     expect(result.current.chapter(TRIP)!.doc.pages.map((p) => p.id)).toEqual(['op2']);
     expect(client.getQueryData<JournalResponseDto>(JOURNAL_QUERY_KEY)!.trips[0].activeChapter!.id).toBe('ch-shared');
+    expect(result.current.lostEditsIn).toBeNull();
   });
 
   it('saves the book with its revision', async () => {

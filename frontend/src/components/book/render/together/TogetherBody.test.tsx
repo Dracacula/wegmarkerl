@@ -40,12 +40,12 @@ interface Setup {
   sharing?: Partial<JournalSharingDto>;
   own?: boolean;
   outcome?: MembershipOutcome;
-  /** Texts of the note elements of the chapter on screen; `true` marks the old private note. */
-  notes?: readonly (readonly [string, boolean?])[];
+  /** Texts of the note elements of the chapter on screen; the mark tells the old private note. */
+  notes?: readonly (readonly [string, (true | 'edited')?])[];
 }
 
 function setup({ role = 'Editor', sharing = {}, own = true, outcome = 'ok', notes = [] }: Setup = {}) {
-  const elements = notes.map(([text, legacyNote], index) => ({ id: `n${index}`, type: 'note', text, legacyNote }));
+  const elements = notes.map(([text, mark], index) => ({ id: `n${index}`, type: 'note', text, ...(mark && { [mark === true ? 'legacyNote' : 'legacyNoteEdited']: true }) }));
   const membership = { docOf: vi.fn(() => ({ pages: [{ id: 'p', elements }] }) as unknown as JournalDocumentV2), setSharing: vi.fn(async () => outcome), answer: vi.fn(async () => outcome), takeCopy: vi.fn(async () => outcome) };
   const trip = { tripId: 't', role, ownerDisplayName: 'Lena', sharing: sharingDto(sharing), activeChapter: own ? { id: 'c' } : null } as JournalTripDto;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -219,6 +219,13 @@ describe('owner with an old private note', () => {
     expect(question()).toHaveTextContent(SECRET);
     expect(question()).not.toHaveTextContent('written in the book');
     expect(button('Leave the note out')).toHaveFocus();
+  });
+
+  it('asks for an old note that was edited in the book too', () => {
+    const membership = setup({ ...asking, notes: [[`${SECRET}!`, 'edited']] });
+    flip();
+    expect(membership.setSharing).not.toHaveBeenCalled();
+    expect(question()).toHaveTextContent(`${SECRET}!`);
   });
 
   it.each([

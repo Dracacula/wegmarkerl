@@ -343,4 +343,8 @@ public sealed class JournalElementDoc
     /// <summary>Set on notes seeded from the pre-journal legacy note, which README promises is never shared. The server owns it: see <c>JournalLegacyNoteMarker</c>.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? LegacyNote { get; set; }
+
+    /// <summary>Takes the place of <see cref="LegacyNote"/> once the text was edited: share links show the note, but starting a shared chapter still asks.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? LegacyNoteEdited { get; set; }
 }

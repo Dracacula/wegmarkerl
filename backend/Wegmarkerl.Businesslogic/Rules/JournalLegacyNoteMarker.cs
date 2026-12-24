@@ -8,6 +8,7 @@ public static class JournalLegacyNoteMarker
         if (!string.IsNullOrEmpty(note.Text))
         {
             note.LegacyNote = true;
+            note.LegacyNoteEdited = null;
         }
     }
 
@@ -22,11 +23,11 @@ public static class JournalLegacyNoteMarker
             ?? notes.Find(n => n.Page.Kind == JournalPageKinds.Opener && string.IsNullOrEmpty(n.Element.Text)).Element;
     }
 
-    /// <summary>Empties every marked note and returns the texts taken out, so the caller can keep them.</summary>
+    /// <summary>Empties every old note, edited or not, and returns the texts taken out, so the caller can keep them.</summary>
     public static IReadOnlyList<string> LeaveOut(JournalDocument doc)
     {
         var removed = new List<string>();
-        foreach (var element in doc.Pages.SelectMany(p => p.Elements ?? []).Where(e => e.LegacyNote == true))
+        foreach (var element in doc.Pages.SelectMany(p => p.Elements ?? []).Where(e => e.LegacyNote == true || e.LegacyNoteEdited == true))
         {
             if (!string.IsNullOrWhiteSpace(element.Text))
             {
@@ -35,24 +36,40 @@ public static class JournalLegacyNoteMarker
 
             element.Text = string.Empty;
             element.LegacyNote = null;
+            element.LegacyNoteEdited = null;
         }
 
         return removed;
     }
 
-    /// <summary>The stored note, extended by each removed text it does not already hold. A long note is split over several elements.</summary>
+    /// <summary>The stored note, extended by what it does not already hold of each removed text. A long note is split over several elements, and an edited one repeats most of the stored lines.</summary>
     public static string KeepIn(string? stored, IReadOnlyList<string> removed)
     {
         var kept = stored ?? string.Empty;
         foreach (var text in removed)
         {
-            if (!Lines(kept).Contains(Lines(text), StringComparison.Ordinal))
+            var missing = MissingFrom(kept, text);
+            if (missing.Length > 0)
             {
-                kept = kept.Length == 0 ? text : $"{kept}\n\n{text}";
+                kept = kept.Length == 0 ? missing : $"{kept}\n\n{missing}";
             }
         }
 
         return kept;
+    }
+
+    private static string MissingFrom(string kept, string text)
+    {
+        if (Lines(kept).Contains(Lines(text), StringComparison.Ordinal))
+        {
+            return string.Empty;
+        }
+
+        var held = Lines(kept).Split('\n').Where(l => !string.IsNullOrWhiteSpace(l)).Select(l => l.Trim()).ToHashSet(StringComparer.Ordinal);
+        var lines = Lines(text).Split('\n');
+        return Array.Exists(lines, l => held.Contains(l.Trim()))
+            ? string.Join('\n', lines.Where(l => !held.Contains(l.Trim()))).Trim()
+            : text;
     }
 
     private static string Lines(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal);
@@ -61,19 +78,19 @@ public static class JournalLegacyNoteMarker
     {
         var storedMarked = (stored?.Pages ?? [])
             .SelectMany(p => p.Elements)
-            .Where(e => e.LegacyNote == true)
+            .Where(e => e.LegacyNote == true || e.LegacyNoteEdited == true)
             .GroupBy(e => e.Id, StringComparer.Ordinal)
-            .ToDictionary(g => g.Key, g => g.First().Text ?? string.Empty, StringComparer.Ordinal);
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
 
         foreach (var element in incoming.Pages.SelectMany(p => p.Elements))
         {
-            if (!storedMarked.TryGetValue(element.Id, out var storedText))
-            {
-                element.LegacyNote = element.LegacyNote == true ? true : null;
-                continue;
-            }
-
-            element.LegacyNote = string.Equals(element.Text ?? string.Empty, storedText, StringComparison.Ordinal) ? true : null;
+            var known = storedMarked.TryGetValue(element.Id, out var storedNote);
+            var unedited = known && storedNote!.LegacyNote == true
+                ? string.Equals(element.Text ?? string.Empty, storedNote.Text ?? string.Empty, StringComparison.Ordinal)
+                : element.LegacyNote == true;
+            var edited = !unedited && (known || element.LegacyNoteEdited == true) && !string.IsNullOrWhiteSpace(element.Text);
+            element.LegacyNote = unedited ? true : null;
+            element.LegacyNoteEdited = edited ? true : null;
         }
     }
 }

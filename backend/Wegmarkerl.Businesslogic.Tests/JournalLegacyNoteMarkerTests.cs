@@ -5,10 +5,11 @@ namespace Wegmarkerl.Businesslogic.Tests;
 
 public sealed class JournalLegacyNoteMarkerTests
 {
-    private static JournalElementDoc Note(string id, string? text, bool? legacy = null)
+    private static JournalElementDoc Note(string id, string? text, bool? legacy = null, bool? edited = null)
     {
         var note = JournalBuilders.Note(id, text);
         note.LegacyNote = legacy;
+        note.LegacyNoteEdited = edited;
         return note;
     }
 
@@ -40,6 +41,43 @@ public sealed class JournalLegacyNoteMarkerTests
         JournalLegacyNoteMarker.Reconcile(incoming, stored);
 
         Assert.Null(incoming.Pages[0].Elements.Single().LegacyNote);
+    }
+
+    [Theory]
+    [InlineData(true, null, "memory!", true)]
+    [InlineData(null, true, "memory again", true)]
+    [InlineData(null, true, "  ", null)]
+    [InlineData(true, null, "", null)]
+    public void Reconcile_RemembersAnEditedOldNoteUntilItIsEmptied(bool? legacy, bool? edited, string newText, bool? expected)
+    {
+        var stored = DocOf(("a", JournalPageKinds.Opener, [Note("n1", "memory", legacy, edited)]));
+        var incoming = DocOf(("a", JournalPageKinds.Opener, [Note("n1", newText)]));
+
+        JournalLegacyNoteMarker.Reconcile(incoming, stored);
+
+        Assert.Equal((null, expected), (incoming.Pages[0].Elements.Single().LegacyNote, incoming.Pages[0].Elements.Single().LegacyNoteEdited));
+    }
+
+    [Fact]
+    public void Reconcile_UndoneEdit_IsTheUneditedOldNoteAgain()
+    {
+        var stored = DocOf(("a", JournalPageKinds.Opener, [Note("n1", "memory!", edited: true)]));
+        var incoming = DocOf(("a", JournalPageKinds.Opener, [Note("n1", "memory", true)]));
+
+        JournalLegacyNoteMarker.Reconcile(incoming, stored);
+
+        Assert.Equal((true, null), (incoming.Pages[0].Elements.Single().LegacyNote, incoming.Pages[0].Elements.Single().LegacyNoteEdited));
+    }
+
+    [Fact]
+    public void Reconcile_CopyOfAnEditedOldNote_KeepsItsMark()
+    {
+        var stored = DocOf(("a", JournalPageKinds.Opener, [Note("n1", "memory!", edited: true)]));
+        var incoming = DocOf(("a", JournalPageKinds.Opener, [Note("n1", "memory!", edited: true), Note("copy", "memory!", edited: true)]));
+
+        JournalLegacyNoteMarker.Reconcile(incoming, stored);
+
+        Assert.All(incoming.Pages[0].Elements, e => Assert.True(e.LegacyNoteEdited));
     }
 
     [Fact]
@@ -80,18 +118,28 @@ public sealed class JournalLegacyNoteMarkerTests
     }
 
     [Fact]
+    public void ShareView_ShowsAnEditedOldNote_WithoutSayingThatItWasPrivate()
+    {
+        var doc = DocOf(("opener", JournalPageKinds.Opener, [Note("o", "rewritten", edited: true)]));
+
+        var shown = JournalShareDocument.Build(doc, [], [], new DateOnly(2026, 9, 1)).Document.Pages[0].Elements.Single();
+
+        Assert.Equal(("rewritten", null), (shown.Text, shown.LegacyNoteEdited));
+    }
+
+    [Fact]
     public void LeaveOut_EmptiesEveryMarkedNoteAndKeepsTheRest()
     {
         var doc = DocOf(
             ("a", JournalPageKinds.Opener, [Note("n1", "first part", true), Note("n2", "written in the book")]),
-            ("b", JournalPageKinds.Custom, [Note("n3", "second part", true), Note("n4", null, true)]));
+            ("b", JournalPageKinds.Custom, [Note("n3", "second part", edited: true), Note("n4", null, true)]));
 
         var removed = JournalLegacyNoteMarker.LeaveOut(doc);
 
         Assert.Equal(["first part", "second part"], removed);
         var notes = doc.Pages.SelectMany(p => p.Elements).ToList();
         Assert.Equal(["", "written in the book", "", ""], notes.Select(n => n.Text ?? string.Empty));
-        Assert.All(notes, n => Assert.Null(n.LegacyNote));
+        Assert.All(notes, n => Assert.Equal((null, null), (n.LegacyNote, n.LegacyNoteEdited)));
     }
 
     [Theory]
@@ -99,6 +147,8 @@ public sealed class JournalLegacyNoteMarkerTests
     [InlineData("one\r\nand two", "one\nand|two", "one\r\nand two")]
     [InlineData("own words", "old words", "own words\n\nold words")]
     [InlineData("same", "same|same", "same")]
+    [InlineData("day one\nday two", "day one\nday 2", "day one\nday two\n\nday 2")]
+    [InlineData("one\ntwo\nthree", "one\n\nthree", "one\ntwo\nthree")]
     public void KeepIn_HoldsEveryRemovedTextOnce(string? stored, string removed, string expected) =>
         Assert.Equal(expected, JournalLegacyNoteMarker.KeepIn(stored, removed.Split('|')));
 }

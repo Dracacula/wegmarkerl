@@ -50,6 +50,35 @@ public sealed class JournalPrivateNoteSharingTests
     }
 
     [Fact]
+    public async Task TurningOn_LeavesAnEditedOldNoteOutToo()
+    {
+        using var baseFactory = new WegmarkerlWebApplicationFactory();
+        var (app, client, _, trip) = await SeedTripWithLegacyNoteAsync(baseFactory, "typo@private.test", $"{Secret} at the old houze");
+        using var _app = app;
+        await WriteNoteAsync(client, trip.Id, await ActiveChapterAsync(client, trip.Id), $"{Secret} at the old house");
+
+        var state = await SetSharedAsync(client, trip.Id, true);
+
+        Assert.DoesNotContain(Secret, state.ActiveChapter!.DocumentJson, StringComparison.Ordinal);
+        Assert.DoesNotContain("legacyNote", state.ActiveChapter.DocumentJson, StringComparison.Ordinal);
+        Assert.Contains($"{Secret} at the old house", state.Sharing.OldPrivateNote, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TurningOn_SharesATextWrittenAfterTheOldNoteWasEmptied()
+    {
+        using var baseFactory = new WegmarkerlWebApplicationFactory();
+        var (app, client, _, trip) = await SeedTripWithLegacyNoteAsync(baseFactory, "fresh@private.test", Secret);
+        using var _app = app;
+        var emptied = await WriteNoteAsync(client, trip.Id, await ActiveChapterAsync(client, trip.Id), string.Empty);
+        await WriteNoteAsync(client, trip.Id, emptied, "Sunny all day");
+
+        var state = await SetSharedAsync(client, trip.Id, true);
+
+        Assert.Contains("Sunny all day", state.ActiveChapter!.DocumentJson, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task TurningOn_WithConsent_SharesTheNoteAsBefore()
     {
         using var baseFactory = new WegmarkerlWebApplicationFactory();

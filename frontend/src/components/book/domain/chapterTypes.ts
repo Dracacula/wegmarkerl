@@ -94,6 +94,8 @@ export interface JournalElementBase {
   slotId?: string;
   /** Server-owned: marks the note seeded from the pre-journal note. Never set or cleared by the client. */
   legacyNote?: boolean;
+  /** Takes the place of `legacyNote` once the text was edited: links show the note, sharing the chapter still asks. */
+  legacyNoteEdited?: boolean;
 }
 
 export interface MapElement extends JournalElementBase {

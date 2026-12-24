@@ -350,6 +350,7 @@ function normalizeElement(
       ? obj.slotId
       : undefined;
   const legacyNote = obj.legacyNote === true ? true : undefined;
+  const legacyNoteEdited = obj.legacyNoteEdited === true ? true : undefined;
 
   const base = {
     id,
@@ -362,6 +363,7 @@ function normalizeElement(
     ...(locked ? { locked } : {}),
     ...(slotId ? { slotId } : {}),
     ...(legacyNote ? { legacyNote } : {}),
+    ...(legacyNoteEdited ? { legacyNoteEdited } : {}),
   };
 
   if (!Object.hasOwn(NORMALIZERS, type)) return null;

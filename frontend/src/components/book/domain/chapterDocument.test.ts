@@ -117,6 +117,11 @@ describe('parseChapterDocument', () => {
     expect(again.legacyNote).toBe(true);
   });
 
+  it('keeps the mark of an edited old note, so sharing the chapter still asks', () => {
+    const elements = parseChapterDocument(JSON.stringify({ version: 2, pages: [{ id: 'p', kind: 'custom', elements: [noteEl({ text: 'edited', legacyNoteEdited: true }), noteEl({ id: 'own', legacyNoteEdited: 'yes' })] }] })).pages[0].elements;
+    expect(elements.map((element) => element.legacyNoteEdited)).toEqual([true, undefined]);
+  });
+
   it('never sets legacyNote on elements that did not carry it', () => {
     const doc = parseChapterDocument(
       JSON.stringify({ version: 2, pages: [{ id: 'p', kind: 'custom', elements: [noteEl()] }] })
