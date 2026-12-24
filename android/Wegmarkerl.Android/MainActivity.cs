@@ -2,6 +2,7 @@ using Android;
 using Android.App;
 using Android.Content;
 using Android.Content.PM;
+using Android.Content.Res;
 using Android.Graphics;
 using Android.OS;
 using Android.Provider;
@@ -110,6 +111,13 @@ public sealed partial class MainActivity : ComponentActivity
     {
         base.OnNewIntent(intent);
         if (intent?.GetStringExtra(PageExtra) is { } page) OpenPage(page);
+    }
+
+    public override void OnConfigurationChanged(Configuration newConfig)
+    {
+        base.OnConfigurationChanged(newConfig);
+        // The web view reads the system's text size only when it is created.
+        _web.Settings.TextZoom = (int)Math.Round(newConfig.FontScale * 100);
     }
 
     protected override void OnActivityResult(int requestCode, [GeneratedEnum] Result resultCode, Intent? data)
