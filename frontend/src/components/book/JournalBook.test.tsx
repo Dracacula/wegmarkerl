@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import './pointerEvent.testutil';
 import { Profiler } from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { ToastProvider } from '@/components/ui';
@@ -587,5 +587,35 @@ describe('JournalBook', () => {
       fireEvent.pointerMove(book, { pointerId: 3, clientX: 100, clientY: 300 });
       expect(screen.queryByTestId('book-turn')).toBeNull();
     });
+  });
+});
+
+describe('a failed load', () => {
+  const alert = () => screen.queryByText('The book could not be opened.');
+  beforeAll(() => setAppLocale('en'));
+  beforeEach(() => {
+    stubViewport({ desktop: true });
+    mocks.journal.mockResolvedValue(journalResponse());
+    mocks.book.mockResolvedValue(bookDto);
+  });
+  afterEach(() => vi.clearAllMocks());
+
+  it('of the first request says that the book could not be opened', async () => {
+    mocks.journal.mockRejectedValue(new Error('offline'));
+    renderJournalBook();
+    await waitFor(() => expect(alert()).toBeInTheDocument());
+  });
+
+  it.each(['journal', 'book'] as const)('in the background keeps the open book (%s)', async (which) => {
+    const { client } = renderJournalBook();
+    await screen.findByTestId('book');
+    mocks[which].mockRejectedValue(new Error('offline'));
+    await act(async () => {
+      await client.invalidateQueries();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(client.getQueryCache().getAll().filter((query) => query.state.status === 'error')).toHaveLength(1);
+    expect(alert()).toBeNull();
+    expect(screen.getByTestId('book')).toBeInTheDocument();
   });
 });

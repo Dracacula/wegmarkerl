@@ -150,7 +150,7 @@ export function useBook(): UseBookResult {
 
   return {
     isLoading: journalQuery.isLoading || bookQuery.isLoading,
-    isError: journalQuery.isError || bookQuery.isError,
+    isError: journalQuery.isLoadingError || bookQuery.isLoadingError,
     trips,
     today,
     sequence,
