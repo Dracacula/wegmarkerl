@@ -254,6 +254,7 @@ Adding, renaming, or changing a runtime setting touches **every link in this cha
   - `backend/Wegmarkerl.API/Program.cs` (cookie policy, rate-limit policies, forwarded headers; photos of a share link use `sharePhotos`, every other share endpoint `public`)
 - **Frontend:**
   - `frontend/src/app/AuthContext.tsx`, `frontend/src/lib/api.ts` (CSRF header + 401 handling), `frontend/src/lib/sessionKeys.ts`
+  - `frontend/src/app/App.tsx`: without a session the sign-in check empties the query cache, so a page that signed-out people can open must not load data before it has finished (`AfterSignInCheck` around `/s/:token`)
   - `frontend/src/pages/AuthPage.tsx`, `ResetPasswordPage.tsx`, `AdminSettingsPage.tsx`
 - **Tests:** `LoginThrottleTests.cs`, `AuthLifecycleAndSecurityTests.cs`, `OidcTests.cs`, `AbuseThrottlingTests.cs`, `RateLimitAndProxyTests.cs`, `AuthContext.test.tsx`.
 

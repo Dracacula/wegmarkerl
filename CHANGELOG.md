@@ -60,6 +60,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Tap-to-check PWA updates on the Settings version label with `Cache-Control: no-cache` on `/sw.js`, `/index.html`, and `/manifest.webmanifest`
 
 ### Fixed
+- Share links open reliably for people who are not signed in. Before, the page could stay on its grey placeholders on a repeated visit.
 - A journal share link no longer shows the ticket of the return journey before that day arrives, and such a ticket carries its own date.
 - The journal stays open when refreshing it in the background fails, for example on a weak connection.
 - Journal share links with many photos no longer run into the request limit while someone flips through the book.

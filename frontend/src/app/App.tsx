@@ -46,6 +46,12 @@ function AppLoading({ labelKey = 'app.loading' }: { labelKey?: string }) {
   );
 }
 
+/** The sign-in check empties the query cache without a session, which would strand a request the page has already sent. */
+function AfterSignInCheck({ children }: { children: React.ReactNode }) {
+  const { loading } = useAuth();
+  return loading ? <AppLoading /> : children;
+}
+
 function RequireAuth({
   children,
   requireAdmin = false,
@@ -110,7 +116,7 @@ function LegacyJournalRedirect() {
 function AppRoutes() {
   return (
     <Routes>
-      <Route path="/s/:token" element={<Suspense fallback={<AppLoading />}><SharedTripViewer /></Suspense>} />
+      <Route path="/s/:token" element={<AfterSignInCheck><Suspense fallback={<AppLoading />}><SharedTripViewer /></Suspense></AfterSignInCheck>} />
 
       <Route path="/login" element={<LoginRoute />} />
       <Route path="/invite/:token" element={<InviteAcceptPage />} />

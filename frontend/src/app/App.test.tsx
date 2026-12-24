@@ -4,6 +4,8 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import '@/i18n';
 import { appRouteObjects } from './App';
 
+vi.mock('./AuthContext', () => ({ useAuth: () => ({ user: null, loading: false }) }));
+
 vi.mock('@/pages/SharedTripViewer', () => ({
   SharedTripViewer: () => {
     throw new Error('route render crash');
@@ -18,6 +20,7 @@ describe('App routes', () => {
     render(<RouterProvider router={createMemoryRouter(appRouteObjects, { initialEntries: ['/s/abc'] })} />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong');
+    expect(console.error).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ message: 'route render crash' }), expect.anything());
     expect(screen.queryByText(/Unexpected Application Error/i)).toBeNull();
   });
 });
