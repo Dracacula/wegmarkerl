@@ -1,0 +1,31 @@
+namespace Wegmarkerl.Mobile;
+
+/// <summary>Where the phone keeps its trips. Everything a backup must hold lives below <see cref="Live"/>.</summary>
+public sealed class PhoneData(string root)
+{
+    public const string DatabaseName = "wegmarkerl.db";
+    public const string UploadsName = "uploads";
+    public const string KeysName = "keys";
+
+    public string Root { get; } = root;
+    public string Live => Path.Combine(Root, "phone");
+    public string Database => Path.Combine(Live, DatabaseName);
+    public string Uploads => Path.Combine(Live, UploadsName);
+    public string Keys => Path.Combine(Live, KeysName);
+
+    internal string RestoreStaging => Path.Combine(Root, "restore-staging");
+    internal string BeforeRestore => Path.Combine(Root, "phone-before-restore");
+
+    /// <summary>Puts the folders in order before the server opens them, also after a restore that was cut off.</summary>
+    public void Prepare()
+    {
+        if (Directory.Exists(BeforeRestore))
+        {
+            if (Directory.Exists(Live)) Directory.Delete(BeforeRestore, recursive: true);
+            else Directory.Move(BeforeRestore, Live);
+        }
+
+        Directory.CreateDirectory(Uploads);
+        Directory.CreateDirectory(Keys);
+    }
+}
