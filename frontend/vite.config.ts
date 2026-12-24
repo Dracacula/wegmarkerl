@@ -1,8 +1,11 @@
-import { loadEnv } from 'vite';
+import { fileURLToPath } from 'node:url';
+import { loadEnv, searchForWorkspaceRoot } from 'vite';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
+
+const sharedDir = fileURLToPath(new URL('../shared', import.meta.url));
 
 export default defineConfig(({ mode }) => {
   // APP_VERSION is passed in by the Docker build (release tag, e.g. 2026.12.13.1).
@@ -16,6 +19,8 @@ export default defineConfig(({ mode }) => {
       // (fileURLToPath(new URL('./src', import.meta.url)) would need @types/node, which is not installed.)
       alias: {
         '@': '/src',
+        // Shared with the backend and outside the Vite root: the dev server refuses it otherwise.
+        '@shared': sharedDir,
       },
     },
     plugins: [
@@ -80,7 +85,7 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           // Prompted update flow: new service worker waits until the user confirms reload.
-          globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+          globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}'],
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/api\//],
           runtimeCaching: [
@@ -99,17 +104,9 @@ export default defineConfig(({ mode }) => {
         },
       }),
     ],
-    build: {
-      rollupOptions: {
-        output: {
-          manualChunks: {
-            maplibre: ['maplibre-gl'],
-          },
-        },
-      },
-    },
     server: {
       port: 5173,
+      fs: { allow: [searchForWorkspaceRoot(process.cwd()), sharedDir] },
       proxy: {
         '/api': {
           target: 'http://localhost:8080',

@@ -38,6 +38,15 @@ Run `bash scripts/gate.sh` before every commit. It builds the backend and runs i
 - For faster loops, use `bash scripts/gate.sh --backend` or `--frontend`.
 - Or run filtered tests: `dotnet test backend/Wegmarkerl.Integration.Tests --filter <Name>`, or `npx vitest run <path>`.
 
+## UI Check
+
+The config, login and flows are local working files and are not committed, so a fresh clone does not have them.
+
+- **Run:** `ui-check` from the repo root. It reads `ui-check.config.mjs` (base URL, login, routes, ignored requests) and writes screenshots and `report.json` to `.ui-check/`.
+- **App:** the dev setup from "Run it locally" (default `http://localhost:5173`). To check a built container, set `WAYMARK_UI_URL`, e.g. `http://127.0.0.1:18090` for the local demo container.
+- **Login:** `docs/design/ui-check/login.mjs` signs in with `WAYMARK_UI_EMAIL` and `WAYMARK_UI_PASSWORD` from the environment. Never commit credentials. For the local demo instance, use the seeded accounts from the local seed script (`.work/screenshots/seed.py`, not committed). Otherwise ask the user for a test account. A fresh instance must finish the admin setup first.
+- **Flows** for a feature live in `docs/design/<YYYY-MM-DD>-<topic>/flow.mjs`. List them under `flows` in the config.
+
 ## Conventions
 
 - Keep `Wegmarkerl.Entities` free of framework dependencies.
@@ -46,6 +55,7 @@ Run `bash scripts/gate.sh` before every commit. It builds the backend and runs i
 - Every trip-scoped read or write is authorized through `ITripAuthorizationService` (`EnsureCanReadAsync`, `EnsureCanEditAsync`, `EnsureIsOwnerAsync`). That includes attachments, share links and invitations.
 - Before changing a feature, setting, DTO, or shared component, check [`docs/DEPENDENCIES.md`](docs/DEPENDENCIES.md) so coupled callers and invariants are updated together. Whenever a change adds, renames, or alters cross-file dependencies or shared component contracts, update `docs/DEPENDENCIES.md` in the same change.
 - When an endpoint, request or response shape changes, update `docs/API_CONTRACT.md`. Add user-visible changes under `[Unreleased]` in `CHANGELOG.md`. Whenever changes make `README.md` outdated (features, default providers, Docker Compose setup, `.env` variables, or self-hosting options), update `README.md` as well.
+- Commit AI instructions (`AGENTS.md`, `CLAUDE.md`) and global design sheets (`docs/design/global/`) only. Mockups, UI flows, plans, specs and decision notes stay local: `docs/design/*`, `ui-check.config.mjs` and `.work/` are gitignored. Committed code and tests must not import from them.
 - Keep changes small and scoped. Don't swallow errors or loosen validation to get a build green.
 
 ## Security rules that must not regress

@@ -56,6 +56,7 @@ public sealed class WeatherService(
     IWeatherProviderResolver providerResolver,
     IMemoryCache cache,
     WeatherRequestCoalescer coalescer,
+    DayWeatherRecorder recorder,
     ILogger<WeatherService> logger)
 {
     private const int MaxBucketsPerDay = 6;
@@ -77,9 +78,45 @@ public sealed class WeatherService(
             .FirstOrDefaultAsync(d => d.Id == dayId && d.TripId == tripId, cancellationToken)
             ?? throw new NotFoundException("Day not found.");
 
-        var orderedStops = day.Stops.OrderBy(s => s.SortOrder).ToList();
-        return await BuildDayWeatherAsync(day.Date, orderedStops, cancellationToken);
+        var weather = await BuildDayWeatherAsync(day.Date, OrderedStops(day), cancellationToken);
+        await StoreSnapshotAsync(day, weather, cancellationToken);
+        return weather;
     }
+
+    public async Task<bool> IsProviderConfiguredAsync(CancellationToken cancellationToken = default)
+    {
+        var settings = await settingsStore.GetAsync(cancellationToken);
+        if (string.Equals(settings.WeatherProvider, "disabled", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var provider = providerResolver.Resolve(settings.WeatherProvider);
+        return provider is not null && !(provider.RequiresApiKey && string.IsNullOrWhiteSpace(settings.WeatherApiKey));
+    }
+
+    // No authorization: for the background capture only, never for a user request.
+    public async Task<bool> CaptureDayAsync(Guid dayId, CancellationToken cancellationToken = default)
+    {
+        var day = await db.TripDays
+            .AsNoTracking()
+            .Include(d => d.Stops)
+            .FirstOrDefaultAsync(d => d.Id == dayId, cancellationToken);
+        if (day is null)
+        {
+            return false;
+        }
+
+        var weather = await BuildDayWeatherAsync(day.Date, OrderedStops(day), cancellationToken);
+        return await StoreSnapshotAsync(day, weather, cancellationToken);
+    }
+
+    private static List<TripStop> OrderedStops(TripDay day) => day.Stops.OrderBy(s => s.SortOrder).ToList();
+
+    private Task<bool> StoreSnapshotAsync(TripDay day, DayWeatherDto weather, CancellationToken cancellationToken) =>
+        weather is { Available: true, DaySummary: { } summary }
+            ? recorder.RecordAsync(day.Id, day.Date, summary, cancellationToken)
+            : Task.FromResult(false);
 
     public async Task<DayWeatherDto> GetSharedDayWeatherAsync(
         string token,
@@ -146,19 +183,7 @@ public sealed class WeatherService(
             return Unavailable(provider.ProviderKey, date, now);
         }
 
-        var stopBuckets = new List<(TripStop Stop, (double Lat, double Lng) Bucket)>(geocodedStops.Count);
-        var uniqueBuckets = new List<(double Lat, double Lng)>(MaxBucketsPerDay);
-        var seenBuckets = new HashSet<(double Lat, double Lng)>();
-
-        foreach (var stop in geocodedStops)
-        {
-            var bucket = BucketCoordinates(stop.Latitude!.Value, stop.Longitude!.Value);
-            stopBuckets.Add((stop, bucket));
-            if (seenBuckets.Count < MaxBucketsPerDay && seenBuckets.Add(bucket))
-            {
-                uniqueBuckets.Add(bucket);
-            }
-        }
+        var (stopBuckets, uniqueBuckets) = AssignBuckets(geocodedStops);
 
         var baseUrl = settings.WeatherBaseUrl?.Trim() ?? string.Empty;
         var targetDate = date.Value;
@@ -181,6 +206,37 @@ public sealed class WeatherService(
             forecastByBucket[uniqueBuckets[i]] = results[i];
         }
 
+        return ToDayWeather(provider.ProviderKey, targetDate, stopBuckets, forecastByBucket)
+            ?? Unavailable(provider.ProviderKey, date, now);
+    }
+
+    private static (List<(TripStop Stop, (double Lat, double Lng) Bucket)> Stops, List<(double Lat, double Lng)> Unique)
+        AssignBuckets(IReadOnlyList<TripStop> geocodedStops)
+    {
+        var stopBuckets = new List<(TripStop Stop, (double Lat, double Lng) Bucket)>(geocodedStops.Count);
+        var uniqueBuckets = new List<(double Lat, double Lng)>(MaxBucketsPerDay);
+        var seenBuckets = new HashSet<(double Lat, double Lng)>();
+
+        foreach (var stop in geocodedStops)
+        {
+            var bucket = BucketCoordinates(stop.Latitude!.Value, stop.Longitude!.Value);
+            stopBuckets.Add((stop, bucket));
+            if (seenBuckets.Count < MaxBucketsPerDay && seenBuckets.Add(bucket))
+            {
+                uniqueBuckets.Add(bucket);
+            }
+        }
+
+        return (stopBuckets, uniqueBuckets);
+    }
+
+    /// The day is summarised from the first stop that got a forecast; null when none did.
+    private static DayWeatherDto? ToDayWeather(
+        string providerKey,
+        DateOnly date,
+        IReadOnlyList<(TripStop Stop, (double Lat, double Lng) Bucket)> stopBuckets,
+        IReadOnlyDictionary<(double Lat, double Lng), CachedWeatherEntry> forecastByBucket)
+    {
         var stopsDto = new Dictionary<Guid, StopWeatherDto>();
         TripStop? anchorStop = null;
         CachedWeatherEntry? anchorEntry = null;
@@ -203,11 +259,10 @@ public sealed class WeatherService(
 
         if (anchorStop is null || anchorEntry?.Forecast is null)
         {
-            return Unavailable(provider.ProviderKey, date, now);
+            return null;
         }
 
         var anchorForecast = anchorEntry.Forecast;
-        var slots = ExtractDaytimeSlots(anchorForecast.Hours);
         var daySummary = new DayWeatherSummaryDto(
             anchorForecast.Condition,
             anchorForecast.TempMinC,
@@ -215,11 +270,11 @@ public sealed class WeatherService(
             anchorForecast.PrecipitationProbability,
             anchorForecast.WindSpeedKmh,
             anchorStop.Title,
-            slots);
+            ExtractDaytimeSlots(anchorForecast.Hours));
 
         return new DayWeatherDto(
             Available: true,
-            Provider: provider.ProviderKey,
+            Provider: providerKey,
             Date: date,
             FetchedAt: anchorEntry.FetchedAt,
             DaySummary: daySummary,

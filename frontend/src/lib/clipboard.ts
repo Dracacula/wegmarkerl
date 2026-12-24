@@ -14,20 +14,25 @@ export async function copyToClipboard(text: string): Promise<boolean> {
     return false;
   }
 
+  const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  // Inside the open dialog, because its focus trap takes the focus back from anything outside.
+  const host = previous?.closest('[role="dialog"], [role="alertdialog"]') ?? document.body;
+  const textarea = document.createElement('textarea');
   try {
-    const textarea = document.createElement('textarea');
     textarea.value = text;
     textarea.setAttribute('readonly', '');
     textarea.style.position = 'fixed';
     textarea.style.left = '-9999px';
     textarea.style.top = '0';
-    document.body.appendChild(textarea);
-    textarea.focus();
+    host.appendChild(textarea);
+    textarea.focus({ preventScroll: true });
     textarea.select();
-    const ok = document.execCommand('copy');
-    document.body.removeChild(textarea);
-    return ok;
+    // execCommand returns true even when the focus has moved and nothing gets copied.
+    return document.activeElement === textarea && document.execCommand('copy');
   } catch {
     return false;
+  } finally {
+    textarea.remove();
+    previous?.focus({ preventScroll: true });
   }
 }

@@ -47,7 +47,7 @@ public sealed class RippleTimeCalculatorTests
     [Fact]
     public void ShiftFollowingStops_NegativeDelta_SkipsStopThatWouldDropBelowMidnight()
     {
-        var anchor = new TripStop { Id = Guid.NewGuid(), SortOrder = 0, StartTime = new TimeOnly(0, 10) };
+        var anchor = new TripStop { Id = Guid.NewGuid(), SortOrder = 0, StartTime = new TimeOnly(0, 10), RowVersion = 7 };
         var tooEarly = new TripStop { Id = Guid.NewGuid(), SortOrder = 1, StartTime = new TimeOnly(0, 20), EndTime = new TimeOnly(1, 0), RowVersion = 3 };
         var later = new TripStop { Id = Guid.NewGuid(), SortOrder = 2, StartTime = new TimeOnly(1, 0), EndTime = new TimeOnly(2, 0), RowVersion = 4 };
 
@@ -55,6 +55,7 @@ public sealed class RippleTimeCalculatorTests
 
         Assert.Single(modified);
         Assert.Equal(later.Id, modified[0].Id);
+        Assert.Equal(7, anchor.RowVersion);
 
         Assert.Equal(new TimeOnly(0, 20), tooEarly.StartTime);
         Assert.Equal(new TimeOnly(1, 0), tooEarly.EndTime);

@@ -423,21 +423,6 @@ describe('PackingPhoneList', () => {
     expect(within(clothesSection).getByText('Wool socks')).toBeInTheDocument();
   });
 
-  it('packs an unpacked item into the chosen bag when its pack button is tapped', async () => {
-    renderPhonePanel();
-
-    const packButton = await screen.findByRole('button', {
-      name: 'Pack Rain jacket into Suitcase',
-    });
-    fireEvent.click(packButton);
-
-    await waitFor(() => {
-      expect(mockPackingApi.patchItem).toHaveBeenCalledWith('trip-1', 'item-1', {
-        bagId: 'bag-1',
-      });
-    });
-  });
-
   it('commits pack on 80px right swipe and does not commit on 60px right swipe', async () => {
     renderPhonePanel();
 
@@ -646,7 +631,7 @@ describe('PackingPhoneList', () => {
     expect(await screen.findByText('Wool socks')).toBeInTheDocument();
   });
 
-  it('preserves focus and announces packed items in the polite live region on phone', async () => {
+  it('packs into the chosen bag on tap, preserving focus and announcing it in the polite live region', async () => {
     renderPhonePanel();
 
     const packRain = await screen.findByRole('button', {
@@ -663,6 +648,9 @@ describe('PackingPhoneList', () => {
       name: 'Pack T-shirt into Suitcase',
     });
     expect(document.activeElement).toBe(packTshirt);
+    expect(mockPackingApi.patchItem).toHaveBeenCalledWith('trip-1', 'item-1', {
+      bagId: 'bag-1',
+    });
 
     const liveRegion = document.querySelector('[aria-live="polite"]');
     expect(liveRegion).toHaveTextContent('Rain jacket packed into Suitcase');

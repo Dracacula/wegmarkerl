@@ -1,9 +1,7 @@
 using System.IO.Compression;
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
-using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
@@ -12,7 +10,6 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Wegmarkerl.API.Json;
 using Wegmarkerl.Businesslogic.Interfaces;
 using Wegmarkerl.Businesslogic.Rules;
 using Wegmarkerl.Businesslogic.Services;
@@ -22,106 +19,18 @@ using Wegmarkerl.Entities.DTOs;
 using Wegmarkerl.Entities.Enums;
 using Xunit;
 
+using static Wegmarkerl.Integration.Tests.TestApi;
+using static Wegmarkerl.Integration.Tests.TestClock;
+
 namespace Wegmarkerl.Integration.Tests;
 
 public sealed class JournalIntegrationTests
 {
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        Converters = { new JsonStringEnumConverter(), new TimeOnlyJsonConverter() }
-    };
+    private static readonly DateTimeOffset DefaultNow = new(2026, 6, 15, 12, 0, 0, TimeSpan.Zero);
 
-    private sealed class MutableTimeProvider(DateTimeOffset initialUtc) : TimeProvider
-    {
-        private DateTimeOffset _utcNow = initialUtc;
+    private const string Password = "Password123!";
 
-        public override DateTimeOffset GetUtcNow() => _utcNow;
-
-        public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
-
-        public void SetUtcNow(DateTimeOffset value) => _utcNow = value;
-    }
-
-    private static (WebApplicationFactory<Program> App, MutableTimeProvider Clock) CreateApp(
-        WegmarkerlWebApplicationFactory baseFactory,
-        DateTimeOffset? initialUtc = null)
-    {
-        var clock = new MutableTimeProvider(initialUtc ?? new DateTimeOffset(2026, 6, 15, 12, 0, 0, TimeSpan.Zero));
-        var app = baseFactory.WithWebHostBuilder(builder =>
-            builder.ConfigureServices(services =>
-            {
-                services.RemoveAll<TimeProvider>();
-                services.AddSingleton<TimeProvider>(clock);
-            }));
-        return (app, clock);
-    }
-
-    private static HttpClient CreateCookieClient(WebApplicationFactory<Program> app) =>
-        app.CreateClient(new WebApplicationFactoryClientOptions
-        {
-            AllowAutoRedirect = false,
-            HandleCookies = true
-        });
-
-    private static async Task<UserMeDto> RegisterAndAttachCsrfAsync(
-        HttpClient client,
-        string email,
-        string name,
-        string password = "Password123!")
-    {
-        var resp = await client.PostAsJsonAsync("/api/auth/register", new RegisterRequest(email, name, password, SetupToken: TestSetup.Token));
-        resp.EnsureSuccessStatusCode();
-        var me = await resp.Content.ReadFromJsonAsync<UserMeDto>(JsonOptions);
-        Assert.NotNull(me);
-        client.DefaultRequestHeaders.Remove("X-CSRF-Token");
-        client.DefaultRequestHeaders.Add("X-CSRF-Token", me!.CsrfToken);
-        return me;
-    }
-
-    private static async Task<TripDetailDto> CreateTripWithDayAsync(
-        HttpClient client,
-        string title,
-        DateOnly? startDate,
-        DateOnly? endDate)
-    {
-        var tripResp = await client.PostAsJsonAsync(
-            "/api/trips",
-            new CreateTripRequest(title, null, startDate, endDate, false));
-        tripResp.EnsureSuccessStatusCode();
-        var trip = (await tripResp.Content.ReadFromJsonAsync<TripDetailDto>(JsonOptions))!;
-
-        if (trip.Days.Count == 0)
-        {
-            var dayResp = await client.PostAsJsonAsync(
-                $"/api/trips/{trip.Id}/days",
-                new CreateDayRequest(TripDayKind.Day, startDate, "Day 1", null));
-            dayResp.EnsureSuccessStatusCode();
-
-            var detailResp = await client.GetAsync($"/api/trips/{trip.Id}");
-            detailResp.EnsureSuccessStatusCode();
-            trip = (await detailResp.Content.ReadFromJsonAsync<TripDetailDto>(JsonOptions))!;
-        }
-
-        return trip;
-    }
-
-    private static async Task<StopMutationResponse> CreateStopAsync(
-        HttpClient client,
-        Guid tripId,
-        Guid dayId,
-        string title,
-        double? lat,
-        double? lon)
-    {
-        var resp = await client.PostAsJsonAsync(
-            $"/api/trips/{tripId}/days/{dayId}/stops",
-            new CreateStopRequest(title, null, null, null, null, lat, lon, null, null, null, null, null, false));
-        resp.EnsureSuccessStatusCode();
-        return (await resp.Content.ReadFromJsonAsync<StopMutationResponse>(JsonOptions))!;
-    }
-
-    private static async Task<AttachmentDto> UploadAttachmentAsync(
+    private static Task<AttachmentDto> UploadAttachmentAsync(
         HttpClient client,
         Guid tripId,
         AttachmentOwnerType ownerType,
@@ -131,12 +40,6 @@ public sealed class JournalIntegrationTests
         string contentType,
         string fileName)
     {
-        using var form = new MultipartFormDataContent();
-        form.Add(new StringContent(ownerType.ToString()), "ownerType");
-        form.Add(new StringContent(ownerId.ToString()), "ownerId");
-        form.Add(new StringContent(kind.ToString()), "kind");
-        form.Add(new StringContent(label), "label");
-
         byte[] bytes = contentType switch
         {
             "image/png" => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D],
@@ -144,13 +47,7 @@ public sealed class JournalIntegrationTests
             "application/pdf" => Encoding.UTF8.GetBytes($"%PDF-1.4\n{fileName}"),
             _ => Encoding.UTF8.GetBytes($"dummy-content-for-{fileName}")
         };
-        var content = new ByteArrayContent(bytes);
-        content.Headers.ContentType = new MediaTypeHeaderValue(contentType);
-        form.Add(content, "file", fileName);
-
-        var resp = await client.PostAsync($"/api/trips/{tripId}/attachments", form);
-        resp.EnsureSuccessStatusCode();
-        return (await resp.Content.ReadFromJsonAsync<AttachmentDto>(JsonOptions))!;
+        return UploadFileAsync(client, tripId, ownerType, ownerId, kind, label, fileName, contentType, bytes);
     }
 
     private static async Task<AttachmentDto> UploadLinkAttachmentAsync(
@@ -174,50 +71,41 @@ public sealed class JournalIntegrationTests
     }
 
     [Fact]
-    public async Task GetJournal_OrdersOldestFirst_ExcludesNonQualifyingTrips_AndComputesFirstVisitAndItinerary()
+    public async Task GetJournal_OrdersOldestFirstThenUndated_ExcludesNonMemberTrips_AndComputesFirstVisitAndItinerary()
     {
         using var baseFactory = new WegmarkerlWebApplicationFactory();
-        // Server today: 2026-06-15
         using var app = CreateApp(baseFactory, new DateTimeOffset(2026, 6, 15, 12, 0, 0, TimeSpan.Zero)).App;
         var ownerClient = CreateCookieClient(app);
         var otherClient = CreateCookieClient(app);
 
-        await RegisterAndAttachCsrfAsync(ownerClient, "owner@journal-order.test", "Owner");
-        await RegisterAndAttachCsrfAsync(otherClient, "other@journal-order.test", "Other");
+        await RegisterAsync(ownerClient, "owner@journal-order.test", "Owner", password: Password);
+        await RegisterAsync(otherClient, "other@journal-order.test", "Other", password: Password);
 
-        // Later over trip (May 2026): revisits AT and visits IT for the first time, with multi-day itinerary + ungeocoded stop.
         var laterTrip = await CreateTripWithDayAsync(ownerClient, "May Return", new DateOnly(2026, 5, 10), new DateOnly(2026, 5, 11));
         var day1Id = laterTrip.Days[0].Id;
         var day2Id = laterTrip.Days[1].Id;
-        await CreateStopAsync(ownerClient, laterTrip.Id, day2Id, "Venice Day 2", 45.4408, 12.3155); // IT
-        await CreateStopAsync(ownerClient, laterTrip.Id, day1Id, "Graz Day 1", 47.0707, 15.4395); // AT
-        await CreateStopAsync(ownerClient, laterTrip.Id, day1Id, "Ungeocoded Break", null, null); // no country
+        await CreateStopAsync(ownerClient, laterTrip.Id, day2Id, "Venice Day 2", 45.4408, 12.3155);
+        await CreateStopAsync(ownerClient, laterTrip.Id, day1Id, "Graz Day 1", 47.0707, 15.4395);
+        await CreateStopAsync(ownerClient, laterTrip.Id, day1Id, "Ungeocoded Break", null, null);
 
-        // Earlier over trip (March 2026): first visit to AT.
         var earlierTrip = await CreateTripWithDayAsync(ownerClient, "March Vienna", new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 3));
-        await CreateStopAsync(ownerClient, earlierTrip.Id, earlierTrip.Days[0].Id, "Vienna", 48.2082, 16.3738); // AT
+        await CreateStopAsync(ownerClient, earlierTrip.Id, earlierTrip.Days[0].Id, "Vienna", 48.2082, 16.3738);
 
-        // Over trip with 0 geocoded country stops -> excluded.
         var noGeoTrip = await CreateTripWithDayAsync(ownerClient, "No Coords Past", new DateOnly(2026, 2, 1), new DateOnly(2026, 2, 2));
         await CreateStopAsync(ownerClient, noGeoTrip.Id, noGeoTrip.Days[0].Id, "Nowhere", null, null);
 
-        // Undated trip with country stop -> excluded.
         var undatedTrip = await CreateTripWithDayAsync(ownerClient, "Undated", null, null);
         await CreateStopAsync(ownerClient, undatedTrip.Id, undatedTrip.Days[0].Id, "Paris", 48.8566, 2.3522);
 
-        // Active trip (ends today 2026-06-15) -> excluded.
         var activeTrip = await CreateTripWithDayAsync(ownerClient, "Active Today", new DateOnly(2026, 6, 13), new DateOnly(2026, 6, 15));
         await CreateStopAsync(ownerClient, activeTrip.Id, activeTrip.Days[0].Id, "Berlin", 52.52, 13.405);
 
-        // Future trip -> excluded.
         var futureTrip = await CreateTripWithDayAsync(ownerClient, "Future Trip", new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 5));
         await CreateStopAsync(ownerClient, futureTrip.Id, futureTrip.Days[0].Id, "Madrid", 40.4168, -3.7038);
 
-        // Non-member over trip -> excluded for owner.
         var otherTrip = await CreateTripWithDayAsync(otherClient, "Other User Trip", new DateOnly(2026, 1, 10), new DateOnly(2026, 1, 12));
         await CreateStopAsync(otherClient, otherTrip.Id, otherTrip.Days[0].Id, "Zurich", 47.3769, 8.5417);
 
-        // Reveal AT only; IT stays UnderFoil.
         Assert.Equal(HttpStatusCode.NoContent, (await ownerClient.PostAsync("/api/atlas/countries/AT/reveal", null)).StatusCode);
 
         var resp = await ownerClient.GetAsync("/api/atlas/journal");
@@ -226,22 +114,32 @@ public sealed class JournalIntegrationTests
         Assert.NotNull(journal);
 
         Assert.Equal(1, journal!.ScratchedCount);
-        Assert.Equal(1, journal.UnderFoilCount);
-        Assert.Equal(2, journal.Trips.Count);
+        Assert.Equal(2, journal.UnderFoilCount);
+        Assert.Equal(6, journal.Trips.Count);
 
-        // Oldest first: March Vienna, then May Return.
-        Assert.Equal(earlierTrip.Id, journal.Trips[0].TripId);
-        Assert.Equal(laterTrip.Id, journal.Trips[1].TripId);
+        Assert.Equal(noGeoTrip.Id, journal.Trips[0].TripId);
+        Assert.Empty(journal.Trips[0].Countries);
+        Assert.Equal(earlierTrip.Id, journal.Trips[1].TripId);
+        Assert.Equal(laterTrip.Id, journal.Trips[2].TripId);
+        Assert.Equal(activeTrip.Id, journal.Trips[3].TripId);
+        Assert.True(journal.Trips[3].IsActive);
+        Assert.False(journal.Trips[3].IsUpcoming);
+        Assert.Equal("DE", Assert.Single(journal.Trips[3].Countries).Code);
+        Assert.Equal(futureTrip.Id, journal.Trips[4].TripId);
+        Assert.True(journal.Trips[4].IsUpcoming);
+        Assert.False(journal.Trips[4].IsActive);
+        Assert.Equal(AtlasCountryState.Planned, Assert.Single(journal.Trips[4].Countries).State);
+        Assert.Equal(undatedTrip.Id, journal.Trips[5].TripId);
+        Assert.True(journal.Trips[5].IsUpcoming);
+        Assert.Empty(journal.Trips[5].Countries);
 
-        // First trip: AT is Scratched and FirstVisit == true.
-        var firstCountry = Assert.Single(journal.Trips[0].Countries);
+        var firstCountry = Assert.Single(journal.Trips[1].Countries);
         Assert.Equal("AT", firstCountry.Code);
         Assert.Equal(AtlasCountryState.Scratched, firstCountry.State);
         Assert.True(firstCountry.IsFirstVisit);
-        Assert.True(journal.Trips[0].CanUploadPhotos);
+        Assert.True(journal.Trips[1].CanUploadPhotos);
 
-        // Second trip: strict itinerary order (Day 1 stops then Day 2 stops), AT repeat (IsFirstVisit false), IT first visit (IsFirstVisit true, UnderFoil).
-        var secondTrip = journal.Trips[1];
+        var secondTrip = journal.Trips[2];
         Assert.Equal(["Graz Day 1", "Ungeocoded Break", "Venice Day 2"], secondTrip.Stops.Select(s => s.Title));
         Assert.Equal<string?>(["AT", null, "IT"], secondTrip.Stops.Select(s => s.CountryCode));
         Assert.Equal(2, secondTrip.Countries.Count);
@@ -257,21 +155,19 @@ public sealed class JournalIntegrationTests
     public async Task GetJournal_IncludesOnlyImageAttachmentsAcrossAllOwners_NewestFirst()
     {
         using var baseFactory = new WegmarkerlWebApplicationFactory();
-        using var app = CreateApp(baseFactory).App;
+        using var app = CreateApp(baseFactory, DefaultNow).App;
         var ownerClient = CreateCookieClient(app);
 
-        await RegisterAndAttachCsrfAsync(ownerClient, "owner@journal-images.test", "Owner");
+        await RegisterAsync(ownerClient, "owner@journal-images.test", "Owner", password: Password);
 
         var trip = await CreateTripWithDayAsync(ownerClient, "Photo Trip", new DateOnly(2026, 4, 1), new DateOnly(2026, 4, 2));
         var dayId = trip.Days[0].Id;
         var stop1 = await CreateStopAsync(ownerClient, trip.Id, dayId, "Vienna", 48.2082, 16.3738);
         await CreateStopAsync(ownerClient, trip.Id, dayId, "Salzburg", 47.8095, 13.055);
 
-        // Fetch trip detail to obtain the auto-created TravelLeg between stop1 and stop2.
         var detail = (await (await ownerClient.GetAsync($"/api/trips/{trip.Id}")).Content.ReadFromJsonAsync<TripDetailDto>(JsonOptions))!;
         var legId = Assert.Single(detail.Days[0].Legs).Id;
 
-        // Upload images across Trip, Day, Stop, and Leg in chronological order, plus non-Image kinds that must be excluded.
         var tripImg = await UploadAttachmentAsync(ownerClient, trip.Id, AttachmentOwnerType.Trip, trip.Id, AttachmentKind.Image, "Trip Shot", "image/png", "trip.png");
         await Task.Delay(25);
         await UploadAttachmentAsync(ownerClient, trip.Id, AttachmentOwnerType.Trip, trip.Id, AttachmentKind.TicketImage, "Boarding Pass", "image/png", "ticket.png");
@@ -300,16 +196,16 @@ public sealed class JournalIntegrationTests
     public async Task JournalNotes_RolePermissions_Validation_Clear_AndPerUserIsolation()
     {
         using var baseFactory = new WegmarkerlWebApplicationFactory();
-        using var app = CreateApp(baseFactory).App;
+        using var app = CreateApp(baseFactory, DefaultNow).App;
         var ownerClient = CreateCookieClient(app);
         var editorClient = CreateCookieClient(app);
         var viewerClient = CreateCookieClient(app);
         var strangerClient = CreateCookieClient(app);
 
-        var owner = await RegisterAndAttachCsrfAsync(ownerClient, "owner@journal-notes.test", "Owner");
-        var editor = await RegisterAndAttachCsrfAsync(editorClient, "editor@journal-notes.test", "Editor");
-        var viewer = await RegisterAndAttachCsrfAsync(viewerClient, "viewer@journal-notes.test", "Viewer");
-        await RegisterAndAttachCsrfAsync(strangerClient, "stranger@journal-notes.test", "Stranger");
+        var owner = await RegisterAsync(ownerClient, "owner@journal-notes.test", "Owner", password: Password);
+        var editor = await RegisterAsync(editorClient, "editor@journal-notes.test", "Editor", password: Password);
+        var viewer = await RegisterAsync(viewerClient, "viewer@journal-notes.test", "Viewer", password: Password);
+        await RegisterAsync(strangerClient, "stranger@journal-notes.test", "Stranger", password: Password);
 
         var trip = await CreateTripWithDayAsync(ownerClient, "Shared Alpine Trip", new DateOnly(2026, 4, 10), new DateOnly(2026, 4, 12));
         await CreateStopAsync(ownerClient, trip.Id, trip.Days[0].Id, "Innsbruck", 47.2692, 11.4041);
@@ -317,7 +213,6 @@ public sealed class JournalIntegrationTests
         await TestMembers.AddViaInvitationAsync(ownerClient, editorClient, trip.Id, editor.Email, TripRole.Editor);
         await TestMembers.AddViaInvitationAsync(ownerClient, viewerClient, trip.Id, viewer.Email, TripRole.Viewer);
 
-        // CanUploadPhotos reflects Owner/Editor vs Viewer.
         var ownerJournal = (await (await ownerClient.GetAsync("/api/atlas/journal")).Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions))!;
         var editorJournal = (await (await editorClient.GetAsync("/api/atlas/journal")).Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions))!;
         var viewerJournal = (await (await viewerClient.GetAsync("/api/atlas/journal")).Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions))!;
@@ -325,7 +220,6 @@ public sealed class JournalIntegrationTests
         Assert.True(Assert.Single(editorJournal.Trips).CanUploadPhotos);
         Assert.False(Assert.Single(viewerJournal.Trips).CanUploadPhotos);
 
-        // Stranger gets 403 on existing trip; any user gets 404 on unknown trip.
         Assert.Equal(
             HttpStatusCode.Forbidden,
             (await strangerClient.PutAsJsonAsync($"/api/trips/{trip.Id}/journal-note", new SaveJournalNoteRequest("Snooping"))).StatusCode);
@@ -333,7 +227,6 @@ public sealed class JournalIntegrationTests
             HttpStatusCode.NotFound,
             (await ownerClient.PutAsJsonAsync($"/api/trips/{Guid.NewGuid()}/journal-note", new SaveJournalNoteRequest("Missing"))).StatusCode);
 
-        // Validation: > 2000 chars rejected with 400; exactly 2000 chars accepted.
         var tooLong = new string('x', 2001);
         Assert.Equal(
             HttpStatusCode.BadRequest,
@@ -344,7 +237,6 @@ public sealed class JournalIntegrationTests
             HttpStatusCode.NoContent,
             (await ownerClient.PutAsJsonAsync($"/api/trips/{trip.Id}/journal-note", new SaveJournalNoteRequest(maxLenNote))).StatusCode);
 
-        // Viewer CAN save their own note, completely independent from Owner.
         Assert.Equal(
             HttpStatusCode.NoContent,
             (await viewerClient.PutAsJsonAsync($"/api/trips/{trip.Id}/journal-note", new SaveJournalNoteRequest("Viewer private memory"))).StatusCode);
@@ -356,13 +248,42 @@ public sealed class JournalIntegrationTests
         Assert.Equal("Viewer private memory", Assert.Single(viewerAfter.Trips).Note);
         Assert.Equal(string.Empty, Assert.Single(editorAfter.Trips).Note);
 
-        // Clearing to "" deletes the JournalNote row.
         Assert.Equal(
             HttpStatusCode.NoContent,
             (await ownerClient.PutAsJsonAsync($"/api/trips/{trip.Id}/journal-note", new SaveJournalNoteRequest(string.Empty))).StatusCode);
 
         var ownerCleared = (await (await ownerClient.GetAsync("/api/atlas/journal")).Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions))!;
         Assert.Equal(string.Empty, Assert.Single(ownerCleared.Trips).Note);
+
+        Assert.Equal(
+            HttpStatusCode.NoContent,
+            (await ownerClient.PutAsJsonAsync($"/api/trips/{trip.Id}/journal-note", new SaveJournalNoteRequest("Keep this memory"))).StatusCode);
+
+        using (var nullBody = new StringContent("null", Encoding.UTF8, "application/json"))
+        {
+            var resp = await ownerClient.PutAsync($"/api/trips/{trip.Id}/journal-note", nullBody);
+            Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
+        }
+
+        var afterNullBody = (await (await ownerClient.GetAsync("/api/atlas/journal")).Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions))!;
+        Assert.Equal("Keep this memory", Assert.Single(afterNullBody.Trips).Note);
+
+        var nulResp = await ownerClient.PutAsJsonAsync(
+            $"/api/trips/{trip.Id}/journal-note",
+            new SaveJournalNoteRequest("hello\0world"));
+        Assert.Equal(HttpStatusCode.BadRequest, nulResp.StatusCode);
+
+        var afterNul = (await (await ownerClient.GetAsync("/api/atlas/journal")).Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions))!;
+        Assert.Equal("Keep this memory", Assert.Single(afterNul.Trips).Note);
+
+        using (var clearBody = new StringContent("{\"text\":null}", Encoding.UTF8, "application/json"))
+        {
+            var resp = await ownerClient.PutAsync($"/api/trips/{trip.Id}/journal-note", clearBody);
+            Assert.Equal(HttpStatusCode.NoContent, resp.StatusCode);
+        }
+
+        var afterClear = (await (await ownerClient.GetAsync("/api/atlas/journal")).Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions))!;
+        Assert.Equal(string.Empty, Assert.Single(afterClear.Trips).Note);
 
         using (var scope = app.Services.CreateScope())
         {
@@ -376,13 +297,13 @@ public sealed class JournalIntegrationTests
     public async Task JournalNotes_CascadeDeleteOnMemberRemoval_AndZeroLeakageInTripShareAndExport()
     {
         using var baseFactory = new WegmarkerlWebApplicationFactory();
-        using var app = CreateApp(baseFactory).App;
+        using var app = CreateApp(baseFactory, DefaultNow).App;
         var ownerClient = CreateCookieClient(app);
         var viewerClient = CreateCookieClient(app);
         var anonClient = CreateCookieClient(app);
 
-        var owner = await RegisterAndAttachCsrfAsync(ownerClient, "owner@journal-leak.test", "Owner");
-        var viewer = await RegisterAndAttachCsrfAsync(viewerClient, "viewer@journal-leak.test", "Viewer");
+        var owner = await RegisterAsync(ownerClient, "owner@journal-leak.test", "Owner", password: Password);
+        var viewer = await RegisterAsync(viewerClient, "viewer@journal-leak.test", "Viewer", password: Password);
 
         var trip = await CreateTripWithDayAsync(ownerClient, "Confidential Alps", new DateOnly(2026, 4, 1), new DateOnly(2026, 4, 3));
         await CreateStopAsync(ownerClient, trip.Id, trip.Days[0].Id, "Salzburg", 47.8095, 13.055);
@@ -397,13 +318,11 @@ public sealed class JournalIntegrationTests
             HttpStatusCode.NoContent,
             (await viewerClient.PutAsJsonAsync($"/api/trips/{trip.Id}/journal-note", new SaveJournalNoteRequest(viewerSecretNote))).StatusCode);
 
-        // Zero leakage in GET /api/trips/{id}.
         var detailJson = await (await ownerClient.GetAsync($"/api/trips/{trip.Id}")).Content.ReadAsStringAsync();
         Assert.DoesNotContain(ownerSecretNote, detailJson, StringComparison.Ordinal);
         Assert.DoesNotContain(viewerSecretNote, detailJson, StringComparison.Ordinal);
         Assert.DoesNotContain("journalNote", detailJson, StringComparison.OrdinalIgnoreCase);
 
-        // Zero leakage in GET /api/shares/{token}.
         var shareResp = await ownerClient.PostAsJsonAsync(
             $"/api/trips/{trip.Id}/shares",
             new CreateShareLinkRequest("Public", ShareScopeType.FullTrip, [], [], true, true, null));
@@ -414,7 +333,6 @@ public sealed class JournalIntegrationTests
         Assert.DoesNotContain(viewerSecretNote, sharedJson, StringComparison.Ordinal);
         Assert.DoesNotContain("journalNote", sharedJson, StringComparison.OrdinalIgnoreCase);
 
-        // Zero leakage in GET /api/trips/{id}/export ZIP.
         var exportResp = await ownerClient.GetAsync($"/api/trips/{trip.Id}/export");
         exportResp.EnsureSuccessStatusCode();
         var zipBytes = await exportResp.Content.ReadAsByteArrayAsync();
@@ -431,7 +349,6 @@ public sealed class JournalIntegrationTests
             }
         }
 
-        // Zero leakage in GET /api/admin/backup ZIP.
         Assert.Equal(UserRole.Admin, owner.Role);
         var backupResp = await ownerClient.GetAsync("/api/admin/backup");
         Assert.Equal(HttpStatusCode.OK, backupResp.StatusCode);
@@ -450,7 +367,6 @@ public sealed class JournalIntegrationTests
             }
         }
 
-        // Removing Viewer member cascades and deletes only Viewer's JournalNote.
         var removeResp = await ownerClient.DeleteAsync($"/api/trips/{trip.Id}/members/{viewer.Id}");
         Assert.Equal(HttpStatusCode.NoContent, removeResp.StatusCode);
 
@@ -461,7 +377,6 @@ public sealed class JournalIntegrationTests
             Assert.True(await db.JournalNotes.AsNoTracking().AnyAsync(n => n.TripId == trip.Id && n.UserId == owner.Id));
         }
 
-        // Deleting the trip cascades and deletes Owner's JournalNote.
         var deleteTripResp = await ownerClient.DeleteAsync($"/api/trips/{trip.Id}");
         Assert.Equal(HttpStatusCode.NoContent, deleteTripResp.StatusCode);
 
@@ -559,8 +474,8 @@ public sealed class JournalIntegrationTests
             using (var memoryCache = new MemoryCache(new MemoryCacheOptions()))
             {
                 var clock = new MutableTimeProvider(now.AddSeconds(5));
-                var auth = new TripAuthorizationService(racingDb, new ShareTokenCache(memoryCache));
-                var service = new AtlasService(racingDb, new CountryLookup(), auth, clock);
+                var auth = new TripAuthorizationService(racingDb, new ShareTokenCache(memoryCache), clock);
+                var service = CreateAtlasService(racingDb, auth, clock);
 
                 await service.SaveJournalNoteAsync(tripId, userId, "Winning latest note");
                 await service.SaveJournalNoteAsync(tripId, userId, "Updated after race");
@@ -580,6 +495,12 @@ public sealed class JournalIntegrationTests
                 File.Delete(tempDbPath);
             }
         }
+    }
+
+    private static AtlasService CreateAtlasService(WegmarkerlDbContext db, TripAuthorizationService auth, TimeProvider clock)
+    {
+        var journal = new JournalService(db, auth, clock);
+        return new AtlasService(db, new CountryLookup(), auth, clock, journal);
     }
 
     private sealed class ConcurrentDeleteDuringUpdateInterceptor : SaveChangesInterceptor
@@ -681,14 +602,13 @@ public sealed class JournalIntegrationTests
 
         var ownerClient = CreateCookieClient(app);
         var viewerClient = CreateCookieClient(app);
-        await RegisterAndAttachCsrfAsync(ownerClient, "owner@journal-concurrency.test", "Owner");
-        var viewer = await RegisterAndAttachCsrfAsync(viewerClient, "viewer@journal-concurrency.test", "Viewer");
+        await RegisterAsync(ownerClient, "owner@journal-concurrency.test", "Owner", password: Password);
+        var viewer = await RegisterAsync(viewerClient, "viewer@journal-concurrency.test", "Viewer", password: Password);
 
         var trip = await CreateTripWithDayAsync(ownerClient, "Concurrency Alps", new DateOnly(2026, 4, 1), new DateOnly(2026, 4, 3));
         await CreateStopAsync(ownerClient, trip.Id, trip.Days[0].Id, "Vienna", 48.2082, 16.3738);
         await TestMembers.AddViaInvitationAsync(ownerClient, viewerClient, trip.Id, viewer.Email, TripRole.Viewer);
 
-        // Seed initial notes for Owner and Viewer.
         Assert.Equal(
             HttpStatusCode.NoContent,
             (await ownerClient.PutAsJsonAsync($"/api/trips/{trip.Id}/journal-note", new SaveJournalNoteRequest("Initial owner note"))).StatusCode);
@@ -696,7 +616,6 @@ public sealed class JournalIntegrationTests
             HttpStatusCode.NoContent,
             (await viewerClient.PutAsJsonAsync($"/api/trips/{trip.Id}/journal-note", new SaveJournalNoteRequest("Initial viewer note"))).StatusCode);
 
-        // Concurrent delete during update triggers DbUpdateConcurrencyException, retries, and preserves the new text with 204.
         interceptor.Reset(enabled: true, removeMemberInsteadOfNote: false);
         var updateResp = await ownerClient.PutAsJsonAsync(
             $"/api/trips/{trip.Id}/journal-note",
@@ -709,7 +628,6 @@ public sealed class JournalIntegrationTests
         var ownerJournal = (await (await ownerClient.GetAsync("/api/atlas/journal")).Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions))!;
         Assert.Equal("Preserved after delete race", Assert.Single(ownerJournal.Trips).Note);
 
-        // Concurrent member removal during update triggers DbUpdateConcurrencyException, re-verifies auth, and returns 403 (not 500).
         interceptor.Reset(enabled: true, removeMemberInsteadOfNote: true);
         var removedMemberResp = await viewerClient.PutAsJsonAsync(
             $"/api/trips/{trip.Id}/journal-note",
@@ -721,93 +639,43 @@ public sealed class JournalIntegrationTests
     }
 
     [Fact]
-    public async Task SaveJournalNote_RejectsNullBodyAndEmbeddedNul_WhileNullTextClearsNote()
-    {
-        using var baseFactory = new WegmarkerlWebApplicationFactory();
-        using var app = CreateApp(baseFactory).App;
-        var ownerClient = CreateCookieClient(app);
-
-        var owner = await RegisterAndAttachCsrfAsync(ownerClient, "owner@journal-validation.test", "Owner");
-        var trip = await CreateTripWithDayAsync(ownerClient, "Validation Trip", new DateOnly(2026, 4, 1), new DateOnly(2026, 4, 2));
-        await CreateStopAsync(ownerClient, trip.Id, trip.Days[0].Id, "Graz", 47.0707, 15.4395);
-
-        Assert.Equal(
-            HttpStatusCode.NoContent,
-            (await ownerClient.PutAsJsonAsync($"/api/trips/{trip.Id}/journal-note", new SaveJournalNoteRequest("Keep this memory"))).StatusCode);
-
-        // Literal JSON null body -> 400 BadRequest and must NOT delete the existing note.
-        using (var nullBody = new StringContent("null", Encoding.UTF8, "application/json"))
-        {
-            var resp = await ownerClient.PutAsync($"/api/trips/{trip.Id}/journal-note", nullBody);
-            Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
-        }
-
-        var afterNullBody = (await (await ownerClient.GetAsync("/api/atlas/journal")).Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions))!;
-        Assert.Equal("Keep this memory", Assert.Single(afterNullBody.Trips).Note);
-
-        // Embedded NUL character -> 400 BadRequest and preserves existing note.
-        var nulResp = await ownerClient.PutAsJsonAsync(
-            $"/api/trips/{trip.Id}/journal-note",
-            new SaveJournalNoteRequest("hello\0world"));
-        Assert.Equal(HttpStatusCode.BadRequest, nulResp.StatusCode);
-
-        var afterNul = (await (await ownerClient.GetAsync("/api/atlas/journal")).Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions))!;
-        Assert.Equal("Keep this memory", Assert.Single(afterNul.Trips).Note);
-
-        // Explicit { "text": null } -> 204 NoContent and clears the note row.
-        using (var clearBody = new StringContent("{\"text\":null}", Encoding.UTF8, "application/json"))
-        {
-            var resp = await ownerClient.PutAsync($"/api/trips/{trip.Id}/journal-note", clearBody);
-            Assert.Equal(HttpStatusCode.NoContent, resp.StatusCode);
-        }
-
-        var afterClear = (await (await ownerClient.GetAsync("/api/atlas/journal")).Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions))!;
-        Assert.Equal(string.Empty, Assert.Single(afterClear.Trips).Note);
-
-        using var scope = app.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<WegmarkerlDbContext>();
-        Assert.False(await db.JournalNotes.AsNoTracking().AnyAsync(n => n.TripId == trip.Id && n.UserId == owner.Id));
-    }
-
-    [Fact]
     public async Task GetJournal_EnforcesDayAfterBoundary_SingleSidedDates_AndFirstVisitTieBreaking()
     {
         using var baseFactory = new WegmarkerlWebApplicationFactory();
-        // Server today: 2026-06-15
         using var app = CreateApp(baseFactory, new DateTimeOffset(2026, 6, 15, 12, 0, 0, TimeSpan.Zero)).App;
         var client = CreateCookieClient(app);
 
-        await RegisterAndAttachCsrfAsync(client, "owner@journal-boundaries.test", "Owner");
+        await RegisterAsync(client, "owner@journal-boundaries.test", "Owner", password: Password);
 
-        // Exact day-after boundary: EndDate == today - 1 (2026-06-14) included vs EndDate == today (2026-06-15) excluded.
         var endedYesterday = await CreateTripWithDayAsync(client, "Ended Yesterday", new DateOnly(2026, 6, 12), new DateOnly(2026, 6, 14));
-        await CreateStopAsync(client, endedYesterday.Id, endedYesterday.Days[0].Id, "Vienna", 48.2082, 16.3738); // AT
+        await CreateStopAsync(client, endedYesterday.Id, endedYesterday.Days[0].Id, "Vienna", 48.2082, 16.3738);
 
         var endsToday = await CreateTripWithDayAsync(client, "Ends Today", new DateOnly(2026, 6, 12), new DateOnly(2026, 6, 15));
-        await CreateStopAsync(client, endsToday.Id, endsToday.Days[0].Id, "Paris", 48.8566, 2.3522); // FR
+        await CreateStopAsync(client, endsToday.Id, endsToday.Days[0].Id, "Paris", 48.8566, 2.3522);
 
-        // StartDate-only trips: past included, today excluded.
         var startOnlyPast = await CreateTripWithDayAsync(client, "Start Only Past", new DateOnly(2026, 5, 1), null);
-        await CreateStopAsync(client, startOnlyPast.Id, startOnlyPast.Days[0].Id, "Rome", 41.9028, 12.4964); // IT
+        await CreateStopAsync(client, startOnlyPast.Id, startOnlyPast.Days[0].Id, "Rome", 41.9028, 12.4964);
 
         var startOnlyToday = await CreateTripWithDayAsync(client, "Start Only Today", new DateOnly(2026, 6, 15), null);
-        await CreateStopAsync(client, startOnlyToday.Id, startOnlyToday.Days[0].Id, "Madrid", 40.4168, -3.7038); // ES
+        await CreateStopAsync(client, startOnlyToday.Id, startOnlyToday.Days[0].Id, "Madrid", 40.4168, -3.7038);
 
-        // EndDate-only trips: past included, today excluded.
         var endOnlyPast = await CreateTripWithDayAsync(client, "End Only Past", null, new DateOnly(2026, 5, 10));
-        await CreateStopAsync(client, endOnlyPast.Id, endOnlyPast.Days[0].Id, "Zurich", 47.3769, 8.5417); // CH
+        await CreateStopAsync(client, endOnlyPast.Id, endOnlyPast.Days[0].Id, "Zurich", 47.3769, 8.5417);
 
         var endOnlyToday = await CreateTripWithDayAsync(client, "End Only Today", null, new DateOnly(2026, 6, 15));
-        await CreateStopAsync(client, endOnlyToday.Id, endOnlyToday.Days[0].Id, "Amsterdam", 52.3676, 4.9041); // NL
+        await CreateStopAsync(client, endOnlyToday.Id, endOnlyToday.Days[0].Id, "Amsterdam", 52.3676, 4.9041);
 
-        // Identical-date tie-breaking for IsFirstVisit on DE.
+        var startsTomorrow = await CreateTripWithDayAsync(client, "Starts Tomorrow", new DateOnly(2026, 6, 16), new DateOnly(2026, 6, 18));
+        await CreateStopAsync(client, startsTomorrow.Id, startsTomorrow.Days[0].Id, "Lisbon", 38.7223, -9.1393);
+
         var tieTripA = await CreateTripWithDayAsync(client, "Tie Trip A", new DateOnly(2026, 4, 1), new DateOnly(2026, 4, 3));
-        await CreateStopAsync(client, tieTripA.Id, tieTripA.Days[0].Id, "Berlin", 52.52, 13.405); // DE
+        await CreateStopAsync(client, tieTripA.Id, tieTripA.Days[0].Id, "Berlin", 52.52, 13.405);
 
         var tieTripB = await CreateTripWithDayAsync(client, "Tie Trip B", new DateOnly(2026, 4, 1), new DateOnly(2026, 4, 3));
-        await CreateStopAsync(client, tieTripB.Id, tieTripB.Days[0].Id, "Munich", 48.1351, 11.582); // DE
+        await CreateStopAsync(client, tieTripB.Id, tieTripB.Days[0].Id, "Munich", 48.1351, 11.582);
 
         var orderedTieIds = new[] { tieTripA.Id, tieTripB.Id }.OrderBy(id => id).ToArray();
+        var orderedTodaySingleSided = new[] { startOnlyToday.Id, endOnlyToday.Id }.OrderBy(id => id).ToArray();
 
         var journal = (await (await client.GetAsync("/api/atlas/journal")).Content.ReadFromJsonAsync<JournalResponseDto>(JsonOptions))!;
 
@@ -817,13 +685,16 @@ public sealed class JournalIntegrationTests
             orderedTieIds[1],
             startOnlyPast.Id,
             endOnlyPast.Id,
-            endedYesterday.Id
+            endedYesterday.Id,
+            endsToday.Id,
+            orderedTodaySingleSided[0],
+            orderedTodaySingleSided[1],
+            startsTomorrow.Id
         };
         Assert.Equal(expectedOrder, journal.Trips.Select(t => t.TripId).ToArray());
         Assert.Equal(0, journal.ScratchedCount);
-        Assert.Equal(4, journal.UnderFoilCount);
+        Assert.Equal(7, journal.UnderFoilCount);
 
-        // Identical-date tie-breaking: smaller TripId wins IsFirstVisit == true, larger TripId gets false.
         var firstTieDe = Assert.Single(journal.Trips[0].Countries);
         var secondTieDe = Assert.Single(journal.Trips[1].Countries);
         Assert.Equal("DE", firstTieDe.Code);
@@ -831,31 +702,36 @@ public sealed class JournalIntegrationTests
         Assert.Equal("DE", secondTieDe.Code);
         Assert.False(secondTieDe.IsFirstVisit);
 
-        // Single-sided and day-after boundary trips each carry their expected country.
         Assert.Equal("IT", Assert.Single(journal.Trips[2].Countries).Code);
         Assert.Equal("CH", Assert.Single(journal.Trips[3].Countries).Code);
         Assert.Equal("AT", Assert.Single(journal.Trips[4].Countries).Code);
+        Assert.False(journal.Trips[4].IsActive);
+        Assert.Equal("FR", Assert.Single(journal.Trips[5].Countries).Code);
+        Assert.True(journal.Trips[5].IsActive);
+        Assert.True(journal.Trips[6].IsActive);
+        Assert.True(journal.Trips[7].IsActive);
+        Assert.True(journal.Trips[8].IsUpcoming);
+        Assert.False(journal.Trips[8].IsActive);
+        Assert.Equal(AtlasCountryState.Planned, Assert.Single(journal.Trips[8].Countries).State);
     }
 
     [Fact]
     public async Task JournalEndpoints_EnforceAuthenticationAndCsrf()
     {
         using var baseFactory = new WegmarkerlWebApplicationFactory();
-        using var app = CreateApp(baseFactory).App;
+        using var app = CreateApp(baseFactory, DefaultNow).App;
         var ownerClient = CreateCookieClient(app);
         var anonClient = CreateCookieClient(app);
 
-        await RegisterAndAttachCsrfAsync(ownerClient, "owner@journal-auth.test", "Owner");
+        await RegisterAsync(ownerClient, "owner@journal-auth.test", "Owner", password: Password);
         var trip = await CreateTripWithDayAsync(ownerClient, "Auth Check Trip", new DateOnly(2026, 4, 1), new DateOnly(2026, 4, 2));
         await CreateStopAsync(ownerClient, trip.Id, trip.Days[0].Id, "Vienna", 48.2082, 16.3738);
 
-        // Unauthenticated requests return 401.
         Assert.Equal(HttpStatusCode.Unauthorized, (await anonClient.GetAsync("/api/atlas/journal")).StatusCode);
         Assert.Equal(
             HttpStatusCode.Unauthorized,
             (await anonClient.PutAsJsonAsync($"/api/trips/{trip.Id}/journal-note", new SaveJournalNoteRequest("Anon"))).StatusCode);
 
-        // Authenticated PUT without CSRF token returns 403 and does not persist the note.
         ownerClient.DefaultRequestHeaders.Remove("X-CSRF-Token");
         var noCsrfResp = await ownerClient.PutAsJsonAsync(
             $"/api/trips/{trip.Id}/journal-note",

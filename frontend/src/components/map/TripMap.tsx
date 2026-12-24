@@ -37,6 +37,7 @@ import {
 } from './mapSource';
 import { legLine } from './routeGeometry';
 import { attachMissingStyleImageFallback, buildPmTilesStyle } from './pmtilesStyle';
+import { REDUCED_MOTION_QUERY } from '@/lib/useMediaQuery';
 
 const googleLogoForLightMap = '/google-maps-logo-light-outline.svg';
 const googleLogoForDarkMap = '/google-maps-logo-dark-outline.svg';
@@ -90,7 +91,7 @@ function cameraDurationMs(): number {
   if (
     typeof window !== 'undefined' &&
     typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    window.matchMedia(REDUCED_MOTION_QUERY).matches
   ) {
     return 0;
   }

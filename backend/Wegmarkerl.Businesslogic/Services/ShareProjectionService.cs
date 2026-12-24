@@ -5,6 +5,7 @@ using Wegmarkerl.Businesslogic.Rules;
 using Wegmarkerl.DataAccess.Interfaces;
 using Wegmarkerl.Entities;
 using Wegmarkerl.Entities.DTOs;
+using Wegmarkerl.Entities.Enums;
 using Wegmarkerl.Entities.Helpers;
 
 namespace Wegmarkerl.Businesslogic.Services;
@@ -13,8 +14,10 @@ public sealed class ShareProjectionService(
     IWegmarkerlDbContext db,
     ITripAuthorizationService auth,
     ITokenGenerator tokenGenerator,
-    ShareTokenCache shareTokens)
+    ShareTokenCache shareTokens,
+    TimeProvider timeProvider)
 {
+
     /// <summary>
     /// True when the token belongs to an active (not revoked, not expired) share link.
     /// Both results are cached briefly because map tiles call this once per tile; "invalid" wins,
@@ -57,11 +60,7 @@ public sealed class ShareProjectionService(
             .Where(s => s.TripId == tripId && s.RevokedAt == null)
             .ToListAsync(cancellationToken);
 
-        return links
-            .Where(s => ShareScopeRules.IsActive(s, now))
-            .OrderByDescending(s => s.CreatedAt)
-            .Select(l => DtoMapper.ToDto(l, baseOrigin))
-            .ToList();
+        return await ShareLinkFactory.ToActiveDtosNewestFirstAsync(db, links, now, baseOrigin, cancellationToken);
     }
 
     public async Task<ShareLinkDto> CreateShareAsync(
@@ -78,77 +77,103 @@ public sealed class ShareProjectionService(
             throw new ValidationException("Invalid share scope type.");
         }
 
-        var label = string.IsNullOrWhiteSpace(request.Label) ? "Shared Link" : request.Label.Trim();
-        if (label.Length > 200)
-        {
-            throw new ValidationException("Share label must be at most 200 characters.");
-        }
-
+        var label = ShareLinkFactory.NormalizeLabel(request.Label, "Shared Link");
         var now = DateTimeOffset.UtcNow;
-        var expiresAtUtc = request.ExpiresAt?.ToUniversalTime();
-        if (expiresAtUtc.HasValue && expiresAtUtc.Value <= now)
-        {
-            throw new ValidationException("Expiry date must be in the future.");
-        }
+        var expiresAtUtc = ShareLinkFactory.RequireFutureExpiry(request.ExpiresAt, now);
 
-        var scopedDayIds = request.ScopedDayIds?.Distinct().ToList() ?? [];
-        var scopedStopIds = request.ScopedStopIds?.Distinct().ToList() ?? [];
+        var scope = await ResolveScopeAsync(tripId, request, cancellationToken);
 
-        if (request.ScopeType == Entities.Enums.ShareScopeType.Days)
-        {
-            if (scopedDayIds.Count == 0)
-            {
-                throw new ValidationException("Select at least one day to share.");
-            }
-            var validDayCount = await db.TripDays.CountAsync(
-                d => d.TripId == tripId && scopedDayIds.Contains(d.Id),
-                cancellationToken);
-            if (validDayCount != scopedDayIds.Count)
-            {
-                throw new ValidationException("One or more selected days do not belong to this trip.");
-            }
-            scopedStopIds = [];
-        }
-        else if (request.ScopeType == Entities.Enums.ShareScopeType.Stops)
-        {
-            if (scopedStopIds.Count == 0)
-            {
-                throw new ValidationException("Select at least one stop to share.");
-            }
-            var validStopCount = await db.TripStops.CountAsync(
-                s => scopedStopIds.Contains(s.Id) && db.TripDays.Any(d => d.Id == s.TripDayId && d.TripId == tripId),
-                cancellationToken);
-            if (validStopCount != scopedStopIds.Count)
-            {
-                throw new ValidationException("One or more selected stops do not belong to this trip.");
-            }
-            scopedDayIds = [];
-        }
-        else
-        {
-            scopedDayIds = [];
-            scopedStopIds = [];
-        }
-
-        var link = new ShareLink
-        {
-            Id = Guid.NewGuid(),
-            TripId = tripId,
-            Token = tokenGenerator.GenerateUrlSafeToken(32),
-            Label = label,
-            ScopeType = request.ScopeType,
-            ScopedDayIds = scopedDayIds,
-            ScopedStopIds = scopedStopIds,
-            IncludePrivateNotes = request.IncludePrivateNotes,
-            IncludeTickets = request.IncludeTickets,
-            ExpiresAt = expiresAtUtc,
-            CreatedByUserId = userId,
-            CreatedAt = now
-        };
+        var link = ShareLinkFactory.NewLink(tokenGenerator, tripId, userId, label, request.ScopeType, now, expiresAtUtc);
+        link.ScopedDayIds = scope.DayIds;
+        link.ScopedStopIds = scope.StopIds;
+        link.IncludePrivateNotes = scope.PrivateNotes;
+        link.IncludeTickets = scope.Tickets;
+        link.IncludeJournal = scope.Journal;
 
         db.ShareLinks.Add(link);
         await db.SaveChangesAsync(cancellationToken);
-        return DtoMapper.ToDto(link, baseOrigin);
+
+        return await ShareLinkFactory.ToDtoWithCreatorAsync(db, link, baseOrigin, cancellationToken);
+    }
+
+    private sealed record ShareScope(
+        List<Guid> DayIds,
+        List<Guid> StopIds,
+        bool PrivateNotes,
+        bool Tickets,
+        bool Journal);
+
+    /// What a link of the requested type may expose; ids and flags that type does not use are dropped.
+    private async Task<ShareScope> ResolveScopeAsync(
+        Guid tripId,
+        CreateShareLinkRequest request,
+        CancellationToken cancellationToken)
+    {
+        switch (request.ScopeType)
+        {
+            case ShareScopeType.Days:
+                var dayIds = await RequireTripDaysAsync(tripId, request, cancellationToken);
+                return new(dayIds, [], request.IncludePrivateNotes, request.IncludeTickets, Journal: false);
+            case ShareScopeType.Stops:
+                var stopIds = await RequireTripStopsAsync(tripId, request, cancellationToken);
+                return new([], stopIds, request.IncludePrivateNotes, request.IncludeTickets, Journal: false);
+            case ShareScopeType.Journal:
+                return new([], [], PrivateNotes: false, Tickets: false, Journal: true);
+            default:
+                return new([], [], request.IncludePrivateNotes, request.IncludeTickets, request.IncludeJournal);
+        }
+    }
+
+    private static void RefuseJournal(CreateShareLinkRequest request)
+    {
+        if (request.IncludeJournal)
+        {
+            throw new ValidationException("Including the travel journal is only supported for FullTrip or Journal share links.");
+        }
+    }
+
+    private async Task<List<Guid>> RequireTripDaysAsync(
+        Guid tripId,
+        CreateShareLinkRequest request,
+        CancellationToken cancellationToken)
+    {
+        RefuseJournal(request);
+        var scopedDayIds = request.ScopedDayIds?.Distinct().ToList() ?? [];
+        if (scopedDayIds.Count == 0)
+        {
+            throw new ValidationException("Select at least one day to share.");
+        }
+        var validDayCount = await db.TripDays.CountAsync(
+            d => d.TripId == tripId && scopedDayIds.Contains(d.Id),
+            cancellationToken);
+        if (validDayCount != scopedDayIds.Count)
+        {
+            throw new ValidationException("One or more selected days do not belong to this trip.");
+        }
+
+        return scopedDayIds;
+    }
+
+    private async Task<List<Guid>> RequireTripStopsAsync(
+        Guid tripId,
+        CreateShareLinkRequest request,
+        CancellationToken cancellationToken)
+    {
+        RefuseJournal(request);
+        var scopedStopIds = request.ScopedStopIds?.Distinct().ToList() ?? [];
+        if (scopedStopIds.Count == 0)
+        {
+            throw new ValidationException("Select at least one stop to share.");
+        }
+        var validStopCount = await db.TripStops.CountAsync(
+            s => scopedStopIds.Contains(s.Id) && db.TripDays.Any(d => d.Id == s.TripDayId && d.TripId == tripId),
+            cancellationToken);
+        if (validStopCount != scopedStopIds.Count)
+        {
+            throw new ValidationException("One or more selected stops do not belong to this trip.");
+        }
+
+        return scopedStopIds;
     }
 
     public async Task RevokeShareAsync(
@@ -163,13 +188,7 @@ public sealed class ShareProjectionService(
             .FirstOrDefaultAsync(s => s.Id == shareId && s.TripId == tripId, cancellationToken)
             ?? throw new NotFoundException("Share link not found.");
 
-        if (link.RevokedAt is null)
-        {
-            link.RevokedAt = DateTimeOffset.UtcNow;
-            await db.SaveChangesAsync(cancellationToken);
-        }
-        // Revoking takes effect for map tiles immediately, even against a lookup still in flight.
-        shareTokens.RememberInvalid(link.Token);
+        await ShareLinkRevoker.RevokeAsync(db, shareTokens, link, cancellationToken);
     }
 
     public async Task<SharedTripDto> GetSharedTripAsync(string token, CancellationToken cancellationToken = default)
@@ -178,11 +197,7 @@ public sealed class ShareProjectionService(
 
         var trip = await db.Trips
             .AsNoTracking()
-            .Include(t => t.Days)
-                .ThenInclude(d => d.Stops)
-            .Include(t => t.Days)
-                .ThenInclude(d => d.Legs)
-            .Include(t => t.Attachments)
+            .IncludeShareGraph()
             .FirstOrDefaultAsync(t => t.Id == share.TripId, cancellationToken)
             ?? throw new NotFoundException("Trip not found.");
 
@@ -194,7 +209,6 @@ public sealed class ShareProjectionService(
             .ToListAsync(cancellationToken);
 
         var projection = ShareScopeRules.Project(trip, share);
-
         var redactBookingCode = !share.IncludeTickets;
 
         var dayDtos = projection.Days.Select(pd =>
@@ -224,20 +238,52 @@ public sealed class ShareProjectionService(
                 legDtos);
         }).ToList();
 
+        SharedJournalDto? sharedJournal = null;
+        if (share.ScopeType == ShareScopeType.Journal || share.IncludeJournal)
+        {
+            var categoryNameById = categories.ToDictionary(c => c.Id, c => c.Name);
+            sharedJournal = await BuildSharedJournalAsync(trip, share, categoryNameById, cancellationToken);
+        }
+
+        var isJournalOnly = share.ScopeType == ShareScopeType.Journal;
         return new SharedTripDto(
             trip.Id,
             trip.Title,
-            trip.Description,
+            isJournalOnly ? null : trip.Description,
             trip.StartDate,
             trip.EndDate,
             projection.CoverAttachmentId,
             projection.GeneralNotes,
             share.ScopeType,
-            share.IncludePrivateNotes,
-            share.IncludeTickets,
-            categories,
+            isJournalOnly ? false : share.IncludePrivateNotes,
+            isJournalOnly ? false : share.IncludeTickets,
+            isJournalOnly ? [] : categories,
             dayDtos,
             projection.TripAttachments.Select(a => DtoMapper.ToDto(a, redactBookingCode)).ToList(),
-            share.Label);
+            share.Label,
+            sharedJournal);
+    }
+
+    private async Task<SharedJournalDto?> BuildSharedJournalAsync(
+        Trip trip,
+        ShareLink share,
+        IReadOnlyDictionary<Guid, string> categoryNameById,
+        CancellationToken cancellationToken)
+    {
+        var today = timeProvider.LocalToday();
+        var now = DateTimeOffset.UtcNow;
+
+        var resolved = await JournalShareResolver.ResolveAsync(db, trip, share, today, cancellationToken);
+        if (resolved is null)
+        {
+            if (share.ScopeType == ShareScopeType.Journal)
+            {
+                throw new NotFoundException("Shared journal chapter not found.");
+            }
+
+            return null;
+        }
+
+        return SharedJournalProjection.Build(trip, share, resolved, categoryNameById, today, now);
     }
 }

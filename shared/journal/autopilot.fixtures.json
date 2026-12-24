@@ -1,0 +1,15 @@
+[
+  { "name": "no photos, no stops, no ticket: diary", "photoCount": 0, "hasStops": false, "hasTicket": false, "expected": "diary.v1" },
+  { "name": "no photos, stops: map and stops", "photoCount": 0, "hasStops": true, "hasTicket": false, "expected": "map-stops.v1" },
+  { "name": "one photo: day mix", "photoCount": 1, "hasStops": false, "hasTicket": false, "expected": "day-mix.v1" },
+  { "name": "one photo with stops: day mix", "photoCount": 1, "hasStops": true, "hasTicket": false, "expected": "day-mix.v1" },
+  { "name": "two photos: two photos", "photoCount": 2, "hasStops": false, "hasTicket": false, "expected": "two-photos.v1" },
+  { "name": "three photos with stops: two photos", "photoCount": 3, "hasStops": true, "hasTicket": false, "expected": "two-photos.v1" },
+  { "name": "four photos: photo grid", "photoCount": 4, "hasStops": false, "hasTicket": false, "expected": "photo-grid.v1" },
+  { "name": "many photos with stops: photo grid", "photoCount": 12, "hasStops": true, "hasTicket": false, "expected": "photo-grid.v1" },
+  { "name": "ticket, no photos: ticket and note", "photoCount": 0, "hasStops": false, "hasTicket": true, "expected": "ticket-note.v1" },
+  { "name": "ticket with stops, no photos: ticket and note", "photoCount": 0, "hasStops": true, "hasTicket": true, "expected": "ticket-note.v1" },
+  { "name": "ticket with one photo: ticket and note", "photoCount": 1, "hasStops": false, "hasTicket": true, "expected": "ticket-note.v1" },
+  { "name": "ticket with two photos: not ticket and note", "photoCount": 2, "hasStops": false, "hasTicket": true, "expected": "two-photos.v1" },
+  { "name": "ticket with five photos: photo grid", "photoCount": 5, "hasStops": true, "hasTicket": true, "expected": "photo-grid.v1" }
+]

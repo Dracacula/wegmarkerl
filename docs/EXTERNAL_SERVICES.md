@@ -28,7 +28,7 @@ Every external service Wegmarkerl can call, whether requests come from the brows
 ## Browser vs. Server Requests
 
 - **Browser-direct (public basemaps):** The user's browser fetches tiles directly, exposing the client IP, headers, and map viewport. Self-host tiles to avoid this.
-- **Server-proxied (geocoding, routing, weather, Google Maps):** Requests come from the Wegmarkerl server, so upstream providers see only your server IP and the coordinates or search query. No user accounts, trip titles, notes, or tickets are sent. Non-Google routes are cached in memory (20 min) and saved on each leg; weather responses are cached server-side.
+- **Server-proxied (geocoding, routing, weather, Google Maps):** Requests come from the Wegmarkerl server, so upstream providers see only your server IP and the coordinates or search query. No user accounts, trip titles, notes, or tickets are sent. Non-Google routes are cached in memory (20 min) and saved on each leg; weather responses are cached server-side. While a trip day is happening, the server also fetches that day's weather every 3 hours in the background (at most 20 days per run) and stores a snapshot for the journal; disabling the weather provider stops those calls.
 - **Zero-external-traffic setup:** Use self-hosted PMTiles (with local `/data/tiles/fonts/`), set road and transit routing to **None** (or self-hosted Valhalla/MOTIS), and disable or self-host geocoding and weather.
 
 ## Google Maps Platform (Global vs. EEA)

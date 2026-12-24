@@ -101,4 +101,105 @@ public sealed class ShareScopeRulesTests
         var expired = new ShareLink { TripId = trip.Id, ScopeType = ShareScopeType.FullTrip, ExpiresAt = now.AddMinutes(-1) };
         Assert.False(ShareScopeRules.CanAccessAttachment(trip, expired, photo1, now));
     }
+
+    [Fact]
+    public void Project_JournalScope_NeverExposesItineraryDaysNotesOrTickets_AndAllowsOwnerImagesOnly()
+    {
+        var (trip, _, _, _, _, photo1, ticket1, photo2) = BuildSampleTrip();
+        trip.StartDate = new DateOnly(2026, 5, 1);
+        trip.EndDate = new DateOnly(2026, 5, 2);
+        trip.Days.ElementAt(0).Date = new DateOnly(2026, 5, 1);
+        trip.Days.ElementAt(1).Date = new DateOnly(2026, 5, 2);
+
+        var linkAttachment = new Attachment
+        {
+            Id = Guid.NewGuid(),
+            TripId = trip.Id,
+            OwnerType = AttachmentOwnerType.Trip,
+            OwnerId = trip.Id,
+            Kind = AttachmentKind.Link,
+            Label = "Booking link"
+        };
+        trip.Attachments.Add(linkAttachment);
+
+        var journalShare = new ShareLink
+        {
+            Id = Guid.NewGuid(),
+            TripId = trip.Id,
+            Token = "journal-tok",
+            ScopeType = ShareScopeType.Journal,
+            IncludeJournal = true,
+            IncludePrivateNotes = true,
+            IncludeTickets = true,
+            JournalChapterId = null
+        };
+
+        var projection = ShareScopeRules.Project(trip, journalShare);
+        Assert.Empty(projection.Days);
+        Assert.Empty(projection.TripAttachments);
+        Assert.Null(projection.GeneralNotes);
+        Assert.Null(projection.CoverAttachmentId);
+
+        var now = new DateTimeOffset(2026, 6, 1, 12, 0, 0, TimeSpan.Zero);
+        var allowed = new HashSet<Guid> { photo1.Id, photo2.Id, ticket1.Id, linkAttachment.Id };
+        Assert.True(ShareScopeRules.CanAccessAttachment(trip, journalShare, photo1, now, allowed));
+        Assert.True(ShareScopeRules.CanAccessAttachment(trip, journalShare, photo2, now, allowed));
+        Assert.False(ShareScopeRules.CanAccessAttachment(trip, journalShare, ticket1, now, allowed));
+        Assert.False(ShareScopeRules.CanAccessAttachment(trip, journalShare, linkAttachment, now, allowed));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CanAccessAttachment_JournalLink_ServesOnlyImagesOfTheAllowedSet(bool personalChapter)
+    {
+        var (trip, _, _, _, _, photo1, _, photo2) = BuildSampleTrip();
+        var share = new ShareLink
+        {
+            Id = Guid.NewGuid(),
+            TripId = trip.Id,
+            Token = "journal-tok",
+            ScopeType = ShareScopeType.Journal,
+            IncludeJournal = true,
+            JournalChapterId = personalChapter ? Guid.NewGuid() : null
+        };
+        var now = new DateTimeOffset(2026, 6, 11, 12, 0, 0, TimeSpan.Zero);
+        var foreign = new Attachment { Id = photo1.Id, TripId = Guid.NewGuid(), Kind = AttachmentKind.Image };
+
+        var allowed = new HashSet<Guid> { photo1.Id };
+
+        Assert.True(ShareScopeRules.CanAccessAttachment(trip, share, photo1, now, allowed));
+        Assert.False(ShareScopeRules.CanAccessAttachment(trip, share, photo2, now, allowed));
+        Assert.False(ShareScopeRules.CanAccessAttachment(trip, share, photo1, now, new HashSet<Guid>()));
+        Assert.False(ShareScopeRules.CanAccessAttachment(trip, share, photo1, now, null));
+        Assert.False(ShareScopeRules.CanAccessAttachment(trip, share, foreign, now, allowed));
+    }
+
+    [Fact]
+    public void CanAccessAttachment_FullTripWithIncludeJournal_AllowsImagesAndRespectsIncludeTickets()
+    {
+        var (trip, _, _, _, _, photo1, ticket1, photo2) = BuildSampleTrip();
+        var now = DateTimeOffset.UtcNow;
+
+        var withoutTickets = new ShareLink
+        {
+            TripId = trip.Id,
+            ScopeType = ShareScopeType.FullTrip,
+            IncludeJournal = true,
+            IncludeTickets = false
+        };
+        Assert.True(ShareScopeRules.CanAccessAttachment(trip, withoutTickets, photo1, now));
+        Assert.True(ShareScopeRules.CanAccessAttachment(trip, withoutTickets, photo2, now));
+        Assert.False(ShareScopeRules.CanAccessAttachment(trip, withoutTickets, ticket1, now));
+
+        var withTickets = new ShareLink
+        {
+            TripId = trip.Id,
+            ScopeType = ShareScopeType.FullTrip,
+            IncludeJournal = true,
+            IncludeTickets = true
+        };
+        Assert.True(ShareScopeRules.CanAccessAttachment(trip, withTickets, photo1, now));
+        Assert.True(ShareScopeRules.CanAccessAttachment(trip, withTickets, ticket1, now));
+    }
 }

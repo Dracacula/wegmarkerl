@@ -34,6 +34,8 @@ Direct PackageReferences (from backend/Wegmarkerl.{Entities,Businesslogic,DataAc
   - Microsoft.EntityFrameworkCore.Sqlite 10.0.16 (MIT)
   - Microsoft.IdentityModel.Protocols.OpenIdConnect 8.25.0 (MIT)
   - Npgsql.EntityFrameworkCore.PostgreSQL 10.0.4 (PostgreSQL)
+  - SkiaSharp 4.159.0 (MIT; includes Skia, BSD-3-Clause)
+  - SkiaSharp.NativeAssets.Linux.NoDependencies 4.159.0 (MIT; includes Skia, BSD-3-Clause)
   - SQLitePCLRaw.bundle_e_sqlite3 2.1.14 (Apache-2.0)
 
 Resolved Runtime NuGet Graph (from backend/Wegmarkerl.API/obj/project.assets.json):
@@ -54,6 +56,8 @@ Resolved Runtime NuGet Graph (from backend/Wegmarkerl.API/obj/project.assets.jso
   - Microsoft.IdentityModel.Tokens 8.25.0 (MIT)
   - Npgsql 10.0.4 (PostgreSQL)
   - Npgsql.EntityFrameworkCore.PostgreSQL 10.0.4 (PostgreSQL)
+  - SkiaSharp 4.159.0 (MIT; includes Skia, BSD-3-Clause)
+  - SkiaSharp.NativeAssets.Linux.NoDependencies 4.159.0 (MIT; includes Skia, BSD-3-Clause)
   - SQLitePCLRaw.bundle_e_sqlite3 2.1.14 (Apache-2.0)
   - SQLitePCLRaw.core 2.1.14 (Apache-2.0)
   - SQLitePCLRaw.lib.e_sqlite3 2.1.14 (Apache-2.0)

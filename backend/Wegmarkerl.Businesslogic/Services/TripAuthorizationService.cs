@@ -8,7 +8,10 @@ using Wegmarkerl.Entities.Enums;
 
 namespace Wegmarkerl.Businesslogic.Services;
 
-public sealed class TripAuthorizationService(IWegmarkerlDbContext db, ShareTokenCache shareTokens) : ITripAuthorizationService
+public sealed class TripAuthorizationService(
+    IWegmarkerlDbContext db,
+    ShareTokenCache shareTokens,
+    TimeProvider timeProvider) : ITripAuthorizationService
 {
     public async Task<TripRole?> GetRoleAsync(Guid tripId, Guid userId, CancellationToken cancellationToken = default)
     {
@@ -115,15 +118,31 @@ public sealed class TripAuthorizationService(IWegmarkerlDbContext db, ShareToken
 
         var trip = await db.Trips
             .AsNoTracking()
-            .Include(t => t.Days)
-                .ThenInclude(d => d.Stops)
-            .Include(t => t.Days)
-                .ThenInclude(d => d.Legs)
-            .Include(t => t.Attachments)
+            .IncludeShareGraph()
             .FirstOrDefaultAsync(t => t.Id == share.TripId, cancellationToken)
             ?? throw new NotFoundException("Trip not found.");
 
-        if (!ShareScopeRules.CanAccessAttachment(trip, share, attachment, DateTimeOffset.UtcNow))
+        var today = timeProvider.LocalToday();
+
+        IReadOnlySet<Guid>? journalAllowedImageIds = null;
+        if (share.ScopeType == ShareScopeType.Journal)
+        {
+            var resolved = await JournalShareResolver.ResolveAsync(db, trip, share, today, cancellationToken);
+            journalAllowedImageIds = resolved?.AllowedImageIds;
+
+            // 404, not 403: a hidden journal image must not reveal that it exists.
+            if (journalAllowedImageIds is null || !journalAllowedImageIds.Contains(attachment.Id))
+            {
+                throw new NotFoundException("Attachment not found.");
+            }
+        }
+
+        if (!ShareScopeRules.CanAccessAttachment(
+            trip,
+            share,
+            attachment,
+            DateTimeOffset.UtcNow,
+            journalAllowedImageIds))
         {
             throw new ForbiddenException("Attachment is not accessible under this share link.");
         }

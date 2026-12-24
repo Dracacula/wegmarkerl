@@ -1,3 +1,4 @@
+using Wegmarkerl.Businesslogic.Storage;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
@@ -18,6 +19,7 @@ namespace Wegmarkerl.API.Controllers;
 public sealed class AttachmentsAndSharesController(
     AttachmentService attachments,
     ShareProjectionService shares,
+    JournalShareLinkService journalShares,
     IConfiguration config) : ControllerBase
 {
     [Authorize]
@@ -99,11 +101,12 @@ public sealed class AttachmentsAndSharesController(
 
     [Authorize]
     [HttpGet("attachments/{attachmentId:guid}")]
-    public async Task<IActionResult> Download(Guid attachmentId, CancellationToken ct)
+    public async Task<IActionResult> Download(Guid attachmentId, [FromQuery] string? size, CancellationToken ct)
     {
         var (stream, contentType, fileName) = await attachments.OpenAuthorizedAsync(
             attachmentId,
             SessionAuthHelper.GetRequiredUserId(User),
+            PhotoRenditions.ParseSize(size),
             ct);
         return StreamAttachment(stream, contentType, fileName);
     }
@@ -142,16 +145,45 @@ public sealed class AttachmentsAndSharesController(
         return NoContent();
     }
 
+    [Authorize]
+    [HttpGet("trips/{tripId:guid}/journal/shares")]
+    public async Task<IActionResult> ListJournalShares(Guid tripId, CancellationToken ct) =>
+        Ok(await journalShares.ListAsync(tripId, SessionAuthHelper.GetRequiredUserId(User), ResolvePublicOrigin(), ct));
+
+    [Authorize]
+    [HttpPost("trips/{tripId:guid}/journal/shares")]
+    public async Task<IActionResult> CreateJournalShare(
+        Guid tripId,
+        [FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)] CreateJournalShareRequest? request,
+        CancellationToken ct)
+    {
+        var share = await journalShares.CreateAsync(
+            tripId,
+            SessionAuthHelper.GetRequiredUserId(User),
+            request,
+            ResolvePublicOrigin(),
+            ct);
+        return Created($"/api/shares/{share.Token}", share);
+    }
+
+    [Authorize]
+    [HttpDelete("trips/{tripId:guid}/journal/shares/{shareId:guid}")]
+    public async Task<IActionResult> RevokeJournalShare(Guid tripId, Guid shareId, CancellationToken ct)
+    {
+        await journalShares.RevokeAsync(tripId, shareId, SessionAuthHelper.GetRequiredUserId(User), ct);
+        return NoContent();
+    }
+
     [EnableRateLimiting("public")]
     [HttpGet("shares/{token}")]
     public async Task<IActionResult> GetSharedTrip(string token, CancellationToken ct) =>
         Ok(await shares.GetSharedTripAsync(token, ct));
 
-    [EnableRateLimiting("public")]
+    [EnableRateLimiting("sharePhotos")]
     [HttpGet("shares/{token}/attachments/{attachmentId:guid}")]
-    public async Task<IActionResult> DownloadShared(string token, Guid attachmentId, CancellationToken ct)
+    public async Task<IActionResult> DownloadShared(string token, Guid attachmentId, [FromQuery] string? size, CancellationToken ct)
     {
-        var (stream, contentType, fileName) = await attachments.OpenSharedAuthorizedAsync(token, attachmentId, ct);
+        var (stream, contentType, fileName) = await attachments.OpenSharedAuthorizedAsync(token, attachmentId, PhotoRenditions.ParseSize(size), ct);
         return StreamAttachment(stream, contentType, fileName);
     }
 

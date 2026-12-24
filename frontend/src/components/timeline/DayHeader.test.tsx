@@ -26,14 +26,10 @@ describe('DayHeader', () => {
     expect(screen.getByRole('radiogroup', { name: 'View' })).toBeTruthy();
   });
 
-  it('omits date and controls row slot cleanly when not provided', () => {
-    render(<DayHeader title="Day 1" stopsLabel="0 stops" />);
-    expect(screen.getByRole('heading', { name: 'Day 1' })).toBeTruthy();
-    expect(screen.getByText('0 stops')).toBeTruthy();
-  });
-
-  it('renders optional statusBar row only when provided', () => {
+  it('renders title and stops label without the optional slots, adding the statusBar row only when provided', () => {
     const { rerender } = render(<DayHeader title="Day 1" stopsLabel="2 stops" />);
+    expect(screen.getByRole('heading', { name: 'Day 1' })).toBeTruthy();
+    expect(screen.getByText('2 stops')).toBeTruthy();
     expect(screen.queryByTestId('status-bar')).toBeNull();
 
     rerender(

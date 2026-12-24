@@ -1,0 +1,68 @@
+namespace Wegmarkerl.Businesslogic.Rules;
+
+public sealed record JournalStopFact(string? CountryCode, DateOnly? ResolvedDate);
+
+public static class JournalStampRules
+{
+    public static IReadOnlyList<string> UnlockedCountryCodesInOrder(
+        DateOnly? tripStart,
+        DateOnly? tripEnd,
+        IEnumerable<JournalStopFact> stops,
+        DateOnly today)
+    {
+        var codes = new List<string>();
+        foreach (var stop in stops)
+        {
+            if (CountryCode.TryParse(stop.CountryCode, out var code)
+                && AtlasRules.IsStopUnlocked(tripStart, tripEnd, stop.ResolvedDate, today)
+                && !codes.Contains(code))
+            {
+                codes.Add(code);
+            }
+        }
+
+        return codes;
+    }
+
+    public static IReadOnlyDictionary<string, string?> ExistingStamps(JournalDocument? document)
+    {
+        var stamps = new Dictionary<string, string?>(StringComparer.Ordinal);
+        foreach (var retired in document?.RetiredStamps ?? [])
+        {
+            stamps[retired.Id] = retired.CountryCode;
+        }
+
+        foreach (var (id, country) in PageStamps(document))
+        {
+            stamps[id] = country;
+        }
+
+        return stamps;
+    }
+
+    /// <summary>
+    /// Sets the retired stamps of <paramref name="next"/> from <paramref name="stored"/> alone, so a client save can neither
+    /// wipe nor forge them: stamps that left the document are added, ones that are back are dropped, and the oldest beyond
+    /// <see cref="JournalDocumentValidator.MaxRetiredStamps"/> go first.
+    /// </summary>
+    public static void CarryRetiredStamps(JournalDocument? stored, JournalDocument next)
+    {
+        var live = PageStamps(next).Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
+        var retired = (stored?.RetiredStamps ?? []).Where(r => !live.Contains(r.Id)).ToList();
+
+        foreach (var (id, country) in PageStamps(stored).Where(s => !live.Contains(s.Id)))
+        {
+            retired.RemoveAll(r => r.Id == id);
+            retired.Add(new JournalRetiredStamp { Id = id, CountryCode = country });
+        }
+
+        next.RetiredStamps = retired.Count == 0 ? null : retired.TakeLast(JournalDocumentValidator.MaxRetiredStamps).ToList();
+    }
+
+    private static IEnumerable<(string Id, string? Country)> PageStamps(JournalDocument? document) =>
+        (document?.Pages ?? [])
+            .Where(p => p?.Elements is not null)
+            .SelectMany(p => p.Elements)
+            .Where(e => e?.Type == JournalElementTypes.Stamp)
+            .Select(e => (e.Id, CountryCode.Normalize(e.CountryCode)));
+}

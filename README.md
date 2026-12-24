@@ -11,8 +11,8 @@ Self-hosted travel planner for day-by-day itineraries on a map. Keep stops, rout
 - **Tickets, photos & weather:** Attach PDFs, boarding passes, photos (EXIF/GPS stripped on upload), and links to trips, days, or stops. Includes a basic image editor (crop, rotate, flip, annotate) and daily/hourly weather forecasts.
 - **Packing lists:** Personal lists per trip with categories, bags, templates, and import from past trips, plus shared categories where trip members claim who brings what.
 - **Collaboration & sharing:** Invite editors or viewers by email or invite link. Create read-only share links for a whole trip, selected days, or single stops (private stop notes, packing lists, journal notes, and emails are never shared; tickets are opt-in).
-- **Atlas & travel journal:** Interactive country scratch map and a photo-and-notes journal for past trips.
-- **Self-hosted & offline-ready:** Installable PWA with offline reading for pinned trips, ZIP export/import, EN/DE UI, light/dark themes (including dark maps), local accounts or OIDC SSO, and zero telemetry.
+- **Atlas & travel journal:** Interactive country scratch map and a travel journal that is one linen-bound book per user (cover, bookplate, contents and a chapter per trip) that fills itself from your trips and photos. Invite trip editors to design a chapter together; anyone who leaves can go on in a copy.
+- **Self-hosted & offline-ready:** Installable PWA with offline reading for pinned trips, ZIP export/import, EN/DE UI, light/dark themes (including dark maps), self-hosted fonts (no outside font requests), local accounts or OIDC SSO, and zero telemetry.
 
 ## Screenshots
 
@@ -61,7 +61,7 @@ services:
       retries: 20
 
   wegmarkerl:
-    image: ghcr.io/dracacula/wegmarkerl:0.3.0
+    image: ghcr.io/dracacula/wegmarkerl:0.4.0
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
@@ -172,7 +172,7 @@ Works out of the box with no API keys:
 - **Place search:** Photon (or Nominatim, Google Maps)
 - **Road routing:** OSRM (`routing.openstreetmap.de/routed-{profile}`), or Valhalla, OpenRouteService, Google Maps, or straight lines
 - **Transit & train routing:** MOTIS 2 via [Transitous](https://transitous.org) (or manual-only, self-hosted MOTIS 2, Google Maps)
-- **Weather:** Open-Meteo (or OpenWeatherMap, WeatherAPI)
+- **Weather:** Open-Meteo (or OpenWeatherMap, WeatherAPI). While a trip day is happening, the server also fetches that day's weather in the background (every 3 hours, at most 20 days per run) and keeps a snapshot for the journal; set the weather provider to disabled to stop those calls
 - **Auth:** Local accounts, optional OIDC SSO
 
 See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) for OIDC, Google Maps, and self-hosted Valhalla/PMTiles setup, and [`docs/EXTERNAL_SERVICES.md`](docs/EXTERNAL_SERVICES.md) for privacy details and what each provider receives.
@@ -180,7 +180,7 @@ See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) for OIDC, Google Maps, and self-h
 ### Security notes
 
 - Share and invite tokens are stored in plaintext in the database. If a database dump leaks, revoke active links in the Share dialog.
-- Uploaded and imported photos have EXIF/XMP metadata stripped (JPEG, PNG, WebP, GIF).
+- Uploaded and imported photos have EXIF/XMP metadata stripped (JPEG, PNG, WebP, GIF). Of a JPEG only the rotation is kept.
 
 ## Backups and updates
 
@@ -192,7 +192,7 @@ Back up both persistent volumes (`wegmarkerl_tiles` and `wegmarkerl_valhalla_dat
    ```
 2. **Files & keys (`wegmarkerl_data`):** `/data/uploads` and `/data/dataprotection-keys` (losing keys requires re-entering saved OIDC/API secrets).
 
-To update, back up first (downgrades after migrations are not supported), bump the image tag in `docker-compose.yml` (e.g. `0.3.0` → `0.3.1`, see [`CHANGELOG.md`](CHANGELOG.md)), and run:
+To update, back up first (downgrades after migrations are not supported), bump the image tag in `docker-compose.yml` (e.g. `0.4.0` → `0.4.1`, see [`CHANGELOG.md`](CHANGELOG.md)), and run:
 
 ```bash
 docker compose pull && docker compose up -d

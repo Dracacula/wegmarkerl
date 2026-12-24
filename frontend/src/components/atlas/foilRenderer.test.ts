@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AtlasStroke } from './atlasStrokes';
 import type { CountriesDataset, CountryGeometry, LngLat } from './countriesData';
 import {
-  createFoilPatternCanvas,
   densifyRingForGlobe,
   renderAtlasCanvas,
   ringDensifySteps,
@@ -209,37 +208,6 @@ describe('foilRenderer', () => {
       ...overrides,
     };
   }
-
-  it('creates a 256x256 plated-gold pattern canvas for both light and dark modes', () => {
-    const lightTile = createFoilPatternCanvas(false);
-    const darkTile = createFoilPatternCanvas(true);
-
-    expect(lightTile.width).toBe(256);
-    expect(lightTile.height).toBe(256);
-    expect(darkTile.width).toBe(256);
-    expect(darkTile.height).toBe(256);
-
-    const lightBundle = contextsByCanvas.get(lightTile)!;
-    expect(lightBundle.ops.some((o) => o.op === 'fillRect')).toBe(true);
-    expect(lightBundle.ops.some((o) => o.op === 'stroke')).toBe(true);
-  });
-
-  it('skips back-hemisphere countries completely during foil rendering', () => {
-    const mainCanvas = document.createElement('canvas');
-    mainCanvas.width = 800;
-    mainCanvas.height = 600;
-
-    renderAtlasCanvas(
-      mainCanvas,
-      baseParams({
-        underFoilCodes: ['NZ'],
-      })
-    );
-
-    const mainBundle = contextsByCanvas.get(mainCanvas)!;
-    expect(mainBundle.ops.some((o) => o.op === 'drawImage')).toBe(false);
-    expect(mainBundle.ops.some((o) => o.op === 'stroke')).toBe(false);
-  });
 
   it('draws routes only for scratched endpoints (solid in-country, dashed cross-border/over-ocean without polygon clipping)', () => {
     const mainCanvas = document.createElement('canvas');

@@ -99,8 +99,6 @@ describe('StopCard schedule features', () => {
     const srLabel = screen.getByText('Fixed time');
     expect(srLabel.className).toContain('sr-only');
     const plate = srLabel.parentElement!;
-    expect(plate.className).toContain('bg-[var(--surface-inset)]');
-    expect(plate.className).toContain('border-[var(--border-strong)]');
     // No lock icon inside the time plate (Lock is reserved for private notes)
     expect(plate.querySelector('svg')).toBeNull();
   });

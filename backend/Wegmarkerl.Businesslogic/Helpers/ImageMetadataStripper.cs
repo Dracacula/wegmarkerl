@@ -6,6 +6,7 @@ namespace Wegmarkerl.Businesslogic.Helpers;
 /// Byte-level metadata stripper for JPEG (APP1 EXIF/XMP, APP13 IPTC, COM),
 /// PNG (eXIf, tEXt, zTXt, iTXt), WebP (RIFF EXIF / XMP chunks) and GIF (comment and application
 /// extensions other than animation looping) with zero external dependencies.
+/// Of a JPEG's EXIF only the rotation is kept, in a newly written block.
 /// Leaves other file types and malformed/tiny synthetic JPEG/PNG/WebP inputs untouched; malformed
 /// GIFs are rejected because their metadata blocks cannot be located safely.
 /// </summary>
@@ -274,6 +275,7 @@ public static class ImageMetadataStripper
 
         var pos = 2;
         var strippedAny = false;
+        var orientationKept = false;
 
         while (pos < data.Length)
         {
@@ -368,9 +370,16 @@ public static class ImageMetadataStripper
                 continue;
             }
 
-            // Strip APP1 (EXIF/XMP), APP13 (IPTC), and COM (comments)
+            // Strip APP1 (EXIF/XMP), APP13 (IPTC), and COM (comments); without its rotation a phone photo would lie on its side
             if (marker is 0xE1 or 0xED or 0xFE)
             {
+                if (marker == 0xE1 && !orientationKept &&
+                    ExifOrientation.Read(data.AsSpan(pos + 2, segmentLength - 2)) is { } orientation)
+                {
+                    output.Write(ExifOrientation.Segment(orientation));
+                    orientationKept = true;
+                }
+
                 strippedAny = true;
                 pos += segmentLength;
                 continue;

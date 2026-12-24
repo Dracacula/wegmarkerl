@@ -166,7 +166,6 @@ describe('ShareModal', () => {
     const revokeItem = await screen.findByRole('menuitem', { name: /revoke|widerrufen/i });
     fireEvent.click(revokeItem);
 
-    // Must not revoke before confirmation
     expect(revokeMock).not.toHaveBeenCalled();
 
     const dialogs = await screen.findAllByRole('dialog');
@@ -207,7 +206,6 @@ describe('ShareModal', () => {
       ],
     });
 
-    // Public link tab & share creation controls must not be rendered or queried
     expect(screen.queryByRole('tab', { name: /public link|öffentlicher link/i })).toBeNull();
     expect(document.getElementById('share-label')).toBeNull();
     expect(listMock).not.toHaveBeenCalled();
@@ -224,6 +222,45 @@ describe('ShareModal', () => {
 
     await waitFor(() => {
       expect(leaveMock).toHaveBeenCalledWith('t1');
+    });
+  });
+
+  it('supports Journal-only scope, Include travel journal on FullTrip, and creator badge on Editor links', async () => {
+    listMock.mockResolvedValue([
+      {
+        id: 'sh-ed',
+        token: 'ed-journal-token',
+        label: 'Lenas Tagebuch',
+        scopeType: 'Journal',
+        scopedDayIds: [],
+        scopedStopIds: [],
+        includePrivateNotes: false,
+        includeTickets: false,
+        includeJournal: false,
+        journalChapterId: 'ch-ed-1',
+        createdByDisplayName: 'Lena',
+        expiresAt: null,
+        createdAt: '2026-12-16T00:00:00Z',
+      },
+    ]);
+
+    renderShareModal();
+
+    expect(await screen.findByText(/By Lena|Von Lena/i)).toBeTruthy();
+
+    const journalCheckbox = screen.getByLabelText(/travel journal|reisetagebuch/i) as HTMLInputElement;
+    expect(journalCheckbox.checked).toBe(false);
+    fireEvent.click(journalCheckbox);
+    fireEvent.submit(document.getElementById('share-label')!.closest('form')!);
+
+    await waitFor(() => {
+      expect(createMock).toHaveBeenCalledWith(
+        't1',
+        expect.objectContaining({
+          scopeType: 'FullTrip',
+          includeJournal: true,
+        })
+      );
     });
   });
 });

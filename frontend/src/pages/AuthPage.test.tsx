@@ -57,29 +57,16 @@ describe('AuthPage placeholders, controls, and invite registration', () => {
     };
   });
 
-  it('has no placeholders on login inputs', () => {
-    renderAuthPage('/login');
-    const emailInput = document.getElementById('auth-email') as HTMLInputElement;
-    const passwordInput = document.getElementById('auth-password') as HTMLInputElement;
-
-    expect(emailInput).toBeTruthy();
-    expect(passwordInput).toBeTruthy();
-    expect(emailInput.getAttribute('placeholder')).toBeNull();
-    expect(passwordInput.getAttribute('placeholder')).toBeNull();
-  });
-
-  it('has no placeholders on register inputs (including username/display name)', () => {
-    renderAuthPage('/login?mode=register');
-    const emailInput = document.getElementById('auth-email') as HTMLInputElement;
-    const nameInput = document.getElementById('auth-name') as HTMLInputElement;
-    const passwordInput = document.getElementById('auth-password') as HTMLInputElement;
-
-    expect(emailInput).toBeTruthy();
-    expect(nameInput).toBeTruthy();
-    expect(passwordInput).toBeTruthy();
-    expect(emailInput.getAttribute('placeholder')).toBeNull();
-    expect(nameInput.getAttribute('placeholder')).toBeNull();
-    expect(passwordInput.getAttribute('placeholder')).toBeNull();
+  it.each([
+    ['login', '/login', ['auth-email', 'auth-password']],
+    ['register', '/login?mode=register', ['auth-email', 'auth-name', 'auth-password']],
+  ])('has no placeholders on %s inputs', (_mode, entry, ids) => {
+    renderAuthPage(entry);
+    for (const id of ids) {
+      const input = document.getElementById(id) as HTMLInputElement;
+      expect(input).toBeTruthy();
+      expect(input.getAttribute('placeholder')).toBeNull();
+    }
   });
 
   it('switches between Sign in and Create account via SegmentedControl and shows password rule on register', () => {

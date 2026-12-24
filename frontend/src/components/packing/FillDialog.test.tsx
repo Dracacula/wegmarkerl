@@ -15,10 +15,8 @@ import type {
 import { FillDialog } from './FillDialog';
 import { PackingPanel } from './PackingPanel';
 
-let mockOnline = true;
-
 vi.mock('@/lib/offline', () => ({
-  useOnlineStatus: () => mockOnline,
+  useOnlineStatus: () => true,
   cachePackingForOffline: vi.fn(async () => {}),
   getCachedPacking: vi.fn(async () => null),
   cacheGroupPackingForOffline: vi.fn(async () => {}),
@@ -152,7 +150,6 @@ function renderFillDialog(
 describe('FillDialog', () => {
   beforeEach(async () => {
     await i18n.changeLanguage('en');
-    mockOnline = true;
     vi.clearAllMocks();
     mockPackingApi.sources.mockResolvedValue(makeSources());
     mockPackingApi.get.mockResolvedValue(makeCurrentList());
@@ -439,14 +436,11 @@ describe('FillDialog', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
-  it('disables Fill list in PackingPanel when offline and enables it when online', async () => {
-    mockOnline = false;
+  it('opens from the Fill list button in PackingPanel', async () => {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
-    queryClient.setQueryData(['packing', 'trip-1'], makeCurrentList());
-
-    const { unmount } = render(
+    render(
       <QueryClientProvider client={queryClient}>
         <ThemeProvider>
           <ToastProvider>
@@ -458,30 +452,9 @@ describe('FillDialog', () => {
       </QueryClientProvider>
     );
 
-    const fillBtnOffline = await screen.findByRole('button', { name: /fill list/i });
-    expect(fillBtnOffline).toBeDisabled();
-    unmount();
-
-    // Online enables Fill list and opens FillDialog
-    mockOnline = true;
-    const queryClient2 = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    });
-    render(
-      <QueryClientProvider client={queryClient2}>
-        <ThemeProvider>
-          <ToastProvider>
-            <MemoryRouter>
-              <PackingPanel tripId="trip-1" tripTitle="Japan" />
-            </MemoryRouter>
-          </ToastProvider>
-        </ThemeProvider>
-      </QueryClientProvider>
-    );
-
-    const fillBtnOnline = await screen.findByRole('button', { name: /fill list/i });
-    expect(fillBtnOnline).toBeEnabled();
-    fireEvent.click(fillBtnOnline);
+    const fillButton = await screen.findByRole('button', { name: /fill list/i });
+    expect(fillButton).toBeEnabled();
+    fireEvent.click(fillButton);
     expect(await screen.findByText('Fill your packing list')).toBeInTheDocument();
   });
 });

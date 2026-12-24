@@ -1,9 +1,10 @@
 import { forwardRef, useEffect, useImperativeHandle } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { createMemoryRouter, RouterProvider, useLocation } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setAppLocale } from '@/i18n';
+import { defaultBookDocument } from '@/components/book/domain/bookDocument';
 import { AuthProvider } from '@/app/AuthContext';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 import { AppHeader, BrandMark } from '@/components/layout/Shell';
@@ -24,8 +25,9 @@ import type {
 } from '@/components/atlas/AtlasMap';
 import type { CountriesDataset, CountryGeometry } from '@/components/atlas/countriesData';
 import * as countriesDataModule from '@/components/atlas/countriesData';
-import * as journalPlateRenderer from '@/components/atlas/journalPlateRenderer';
+import * as journalPlateRenderer from '@/components/book/render/mapPlate';
 import { AtlasPage } from './AtlasPage';
+import { JournalPage } from './JournalPage';
 
 const mockFlyToCountry = vi.fn();
 const mockZoomIn = vi.fn();
@@ -38,7 +40,6 @@ let mockHitTestImpl: (
 let mockScratchableCodes = new Set<string>(['IT']);
 let mockEmitViewport = true;
 let lastRenderedStrokesByCode: ReadonlyMap<string, readonly unknown[]> = new Map();
-let lastFocusCountryCode: string | null | undefined = null;
 
 vi.mock('@/components/atlas/AtlasMap', () => ({
   AtlasMap: forwardRef<AtlasMapHandle, AtlasMapProps>(function MockAtlasMap(
@@ -46,7 +47,6 @@ vi.mock('@/components/atlas/AtlasMap', () => ({
     ref
   ) {
     lastRenderedStrokesByCode = strokesByCode;
-    lastFocusCountryCode = focusCountryCode;
 
     useEffect(() => {
       if (focusCountryCode) {
@@ -180,30 +180,23 @@ function makeDataset(): CountriesDataset {
   };
 }
 
+const ALPINE_VISIT = { tripId: 'trip-at-1', tripTitle: 'Alpine Spring', startDate: '2026-05-01', endDate: '2026-05-04' };
+const DOLOMITES_VISIT = { tripId: 'trip-it-1', tripTitle: 'Dolomites Escape', startDate: '2026-06-10', endDate: '2026-06-14' };
+
 function makeAtlasPayload(overrides: Partial<AtlasResponseDto> = {}): AtlasResponseDto {
   return {
     countries: [
       {
         code: 'AT',
         state: 'Scratched',
-        firstVisit: {
-          tripId: 'trip-at-1',
-          tripTitle: 'Alpine Spring',
-          startDate: '2026-05-01',
-          endDate: '2026-05-04',
-        },
+        firstVisit: ALPINE_VISIT,
         availableOn: null,
         strokes: null,
       },
       {
         code: 'IT',
         state: 'UnderFoil',
-        firstVisit: {
-          tripId: 'trip-it-1',
-          tripTitle: 'Dolomites Escape',
-          startDate: '2026-06-10',
-          endDate: '2026-06-14',
-        },
+        firstVisit: DOLOMITES_VISIT,
         availableOn: null,
         strokes: null,
       },
@@ -237,6 +230,7 @@ function makeAtlasPayload(overrides: Partial<AtlasResponseDto> = {}): AtlasRespo
 
 function makeJournalPayload(): JournalResponseDto {
   return {
+    today: '2026-06-01',
     scratchedCount: 1,
     underFoilCount: 2,
     trips: [
@@ -298,15 +292,20 @@ function renderAtlasPage(initialPath = '/atlas') {
       <ThemeProvider>
         <ToastProvider>
           <AuthProvider>
-            <MemoryRouter initialEntries={[initialPath]}>
-              <Routes>
-                <Route path="/" element={<NonAtlasStubPage />} />
-                <Route path="/trips/:tripId" element={<NonAtlasStubPage />} />
-                <Route path="/atlas" element={<AtlasPage />} />
-                <Route path="/atlas/journal" element={<AtlasPage />} />
-                <Route path="/atlas/journal/:tripId" element={<AtlasPage />} />
-              </Routes>
-            </MemoryRouter>
+            <RouterProvider
+              router={createMemoryRouter(
+                [
+                  { path: '/', element: <NonAtlasStubPage /> },
+                  { path: '/trips/:tripId', element: <NonAtlasStubPage /> },
+                  { path: '/atlas', element: <AtlasPage /> },
+                  { path: '/journal', element: <JournalPage /> },
+                  { path: '/journal/:tripId', element: <JournalPage /> },
+                  { path: '/atlas/journal', element: <JournalPage /> },
+                  { path: '/atlas/journal/:tripId', element: <JournalPage /> },
+                ],
+                { initialEntries: [initialPath] }
+              )}
+            />
           </AuthProvider>
         </ToastProvider>
       </ThemeProvider>
@@ -346,15 +345,18 @@ describe('AtlasPage', () => {
     mockScratchableCodes = new Set(['IT']);
     mockEmitViewport = true;
     lastRenderedStrokesByCode = new Map();
-    lastFocusCountryCode = null;
 
     vi.spyOn(api.auth, 'status').mockResolvedValue(AUTH_STATUS);
     vi.spyOn(api.auth, 'me').mockResolvedValue(AUTH_USER);
     vi.spyOn(api.config, 'get').mockResolvedValue(PUBLIC_CONFIG);
     vi.spyOn(api.atlas, 'journal').mockResolvedValue(makeJournalPayload());
+    vi.spyOn(api.atlas, 'book').mockResolvedValue({
+      documentJson: JSON.stringify(defaultBookDocument()),
+      revision: 1,
+      updatedAt: null,
+    });
     vi.spyOn(countriesDataModule, 'loadCountriesData').mockResolvedValue(makeDataset());
     vi.spyOn(journalPlateRenderer, 'drawJournalMapPlate').mockImplementation(() => {});
-    vi.spyOn(journalPlateRenderer, 'drawUnderFoilPageSheet').mockImplementation(() => {});
   });
 
   afterEach(() => {
@@ -373,22 +375,18 @@ describe('AtlasPage', () => {
       expect(screen.getByTestId('mock-atlas-map')).toBeInTheDocument();
     });
 
-    // Top-left floating summary chip is completely removed
     expect(screen.queryByText(/countr(y|ies) on your map/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/waiting under foil/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/to unlock/i)).not.toBeInTheDocument();
 
-    // No SegmentedControl switcher above map
     expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
     expect(screen.queryByRole('radio', { name: 'Map' })).not.toBeInTheDocument();
     expect(screen.queryByRole('radio', { name: 'Journal' })).not.toBeInTheDocument();
 
-    // Compact scratch progress pill renders country name, %, and Reveal for me button
     const progressPill = screen.getByTestId('atlas-scratch-progress-pill');
     expect(progressPill).toHaveTextContent('Italy');
     expect(progressPill).toHaveTextContent('0%');
     expect(screen.getByRole('button', { name: 'Reveal for me' })).toBeInTheDocument();
 
-    // Pulsing waiting circle for NO (not zoomed in) and coin button with count 2
     expect(screen.getByRole('button', { name: 'Fly to Norway' })).toBeInTheDocument();
     expect(
       screen.getByRole('button', {
@@ -396,14 +394,15 @@ describe('AtlasPage', () => {
       })
     ).toBeInTheDocument();
 
-    // AuthContext synced underFoilCount=2 -> AppHeader Atlas toggle shows gold waiting dot, Journal button sits next to it
     await waitFor(() => {
       expect(screen.getByTestId('atlas-waiting-dot')).toBeInTheDocument();
     });
     const atlasBtn = screen.getByRole('button', {
-      name: 'Atlas (2 countries waiting under foil)',
+      name: 'Atlas (2 countries to unlock)',
     });
     const journalBtn = screen.getByRole('button', { name: 'Journal' });
+    expect(atlasBtn).toHaveTextContent('');
+    expect(journalBtn).toHaveTextContent('');
     expect(atlasBtn).toHaveAttribute('aria-pressed', 'true');
     expect(atlasBtn).toHaveAttribute('aria-current', 'page');
     expect(atlasBtn).toHaveAttribute('title', 'Close Atlas');
@@ -418,7 +417,6 @@ describe('AtlasPage', () => {
 
     expect(screen.getByTestId('non-atlas-route')).toHaveTextContent('/trips/trip-42?tab=packing');
 
-    // Open Atlas from trip page
     const atlasFromTrip = await screen.findByRole('button', { name: /^Atlas/i });
     fireEvent.click(atlasFromTrip);
 
@@ -426,16 +424,14 @@ describe('AtlasPage', () => {
       expect(screen.getByTestId('mock-atlas-map')).toBeInTheDocument();
     });
 
-    // Click Atlas while already on /atlas -> closes back to /trips/trip-42?tab=packing
     fireEvent.click(screen.getByRole('button', { name: /^Atlas/i }));
     await waitFor(() => {
       expect(screen.getByTestId('non-atlas-route')).toHaveTextContent('/trips/trip-42?tab=packing');
     });
 
-    // Open Journal from trip page -> switch to Atlas -> switch to Journal -> click Journal again -> returns to remembered route
     fireEvent.click(screen.getByRole('button', { name: 'Journal' }));
     await waitFor(() => {
-      expect(screen.getByTestId('journal-book')).toBeInTheDocument();
+      expect(screen.getByTestId('book')).toBeInTheDocument();
     });
     const journalActiveBtn = screen.getByRole('button', { name: 'Journal' });
     expect(journalActiveBtn).toHaveAttribute('aria-pressed', 'true');
@@ -449,7 +445,7 @@ describe('AtlasPage', () => {
     });
   });
 
-  it('toggles back to "/" by default when landing directly on /atlas or /atlas/journal', async () => {
+  it('toggles back to "/" by default when landing directly on /atlas or /journal', async () => {
     vi.spyOn(api.atlas, 'get').mockResolvedValue(makeAtlasPayload());
 
     const first = renderAtlasPage('/atlas');
@@ -463,9 +459,9 @@ describe('AtlasPage', () => {
     first.unmount();
     sessionStorage.clear();
 
-    renderAtlasPage('/atlas/journal/trip-at-1');
+    renderAtlasPage('/journal/trip-at-1');
     await waitFor(() => {
-      expect(screen.getByTestId('journal-book')).toBeInTheDocument();
+      expect(screen.getByTestId('book')).toBeInTheDocument();
     });
     fireEvent.click(await screen.findByRole('button', { name: 'Journal' }));
     await waitFor(() => {
@@ -521,7 +517,6 @@ describe('AtlasPage', () => {
     expect(revealSpy).toHaveBeenCalledTimes(1);
     expect(revealSpy).toHaveBeenCalledWith('IT');
 
-    // Optimistic update: stamp appears for Italy, compact progress pill hides, header dot gone
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Open Italy in journal' })).toBeInTheDocument();
       expect(screen.queryByTestId('atlas-scratch-progress-pill')).not.toBeInTheDocument();
@@ -529,7 +524,7 @@ describe('AtlasPage', () => {
     });
   });
 
-  it('opens /atlas/journal/:tripId from a passport stamp and switches back to /atlas via header Atlas button', async () => {
+  it('opens /journal/:tripId from a passport stamp and switches back to /atlas via header Atlas button', async () => {
     vi.spyOn(api.atlas, 'get').mockResolvedValue(makeAtlasPayload());
 
     renderAtlasPage('/atlas');
@@ -540,12 +535,10 @@ describe('AtlasPage', () => {
     fireEvent.click(stampBtn);
 
     await waitFor(() => {
-      expect(screen.getByTestId('journal-book')).toBeInTheDocument();
-      expect(screen.getByText('Alpine Spring')).toBeInTheDocument();
+      expect(screen.getByTestId('book')).toBeInTheDocument();
+      expect(screen.getAllByText('Alpine Spring')).not.toHaveLength(0);
     });
-    expect(screen.queryByTestId('journal-turning-flap')).not.toBeInTheDocument();
 
-    // Switch back to Map via AppHeader Atlas button
     fireEvent.click(screen.getByRole('button', { name: /^Atlas/i }));
 
     await waitFor(() => {
@@ -553,21 +546,16 @@ describe('AtlasPage', () => {
     });
   });
 
-  it('switches from under-foil Journal CTA back to Map and flies to that country', async () => {
+  it('opens under-foil trip directly in Journal without any under-foil badge in the journal toolbar', async () => {
     vi.spyOn(api.atlas, 'get').mockResolvedValue(makeAtlasPayload());
 
-    renderAtlasPage('/atlas/journal/trip-it-1');
+    renderAtlasPage('/journal/trip-it-1');
 
-    const scratchButtons = await screen.findAllByRole('button', {
-      name: /Scratch Italy on the globe/i,
-    });
-    fireEvent.click(scratchButtons[0]);
-
-    await waitFor(() => {
-      expect(screen.getByTestId('mock-atlas-map')).toBeInTheDocument();
-    });
-    expect(mockFlyToCountry).toHaveBeenCalledWith('IT');
-    expect(lastFocusCountryCode).toBeNull();
+    expect(await screen.findAllByText('Dolomites Escape')).not.toHaveLength(0);
+    expect(
+      screen.queryByRole('button', { name: /Scratch Italy on the globe/i })
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/to unlock/i)).not.toBeInTheDocument();
   });
 
   it('saves encoded strokes <= 32 KB on coin release after dragging over under-foil country', async () => {
@@ -648,10 +636,9 @@ describe('AtlasPage', () => {
       ).toBeInTheDocument();
     });
 
-    // Rolled back to 2 waiting under foil with header dot and coin count intact
     expect(
       screen.getByRole('button', {
-        name: 'Atlas (2 countries waiting under foil)',
+        name: 'Atlas (2 countries to unlock)',
       })
     ).toBeInTheDocument();
     expect(
@@ -718,16 +705,13 @@ describe('AtlasPage', () => {
       screen.getByRole('progressbar', { name: 'Italy' }).getAttribute('aria-valuenow')
     );
 
-    // Reveal IT (pending, will reject)
     fireEvent.click(screen.getByRole('button', { name: 'Reveal for me' }));
 
-    // Next scratchable country becomes NO -> reveal NO concurrently (will resolve)
     await waitFor(() => {
       expect(screen.getByRole('progressbar', { name: 'Norway' })).toBeInTheDocument();
     });
     fireEvent.click(screen.getByRole('button', { name: 'Reveal for me' }));
 
-    // NO resolves first, then IT rejects
     resolveNorway();
     rejectItaly(new Error('IT reveal failed'));
 
@@ -737,10 +721,9 @@ describe('AtlasPage', () => {
       ).toBeInTheDocument();
     });
 
-    // NO stays Scratched, IT rolls back to UnderFoil (1 waiting)
     expect(
       screen.getByRole('button', {
-        name: 'Atlas (1 country waiting under foil)',
+        name: 'Atlas (1 country to unlock)',
       })
     ).toBeInTheDocument();
     expect(
@@ -750,7 +733,6 @@ describe('AtlasPage', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Open Norway in journal' })).toBeInTheDocument();
 
-    // IT unsaved strokes and progress survived hydration without being wiped
     const restoredBar = screen.getByRole('progressbar', { name: 'Italy' });
     expect(Number(restoredBar.getAttribute('aria-valuenow'))).toBe(progressBeforeReveal);
     expect(lastRenderedStrokesByCode.get('IT')?.length).toBeGreaterThan(0);
@@ -761,14 +743,12 @@ describe('AtlasPage', () => {
 
     renderAtlasPage('/atlas');
 
-    // Initial map mount emits pins
     expect(await screen.findByRole('button', { name: 'Fly to Norway' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Open Austria in journal' })).toBeInTheDocument();
 
-    // Leave Map -> Journal via header Journal button
     fireEvent.click(screen.getByRole('button', { name: 'Journal' }));
     await waitFor(() => {
-      expect(screen.getByTestId('journal-book')).toBeInTheDocument();
+      expect(screen.getByTestId('book')).toBeInTheDocument();
     });
 
     // Suppress snapshot emission on remount to verify no stale pins flash

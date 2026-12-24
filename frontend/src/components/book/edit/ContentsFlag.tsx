@@ -1,0 +1,16 @@
+import { ListOrdered } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { PageFlagFrame } from './PageFlagFrame';
+
+export function ContentsFlag() {
+  const { t } = useTranslation();
+  return (
+    <PageFlagFrame testId="contents-flag">
+      <b className="shrink-0 font-numeric text-[13px] font-semibold tracking-[0.02em] text-[var(--book-ink)]">{t('book.tabs.contents')}</b>
+      <span className="flex min-w-0 items-center gap-1 border-0 border-l border-solid border-[var(--book-rule-strong)] pl-2">
+        <ListOrdered aria-hidden="true" width={12} height={12} className="shrink-0" />
+        <span className="truncate">{t('book.contents.listsItself')}</span>
+      </span>
+    </PageFlagFrame>
+  );
+}

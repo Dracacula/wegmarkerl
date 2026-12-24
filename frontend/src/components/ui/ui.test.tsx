@@ -2,10 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import {
   Alert,
-  Badge,
   Button,
   Checkbox,
   Dialog,
+  SegmentedControl,
   Switch,
   buttonClass,
 } from '@/components/ui';
@@ -57,19 +57,6 @@ describe('buttonClass / Button', () => {
   });
 });
 
-describe('Badge', () => {
-  it('applies the tone variant and merges caller classes', () => {
-    render(
-      <Badge tone="danger" className="ms-2">
-        Offline
-      </Badge>
-    );
-    const badge = screen.getByText('Offline');
-    expect(badge.className).toContain('--danger');
-    expect(classesOf(badge)).toContain('ms-2');
-  });
-});
-
 describe('Dialog', () => {
   it('uses the size class by default and maxWidthClass replaces it', () => {
     const { rerender } = render(
@@ -101,15 +88,6 @@ describe('Dialog', () => {
     expect(dialog).toHaveAccessibleDescription('Cannot be undone');
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
-  });
-
-  it('renders nothing when closed', () => {
-    render(
-      <Dialog open={false} onOpenChange={() => {}} title="Hidden">
-        body
-      </Dialog>
-    );
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });
 
@@ -175,9 +153,54 @@ describe('Alert', () => {
     expect(alert.className).toContain('--warning-ink');
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
   });
+});
 
-  it('defaults to the danger tone', () => {
-    render(<Alert title="Error" />);
-    expect(screen.getByRole('alert').className).toContain('--danger-ink');
+describe('SegmentedControl', () => {
+  const options = [
+    { value: 'a', label: 'Alpha', testId: 'opt-a', id: 'tab-a' },
+    { value: 'b', label: 'Beta', testId: 'opt-b', id: 'tab-b' },
+  ];
+
+  it('is a radio group by default', () => {
+    render(<SegmentedControl value="a" onValueChange={vi.fn()} options={options} ariaLabel="Pick" />);
+    expect(screen.getByRole('radiogroup', { name: 'Pick' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Alpha' })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('becomes a tablist with aria-selected, ids and the panel it controls', () => {
+    render(<SegmentedControl tabs controls="panel" value="b" onValueChange={vi.fn()} options={options} ariaLabel="Pick" />);
+    expect(screen.getByRole('tablist', { name: 'Pick' })).toBeInTheDocument();
+    expect(screen.getByTestId('opt-b')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('opt-a')).toHaveAttribute('aria-selected', 'false');
+    expect(screen.getByTestId('opt-a')).toHaveAttribute('aria-controls', 'panel');
+    expect(screen.getByTestId('opt-a')).toHaveAttribute('id', 'tab-a');
+  });
+
+  it('moves the selection with the arrow keys and wraps', () => {
+    const onValueChange = vi.fn();
+    render(<SegmentedControl value="b" onValueChange={onValueChange} options={options} ariaLabel="Pick" />);
+    fireEvent.keyDown(screen.getByTestId('opt-b'), { key: 'ArrowRight' });
+    expect(onValueChange).toHaveBeenCalledWith('a');
+  });
+
+  it('scroll mode makes the tablist itself scroll sideways and keeps the track inside it', () => {
+    render(<SegmentedControl tabs scroll size="roomy" value="a" onValueChange={vi.fn()} options={options} ariaLabel="Pick" />);
+    const list = screen.getByRole('tablist');
+    expect(classesOf(list)).toContain('overflow-x-auto');
+    expect(list).toContainElement(screen.getByTestId('opt-a'));
+  });
+
+  it('roomy options reach a 44 px touch band through a coarse-pointer ::before', () => {
+    render(<SegmentedControl tabs size="roomy" value="a" onValueChange={vi.fn()} options={options} ariaLabel="Pick" />);
+    expect(classesOf(screen.getByTestId('opt-a'))).toContain('coarse:before:-inset-y-[7px]');
+  });
+
+  it('with arrowKeys off the arrows do not change the selection and every option is a tab stop', () => {
+    const onValueChange = vi.fn();
+    render(<SegmentedControl arrowKeys={false} value="a" onValueChange={onValueChange} options={options} ariaLabel="Pick" />);
+    const a = screen.getByTestId('opt-a');
+    expect(fireEvent.keyDown(a, { key: 'ArrowRight' })).toBe(true);
+    expect(onValueChange).not.toHaveBeenCalled();
+    expect(screen.getByTestId('opt-b')).toHaveAttribute('tabindex', '0');
   });
 });

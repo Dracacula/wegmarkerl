@@ -1,0 +1,193 @@
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import '../pointerEvent.testutil';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { setAppLocale } from '@/i18n';
+import type { JournalBookDto, JournalResponseDto } from '@/lib/types';
+import { REDUCED_FADE_MS } from '../config/motion';
+import { defaultBookDocument } from '../domain/bookDocument';
+import type { JournalElement, JournalPageDocV2 } from '../domain/chapterDocument';
+import { datedTrip, renderJournalBook, stubViewport } from '../bookHarness.testutil';
+
+const mocks = vi.hoisted(() => ({ journal: vi.fn(), book: vi.fn() }));
+
+vi.mock('@/lib/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/api')>();
+  return { ...actual, api: { ...actual.api, atlas: { ...actual.api.atlas, journal: mocks.journal, book: mocks.book } } };
+});
+vi.mock('@/components/atlas/countriesData', () => ({ loadCountriesData: () => new Promise(() => {}), loadedCountriesData: () => null }));
+vi.mock('./mapPlate', () => ({ drawJournalMapPlate: vi.fn() }));
+
+beforeAll(() => setAppLocale('en'));
+
+const TODAY = '2026-06-15';
+const TRIP_A = '00000000-0000-4000-8000-0000000000a1';
+const TRIP_B = '00000000-0000-4000-8000-0000000000b1';
+const DAY_A0 = '00000000-0000-4000-8000-0000000000a2';
+const DAY_A1 = '00000000-0000-4000-8000-0000000000a3';
+const DAY_B0 = '00000000-0000-4000-8000-0000000000b2';
+
+const photo = { id: 'photo-1', type: 'photo', attachmentId: 'att-1', frame: 'clean', x: 10, y: 30, w: 60, h: 40, rotation: 0, zIndex: 1 } as JournalElement;
+
+const pageDoc = (id: string, kind: JournalPageDocV2['kind'], dayId?: string, dayNumber?: number, elements: JournalElement[] = []) =>
+  ({ id, kind, ...(dayId ? { dayId, dayNumber } : {}), arrangedBy: 'auto', elements }) as JournalPageDocV2;
+
+function journal(today = TODAY): JournalResponseDto {
+  return {
+    trips: [
+      datedTrip(TRIP_A, 'Trip A', [[DAY_A0, '2026-06-14'], [DAY_A1, TODAY]], [pageDoc('a-op', 'opener'), pageDoc('a-d0', 'day', DAY_A0, 1, [photo]), pageDoc('a-d1', 'day', DAY_A1, 2)]),
+      datedTrip(TRIP_B, 'Trip B', [[DAY_B0, '2026-09-01']], [pageDoc('b-op', 'opener'), pageDoc('b-d0', 'day', DAY_B0, 1)]),
+    ],
+    scratchedCount: 0, underFoilCount: 0, today,
+  };
+}
+
+const bookDto: JournalBookDto = { documentJson: JSON.stringify(defaultBookDocument()), revision: 1, updatedAt: null };
+
+async function mounted(tripId?: string) {
+  renderJournalBook({ initialTripId: tripId });
+  await screen.findByTestId('book');
+}
+
+const LAYERS = '[data-testid="book-parked"], [data-testid="book-turn"], [data-testid="book-board"], [data-testid="book-fade"]';
+const pageKeys = () => screen.getAllByTestId('book-page').filter((el) => !el.closest(LAYERS)).map((el) => el.getAttribute('data-page-key'));
+const afterFade = () => new Promise((resolve) => setTimeout(resolve, REDUCED_FADE_MS + 60));
+const settled = (expected: unknown[]) => waitFor(() => expect(pageKeys()).toEqual(expected));
+const openSheet = () => {
+  fireEvent.click(screen.getByTestId('page-counter'));
+  return screen.getByTestId('page-sheet');
+};
+const jumpTo = (railIndex: number) => fireEvent.click(within(openSheet()).getAllByTestId('page-rail-item')[railIndex]);
+
+describe('reading chrome', () => {
+  beforeEach(() => {
+    mocks.journal.mockResolvedValue(journal());
+    mocks.book.mockResolvedValue(bookDto);
+  });
+  afterEach(() => vi.clearAllMocks());
+
+  describe('today ribbon', () => {
+    it('is a shortcut to the page of the server date from any other page, and none on that page', async () => {
+      stubViewport({ desktop: true, reducedMotion: true });
+      await mounted(TRIP_A);
+      const shortcut = screen.getByRole('button', { name: 'Today: Day 2' });
+      const band = screen.getByTestId('today-ribbon-band');
+      fireEvent.click(shortcut);
+      await settled([`${TRIP_A}:a-d1`, `padding-${TRIP_B}`]);
+      expect(screen.queryByTestId('today-ribbon')).toBeNull();
+      expect(screen.getByTestId('today-ribbon-band')).toBe(band);
+      expect(screen.getByTestId('today-ribbon-label')).toHaveTextContent('Today: Day 2');
+    });
+
+    it.each(['2026-07-01', '2000-01-01'])('is absent from a book without a page for %s', async (today) => {
+      mocks.journal.mockResolvedValue(journal(today));
+      stubViewport({ desktop: true, reducedMotion: true });
+      await mounted(TRIP_A);
+      fireEvent.keyDown(window, { key: 'ArrowRight' });
+      await settled([`${TRIP_A}:a-d1`, `padding-${TRIP_B}`]);
+      expect(screen.queryByTestId('today-ribbon-band')).toBeNull();
+    });
+  });
+
+  describe('page counter and sheet', () => {
+    it('counts the page in its chapter, marks it in the rail and outlines upcoming pages; tapping jumps and closes', async () => {
+      stubViewport({ desktop: false, reducedMotion: true });
+      await mounted(TRIP_B);
+      expect(screen.getByTestId('page-counter')).toHaveTextContent('1/2');
+      const items = within(openSheet()).getAllByTestId('page-rail-item');
+      expect(items).toHaveLength(2);
+      expect(items[0]).toHaveAttribute('aria-current', 'page');
+      expect(items[1]).not.toHaveAttribute('aria-current');
+      expect(items[0]).toHaveAttribute('data-upcoming', 'false');
+      expect(items[1]).toHaveAttribute('data-upcoming', 'true');
+
+      fireEvent.click(items[1]);
+      await settled([`${TRIP_B}:b-d0`]);
+      expect(screen.queryByTestId('page-sheet')).toBeNull();
+      expect(screen.getByTestId('page-counter')).toHaveTextContent('2/2');
+    });
+
+    it('lists the opener, then the pages; a day without a number takes its page number and a custom page names itself', async () => {
+      const odd = datedTrip(TRIP_A, 'Trip A', [[DAY_A0, '2026-06-14'], [DAY_A1, TODAY]], [
+        pageDoc('a-op', 'opener'),
+        pageDoc('a-d0', 'day', DAY_A0, 1),
+        pageDoc('a-c', 'custom'),
+        { ...pageDoc('a-d1', 'day', DAY_A1), dayNumber: null } as JournalPageDocV2,
+      ]);
+      odd.days![1].dayNumber = null as unknown as number;
+      mocks.journal.mockResolvedValue({ ...journal(), trips: [odd] });
+      stubViewport({ desktop: false, reducedMotion: true });
+      await mounted(TRIP_A);
+      const items = within(openSheet()).getAllByTestId('page-rail-item');
+      expect(items.map((item) => item.getAttribute('aria-label'))).toEqual(['Chapter opener', 'Day 1', 'Custom page 4', 'Page 5']);
+      expect(items[3]).toHaveTextContent('5');
+    });
+
+    it('is not drawn on a desktop spread', async () => {
+      stubViewport({ desktop: true, reducedMotion: true });
+      await mounted(TRIP_A);
+      expect(screen.queryByTestId('page-counter')).toBeNull();
+    });
+
+    it('Contents jumps to the contents page', async () => {
+      stubViewport({ desktop: false, reducedMotion: true });
+      await mounted(TRIP_A);
+      openSheet();
+      fireEvent.click(screen.getByTestId('page-sheet-contents'));
+      await settled(['contents-0']);
+      expect(within(screen.getByTestId('phone-header')).getByTestId('page-counter')).toHaveAccessibleName('Pages');
+    });
+
+    it('Chapters lists the chapters and opens the one chosen', async () => {
+      stubViewport({ desktop: false, reducedMotion: true });
+      await mounted(TRIP_A);
+      openSheet();
+      fireEvent.click(screen.getByTestId('page-sheet-chapters'));
+      const sheet = screen.getByRole('dialog');
+      expect(within(sheet).getAllByRole('button').map((b) => b.textContent)).toEqual(expect.arrayContaining(['Contents', 'Trip A', 'Trip B']));
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Trip B' }));
+      await settled([`${TRIP_B}:b-op`]);
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+
+    it('holds the quick add for today as an icon-only button in the phone header, and the desk bar no longer does', async () => {
+      stubViewport({ desktop: false, reducedMotion: true });
+      await mounted(TRIP_A);
+      const add = within(screen.getByTestId('phone-header')).getByTestId('quick-add-open');
+      expect(add.textContent).toBe('');
+      expect(add).toHaveAccessibleName(/add/i);
+      expect(screen.getAllByTestId('quick-add-open')).toHaveLength(1);
+    });
+  });
+
+  describe('swipes on photos', () => {
+    it('a horizontal swipe that starts on a photo turns the page in read mode', async () => {
+      stubViewport({ desktop: false, reducedMotion: true });
+      await mounted(TRIP_A);
+      jumpTo(1);
+      await settled([`${TRIP_A}:a-d0`]);
+      await afterFade();
+      const trigger = within(screen.getByTestId('book')).getByRole('button', { name: 'Open photo' });
+      const book = screen.getByTestId('book');
+      fireEvent.pointerDown(trigger, { pointerId: 4, pointerType: 'touch', clientX: 300, clientY: 300, button: 0 });
+      fireEvent.pointerMove(book, { pointerId: 4, clientX: 200, clientY: 300 });
+      await settled([`${TRIP_A}:a-d1`]);
+      fireEvent.pointerUp(book, { pointerId: 4 });
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('a tap on a photo still opens it', async () => {
+      stubViewport({ desktop: false, reducedMotion: true });
+      await mounted(TRIP_A);
+      jumpTo(1);
+      await settled([`${TRIP_A}:a-d0`]);
+      await afterFade();
+      const trigger = within(screen.getByTestId('book')).getByRole('button', { name: 'Open photo' });
+      const book = screen.getByTestId('book');
+      fireEvent.pointerDown(trigger, { pointerId: 5, pointerType: 'touch', clientX: 300, clientY: 300, button: 0 });
+      fireEvent.pointerUp(book, { pointerId: 5 });
+      fireEvent.click(trigger);
+      expect(await screen.findByRole('dialog')).toBeInTheDocument();
+      expect(pageKeys()).toEqual([`${TRIP_A}:a-d0`]);
+    });
+  });
+});

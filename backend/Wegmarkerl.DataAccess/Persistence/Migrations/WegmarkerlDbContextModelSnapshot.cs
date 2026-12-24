@@ -17,7 +17,7 @@ namespace Wegmarkerl.DataAccess.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.0")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -299,6 +299,95 @@ namespace Wegmarkerl.DataAccess.Persistence.Migrations
                     b.ToTable("group_packing_items", (string)null);
                 });
 
+            modelBuilder.Entity("Wegmarkerl.Entities.JournalBook", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DocumentJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("journal_books", (string)null);
+                });
+
+            modelBuilder.Entity("Wegmarkerl.Entities.JournalChapter", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CopyCausedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CopyReason")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DocumentJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("OwnerUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SchemaVersion")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("TripId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerUserId");
+
+                    b.HasIndex("TripId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_journal_chapters_TripId_Shared")
+                        .HasFilter("\"OwnerUserId\" IS NULL");
+
+                    b.HasIndex("TripId", "OwnerUserId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_journal_chapters_TripId_OwnerUserId")
+                        .HasFilter("\"OwnerUserId\" IS NOT NULL AND \"State\" = 'Active'");
+
+                    b.HasIndex(new[] { "TripId", "OwnerUserId" }, "IX_journal_chapters_TripId_OwnerUserId_Waiting")
+                        .IsUnique()
+                        .HasFilter("\"State\" = 'Waiting'");
+
+                    b.ToTable("journal_chapters", (string)null);
+                });
+
             modelBuilder.Entity("Wegmarkerl.Entities.JournalNote", b =>
                 {
                     b.Property<Guid>("TripId")
@@ -508,11 +597,17 @@ namespace Wegmarkerl.DataAccess.Persistence.Migrations
                     b.Property<DateTimeOffset?>("ExpiresAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("IncludeJournal")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("IncludePrivateNotes")
                         .HasColumnType("boolean");
 
                     b.Property<bool>("IncludeTickets")
                         .HasColumnType("boolean");
+
+                    b.Property<Guid?>("JournalChapterId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("Label")
                         .IsRequired()
@@ -544,6 +639,8 @@ namespace Wegmarkerl.DataAccess.Persistence.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("JournalChapterId");
 
                     b.HasIndex("Token")
                         .IsUnique();
@@ -654,6 +751,9 @@ namespace Wegmarkerl.DataAccess.Persistence.Migrations
                     b.Property<int>("RowVersion")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("SharedJournalEnabled")
+                        .HasColumnType("boolean");
+
                     b.Property<DateOnly?>("StartDate")
                         .HasColumnType("date");
 
@@ -703,6 +803,43 @@ namespace Wegmarkerl.DataAccess.Persistence.Migrations
                     b.HasIndex("TripId", "SortOrder");
 
                     b.ToTable("trip_days", (string)null);
+                });
+
+            modelBuilder.Entity("Wegmarkerl.Entities.TripDayWeather", b =>
+                {
+                    b.Property<Guid>("TripDayId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CapturedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Condition")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<string>("LocationLabel")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<int?>("PrecipitationProbability")
+                        .HasColumnType("integer");
+
+                    b.Property<double>("TempMaxC")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("TempMinC")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("WindSpeedKmh")
+                        .HasColumnType("double precision");
+
+                    b.HasKey("TripDayId");
+
+                    b.ToTable("trip_day_weather", (string)null);
                 });
 
             modelBuilder.Entity("Wegmarkerl.Entities.TripEmailInvitation", b =>
@@ -790,6 +927,14 @@ namespace Wegmarkerl.DataAccess.Persistence.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset>("AddedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("JournalState")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset?>("JournalStateChangedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Role")
@@ -1036,6 +1181,35 @@ namespace Wegmarkerl.DataAccess.Persistence.Migrations
                     b.Navigation("Trip");
                 });
 
+            modelBuilder.Entity("Wegmarkerl.Entities.JournalBook", b =>
+                {
+                    b.HasOne("Wegmarkerl.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Wegmarkerl.Entities.JournalChapter", b =>
+                {
+                    b.HasOne("Wegmarkerl.Entities.User", "OwnerUser")
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("Wegmarkerl.Entities.Trip", "Trip")
+                        .WithMany("JournalChapters")
+                        .HasForeignKey("TripId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("OwnerUser");
+
+                    b.Navigation("Trip");
+                });
+
             modelBuilder.Entity("Wegmarkerl.Entities.JournalNote", b =>
                 {
                     b.HasOne("Wegmarkerl.Entities.TripMember", null)
@@ -1123,11 +1297,18 @@ namespace Wegmarkerl.DataAccess.Persistence.Migrations
 
             modelBuilder.Entity("Wegmarkerl.Entities.ShareLink", b =>
                 {
+                    b.HasOne("Wegmarkerl.Entities.JournalChapter", "JournalChapter")
+                        .WithMany()
+                        .HasForeignKey("JournalChapterId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Wegmarkerl.Entities.Trip", "Trip")
                         .WithMany("ShareLinks")
                         .HasForeignKey("TripId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("JournalChapter");
 
                     b.Navigation("Trip");
                 });
@@ -1152,6 +1333,17 @@ namespace Wegmarkerl.DataAccess.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Trip");
+                });
+
+            modelBuilder.Entity("Wegmarkerl.Entities.TripDayWeather", b =>
+                {
+                    b.HasOne("Wegmarkerl.Entities.TripDay", "TripDay")
+                        .WithOne("Weather")
+                        .HasForeignKey("Wegmarkerl.Entities.TripDayWeather", "TripDayId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("TripDay");
                 });
 
             modelBuilder.Entity("Wegmarkerl.Entities.TripEmailInvitation", b =>
@@ -1244,6 +1436,8 @@ namespace Wegmarkerl.DataAccess.Persistence.Migrations
 
                     b.Navigation("Invites");
 
+                    b.Navigation("JournalChapters");
+
                     b.Navigation("Members");
 
                     b.Navigation("ShareLinks");
@@ -1254,6 +1448,8 @@ namespace Wegmarkerl.DataAccess.Persistence.Migrations
                     b.Navigation("Legs");
 
                     b.Navigation("Stops");
+
+                    b.Navigation("Weather");
                 });
 
             modelBuilder.Entity("Wegmarkerl.Entities.User", b =>

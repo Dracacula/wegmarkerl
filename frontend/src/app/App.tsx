@@ -1,8 +1,10 @@
 import React, { Suspense, lazy, useSyncExternalStore } from 'react';
 import {
-  BrowserRouter,
+  createBrowserRouter,
+  type RouteObject,
   Navigate,
   Route,
+  RouterProvider,
   Routes,
   useLocation,
   useParams,
@@ -12,6 +14,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { RefreshCw, X } from 'lucide-react';
 import { queryClient } from '@/lib/queryClient';
+import { journalPath } from '@/lib/routes';
 import { safeReturnUrl } from '@/lib/safeUrl';
 import {
   applyPwaUpdate,
@@ -26,20 +29,27 @@ import { AuthPage } from '@/pages/AuthPage';
 import { InviteAcceptPage } from '@/pages/InviteAcceptPage';
 import { ResetPasswordPage } from '@/pages/ResetPasswordPage';
 import { TripsDashboard } from '@/pages/TripsDashboard';
-import { TripWorkspace } from '@/pages/TripWorkspace';
-import { SharedTripViewer } from '@/pages/SharedTripViewer';
-import { AdminSettingsPage } from '@/pages/AdminSettingsPage';
 import { ErrorBoundary } from './ErrorBoundary';
 
 const AtlasPage = lazy(() => import('@/pages/AtlasPage'));
+const JournalPage = lazy(() => import('@/pages/JournalPage'));
+const TripWorkspace = lazy(() => import('@/pages/TripWorkspace').then((m) => ({ default: m.TripWorkspace })));
+const SharedTripViewer = lazy(() => import('@/pages/SharedTripViewer').then((m) => ({ default: m.SharedTripViewer })));
+const AdminSettingsPage = lazy(() => import('@/pages/AdminSettingsPage').then((m) => ({ default: m.AdminSettingsPage })));
 
-function AtlasRouteFallback() {
+function AppLoading({ labelKey = 'app.loading' }: { labelKey?: string }) {
   const { t } = useTranslation();
   return (
     <div className="min-h-[100dvh] flex items-center justify-center text-sm text-[var(--ink-muted)] bg-[var(--canvas)]">
-      {t('atlas.loading')}
+      {t(labelKey)}
     </div>
   );
+}
+
+/** The sign-in check empties the query cache without a session, which would strand a request the page has already sent. */
+function AfterSignInCheck({ children }: { children: React.ReactNode }) {
+  const { loading } = useAuth();
+  return loading ? <AppLoading /> : children;
 }
 
 function RequireAuth({
@@ -50,16 +60,9 @@ function RequireAuth({
   requireAdmin?: boolean;
 }) {
   const { user, loading } = useAuth();
-  const { t } = useTranslation();
   const location = useLocation();
 
-  if (loading) {
-    return (
-      <div className="min-h-[100dvh] flex items-center justify-center text-sm text-[var(--ink-muted)] bg-[var(--canvas)]">
-        {t('app.loading')}
-      </div>
-    );
-  }
+  if (loading) return <AppLoading />;
 
   if (!user) {
     return (
@@ -103,10 +106,17 @@ function LegacyInviteRedirect() {
   );
 }
 
+function LegacyJournalRedirect() {
+  const { tripId } = useParams<{ tripId?: string }>();
+  return (
+    <Navigate to={journalPath(tripId)} replace />
+  );
+}
+
 function AppRoutes() {
   return (
     <Routes>
-      <Route path="/s/:token" element={<SharedTripViewer />} />
+      <Route path="/s/:token" element={<AfterSignInCheck><Suspense fallback={<AppLoading />}><SharedTripViewer /></Suspense></AfterSignInCheck>} />
 
       <Route path="/login" element={<LoginRoute />} />
       <Route path="/invite/:token" element={<InviteAcceptPage />} />
@@ -126,7 +136,9 @@ function AppRoutes() {
         path="/trips/:tripId"
         element={
           <RequireAuth>
-            <TripWorkspace />
+            <Suspense fallback={<AppLoading />}>
+              <TripWorkspace />
+            </Suspense>
           </RequireAuth>
         }
       />
@@ -134,37 +146,41 @@ function AppRoutes() {
         path="/atlas"
         element={
           <RequireAuth>
-            <Suspense fallback={<AtlasRouteFallback />}>
+            <Suspense fallback={<AppLoading labelKey="atlas.loading" />}>
               <AtlasPage />
             </Suspense>
           </RequireAuth>
         }
       />
       <Route
-        path="/atlas/journal"
+        path="/journal"
         element={
           <RequireAuth>
-            <Suspense fallback={<AtlasRouteFallback />}>
-              <AtlasPage />
+            <Suspense fallback={<AppLoading labelKey="atlas.loading" />}>
+              <JournalPage />
             </Suspense>
           </RequireAuth>
         }
       />
       <Route
-        path="/atlas/journal/:tripId"
+        path="/journal/:tripId"
         element={
           <RequireAuth>
-            <Suspense fallback={<AtlasRouteFallback />}>
-              <AtlasPage />
+            <Suspense fallback={<AppLoading labelKey="atlas.loading" />}>
+              <JournalPage />
             </Suspense>
           </RequireAuth>
         }
       />
+      <Route path="/atlas/journal" element={<Navigate to="/journal" replace />} />
+      <Route path="/atlas/journal/:tripId" element={<LegacyJournalRedirect />} />
       <Route
         path="/admin"
         element={
           <RequireAuth requireAdmin>
-            <AdminSettingsPage />
+            <Suspense fallback={<AppLoading />}>
+              <AdminSettingsPage />
+            </Suspense>
           </RequireAuth>
         }
       />
@@ -219,6 +235,20 @@ function PwaUpdateBanner() {
   );
 }
 
+// `useBlocker` (unsaved-work guard) needs a data router. Keep ErrorBoundary inside the route: the router's own
+// boundary would otherwise catch render and lazy-chunk errors.
+export const appRouteObjects: RouteObject[] = [
+  {
+    path: '*',
+    element: (
+      <ErrorBoundary>
+        <AppRoutes />
+      </ErrorBoundary>
+    ),
+  },
+];
+const router = createBrowserRouter(appRouteObjects);
+
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
@@ -226,9 +256,7 @@ export function App() {
         <ToastProvider>
           <AuthProvider>
             <ErrorBoundary>
-              <BrowserRouter>
-                <AppRoutes />
-              </BrowserRouter>
+              <RouterProvider router={router} />
               <PwaUpdateBanner />
             </ErrorBoundary>
           </AuthProvider>

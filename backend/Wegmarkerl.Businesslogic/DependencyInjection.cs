@@ -23,6 +23,7 @@ public static class DependencyInjection
         var uploadsRoot = configuration["Storage:UploadsPath"] ?? Path.Combine(AppContext.BaseDirectory, "data", "uploads");
         services.AddSingleton(new LocalFileStorageOptions { RootPath = uploadsRoot });
         services.AddSingleton<IFileStorage, LocalFileStorage>();
+        services.AddSingleton<PhotoRenditions>();
 
         var tilesRoot = configuration["Storage:TilesPath"] ?? Path.Combine(AppContext.BaseDirectory, "data", "tiles");
         services.AddSingleton(new SelfHostedTilesOptions { RootPath = tilesRoot });
@@ -92,14 +93,23 @@ public static class DependencyInjection
         services.AddScoped<StopReorderService>();
         services.AddScoped<AttachmentService>();
         services.AddScoped<ShareProjectionService>();
+        services.AddScoped<JournalShareLinkService>();
         services.AddSingleton<ShareTokenCache>();
         services.AddScoped<GeocodingService>();
+        services.AddScoped<DayWeatherRecorder>();
         services.AddScoped<WeatherService>();
+        services.AddSingleton<DayWeatherCaptureService>();
+        services.AddHostedService(sp => sp.GetRequiredService<DayWeatherCaptureService>());
         services.AddScoped<BackupService>();
         services.AddScoped<PackingListService>();
         services.AddScoped<PackingFillService>();
         services.AddScoped<GroupPackingService>();
         services.AddScoped<CountryCodeBackfillService>();
+        services.AddScoped<JournalService>();
+        services.AddScoped<JournalMembershipService>();
+        services.AddScoped<JournalArchiveService>();
+        services.AddScoped<JournalReadService>();
+        services.AddScoped<JournalBookService>();
         services.AddScoped<AtlasService>();
 
         return services;

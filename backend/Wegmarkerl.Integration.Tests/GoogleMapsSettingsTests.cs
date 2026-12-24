@@ -64,7 +64,7 @@ public sealed class GoogleMapsSettingsTests
         (await admin.GetFromJsonAsync<AdminSettingsDto>("/api/admin/settings", JsonOptions))!;
 
     [Fact]
-    public async Task Defaults_AreOsmRoadmapWithoutKey()
+    public async Task Defaults_AreOsmRoadmapWithoutKeyAtZoom19_AndTheZoomIsSavedAndPublished()
     {
         using var factory = new WegmarkerlWebApplicationFactory();
         using var admin = factory.CreateCookieClient();
@@ -79,17 +79,7 @@ public sealed class GoogleMapsSettingsTests
         var pub = await anon.GetFromJsonAsync<PublicConfigDto>("/api/config", JsonOptions);
         Assert.Equal("osm", pub!.MapProvider);
         Assert.Equal("roadmap", pub.GoogleMapType);
-    }
 
-    [Fact]
-    public async Task TileMaxZoom_DefaultsTo19AndIsSavedAndPublished()
-    {
-        using var factory = new WegmarkerlWebApplicationFactory();
-        using var admin = factory.CreateCookieClient();
-        using var anon = factory.CreateCookieClient();
-        await RegisterAdminAsync(admin, "maps-maxzoom@wegmarkerl.test");
-
-        var s = await GetSettingsAsync(admin);
         Assert.Equal(19, s.TileMaxZoom);
         Assert.Equal(19, (await anon.GetFromJsonAsync<PublicConfigDto>("/api/config", JsonOptions))!.TileMaxZoom);
 
@@ -99,46 +89,30 @@ public sealed class GoogleMapsSettingsTests
         Assert.Equal(17, (await anon.GetFromJsonAsync<PublicConfigDto>("/api/config", JsonOptions))!.TileMaxZoom);
     }
 
-    [Theory]
-    [InlineData(0)]
-    [InlineData(23)]
-    public async Task TileMaxZoom_OutsideOneTo22_Rejected(int zoom)
-    {
-        using var factory = new WegmarkerlWebApplicationFactory();
-        using var admin = factory.CreateCookieClient();
-        await RegisterAdminAsync(admin, $"maps-maxzoom-{zoom}@wegmarkerl.test");
-        var s = await GetSettingsAsync(admin);
-
-        var resp = await admin.PutAsJsonAsync("/api/admin/settings", ToUpdate(s, tileMaxZoom: zoom));
-        Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
-    }
-
     [Fact]
-    public async Task GoogleMap_RequiresApiKey()
+    public async Task InvalidMapSettings_AreRejected()
     {
         using var factory = new WegmarkerlWebApplicationFactory();
         using var admin = factory.CreateCookieClient();
-        await RegisterAdminAsync(admin, "maps-nokey@wegmarkerl.test");
+        await RegisterAdminAsync(admin, "maps-invalid@wegmarkerl.test");
         var s = await GetSettingsAsync(admin);
 
-        var resp = await admin.PutAsJsonAsync("/api/admin/settings", ToUpdate(s, mapProvider: "google"));
-        Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
-    }
+        var invalid = new (string Case, UpdateAdminSettingsRequest Request)[]
+        {
+            ("tile zoom 0", ToUpdate(s, tileMaxZoom: 0)),
+            ("tile zoom 23", ToUpdate(s, tileMaxZoom: 23)),
+            ("google map without key", ToUpdate(s, mapProvider: "google")),
+            ("unknown map provider", ToUpdate(s, mapProvider: "bing", googleMapType: "roadmap", googleApiKey: "AIza-test")),
+            ("unknown map type", ToUpdate(s, mapProvider: "google", googleMapType: "streetview", googleApiKey: "AIza-test")),
+            ("google routing on an OSM map", ToUpdate(s, mapProvider: "osm", googleApiKey: "AIza-test", routingProvider: "google", geocodingProvider: "photon")),
+            ("google geocoding on an OSM map", ToUpdate(s, mapProvider: "osm", googleApiKey: "AIza-test", routingProvider: "osrm", geocodingProvider: "google"))
+        };
 
-    [Theory]
-    [InlineData("bing", "roadmap")]
-    [InlineData("google", "streetview")]
-    public async Task UnknownMapProviderOrType_Rejected(string provider, string mapType)
-    {
-        using var factory = new WegmarkerlWebApplicationFactory();
-        using var admin = factory.CreateCookieClient();
-        await RegisterAdminAsync(admin, $"maps-bad-{provider}-{mapType}@wegmarkerl.test");
-        var s = await GetSettingsAsync(admin);
-
-        var resp = await admin.PutAsJsonAsync(
-            "/api/admin/settings",
-            ToUpdate(s, mapProvider: provider, googleMapType: mapType, googleApiKey: "AIza-test"));
-        Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
+        foreach (var (name, request) in invalid)
+        {
+            var resp = await admin.PutAsJsonAsync("/api/admin/settings", request);
+            Assert.Equal((name, HttpStatusCode.BadRequest), (name, resp.StatusCode));
+        }
     }
 
     [Fact]
@@ -178,7 +152,7 @@ public sealed class GoogleMapsSettingsTests
     }
 
     [Fact]
-    public async Task FailedKeyCheck_Returns400WithFieldCodeAndApi_AndSavesNothing()
+    public async Task FailedKeyCheck_Returns400AndSavesNothing_WhileUsedUpQuotaSavesAndWarns()
     {
         using var factory = new WegmarkerlWebApplicationFactory();
         using var admin = factory.CreateCookieClient();
@@ -198,21 +172,13 @@ public sealed class GoogleMapsSettingsTests
         var after = await GetSettingsAsync(admin);
         Assert.Equal("osm", after.MapProvider);
         Assert.False(after.GoogleApiKeyConfigured);
-    }
 
-    [Fact]
-    public async Task UsedUpQuota_SavesTheKeyAndWarns()
-    {
-        using var factory = new WegmarkerlWebApplicationFactory();
-        using var admin = factory.CreateCookieClient();
-        await RegisterAdminAsync(admin, "maps-keycheck-quota@wegmarkerl.test");
-        var s = await GetSettingsAsync(admin);
         factory.FakeKeyValidator.Problem = new GoogleKeyProblem("quota", "Routes API");
 
-        var resp = await admin.PutAsJsonAsync("/api/admin/settings", ToUpdate(s, mapProvider: "google", googleApiKey: "AIza-new"));
+        var quota = await admin.PutAsJsonAsync("/api/admin/settings", ToUpdate(after, mapProvider: "google", googleApiKey: "AIza-new"));
 
-        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
-        var saved = (await resp.Content.ReadFromJsonAsync<AdminSettingsDto>(JsonOptions))!;
+        Assert.Equal(HttpStatusCode.OK, quota.StatusCode);
+        var saved = (await quota.Content.ReadFromJsonAsync<AdminSettingsDto>(JsonOptions))!;
         Assert.Equal("quota", saved.GoogleKeyWarning);
         Assert.Equal("google", saved.MapProvider);
         Assert.True(saved.GoogleApiKeyConfigured);
@@ -248,21 +214,5 @@ public sealed class GoogleMapsSettingsTests
         Assert.Equal(HttpStatusCode.OK, (await admin.PutAsJsonAsync("/api/admin/settings",
             ToUpdate(osm, mapProvider: "google"))).StatusCode);
         Assert.Equal(["AIza-1", "AIza-1"], factory.FakeKeyValidator.CheckedKeys);
-    }
-
-    [Theory]
-    [InlineData("google", "photon")]
-    [InlineData("osrm", "google")]
-    public async Task GoogleRoutingOrGeocoding_RejectedWhileMapIsOsm(string routing, string geocoding)
-    {
-        using var factory = new WegmarkerlWebApplicationFactory();
-        using var admin = factory.CreateCookieClient();
-        await RegisterAdminAsync(admin, $"maps-tos-{routing}-{geocoding}@wegmarkerl.test");
-        var s = await GetSettingsAsync(admin);
-
-        var resp = await admin.PutAsJsonAsync(
-            "/api/admin/settings",
-            ToUpdate(s, mapProvider: "osm", googleApiKey: "AIza-test", routingProvider: routing, geocodingProvider: geocoding));
-        Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
     }
 }

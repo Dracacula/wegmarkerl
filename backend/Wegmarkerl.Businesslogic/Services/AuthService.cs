@@ -478,10 +478,36 @@ public sealed class AuthService(
             throw new ValidationException("You cannot delete your own account.");
         }
 
+        var (storageKeysToDelete, shareTokensToInvalidate) = await JournalChapterMoves.RunAsync(
+            db,
+            () => RemoveUserAsync(targetUserId, actingAdminId, cancellationToken),
+            cancellationToken);
+
+        foreach (var token in shareTokensToInvalidate)
+        {
+            shareTokenCache?.RememberInvalid(token);
+        }
+
+        foreach (var key in storageKeysToDelete)
+        {
+            try
+            {
+                await fileStorage.DeleteAsync(key, cancellationToken);
+            }
+            catch
+            {
+                // Best-effort cleanup after DB commit so one missing file does not abort remaining deletions.
+            }
+        }
+    }
+
+    private async Task<(List<string> StorageKeys, List<string> ShareTokens)> RemoveUserAsync(
+        Guid targetUserId,
+        Guid actingAdminId,
+        CancellationToken cancellationToken)
+    {
         var storageKeysToDelete = new List<string>();
         var shareTokensToInvalidate = new List<string>();
-
-        await using var tx = await db.BeginSerializableTransactionAsync(cancellationToken);
 
         var user = await db.Users.FirstOrDefaultAsync(u => u.Id == targetUserId, cancellationToken)
             ?? throw new NotFoundException("User not found.");
@@ -542,7 +568,10 @@ public sealed class AuthService(
                     .ThenBy(m => m.AddedAt)         // Oldest member tiebreaker
                     .ThenBy(m => m.UserId)
                     .First();
+                var previousRole = successor.Role;
                 successor.Role = TripRole.Owner;
+                await JournalChapterMoves.ApplyRoleChangeAsync(
+                    db, successor, previousRole, actingAdminId, DateTimeOffset.UtcNow, cancellationToken);
             }
         }
 
@@ -604,24 +633,7 @@ public sealed class AuthService(
 
         db.Users.Remove(user);
         await db.SaveChangesAsync(cancellationToken);
-        await tx.CommitAsync(cancellationToken);
-
-        foreach (var token in shareTokensToInvalidate)
-        {
-            shareTokenCache?.RememberInvalid(token);
-        }
-
-        foreach (var key in storageKeysToDelete)
-        {
-            try
-            {
-                await fileStorage.DeleteAsync(key, cancellationToken);
-            }
-            catch
-            {
-                // Best-effort cleanup after DB commit so one missing file does not abort remaining deletions.
-            }
-        }
+        return (storageKeysToDelete, shareTokensToInvalidate);
     }
 
     public async Task<ResetLinkDto> CreatePasswordResetLinkAsync(

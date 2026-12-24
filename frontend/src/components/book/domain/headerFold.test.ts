@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest';
+import { HEADER_FOLD } from '../config/headerFold';
+import { foldHeader, type FoldStep } from './headerFold';
+
+const CLEARANCE = 16;
+const GAP = 6;
+
+const AVAILABLE = { 1280: 414, 1100: 324, 1024: 286 } as const;
+
+interface Item {
+  id: string;
+  full: number;
+  icon: number;
+}
+
+function layout(items: readonly Item[]) {
+  const natural = items.reduce((sum, item) => sum + item.full, 0) + GAP * (items.length - 1);
+  const steps: FoldStep[] = HEADER_FOLD.order.flatMap((id) => {
+    const item = items.find((candidate) => candidate.id === id);
+    return item ? [{ id, saves: item.full - item.icon }] : [];
+  });
+  return { natural, steps };
+}
+
+const fixed = (id: string, width: number): Item => ({ id, full: width, icon: width });
+const EN = { status: { id: 'status', full: 61, icon: 22 }, quickRead: { id: 'mode', full: 108, icon: 32 }, share: { id: 'share', full: 82, icon: 32 } };
+const DE = { status: { id: 'status', full: 100, icon: 22 }, quickRead: { id: 'mode', full: 166, icon: 32 }, share: { id: 'share', full: 70, icon: 32 } };
+const designTools = [fixed('undo', 32), fixed('redo', 32), fixed('sep', 1)];
+const settings = fixed('settings', 32);
+const done = fixed('done', 32);
+
+const WIDTHS = [1280, 1100, 1024] as const;
+
+interface Row {
+  name: string;
+  items: Item[];
+  folded: [string[], string[], string[]];
+}
+
+const fold = (row: Row, index: number) => {
+  const { natural, steps } = layout(row.items);
+  return foldHeader({ available: AVAILABLE[WIDTHS[index]], natural, steps, clearance: CLEARANCE });
+};
+
+describe('foldHeader by window width', () => {
+  const rows: Row[] = [
+    { name: 'German, reading', items: [DE.status, DE.quickRead], folded: [[], [], ['status']] },
+    { name: 'English, reading, with Share and Chapter settings', items: [EN.status, EN.quickRead, EN.share, settings], folded: [[], [], ['status']] },
+    { name: 'German, reading, with Share and Chapter settings', items: [DE.status, DE.quickRead, DE.share, settings], folded: [[], ['status'], ['status', 'mode']] },
+    { name: 'German, designing, with Share', items: [DE.status, ...designTools, DE.share, done], folded: [[], [], ['status']] },
+  ];
+
+  for (const row of rows) {
+    it.each(WIDTHS.map((width, index) => [width, index] as const))(`${row.name} at %i px`, (_width, index) => {
+      expect(fold(row, index)).toEqual(row.folded[index]);
+    });
+  }
+});
+
+describe('foldHeader boundaries', () => {
+  const steps: FoldStep[] = [
+    { id: 'status', saves: 40 },
+    { id: 'mode', saves: 70 },
+    { id: 'share', saves: 50 },
+  ];
+
+  it('keeps everything when the group plus the clearance fits exactly', () => {
+    expect(foldHeader({ available: 216, natural: 200, steps, clearance: 16 })).toEqual([]);
+  });
+
+  it('folds Saved first when one pixel is missing', () => {
+    expect(foldHeader({ available: 215, natural: 200, steps, clearance: 16 })).toEqual(['status']);
+  });
+
+  it('folds in the approved order, one step at a time, and stops when it fits', () => {
+    expect(foldHeader({ available: 160 + 16, natural: 200, steps, clearance: 16 })).toEqual(['status']);
+    expect(foldHeader({ available: 90 + 16, natural: 200, steps, clearance: 16 })).toEqual(['status', 'mode']);
+    expect(foldHeader({ available: 40 + 16, natural: 200, steps, clearance: 16 })).toEqual(['status', 'mode', 'share']);
+  });
+
+  it('folds everything it can when there is no room at all', () => {
+    expect(foldHeader({ available: 0, natural: 200, steps, clearance: 16 })).toEqual(['status', 'mode', 'share']);
+  });
+
+  it('skips an item that is an icon already', () => {
+    expect(foldHeader({ available: 0, natural: 200, steps: [{ id: 'status', saves: 40 }, { id: 'mode', saves: 0 }], clearance: 16 })).toEqual(['status']);
+  });
+});
+
+describe('the fold order', () => {
+  it('folds Saved, Quick add and Share, and drops the hairline last; Done is always its icon', () => {
+    expect(HEADER_FOLD.order).toEqual(['status', 'mode', 'together', 'share']);
+  });
+
+});

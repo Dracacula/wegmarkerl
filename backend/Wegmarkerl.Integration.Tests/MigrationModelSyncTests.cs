@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Migrations.Operations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -13,6 +14,7 @@ using Wegmarkerl.API.Json;
 using Wegmarkerl.Businesslogic.Interfaces;
 using Wegmarkerl.DataAccess.Interfaces;
 using Wegmarkerl.Entities.DTOs;
+using Wegmarkerl.Entities.Enums;
 using Wegmarkerl.DataAccess.Persistence;
 using Xunit;
 
@@ -30,6 +32,11 @@ public sealed class MigrationModelSyncTests
     private const string TravelLegRoutingStatusMigrationId = "20261215105000_TravelLegRoutingStatus";
     private const string TripEmailInvitationsMigrationId = "20261215110000_TripEmailInvitations";
     private const string AddStopIsTimeFixedMigrationId = "20261216120000_AddStopIsTimeFixed";
+    private const string JournalScrapbookChaptersMigrationId = "20261216180000_JournalScrapbookChapters";
+    private const string JournalBookCoverMigrationId = "20261216220000_JournalBookCover";
+    private const string JournalBookMigrationId = "20261217120000_JournalBook";
+    private const string DayWeatherMigrationId = "20261217130000_DayWeather";
+    private const string JournalMembershipMigrationId = "20261223143036_JournalMembership";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -62,6 +69,11 @@ public sealed class MigrationModelSyncTests
         Assert.Contains(GroupPackingCategoriesMigrationId, migrationsAssembly.Migrations.Keys);
         Assert.Contains(TripEmailInvitationsMigrationId, migrationsAssembly.Migrations.Keys);
         Assert.Contains(AddStopIsTimeFixedMigrationId, migrationsAssembly.Migrations.Keys);
+        Assert.Contains(JournalScrapbookChaptersMigrationId, migrationsAssembly.Migrations.Keys);
+        Assert.Contains(JournalBookCoverMigrationId, migrationsAssembly.Migrations.Keys);
+        Assert.Contains(JournalBookMigrationId, migrationsAssembly.Migrations.Keys);
+        Assert.Contains(DayWeatherMigrationId, migrationsAssembly.Migrations.Keys);
+        Assert.Contains(JournalMembershipMigrationId, migrationsAssembly.Migrations.Keys);
         Assert.NotNull(migrationsAssembly.ModelSnapshot);
 
         var snapshotModel = runtimeInitializer.Initialize(migrationsAssembly.ModelSnapshot!.Model);
@@ -75,7 +87,7 @@ public sealed class MigrationModelSyncTests
             string.Join("\n", diffs.Select(op => $"- {op.GetType().Name}: {op}")));
 
         var latestMigrationId = migrationsAssembly.Migrations.Keys.OrderBy(k => k, StringComparer.Ordinal).Last();
-        Assert.Equal(AddStopIsTimeFixedMigrationId, latestMigrationId);
+        Assert.Equal(JournalMembershipMigrationId, latestMigrationId);
         var latestMigration = migrationsAssembly.CreateMigration(
             migrationsAssembly.Migrations[latestMigrationId],
             context.Database.ProviderName!);
@@ -180,11 +192,60 @@ public sealed class MigrationModelSyncTests
             emailInvitationDiffs.Select(op => op.GetType()).OrderBy(t => t.Name),
             emailInvitationsMigration.UpOperations.Select(op => op.GetType()).OrderBy(t => t.Name));
 
-        var stopIsTimeFixedDiffs = modelDiffer.GetDifferences(emailInvitationsTargetModel, latestTargetModel);
-        Assert.Equal(stopIsTimeFixedDiffs.Count, latestMigration.UpOperations.Count);
+        var stopIsTimeFixedMigration = migrationsAssembly.CreateMigration(
+            migrationsAssembly.Migrations[AddStopIsTimeFixedMigrationId],
+            context.Database.ProviderName!);
+        var stopIsTimeFixedTargetModel = runtimeInitializer.Initialize(stopIsTimeFixedMigration.TargetModel).GetRelationalModel();
+        var stopIsTimeFixedDiffs = modelDiffer.GetDifferences(emailInvitationsTargetModel, stopIsTimeFixedTargetModel);
+        Assert.Equal(stopIsTimeFixedDiffs.Count, stopIsTimeFixedMigration.UpOperations.Count);
         Assert.Equal(
             stopIsTimeFixedDiffs.Select(op => op.GetType()).OrderBy(t => t.Name),
-            latestMigration.UpOperations.Select(op => op.GetType()).OrderBy(t => t.Name));
+            stopIsTimeFixedMigration.UpOperations.Select(op => op.GetType()).OrderBy(t => t.Name));
+
+        var journalChaptersMigration = migrationsAssembly.CreateMigration(
+            migrationsAssembly.Migrations[JournalScrapbookChaptersMigrationId],
+            context.Database.ProviderName!);
+        var journalChaptersTargetModel = runtimeInitializer.Initialize(journalChaptersMigration.TargetModel).GetRelationalModel();
+        var journalChaptersDiffs = modelDiffer.GetDifferences(stopIsTimeFixedTargetModel, journalChaptersTargetModel);
+        Assert.Equal(journalChaptersDiffs.Count, journalChaptersMigration.UpOperations.Count);
+        Assert.Equal(
+            journalChaptersDiffs.Select(op => op.GetType()).OrderBy(t => t.Name),
+            journalChaptersMigration.UpOperations.Select(op => op.GetType()).OrderBy(t => t.Name));
+
+        var journalCoverMigration = migrationsAssembly.CreateMigration(
+            migrationsAssembly.Migrations[JournalBookCoverMigrationId],
+            context.Database.ProviderName!);
+        var journalCoverTargetModel = runtimeInitializer.Initialize(journalCoverMigration.TargetModel).GetRelationalModel();
+        var journalCoverDiffs = modelDiffer.GetDifferences(journalChaptersTargetModel, journalCoverTargetModel);
+        Assert.Equal(journalCoverDiffs.Count, journalCoverMigration.UpOperations.Count);
+        Assert.Equal(
+            journalCoverDiffs.Select(op => op.GetType()).OrderBy(t => t.Name),
+            journalCoverMigration.UpOperations.Select(op => op.GetType()).OrderBy(t => t.Name));
+
+        var journalBookMigrationForDiff = migrationsAssembly.CreateMigration(
+            migrationsAssembly.Migrations[JournalBookMigrationId],
+            context.Database.ProviderName!);
+        var journalBookTargetModel = runtimeInitializer.Initialize(journalBookMigrationForDiff.TargetModel).GetRelationalModel();
+        var journalBookDiffs = modelDiffer.GetDifferences(journalCoverTargetModel, journalBookTargetModel);
+        Assert.Equal(journalBookDiffs.Count, journalBookMigrationForDiff.UpOperations.Count);
+        Assert.Equal(
+            journalBookDiffs.Select(op => op.GetType()).OrderBy(t => t.Name),
+            journalBookMigrationForDiff.UpOperations.Select(op => op.GetType()).OrderBy(t => t.Name));
+
+        var dayWeatherMigrationForDiff = migrationsAssembly.CreateMigration(
+            migrationsAssembly.Migrations[DayWeatherMigrationId],
+            context.Database.ProviderName!);
+        var dayWeatherTargetModel = runtimeInitializer.Initialize(dayWeatherMigrationForDiff.TargetModel).GetRelationalModel();
+        var dayWeatherDiffs = modelDiffer.GetDifferences(journalBookTargetModel, dayWeatherTargetModel);
+        Assert.Equal(dayWeatherDiffs.Count, dayWeatherMigrationForDiff.UpOperations.Count);
+        Assert.Equal(
+            dayWeatherDiffs.Select(op => op.GetType()).OrderBy(t => t.Name),
+            dayWeatherMigrationForDiff.UpOperations.Select(op => op.GetType()).OrderBy(t => t.Name));
+
+        var membershipDiffs = modelDiffer.GetDifferences(dayWeatherTargetModel, latestTargetModel);
+        Assert.Equal(
+            membershipDiffs.Select(op => op.GetType()).OrderBy(t => t.Name),
+            latestMigration.UpOperations.Where(op => op is not SqlOperation).Select(op => op.GetType()).OrderBy(t => t.Name));
     }
 
     [Fact]
@@ -329,6 +390,52 @@ public sealed class MigrationModelSyncTests
             sqlGenerator.Generate(stopIsTimeFixedMigration.UpOperations, designTimeModel).Select(c => c.CommandText));
         Assert.Contains("ALTER TABLE trip_stops ADD \"IsTimeFixed\" boolean NOT NULL DEFAULT FALSE", stopIsTimeFixedUpSql);
         Assert.NotEmpty(sqlGenerator.Generate(stopIsTimeFixedMigration.DownOperations, designTimeModel));
+
+        var journalChaptersType = migrationsAssembly.Migrations[JournalScrapbookChaptersMigrationId];
+        var journalChaptersMigration = migrationsAssembly.CreateMigration(journalChaptersType, context.Database.ProviderName!);
+        var journalChaptersUpSql = string.Join(
+            "\n",
+            sqlGenerator.Generate(journalChaptersMigration.UpOperations, designTimeModel).Select(c => c.CommandText));
+        Assert.Contains("CREATE TABLE journal_chapters", journalChaptersUpSql);
+        Assert.Contains("CREATE UNIQUE INDEX \"IX_journal_chapters_TripId_Shared\"", journalChaptersUpSql);
+        Assert.Contains("WHERE \"OwnerUserId\" IS NULL", journalChaptersUpSql);
+        Assert.Contains("CREATE UNIQUE INDEX \"IX_journal_chapters_TripId_OwnerUserId\"", journalChaptersUpSql);
+        Assert.Contains("WHERE \"OwnerUserId\" IS NOT NULL", journalChaptersUpSql);
+        Assert.Contains("ADD \"SharedJournalEnabled\" boolean NOT NULL DEFAULT FALSE", journalChaptersUpSql);
+        Assert.Contains("ADD \"UseSharedJournal\" boolean", journalChaptersUpSql);
+        Assert.Contains("ADD \"IncludeJournal\" boolean NOT NULL DEFAULT FALSE", journalChaptersUpSql);
+        Assert.Contains("ADD \"JournalChapterId\" uuid", journalChaptersUpSql);
+        Assert.NotEmpty(sqlGenerator.Generate(journalChaptersMigration.DownOperations, designTimeModel));
+
+        var journalCoverMigration = migrationsAssembly.CreateMigration(
+            migrationsAssembly.Migrations[JournalBookCoverMigrationId],
+            context.Database.ProviderName!);
+        var journalCoverUpSql = string.Join(
+            "\n",
+            sqlGenerator.Generate(journalCoverMigration.UpOperations, designTimeModel).Select(c => c.CommandText));
+        Assert.Contains("CREATE TABLE journal_book_covers", journalCoverUpSql);
+        Assert.Contains("IX_journal_book_covers_CoverPhotoAttachmentId", journalCoverUpSql);
+        Assert.NotEmpty(sqlGenerator.Generate(journalCoverMigration.DownOperations, designTimeModel));
+
+        var journalBookMigration = migrationsAssembly.CreateMigration(
+            migrationsAssembly.Migrations[JournalBookMigrationId],
+            context.Database.ProviderName!);
+        var journalBookUpSql = string.Join(
+            "\n",
+            sqlGenerator.Generate(journalBookMigration.UpOperations, designTimeModel).Select(c => c.CommandText));
+        Assert.Contains("CREATE TABLE journal_books", journalBookUpSql);
+        Assert.Contains("DROP TABLE journal_book_covers", journalBookUpSql);
+        Assert.NotEmpty(sqlGenerator.Generate(journalBookMigration.DownOperations, designTimeModel));
+
+        var dayWeatherMigration = migrationsAssembly.CreateMigration(
+            migrationsAssembly.Migrations[DayWeatherMigrationId],
+            context.Database.ProviderName!);
+        var dayWeatherUpSql = string.Join(
+            "\n",
+            sqlGenerator.Generate(dayWeatherMigration.UpOperations, designTimeModel).Select(c => c.CommandText));
+        Assert.Contains("CREATE TABLE trip_day_weather", dayWeatherUpSql);
+        Assert.Contains("ON DELETE CASCADE", dayWeatherUpSql);
+        Assert.NotEmpty(sqlGenerator.Generate(dayWeatherMigration.DownOperations, designTimeModel));
     }
 
     [Fact]
@@ -556,6 +663,111 @@ public sealed class MigrationModelSyncTests
 
             var pending = (await db.Database.GetPendingMigrationsAsync()).ToList();
             Assert.Empty(pending);
+        }
+        finally
+        {
+            NpgsqlConnection.ClearAllPools();
+            await db.Database.EnsureDeletedAsync();
+        }
+    }
+
+    [Fact]
+    public async Task LivePostgres_UpgradeToJournalMembership_ConvertsBothSharingStatesAndDeletesNothing()
+    {
+        var baseConnectionString = Environment.GetEnvironmentVariable("WEGMARKERL_TEST_POSTGRES");
+        if (string.IsNullOrWhiteSpace(baseConnectionString))
+        {
+            return;
+        }
+
+        var options = new DbContextOptionsBuilder<WegmarkerlDbContext>()
+            .UseNpgsql(BuildIsolatedPostgresConnectionString(baseConnectionString, "membership"))
+            .Options;
+        await using var db = new WegmarkerlDbContext(options);
+        try
+        {
+            await db.Database.EnsureDeletedAsync();
+            var migrator = db.GetService<IMigrator>();
+            await migrator.MigrateAsync(DayWeatherMigrationId);
+
+            var now = new DateTimeOffset(2026, 8, 1, 10, 0, 0, TimeSpan.Zero);
+            var (owner, joined, kept, undecided, viewer, secondOwner) =
+                (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+            foreach (var user in new[] { owner, joined, kept, undecided, viewer, secondOwner })
+            {
+                await db.Database.ExecuteSqlInterpolatedAsync($"""
+                    INSERT INTO users ("Id", "Email", "DisplayName", "PasswordHash", "Role", "Locale", "IsActive", "IsBootstrapAdmin", "SecurityStamp", "RegisteredViaInviteId", "CreatedAt")
+                    VALUES ({user}, {$"{user:N}@wegmarkerl.test"}, {"Someone"}, NULL, {"User"}, {"en"}, {true}, {false}, {"stamp"}, NULL, {now})
+                    """);
+            }
+
+            var chapterIds = new Dictionary<(Guid Trip, Guid? Owner), Guid>();
+            async Task<Guid> SeedTripAsync(bool sharing)
+            {
+                var tripId = Guid.NewGuid();
+                await db.Database.ExecuteSqlInterpolatedAsync($"""
+                    INSERT INTO trips ("Id", "Title", "CreatedByUserId", "SharedJournalEnabled", "RowVersion", "CreatedAt", "UpdatedAt")
+                    VALUES ({tripId}, {"Trip"}, {owner}, {sharing}, {1}, {now}, {now})
+                    """);
+                (Guid User, string Role, bool? UseShared, int AddedAfterDays)[] members =
+                [
+                    (secondOwner, "Owner", null, 5),
+                    (owner, "Owner", sharing ? true : null, 0),
+                    (joined, "Editor", sharing ? true : null, 1),
+                    (kept, "Editor", sharing ? false : null, 2),
+                    (undecided, "Editor", null, 3),
+                    (viewer, "Viewer", null, 4)
+                ];
+                foreach (var m in members)
+                {
+                    await db.Database.ExecuteSqlInterpolatedAsync($"""
+                        INSERT INTO trip_members ("TripId", "UserId", "Role", "UseSharedJournal", "AddedAt")
+                        VALUES ({tripId}, {m.User}, {m.Role}, {m.UseShared}, {now.AddDays(m.AddedAfterDays)})
+                        """);
+                }
+
+                foreach (var chapterOwner in members.Select(m => (Guid?)m.User).Append(null))
+                {
+                    var id = Guid.NewGuid();
+                    chapterIds[(tripId, chapterOwner)] = id;
+                    await db.Database.ExecuteSqlInterpolatedAsync($"""
+                        INSERT INTO journal_chapters ("Id", "TripId", "OwnerUserId", "SchemaVersion", "DocumentJson", "Revision", "CreatedAt", "UpdatedAt")
+                        VALUES ({id}, {tripId}, {chapterOwner}, {1}, {$"doc-{id}"}, {7}, {now}, {now})
+                        """);
+                }
+
+                return tripId;
+            }
+
+            var on = await SeedTripAsync(sharing: true);
+            var off = await SeedTripAsync(sharing: false);
+
+            await migrator.MigrateAsync();
+
+            var chapters = await db.JournalChapters.AsNoTracking().ToDictionaryAsync(c => c.Id);
+            Assert.Equal(chapterIds.Count, chapters.Count);
+            Assert.All(chapters.Values, c => Assert.Equal((7, $"doc-{c.Id}"), (c.Revision, c.DocumentJson)));
+
+            var states = (await db.TripMembers.AsNoTracking().ToListAsync()).ToDictionary(m => (m.TripId, m.UserId), m => m.JournalState);
+            Assert.Equal(JournalMemberState.Joined, states[(on, joined)]);
+            Assert.Equal(JournalMemberState.Left, states[(on, kept)]);
+            Assert.Equal(JournalMemberState.Invited, states[(on, undecided)]);
+            Assert.Equal(JournalMemberState.None, states[(on, viewer)]);
+            Assert.Equal(JournalMemberState.None, states[(on, owner)]);
+            Assert.All(states.Where(s => s.Key.TripId == off), s => Assert.Equal(JournalMemberState.None, s.Value));
+
+            var archivedWhileOn = new Guid?[] { owner, secondOwner, joined };
+            foreach (var ((trip, chapterOwner), id) in chapterIds)
+            {
+                var isLeftoverShared = trip == off && chapterOwner is null;
+                var archived = isLeftoverShared || (trip == on && archivedWhileOn.Contains(chapterOwner));
+                Assert.Equal(archived ? JournalChapterState.Archived : JournalChapterState.Active, chapters[id].State);
+                Assert.Equal(archived, chapters[id].ArchivedAt is not null);
+                Assert.Equal(isLeftoverShared ? owner : chapterOwner, chapters[id].OwnerUserId);
+            }
+
+            await migrator.MigrateAsync(DayWeatherMigrationId);
+            await migrator.MigrateAsync();
         }
         finally
         {

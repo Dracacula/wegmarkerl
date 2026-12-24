@@ -1,6 +1,20 @@
 @import "tailwindcss";
 @import "maplibre-gl/dist/maplibre-gl.css";
 @import "./theme/tokens.css";
+@import "./theme/book-foils.css";
+@import "./theme/book.css";
+
+@layer base {
+  button:not(:disabled),
+  [role='button'],
+  [role='tab'],
+  [role='menuitem'],
+  summary,
+  label[for],
+  a[href] {
+    cursor: pointer;
+  }
+}
 
 @custom-variant coarse (@media (pointer: coarse));
 @custom-variant fine (@media (pointer: fine));
@@ -137,4 +151,35 @@
 
 .atlas-scroll-hidden::-webkit-scrollbar {
   display: none;
+}
+
+@keyframes atlas-text-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}
+
+.atlas-text-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--ink-muted) 0%,
+    var(--ink-primary) 50%,
+    var(--ink-muted) 100%
+  );
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: atlas-text-shimmer 1.1s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atlas-text-shimmer {
+    background: none;
+    color: var(--ink-secondary);
+    animation: none;
+  }
 }

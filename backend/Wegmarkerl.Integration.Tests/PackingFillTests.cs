@@ -172,7 +172,7 @@ public sealed class PackingFillTests
     }
 
     [Fact]
-    public async Task Preview_ForeignTripOrForeignSavedList_Is404()
+    public async Task Preview_ForeignSourceIs404_AndZeroOrElevenSourcesIs400()
     {
         using var factory = new WegmarkerlWebApplicationFactory();
         using var aliceClient = factory.CreateCookieClient();
@@ -205,24 +205,14 @@ public sealed class PackingFillTests
         Assert.Equal(HttpStatusCode.NotFound, foreignSavedResp.StatusCode);
         var foreignSavedBody = await foreignSavedResp.Content.ReadAsStringAsync();
         Assert.DoesNotContain("Bob Secret Saved List", foreignSavedBody);
-    }
 
-    [Fact]
-    public async Task Preview_ZeroOrElevenSources_Is400()
-    {
-        using var factory = new WegmarkerlWebApplicationFactory();
-        using var client = factory.CreateCookieClient();
-        await RegisterAndAttachCsrfAsync(client, "bounds@fill.test", "Bounds");
-
-        var trip = await CreateTripAsync(client, "Current");
-
-        var zeroResp = await client.PostAsJsonAsync(
-            $"/api/trips/{trip}/packing/fill/preview",
+        var zeroResp = await aliceClient.PostAsJsonAsync(
+            $"/api/trips/{aliceTrip}/packing/fill/preview",
             new FillPreviewRequest([], []));
         Assert.Equal(HttpStatusCode.BadRequest, zeroResp.StatusCode);
 
-        var elevenResp = await client.PostAsJsonAsync(
-            $"/api/trips/{trip}/packing/fill/preview",
+        var elevenResp = await aliceClient.PostAsJsonAsync(
+            $"/api/trips/{aliceTrip}/packing/fill/preview",
             new FillPreviewRequest(
                 Enumerable.Range(0, 6).Select(_ => Guid.NewGuid()).ToList(),
                 Enumerable.Range(0, 5).Select(_ => Guid.NewGuid()).ToList()));
@@ -230,7 +220,7 @@ public sealed class PackingFillTests
     }
 
     [Fact]
-    public async Task Import_CreatesCategories_SkipsExisting_ClearsDismissal()
+    public async Task Import_CreatesCategories_SkipsExisting_ClearsDismissal_AndRepeatAddsNothing()
     {
         using var factory = new WegmarkerlWebApplicationFactory();
         using var client = factory.CreateCookieClient();
@@ -249,21 +239,20 @@ public sealed class PackingFillTests
         var newTechCatId = Guid.NewGuid();
         var newChargerId = Guid.NewGuid();
 
-        var importResp = await client.PostAsJsonAsync(
-            $"/api/trips/{trip}/packing/import",
-            new ImportPackingRequest(
-            [
-                new ImportCategory(Guid.NewGuid(), "clothing", [
-                    new ImportItem(Guid.NewGuid(), "SOCKS"),
-                    new ImportItem(newJacketId, "Jacket")
-                ]),
-                new ImportCategory(Guid.NewGuid(), "Toiletries", [
-                    new ImportItem(newSunscreenId, "Sunscreen")
-                ]),
-                new ImportCategory(newTechCatId, "Tech", [
-                    new ImportItem(newChargerId, "Charger")
-                ])
-            ]));
+        var request = new ImportPackingRequest(
+        [
+            new ImportCategory(Guid.NewGuid(), "clothing", [
+                new ImportItem(Guid.NewGuid(), "SOCKS"),
+                new ImportItem(newJacketId, "Jacket")
+            ]),
+            new ImportCategory(Guid.NewGuid(), "Toiletries", [
+                new ImportItem(newSunscreenId, "Sunscreen")
+            ]),
+            new ImportCategory(newTechCatId, "Tech", [
+                new ImportItem(newChargerId, "Charger")
+            ])
+        ]);
+        var importResp = await client.PostAsJsonAsync($"/api/trips/{trip}/packing/import", request);
         Assert.Equal(HttpStatusCode.OK, importResp.StatusCode);
 
         var imported = (await importResp.Content.ReadFromJsonAsync<ImportPackingResponse>(JsonOptions))!;
@@ -278,31 +267,20 @@ public sealed class PackingFillTests
             new FillPreviewRequest([], [sourceTrip]))).Content.ReadFromJsonAsync<List<FillCategoryDto>>(JsonOptions))!;
         var candidate = Assert.Single(Assert.Single(preview).Items);
         Assert.Equal(PackingCandidateState.OnList, candidate.State);
-    }
 
-    [Fact]
-    public async Task Import_Twice_AddsNothingTheSecondTime()
-    {
-        using var factory = new WegmarkerlWebApplicationFactory();
-        using var client = factory.CreateCookieClient();
-        await RegisterAndAttachCsrfAsync(client, "import-twice@fill.test", "Importer Twice");
-
-        var trip = await CreateTripAsync(client, "Current");
-        var req = new ImportPackingRequest(
-        [
-            new ImportCategory(Guid.NewGuid(), "Gear", [new ImportItem(Guid.NewGuid(), "Headlamp")])
-        ]);
-
-        var first = (await (await client.PostAsJsonAsync($"/api/trips/{trip}/packing/import", req))
-            .Content.ReadFromJsonAsync<ImportPackingResponse>(JsonOptions))!;
-        Assert.Single(first.CreatedCategoryIds);
-        Assert.Single(first.AddedItemIds);
-
-        var second = (await (await client.PostAsJsonAsync($"/api/trips/{trip}/packing/import", req))
+        var second = (await (await client.PostAsJsonAsync($"/api/trips/{trip}/packing/import", request))
             .Content.ReadFromJsonAsync<ImportPackingResponse>(JsonOptions))!;
         Assert.Empty(second.CreatedCategoryIds);
         Assert.Empty(second.AddedItemIds);
-        Assert.Equal(1, second.List.TotalCount);
+        Assert.Equal(4, second.List.TotalCount);
+
+        var emptyTrip = await CreateTripAsync(client, "Nothing packed yet");
+        var intoEmpty = (await (await client.PostAsJsonAsync($"/api/trips/{emptyTrip}/packing/import", new ImportPackingRequest(
+        [
+            new ImportCategory(Guid.NewGuid(), "Gear", [new ImportItem(Guid.NewGuid(), "Headlamp")])
+        ]))).Content.ReadFromJsonAsync<ImportPackingResponse>(JsonOptions))!;
+        Assert.Equal("Gear", Assert.Single(intoEmpty.List.Categories).Name);
+        Assert.Equal(1, intoEmpty.List.TotalCount);
     }
 
     [Fact]
@@ -452,7 +430,7 @@ public sealed class PackingFillTests
     }
 
     [Fact]
-    public async Task SaveAs_DropsTicksAndBags()
+    public async Task SaveAs_EmptyListIs400_AndSavedCopyDropsTicksBagsAndEmptyCategories()
     {
         using var factory = new WegmarkerlWebApplicationFactory();
         using var client = factory.CreateCookieClient();
@@ -462,10 +440,14 @@ public sealed class PackingFillTests
         var initial = (await client.GetFromJsonAsync<PackingListDto>($"/api/trips/{trip}/packing", JsonOptions))!;
         var bagId = initial.Bags[0].Id;
 
-        // Empty category should be skipped in saved list.
         (await client.PutAsJsonAsync(
             $"/api/trips/{trip}/packing/categories/{Guid.NewGuid()}",
             new PutPackingCategoryRequest("Empty"))).EnsureSuccessStatusCode();
+
+        var emptyResp = await client.PostAsJsonAsync(
+            $"/api/trips/{trip}/packing/save-as",
+            new SaveAsRequest("Should Fail"));
+        Assert.Equal(HttpStatusCode.BadRequest, emptyResp.StatusCode);
 
         await AddItemAsync(client, trip, "Gear", "Headlamp", bagId);
         await AddItemAsync(client, trip, "Gear", "First aid kit", bagId);
@@ -535,24 +517,6 @@ public sealed class PackingFillTests
             $"/api/trips/{trip}/packing/save-as",
             new SaveAsRequest("List 31"));
         Assert.Equal(HttpStatusCode.BadRequest, list31.StatusCode);
-    }
-
-    [Fact]
-    public async Task SaveAs_EmptyList_Is400()
-    {
-        using var factory = new WegmarkerlWebApplicationFactory();
-        using var client = factory.CreateCookieClient();
-        await RegisterAndAttachCsrfAsync(client, "empty-save@fill.test", "Empty");
-
-        var trip = await CreateTripAsync(client, "Trip");
-        (await client.PutAsJsonAsync(
-            $"/api/trips/{trip}/packing/categories/{Guid.NewGuid()}",
-            new PutPackingCategoryRequest("Empty Cat"))).EnsureSuccessStatusCode();
-
-        var resp = await client.PostAsJsonAsync(
-            $"/api/trips/{trip}/packing/save-as",
-            new SaveAsRequest("Should Fail"));
-        Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
     }
 
     [Fact]

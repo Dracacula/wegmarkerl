@@ -281,16 +281,72 @@ public sealed record ShareLinkDto(
     DateTimeOffset? ExpiresAt,
     DateTimeOffset? RevokedAt,
     DateTimeOffset CreatedAt,
-    string ShareUrl = "");
+    string ShareUrl = "",
+    bool IncludeJournal = false,
+    Guid? JournalChapterId = null,
+    Guid? CreatedByUserId = null,
+    string? CreatedByDisplayName = null);
 
 public sealed record CreateShareLinkRequest(
     string Label,
     ShareScopeType ScopeType,
-    IReadOnlyList<Guid>? ScopedDayIds,
-    IReadOnlyList<Guid>? ScopedStopIds,
+    IReadOnlyList<Guid>? ScopedDayIds = null,
+    IReadOnlyList<Guid>? ScopedStopIds = null,
     bool IncludePrivateNotes = false,
     bool IncludeTickets = false,
+    DateTimeOffset? ExpiresAt = null,
+    bool IncludeJournal = false);
+
+public sealed record CreateJournalShareRequest(
+    string? Label = null,
     DateTimeOffset? ExpiresAt = null);
+
+public sealed record SharedJournalDto(
+    Guid TripId,
+    string Title,
+    DateOnly? StartDate,
+    DateOnly? EndDate,
+    bool IsActive,
+    int? CurrentDayNumber,
+    IReadOnlyList<JournalDayDto> Days,
+    IReadOnlyList<JournalCountryDto> Countries,
+    IReadOnlyList<JournalStopDto> Stops,
+    IReadOnlyList<JournalImageDto> Images,
+    int SchemaVersion,
+    string DocumentJson,
+    SharedJournalCoverDto? Cover,
+    DateOnly Today,
+    DateOnly? BeginsOn,
+    IReadOnlyList<SharedJournalMarkerDto> Markers);
+
+public sealed record SharedJournalMarkerDto(
+    string Id,
+    string Kind,
+    string? PageId,
+    string? Edge,
+    double? Offset,
+    string? Colour,
+    string? Text,
+    double? X,
+    double? Y,
+    double? W,
+    double? Rotation,
+    string? Tint,
+    string? Design,
+    bool? Header,
+    string? Title);
+
+public sealed record SharedJournalCoverDto(
+    string? Title,
+    string? NameLine,
+    string Linen,
+    string Foil,
+    string Emblem,
+    string Front,
+    Guid? PhotoAttachmentId,
+    SharedPhotoFitDto? PhotoFit = null);
+
+public sealed record SharedPhotoFitDto(double X, double Y, double Zoom);
 
 public sealed record SharedTripDto(
     Guid TripId,
@@ -306,7 +362,8 @@ public sealed record SharedTripDto(
     IReadOnlyList<CategoryDto> Categories,
     IReadOnlyList<TripDayDto> Days,
     IReadOnlyList<AttachmentDto> Attachments,
-    string Label = "");
+    string Label = "",
+    SharedJournalDto? Journal = null);
 
 public sealed record WeatherSlotDto(
     int Hour,

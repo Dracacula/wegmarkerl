@@ -274,31 +274,56 @@ describe('GroupPackingCard', () => {
     expect(screen.getByLabelText('Thing name')).toBeInTheDocument();
   });
 
-  it('supports inline rename: Enter saves, Escape cancels, blur saves', () => {
+  it('supports inline rename: Enter saves, Escape cancels, blur saves, and only keyboard exits return focus to the row', async () => {
     const { props } = renderCard();
+    const renameButton = (id: string) =>
+      document.querySelector(
+        `[data-group-item-id="${id}"][data-group-item-action="rename"]`
+      );
 
-    // Enter saves
+    // Enter saves and restores focus to g-1 rename button
     fireEvent.click(screen.getByRole('button', { name: 'Camping stove' }));
     const input = screen.getByLabelText('Thing name');
     expect(input).toHaveValue('Camping stove');
     fireEvent.change(input, { target: { value: 'Gas stove' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(props.onRenameItem).toHaveBeenCalledWith('g-1', 'Gas stove');
+    await waitFor(() => {
+      expect(document.activeElement).toBe(renameButton('g-1'));
+    });
 
-    // Escape cancels without calling rename
+    // Escape cancels without calling rename and restores focus to g-2 rename button
     vi.mocked(props.onRenameItem).mockClear();
     fireEvent.click(screen.getByRole('button', { name: 'First-aid kit' }));
     const input2 = screen.getByLabelText('Thing name');
     fireEvent.change(input2, { target: { value: 'Typo' } });
     fireEvent.keyDown(input2, { key: 'Escape' });
     expect(props.onRenameItem).not.toHaveBeenCalled();
+    await waitFor(() => {
+      expect(document.activeElement).toBe(renameButton('g-2'));
+    });
 
-    // Blur saves
+    // A blank name is discarded and the old one stays
+    fireEvent.click(screen.getByRole('button', { name: 'First-aid kit' }));
+    const blankInput = screen.getByLabelText('Thing name');
+    fireEvent.change(blankInput, { target: { value: '   ' } });
+    fireEvent.keyDown(blankInput, { key: 'Enter' });
+    expect(props.onRenameItem).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'First-aid kit' })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(document.activeElement).toBe(renameButton('g-2'));
+    });
+
+    // Blur saves without stealing focus back to the rename button
+    const addInput = screen.getByLabelText('Add to Camping gear');
     fireEvent.click(screen.getByRole('button', { name: 'Tent' }));
     const input3 = screen.getByLabelText('Thing name');
     fireEvent.change(input3, { target: { value: '2-person tent' } });
+    addInput.focus();
     fireEvent.blur(input3);
     expect(props.onRenameItem).toHaveBeenCalledWith('g-3', '2-person tent');
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    expect(document.activeElement).toBe(addInput);
   });
 
   it('shows ranked preview when collapsed (3 items + more) and shows all matches when searching', () => {
@@ -355,48 +380,6 @@ describe('GroupPackingCard', () => {
 
     expect(screen.getByText('0')).toBeInTheDocument();
     expect(screen.getByText('Nothing for the group yet')).toBeInTheDocument();
-  });
-
-  it('restores focus to the row rename button on inline rename Enter and Escape, but not on blur', async () => {
-    const { props } = renderCard();
-
-    // Enter saves and restores focus to g-1 rename button
-    const stoveBtn = screen.getByRole('button', { name: 'Camping stove' });
-    fireEvent.click(stoveBtn);
-    const input = screen.getByLabelText('Thing name');
-    fireEvent.change(input, { target: { value: 'Gas stove' } });
-    fireEvent.keyDown(input, { key: 'Enter' });
-    expect(props.onRenameItem).toHaveBeenCalledWith('g-1', 'Gas stove');
-    await waitFor(() => {
-      expect(document.activeElement).toBe(
-        document.querySelector(
-          '[data-group-item-id="g-1"][data-group-item-action="rename"]'
-        )
-      );
-    });
-
-    // Escape cancels and restores focus to g-2 rename button
-    const kitBtn = screen.getByRole('button', { name: 'First-aid kit' });
-    fireEvent.click(kitBtn);
-    const input2 = screen.getByLabelText('Thing name');
-    fireEvent.keyDown(input2, { key: 'Escape' });
-    await waitFor(() => {
-      expect(document.activeElement).toBe(
-        document.querySelector(
-          '[data-group-item-id="g-2"][data-group-item-action="rename"]'
-        )
-      );
-    });
-
-    // Blur saves without stealing focus back to the rename button
-    const addInput = screen.getByLabelText('Add to Camping gear');
-    const tentBtn = screen.getByRole('button', { name: 'Tent' });
-    fireEvent.click(tentBtn);
-    const input3 = screen.getByLabelText('Thing name');
-    addInput.focus();
-    fireEvent.blur(input3);
-    await new Promise((resolve) => setTimeout(resolve, 25));
-    expect(document.activeElement).toBe(addInput);
   });
 
   it('restores focus to neighbor rename button when deleting adjacent to a non-deletable row', async () => {

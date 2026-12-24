@@ -97,6 +97,7 @@ public sealed class TripMemberConfiguration : IEntityTypeConfiguration<TripMembe
         builder.ToTable("trip_members");
         builder.HasKey(x => new { x.TripId, x.UserId });
         builder.Property(x => x.Role).HasConversion<string>().HasMaxLength(20);
+        builder.Property(x => x.JournalState).HasConversion<string>().HasMaxLength(20);
         builder.HasOne(x => x.Trip)
             .WithMany(t => t.Members)
             .HasForeignKey(x => x.TripId)
@@ -153,6 +154,21 @@ public sealed class TripDayConfiguration : IEntityTypeConfiguration<TripDay>
         builder.HasOne(x => x.Trip)
             .WithMany(t => t.Days)
             .HasForeignKey(x => x.TripId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+public sealed class TripDayWeatherConfiguration : IEntityTypeConfiguration<TripDayWeather>
+{
+    public void Configure(EntityTypeBuilder<TripDayWeather> builder)
+    {
+        builder.ToTable("trip_day_weather");
+        builder.HasKey(x => x.TripDayId);
+        builder.Property(x => x.Condition).HasConversion<string>().HasMaxLength(20);
+        builder.Property(x => x.LocationLabel).HasMaxLength(60);
+        builder.HasOne(x => x.TripDay)
+            .WithOne(d => d.Weather)
+            .HasForeignKey<TripDayWeather>(x => x.TripDayId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }
@@ -263,6 +279,10 @@ public sealed class ShareLinkConfiguration : IEntityTypeConfiguration<ShareLink>
             .WithMany(t => t.ShareLinks)
             .HasForeignKey(x => x.TripId)
             .OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne(x => x.JournalChapter)
+            .WithMany()
+            .HasForeignKey(x => x.JournalChapterId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }
 
@@ -432,6 +452,54 @@ public sealed class JournalNoteConfiguration : IEntityTypeConfiguration<JournalN
             .WithMany()
             .HasForeignKey(x => new { x.TripId, x.UserId })
             .IsRequired()
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+public sealed class JournalChapterConfiguration : IEntityTypeConfiguration<JournalChapter>
+{
+    public void Configure(EntityTypeBuilder<JournalChapter> builder)
+    {
+        builder.ToTable("journal_chapters");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.State).HasConversion<string>().HasMaxLength(20);
+        builder.Property(x => x.CopyReason).HasConversion<string>().HasMaxLength(20);
+        builder.Property(x => x.DocumentJson).IsRequired();
+        builder.Property(x => x.Revision).IsConcurrencyToken();
+        builder.HasIndex(x => x.TripId)
+            .IsUnique()
+            .HasFilter("\"OwnerUserId\" IS NULL")
+            .HasDatabaseName("IX_journal_chapters_TripId_Shared");
+        builder.HasIndex(x => new { x.TripId, x.OwnerUserId })
+            .IsUnique()
+            .HasFilter("\"OwnerUserId\" IS NOT NULL AND \"State\" = 'Active'")
+            .HasDatabaseName("IX_journal_chapters_TripId_OwnerUserId");
+        builder.HasIndex(x => new { x.TripId, x.OwnerUserId }, "IX_journal_chapters_TripId_OwnerUserId_Waiting")
+            .IsUnique()
+            .HasFilter("\"State\" = 'Waiting'");
+        builder.HasIndex(x => x.OwnerUserId);
+        builder.HasOne(x => x.Trip)
+            .WithMany(t => t.JournalChapters)
+            .HasForeignKey(x => x.TripId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne(x => x.OwnerUser)
+            .WithMany()
+            .HasForeignKey(x => x.OwnerUserId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+public sealed class JournalBookConfiguration : IEntityTypeConfiguration<JournalBook>
+{
+    public void Configure(EntityTypeBuilder<JournalBook> builder)
+    {
+        builder.ToTable("journal_books");
+        builder.HasKey(x => x.UserId);
+        builder.Property(x => x.DocumentJson).IsRequired();
+        builder.Property(x => x.Revision).IsConcurrencyToken();
+        builder.HasOne(x => x.User)
+            .WithMany()
+            .HasForeignKey(x => x.UserId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

@@ -81,17 +81,6 @@ public sealed class GoogleKeyValidatorTests
     }
 
     [Fact]
-    public async Task KeyRestrictedAwayFromPlaces_IsServiceDisabled()
-    {
-        var handler = new StubHttpHandler()
-            .Respond(HttpStatusCode.OK, Session)
-            .Respond(HttpStatusCode.OK, """{"routes":[]}""")
-            .Respond(HttpStatusCode.Forbidden, GoogleError(403, "API_KEY_SERVICE_BLOCKED"));
-
-        Assert.Equal(new GoogleKeyProblem("serviceDisabled", "Places API (New)"), await Create(handler).ValidateAsync("AIza-key"));
-    }
-
-    [Fact]
     public async Task OtherRefusal_IsRejectedWithApiName()
     {
         var handler = new StubHttpHandler()

@@ -24,6 +24,9 @@ import type {
   ImportPackingResponse,
   InviteDto,
   InvitePreviewDto,
+  JournalBookDto,
+  JournalChapterDto,
+  JournalChapterStateDto,
   JournalResponseDto,
   Locale,
   MemberDto,
@@ -44,6 +47,8 @@ import type {
   ResetLinkDto,
   SaveAsPackingListRequest,
   SavedListDto,
+  SaveJournalChapterRequest,
+  SaveJournalBookRequest,
   SaveJournalNoteRequest,
   SaveScratchRequest,
   SharedTripDto,
@@ -57,6 +62,11 @@ import type {
   TripSummaryDto,
   UndoImportPackingRequest,
   UpdateAdminSettingsRequest,
+  JournalArchivedChapterDto,
+  JournalMembershipAnswer,
+  JournalPeopleDto,
+  JournalPersonAction,
+  UpdateJournalSettingsRequest,
   UpdateLegRequest,
   UpdateStopRequest,
   UserRole,
@@ -87,11 +97,14 @@ export function onUnauthorized(listener: () => void): () => void {
   };
 }
 
-/** Extra problem fields some errors carry, e.g. a refused Google key: { code, field, api }. */
 export interface ApiErrorExtras {
   code?: string;
   field?: string;
   api?: string | null;
+  latestChapter?: JournalChapterDto;
+  latestBook?: JournalBookDto;
+  latestMembership?: JournalChapterStateDto;
+  latestPeople?: JournalPeopleDto;
 }
 
 export class ApiError extends Error {
@@ -100,6 +113,10 @@ export class ApiError extends Error {
   code?: string;
   field?: string;
   api?: string | null;
+  latestChapter?: JournalChapterDto;
+  latestBook?: JournalBookDto;
+  latestMembership?: JournalChapterStateDto;
+  latestPeople?: JournalPeopleDto;
 
   constructor(status: number, message: string, detail?: string, extras: ApiErrorExtras = {}) {
     super(message);
@@ -109,14 +126,14 @@ export class ApiError extends Error {
     this.code = extras.code;
     this.field = extras.field;
     this.api = extras.api;
+    this.latestChapter = extras.latestChapter;
+    this.latestBook = extras.latestBook;
+    this.latestMembership = extras.latestMembership;
+    this.latestPeople = extras.latestPeople;
   }
 }
 
-async function request<T>(
-  path: string,
-  options: RequestInit & { skipJson?: boolean } = {}
-): Promise<T> {
-  const method = (options.method ?? 'GET').toUpperCase();
+function buildHeaders(method: string, options: RequestInit): Headers {
   const headers = new Headers(options.headers);
 
   if (method !== 'GET' && method !== 'HEAD' && csrfToken) {
@@ -131,38 +148,60 @@ async function request<T>(
     headers.set('Content-Type', 'application/json');
   }
 
+  return headers;
+}
+
+async function readApiError(res: Response): Promise<ApiError> {
+  let message = `Request failed (${res.status})`;
+  let detail: string | undefined;
+  let extras: ApiErrorExtras = {};
+  try {
+    const data = await res.json();
+    detail = data.detail;
+    message = data.detail || data.title || data.error || data.message || message;
+    extras = {
+      code: data.code,
+      field: data.field,
+      api: data.api,
+      latestChapter: data.latestChapter,
+      latestBook: data.latest,
+      latestMembership: data.state,
+      latestPeople: data.people,
+    };
+  } catch {
+    // ignore non-JSON errors
+  }
+  return new ApiError(res.status, message, detail, extras);
+}
+
+function notifyUnauthorized(path: string) {
+  if (UNAUTHORIZED_EXCLUDED_PATHS.has(path.split('?')[0])) return;
+  for (const listener of unauthorizedListeners) {
+    try {
+      listener();
+    } catch {
+      // ignore listener errors
+    }
+  }
+}
+
+async function request<T>(
+  path: string,
+  options: RequestInit & { skipJson?: boolean } = {}
+): Promise<T> {
+  const method = (options.method ?? 'GET').toUpperCase();
+
   const res = await fetch(path, {
     ...options,
     method,
-    headers,
+    headers: buildHeaders(method, options),
     credentials: 'include',
   });
 
   if (!res.ok) {
-    let message = `Request failed (${res.status})`;
-    let detail: string | undefined;
-    let extras: ApiErrorExtras = {};
-    try {
-      const data = await res.json();
-      detail = data.detail;
-      message = data.detail || data.title || data.error || data.message || message;
-      extras = { code: data.code, field: data.field, api: data.api };
-    } catch {
-      // ignore non-JSON errors
-    }
-    if (res.status === 401) {
-      const cleanPath = path.split('?')[0];
-      if (!UNAUTHORIZED_EXCLUDED_PATHS.has(cleanPath)) {
-        for (const listener of unauthorizedListeners) {
-          try {
-            listener();
-          } catch {
-            // ignore listener errors
-          }
-        }
-      }
-    }
-    throw new ApiError(res.status, message, detail, extras);
+    const error = await readApiError(res);
+    if (res.status === 401) notifyUnauthorized(path);
+    throw error;
   }
 
   if (res.status === 204 || options.skipJson) {
@@ -171,6 +210,8 @@ async function request<T>(
 
   return res.json() as Promise<T>;
 }
+
+export type PhotoSize = 'thumb' | 'page';
 
 export const api = {
   auth: {
@@ -486,10 +527,12 @@ export const api = {
         body: form,
       });
     },
-    url: (attachmentId: string, shareToken?: string) =>
-      shareToken
+    url: (attachmentId: string, shareToken?: string, size?: PhotoSize) => {
+      const path = shareToken
         ? `/api/shares/${encodeURIComponent(shareToken)}/attachments/${attachmentId}`
-        : `/api/attachments/${attachmentId}`,
+        : `/api/attachments/${attachmentId}`;
+      return size ? `${path}?size=${size}` : path;
+    },
     delete: (tripId: string, attachmentId: string) =>
       request<void>(`/api/trips/${tripId}/attachments/${attachmentId}`, {
         method: 'DELETE',
@@ -498,7 +541,6 @@ export const api = {
   },
 
   members: {
-    /** Creates (or updates) a pending invitation; the person must accept it. */
     add: (tripId: string, body: { email: string; role: 'Editor' | 'Viewer' }) =>
       request<TripEmailInvitationDto>(`/api/trips/${tripId}/members`, {
         method: 'POST',
@@ -570,6 +612,7 @@ export const api = {
         includePrivateNotes: boolean;
         includeTickets: boolean;
         expiresAt?: string | null;
+        includeJournal?: boolean;
       }
     ) =>
       request<ShareLinkDto>(`/api/trips/${tripId}/shares`, {
@@ -581,6 +624,27 @@ export const api = {
         method: 'DELETE',
         skipJson: true,
       }),
+    listJournal: (tripId: string) =>
+      request<ShareLinkDto[]>(`/api/trips/${encodeURIComponent(tripId)}/journal/shares`),
+    createJournal: (
+      tripId: string,
+      body: {
+        label: string;
+        expiresAt?: string | null;
+      }
+    ) =>
+      request<ShareLinkDto>(`/api/trips/${encodeURIComponent(tripId)}/journal/shares`, {
+        method: 'POST',
+        body: JSON.stringify({ label: body.label, expiresAt: body.expiresAt ?? null }),
+      }),
+    revokeJournal: (tripId: string, shareId: string) =>
+      request<void>(
+        `/api/trips/${encodeURIComponent(tripId)}/journal/shares/${encodeURIComponent(shareId)}`,
+        {
+          method: 'DELETE',
+          skipJson: true,
+        }
+      ),
     getPublic: (token: string) =>
       request<SharedTripDto>(`/api/shares/${encodeURIComponent(token)}`),
   },
@@ -731,6 +795,13 @@ export const api = {
       }),
     journal: (): Promise<JournalResponseDto> =>
       request<JournalResponseDto>('/api/atlas/journal'),
+    book: (): Promise<JournalBookDto> =>
+      request<JournalBookDto>('/api/atlas/journal/book'),
+    saveBook: (body: SaveJournalBookRequest): Promise<JournalBookDto> =>
+      request<JournalBookDto>('/api/atlas/journal/book', {
+        method: 'PUT',
+        body: JSON.stringify(body),
+      }),
     saveJournalNote: (tripId: string, text: string): Promise<void> => {
       const body: SaveJournalNoteRequest = { text };
       return request<void>(`/api/trips/${encodeURIComponent(tripId)}/journal-note`, {
@@ -739,5 +810,51 @@ export const api = {
         skipJson: true,
       });
     },
+    /** Null when the chapter is still at `revision`. */
+    journalChapterNews: async (tripId: string, chapterId: string, revision: number): Promise<JournalChapterDto | null> =>
+      (await request<JournalChapterDto | undefined>(
+        `/api/trips/${encodeURIComponent(tripId)}/journal/chapter?chapterId=${encodeURIComponent(chapterId)}&revision=${revision}`
+      )) ?? null,
+    saveJournalChapter: (
+      tripId: string,
+      body: SaveJournalChapterRequest
+    ): Promise<JournalChapterDto> =>
+      request<JournalChapterDto>(`/api/trips/${encodeURIComponent(tripId)}/journal/chapter`, {
+        method: 'PUT',
+        body: JSON.stringify(body),
+      }),
+    updateJournalSettings: (
+      tripId: string,
+      body: UpdateJournalSettingsRequest
+    ): Promise<JournalChapterStateDto> =>
+      request<JournalChapterStateDto>(`/api/trips/${encodeURIComponent(tripId)}/journal/settings`, {
+        method: 'PATCH',
+        body: JSON.stringify(body),
+      }),
+    answerJournalMembership: (tripId: string, answer: JournalMembershipAnswer): Promise<JournalChapterStateDto> =>
+      request<JournalChapterStateDto>(`/api/trips/${encodeURIComponent(tripId)}/journal/membership`, {
+        method: 'PUT',
+        body: JSON.stringify({ answer }),
+      }),
+    journalPeople: (tripId: string): Promise<JournalPeopleDto> =>
+      request<JournalPeopleDto>(`/api/trips/${encodeURIComponent(tripId)}/journal/people`),
+    updateJournalPerson: (tripId: string, userId: string, action: JournalPersonAction): Promise<JournalPeopleDto> =>
+      request<JournalPeopleDto>(`/api/trips/${encodeURIComponent(tripId)}/journal/people/${encodeURIComponent(userId)}`, {
+        method: 'PUT',
+        body: JSON.stringify({ action }),
+      }),
+    waitingJournalCopy: (tripId: string): Promise<JournalChapterDto> =>
+      request<JournalChapterDto>(`/api/trips/${encodeURIComponent(tripId)}/journal/copy`),
+    takeJournalCopy: (tripId: string): Promise<JournalChapterStateDto> =>
+      request<JournalChapterStateDto>(`/api/trips/${encodeURIComponent(tripId)}/journal/copy`, { method: 'POST' }),
+    /** The archived chapters of all trips. */
+    journalArchive: (): Promise<JournalArchivedChapterDto[]> => request<JournalArchivedChapterDto[]>('/api/atlas/journal/archive'),
+    archivedJournalChapter: (tripId: string, chapterId: string): Promise<JournalChapterDto> =>
+      request<JournalChapterDto>(`/api/trips/${encodeURIComponent(tripId)}/journal/archive/${encodeURIComponent(chapterId)}`),
+    deleteArchivedJournalChapter: (tripId: string, chapterId: string): Promise<void> =>
+      request<void>(`/api/trips/${encodeURIComponent(tripId)}/journal/archive/${encodeURIComponent(chapterId)}`, {
+        method: 'DELETE',
+        skipJson: true,
+      }),
   },
 };

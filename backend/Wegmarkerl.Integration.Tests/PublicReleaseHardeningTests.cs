@@ -42,6 +42,7 @@ public sealed class PublicReleaseHardeningTests
         using var ownerClient = factory.CreateCookieClient();
         using var secondClient = factory.CreateCookieClient();
 
+        Assert.False((await ownerClient.GetFromJsonAsync<AuthStatusDto>("/api/auth/status", JsonOptions))!.HasUsers);
         var ownerResp = await ownerClient.PostAsJsonAsync("/api/auth/register",
             new RegisterRequest("owner@hardening.test", "Owner", "Password123!", SetupToken: $"  {TestSetup.Token} "), JsonOptions);
         Assert.Equal(HttpStatusCode.Created, ownerResp.StatusCode);
@@ -53,6 +54,7 @@ public sealed class PublicReleaseHardeningTests
         Assert.Equal(HttpStatusCode.Created, secondResp.StatusCode);
         var second = await secondResp.Content.ReadFromJsonAsync<UserMeDto>(JsonOptions);
         Assert.Equal(UserRole.User, second!.Role);
+        Assert.True((await ownerClient.GetFromJsonAsync<AuthStatusDto>("/api/auth/status", JsonOptions))!.HasUsers);
     }
 
     [Fact]

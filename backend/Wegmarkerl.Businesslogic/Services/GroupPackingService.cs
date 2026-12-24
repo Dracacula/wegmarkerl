@@ -891,6 +891,12 @@ public sealed class GroupPackingService(IWegmarkerlDbContext db, ITripAuthorizat
             return true;
         }
 
+        // Npgsql wraps transient failures of a query or save in an InvalidOperationException.
+        if (ex is InvalidOperationException { InnerException: (DbUpdateException or DbException) and var cause })
+        {
+            ex = cause;
+        }
+
         if (ex is not DbUpdateException and not DbException)
         {
             return false;

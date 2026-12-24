@@ -5,7 +5,7 @@ export type DayKind = 'Outbound' | 'Day' | 'Transit' | 'Return';
 export type TravelMode = 'Walk' | 'Bike' | 'Car' | 'Transit' | 'Train' | 'Flight' | 'Custom';
 export type AttachmentOwnerType = 'Trip' | 'Day' | 'Stop' | 'Leg';
 export type AttachmentKind = 'Image' | 'TicketPdf' | 'TicketImage' | 'Link';
-export type ShareScopeType = 'FullTrip' | 'Days' | 'Stops';
+export type ShareScopeType = 'FullTrip' | 'Days' | 'Stops' | 'Journal';
 export type RoutingProvider = 'none' | 'osrm' | 'openrouteservice' | 'valhalla' | 'google';
 export type TransitRoutingProvider = 'none' | 'motis';
 export type GeocodingProvider = 'photon' | 'nominatim' | 'google';
@@ -42,7 +42,6 @@ export interface AuthMeDto {
   atlasWaiting: number;
 }
 
-/** A Google area and the deepest zoom Google has imagery for inside it. */
 export interface MaxZoomRect {
   maxZoom: number;
   north: number;
@@ -104,7 +103,6 @@ export interface AdminSettingsDto {
   googleMapType: GoogleMapType;
   googleApiKeyConfigured: boolean;
   tileMaxZoom: number;
-  /** Only on a save's response: "quota" when Google's quota was used up during the key check. */
   googleKeyWarning?: string | null;
 }
 
@@ -298,6 +296,54 @@ export interface TripDetailDto {
   members: MemberDto[];
 }
 
+export interface SharedJournalDto {
+  tripId: string;
+  title: string;
+  startDate: string | null;
+  endDate: string | null;
+  isActive: boolean;
+  currentDayNumber: number | null;
+  days: JournalDayDto[];
+  countries: JournalCountryDto[];
+  stops: JournalStopDto[];
+  images: JournalImageDto[];
+  schemaVersion: number;
+  documentJson: string;
+  cover: SharedJournalCoverDto | null;
+  today: string;
+  beginsOn: string | null;
+  markers: SharedJournalMarkerDto[];
+}
+
+export interface SharedJournalMarkerDto {
+  id: string;
+  kind: 'ribbon' | 'tab' | 'sticky';
+  pageId: string | null;
+  edge: string | null;
+  offset: number | null;
+  colour: string | null;
+  text: string | null;
+  x: number | null;
+  y: number | null;
+  w: number | null;
+  rotation: number | null;
+  tint: string | null;
+  design: string | null;
+  header: boolean | null;
+  title: string | null;
+}
+
+export interface SharedJournalCoverDto {
+  title: string | null;
+  nameLine: string | null;
+  linen: string;
+  foil: string;
+  emblem: string;
+  front: string;
+  photoAttachmentId: string | null;
+  photoFit?: { x: number; y: number; zoom: number } | null;
+}
+
 export interface SharedTripDto {
   tripId: string;
   title: string;
@@ -313,10 +359,12 @@ export interface SharedTripDto {
   scopeType: ShareScopeType;
   includePrivateNotes: boolean;
   includeTickets: boolean;
+  journal?: SharedJournalDto | null;
 }
 
 export interface ShareLinkDto {
   id: string;
+  tripId?: string;
   token: string;
   label: string;
   scopeType: ShareScopeType;
@@ -325,8 +373,13 @@ export interface ShareLinkDto {
   includePrivateNotes: boolean;
   includeTickets: boolean;
   expiresAt: string | null;
+  revokedAt?: string | null;
   createdAt: string;
   shareUrl?: string;
+  includeJournal?: boolean;
+  journalChapterId?: string | null;
+  createdByUserId?: string | null;
+  createdByDisplayName?: string | null;
 }
 
 export interface InviteDto {
@@ -338,7 +391,6 @@ export interface InviteDto {
   createdAt?: string | null;
 }
 
-/** Pending invitation by email, as seen by the trip Owner (no account details). */
 export interface TripEmailInvitationDto {
   id: string;
   email: string;
@@ -346,7 +398,6 @@ export interface TripEmailInvitationDto {
   createdAt: string;
 }
 
-/** Pending invitation addressed to the signed-in user's email. */
 export interface MyTripInvitationDto {
   id: string;
   tripId: string;
@@ -371,10 +422,8 @@ export interface GeocodingResultDto {
   address: string;
 }
 
-export interface CreateStopRequest {
-  title: string;
+interface StopFields {
   categoryId?: string | null;
-  insertAtIndex?: number;
   startTime?: string | null;
   endTime?: string | null;
   isTimeFixed?: boolean;
@@ -388,20 +437,13 @@ export interface CreateStopRequest {
   isPrivateNotes?: boolean;
 }
 
-export interface UpdateStopRequest {
+export interface CreateStopRequest extends StopFields {
+  title: string;
+  insertAtIndex?: number;
+}
+
+export interface UpdateStopRequest extends StopFields {
   title?: string;
-  categoryId?: string | null;
-  startTime?: string | null;
-  endTime?: string | null;
-  isTimeFixed?: boolean;
-  latitude?: number | null;
-  longitude?: number | null;
-  address?: string | null;
-  websiteUrl?: string | null;
-  bookingRef?: string | null;
-  metadataJson?: string | null;
-  notes?: string | null;
-  isPrivateNotes?: boolean;
   rippleDeltaMinutes?: number;
 }
 
@@ -647,16 +689,62 @@ export interface JournalCountryDto {
   isFirstVisit: boolean;
 }
 
-export interface JournalStopDto {
+export interface JournalDayWeatherDto {
+  condition: string;
+  tempMinC: number;
+  tempMaxC: number;
+  locationLabel: string | null;
+  date: string;
+}
+
+export interface JournalDayDto {
+  dayId: string;
+  dayNumber: number | null;
+  kind: DayKind;
+  date: string | null;
   title: string;
+  isUpcoming: boolean;
+  /** Member path only: the stored snapshot of a past day; null for upcoming days, days without a snapshot and every share payload. */
+  weather?: JournalDayWeatherDto | null;
+  /** Member path only: the day holds a ticket attachment; always absent on share payloads. */
+  hasTicket?: boolean;
+}
+
+export interface JournalStopDto {
+  stopId?: string;
+  dayId?: string;
+  dayNumber?: number | null;
+  title: string;
+  categoryName?: string | null;
   countryCode: string | null;
   latitude: number | null;
   longitude: number | null;
+  startTime?: string | null;
+  endTime?: string | null;
 }
 
 export interface JournalImageDto {
   id: string;
   label: string;
+  ownerType?: AttachmentOwnerType;
+  ownerId?: string;
+  dayId?: string | null;
+  createdAt?: string;
+}
+
+export interface JournalChapterDto {
+  id: string;
+  tripId: string;
+  isShared: boolean;
+  ownerUserId: string | null;
+  schemaVersion: number;
+  documentJson: string;
+  revision: number;
+  canEdit: boolean;
+  updatedByUserId: string | null;
+  updatedByDisplayName: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface JournalTripDto {
@@ -670,14 +758,104 @@ export interface JournalTripDto {
   imageAttachmentIds: string[];
   images: JournalImageDto[];
   canUploadPhotos: boolean;
+  isActive?: boolean;
+  currentDayNumber?: number | null;
+  days?: JournalDayDto[] | null;
+  role?: TripRole;
+  sharing?: JournalSharingDto | null;
+  ownerDisplayName?: string | null;
+  activeChapter?: JournalChapterDto | null;
+  isUpcoming?: boolean;
+}
+
+export interface JournalBookDto {
+  documentJson: string;
+  revision: number;
+  updatedAt: string | null;
+}
+
+export interface SaveJournalBookRequest {
+  expectedRevision: number;
+  documentJson: string;
 }
 
 export interface JournalResponseDto {
   trips: JournalTripDto[];
   scratchedCount: number;
   underFoilCount: number;
+  /** Server-local date (yyyy-MM-dd); the only clock the book uses to decide what is upcoming. */
+  today: string;
 }
 
 export interface SaveJournalNoteRequest {
   text: string;
+}
+
+export interface SaveJournalChapterRequest {
+  chapterId: string;
+  expectedRevision: number;
+  documentJson: string;
+}
+
+export interface UpdateJournalSettingsRequest {
+  sharedJournalEnabled: boolean;
+  sharePrivateNote?: boolean;
+}
+
+export type JournalMemberState = 'None' | 'Invited' | 'Joined' | 'Declined' | 'Left' | 'Removed';
+export type JournalCopyReason = 'Left' | 'Removed' | 'SharingOff';
+export type JournalMembershipAnswer = 'Accept' | 'Decline' | 'LeaveWithCopy' | 'LeaveWithoutCopy' | 'Return';
+export type JournalPersonAction = 'Invite' | 'Withdraw' | 'Remove';
+
+export interface JournalWaitingCopyDto {
+  chapterId: string;
+  reason: JournalCopyReason;
+  causedByDisplayName: string | null;
+  createdAt: string;
+}
+
+export interface JournalSharingDto {
+  enabled: boolean;
+  state: JournalMemberState;
+  /** Differs for every new invitation. */
+  stateChangedAt: string | null;
+  inSharedChapter: boolean;
+  /** Names of the others in the shared chapter, owners first. */
+  sharedWith: string[];
+  waitingCopy: JournalWaitingCopyDto | null;
+  archivedChapterCount: number;
+  /** The caller's own old private trip note; only for Owners who have switched sharing. */
+  oldPrivateNote: string | null;
+}
+
+export interface JournalChapterStateDto {
+  tripId: string;
+  sharing: JournalSharingDto;
+  /** Null while a copy waits to be taken. */
+  activeChapter: JournalChapterDto | null;
+}
+
+export interface JournalPersonDto {
+  userId: string;
+  displayName: string;
+  role: TripRole;
+  state: JournalMemberState;
+  inSharedChapter: boolean;
+}
+
+export interface JournalPeopleDto {
+  sharingEnabled: boolean;
+  people: JournalPersonDto[];
+}
+
+export interface JournalArchivedChapterDto {
+  chapterId: string;
+  tripId: string;
+  tripTitle: string;
+  archivedAt: string;
+  createdAt: string;
+  /** A copy that was archived before it was ever taken. */
+  isUntakenCopy: boolean;
+  pageCount: number;
+  shareLinkCount: number;
 }

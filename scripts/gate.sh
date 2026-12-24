@@ -11,7 +11,7 @@ run_backend() {
 
 run_frontend() {
   echo "==> Frontend: typecheck, test & build"
-  (cd "$ROOT_DIR/frontend" && npx tsc --noEmit && npm test && npm run build)
+  (cd "$ROOT_DIR/frontend" && npx tsc -b --noEmit && npm test && npm run build)
 }
 
 case "$MODE" in

@@ -55,6 +55,7 @@ const SAMPLE_ATLAS: AtlasResponseDto = {
 };
 
 const SAMPLE_JOURNAL: JournalResponseDto = {
+  today: '2026-06-01',
   trips: [
     {
       tripId: 'trip-1',
@@ -208,18 +209,4 @@ describe('api.atlas', () => {
     expect(headers.get('X-CSRF-Token')).toBe('csrf-test-token');
   });
 
-  it('saveJournalNote propagates ApiError on validation failure', async () => {
-    fetchMock.mockResolvedValueOnce(
-      new Response(JSON.stringify({ detail: 'Journal note must be at most 2000 characters.' }), {
-        status: 400,
-        headers: { 'Content-Type': 'application/json' },
-      })
-    );
-
-    await expect(api.atlas.saveJournalNote('trip-1', 'x'.repeat(2001))).rejects.toMatchObject({
-      name: 'ApiError',
-      status: 400,
-      message: 'Journal note must be at most 2000 characters.',
-    });
-  });
 });

@@ -3,6 +3,7 @@ import {
   MIN_CHECK_GAP_MS,
   UPDATE_CHECK_INTERVAL_MS,
   applyPwaUpdate,
+  checkForPwaUpdate,
   dismissPwaUpdate,
   getPwaUpdateSnapshot,
   registerPwaWith,
@@ -186,7 +187,6 @@ describe('prompted PWA update flow', () => {
     await flush();
     expect(updateCheck).toHaveBeenCalledTimes(1);
 
-    // New service worker enters waiting state -> must NOT auto-reload
     capturedOptions?.onNeedRefresh?.();
     expect(getPwaUpdateSnapshot().needRefresh).toBe(true);
     expect(listener).toHaveBeenCalledTimes(1);
@@ -216,5 +216,129 @@ describe('prompted PWA update flow', () => {
     dismissPwaUpdate();
     expect(getPwaUpdateSnapshot().needRefresh).toBe(false);
     expect(updateSW).not.toHaveBeenCalled();
+  });
+
+  it('surfaces update immediately on registration if a worker is already waiting', () => {
+    const { env } = createEnv();
+    const updateSW = vi.fn().mockResolvedValue(undefined);
+    let capturedOptions: RegisterSwOptions | undefined;
+
+    registerPwaWith((opts) => {
+      capturedOptions = opts;
+      return updateSW;
+    }, env);
+
+    capturedOptions?.onRegisteredSW?.('/sw.js', {
+      update: vi.fn().mockResolvedValue(undefined),
+      waiting: {},
+    });
+
+    expect(getPwaUpdateSnapshot().needRefresh).toBe(true);
+  });
+});
+
+describe('checkForPwaUpdate', () => {
+  beforeEach(() => {
+    resetPwaUpdateState();
+  });
+
+  it('returns offline when navigator is offline without calling update', async () => {
+    const { env, state } = createEnv();
+    state.online = false;
+    const update = vi.fn().mockResolvedValue(undefined);
+    let capturedOptions: RegisterSwOptions | undefined;
+
+    registerPwaWith((opts) => {
+      capturedOptions = opts;
+      return vi.fn().mockResolvedValue(undefined);
+    }, env);
+    capturedOptions?.onRegisteredSW?.('/sw.js', { update });
+
+    await expect(checkForPwaUpdate()).resolves.toBe('offline');
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('returns unavailable when no service worker registration exists', async () => {
+    const { env } = createEnv();
+    registerPwaWith(() => vi.fn().mockResolvedValue(undefined), env);
+
+    await expect(checkForPwaUpdate()).resolves.toBe('unavailable');
+  });
+
+  it('re-surfaces the update prompt when a waiting worker already exists after dismissal', async () => {
+    const { env } = createEnv();
+    const updateSW = vi.fn().mockResolvedValue(undefined);
+    const update = vi.fn().mockResolvedValue(undefined);
+    let capturedOptions: RegisterSwOptions | undefined;
+
+    registerPwaWith((opts) => {
+      capturedOptions = opts;
+      return updateSW;
+    }, env);
+    capturedOptions?.onRegisteredSW?.('/sw.js', { update, waiting: {} });
+    dismissPwaUpdate();
+    expect(getPwaUpdateSnapshot().needRefresh).toBe(false);
+
+    await expect(checkForPwaUpdate()).resolves.toBe('update-found');
+    expect(getPwaUpdateSnapshot().needRefresh).toBe(true);
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('waits for an installing worker and reports update-found once installed', async () => {
+    const { env } = createEnv();
+    const updateSW = vi.fn().mockResolvedValue(undefined);
+    let stateChangeListener: (() => void) | undefined;
+    const installing = {
+      state: 'installing',
+      addEventListener: (_type: 'statechange', fn: () => void) => {
+        stateChangeListener = fn;
+      },
+      removeEventListener: vi.fn<(_type: 'statechange', _fn: () => void) => void>(),
+    };
+    const reg: {
+      update: () => Promise<void>;
+      waiting: unknown | null;
+      installing: typeof installing | null;
+    } = {
+      update: vi.fn<() => Promise<void>>().mockImplementation(async () => {
+        reg.installing = installing;
+      }),
+      waiting: null,
+      installing: null,
+    };
+    let capturedOptions: RegisterSwOptions | undefined;
+
+    registerPwaWith((opts) => {
+      capturedOptions = opts;
+      return updateSW;
+    }, env);
+    capturedOptions?.onRegisteredSW?.('/sw.js', reg);
+
+    const checkPromise = checkForPwaUpdate();
+    await flush();
+    installing.state = 'installed';
+    reg.waiting = installing;
+    if (stateChangeListener) {
+      stateChangeListener();
+    }
+
+    await expect(checkPromise).resolves.toBe('update-found');
+    expect(getPwaUpdateSnapshot().needRefresh).toBe(true);
+  });
+
+  it('returns up-to-date when update() finds no new service worker', async () => {
+    const { env } = createEnv();
+    const update = vi.fn().mockResolvedValue(undefined);
+    let capturedOptions: RegisterSwOptions | undefined;
+
+    registerPwaWith((opts) => {
+      capturedOptions = opts;
+      return vi.fn().mockResolvedValue(undefined);
+    }, env);
+    capturedOptions?.onRegisteredSW?.('/sw.js', { update, waiting: null, installing: null });
+
+    await expect(checkForPwaUpdate()).resolves.toBe('up-to-date');
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(getPwaUpdateSnapshot().needRefresh).toBe(false);
   });
 });

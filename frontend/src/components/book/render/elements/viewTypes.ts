@@ -1,0 +1,31 @@
+import type { JournalTripDto } from '@/lib/types';
+import type { JournalElement } from '../../domain/chapterDocument';
+import type { ElementPatcher, StageMode } from '../PageRenderContext';
+
+export interface ElementViewProps<T extends JournalElement = JournalElement> {
+  element: T;
+  trip: JournalTripDto;
+  /** The server's date; upcoming is always decided against it. */
+  today: string;
+  mode: StageMode;
+  shareToken?: string;
+  onPatch?: ElementPatcher;
+}
+
+export function canEditInPlace(props: Pick<ElementViewProps, 'element' | 'mode' | 'onPatch'>): boolean {
+  return props.mode === 'design' && props.onPatch !== undefined && !props.element.locked;
+}
+
+export function canInteract(props: Pick<ElementViewProps, 'element' | 'mode' | 'onPatch'>): boolean {
+  return props.mode !== 'share' && props.onPatch !== undefined && !props.element.locked;
+}
+
+export const canEditText = canInteract;
+
+export function patcherFor<T extends JournalElement>(
+  type: T['type'],
+  onPatch: ElementPatcher | undefined
+): (patch: Partial<T>) => void {
+  return (patch) =>
+    onPatch?.((cur) => (cur.type === type ? ({ ...cur, ...patch } as JournalElement) : cur));
+}

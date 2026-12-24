@@ -57,7 +57,11 @@ public interface IFileStorage
         CancellationToken cancellationToken = default);
 
     Task<Stream> OpenReadAsync(string storageKey, CancellationToken cancellationToken = default);
+
     Task DeleteAsync(string storageKey, CancellationToken cancellationToken = default);
+
+    Stream? OpenDerived(string storageKey, string variant);
+    Task SaveDerivedAsync(string storageKey, string variant, ReadOnlyMemory<byte> content, CancellationToken cancellationToken = default);
 }
 
 public interface IPasswordHasher

@@ -1,0 +1,2 @@
+export const SHARE_EXPIRY_END_OF_DAY = 'T23:59:59Z';
+export const SHARE_LINK_LABEL_MAX_CHARS = 200;

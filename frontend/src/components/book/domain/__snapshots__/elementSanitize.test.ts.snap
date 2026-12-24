@@ -1,0 +1,148 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`sanitizeElementList serialized output > stays the same for checklist 1`] = `
+"[{"id":"u-0-0-0-0","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":1,"type":"checklist","items":[],"tint":"cream"}]
+[{"id":"u-0-0-0-1","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":1,"type":"checklist","items":[],"tint":"cream"}]
+[{"id":"a","x":10,"y":10,"w":40,"h":30,"rotation":5,"zIndex":4,"locked":true,"slotId":"slot","legacyNote":true,"type":"checklist","title":"Title","items":[{"id":"i1","text":"Pack","checked":true},{"id":"u-0-0-0-2","text":"x*120","checked":false},{"id":"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy","text":"","checked":false}],"tint":"yellow"}]
+[{"id":"a","x":-1.76,"y":-1.76,"w":2,"h":2,"rotation":180,"zIndex":0,"locked":true,"slotId":" slot ","legacyNote":true,"type":"checklist","title":"Title","items":[{"id":"i0","text":"","checked":false},{"id":"i1","text":"","checked":false},{"id":"i2","text":"","checked":false},{"id":"i3","text":"","checked":false},{"id":"i4","text":"","checked":false},{"id":"i5","text":"","checked":false},{"id":"i6","text":"","checked":false},{"id":"i7","text":"","checked":false},{"id":"i8","text":"","checked":false},{"id":"i9","text":"","checked":false},{"id":"i10","text":"","checked":false},{"id":"i11","text":"","checked":false}],"tint":"sage"}]
+[{"id":"b","x":88,"y":88,"w":196,"h":110,"rotation":5,"zIndex":4,"locked":true,"slotId":"slot","legacyNote":true,"type":"checklist","title":"Title","items":[{"id":"i1","text":"Pack","checked":true},{"id":"u-0-0-0-3","text":"x*120","checked":false},{"id":"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy","text":"","checked":false}],"tint":"rose"}]
+[{"id":"u-0-0-0-4","x":-1,"y":-1,"w":2,"h":2,"rotation":-1,"zIndex":0,"type":"checklist","items":[],"tint":"cream"}]
+[{"id":"u-0-0-0-5","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":1,"type":"checklist","title":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","items":[],"tint":"cream"}]"
+`;
+
+exports[`sanitizeElementList serialized output > stays the same for divider 1`] = `
+"[{"id":"u-0-0-0-0","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":1,"type":"divider","style":"ribbon","inkColor":"terracotta"}]
+[{"id":"u-0-0-0-1","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":1,"type":"divider","style":"ribbon","inkColor":"terracotta"}]
+[{"id":"a","x":10,"y":10,"w":40,"h":30,"rotation":5,"zIndex":4,"locked":true,"slotId":"slot","legacyNote":true,"type":"divider","label":"Label","style":"ribbon","inkColor":"terracotta"}]
+[{"id":"a","x":-1.76,"y":-1.76,"w":2,"h":2,"rotation":180,"zIndex":0,"locked":true,"slotId":" slot ","legacyNote":true,"type":"divider","label":"Label","style":"ribbon","inkColor":"forest"}]
+[{"id":"b","x":88,"y":88,"w":196,"h":110,"rotation":5,"zIndex":4,"locked":true,"slotId":"slot","legacyNote":true,"type":"divider","label":"Label","style":"ribbon","inkColor":"navy"}]
+[{"id":"u-0-0-0-2","x":-1,"y":-1,"w":2,"h":2,"rotation":-1,"zIndex":0,"type":"divider","style":"ribbon","inkColor":"terracotta"}]
+[{"id":"u-0-0-0-3","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":1,"type":"divider","label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","style":"ribbon","inkColor":"terracotta"}]"
+`;
+
+exports[`sanitizeElementList serialized output > stays the same for gallery 1`] = `
+"[{"id":"u-0-0-0-0","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":1,"type":"gallery","scope":"all","dayId":null,"dayNumber":null,"layout":"grid"}]
+[{"id":"u-0-0-0-1","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":1,"type":"gallery","scope":"day","dayId":null,"dayNumber":null,"layout":"grid"}]
+[{"id":"a","x":10,"y":10,"w":40,"h":30,"rotation":5,"zIndex":4,"locked":true,"slotId":"slot","legacyNote":true,"type":"gallery","scope":"day","dayId":"d1","dayNumber":2,"layout":"grid","fits":{"p1":{"x":0.2,"y":0.3,"zoom":1.5}}}]
+[{"id":"a","x":-1.76,"y":-1.76,"w":2,"h":2,"rotation":180,"zIndex":0,"locked":true,"slotId":" slot ","legacyNote":true,"type":"gallery","scope":"all","dayId":null,"dayNumber":null,"layout":"grid","fits":{"p1":{"x":0.2,"y":0.3,"zoom":1.5}}}]
+[{"id":"b","x":88,"y":88,"w":196,"h":110,"rotation":5,"zIndex":4,"locked":true,"slotId":"slot","legacyNote":true,"type":"gallery","scope":"day","dayId":"d1","dayNumber":-1,"layout":"grid","fits":{"p1":{"x":0.2,"y":0.3,"zoom":1.5}}}]
+[{"id":"u-0-0-0-2","x":-1,"y":-1,"w":2,"h":2,"rotation":-1,"zIndex":0,"type":"gallery","scope":"all","dayId":null,"dayNumber":null,"layout":"grid"}]
+[{"id":"u-0-0-0-3","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":1,"type":"gallery","scope":"all","dayId":null,"dayNumber":null,"layout":"grid"}]"
+`;
+
+exports[`sanitizeElementList serialized output > stays the same for location-pin 1`] = `
+"[{"id":"u-0-0-0-0","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":1,"type":"location-pin","label":"","coordinates":"","style":"badge"}]
+[{"id":"u-0-0-0-1","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":1,"type":"location-pin","label":"","coordinates":"","style":"badge"}]
+[{"id":"a","x":10,"y":10,"w":40,"h":30,"rotation":5,"zIndex":4,"locked":true,"slotId":"slot","legacyNote":true,"type":"location-pin","stopId":"s1","label":"Label","coordinates":"47.0, 15.4","elevationLabel":"353 m","style":"badge"}]
+[{"id":"a","x":-1.76,"y":-1.76,"w":2,"h":2,"rotation":180,"zIndex":0,"locked":true,"slotId":" slot ","legacyNote":true,"type":"location-pin","stopId":"s1","label":"Label","coordinates":"47.0, 15.4","elevationLabel":"353 m","style":"badge"}]
+[{"id":"b","x":88,"y":88,"w":196,"h":110,"rotation":5,"zIndex":4,"locked":true,"slotId":"slot","legacyNote":true,"type":"location-pin","stopId":"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy","label":"Label","coordinates":"47.0, 15.4","elevationLabel":"353 m","style":"badge"}]
+[{"id":"u-0-0-0-2","x":-1,"y":-1,"w":2,"h":2,"rotation":-1,"zIndex":0,"type":"location-pin","label":"","coordinates":"","style":"badge"}]
+[{"id":"u-0-0-0-3","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":1,"type":"location-pin","stopId":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","coordinates":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","elevationLabel":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","style":"badge"}]"
+`;
+
+exports[`sanitizeElementList serialized output > stays the same for map 1`] = `
+"[{"id":"u-0-0-0-0","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":1,"type":"map","style":"taped"}]
+[{"id":"u-0-0-0-1","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":1,"type":"map","style":"taped"}]
+[{"id":"a","x":10,"y":10,"w":40,"h":30,"rotation":5,"zIndex":4,"locked":true,"slotId":"slot","legacyNote":true,"type":"map","dayId":"d1","style":"taped"}]
+[{"id":"a","x":-1.76,"y":-1.76,"w":2,"h":2,"rotation":180,"zIndex":0,"locked":true,"slotId":" slot ","legacyNote":true,"type":"map","dayId":"d1","style":"clean"}]
+[{"id":"b","x":88,"y":88,"w":196,"h":110,"rotation":5,"zIndex":4,"locked":true,"slotId":"slot","legacyNote":true,"type":"map","dayId":"d1","style":"framed"}]
+[{"id":"u-0-0-0-2","x":-1,"y":-1,"w":2,"h":2,"rotation":-1,"zIndex":0,"type":"map","style":"taped"}]
+[{"id":"u-0-0-0-3","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":1,"type":"map","dayId":"x*20000","style":"taped"}]"
+`;
+
+exports[`sanitizeElementList serialized output > stays the same for non-elements and for lists with duplicates 1`] = `"[{"id":"u-0-0-0-2","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":24,"type":"map","style":"taped"},{"id":"u-0-0-0-4","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":26,"type":"map","dayId":"d1","style":"taped"},{"id":"u-0-0-0-5","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":27,"type":"stamp","countryCode":null},{"id":"u-0-0-0-6","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":28,"type":"stamp","countryCode":"AT"},{"id":"a","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":30,"type":"quote","text":"","style":"serif"},{"id":"u-0-0-0-8","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":31,"type":"quote","text":"","style":"serif"},{"id":"u-0-0-0-10","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":33,"type":"note","text":"","fontScale":1,"variant":"lined","showHeading":true,"stickyColor":"cream","fontFamily":"serif"}]"`;
+
+exports[`sanitizeElementList serialized output > stays the same for note 1`] = `
+"[{"id":"u-0-0-0-0","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":1,"type":"note","text":"","fontScale":1,"variant":"lined","showHeading":true,"stickyColor":"cream","fontFamily":"serif"}]
+[{"id":"u-0-0-0-1","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":1,"type":"note","text":"","fontScale":1,"variant":"lined","showHeading":true,"stickyColor":"cream","fontFamily":"serif"}]
+[{"id":"a","x":10,"y":10,"w":40,"h":30,"rotation":5,"zIndex":4,"locked":true,"slotId":"slot","legacyNote":true,"type":"note","title":"Title","text":"Text","fontScale":1.2,"variant":"lined","showHeading":true,"stickyColor":"yellow","stickyDesign":"plain","fontFamily":"serif"}]
+[{"id":"a","x":-1.76,"y":-1.76,"w":2,"h":2,"rotation":180,"zIndex":0,"locked":true,"slotId":" slot ","legacyNote":true,"type":"note","title":"Title","text":"Text","fontScale":0.65,"variant":"unlined","showHeading":false,"stickyColor":"sage","stickyDesign":"taped","fontFamily":"sans"}]
+[{"id":"b","x":88,"y":88,"w":196,"h":110,"rotation":5,"zIndex":4,"locked":true,"slotId":"slot","legacyNote":true,"type":"note","title":"Title","text":"Text","fontScale":1.85,"variant":"sticky","showHeading":true,"stickyColor":"rose","stickyDesign":"lined","fontFamily":"handwritten"}]
+[{"id":"u-0-0-0-2","x":-1,"y":-1,"w":2,"h":2,"rotation":-1,"zIndex":0,"type":"note","text":"","fontScale":0.65,"variant":"lined","showHeading":true,"stickyColor":"cream","fontFamily":"serif"}]
+[{"id":"u-0-0-0-3","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":1,"type":"note","title":"x*120","text":"x*4000","fontScale":1,"variant":"lined","showHeading":true,"stickyColor":"cream","fontFamily":"serif"}]"
+`;
+
+exports[`sanitizeElementList serialized output > stays the same for photo 1`] = `
+"[]
+[{"id":"u-0-0-0-1","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":1,"type":"photo","attachmentId":"p1","frame":"polaroid"}]
+[{"id":"a","x":10,"y":10,"w":40,"h":30,"rotation":5,"zIndex":4,"locked":true,"slotId":"slot","legacyNote":true,"type":"photo","attachmentId":"p1","caption":"A caption","showCaption":false,"frame":"polaroid","fit":{"x":0.2,"y":0.3,"zoom":1.5}}]
+[{"id":"a","x":-1.76,"y":-1.76,"w":2,"h":2,"rotation":180,"zIndex":0,"locked":true,"slotId":" slot ","legacyNote":true,"type":"photo","attachmentId":"p1","caption":"A caption","frame":"taped","fit":{"x":0.2,"y":0.3,"zoom":1.5}}]"
+`;
+
+exports[`sanitizeElementList serialized output > stays the same for photo-strip 1`] = `
+"[{"id":"u-0-0-0-0","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":1,"type":"photo-strip","attachmentIds":[],"stripStyle":"classic"}]
+[{"id":"u-0-0-0-1","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":1,"type":"photo-strip","attachmentIds":[],"stripStyle":"classic"}]
+[{"id":"a","x":10,"y":10,"w":40,"h":30,"rotation":5,"zIndex":4,"locked":true,"slotId":"slot","legacyNote":true,"type":"photo-strip","attachmentIds":["a","b","c"],"caption":"A caption","stripStyle":"classic"}]
+[{"id":"a","x":-1.76,"y":-1.76,"w":2,"h":2,"rotation":180,"zIndex":0,"locked":true,"slotId":" slot ","legacyNote":true,"type":"photo-strip","attachmentIds":["yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"],"caption":"A caption","stripStyle":"warm"}]
+[{"id":"b","x":88,"y":88,"w":196,"h":110,"rotation":5,"zIndex":4,"locked":true,"slotId":"slot","legacyNote":true,"type":"photo-strip","attachmentIds":["a","b","c"],"caption":"A caption","stripStyle":"dark"}]
+[{"id":"u-0-0-0-2","x":-1,"y":-1,"w":2,"h":2,"rotation":-1,"zIndex":0,"type":"photo-strip","attachmentIds":[],"stripStyle":"classic"}]
+[{"id":"u-0-0-0-3","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":1,"type":"photo-strip","attachmentIds":[],"caption":"x*240","stripStyle":"classic"}]"
+`;
+
+exports[`sanitizeElementList serialized output > stays the same for quote 1`] = `
+"[{"id":"u-0-0-0-0","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":1,"type":"quote","text":"","style":"serif"}]
+[{"id":"u-0-0-0-1","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":1,"type":"quote","text":"","style":"serif"}]
+[{"id":"a","x":10,"y":10,"w":40,"h":30,"rotation":5,"zIndex":4,"locked":true,"slotId":"slot","legacyNote":true,"type":"quote","text":"Text","attribution":"Someone","style":"serif"}]
+[{"id":"a","x":-1.76,"y":-1.76,"w":2,"h":2,"rotation":180,"zIndex":0,"locked":true,"slotId":" slot ","legacyNote":true,"type":"quote","text":"Text","attribution":"Someone","style":"serif"}]
+[{"id":"b","x":88,"y":88,"w":196,"h":110,"rotation":5,"zIndex":4,"locked":true,"slotId":"slot","legacyNote":true,"type":"quote","text":"Text","attribution":"Someone","style":"serif"}]
+[{"id":"u-0-0-0-2","x":-1,"y":-1,"w":2,"h":2,"rotation":-1,"zIndex":0,"type":"quote","text":"","style":"serif"}]
+[{"id":"u-0-0-0-3","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":1,"type":"quote","text":"x*420","attribution":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","style":"serif"}]"
+`;
+
+exports[`sanitizeElementList serialized output > stays the same for stamp 1`] = `
+"[{"id":"u-0-0-0-0","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":1,"type":"stamp","countryCode":null}]
+[{"id":"u-0-0-0-1","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":1,"type":"stamp","countryCode":null}]
+[{"id":"a","x":10,"y":10,"w":40,"h":30,"rotation":5,"zIndex":4,"locked":true,"slotId":"slot","legacyNote":true,"type":"stamp","countryCode":"AT","stampStyle":"visa","inkColor":"terracotta"}]
+[{"id":"a","x":-1.76,"y":-1.76,"w":2,"h":2,"rotation":180,"zIndex":0,"locked":true,"slotId":" slot ","legacyNote":true,"type":"stamp","countryCode":"DE","stampStyle":"round","inkColor":"forest"}]
+[{"id":"b","x":88,"y":88,"w":196,"h":110,"rotation":5,"zIndex":4,"locked":true,"slotId":"slot","legacyNote":true,"type":"stamp","countryCode":null,"stampStyle":"rectangle","inkColor":"navy"}]
+[{"id":"u-0-0-0-2","x":-1,"y":-1,"w":2,"h":2,"rotation":-1,"zIndex":0,"type":"stamp","countryCode":null}]
+[{"id":"u-0-0-0-3","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":1,"type":"stamp","countryCode":null}]"
+`;
+
+exports[`sanitizeElementList serialized output > stays the same for stats 1`] = `
+"[{"id":"u-0-0-0-0","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":1,"type":"stats","style":"ledger","distanceUnit":"km"}]
+[{"id":"u-0-0-0-1","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":1,"type":"stats","style":"ledger","distanceUnit":"km"}]
+[{"id":"a","x":10,"y":10,"w":40,"h":30,"rotation":5,"zIndex":4,"locked":true,"slotId":"slot","legacyNote":true,"type":"stats","title":"Title","highlightLabel":"Highlight","style":"ledger","distanceUnit":"mi"}]
+[{"id":"a","x":-1.76,"y":-1.76,"w":2,"h":2,"rotation":180,"zIndex":0,"locked":true,"slotId":" slot ","legacyNote":true,"type":"stats","title":"Title","highlightLabel":"Highlight","style":"ledger","distanceUnit":"km"}]
+[{"id":"b","x":88,"y":88,"w":196,"h":110,"rotation":5,"zIndex":4,"locked":true,"slotId":"slot","legacyNote":true,"type":"stats","title":"Title","highlightLabel":"Highlight","style":"ledger","distanceUnit":"mi"}]
+[{"id":"u-0-0-0-2","x":-1,"y":-1,"w":2,"h":2,"rotation":-1,"zIndex":0,"type":"stats","style":"ledger","distanceUnit":"km"}]
+[{"id":"u-0-0-0-3","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":1,"type":"stats","title":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","highlightLabel":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","style":"ledger","distanceUnit":"km"}]"
+`;
+
+exports[`sanitizeElementList serialized output > stays the same for sticker 1`] = `
+"[]
+[{"id":"u-0-0-0-1","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":1,"type":"sticker","stickerId":"washi-tape","colorVariant":"ink"}]
+[{"id":"a","x":10,"y":10,"w":40,"h":30,"rotation":5,"zIndex":4,"locked":true,"slotId":"slot","legacyNote":true,"type":"sticker","stickerId":"washi-tape","colorVariant":"ink"}]
+[{"id":"a","x":-1.76,"y":-1.76,"w":2,"h":2,"rotation":180,"zIndex":0,"locked":true,"slotId":" slot ","legacyNote":true,"type":"sticker","stickerId":"torn-tape","colorVariant":"terracotta"}]
+[{"id":"b","x":88,"y":88,"w":196,"h":110,"rotation":5,"zIndex":4,"locked":true,"slotId":"slot","legacyNote":true,"type":"sticker","stickerId":"striped-tape","colorVariant":"brass"}]"
+`;
+
+exports[`sanitizeElementList serialized output > stays the same for stops 1`] = `
+"[{"id":"u-0-0-0-0","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":1,"type":"stops","scope":"all","dayId":null,"dayNumber":null,"showConnectingLines":true,"layout":"list"}]
+[{"id":"u-0-0-0-1","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":1,"type":"stops","scope":"day","dayId":null,"dayNumber":null,"showConnectingLines":true,"layout":"list"}]
+[{"id":"a","x":10,"y":10,"w":40,"h":30,"rotation":5,"zIndex":4,"locked":true,"slotId":"slot","legacyNote":true,"type":"stops","scope":"day","dayId":"d1","dayNumber":2,"showConnectingLines":false,"layout":"list"}]
+[{"id":"a","x":-1.76,"y":-1.76,"w":2,"h":2,"rotation":180,"zIndex":0,"locked":true,"slotId":" slot ","legacyNote":true,"type":"stops","scope":"all","dayId":null,"dayNumber":null,"showConnectingLines":true,"layout":"timeline"}]
+[{"id":"b","x":88,"y":88,"w":196,"h":110,"rotation":5,"zIndex":4,"locked":true,"slotId":"slot","legacyNote":true,"type":"stops","scope":"day","dayId":"d1","dayNumber":-1,"showConnectingLines":false,"layout":"list"}]
+[{"id":"u-0-0-0-2","x":-1,"y":-1,"w":2,"h":2,"rotation":-1,"zIndex":0,"type":"stops","scope":"all","dayId":null,"dayNumber":null,"showConnectingLines":true,"layout":"list"}]
+[{"id":"u-0-0-0-3","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":1,"type":"stops","scope":"all","dayId":null,"dayNumber":null,"showConnectingLines":true,"layout":"list"}]"
+`;
+
+exports[`sanitizeElementList serialized output > stays the same for ticket 1`] = `
+"[{"id":"u-0-0-0-0","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":1,"type":"ticket","mode":"train"}]
+[{"id":"u-0-0-0-1","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":1,"type":"ticket","mode":"train"}]
+[{"id":"a","x":10,"y":10,"w":40,"h":30,"rotation":5,"zIndex":4,"locked":true,"slotId":"slot","legacyNote":true,"type":"ticket","mode":"train","dayId":"d1","originCode":"VIE","originLabel":"Vienna","destinationCode":"BER","destinationLabel":"Berlin","carrier":"Carrier","lineNumber":"RJ 1","dateLabel":"12 May","timeLabel":"10:00","bookingRef":"REF"}]
+[{"id":"a","x":-1.76,"y":-1.76,"w":2,"h":2,"rotation":180,"zIndex":0,"locked":true,"slotId":" slot ","legacyNote":true,"type":"ticket","mode":"flight","dayId":"d1","originCode":"VIE","originLabel":"Vienna","destinationCode":"BER","destinationLabel":"Berlin","carrier":"Carrier","lineNumber":"RJ 1","dateLabel":"12 May","timeLabel":"10:00","bookingRef":"REF"}]
+[{"id":"b","x":88,"y":88,"w":196,"h":110,"rotation":5,"zIndex":4,"locked":true,"slotId":"slot","legacyNote":true,"type":"ticket","mode":"ferry","dayId":"d1","originCode":"VIE","originLabel":"Vienna","destinationCode":"BER","destinationLabel":"Berlin","carrier":"Carrier","lineNumber":"RJ 1","dateLabel":"12 May","timeLabel":"10:00","bookingRef":"REF"}]
+[{"id":"u-0-0-0-2","x":-1,"y":-1,"w":2,"h":2,"rotation":-1,"zIndex":0,"type":"ticket","mode":"train"}]
+[{"id":"u-0-0-0-3","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":1,"type":"ticket","mode":"train","dayId":"x*20000","originCode":"xxxxxxxxxxxx","originLabel":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","destinationCode":"xxxxxxxxxxxx","destinationLabel":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","carrier":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","lineNumber":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","dateLabel":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","timeLabel":"xxxxxxxxxxxxxxxxxxxxxxxx","bookingRef":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}]"
+`;
+
+exports[`sanitizeElementList serialized output > stays the same for weather 1`] = `
+"[{"id":"u-0-0-0-0","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":1,"type":"weather","condition":"partly-cloudy","tempHighC":null,"tempLowC":null,"unit":"C"}]
+[{"id":"u-0-0-0-1","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":1,"type":"weather","condition":"partly-cloudy","tempHighC":null,"tempLowC":null,"unit":"C"}]
+[{"id":"a","x":10,"y":10,"w":40,"h":30,"rotation":5,"zIndex":4,"locked":true,"slotId":"slot","legacyNote":true,"type":"weather","condition":"sunny","tempHighC":21.5,"tempLowC":-3,"unit":"F","locationLabel":"Harbour","dateLabel":"12 May","caption":"A caption"}]
+[{"id":"a","x":-1.76,"y":-1.76,"w":2,"h":2,"rotation":180,"zIndex":0,"locked":true,"slotId":" slot ","legacyNote":true,"type":"weather","condition":"partly-cloudy","tempHighC":70,"tempLowC":70,"unit":"C","locationLabel":"Harbour","dateLabel":"12 May","caption":"A caption"}]
+[{"id":"b","x":88,"y":88,"w":196,"h":110,"rotation":5,"zIndex":4,"locked":true,"slotId":"slot","legacyNote":true,"type":"weather","condition":"cloudy","tempHighC":-80,"tempLowC":-80,"unit":"F","locationLabel":"Harbour","dateLabel":"12 May","caption":"A caption"}]
+[{"id":"u-0-0-0-2","x":-1,"y":-1,"w":2,"h":2,"rotation":-1,"zIndex":0,"type":"weather","condition":"partly-cloudy","tempHighC":-1,"tempLowC":-1,"unit":"C"}]
+[{"id":"u-0-0-0-3","x":8,"y":8,"w":30,"h":20,"rotation":0,"zIndex":1,"type":"weather","condition":"partly-cloudy","tempHighC":null,"tempLowC":null,"unit":"C","locationLabel":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","dateLabel":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","caption":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}]"
+`;

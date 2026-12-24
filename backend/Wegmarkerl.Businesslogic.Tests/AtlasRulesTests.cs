@@ -13,49 +13,104 @@ public sealed class AtlasRulesTests
     [Fact]
     public void IsTripOver_HandlesEndDateStartDateOnlyAndUndated()
     {
-        // Over the day after EndDate.
         Assert.True(AtlasRules.IsTripOver(new DateOnly(2026, 6, 1), new DateOnly(2026, 6, 14), Today));
-        // Ending today is NOT over yet.
         Assert.False(AtlasRules.IsTripOver(new DateOnly(2026, 6, 1), Today, Today));
-        // StartDate-only trip is over the next day.
         Assert.True(AtlasRules.IsTripOver(new DateOnly(2026, 6, 14), null, Today));
         Assert.False(AtlasRules.IsTripOver(Today, null, Today));
-        // EndDate-only trip is over the next day.
         Assert.True(AtlasRules.IsTripOver(null, new DateOnly(2026, 6, 14), Today));
         Assert.False(AtlasRules.IsTripOver(null, Today, Today));
-        // Undated trip is never over.
         Assert.False(AtlasRules.IsTripOver(null, null, Today));
     }
 
     [Fact]
-    public void AvailableOn_UsesEndDateOrStartDatePlusOneDay()
+    public void EffectiveStart_UnlockDate_IsTripStarted_AndIsStopUnlocked_FollowAdventCalendarRules()
     {
-        Assert.Equal(new DateOnly(2026, 6, 16), AtlasRules.AvailableOn(new DateOnly(2026, 6, 10), Today));
-        Assert.Equal(new DateOnly(2026, 6, 16), AtlasRules.AvailableOn(Today, null));
-        Assert.Equal(new DateOnly(2026, 6, 16), AtlasRules.AvailableOn(null, Today));
-        Assert.Null(AtlasRules.AvailableOn(null, null));
+        var start = new DateOnly(2026, 6, 15);
+        var end = new DateOnly(2026, 6, 20);
+        var day3 = new DateOnly(2026, 6, 17);
+
+        Assert.Equal(start, AtlasRules.EffectiveStart(start, end));
+        Assert.Equal(end, AtlasRules.EffectiveStart(null, end));
+        Assert.Null(AtlasRules.EffectiveStart(null, null));
+
+        Assert.True(AtlasRules.IsTripStarted(start, end, Today));
+        Assert.False(AtlasRules.IsTripStarted(new DateOnly(2026, 6, 16), end, Today));
+        Assert.False(AtlasRules.IsTripStarted(null, null, Today));
+
+        Assert.Equal(day3, AtlasRules.UnlockDate(start, end, day3));
+        Assert.Equal(start, AtlasRules.UnlockDate(start, end, null));
+        Assert.Equal(end, AtlasRules.UnlockDate(null, end, null));
+        Assert.Null(AtlasRules.UnlockDate(null, null, null));
+
+        Assert.True(AtlasRules.IsStopUnlocked(start, end, start, Today));
+        Assert.False(AtlasRules.IsStopUnlocked(start, end, day3, Today));
+        Assert.True(AtlasRules.IsStopUnlocked(start, end, day3, day3));
+        Assert.False(AtlasRules.IsStopUnlocked(null, null, Today, Today));
     }
 
     [Fact]
-    public void Evaluate_TripEndingTodayIsPlannedWithAvailableOnTomorrow()
+    public void AvailableOn_ReturnsUnlockDateOrNullForUndated()
     {
+        var start = new DateOnly(2026, 6, 20);
+        var end = new DateOnly(2026, 6, 25);
+        var stopDate = new DateOnly(2026, 6, 22);
+
+        Assert.Equal(stopDate, AtlasRules.AvailableOn(start, end, stopDate));
+        Assert.Equal(start, AtlasRules.AvailableOn(start, end));
+        Assert.Equal(end, AtlasRules.AvailableOn(null, end));
+        Assert.Null(AtlasRules.AvailableOn(null, null, stopDate));
+    }
+
+    [Fact]
+    public void ResolveDayDate_HandlesExplicitDateAndKindFallbacks()
+    {
+        var start = new DateOnly(2026, 6, 10);
+        var end = new DateOnly(2026, 6, 15);
+        var explicitDate = new DateOnly(2026, 6, 12);
+
+        Assert.Equal(explicitDate, AtlasRules.ResolveDayDate(start, end, TripDayKind.Day, explicitDate, 1));
+        Assert.Equal(start, AtlasRules.ResolveDayDate(start, end, TripDayKind.Outbound, null, null));
+        Assert.Equal(end, AtlasRules.ResolveDayDate(start, end, TripDayKind.Return, null, null));
+        Assert.Equal(new DateOnly(2026, 6, 10), AtlasRules.ResolveDayDate(start, end, TripDayKind.Day, null, 1));
+        Assert.Equal(new DateOnly(2026, 6, 12), AtlasRules.ResolveDayDate(start, end, TripDayKind.Day, null, 3));
+        Assert.Equal(start, AtlasRules.ResolveDayDate(start, end, TripDayKind.Transit, null, null));
+        Assert.Null(AtlasRules.ResolveDayDate(null, null, TripDayKind.Day, null, 1));
+    }
+
+    [Fact]
+    public void Evaluate_AdventCalendarUnlocksPerCountryOnStopDateDuringActiveTrip()
+    {
+        var tripId = Guid.NewGuid();
+        var start = new DateOnly(2026, 6, 14);
+        var end = new DateOnly(2026, 6, 20);
+
         var stops = new[]
         {
-            new AtlasTripStopFact(Guid.NewGuid(), "Alpine Run", new DateOnly(2026, 6, 10), Today, "AT")
+            new AtlasTripStopFact(tripId, "Alps to Sea", start, end, "AT", new DateOnly(2026, 6, 14)),
+            new AtlasTripStopFact(tripId, "Alps to Sea", start, end, "SI", Today),
+            new AtlasTripStopFact(tripId, "Alps to Sea", start, end, "IT", new DateOnly(2026, 6, 18))
         };
 
         var result = AtlasRules.Evaluate(stops, NoScratches, Today);
 
         Assert.Equal(0, result.ScratchedCount);
-        Assert.Equal(0, result.UnderFoilCount);
+        Assert.Equal(2, result.UnderFoilCount);
         Assert.Equal(1, result.PlannedCount);
 
-        var country = Assert.Single(result.Countries);
-        Assert.Equal("AT", country.Code);
-        Assert.Equal(AtlasCountryState.Planned, country.State);
-        Assert.Null(country.FirstVisit);
-        Assert.Equal(new DateOnly(2026, 6, 16), country.AvailableOn);
-        Assert.Null(country.Strokes);
+        var at = result.Countries.Single(c => c.Code == "AT");
+        Assert.Equal(AtlasCountryState.UnderFoil, at.State);
+        Assert.Equal(tripId, at.FirstVisit!.TripId);
+        Assert.Null(at.AvailableOn);
+
+        var si = result.Countries.Single(c => c.Code == "SI");
+        Assert.Equal(AtlasCountryState.UnderFoil, si.State);
+        Assert.Equal(tripId, si.FirstVisit!.TripId);
+        Assert.Null(si.AvailableOn);
+
+        var it = result.Countries.Single(c => c.Code == "IT");
+        Assert.Equal(AtlasCountryState.Planned, it.State);
+        Assert.Null(it.FirstVisit);
+        Assert.Equal(new DateOnly(2026, 6, 18), it.AvailableOn);
     }
 
     [Fact]
@@ -98,7 +153,7 @@ public sealed class AtlasRulesTests
         Assert.Equal(2, result.Countries.Count);
         Assert.Equal("AT", result.Countries[0].Code);
         Assert.Equal(AtlasCountryState.Planned, result.Countries[0].State);
-        Assert.Equal(new DateOnly(2026, 8, 11), result.Countries[0].AvailableOn);
+        Assert.Equal(new DateOnly(2026, 8, 1), result.Countries[0].AvailableOn);
 
         Assert.Equal("IT", result.Countries[1].Code);
         Assert.Equal(AtlasCountryState.UnderFoil, result.Countries[1].State);
@@ -111,12 +166,11 @@ public sealed class AtlasRulesTests
     }
 
     [Fact]
-    public void Evaluate_EarliestOverTripWinsFirstVisit_WithDeterministicTieBreakers()
+    public void Evaluate_EarliestUnlockedVisitWinsFirstVisit_WithDeterministicTieBreakers()
     {
         var smallerId = new Guid("00000000-0000-0000-0000-000000000001");
         var largerId = new Guid("00000000-0000-0000-0000-000000000002");
 
-        // Repeat visit keeps earlier first visit.
         var repeatStops = new[]
         {
             new AtlasTripStopFact(largerId, "Second Visit", new DateOnly(2026, 5, 1), new DateOnly(2026, 5, 5), "FR"),
@@ -126,7 +180,6 @@ public sealed class AtlasRulesTests
         var repeatEval = AtlasRules.Evaluate(repeatStops, NoScratches, Today);
         Assert.Equal("First Visit", Assert.Single(repeatEval.Countries).FirstVisit!.TripTitle);
 
-        // Same start date -> earlier end date wins.
         var endTieStops = new[]
         {
             new AtlasTripStopFact(smallerId, "Longer Trip", new DateOnly(2026, 4, 1), new DateOnly(2026, 4, 10), "DE"),
@@ -136,7 +189,6 @@ public sealed class AtlasRulesTests
         var endTieEval = AtlasRules.Evaluate(endTieStops, NoScratches, Today);
         Assert.Equal("Shorter Trip", Assert.Single(endTieEval.Countries).FirstVisit!.TripTitle);
 
-        // Same start and end dates -> smaller TripId wins.
         var idTieStops = new[]
         {
             new AtlasTripStopFact(largerId, "Trip B", new DateOnly(2026, 4, 1), new DateOnly(2026, 4, 3), "ES"),
@@ -179,8 +231,8 @@ public sealed class AtlasRulesTests
         {
             new AtlasTripStopFact(Guid.NewGuid(), "Done 1", new DateOnly(2026, 1, 1), new DateOnly(2026, 1, 2), "AT"),
             new AtlasTripStopFact(Guid.NewGuid(), "Done 2", new DateOnly(2026, 2, 1), null, "DE"),
-            new AtlasTripStopFact(Guid.NewGuid(), "Later Plan", new DateOnly(2026, 9, 10), new DateOnly(2026, 9, 15), "JP"),
-            new AtlasTripStopFact(Guid.NewGuid(), "Earlier Plan", new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 5), "JP")
+            new AtlasTripStopFact(Guid.NewGuid(), "Later Plan", new DateOnly(2026, 9, 10), new DateOnly(2026, 9, 15), "JP", new DateOnly(2026, 9, 12)),
+            new AtlasTripStopFact(Guid.NewGuid(), "Earlier Plan", new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 5), "JP", new DateOnly(2026, 7, 3))
         };
 
         var scratches = new Dictionary<string, AtlasScratchFact>
@@ -205,6 +257,6 @@ public sealed class AtlasRulesTests
 
         var jp = result.Countries.Single(c => c.Code == "JP");
         Assert.Equal(AtlasCountryState.Planned, jp.State);
-        Assert.Equal(new DateOnly(2026, 7, 6), jp.AvailableOn);
+        Assert.Equal(new DateOnly(2026, 7, 3), jp.AvailableOn);
     }
 }

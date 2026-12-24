@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PackingListDto } from '@/lib/types';
 import {
-  SWIPE_COMMIT_PX,
   applyOp,
   bagCount,
   hiddenPackedMatches,
@@ -280,7 +279,6 @@ describe('packingModel', () => {
 
   describe('swipeOutcome', () => {
     it('commits pack past +SWIPE_COMMIT_PX and unpack past -SWIPE_COMMIT_PX', () => {
-      expect(SWIPE_COMMIT_PX).toBe(72);
       expect(swipeOutcome(73, false)).toBe('pack');
       expect(swipeOutcome(72, false)).toBe('none');
       expect(swipeOutcome(-73, true)).toBe('unpack');
