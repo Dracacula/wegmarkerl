@@ -7,7 +7,7 @@ import { useJournalArchive } from '../../state/useJournalArchive';
 import { archiveLabel } from './archiveLabel';
 import { archiveStyles } from './archiveStyles';
 import { measureText } from './measureText';
-import { useFontEpoch } from './useFontEpoch';
+import { useFontEpoch } from '../useFontEpoch';
 
 export interface ArchiveLine {
   label: string;
@@ -65,7 +65,7 @@ export function useArchivePages({ count, scale, touch }: Options): ArchivePages 
     };
     const subtitle = lines(measureText([{ text: t('book.archive.subtitle'), style: styles.subtitle }], { ...wrapped, ...styles.subtitle }).height, sizes.subtitleLine) * sizes.subtitleLine;
     const head = sizes.heading + sizes.subtitleGap + subtitle + sizes.listGap;
-    return paginateArchive(chapters, { first: sizes.room - head, later: sizes.room, line: sizes.line, titleLine: sizes.titleLine, titleGap: 0, groupGap: sizes.groupGap }, titleLines);
+    return paginateArchive(chapters, { first: sizes.room - head, later: sizes.room, line: sizes.line, titleLine: sizes.titleLine, groupGap: sizes.groupGap }, titleLines);
   }, [chapters, sizes, t, fonts]);
 
   const lineOf = useMemo(() => {

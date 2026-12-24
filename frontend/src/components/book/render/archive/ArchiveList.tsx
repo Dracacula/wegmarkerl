@@ -14,7 +14,6 @@ export interface ArchiveListProps {
   backLabel: string;
   onBack(): void;
   onRead(chapter: JournalArchivedChapterDto): void;
-  /** Gets the focus on its Read button, for coming back from reading it. */
 }
 
 const BACK = '[data-archive-back]';
@@ -88,7 +87,7 @@ export function ArchiveList({ tripId, backLabel, onBack, onRead }: ArchiveListPr
             </small>
           )}
           <span className="mt-2 flex items-center justify-between gap-2">
-            <button type="button" data-archive-read={chapter.chapterId} className={PILL_CLASS} style={PILL_OUTLINE} onClick={() => onRead(chapter)}>
+            <button type="button" className={PILL_CLASS} style={PILL_OUTLINE} onClick={() => onRead(chapter)}>
               <BookOpen aria-hidden="true" width={14} height={14} />
               {t('book.archive.read')}
             </button>

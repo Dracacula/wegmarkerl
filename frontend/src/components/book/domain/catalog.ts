@@ -131,16 +131,6 @@ function matchingRules(photoCount: number, hasStops: boolean, hasTicket: boolean
     .map((rule) => rule.layout);
 }
 
-export function chooseAutopilotLayout(
-  photoCount: number,
-  hasStops: boolean,
-  hasTicket = false
-): string {
-  const [first] = matchingRules(photoCount, hasStops, hasTicket);
-  if (!first) throw new Error('The autopilot rule in catalog.json must match every input.');
-  return first;
-}
-
 const SUGGESTION_COUNT = 3;
 
 export function suggestLayouts(

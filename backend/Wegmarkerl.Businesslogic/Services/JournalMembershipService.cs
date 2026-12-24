@@ -224,10 +224,7 @@ public sealed class JournalMembershipService(
         var kept = JournalLegacyNoteMarker.KeepIn(note?.Text, removed);
         if (kept != note?.Text)
         {
-            if (kept.Length > AtlasService.MaxJournalNoteLength)
-            {
-                throw new ValidationException($"Journal note must be at most {AtlasService.MaxJournalNoteLength} characters.");
-            }
+            AtlasService.EnsureJournalNoteLength(kept);
 
             if (note is null)
             {

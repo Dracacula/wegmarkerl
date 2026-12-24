@@ -2,8 +2,9 @@ import { useEffect, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '@/lib/api';
 import { JOURNAL_QUERY_KEY } from '@/lib/atlasCache';
-import type { JournalResponseDto, JournalTripDto } from '@/lib/types';
+import type { JournalTripDto } from '@/lib/types';
 import { SYNC_CONFIG } from '../config/sync';
+import { withChapter } from './journalCache';
 import type { UseBookResult } from './useBook';
 
 /** While a shared chapter is open and visible, asks for what others changed in it. */
@@ -22,13 +23,7 @@ export function useChapterNews(trip: JournalTripDto | undefined, chapterOf: UseB
       failures.current++;
       const latest = known === undefined ? null : await api.atlas.journalChapterNews(tripId, chapterId, known);
       failures.current = 0;
-      if (latest) {
-        queryClient.setQueryData<JournalResponseDto>(JOURNAL_QUERY_KEY, (current) =>
-          current
-            ? { ...current, trips: current.trips.map((t) => (t.tripId === tripId && t.activeChapter?.id === chapterId ? { ...t, activeChapter: latest } : t)) }
-            : current
-        );
-      }
+      if (latest) queryClient.setQueryData(JOURNAL_QUERY_KEY, withChapter(tripId, chapterId, latest));
       return latest?.revision ?? null;
     },
     refetchInterval: () => Math.min(SYNC_CONFIG.newsMs * 2 ** failures.current, SYNC_CONFIG.newsMaxMs),

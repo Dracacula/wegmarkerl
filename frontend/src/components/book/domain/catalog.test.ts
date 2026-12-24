@@ -4,7 +4,6 @@ import assignmentFixtures from '@shared/journal/layout-assignment.fixtures.json'
 import {
   applyLayout,
   assignElementsToSlots,
-  chooseAutopilotLayout,
   findLayout,
   firstFreeSlot,
   suggestLayouts,
@@ -23,12 +22,10 @@ describe('assignElementsToSlots', () => {
 
 describe('autopilot layout choice', () => {
   it.each(autopilotFixtures)('matches shared fixtures: $name', (fixture) => {
-    expect(chooseAutopilotLayout(fixture.photoCount, fixture.hasStops, fixture.hasTicket)).toBe(
-      fixture.expected
-    );
+    expect(suggestLayouts(fixture.photoCount, fixture.hasStops, fixture.hasTicket)[0]).toBe(fixture.expected);
   });
 
-  it('suggests the autopilot pick first, then up to two further distinct layouts', () => {
+  it('suggests at least one and at most three distinct layouts', () => {
     expect(suggestLayouts(4, true)).toEqual(['photo-grid.v1', 'two-photos.v1', 'day-mix.v1']);
     expect(suggestLayouts(0, true)).toEqual(['map-stops.v1', 'diary.v1']);
     expect(suggestLayouts(0, false)).toEqual(['diary.v1']);
@@ -36,7 +33,7 @@ describe('autopilot layout choice', () => {
     for (const photos of [0, 1, 2, 5]) {
       const picks = suggestLayouts(photos, false);
       expect(new Set(picks).size).toBe(picks.length);
-      expect(picks[0]).toBe(chooseAutopilotLayout(photos, false));
+      expect(picks.length).toBeGreaterThan(0);
     }
   });
 });

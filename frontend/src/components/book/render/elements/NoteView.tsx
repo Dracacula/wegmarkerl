@@ -13,7 +13,7 @@ import { useBookActions } from '../BookActionsContext';
 import { ClampedText } from '../ClampedText';
 import { StickyHint, StickyText } from '../StickyPaper';
 import { NoteCutTag, NoteReadTrigger } from './NoteMarks';
-import { NotePaper, noteHasHeading } from './NotePaper';
+import { NotePaper } from './NotePaper';
 import { noteLook } from './noteLook';
 import { useNoteTyping } from './useNoteTyping';
 
@@ -42,8 +42,6 @@ export function NoteView(props: ElementViewProps<NoteElement>) {
 
   const frame = {
     'data-testid': `book-note-${element.id}`,
-    'data-note-variant': design.id,
-    'data-note-heading': noteHasHeading(element) ? 'true' : 'false',
     'data-no-book-swipe': editable ? 'true' : undefined,
     ...handlers,
   };

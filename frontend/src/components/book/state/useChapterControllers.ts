@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, type RefObject } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '@/lib/api';
 import { JOURNAL_QUERY_KEY } from '@/lib/atlasCache';
-import type { JournalResponseDto, JournalTripDto } from '@/lib/types';
+import type { JournalTripDto } from '@/lib/types';
 import {
   isUpcoming,
   parseChapterDocument,
@@ -12,6 +12,7 @@ import {
 import { combineChapters, fitsLimits, reuseUnchanged } from '../domain/combineChapters';
 import { clearHeaderBands } from '../domain/headerBand';
 import type { BookHistory } from './bookHistory';
+import { withChapter } from './journalCache';
 import { NewsHold } from './newsHold';
 import { rescueEdits } from './rescueEdits';
 import { RevisionedDocumentController } from './revisionedDocumentController';
@@ -57,12 +58,7 @@ export function useChapterControllers({ trips, tripsRef, todayRef, history, onCh
         if (err instanceof ApiError && (err.status === 403 || err.status === 404)) void queryClient.invalidateQueries({ queryKey: JOURNAL_QUERY_KEY });
         throw err;
       });
-      // A swapped-out chapter must not replace the trip's new chapter in the cache.
-      queryClient.setQueryData<JournalResponseDto>(JOURNAL_QUERY_KEY, (current) =>
-        current
-          ? { ...current, trips: current.trips.map((t) => (t.tripId === tripId && t.activeChapter?.id === chapterId ? { ...t, activeChapter: saved } : t)) }
-          : current
-      );
+      queryClient.setQueryData(JOURNAL_QUERY_KEY, withChapter(tripId, chapterId, saved));
       return { revision: saved.revision, json: saved.documentJson };
     },
     [queryClient]

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { JournalArchivedChapterDto } from '@/lib/types';
 import type { BookLeaf } from './bookSequence';
-import { archivePageOf, paginateArchive, withArchivePages, type ArchiveRoom } from './archivePages';
+import { paginateArchive, withArchivePages, type ArchiveRoom } from './archivePages';
 import { leafIndexOf, spreadAt } from './bookSequence';
 
 const chapter = (chapterId: string, tripId = 'a', archivedAt = '2026-12-23T10:00:00Z'): JournalArchivedChapterDto => ({
@@ -10,7 +10,7 @@ const chapter = (chapterId: string, tripId = 'a', archivedAt = '2026-12-23T10:00
 const many = (count: number, tripId = 'a') => Array.from({ length: count }, (_, i) => chapter(`${tripId}${i}`, tripId));
 
 /** First page: 100 high, later ones 140. A one-line title takes 20 and 10 above it unless it starts the page, a line 20. */
-const room: ArchiveRoom = { first: 100, later: 140, line: 20, titleLine: 20, titleGap: 0, groupGap: 10 };
+const room: ArchiveRoom = { first: 100, later: 140, line: 20, titleLine: 20, groupGap: 10 };
 const oneLine = () => 1;
 const shape = (pages: ReturnType<typeof paginateArchive>) =>
   pages.map((page) => page.map((group) => `${group.tripId}${group.continued ? '+' : ''}:${group.chapters.map((c) => c.chapterId).join(',')}`));
@@ -45,13 +45,6 @@ describe('paginateArchive', () => {
     const all = [...many(23), ...many(9, 'b'), ...many(1, 'c')];
     const shown = paginateArchive(all, room, oneLine).flatMap((page) => page.flatMap((group) => group.chapters));
     expect(shown.map((c) => c.chapterId)).toEqual(all.map((c) => c.chapterId));
-  });
-
-  it('knows the page of a chapter', () => {
-    const pages = paginateArchive(many(11), room, oneLine);
-    expect(archivePageOf(pages, 'a0')).toBe(0);
-    expect(archivePageOf(pages, 'a10')).toBe(2);
-    expect(archivePageOf(pages, 'gone')).toBe(-1);
   });
 });
 

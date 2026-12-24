@@ -205,6 +205,14 @@ public sealed class AtlasService(
         }
     }
 
+    internal static void EnsureJournalNoteLength(string text)
+    {
+        if (text.Length > MaxJournalNoteLength)
+        {
+            throw new ValidationException($"Journal note must be at most {MaxJournalNoteLength} characters.");
+        }
+    }
+
     public async Task SaveJournalNoteAsync(
         Guid tripId,
         Guid userId,
@@ -214,10 +222,7 @@ public sealed class AtlasService(
         await auth.EnsureCanReadAsync(tripId, userId, cancellationToken);
 
         var normalized = text ?? string.Empty;
-        if (normalized.Length > MaxJournalNoteLength)
-        {
-            throw new ValidationException($"Journal note must be at most {MaxJournalNoteLength} characters.");
-        }
+        EnsureJournalNoteLength(normalized);
 
         if (normalized.Contains('\0'))
         {

@@ -8,8 +8,6 @@ export interface ArchiveRoom {
   later: number;
   line: number;
   titleLine: number;
-  /** Between a title and its first line. */
-  titleGap: number;
   /** Above a title that does not start the page. */
   groupGap: number;
 }
@@ -33,7 +31,7 @@ export function paginateArchive(chapters: readonly JournalArchivedChapterDto[], 
     left = pages.length === 0 ? room.first : room.later;
     pages.push([]);
   };
-  const titleHeight = (title: string, continued: boolean) => titleLines(title, continued) * room.titleLine + room.titleGap;
+  const titleHeight = (title: string, continued: boolean) => titleLines(title, continued) * room.titleLine;
 
   for (const [tripId, own] of trips) {
     const title = own[0].tripTitle;
@@ -62,9 +60,6 @@ export function paginateArchive(chapters: readonly JournalArchivedChapterDto[], 
   }
   return pages;
 }
-
-export const archivePageOf = (pages: readonly ArchivePage[], chapterId: string): number =>
-  pages.findIndex((page) => page.some((group) => group.chapters.some((chapter) => chapter.chapterId === chapterId)));
 
 export const archiveLeafKey = (pageIndex: number): string => `archive-${pageIndex}`;
 

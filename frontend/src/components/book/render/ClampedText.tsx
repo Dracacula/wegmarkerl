@@ -2,22 +2,10 @@ import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from '
 import { cn } from '@/lib/utils';
 import { lineClamp } from './lineClamp';
 import { observeSize } from './observeSize';
+import { useFontEpoch } from './useFontEpoch';
 
 /** How much of the font size the letters fill: the rest of a line height is empty and may hang out of the box unseen. */
 const GLYPH_EM = 1.3;
-
-const onFonts = new Set<() => void>();
-const fontsLoaded = () => onFonts.forEach((measure) => measure());
-
-/** A clamped box keeps its height when a late font changes what fits, so size alone does not tell. */
-function watchFonts(measure: () => void): () => void {
-  if (onFonts.size === 0) document.fonts?.addEventListener('loadingdone', fontsLoaded);
-  onFonts.add(measure);
-  return () => {
-    onFonts.delete(measure);
-    if (onFonts.size === 0) document.fonts?.removeEventListener('loadingdone', fontsLoaded);
-  };
-}
 
 interface ClampedTextProps {
   className?: string;
@@ -48,10 +36,11 @@ export function ClampedText({ className, textClassName, onCut, children }: Clamp
     setFit((now) => (now.cut === next.cut && now.lines === next.lines && now.room === next.room ? now : next));
   }, []);
 
+  // A clamped box keeps its height when a late font changes what fits, so size alone does not tell.
+  useFontEpoch();
   useLayoutEffect(measure);
   useLayoutEffect(() => {
     const stops = [boxRef.current, textRef.current].map((node) => node && observeSize(node, measure));
-    stops.push(watchFonts(measure));
     return () => stops.forEach((stop) => stop?.());
   }, [measure]);
   useLayoutEffect(() => onCut?.(fit.cut), [fit.cut, onCut]);

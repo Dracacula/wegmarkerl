@@ -1,11 +1,9 @@
 import type { ButtonHTMLAttributes, CSSProperties, ReactNode } from 'react';
 import { Loader2 } from 'lucide-react';
 import { FOCUS } from '../../config/shell';
+import { PILL_GREEN, PILL_OUTLINE } from '../sharingStyles';
 
-const TONES = {
-  green: { background: 'var(--book-green)', color: 'var(--book-on-green)' },
-  outline: { background: 'var(--book-pop)', color: 'var(--book-ink)', boxShadow: 'inset 0 0 0 1px var(--book-rule-strong)' },
-} as const;
+const TONES = { green: PILL_GREEN, outline: PILL_OUTLINE } as const;
 
 interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
   tone: keyof typeof TONES;

@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils';
 import { NOTE_READING, type NoteBodyProps } from '../config/noteDesigns';
 import { FOCUS } from '../config/shell';
 import type { JournalMarker } from '../domain/bookMarkers';
+import { clamp } from '../domain/values';
 import type { ReadableNote } from './BookActionsContext';
 import { NotePaper, noteHasHeading } from './elements/NotePaper';
 import { STICKY_MARKER_TYPE, stickyMarkerLook } from './markers/MarkerVisual';
@@ -31,7 +32,7 @@ export function scrollNote(event: KeyboardEvent, scroller: HTMLElement | null): 
   if (!step || !scroller || !overflows(scroller) || event.target === scroller) return;
   event.preventDefault();
   const distance = step(scroller.clientHeight - NOTE_READING.lineHeight) * (event.key === ' ' && event.shiftKey ? -1 : 1);
-  scroller.scrollTop = Math.max(0, Math.min(scroller.scrollHeight, scroller.scrollTop + distance));
+  scroller.scrollTop = clamp(scroller.scrollTop + distance, 0, scroller.scrollHeight);
 }
 
 export function NoteViewer({ note, name, scrollerRef }: { note: ReadableNote; name: string; scrollerRef: RefObject<HTMLDivElement | null> }) {

@@ -49,14 +49,8 @@ public sealed class BackupService(
 
         var exportSharedChapter = JournalMembershipRules.IsInSharedChapter(trip.SharedJournalEnabled, role, journalState);
         var activeChapter = exportSharedChapter
-            ? await db.JournalChapters
-                .AsNoTracking()
-                .FirstOrDefaultAsync(c => c.TripId == tripId && c.OwnerUserId == null, cancellationToken)
-            : await db.JournalChapters
-                .AsNoTracking()
-                .FirstOrDefaultAsync(
-                    c => c.TripId == tripId && c.OwnerUserId == userId && c.State == JournalChapterState.Active,
-                    cancellationToken);
+            ? await JournalChapterMoves.FindSharedAsync(db, tripId, cancellationToken)
+            : await JournalChapterMoves.FindOwnAsync(db, tripId, userId, JournalChapterState.Active, cancellationToken);
 
         var exportedChapter = activeChapter is null
             ? null
