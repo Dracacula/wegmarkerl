@@ -54,7 +54,7 @@ public interface IAppShell
 /// Messages between the web pages and the app. A connected server's page is somebody else's code: it may show the
 /// state, open the app's own screens and start an update, but it can never read, copy or replace what is on the phone.
 /// </summary>
-public sealed class AppBridge(IAppShell shell)
+public sealed class AppBridge(IAppShell shell, Action<Exception>? failed = null)
 {
     public const string ObjectName = "wegmarkerlApp";
     private static readonly string[] Pages = ["start", "connect", "unreachable", "copy", "backup"];
@@ -84,8 +84,10 @@ public sealed class AppBridge(IAppShell shell)
             var result = await (ForEveryPage(request) ?? (fromPhonePages ? ForPhonePages(request) : null) ?? throw new NotSupportedException());
             return JsonSerializer.Serialize(new { request.Id, Ok = true, Result = result }, Json);
         }
-        catch (Exception e) when (e is NotSupportedException or JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
+        catch (Exception e) when (e is not OutOfMemoryException)
         {
+            // Whatever went wrong, the page waits for an answer.
+            failed?.Invoke(e);
             return JsonSerializer.Serialize(new { request.Id, Ok = false }, Json);
         }
     }

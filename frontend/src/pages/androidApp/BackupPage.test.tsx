@@ -1,4 +1,4 @@
-import './mocks';
+import { refresh } from './mocks';
 import { act, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { queryClient } from '@/lib/queryClient';
@@ -113,7 +113,10 @@ describe('restoring', () => {
     expect(router.state.location.pathname).toBe('/app/backup');
     expect(screen.getByText('Restoring… Keep the app open.')).toBeVisible();
 
+    refresh.mockClear();
     await act(async () => app.refuse(last('restore')));
+    // The device's server has started again and only takes changes from a fresh sign-in.
+    expect(refresh).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('alert')).toHaveTextContent('Your trips are unchanged.');
     expect(app.calls('discardBackup')).toHaveLength(1);
     expect(await choose()).toBeEnabled();

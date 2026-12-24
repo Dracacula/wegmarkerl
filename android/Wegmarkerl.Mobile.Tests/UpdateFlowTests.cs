@@ -15,6 +15,7 @@ public sealed class UpdateFlowTests : IDisposable
     private bool _online = true;
     private int _newest = 2;
     private int _downloads;
+    private Action? _whileChecking;
 
     private UpdateFlow Flow() => new(
         new AppUpdate(new HttpClient(new FakeHttp(request =>
@@ -22,6 +23,7 @@ public sealed class UpdateFlowTests : IDisposable
             if (!_online) throw new HttpRequestException("offline");
             var isDescription = request.RequestUri!.AbsolutePath.EndsWith(".json", StringComparison.Ordinal);
             if (!isDescription) _downloads++;
+            else _whileChecking?.Invoke();
             return isDescription
                 ? FakeHttp.Json($$"""{"versionCode":{{_newest}},"versionName":"0.6.0","url":"{{Releases}}/download/v0.6.0/a.apk","sha256":"{{Convert.ToHexStringLower(SHA256.HashData(Apk))}}","size":{{Apk.Length}}}""")
                 : new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(_served) };
@@ -81,6 +83,19 @@ public sealed class UpdateFlowTests : IDisposable
         _online = true;
         await flow.CheckAsync(asked: true);
         Assert.Equal([UpdateStep.Checking, UpdateStep.CheckFailed, UpdateStep.Checking, UpdateStep.UpToDate], Steps);
+    }
+
+    [Fact]
+    public async Task ALateAnswerOfAQuietCheck_DoesNotDisturbAnUpdateThatHasBegun()
+    {
+        var flow = Flow();
+        await flow.CheckAsync(asked: false);
+        _whileChecking = () => flow.InstallAsync().GetAwaiter().GetResult();
+
+        await flow.CheckAsync(asked: false);
+
+        Assert.Equal(UpdateStep.Installing, flow.State.Step);
+        Assert.Equal([UpdateStep.Available, UpdateStep.Downloading, UpdateStep.Installing], Steps);
     }
 
     [Fact]

@@ -32,7 +32,7 @@ public sealed class PhoneBackup(PhoneData data, string appVersion, TimeProvider 
     /// <summary>Works while the server runs: the database is copied in one consistent state.</summary>
     public async Task WriteAsync(Stream target, CancellationToken cancellationToken = default)
     {
-        var copy = Path.Combine(data.Root, $"backup-{Guid.NewGuid():N}.db");
+        var copy = Path.Combine(data.Root, $"{PhoneData.BackupCopyPrefix}{Guid.NewGuid():N}.db");
         try
         {
             await using (var connection = new SqliteConnection($"Data Source={data.Database};Pooling=False"))

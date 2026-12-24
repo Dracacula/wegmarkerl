@@ -46,7 +46,7 @@ export function CopyResult({
         title={
           allCopied
             ? t('androidApp.copy.doneTitle', { count: done })
-            : t('androidApp.copy.failedTitle', { done, total: rows.length })
+            : t('androidApp.copy.failedTitle', { done, count: rows.length })
         }
       >
         {allCopied

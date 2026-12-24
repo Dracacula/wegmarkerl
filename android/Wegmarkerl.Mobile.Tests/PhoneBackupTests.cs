@@ -40,6 +40,24 @@ public sealed class PhoneBackupTests : IDisposable
     }
 
     [Fact]
+    public async Task WhatACutOffBackupOrRestoreLeftBehind_IsGoneAfterTheNextStart()
+    {
+        byte[] backup;
+        await using (var server = await _phone.StartAsync())
+        {
+            await PhoneFolder.CreateTripAsync(server, "Triest");
+            backup = await WriteAsync(_phone);
+        }
+        await BackupOf(_phone).StageAsync(new MemoryStream(backup));
+        await File.WriteAllTextAsync(Path.Combine(_phone.Data.Root, "backup-0123.db"), "half a copy");
+
+        await using var again = await _phone.StartAsync();
+
+        Assert.Equal(["phone"], Directory.GetFileSystemEntries(_phone.Data.Root).Select(Path.GetFileName));
+        Assert.Equal(["Triest"], await PhoneFolder.TripTitlesAsync(again));
+    }
+
+    [Fact]
     public async Task ABackupWrittenWhileTheAppRuns_BringsTripsAndPhotosToANewPhone()
     {
         byte[] backup;

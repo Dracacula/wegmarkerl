@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useAuth } from '@/app/AuthContext';
 import { useToast } from '@/components/ui';
 import { androidApp, refreshAppState, type PickedBackup } from '@/lib/androidApp';
 import { readLastBackup, writeLastBackup } from './lastBackup';
@@ -15,6 +16,7 @@ const PROBLEM_KEYS = {
 export function useBackup() {
   const { t } = useTranslation();
   const { pushToast } = useToast();
+  const { refresh } = useAuth();
   const showDeviceTrips = useShowDeviceTrips();
   const [lastBackup, setLastBackup] = useState(readLastBackup);
   const [saving, setSaving] = useState(false);
@@ -54,6 +56,8 @@ export function useBackup() {
       setConfirm(null);
       setRestoreError('androidApp.backup.restoreFailed');
       androidApp.discardBackup().catch(console.error);
+      // The device's server has started again and only takes changes with its new token.
+      await refresh();
       return;
     }
     remember(info.createdAt);

@@ -25,6 +25,10 @@ public sealed class ServerProbeTests
     }
 
     [Fact]
+    public async Task AnAddressWithUmlauts_IsKeptTheWayBrowsersNameIt() =>
+        Assert.Equal("https://xn--bcher-kva.example", (await CheckAsync("https://bücher.example", Wegmarkerl)).Origin);
+
+    [Fact]
     public async Task InTheHomeNetwork_FallsBackToTheUnencryptedAddress()
     {
         var result = await CheckAsync("192.168.1.20:28065", request =>

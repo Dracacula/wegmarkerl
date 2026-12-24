@@ -35,11 +35,14 @@ internal sealed class AppHost
         })
         { Timeout = TimeSpan.FromMinutes(10) };
         Http.DefaultRequestHeaders.UserAgent.ParseAdd($"WegmarkerlAndroid/{VersionCode}");
+        var updates = Path.Combine(context.CacheDir!.AbsolutePath, "update");
+        // The APK this version was installed from, or a download that was cut off.
+        if (Directory.Exists(updates)) Directory.Delete(updates, recursive: true);
         _webRoot = Path.Combine(context.NoBackupFilesDir!.AbsolutePath, "web");
         Updates = new UpdateFlow(
             new AppUpdate(Http, ReleasesUrl, VersionCode),
             new Updates.ApkInstaller(context),
-            Path.Combine(context.CacheDir!.AbsolutePath, "update"),
+            updates,
             state => UpdateChanged?.Invoke(state));
     }
 

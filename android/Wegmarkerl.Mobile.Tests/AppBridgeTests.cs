@@ -74,6 +74,18 @@ public sealed class AppBridgeTests
         Assert.Null(await new AppBridge(_shell).HandleAsync(message, fromPhonePages: true));
 
     [Fact]
+    public async Task AFailureNobodyExpected_IsStillAnswered_SoThePageDoesNotWaitForever()
+    {
+        _shell.Failure = new UnauthorizedAccessException("no access");
+        var reported = new List<Exception>();
+
+        var answer = await new AppBridge(_shell, reported.Add).HandleAsync("""{"id":7,"method":"listTrips","params":{}}""", fromPhonePages: true);
+
+        Assert.Equal("""{"id":7,"ok":false}""", answer);
+        Assert.Equal([_shell.Failure], reported);
+    }
+
+    [Fact]
     public async Task TheState_ArrivesInTheFormThePagesRead()
     {
         var state = (await AskAsync("state", "{}", fromPhonePages: false))!.Value.Result;
@@ -90,9 +102,11 @@ public sealed class AppBridgeTests
     private sealed class RecordingShell : IAppShell
     {
         public List<string> Calls { get; } = [];
+        public Exception? Failure { get; set; }
 
         private T Note<T>(T result, [System.Runtime.CompilerServices.CallerMemberName] string call = "")
         {
+            if (Failure is not null) throw Failure;
             Calls.Add(call);
             return result;
         }

@@ -21,11 +21,14 @@ public static class ServerAddress
             return [];
         }
 
-        var origin = new Uri(uri.GetLeftPart(UriPartial.Authority));
+        var origin = OriginOf(uri);
         if (hasScheme || !IsHomeNetwork(origin)) return [origin];
         // Typed without a port, "https://nas" means 443 and "http://nas" means 80; a typed port is the same for both.
         return [origin, new UriBuilder(origin) { Scheme = "http", Port = uri.IsDefaultPort ? -1 : uri.Port }.Uri];
     }
+
+    /// <summary>Names with umlauts in the form browsers use for an origin, so that both can be compared.</summary>
+    public static Uri OriginOf(Uri address) => new UriBuilder(address.Scheme, address.IdnHost, address.IsDefaultPort ? -1 : address.Port).Uri;
 
     public static bool IsAllowed(Uri address) => address.Scheme == "https" || (address.Scheme == "http" && IsHomeNetwork(address));
 

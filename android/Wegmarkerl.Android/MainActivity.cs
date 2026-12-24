@@ -61,7 +61,7 @@ public sealed partial class MainActivity : ComponentActivity
     {
         base.OnCreate(savedInstanceState);
         _host = AppHost.For(this);
-        _bridge = new AppBridge(this);
+        _bridge = new AppBridge(this, e => global::Android.Util.Log.Warn(LogcatLogs.Tag, $"A request from the page failed: {e}"));
         _files = new FileActions(this, _host.Http);
         Picker = new FilePicker(this);
 
@@ -352,17 +352,7 @@ public sealed partial class MainActivity : ComponentActivity
         {
             if (!isMainFrame || message is null || sourceOrigin is null || OriginOf(sourceOrigin) is not { } origin || !activity.IsOurs(origin)) return;
             activity._pageOrigin = origin;
-            var fromPhone = origin == activity.PhoneOrigin;
-            string? answer;
-            try
-            {
-                answer = await activity._bridge.HandleAsync(message.Data, fromPhone);
-            }
-            catch (Exception e) when (e is not OutOfMemoryException)
-            {
-                global::Android.Util.Log.Error(LogcatLogs.Tag, $"A request from the page failed: {e}");
-                return;
-            }
+            var answer = await activity._bridge.HandleAsync(message.Data, fromPhonePages: origin == activity.PhoneOrigin);
             if (answer is not null) activity.Tell(origin, answer);
         }
     }

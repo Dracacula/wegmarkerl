@@ -60,7 +60,11 @@ export function useMissingTiles() {
       styleLoaded = true;
     };
     const onError = (event: ErrorEvent) => {
-      if (!isPhoneOffline()) return;
+      if (!isPhoneOffline()) {
+        // The map only reports its errors itself while nobody listens.
+        console.error(event.error);
+        return;
+      }
       const tile = positionOf(event);
       if (tile) {
         failed.set(keyOf(tile), tile);

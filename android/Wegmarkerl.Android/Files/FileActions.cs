@@ -106,7 +106,8 @@ internal sealed class FileActions(Activity activity, HttpClient http)
     }
 
     private static bool IsExpected(Exception e) =>
-        e is HttpRequestException or IOException or OperationCanceledException or Java.Lang.IllegalStateException or Java.Lang.IllegalArgumentException;
+        e is HttpRequestException or IOException or OperationCanceledException
+            or Java.IO.IOException or Java.Lang.IllegalStateException or Java.Lang.IllegalArgumentException or Java.Lang.SecurityException;
 }
 
 [ContentProvider(["${applicationId}.files"], Name = "io.github.dracacula.wegmarkerl.Files", Exported = false, GrantUriPermissions = true)]

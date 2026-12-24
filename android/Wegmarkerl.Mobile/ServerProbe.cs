@@ -50,7 +50,7 @@ public sealed class ServerProbe(HttpClient http)
         {
             using var health = await http.GetAsync(new Uri(origin, "/healthz"), patience.Token);
             // A server that moves http to https answers from its final address.
-            var final = new Uri((health.RequestMessage?.RequestUri ?? origin).GetLeftPart(UriPartial.Authority));
+            var final = ServerAddress.OriginOf(health.RequestMessage?.RequestUri ?? origin);
             if (!ServerAddress.IsAllowed(final)) return new ProbeResult(ProbeOutcome.NotEncrypted);
             if (!health.IsSuccessStatusCode) return new ProbeResult(ProbeOutcome.NotWegmarkerl);
 

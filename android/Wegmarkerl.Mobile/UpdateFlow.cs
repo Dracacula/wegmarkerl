@@ -52,6 +52,7 @@ public sealed class UpdateFlow(AppUpdate update, IApkInstaller installer, string
             var release = await update.FindAsync();
             lock (_gate)
             {
+                if (State.Step is UpdateStep.Downloading or UpdateStep.Installing) return;
                 _release = release;
                 if (release is not null) Move(new UpdateState(UpdateStep.Available, release.VersionName, 0, release.Size));
                 else if (asked) Move(new UpdateState(UpdateStep.UpToDate));

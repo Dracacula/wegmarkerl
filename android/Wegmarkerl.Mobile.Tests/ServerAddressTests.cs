@@ -14,6 +14,7 @@ public sealed class ServerAddressTests
     [InlineData("nas", "https://nas/ http://nas/")]
     [InlineData("wegmarkerl.fritz.box:28065", "https://wegmarkerl.fritz.box:28065/ http://wegmarkerl.fritz.box:28065/")]
     [InlineData("[fd12::5]:8080", "https://[fd12::5]:8080/ http://[fd12::5]:8080/")]
+    [InlineData("bücher.example", "https://xn--bcher-kva.example/")]
     [InlineData("", "")]
     [InlineData("   ", "")]
     [InlineData(null, "")]

@@ -103,7 +103,7 @@ public sealed partial class MainActivity : IAppShell
             });
             return SaveOutcome.Saved;
         }
-        catch (Exception e) when (e is IOException or Java.Lang.SecurityException or Microsoft.Data.Sqlite.SqliteException)
+        catch (Exception e) when (e is IOException or Java.IO.IOException or Java.Lang.SecurityException or Microsoft.Data.Sqlite.SqliteException)
         {
             global::Android.Util.Log.Warn(LogcatLogs.Tag, $"Backup not written: {e}");
             // Half a backup must not look like one.
@@ -139,7 +139,7 @@ public sealed partial class MainActivity : IAppShell
         {
             return new PickedBackup(null, e.Problem);
         }
-        catch (Exception e) when (e is IOException or Java.Lang.SecurityException)
+        catch (Exception e) when (e is IOException or Java.IO.IOException or Java.Lang.SecurityException)
         {
             return new PickedBackup(null, BackupProblem.Unreadable);
         }
@@ -159,11 +159,6 @@ public sealed partial class MainActivity : IAppShell
                 await _host.StopServerAsync();
                 _host.Backup.Apply();
             });
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            global::Android.Util.Log.Error(LogcatLogs.Tag, $"Backup not restored: {e}");
-            throw new InvalidOperationException("The backup was not restored.", e);
         }
         finally
         {

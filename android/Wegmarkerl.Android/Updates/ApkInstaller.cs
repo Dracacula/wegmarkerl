@@ -8,6 +8,9 @@ namespace Wegmarkerl.Android.Updates;
 /// <summary>Hands a downloaded APK to Android, which checks the signature and asks the person itself.</summary>
 internal sealed class ApkInstaller(Context context) : IApkInstaller
 {
+    /// <summary>The attempt in progress. Android also answers for older ones that are given up here.</summary>
+    public static int CurrentSession { get; private set; } = -1;
+
     public bool IsAllowed => context.PackageManager!.CanRequestPackageInstalls();
 
     public async Task StartAsync(string apk)
@@ -15,9 +18,13 @@ internal sealed class ApkInstaller(Context context) : IApkInstaller
         var installer = context.PackageManager!.PackageInstaller;
         var options = new PackageInstaller.SessionParams(PackageInstallMode.FullInstall);
         options.SetAppPackageName(context.PackageName);
-        var sessionId = installer.CreateSession(options);
+        int? opened = null;
         try
         {
+            // A question the person never answered keeps a whole copy of the app on the phone.
+            foreach (var old in installer.MySessions) installer.AbandonSession(old.SessionId);
+            var sessionId = installer.CreateSession(options);
+            opened = CurrentSession = sessionId;
             using var session = installer.OpenSession(sessionId);
             await using (var source = File.OpenRead(apk))
             await using (var target = session.OpenWrite("wegmarkerl.apk", 0, source.Length))
@@ -30,9 +37,9 @@ internal sealed class ApkInstaller(Context context) : IApkInstaller
             var answer = PendingIntent.GetBroadcast(context, sessionId, new Intent(context, typeof(InstallAnswer)), flags)!;
             session.Commit(answer.IntentSender);
         }
-        catch (Exception e) when (e is not IOException)
+        catch (Exception e) when (e is not OutOfMemoryException)
         {
-            installer.AbandonSession(sessionId);
+            if (opened is { } unfinished) installer.AbandonSession(unfinished);
             throw new IOException("Android did not take the update.", e);
         }
     }
@@ -43,7 +50,7 @@ internal sealed class InstallAnswer : BroadcastReceiver
 {
     public override void OnReceive(Context? context, Intent? intent)
     {
-        if (context is null || intent is null) return;
+        if (context is null || intent is null || intent.GetIntExtra(PackageInstaller.ExtraSessionId, -1) != ApkInstaller.CurrentSession) return;
         var status = (PackageInstallStatus)intent.GetIntExtra(PackageInstaller.ExtraStatus, (int)PackageInstallStatus.Failure);
         switch (status)
         {

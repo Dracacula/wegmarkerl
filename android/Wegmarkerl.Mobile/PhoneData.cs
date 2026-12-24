@@ -16,6 +16,7 @@ public sealed class PhoneData(string root)
     public string Keys => Path.Combine(Live, KeysName);
 
     internal string RestoreStaging => Path.Combine(Root, "restore-staging");
+    internal const string BackupCopyPrefix = "backup-";
     internal string BeforeRestore => Path.Combine(Root, "phone-before-restore");
 
     /// <summary>Puts the folders in order before the server opens them, also after a restore that was cut off.</summary>
@@ -26,6 +27,10 @@ public sealed class PhoneData(string root)
             if (Directory.Exists(Live)) Directory.Delete(BeforeRestore, recursive: true);
             else Directory.Move(BeforeRestore, Live);
         }
+
+        // Android may end the app in the middle of a backup or before a restore is confirmed.
+        if (Directory.Exists(RestoreStaging)) Directory.Delete(RestoreStaging, recursive: true);
+        if (Directory.Exists(Root)) foreach (var copy in Directory.GetFiles(Root, $"{BackupCopyPrefix}*")) File.Delete(copy);
 
         Directory.CreateDirectory(Uploads);
         Directory.CreateDirectory(Keys);

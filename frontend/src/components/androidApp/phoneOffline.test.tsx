@@ -12,6 +12,9 @@ import { RouteConnector } from '@/components/timeline/RouteConnector';
 import { TicketPreviewDialog } from '@/components/tickets/TicketsPanel';
 import { useRouteCatchUp } from './useRouteCatchUp';
 
+const signIn = vi.hoisted(() => ({ user: null as object | null }));
+vi.mock('@/app/AuthContext', async (original) => ({ ...(await original<object>()), useOptionalAuth: () => signIn }));
+
 const LEG = {
   id: 'leg-1', tripDayId: 'day-1', fromStopId: 's1', toStopId: 's2', mode: 'Walk', isManualOverride: false,
   durationMinutes: 18, distanceMeters: 1400, routingStatus: 'Fallback',
@@ -26,6 +29,7 @@ function setConnected(next: boolean) {
 beforeEach(async () => {
   await i18n.changeLanguage('en');
   connected = true;
+  signIn.user = { displayName: 'Ada' };
   vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => connected);
   localStorage.clear();
 });
@@ -131,6 +135,20 @@ describe('waiting routes', () => {
 
     catchUp();
     await waitFor(() => expect(recalculate).toHaveBeenCalledTimes(2));
+  });
+
+  it('wait after a restart until the device has signed its person in', async () => {
+    installFakeApp({});
+    keepTripsOnPhone();
+    localStorage.setItem('wegmarkerl.routesWait', '1');
+    signIn.user = null;
+    const recalculate = vi.spyOn(api.admin, 'recalculateAllRoutes').mockResolvedValue({} as never);
+    const view = catchUp();
+    expect(recalculate).not.toHaveBeenCalled();
+
+    signIn.user = { displayName: 'Ada' };
+    view.rerender();
+    await waitFor(() => expect(recalculate).toHaveBeenCalledTimes(1));
   });
 
   it('are left alone in a browser and on a server', () => {
