@@ -76,8 +76,8 @@ public sealed partial class MainActivity : IAppShell
         _host.Settings.ServerOrigin = address.GetLeftPart(UriPartial.Authority);
         _host.Settings.Save();
         AllowPages();
+        _forgetBefore = true;
         LoadServer();
-        ForgetPagesBefore();
     }
 
     /// <summary>The asking page is already one of the phone's own and opens the trip list itself.</summary>
@@ -85,7 +85,6 @@ public sealed partial class MainActivity : IAppShell
     {
         _host.Settings.Mode = AppMode.Phone;
         _host.Settings.Save();
-        AllowPages();
         _web.ClearHistory();
     }
 
@@ -201,15 +200,8 @@ public sealed partial class MainActivity : IAppShell
         return new TripCopier(_host.Server!.Services, _host.Http, server, () => CookieManager.Instance!.GetCookie(server));
     }
 
-    private void SendUpdate(UpdateState state) => RunOnUiThread(() =>
+    private void SendUpdate(UpdateState state)
     {
-        try
-        {
-            _page?.PostMessage(AppBridge.Event("update", state));
-        }
-        catch (Java.Lang.IllegalStateException)
-        {
-            // That page is gone; the next one asks for the state itself.
-        }
-    });
+        if (_pageOrigin is { } origin) Tell(origin, AppBridge.Event("update", state));
+    }
 }

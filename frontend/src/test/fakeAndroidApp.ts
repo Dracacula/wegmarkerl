@@ -10,13 +10,10 @@ interface Sent {
 /** Stands in for the Android app. Methods listed in `answers` are answered at once, the rest by the test. */
 export function installFakeApp(answers: Record<string, unknown>) {
   const sent: Sent[] = [];
-  let listener: ((event: MessageEvent<string>) => void) | null = null;
-  const reply = (message: unknown) => listener?.({ data: JSON.stringify(message) } as MessageEvent<string>);
+  const reply = (message: unknown) =>
+    window.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(message), origin: '', source: null }));
 
   vi.stubGlobal('wegmarkerlApp', {
-    addEventListener: (_type: 'message', next: (event: MessageEvent<string>) => void) => {
-      listener = next;
-    },
     postMessage: (text: string) => {
       const message = JSON.parse(text) as Sent;
       sent.push(message);

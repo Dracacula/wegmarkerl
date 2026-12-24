@@ -46,7 +46,8 @@ public sealed partial class MainActivity : ComponentActivity
     private FrameLayout _root = null!;
     private WebView _web = null!;
     private FileActions _files = null!;
-    private JavaScriptReplyProxy? _page;
+    private string? _pageOrigin;
+    private IReadOnlyList<string> _bridgedOrigins = [];
     private Action<bool>? _locationAnswer;
     private bool _splash = true;
     private bool _forgetBefore;
@@ -94,7 +95,6 @@ public sealed partial class MainActivity : ComponentActivity
     protected override void OnDestroy()
     {
         _host.UpdateChanged -= SendUpdate;
-        _page = null;
         _root.RemoveAllViews();
         _web.Destroy();
         base.OnDestroy();
@@ -202,14 +202,31 @@ public sealed partial class MainActivity : ComponentActivity
         AllowPages();
     }
 
-    /// <summary>Only pages from the phone and from the connected server get the bridge at all.</summary>
+    private bool IsOurs(string? origin) => origin is not null && (origin == PhoneOrigin || origin == ServerOrigin);
+
+    /// <summary>
+    /// Only pages from the phone and from the connected server get the bridge at all. Renewing it cuts off the page
+    /// on screen for good, so that happens only for a new address, whose page is loaded next.
+    /// </summary>
     private void AllowPages()
     {
         if (!WebViewFeature.IsFeatureSupported(WebViewFeature.WebMessageListener)) return;
-        WebViewCompat.RemoveWebMessageListener(_web, AppBridge.ObjectName);
         var origins = new[] { PhoneOrigin, ServerOrigin }.OfType<string>().ToList();
+        if (origins.All(_bridgedOrigins.Contains)) return;
+        WebViewCompat.RemoveWebMessageListener(_web, AppBridge.ObjectName);
         WebViewCompat.AddWebMessageListener(_web, AppBridge.ObjectName, origins, new Messages(this));
+        _bridgedOrigins = origins;
     }
+
+    /// <summary>
+    /// Reaches the page only while it is still the one from <paramref name="origin"/>. A reply proxy would crash the
+    /// web view once its page is gone.
+    /// </summary>
+    private void Tell(string origin, string message) =>
+        RunOnUiThread(() =>
+        {
+            if (!IsDestroyed && IsOurs(origin)) _web.PostWebMessage(new WebMessage(message), Uri.Parse(origin)!);
+        });
 
     private void LoadServer()
     {
@@ -251,7 +268,7 @@ public sealed partial class MainActivity : ComponentActivity
 
     internal void OpenNewWindow(Uri target)
     {
-        var ours = OriginOf(target) is { } origin && (origin == PhoneOrigin || origin == ServerOrigin);
+        var ours = IsOurs(OriginOf(target));
         if (ours && target.Path?.StartsWith("/api/", StringComparison.Ordinal) == true) _ = OpenFileAsync(target.ToString()!);
         else if (ours && OriginOf(target) == PhoneOrigin) _web.LoadUrl(target.ToString()!);
         else OpenOutside(target);
@@ -278,7 +295,7 @@ public sealed partial class MainActivity : ComponentActivity
     private async Task SaveDownloadAsync(DownloadEventArgs e)
     {
         if (e.Url is not { } url || Uri.Parse(url) is not { } target) return;
-        if (OriginOf(target) is not { } origin || (origin != PhoneOrigin && origin != ServerOrigin))
+        if (!IsOurs(OriginOf(target)))
         {
             OpenOutside(target);
             return;
@@ -325,9 +342,9 @@ public sealed partial class MainActivity : ComponentActivity
     {
         public async void OnPostMessage(WebView? view, WebMessageCompat? message, Uri? sourceOrigin, bool isMainFrame, JavaScriptReplyProxy? replyProxy)
         {
-            if (!isMainFrame || message is null || sourceOrigin is null || replyProxy is null) return;
-            activity._page = replyProxy;
-            var fromPhone = activity.PhoneOrigin is { } phone && OriginOf(sourceOrigin) == phone;
+            if (!isMainFrame || message is null || sourceOrigin is null || OriginOf(sourceOrigin) is not { } origin || !activity.IsOurs(origin)) return;
+            activity._pageOrigin = origin;
+            var fromPhone = origin == activity.PhoneOrigin;
             string? answer;
             try
             {
@@ -338,18 +355,7 @@ public sealed partial class MainActivity : ComponentActivity
                 global::Android.Util.Log.Error(LogcatLogs.Tag, $"A request from the page failed: {e}");
                 return;
             }
-            if (answer is null) return;
-            activity.RunOnUiThread(() =>
-            {
-                try
-                {
-                    replyProxy.PostMessage(answer);
-                }
-                catch (Java.Lang.IllegalStateException)
-                {
-                    // The page that asked is gone.
-                }
-            });
+            if (answer is not null) activity.Tell(origin, answer);
         }
     }
 

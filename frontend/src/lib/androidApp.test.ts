@@ -42,6 +42,16 @@ describe('androidApp', () => {
     await expect(second).resolves.toMatchObject({ outcome: 'notReachable' });
   });
 
+  it('takes answers from the app only, not from a page or frame that posts the same', async () => {
+    const app = installFakeApp({});
+    const answered = androidApp.checkServer('one');
+    const forged = JSON.stringify({ id: app.sent[0].id, ok: true, result: { outcome: 'forged' } });
+    window.dispatchEvent(new MessageEvent('message', { data: forged, origin: '', source: window }));
+    window.dispatchEvent(new MessageEvent('message', { data: forged, origin: 'https://frame.example', source: null }));
+    app.answer(0, { outcome: 'found' });
+    await expect(answered).resolves.toMatchObject({ outcome: 'found' });
+  });
+
   it('rejects what the app refuses', async () => {
     const app = installFakeApp({});
     const refused = androidApp.restore();

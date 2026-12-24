@@ -65,7 +65,6 @@ export interface PickedBackup {
 
 interface AppMessagePort {
   postMessage: (message: string) => void;
-  addEventListener: (type: 'message', listener: (event: MessageEvent<string>) => void) => void;
 }
 
 declare global {
@@ -101,7 +100,7 @@ export class AppRequestError extends Error {}
 
 const waiting = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
 const listeners = new Set<() => void>();
-let connectedTo: AppMessagePort | null = null;
+let listening = false;
 let nextId = 1;
 let state: AppState | null = null;
 let asked = false;
@@ -112,6 +111,8 @@ function setState(next: AppState) {
 }
 
 function receive(event: MessageEvent<string>) {
+  // The app is no window and has no origin; every page and frame has one of the two.
+  if (event.source !== null || event.origin !== '') return;
   const message = JSON.parse(event.data) as
     | { id: number; ok: boolean; result?: unknown }
     | { event: 'update'; data: AppUpdateState };
@@ -128,9 +129,9 @@ function receive(event: MessageEvent<string>) {
 function ask<T = void>(method: string, params: Record<string, unknown> = {}): Promise<T> {
   const app = window.wegmarkerlApp;
   if (!app) return Promise.reject(new AppRequestError('Not running in the Android app.'));
-  if (connectedTo !== app) {
-    app.addEventListener('message', receive);
-    connectedTo = app;
+  if (!listening) {
+    window.addEventListener('message', receive);
+    listening = true;
   }
   return new Promise<T>((resolve, reject) => {
     const id = nextId++;
@@ -139,8 +140,10 @@ function ask<T = void>(method: string, params: Record<string, unknown> = {}): Pr
   });
 }
 
-export async function refreshAppState(): Promise<void> {
-  setState(await ask<AppState>('state'));
+export async function refreshAppState(): Promise<AppState> {
+  const next = await ask<AppState>('state');
+  setState(next);
+  return next;
 }
 
 export const androidApp = {
@@ -184,7 +187,8 @@ export function useAppState(): AppState | null {
 export function resetAndroidAppForTests() {
   waiting.clear();
   listeners.clear();
-  connectedTo = null;
+  window.removeEventListener('message', receive);
+  listening = false;
   state = null;
   asked = false;
 }

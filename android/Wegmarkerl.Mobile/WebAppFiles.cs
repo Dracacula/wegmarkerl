@@ -2,10 +2,10 @@ using System.IO.Compression;
 
 namespace Wegmarkerl.Mobile;
 
-/// <summary>The web app the APK brings, unpacked once per version because the server reads it from a folder.</summary>
-public sealed class WebAppFiles(string root, string version)
+/// <summary>The web app the APK brings, unpacked once per installation because the server reads it from a folder.</summary>
+public sealed class WebAppFiles(string root, string installation)
 {
-    public string Folder { get; } = Path.Combine(root, version);
+    public string Folder { get; } = Path.Combine(root, installation);
     public bool AreCurrent => Directory.Exists(Folder);
 
     public async Task UnpackAsync(Stream zip, CancellationToken cancellationToken = default)

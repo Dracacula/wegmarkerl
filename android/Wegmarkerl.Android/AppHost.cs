@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using Android.Content;
 using Wegmarkerl.Mobile;
@@ -13,6 +14,7 @@ internal sealed class AppHost
     private readonly SemaphoreSlim _starting = new(1, 1);
     private readonly Context _context;
     private readonly string _webRoot;
+    private readonly string _installed;
     private DateTime _lastUpdateCheck;
 
     private AppHost(Context context)
@@ -22,6 +24,7 @@ internal sealed class AppHost
         var package = context.PackageManager!.GetPackageInfo(context.PackageName!, 0)!;
         Version = package.VersionName ?? "0.0.0";
         VersionCode = (int)package.LongVersionCode;
+        _installed = package.LastUpdateTime.ToString(CultureInfo.InvariantCulture);
         Data = new PhoneData(files);
         Settings = AppSettings.Load(Path.Combine(files, "app.json"));
         Http = new HttpClient(new SocketsHttpHandler
@@ -68,7 +71,7 @@ internal sealed class AppHost
         {
             if (Server is not null) return Server;
 
-            var web = new WebAppFiles(_webRoot, $"{VersionCode}-{Version}");
+            var web = new WebAppFiles(_webRoot, _installed);
             if (!web.AreCurrent)
             {
                 await using var packed = _context.Assets!.Open("web.zip");
