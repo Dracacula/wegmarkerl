@@ -10,6 +10,7 @@ import {
   getCachedGroupPacking,
   useOnlineStatus,
 } from '@/lib/offline';
+import { canReachTrips } from '@/lib/connection';
 import type {
   GroupPackingCardDto,
   GroupPackingCategoryDto,
@@ -349,10 +350,7 @@ export function useGroupPacking(
     queryKey: groupPackingQueryKey(tripId),
     networkMode: 'always',
     queryFn: async () => {
-      if (
-        !online ||
-        (typeof navigator !== 'undefined' && navigator.onLine === false)
-      ) {
+      if (!online || !canReachTrips()) {
         const cached = await getCachedGroupPacking(tripId);
         if (cached) return cached;
         throw new Error('Offline');

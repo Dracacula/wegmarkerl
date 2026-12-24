@@ -5,7 +5,9 @@ import type {
   PackingListDto,
   TripDetailDto,
 } from './types';
+import { keepsTripsOnPhone } from './androidApp';
 import { api } from './api';
+import { useInternetStatus } from './connection';
 import { clearLastNonAtlasPath } from './sessionKeys';
 import { clearWeatherCache } from './weather';
 
@@ -250,6 +252,7 @@ export function collectTripAttachmentUrls(trip: TripDetailDto): string[] {
  * (`pin === true`) or when refreshing an already-pinned trip.
  */
 export async function cacheTripForOffline(trip: TripDetailDto, pin = false): Promise<void> {
+  if (keepsTripsOnPhone()) return;
   const meta = await getMeta();
   const alreadyPinned = meta.pinnedTripIds.includes(trip.id);
   if (!pin && !alreadyPinned) {
@@ -444,22 +447,8 @@ export async function getCachedAttachmentObjectUrl(url: string): Promise<string 
 }
 
 export function useOnlineStatus(): boolean {
-  const [online, setOnline] = useState<boolean>(() =>
-    typeof navigator !== 'undefined' ? navigator.onLine : true
-  );
-
-  useEffect(() => {
-    const onOnline = () => setOnline(true);
-    const onOffline = () => setOnline(false);
-    window.addEventListener('online', onOnline);
-    window.addEventListener('offline', onOffline);
-    return () => {
-      window.removeEventListener('online', onOnline);
-      window.removeEventListener('offline', onOffline);
-    };
-  }, []);
-
-  return online;
+  const online = useInternetStatus();
+  return online || keepsTripsOnPhone();
 }
 
 export function useOfflineAttachmentUrl(url: string | null): string | null {
