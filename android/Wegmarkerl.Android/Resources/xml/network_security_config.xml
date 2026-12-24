@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Unencrypted traffic is needed for the built-in server (127.0.0.1) and for servers in the home network, whose
+  Unencrypted traffic is needed for the built-in server (127.x.x.x) and for servers in the home network, whose
   addresses are not known here. ServerAddress.IsAllowed refuses every other unencrypted address.
   User certificates: people who run their own server often sign it with their own authority.
 -->

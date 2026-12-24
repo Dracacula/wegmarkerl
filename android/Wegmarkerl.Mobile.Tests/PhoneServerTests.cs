@@ -57,7 +57,7 @@ public sealed class PhoneServerTests : IDisposable
     [Fact]
     public async Task TakesAnotherPort_WhenItsOwnIsTaken()
     {
-        using var other = new TcpListener(IPAddress.Loopback, 0);
+        using var other = new TcpListener(IPAddress.Any, 0);
         other.Start();
         var taken = ((IPEndPoint)other.LocalEndpoint).Port;
 
@@ -65,6 +65,9 @@ public sealed class PhoneServerTests : IDisposable
 
         Assert.NotEqual(taken, server.Port);
         Assert.InRange(server.Port, 20_000, 29_999);
+        // The web view sends cookies to every port of a host. Whoever took the old port must not get the new key.
+        Assert.NotEqual(PhoneServer.OriginFor(taken).Host, new Uri(server.Origin).Host);
+        Assert.True(new Uri(server.Origin).IsLoopback);
         Assert.Empty(await PhoneFolder.TripTitlesAsync(server));
     }
 

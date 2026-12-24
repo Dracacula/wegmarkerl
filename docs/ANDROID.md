@@ -17,9 +17,9 @@ Needs Android 10 or newer on a 64-bit ARM device. The internet is still needed f
 | `android/Wegmarkerl.Android` | The shell: one activity with a web view, file dialogs, downloads, location, Android's installer, icon and splash screen. |
 | `frontend/src/lib/androidApp.ts` | The web side of `AppBridge`. |
 
-- The app runs the same `Wegmarkerl.API` as the container, in **single-user mode** (`Wegmarkerl:SingleUser`), on `127.0.0.1`, with SQLite. Every request needs a cookie with a key that is new on each start, so other apps on the device cannot read the trips.
+- The app runs the same `Wegmarkerl.API` as the container, in **single-user mode** (`Wegmarkerl:SingleUser`), on a `127.x.y.1` address, with SQLite. Every request needs a cookie with a key that is new on each start, so other apps on the device cannot read the trips. Every port has a loopback address of its own, because the web view sends cookies to all ports of a host.
 - `frontend/dist` is packed into the APK and unpacked once per version.
-- **What a connected server may do:** its pages come from somewhere else, so `AppBridge` lets them show the app's state, open one of the app's own pages and start an update. Backup, restore, copying and switching work only from pages the app itself brings. Keep it that way when you add a request.
+- **What a connected server may do:** its pages come from somewhere else, so `AppBridge` lets them show the app's state, open one of the app's own pages, start an update and open a PDF or picture they bring along. Backup, restore, copying and switching work only from pages the app itself brings. Keep it that way when you add a request.
 - Unencrypted `http://` is allowed for addresses in the home network only (`ServerAddress`).
 - Maps seen once stay available offline through `frontend/public/map-cache-sw.js`. Google tiles are left out, because they may not be stored.
 
@@ -62,6 +62,8 @@ A pushed version tag then builds the signed APK and attaches two files to the Gi
 - `wegmarkerl-<version>.apk`
 - `wegmarkerl-android.json`: version, address, size and SHA-256 of the APK. Installed apps read this file from the newest release, download the APK, compare the checksum and hand it to Android, which asks the person.
 
-Without the secrets, pull requests get a debug-signed APK (good for trying out, cannot be updated), and the release job for the app fails instead of publishing one.
+Only the release job sees the key, and it gets the web part ready-made from a job without secrets, so no npm package runs next to the key. Without the secrets it fails instead of publishing an app.
 
-Android's version number is computed from the tag: `(major × 10000 + minor × 100 + patch) × 1000 + commits since the tag`. Minor and patch numbers must stay below 100.
+The APKs from pull requests and pushes have a throwaway debug signature. They are good for trying out, but cannot be updated and cannot be installed over the released app: save a backup and remove the installed app first.
+
+Android's version number is computed from the tag: `(major × 10000 + minor × 100 + patch) × 1000 + commits since the tag`. Minor and patch numbers must stay below 100, and a tag must be plain `vX.Y.Z` without a suffix such as `-rc1`.

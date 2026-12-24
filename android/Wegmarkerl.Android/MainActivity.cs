@@ -36,6 +36,7 @@ namespace Wegmarkerl.Android;
 public sealed partial class MainActivity : ComponentActivity
 {
     private const string PageExtra = "page";
+    private const string ShownOriginState = "shown-origin";
     private const int LocationRequest = 1;
     private const int NothingReceivedYet = 10;
     private static readonly TimeSpan LongestSplash = TimeSpan.FromSeconds(20);
@@ -105,12 +106,13 @@ public sealed partial class MainActivity : ComponentActivity
     {
         base.OnSaveInstanceState(outState);
         _web.SaveState(outState);
+        outState.PutString(ShownOriginState, ShownOrigin);
     }
 
     protected override void OnNewIntent(Intent? intent)
     {
         base.OnNewIntent(intent);
-        if (intent?.GetStringExtra(PageExtra) is { } page) OpenPage(page);
+        if (PageAskedFor(intent) is { } page) OpenPage(page);
     }
 
     public override void OnConfigurationChanged(Configuration newConfig)
@@ -183,24 +185,33 @@ public sealed partial class MainActivity : ComponentActivity
     {
         try
         {
-            var asked = intent?.GetStringExtra(PageExtra);
+            var asked = PageAskedFor(intent);
             if (_host.Settings.Mode == AppMode.Server && asked is null)
             {
                 AllowPages();
-                if (saved is null || _web.RestoreState(saved) is null) LoadServer();
+                if (!ShowAgain(saved, ServerOrigin)) LoadServer();
                 return;
             }
 
             await StartPhoneAsync();
             if (asked is not null) LoadPhonePage(asked);
             else if (_host.Settings.Mode == AppMode.New) LoadPhonePage("start");
-            else if (saved is null || _web.RestoreState(saved) is null) _web.LoadUrl(_host.Server!.Origin);
+            else if (!ShowAgain(saved, PhoneOrigin)) _web.LoadUrl(_host.Server!.Origin);
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
             ShowStartFailure(e);
         }
     }
+
+    /// <summary>Any app may start this one with whatever it likes in the intent.</summary>
+    private static string? PageAskedFor(Intent? intent) => intent?.GetStringExtra(PageExtra) is { } page && AppBridge.IsPage(page) ? page : null;
+
+    private string? ShownOrigin => _web.Url is { } url && Uri.Parse(url) is { } shown ? OriginOf(shown) : null;
+
+    /// <summary>Only a page whose address is still in use: another app may be listening on an earlier port by now.</summary>
+    private bool ShowAgain(Bundle? saved, string? origin) =>
+        saved is not null && saved.GetString(ShownOriginState) == origin && _web.RestoreState(saved) is not null;
 
     private async Task StartPhoneAsync()
     {
@@ -209,6 +220,9 @@ public sealed partial class MainActivity : ComponentActivity
         cookies.SetCookie(server.Origin, server.AccessCookie);
         AllowPages();
     }
+
+    /// <summary>The access key opens everything on the phone, so a server's page may not point the app at the phone's address.</summary>
+    private bool IsForShownPage(Uri target) => OriginOf(target) is { } origin && IsOurs(origin) && (origin != PhoneOrigin || ShownOrigin == PhoneOrigin);
 
     private bool IsOurs(string? origin) => origin is not null && (origin == PhoneOrigin || origin == ServerOrigin);
 
@@ -276,7 +290,7 @@ public sealed partial class MainActivity : ComponentActivity
 
     internal void OpenNewWindow(Uri target)
     {
-        var ours = IsOurs(OriginOf(target));
+        var ours = IsForShownPage(target);
         if (ours && target.Path?.StartsWith("/api/", StringComparison.Ordinal) == true) _ = OpenFileAsync(target.ToString()!);
         else if (ours && OriginOf(target) == PhoneOrigin) _web.LoadUrl(target.ToString()!);
         else OpenOutside(target);
@@ -303,7 +317,7 @@ public sealed partial class MainActivity : ComponentActivity
     private async Task SaveDownloadAsync(DownloadEventArgs e)
     {
         if (e.Url is not { } url || Uri.Parse(url) is not { } target) return;
-        if (!IsOurs(OriginOf(target)))
+        if (!IsForShownPage(target))
         {
             OpenOutside(target);
             return;

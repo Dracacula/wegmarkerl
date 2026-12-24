@@ -74,6 +74,7 @@ public sealed class PhoneBackup(PhoneData data, string appVersion, TimeProvider 
                 // Checks every path against the folder, so an entry can never land outside of it.
                 await archive.ExtractToDirectoryAsync(data.RestoreStaging, cancellationToken);
             }
+            DropWhatDoesNotBelong();
             await CheckDatabaseAsync(Path.Combine(data.RestoreStaging, PhoneData.DatabaseName), cancellationToken);
             return info;
         }
@@ -86,6 +87,17 @@ public sealed class PhoneBackup(PhoneData data, string appVersion, TimeProvider 
         {
             Discard();
             throw;
+        }
+    }
+
+    /// <summary>The server reads its settings from this folder, so a backup must not bring any of its own.</summary>
+    private void DropWhatDoesNotBelong()
+    {
+        foreach (var path in Directory.GetFileSystemEntries(data.RestoreStaging))
+        {
+            if (Path.GetFileName(path) is PhoneData.DatabaseName or PhoneData.UploadsName or PhoneData.KeysName) continue;
+            if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
+            else File.Delete(path);
         }
     }
 

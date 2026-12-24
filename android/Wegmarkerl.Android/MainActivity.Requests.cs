@@ -60,9 +60,7 @@ public sealed partial class MainActivity : IAppShell
 
     async Task<bool> IAppShell.OpenFileAsync(string name, string type, byte[] content)
     {
-        // Only what a ticket can be. Anything else could start an app the person did not expect.
-        var opened = (type == "application/pdf" || type.StartsWith("image/", StringComparison.Ordinal)) &&
-                     await _files.OpenAsync(name, type, new MemoryStream(content));
+        var opened = await _files.OpenAsync(name, type, new MemoryStream(content));
         if (!opened) Say(Resource.String.file_not_opened);
         return opened;
     }

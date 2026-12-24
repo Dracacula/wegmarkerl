@@ -35,7 +35,7 @@ export function installFakeApp(answers: Record<string, unknown>) {
 }
 
 export function keepTripsOnPhone() {
-  vi.stubGlobal('location', { ...window.location, hostname: '127.0.0.1' });
+  vi.stubGlobal('location', { ...window.location, hostname: '127.98.17.1' });
 }
 
 export function removeFakeApp() {

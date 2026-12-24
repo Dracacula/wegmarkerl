@@ -60,7 +60,8 @@ internal sealed class PageRequests(MainActivity activity) : WebChromeClient
         public override bool ShouldOverrideUrlLoading(WebView? view, IWebResourceRequest? request)
         {
             if (request?.Url is { } target) activity.OpenNewWindow(target);
-            view?.Post(view.Destroy);
+            // Not through the view itself: a view that was never on screen keeps what is posted to it forever.
+            if (view is not null) activity.Window!.DecorView.Post(view.Destroy);
             return true;
         }
     }

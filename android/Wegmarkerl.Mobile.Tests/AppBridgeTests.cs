@@ -64,6 +64,25 @@ public sealed class AppBridgeTests
     }
 
     [Theory]
+    [InlineData("start", true)]
+    [InlineData("backup", true)]
+    [InlineData("../api/admin/backup", false)]
+    [InlineData("backup?x=1", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void OnlyTheAppsOwnPages_CanBeAskedForFromOutside(string? page, bool known) => Assert.Equal(known, AppBridge.IsPage(page));
+
+    [Theory]
+    [InlineData("application/pdf", true)]
+    [InlineData("image/jpeg", true)]
+    [InlineData("IMAGE/PNG", true)]
+    [InlineData("application/vnd.android.package-archive", false)]
+    [InlineData("application/octet-stream", false)]
+    [InlineData("text/html", false)]
+    [InlineData("", false)]
+    public void OnlyTickets_AreHandedToOtherApps(string type, bool allowed) => Assert.Equal(allowed, TicketFile.CanBeOpened(type));
+
+    [Theory]
     [InlineData("")]
     [InlineData("hello")]
     [InlineData("[1]")]

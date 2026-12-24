@@ -92,6 +92,8 @@ public sealed class AppBridge(IAppShell shell, Action<Exception>? failed = null)
         }
     }
 
+    public static bool IsPage(string? page) => Pages.Contains(page);
+
     public static string Event(string name, object data) => JsonSerializer.Serialize(new { Event = name, Data = data }, Json);
 
     private Task<object?>? ForEveryPage(Request request)
@@ -101,7 +103,7 @@ public sealed class AppBridge(IAppShell shell, Action<Exception>? failed = null)
             case "state": return Value(shell.State());
             case "openPage":
                 var page = Text(request, "page");
-                return Pages.Contains(page) ? Done(() => shell.OpenPage(page)) : null;
+                return IsPage(page) ? Done(() => shell.OpenPage(page)) : null;
             case "setTheme": return Done(() => shell.SetTheme(request.Params.GetProperty("dark").GetBoolean(), Text(request, "canvas")));
             case "declineCopy": return Done(shell.DeclineCopy);
             case "checkUpdate": return Done(shell.CheckUpdateAsync());

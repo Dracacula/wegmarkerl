@@ -73,7 +73,8 @@ declare global {
   }
 }
 
-const PHONE_HOST = '127.0.0.1';
+/** The built-in server gives every port a loopback address of its own (`PhoneServer.OriginFor`). */
+const PHONE_HOST = /^127(\.\d{1,3}){3}$/;
 
 export function isAndroidApp(): boolean {
   return typeof window !== 'undefined' && window.wegmarkerlApp !== undefined;
@@ -81,7 +82,7 @@ export function isAndroidApp(): boolean {
 
 /** The trips of this page are stored on the phone itself: no accounts, and saving needs no connection. */
 export function keepsTripsOnPhone(): boolean {
-  return isAndroidApp() && window.location.hostname === PHONE_HOST;
+  return isAndroidApp() && PHONE_HOST.test(window.location.hostname);
 }
 
 export const APP_PAGES_PATH = '/app';

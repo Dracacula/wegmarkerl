@@ -4,6 +4,7 @@ using Android.Content;
 using Android.Provider;
 using Android.Webkit;
 using AndroidX.Core.Content;
+using Wegmarkerl.Mobile;
 
 namespace Wegmarkerl.Android.Files;
 
@@ -61,6 +62,7 @@ internal sealed class FileActions(Activity activity, HttpClient http)
 
     public async Task<bool> OpenAsync(string name, string type, Stream content)
     {
+        if (!TicketFile.CanBeOpened(type)) return false;
         try
         {
             var folder = Path.Combine(activity.CacheDir!.AbsolutePath, "open");

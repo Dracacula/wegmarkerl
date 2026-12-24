@@ -27,8 +27,10 @@ describe('androidApp', () => {
     expect(isAndroidApp()).toBe(true);
     expect(keepsTripsOnPhone()).toBe(false);
 
-    vi.stubGlobal('location', { ...window.location, hostname: '127.0.0.1' });
+    vi.stubGlobal('location', { ...window.location, hostname: '127.98.17.1' });
     expect(keepsTripsOnPhone()).toBe(true);
+    vi.stubGlobal('location', { ...window.location, hostname: '127.example.com' });
+    expect(keepsTripsOnPhone()).toBe(false);
   });
 
   it('matches answers to requests, also when they come back in another order', async () => {

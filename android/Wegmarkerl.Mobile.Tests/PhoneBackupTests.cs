@@ -131,6 +131,30 @@ public sealed class PhoneBackupTests : IDisposable
     }
 
     [Fact]
+    public async Task WhatDoesNotBelongInABackup_IsNotKept()
+    {
+        byte[] backup;
+        await using (var server = await _phone.StartAsync())
+        {
+            await PhoneFolder.CreateTripAsync(server, "Triest");
+            backup = await WriteAsync(_phone);
+        }
+        var crafted = Rewrite(backup, keep: _ => true, add: archive =>
+        {
+            Add(archive, "appsettings.json", """{"Wegmarkerl":{"AllowPrivateProviderUrls":true}}""");
+            Add(archive, "more/appsettings.json", "{}");
+        });
+
+        var restore = BackupOf(_newPhone);
+        await restore.StageAsync(new MemoryStream(crafted));
+        restore.Apply();
+
+        Assert.Equal(["keys", PhoneData.DatabaseName], Directory.GetFileSystemEntries(_newPhone.Data.Live).Select(Path.GetFileName).Order());
+        await using var restored = await _newPhone.StartAsync();
+        Assert.Equal(["Triest"], await PhoneFolder.TripTitlesAsync(restored));
+    }
+
+    [Fact]
     public async Task ARestoreCutOffBetweenTheFolders_BringsTheOldTripsBack()
     {
         await using (var server = await _phone.StartAsync()) await PhoneFolder.CreateTripAsync(server, "Bleibt");

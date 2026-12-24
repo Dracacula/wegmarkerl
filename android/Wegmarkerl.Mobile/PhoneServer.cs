@@ -40,9 +40,17 @@ public sealed class PhoneServer : IAsyncDisposable
     /// <summary>Kept between starts: the web view stores settings such as the theme per address.</summary>
     public int Port { get; }
     public string AccessKey { get; }
-    public string Origin => $"http://127.0.0.1:{Port}";
+    public string Origin => OriginFor(Port).GetLeftPart(UriPartial.Authority);
     public string AccessCookie => $"{SingleUserMode.AccessCookieName}={AccessKey}; Path=/; HttpOnly; SameSite=Strict";
     public IServiceProvider Services => _app.Services;
+
+    /// <summary>
+    /// Every port has a loopback address of its own. The web view sends cookies to all ports of a host, so on a shared
+    /// address another app listening on an earlier port would be sent the key.
+    /// </summary>
+    public static Uri OriginFor(int port) => new($"http://{AddressFor(port)}:{port}");
+
+    private static IPAddress AddressFor(int port) => new([127, (byte)(port >> 8), (byte)port, 1]);
 
     public static async Task<PhoneServer> StartAsync(PhoneServerOptions options, CancellationToken cancellationToken = default)
     {
@@ -103,7 +111,7 @@ public sealed class PhoneServer : IAsyncDisposable
         });
         builder.Logging.ClearProviders();
         if (options.Log is not null) builder.Logging.AddProvider(options.Log);
-        builder.WebHost.ConfigureKestrel(kestrel => kestrel.Listen(IPAddress.Loopback, port));
+        builder.WebHost.ConfigureKestrel(kestrel => kestrel.Listen(AddressFor(port), port));
         builder.AddWegmarkerlServer();
         return builder.Build();
     }
