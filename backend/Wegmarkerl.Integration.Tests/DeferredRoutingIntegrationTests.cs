@@ -91,8 +91,15 @@ public sealed class DeferredRoutingIntegrationTests
         factory.FakeRouter.CustomHandler = async (_, ct) =>
         {
             routerStarted.TrySetResult();
-            using var reg = ct.Register(() => routerCancelled.TrySetResult());
-            await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+            try
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+            }
+            catch (OperationCanceledException)
+            {
+                routerCancelled.TrySetResult();
+                throw;
+            }
             return null;
         };
 
@@ -141,8 +148,15 @@ public sealed class DeferredRoutingIntegrationTests
             if (current == 1)
             {
                 firstStarted.TrySetResult();
-                using var reg = ct.Register(() => firstCancelled.TrySetResult());
-                await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+                try
+                {
+                    await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+                }
+                catch (OperationCanceledException)
+                {
+                    firstCancelled.TrySetResult();
+                    throw;
+                }
                 return new RouteResult(99, 9999, """{"type":"LineString","coordinates":[[0,0],[1,1]]}""");
             }
 
