@@ -5,7 +5,7 @@ import { PAGE_H, PAGE_W } from '../config/stage';
 import type { JournalBookDocument } from '../domain/bookDocument';
 import { CoverBoard } from '../render/CoverBoard';
 import { CoverFace } from '../render/CoverFace';
-import { observeSize } from '../render/observeSize';
+import { observeSize } from '@/lib/observeSize';
 
 export interface CoverSubject {
   book: JournalBookDocument;

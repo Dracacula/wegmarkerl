@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle, Loader2, Plus, RefreshCw } from 'lucide-react';
 import type {
@@ -38,7 +38,9 @@ export interface RouteConnectorProps {
   onHighlight?: (legId: string | null) => void;
   onFocusLeg?: (legId: string) => void;
   onUpdateLeg?: (legId: string, body: UpdateLegRequest) => Promise<void>;
-  onInsertStopBetween?: () => void;
+  /** Place in the day a stop inserted here gets. */
+  insertIndex?: number;
+  onInsertStopBetween?: (index: number) => void;
 }
 
 const ROAD_MODES: ReadonlySet<TravelMode> = new Set(['Walk', 'Bike', 'Car']);
@@ -68,7 +70,7 @@ function unitInputToMeters(raw: string, unit: DistanceUnit): number | null {
   return Math.round(unit === 'mi' ? num * 1609.344 : num * 1000);
 }
 
-export function RouteConnector({
+export const RouteConnector = memo(function RouteConnector({
   leg,
   unit = 'km',
   readOnly = false,
@@ -79,6 +81,7 @@ export function RouteConnector({
   onHighlight,
   onFocusLeg,
   onUpdateLeg,
+  insertIndex = 0,
   onInsertStopBetween,
 }: RouteConnectorProps) {
   const { t } = useTranslation();
@@ -597,7 +600,7 @@ export function RouteConnector({
         {!readOnly && onInsertStopBetween && (
           <button
             type="button"
-            onClick={onInsertStopBetween}
+            onClick={() => onInsertStopBetween(insertIndex)}
             title={t('timeline.insertStopHere')}
             aria-label={t('timeline.insertStopHere')}
             className="min-h-[44px] inline-flex items-center px-1 cursor-pointer coarse:opacity-100 fine:opacity-0 fine:group-hover/conn:opacity-100 group-focus-within/conn:opacity-100 focus-visible:opacity-100 transition-opacity"
@@ -611,4 +614,4 @@ export function RouteConnector({
       </div>
     </div>
   );
-}
+});

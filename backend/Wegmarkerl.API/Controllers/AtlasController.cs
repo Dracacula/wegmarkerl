@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Wegmarkerl.API.Auth;
+using Wegmarkerl.API.Middleware;
 using Wegmarkerl.Businesslogic.Helpers;
 using Wegmarkerl.Businesslogic.Services;
 using Wegmarkerl.Entities.DTOs;
@@ -42,6 +43,7 @@ public sealed class AtlasController(
     }
 
     [HttpGet("journal")]
+    [CompressedAnswer]
     public async Task<IActionResult> GetJournal(CancellationToken ct) =>
         Ok(await journalReadService.GetJournalAsync(SessionAuthHelper.GetRequiredUserId(User), ct));
 

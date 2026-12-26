@@ -9,8 +9,9 @@ import { Badge, SegmentedControl } from '@/components/ui';
 import { SettingsMenu } from '@/components/layout/SettingsMenu';
 import { BOOK_APP_CHROME } from '@/components/layout/bookAppChrome';
 import { SharedJournalBook } from '@/components/book/SharedJournalBook';
-import { TripLayout, type TripView } from '@/components/layout/TripLayout';
-import { TripMap, type MapCameraState } from '@/components/map/TripMap';
+import { TripLayout, type MapSlot, type TripView } from '@/components/layout/TripLayout';
+import { TripMap, useTripMapPreload } from '@/components/map/LazyTripMap';
+import type { MapCameraState } from '@/components/map/TripMap';
 import { StopDetailDrawer } from '@/components/stops/StopDetailDrawer';
 import { TicketsPanel } from '@/components/tickets/TicketsPanel';
 import { NotesPanel } from '@/components/notes/NotesPanel';
@@ -32,6 +33,7 @@ export function SharedTripViewer() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { t } = useTranslation();
   const [layoutMode, handleLayoutModeChange] = useSharedLayoutMode();
+  useTripMapPreload();
   const mapCameraRef = useRef<MapCameraState | null>(null);
 
   const configQuery = useQuery({
@@ -148,7 +150,7 @@ export function SharedTripViewer() {
     />
   );
 
-  const renderMap = ({ showSearch }: { showSearch: boolean }) => (
+  const renderMap = (slot: MapSlot) => (
     <TripMap
       config={configQuery.data}
       stops={activeDay?.stops ?? []}
@@ -158,7 +160,7 @@ export function SharedTripViewer() {
       highlightedLegId={selection.highlightedLegId}
       focusTarget={selection.mapFocusTarget}
       readOnly
-      showSearch={showSearch}
+      {...slot}
       activeDayTitle={activeDay?.title}
       shareToken={token}
       cameraRef={mapCameraRef}

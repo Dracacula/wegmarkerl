@@ -55,13 +55,15 @@ const tints = NOTE_PAPER_TINTS.map((tint) => ({ id: tint.id, labelKey: tint.labe
 const noteDesignOf = (el: JournalElement) => resolveNoteDesign((el as { variant?: string }).variant);
 const SWITCH_CHOICES: readonly OptionChoice[] = ['off', 'on'].map((id) => ({ id, labelKey: `book.design.switch.${id}` }));
 
+const SCROLLABLE = group('scrollable', 'book.design.group.scrollable', SWITCH_CHOICES, { toggle: true, fallback: () => 'off' });
+
 export const ITEM_OPTIONS: Partial<Record<JournalElementType, readonly OptionGroup[]>> = {
   map: [style(MAP_STYLE_OPTIONS)],
   photo: [group('frame', 'book.design.group.frame', PHOTO_FRAME_OPTIONS)],
   gallery: [group('layout', 'book.design.group.layout', GALLERY_LAYOUT_OPTIONS)],
-  stops: [group('layout', 'book.design.group.layout', STOPS_LAYOUT_OPTIONS)],
+  stops: [group('layout', 'book.design.group.layout', STOPS_LAYOUT_OPTIONS), SCROLLABLE],
   stats: [style(STATS_STYLE_OPTIONS)],
-  quote: [style(QUOTE_STYLE_OPTIONS)],
+  quote: [style(QUOTE_STYLE_OPTIONS), SCROLLABLE],
   ticket: [group('mode', 'book.design.group.mode', TICKET_MODE_OPTIONS)],
   'location-pin': [style(LOCATION_PIN_STYLE_OPTIONS)],
   divider: [style(DIVIDER_STYLE_OPTIONS), group('inkColor', 'book.design.group.ink', inks)],
@@ -80,9 +82,10 @@ export const ITEM_OPTIONS: Partial<Record<JournalElementType, readonly OptionGro
       toggle: true,
       fallback: (el) => (noteDesignOf(el).defaultShowHeading ? 'on' : 'off'),
     }),
+    SCROLLABLE,
     group('fontFamily', 'book.design.group.font', fonts),
   ],
-  checklist: [group('tint', 'book.design.group.paper', tints)],
+  checklist: [group('tint', 'book.design.group.paper', tints), SCROLLABLE],
 };
 
 export type OptionPresentation = 'swatch' | 'tile' | 'chip' | 'switch';

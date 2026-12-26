@@ -20,7 +20,7 @@ public static class SingleUserMode
     private const string SchemeName = "SingleUser";
     private const string Section = "Wegmarkerl:SingleUser";
 
-    private static bool IsEnabled(IConfiguration configuration) => configuration.GetValue<bool>($"{Section}:Enabled");
+    internal static bool IsEnabled(IConfiguration configuration) => configuration.GetValue<bool>($"{Section}:Enabled");
 
     public static void AddSingleUserMode(this WebApplicationBuilder builder)
     {

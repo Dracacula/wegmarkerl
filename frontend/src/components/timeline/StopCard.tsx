@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useTranslation } from 'react-i18next';
@@ -68,7 +68,7 @@ export interface StopCardProps {
   readOnly?: boolean;
   weather?: StopWeatherDto;
   tempUnit?: TemperatureUnit;
-  onSelect: () => void;
+  onSelect: (stopId: string) => void;
   onUpdateTime?: (
     stopId: string,
     startTime: string | null,
@@ -99,7 +99,8 @@ function formatOpeningWarningBadge(
   }
 }
 
-export function StopCard({
+/** A day has many of these: give it handlers that keep their identity, or every card redraws with the page. */
+export const StopCard = memo(function StopCard({
   stop,
   index,
   isFirst = false,
@@ -399,7 +400,7 @@ export function StopCard({
       >
         <button
           type="button"
-          onClick={onSelect}
+          onClick={() => onSelect(stop.id)}
           className="flex-1 min-w-0 text-start p-3 cursor-pointer rounded-[var(--radius-card)]"
         >
           <div className="flex items-baseline justify-between gap-2 min-w-0">
@@ -503,7 +504,7 @@ export function StopCard({
                 </IconButton>
               }
             >
-              <MenuItem onSelect={onSelect}>
+              <MenuItem onSelect={() => onSelect(stop.id)}>
                 <Pencil className="h-3.5 w-3.5 text-[var(--ink-secondary)]" />
                 <span>{t('app.edit')}</span>
               </MenuItem>
@@ -545,4 +546,4 @@ export function StopCard({
       </div>
     </div>
   );
-}
+});

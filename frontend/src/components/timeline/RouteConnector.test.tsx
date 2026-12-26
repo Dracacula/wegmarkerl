@@ -218,4 +218,11 @@ describe('RouteConnector', () => {
     );
     expect(screen.queryByText('13 min short')).toBeNull();
   });
+
+  it('says at which place a new stop goes', () => {
+    const onInsertStopBetween = vi.fn();
+    render(<RouteConnector leg={sampleLeg} insertIndex={4} onInsertStopBetween={onInsertStopBetween} />);
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('timeline.insertStopHere') }));
+    expect(onInsertStopBetween).toHaveBeenCalledWith(4);
+  });
 });

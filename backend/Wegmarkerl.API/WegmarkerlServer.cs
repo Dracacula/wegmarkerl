@@ -359,6 +359,8 @@ public static class WegmarkerlServer
             }
         });
         app.UseRouting();
+        // On the phone the answers never leave the device, so compressing them only costs time.
+        if (!SingleUserMode.IsEnabled(app.Configuration)) app.UseMarkedAnswerCompression();
         app.UseAuthentication();
         app.UseRateLimiter();
         app.UseMiddleware<CsrfValidationMiddleware>();

@@ -24,6 +24,8 @@ import { api } from '@/lib/api';
 import { getAppLocale } from '@/i18n';
 import { getContrastInk } from '@/lib/categories';
 import { useBreakpoint } from '@/lib/useBreakpoint';
+import { CloseOnEscape } from '@/lib/CloseOnEscape';
+import { useStableCallback } from '@/lib/useStableCallback';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Button, IconButton, useToast } from '@/components/ui';
 import {
@@ -35,6 +37,7 @@ import {
   sanitizeAttribution,
   type MaxZoomRect,
 } from './mapSource';
+import { BAR_SLIDE, fitPadding, visibleOffset, type CoveredArea } from './mapRoom';
 import { legLine } from './routeGeometry';
 import { attachMissingStyleImageFallback, buildPmTilesStyle } from './pmtilesStyle';
 import { useMissingTiles } from './useMissingTiles';
@@ -56,9 +59,10 @@ const GEOLOCATION_OPTIONS: PositionOptions = {
 const VIEWPORT_REFRESH_DEBOUNCE_MS = 400;
 const SEARCH_DEBOUNCE_MS = 320;
 const CAMERA_ANIMATION_MS = 500;
+/** On a phone held sideways one column of buttons would end below the card. */
+const LOW_PHONE_ROWS = 'max-md:[@media(max-height:480px)]:grid max-md:[@media(max-height:480px)]:grid-flow-col max-md:[@media(max-height:480px)]:grid-rows-2';
 const SINGLE_STOP_ZOOM = 14;
 const SEARCH_RESULT_ZOOM = 15;
-const FIT_BOUNDS_PADDING_PX = 64;
 const FIT_BOUNDS_MAX_ZOOM = 15;
 const DARK_RASTER_PAINT = { brightness: 0.72, saturation: -0.35, contrast: 0.1 };
 const LIGHT_RASTER_PAINT = { brightness: 1, saturation: 0, contrast: 0 };
@@ -114,15 +118,21 @@ export interface TripMapProps {
   activeDayTitle?: string;
   /** Share token of a public shared view; authorizes Google map tiles for anonymous viewers. */
   shareToken?: string;
+  /** Fullscreen that the page itself provides by making room. Large screens have their own. */
+  fullscreen?: { active: boolean; onToggle: () => void };
+  /** What the page lays over the map. The map's own controls and the pins of a day stay clear of it. */
+  covered?: CoveredArea;
   cameraRef?: React.MutableRefObject<MapCameraState | null>;
   onSelectStop?: (stopId: string) => void;
   onSelectLeg?: (legId: string) => void;
-  onAddStopAtCoords?: (payload: {
-    title: string;
-    latitude: number;
-    longitude: number;
-    address?: string;
-  }) => void;
+  onAddStopAtCoords?: (payload: NewStopPlace) => void;
+}
+
+interface NewStopPlace {
+  title: string;
+  latitude: number;
+  longitude: number;
+  address?: string;
 }
 
 
@@ -130,6 +140,16 @@ interface LineFeature {
   type: 'Feature';
   properties: Record<string, unknown>;
   geometry: { type: 'LineString'; coordinates: [number, number][] };
+}
+
+const NO_FEATURES: LineFeature[] = [];
+
+interface StopPin {
+  stopId: string;
+  element: HTMLButtonElement;
+  marker: maplibregl.Marker;
+  /** How it is drawn now; null before the first time. */
+  selected: boolean | null;
 }
 
 function readCssVar(name: string, fallback: string): string {
@@ -150,6 +170,8 @@ export function TripMap({
   showSearch = false,
   activeDayTitle,
   shareToken,
+  fullscreen,
+  covered,
   cameraRef,
   onSelectStop,
   onSelectLeg,
@@ -161,9 +183,16 @@ export function TripMap({
   const breakpoint = useBreakpoint();
   const isDesktop = breakpoint === 'desktop';
 
+  // Pages pass new handlers on every redraw. The map keeps its pins and listeners through that.
+  const selectStop = useStableCallback((stopId: string) => onSelectStop?.(stopId));
+  const selectLeg = useStableCallback((legId: string) => onSelectLeg?.(legId));
+  const addStopAtCoords = useStableCallback((payload: NewStopPlace) => onAddStopAtCoords?.(payload));
+  const canSelectLeg = Boolean(onSelectLeg);
+  const canAddStop = Boolean(onAddStopAtCoords);
+
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
-  const markersRef = useRef<maplibregl.Marker[]>([]);
+  const pinsRef = useRef<StopPin[]>([]);
   const userMarkerRef = useRef<maplibregl.Marker | null>(null);
   const pendingMarkerRef = useRef<maplibregl.Marker | null>(null);
   const watchIdRef = useRef<number | null>(null);
@@ -278,17 +307,7 @@ export function TripMap({
     const id = window.requestAnimationFrame(() => {
       mapRef.current?.resize();
     });
-    if (!isFullscreen) {
-      return () => window.cancelAnimationFrame(id);
-    }
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setIsFullscreen(false);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.cancelAnimationFrame(id);
-      window.removeEventListener('keydown', onKeyDown);
-    };
+    return () => window.cancelAnimationFrame(id);
   }, [isFullscreen]);
 
   useEffect(() => {
@@ -325,11 +344,11 @@ export function TripMap({
     [stops]
   );
 
-  const legFeatures = useMemo(() => {
+  const routeFeatures = useMemo(() => {
     const walkFeatures: LineFeature[] = [];
     const primaryFeatures: LineFeature[] = [];
     const pendingFeatures: LineFeature[] = [];
-    const highlightFeatures: LineFeature[] = [];
+    const byLegId = new Map<string, LineFeature>();
 
     for (const leg of legs) {
       const coords = legLine(leg, stopsById, isGoogle);
@@ -339,9 +358,7 @@ export function TripMap({
         properties: { id: leg.id, mode: leg.mode },
         geometry: { type: 'LineString', coordinates: coords },
       };
-      if (leg.id === highlightedLegId) {
-        highlightFeatures.push(feature);
-      }
+      byLegId.set(leg.id, feature);
       if (leg.routingStatus === 'Pending') {
         pendingFeatures.push(feature);
       } else if (leg.mode === 'Walk') {
@@ -350,11 +367,18 @@ export function TripMap({
         primaryFeatures.push(feature);
       }
     }
-    return { walkFeatures, primaryFeatures, pendingFeatures, highlightFeatures };
-  }, [legs, stopsById, highlightedLegId, isGoogle]);
+    return { walkFeatures, primaryFeatures, pendingFeatures, byLegId };
+  }, [legs, stopsById, isGoogle]);
+
+  const legFeatures = useMemo(() => {
+    const { byLegId, ...features } = routeFeatures;
+    const highlighted = highlightedLegId ? byLegId.get(highlightedLegId) : undefined;
+    return { ...features, highlightFeatures: highlighted ? [highlighted] : NO_FEATURES };
+  }, [routeFeatures, highlightedLegId]);
 
   const legFeaturesRef = useRef(legFeatures);
   legFeaturesRef.current = legFeatures;
+  const drawnFeaturesRef = useRef(new WeakMap<maplibregl.Source, LineFeature[]>());
 
   const resolvedThemeRef = useRef(resolvedTheme);
   resolvedThemeRef.current = resolvedTheme;
@@ -387,11 +411,14 @@ export function TripMap({
     const upsertSource = (id: string, features: LineFeature[]) => {
       const data = { type: 'FeatureCollection' as const, features };
       const existing = map.getSource(id) as maplibregl.GeoJSONSource | undefined;
+      if (existing && drawnFeaturesRef.current.get(existing) === features) return;
       if (existing) {
         existing.setData(data);
       } else {
         map.addSource(id, { type: 'geojson', data });
       }
+      const source = map.getSource(id);
+      if (source) drawnFeaturesRef.current.set(source, features);
     };
 
     upsertSource('wegmarkerl-walk-legs', walkFeatures);
@@ -554,8 +581,8 @@ export function TripMap({
     return () => {
       saveCamera();
       setLoadedMap(null);
-      markersRef.current.forEach((m) => m.remove());
-      markersRef.current = [];
+      pinsRef.current.forEach(({ marker }) => marker.remove());
+      pinsRef.current = [];
       pendingMarkerRef.current?.remove();
       pendingMarkerRef.current = null;
       userMarkerRef.current?.remove();
@@ -649,7 +676,7 @@ export function TripMap({
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || readOnly || !onAddStopAtCoords) return;
+    if (!map || readOnly || !canAddStop) return;
 
     const handleClick = (e: maplibregl.MapMouseEvent) => {
       if (!dropMode) return;
@@ -666,14 +693,14 @@ export function TripMap({
             getAppLocale()
           );
           const first = matches[0];
-          onAddStopAtCoords({
+          addStopAtCoords({
             title: first?.name || first?.displayName?.split(',')[0] || `${lat.toFixed(4)}, ${lng.toFixed(4)}`,
             latitude: latNum,
             longitude: lngNum,
             address: first?.address || first?.displayName,
           });
         } catch {
-          onAddStopAtCoords({
+          addStopAtCoords({
             title: `${lat.toFixed(4)}, ${lng.toFixed(4)}`,
             latitude: latNum,
             longitude: lngNum,
@@ -688,40 +715,30 @@ export function TripMap({
       map.off('click', handleClick);
       if (map.getCanvas()) map.getCanvas().style.cursor = '';
     };
-  }, [currentMap, dropMode, readOnly, onAddStopAtCoords]);
+  }, [currentMap, dropMode, readOnly, canAddStop, addStopAtCoords]);
 
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
 
-    markersRef.current.forEach((m) => m.remove());
-    markersRef.current = [];
-
+    pinsRef.current.forEach(({ marker }) => marker.remove());
+    pinsRef.current = [];
     const fallbackColor = readCssVar('--route-primary', '#1B5E4B');
-    const ringColor = readCssVar('--surface', '#FFFFFF');
-    const inkColor = readCssVar('--ink-primary', '#15222B');
 
     stops.forEach((stop, index) => {
       if (stop.latitude == null || stop.longitude == null) return;
       const cat = stop.categoryId ? categoriesById.get(stop.categoryId) : undefined;
-      const isSelected = stop.id === selectedStopId;
       const bg = cat?.colorHex || fallbackColor;
 
       const el = document.createElement('button');
       el.type = 'button';
       el.setAttribute('aria-label', `${index + 1}. ${stop.title}`);
-      el.style.width = isSelected ? '32px' : '28px';
-      el.style.height = isSelected ? '32px' : '28px';
       el.style.borderRadius = '9999px';
       el.style.backgroundColor = bg;
       el.style.color = getContrastInk(
         bg,
         resolvedTheme === 'dark' ? '#0E1419' : '#FFFFFF'
       );
-      el.style.border = isSelected ? `3px solid ${ringColor}` : `2px solid ${ringColor}`;
-      el.style.boxShadow = isSelected
-        ? `0 0 0 2px ${inkColor}, 0 4px 10px rgba(0,0,0,0.3)`
-        : '0 2px 6px rgba(0,0,0,0.28)';
       el.style.fontFamily = 'var(--font-numeric)';
       el.style.fontWeight = '600';
       el.style.fontSize = '13px';
@@ -734,15 +751,33 @@ export function TripMap({
       el.title = stop.title;
       el.addEventListener('click', (ev) => {
         ev.stopPropagation();
-        onSelectStop?.(stop.id);
+        selectStop(stop.id);
       });
 
       const marker = new maplibregl.Marker({ element: el })
         .setLngLat([stop.longitude, stop.latitude])
         .addTo(map);
-      markersRef.current.push(marker);
+      pinsRef.current.push({ stopId: stop.id, element: el, marker, selected: null });
     });
-  }, [currentMap, stops, categoriesById, selectedStopId, onSelectStop, resolvedTheme]);
+  }, [currentMap, stops, categoriesById, selectStop, resolvedTheme]);
+
+  // Runs after the pins above are made anew, and alone when only the selection changes.
+  useEffect(() => {
+    const ringColor = readCssVar('--surface', '#FFFFFF');
+    const inkColor = readCssVar('--ink-primary', '#15222B');
+    for (const pin of pinsRef.current) {
+      const selected = pin.stopId === selectedStopId;
+      if (pin.selected === selected) continue;
+      pin.selected = selected;
+      const size = selected ? '32px' : '28px';
+      pin.element.style.width = size;
+      pin.element.style.height = size;
+      pin.element.style.border = `${selected ? 3 : 2}px solid ${ringColor}`;
+      pin.element.style.boxShadow = selected
+        ? `0 0 0 2px ${inkColor}, 0 4px 10px rgba(0,0,0,0.3)`
+        : '0 2px 6px rgba(0,0,0,0.28)';
+    }
+  }, [currentMap, stops, categoriesById, selectedStopId, resolvedTheme]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -763,6 +798,12 @@ export function TripMap({
       .addTo(map);
   }, [currentMap, pendingPlace, resolvedTheme]);
 
+  // Read when the camera moves: a card that is dragged must not move the map.
+  const openMiddle = useStableCallback(() => visibleOffset(covered));
+  const openPadding = useStableCallback(() =>
+    fitPadding({ width: containerRef.current?.clientWidth ?? 0, height: containerRef.current?.clientHeight ?? 0 }, covered, showSearch)
+  );
+
   const fitDayBounds = useCallback(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -771,7 +812,7 @@ export function TripMap({
       .map((s) => [s.longitude as number, s.latitude as number] as [number, number]);
     if (coords.length === 0) return;
     if (coords.length === 1) {
-      map.flyTo({ center: coords[0], zoom: SINGLE_STOP_ZOOM, duration: CAMERA_ANIMATION_MS });
+      map.flyTo({ center: coords[0], zoom: SINGLE_STOP_ZOOM, offset: openMiddle(), duration: CAMERA_ANIMATION_MS });
       return;
     }
     const bounds = coords.reduce(
@@ -779,11 +820,11 @@ export function TripMap({
       new maplibregl.LngLatBounds(coords[0], coords[0])
     );
     map.fitBounds(bounds, {
-      padding: FIT_BOUNDS_PADDING_PX,
+      padding: openPadding(),
       maxZoom: FIT_BOUNDS_MAX_ZOOM,
       duration: CAMERA_ANIMATION_MS,
     });
-  }, [stops]);
+  }, [stops, openMiddle, openPadding]);
 
   const stopsKey = stops.map((s) => `${s.id}:${s.latitude}:${s.longitude}`).join('|');
 
@@ -814,6 +855,7 @@ export function TripMap({
       map.flyTo({
         center: [stop.longitude, stop.latitude],
         zoom: Math.max(map.getZoom(), SINGLE_STOP_ZOOM),
+        offset: openMiddle(),
         duration,
       });
       return;
@@ -827,6 +869,7 @@ export function TripMap({
       map.flyTo({
         center: [minLng, minLat],
         zoom: Math.max(map.getZoom(), SINGLE_STOP_ZOOM),
+        offset: openMiddle(),
         duration,
       });
       return;
@@ -837,17 +880,17 @@ export function TripMap({
         [maxLng, maxLat],
       ],
       {
-        padding: FIT_BOUNDS_PADDING_PX,
+        padding: openPadding(),
         maxZoom: FIT_BOUNDS_MAX_ZOOM,
         duration,
       }
     );
-  }, [mapReady, focusTarget, stopsById, legs, isGoogle]);
+  }, [mapReady, focusTarget, stopsById, legs, isGoogle, openMiddle, openPadding]);
 
   // Allow clicking route lines directly on the map to highlight and focus them.
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !mapReady || !onSelectLeg || dropMode) return;
+    if (!map || !mapReady || !canSelectLeg || dropMode) return;
     const layerIds = [
       'wegmarkerl-primary-legs-layer',
       'wegmarkerl-walk-legs-layer',
@@ -856,7 +899,7 @@ export function TripMap({
     const handleLineClick = (e: maplibregl.MapLayerMouseEvent) => {
       const legId = e.features?.[0]?.properties?.id;
       if (typeof legId === 'string' && legId) {
-        onSelectLeg(legId);
+        selectLeg(legId);
       }
     };
     const handleLineEnter = () => {
@@ -877,7 +920,7 @@ export function TripMap({
         map.off('mouseleave', id, handleLineLeave);
       }
     };
-  }, [mapReady, onSelectLeg, dropMode]);
+  }, [mapReady, canSelectLeg, selectLeg, dropMode]);
 
   const searchAbortRef = useRef<AbortController | null>(null);
 
@@ -954,6 +997,7 @@ export function TripMap({
     mapRef.current?.flyTo({
       center: [item.longitude, item.latitude],
       zoom: SEARCH_RESULT_ZOOM,
+      offset: openMiddle(),
       duration: CAMERA_ANIMATION_MS,
     });
     setPendingPlace(item);
@@ -972,11 +1016,15 @@ export function TripMap({
     setPendingPlace(null);
   };
 
+  const fullscreenSwitch = isDesktop ? { active: isFullscreen, onToggle: () => setIsFullscreen((v) => !v) } : fullscreen;
+  const belowBars = `translate-y-[var(--map-top,0px)] ${BAR_SLIDE}`;
+
   const ctrlBtnClass =
     'h-11 w-11 sm:h-9 sm:w-9 coarse:h-11 coarse:w-11 inline-flex items-center justify-center text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] atlas-interactive cursor-pointer transition-colors';
 
   return (
     <div
+      style={covered && ({ '--map-top': `${covered.top}px`, '--sheet-h': `${covered.bottom}px` } as React.CSSProperties)}
       className={
         isFullscreen
           ? 'fixed inset-0 z-50 w-full h-[100dvh] bg-[var(--surface-inset)] overflow-hidden [&_.maplibregl-ctrl-bottom-right]:!bottom-[var(--sheet-h,0px)] [&_.maplibregl-ctrl-bottom-left]:!bottom-[var(--sheet-h,0px)]'
@@ -984,11 +1032,12 @@ export function TripMap({
       }
     >
       <div ref={containerRef} className="w-full h-full" />
+      {isFullscreen && <CloseOnEscape onClose={() => setIsFullscreen(false)} />}
 
       {tilesMissing && !dropMode && <MapOfflinePill belowSearch={showSearch}>{t('androidApp.offline.map')}</MapOfflinePill>}
 
       {showSearch && (
-        <div className="absolute top-3 start-3 z-10 w-[calc(100%-5rem)] max-w-xs">
+        <div className={`absolute top-3 start-3 z-10 w-[calc(100%-5rem)] max-w-xs ${belowBars}`}>
           <form
             onSubmit={handleSearchSubmit}
             className="atlas-popover flex items-center gap-1.5 px-2.5 h-11 sm:h-9 coarse:h-11"
@@ -1063,7 +1112,7 @@ export function TripMap({
 
       {dropMode && (
         <div
-          className={`absolute start-3 z-10 max-w-[calc(100%-5rem)] atlas-popover px-3 py-2 flex items-center gap-2 text-xs font-medium text-[var(--route-ink)] ${
+          className={`absolute start-3 z-10 max-w-[calc(100%-5rem)] atlas-popover px-3 py-2 flex items-center gap-2 text-xs font-medium text-[var(--route-ink)] ${belowBars} ${
             showSearch ? 'top-16' : 'top-3'
           }`}
         >
@@ -1080,7 +1129,7 @@ export function TripMap({
         </div>
       )}
 
-      <div className="absolute top-3 end-3 z-10 bg-[var(--surface)] border border-[var(--border-subtle)] rounded-[var(--radius-control)] shadow-[var(--elevation-card)] flex flex-col divide-y divide-[var(--border-subtle)] overflow-hidden">
+      <div className={`absolute top-3 end-3 z-10 bg-[var(--surface)] border border-[var(--border-subtle)] rounded-[var(--radius-control)] shadow-[var(--elevation-card)] flex flex-col divide-y divide-[var(--border-subtle)] overflow-hidden ${LOW_PHONE_ROWS} ${belowBars}`}>
         <button
           type="button"
           onClick={() => mapRef.current?.zoomIn()}
@@ -1138,20 +1187,20 @@ export function TripMap({
             <MapPinPlus className="h-4 w-4" />
           </button>
         )}
-        {isDesktop && (
+        {fullscreenSwitch && (
           <button
             type="button"
-            onClick={() => setIsFullscreen((v) => !v)}
-            aria-pressed={isFullscreen}
-            aria-label={isFullscreen ? t('map.exitFullscreen') : t('map.fullscreen')}
-            title={isFullscreen ? t('map.exitFullscreen') : t('map.fullscreen')}
+            onClick={fullscreenSwitch.onToggle}
+            aria-pressed={fullscreenSwitch.active}
+            aria-label={fullscreenSwitch.active ? t('map.exitFullscreen') : t('map.fullscreen')}
+            title={fullscreenSwitch.active ? t('map.exitFullscreen') : t('map.fullscreen')}
             className={`${ctrlBtnClass} ${
-              isFullscreen
+              fullscreenSwitch.active
                 ? 'bg-[var(--route-primary-soft)] text-[var(--route-ink)]'
                 : ''
             }`}
           >
-            {isFullscreen ? (
+            {fullscreenSwitch.active ? (
               <Minimize2 className="h-4 w-4" />
             ) : (
               <Maximize2 className="h-4 w-4" />

@@ -26,7 +26,7 @@ export function MapOfflinePill({ belowSearch, children }: { belowSearch: boolean
   return (
     <div
       role="status"
-      className={`absolute ${belowSearch ? 'top-16' : 'top-3'} left-1/2 -translate-x-1/2 z-10 atlas-popover rounded-[var(--radius-pill)] min-h-8 px-3 py-1.5 inline-flex items-center gap-1.5 text-xs text-[var(--ink-secondary)] whitespace-nowrap pointer-events-none`}
+      className={`absolute ${belowSearch ? 'top-16' : 'top-3'} left-1/2 -translate-x-1/2 translate-y-[var(--map-top,0px)] z-10 atlas-popover rounded-[var(--radius-pill)] min-h-8 px-3 py-1.5 inline-flex items-center gap-1.5 text-xs text-[var(--ink-secondary)] whitespace-nowrap pointer-events-none`}
     >
       <WifiOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
       <span>{children}</span>

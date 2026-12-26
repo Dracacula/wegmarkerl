@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Wegmarkerl.API.Auth;
+using Wegmarkerl.API.Middleware;
 using Wegmarkerl.Businesslogic.Helpers;
 using Wegmarkerl.Businesslogic.Services;
 using Wegmarkerl.Entities.DTOs;
@@ -25,6 +26,7 @@ public sealed class TripsController(TripService service, IConfiguration config) 
     }
 
     [HttpGet("{tripId:guid}")]
+    [CompressedAnswer]
     public async Task<IActionResult> Get(Guid tripId, CancellationToken ct) =>
         Ok(await service.GetTripDetailAsync(tripId, SessionAuthHelper.GetRequiredUserId(User), ct));
 

@@ -12,7 +12,8 @@ import type { BookMode } from '../domain/stageScale';
 import { EditableText } from '../controls/EditableText';
 import { aroundClip, markerBox, NOTHING, SPINE_CLIP } from './markerBox';
 import { MARKER_TURN_LAYER, MARKER_TURN_SLOT, TURNING_SLOT_STYLE, type MarkerPhase } from './markerTurn';
-import { NoteCutTag, NoteReadTrigger } from './elements/NoteMarks';
+import { NoteCutTag } from './elements/NoteMarks';
+import { ReadTrigger } from './overflow/ReadTrigger';
 import { useBookActions } from './BookActionsContext';
 import { MarkerPress, MarkerTip } from './MarkerPress';
 import { MarkerVisual, StickyVisual } from './markers/MarkerVisual';
@@ -130,7 +131,7 @@ function MarkerView({ marker, look, live, interactive, selected, editing }: { ma
     >
       {editing ? <StickyEditor marker={marker} editing={editing} /> : <MarkerVisual marker={look} hints={interactive ? { title: t('book.stickyTitle'), body: t('book.markers.options.stickyPlaceholder') } : undefined} onCut={setOverflows} />}
       {interactive && <HitPad />}
-      {cut && !interactive && openNote && <NoteReadTrigger onOpen={(origin) => openNote(marker, origin)} />}
+      {cut && !interactive && openNote && <ReadTrigger name={t('book.elements.noteReadAll')} open={(origin) => openNote(marker, origin)} />}
       {cut && interactive && (
         <div className="absolute inset-x-0 bottom-0 isolate h-0">
           <NoteCutTag elementId={marker.id} />

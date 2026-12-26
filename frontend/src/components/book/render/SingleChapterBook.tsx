@@ -60,7 +60,7 @@ export function SingleChapterBook({ trip, documentJson, today, book, displayName
   const index = normalizeIndex(keyedIndex >= 0 ? keyedIndex : 0, mode, sequence.length);
   const { markerTurn, restIndex, shownIndex, goTo, shellProps, pool } = useBookTurning({ sequence, mode, index, setLeafKey, paused: lightbox.isOpen });
 
-  const actions = useMemo<BookActions>(() => ({ openLightbox: lightbox.open, openNote: lightbox.openNote, openCountry }), [lightbox.open, lightbox.openNote, openCountry]);
+  const actions = useMemo<BookActions>(() => ({ openLightbox: lightbox.open, openNote: lightbox.openNote, openElement: lightbox.openElement, openCountry }), [lightbox.open, lightbox.openNote, lightbox.openElement, openCountry]);
 
   const renderLeaf = (leaf: BookLeaf | undefined) => {
     if (!leaf) return null;

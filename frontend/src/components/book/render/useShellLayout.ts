@@ -1,7 +1,7 @@
 import { BOOK_CHROME, BOOK_FRAME, LANDSCAPE_PHONE, PAGE_FLAG, SLIPS } from '../config/shell';
 import { PAGE_H, PAGE_W } from '../config/stage';
 import { computeBookScale, type BookMode } from '../domain/stageScale';
-import { useBoxHeight } from './useBoxHeight';
+import { useBoxHeight } from '@/lib/useBoxHeight';
 import { useDeskViewport } from './useDeskViewport';
 import { useTrayRoom } from './useTrayRoom';
 

@@ -191,12 +191,13 @@ export function JournalBook({ initialTripId, onNavigateToAtlas, renderHeader, ap
     () => ({
       openLightbox: lightbox.open,
       openNote: lightbox.openNote,
+      openElement: lightbox.openElement,
       openCountry: (code) => onNavigateToAtlas(code),
       commitEdit: commitHistory,
       fitPhoto: (attachmentId) => fitPhoto.current(attachmentId),
       openTogether: () => openTogether.current(),
     }),
-    [onNavigateToAtlas, commitHistory, lightbox.open, lightbox.openNote]
+    [onNavigateToAtlas, commitHistory, lightbox.open, lightbox.openNote, lightbox.openElement]
   );
 
   const openTripIds = [view.right?.tripId, view.left?.tripId];

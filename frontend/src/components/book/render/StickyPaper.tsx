@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { ComponentProps, CSSProperties, ReactNode } from 'react';
 import { DESCENDER_ROOM } from '../config/pageType';
 import { STICKY_SHAPE, stickyBandFill, stickyDesignSpec, type StickyLength } from '../config/stickyDesigns';
 import type { StickyDesign } from '../domain/chapterTypes';
@@ -18,10 +18,12 @@ export interface StickyPaperProps {
   titleTestId?: string;
   /** The paper grows with its content up to the room it is given, for reading a whole note. */
   grows?: boolean;
+  /** The text carries the ruled lines itself, because it scrolls. */
+  rulesScroll?: boolean;
   children?: ReactNode;
 }
 
-export function StickyPaper({ design, paper, ink, type, unit = 1, detail = unit, title, titleTestId, grows = false, children }: StickyPaperProps) {
+export function StickyPaper({ design, paper, ink, type, unit = 1, detail = unit, title, titleTestId, grows = false, rulesScroll = false, children }: StickyPaperProps) {
   const spec = stickyDesignSpec(design);
   const u = lengthIn(unit);
   const d = lengthIn(detail);
@@ -56,7 +58,7 @@ export function StickyPaper({ design, paper, ink, type, unit = 1, detail = unit,
             </div>
           </div>
         )}
-        <div className={cn('min-h-0 flex-1 overflow-hidden', grows && 'flex flex-col')} style={{ backgroundImage: grows ? undefined : spec.ruled?.(ink) }}>
+        <div className={cn('min-h-0 flex-1 overflow-hidden', grows && 'flex flex-col')} style={{ backgroundImage: grows || rulesScroll ? undefined : spec.ruled?.(ink) }}>
           {children}
         </div>
       </div>
@@ -69,9 +71,9 @@ export function StickyHint({ children }: { children: ReactNode }) {
   return <span style={{ opacity: STICKY_SHAPE.hintOpacity }}>{children}</span>;
 }
 
-export function StickyText({ children, onCut }: { children: ReactNode; onCut?(cut: boolean): void }) {
+export function StickyText({ children, ...clamped }: Pick<ComponentProps<typeof ClampedText>, 'children' | 'onCut' | 'overflow' | 'textStyle'>) {
   return (
-    <ClampedText textClassName="whitespace-pre-wrap [overflow-wrap:anywhere]" onCut={onCut}>
+    <ClampedText textClassName="whitespace-pre-wrap [overflow-wrap:anywhere]" {...clamped}>
       {children}
     </ClampedText>
   );

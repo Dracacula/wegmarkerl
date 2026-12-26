@@ -80,6 +80,8 @@ type Normalizers = {
   [T in JournalElementType]: (obj: RawElement, base: ElementBase, seen: SeenElements) => Extract<JournalElement, { type: T }> | null;
 };
 
+const scrollableOf = (obj: RawElement): { scrollable?: true } => (obj.scrollable === true ? { scrollable: true } : {});
+
 function dayScopeOf(obj: RawElement): { scope: 'all' | 'day'; dayId: string | null; dayNumber: number | null } {
   const scope = obj.scope === 'day' ? 'day' : 'all';
   const dayId = scope === 'day' ? trimmedOrNull(obj.dayId) : null;
@@ -149,7 +151,7 @@ const NORMALIZERS: Normalizers = {
   stops: (obj, base) => {
     const showConnectingLines = obj.showConnectingLines === false ? false : true;
     const layout = oneOf(obj.layout, STOPS_LAYOUT_IDS, ELEMENT_DEFAULTS.stops.layout);
-    return { ...base, type: 'stops', ...dayScopeOf(obj), showConnectingLines, layout };
+    return { ...base, type: 'stops', ...dayScopeOf(obj), showConnectingLines, layout, ...scrollableOf(obj) };
   },
   gallery: (obj, base) => {
     const layout = oneOf(obj.layout, GALLERY_LAYOUT_IDS, ELEMENT_DEFAULTS.gallery.layout);
@@ -201,6 +203,7 @@ const NORMALIZERS: Normalizers = {
       stickyColor,
       ...(stickyDesign ? { stickyDesign } : {}),
       fontFamily,
+      ...scrollableOf(obj),
     };
   },
   sticker: (obj, base) => {
@@ -233,6 +236,7 @@ const NORMALIZERS: Normalizers = {
       text,
       ...(attribution ? { attribution } : {}),
       style,
+      ...scrollableOf(obj),
     };
   },
   ticket: (obj, base) => {
@@ -275,6 +279,7 @@ const NORMALIZERS: Normalizers = {
       ...(title ? { title } : {}),
       items,
       tint,
+      ...scrollableOf(obj),
     };
   },
   'location-pin': (obj, base) => {

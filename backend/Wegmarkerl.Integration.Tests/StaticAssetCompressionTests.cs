@@ -1,6 +1,12 @@
+using System.IO.Compression;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+using Wegmarkerl.API.Middleware;
 using Xunit;
 
 namespace Wegmarkerl.Integration.Tests;
@@ -55,9 +61,50 @@ public sealed class StaticAssetCompressionTests : IDisposable
     [InlineData("/api/auth/status")]
     [InlineData("/api/auth/me")]
     [InlineData("/API/auth/me")]
-    public async Task Api_responses_are_never_compressed(string path)
+    public async Task Answers_that_can_hold_a_token_are_never_compressed(string path)
     {
         Assert.Empty((await GetAsync(path, "br", https: true)).Content.Headers.ContentEncoding);
+    }
+
+    [Fact]
+    public async Task A_trip_is_compressed_for_clients_that_ask_for_it()
+    {
+        using var client = _factory.CreateCookieClient();
+        var trip = await SignedInTripAsync(client);
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/trips/{trip}");
+        request.Headers.AcceptEncoding.Add(new StringWithQualityHeaderValue("br"));
+        var small = await client.SendAsync(request);
+        var plain = await client.GetAsync($"/api/trips/{trip}");
+
+        Assert.Equal("br", Assert.Single(small.Content.Headers.ContentEncoding));
+        Assert.Contains("Accept-Encoding", small.Headers.Vary);
+        Assert.Empty(plain.Content.Headers.ContentEncoding);
+        await using var unpacked = new BrotliStream(await small.Content.ReadAsStreamAsync(), CompressionMode.Decompress);
+        Assert.Equal(await plain.Content.ReadAsStringAsync(), await new StreamReader(unpacked).ReadToEndAsync());
+    }
+
+    /// <summary>Before adding one here: its answer must hold no token, neither its own nor one of somebody else.</summary>
+    [Fact]
+    public void Only_known_answers_without_tokens_are_compressed()
+    {
+        var compressed = _factory.Services.GetServices<EndpointDataSource>()
+            .SelectMany(source => source.Endpoints).OfType<RouteEndpoint>()
+            .Where(endpoint => endpoint.Metadata.GetMetadata<CompressedAnswerAttribute>() is not null)
+            .Select(endpoint => endpoint.RoutePattern.RawText!.TrimStart('/'))
+            .Distinct().Order(StringComparer.Ordinal);
+
+        Assert.Equal(["api/atlas/journal", "api/shares/{token}", "api/trips/{tripId:guid}"], compressed);
+    }
+
+    private static async Task<Guid> SignedInTripAsync(HttpClient client)
+    {
+        var registered = await client.PostAsJsonAsync("/api/auth/register", new { email = "owner@wegmarkerl.test", password = "Correct-Horse-1", displayName = "Owner", setupToken = TestSetup.Token });
+        registered.EnsureSuccessStatusCode();
+        client.DefaultRequestHeaders.Add("X-CSRF-Token", (await registered.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("csrfToken").GetString());
+        var created = await client.PostAsJsonAsync("/api/trips", new { title = "Long trip", createDefaultJourneys = true });
+        created.EnsureSuccessStatusCode();
+        return (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
     }
 
     private async Task<HttpResponseMessage> GetAsync(string path, string? encoding, bool https = false)

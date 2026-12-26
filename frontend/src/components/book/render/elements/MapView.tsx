@@ -8,7 +8,7 @@ import { useIsDark } from '../useIsDark';
 import { TapeStrip } from './TapeStrip';
 import type { ElementViewProps } from './viewTypes';
 import { ELEMENT_DEFAULTS } from '../../config/elementStyles';
-import { observeSize } from '../observeSize';
+import { observeSize } from '@/lib/observeSize';
 
 export function MapView({ element, trip }: ElementViewProps<MapElement>) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);

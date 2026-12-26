@@ -213,6 +213,9 @@ async function request<T>(
 
 export type PhotoSize = 'thumb' | 'page';
 
+/** Longest edge the server makes for each size (`PhotoRenditions.LongEdges`). */
+export const PHOTO_EDGE: Record<PhotoSize, number> = { thumb: 640, page: 1280 };
+
 export const api = {
   auth: {
     status: () => request<AuthStatusDto>('/api/auth/status'),

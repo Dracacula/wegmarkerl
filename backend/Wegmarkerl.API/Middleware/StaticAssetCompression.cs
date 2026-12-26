@@ -17,9 +17,15 @@ public static class StaticAssetCompression
             options.MimeTypes = ResponseCompressionDefaults.MimeTypes.Concat(ExtraMimeTypes);
         });
 
-    // Compressing API responses would leak the CSRF token they hold (BREACH).
+    // Compressing an answer that holds the CSRF token would leak it (BREACH), so API answers have to be marked one by one.
     public static IApplicationBuilder UseStaticAssetCompression(this IApplicationBuilder app) =>
         app.UseWhen(
             context => !context.Request.Path.StartsWithSegments(ApiPrefix, StringComparison.OrdinalIgnoreCase),
+            branch => branch.UseResponseCompression());
+
+    /// <summary>Has to run after routing, which finds the endpoint and with it the mark.</summary>
+    public static IApplicationBuilder UseMarkedAnswerCompression(this IApplicationBuilder app) =>
+        app.UseWhen(
+            context => context.GetEndpoint()?.Metadata.GetMetadata<CompressedAnswerAttribute>() is not null,
             branch => branch.UseResponseCompression());
 }

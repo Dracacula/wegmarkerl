@@ -8,7 +8,9 @@ export const PAGE_CHROME = {
   pencilMarkRotationDeg: 3,
   beginsOnBottom: 40,
   beginsOnSize: 16,
-  maxStopsListed: 8,
+  /** Lower limits of what the heading and one stop take up, in page units. Stops that cannot fit into the box are not drawn, only counted. */
+  stopsHeadMin: 3.5,
+  stopPitchMin: 4,
   stopRingSpreadPx: 2,
   maxGalleryImages: 4,
   maxFilmstripImages: 3,

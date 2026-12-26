@@ -45,6 +45,7 @@ import { formatDateRange, getAppLocale } from '@/i18n';
 import { keepsTripsOnPhone } from '@/lib/androidApp';
 import { useCanReachTrips } from '@/lib/connection';
 import { cacheTripForOffline } from '@/lib/offline';
+import { AttachmentPhoto } from '@/components/media/AttachmentPhoto';
 import { ImageEditorModal } from '@/components/media/ImageEditorModal';
 import { EditTripDialog } from '@/components/trips/EditTripDialog';
 import { PendingInvitations } from '@/components/trips/PendingInvitations';
@@ -87,12 +88,20 @@ function daysBetween(fromIso: string, toIso: string): number {
   return Math.round((to.getTime() - from.getTime()) / msPerDay);
 }
 
+/** Widths of the covers in the 1120px wide page with one, two or three cards in a row. */
+const CARD_COVER_SIZES = '(min-width: 1120px) 340px, (min-width: 1024px) 32vw, (min-width: 640px) 46vw, 92vw';
+const HERO_COVER_SIZES = '(min-width: 1120px) 1056px, 94vw';
+
 function TripCoverSurface({
   trip,
   aspectClass,
+  sizes,
+  offerOriginal,
 }: {
   trip: TripSummaryDto;
   aspectClass: string;
+  sizes: string;
+  offerOriginal?: boolean;
 }) {
   const accent = getTripAccent(trip.id);
   const Glyph = accent.glyph === 'map' ? Map : Compass;
@@ -101,10 +110,11 @@ function TripCoverSurface({
     <div className={`${aspectClass} w-full bg-[var(--surface-inset)] relative overflow-hidden shrink-0`}>
       {trip.coverAttachmentId ? (
         <div className="atlas-image-frame w-full h-full rounded-none">
-          <img
-            src={api.attachments.url(trip.coverAttachmentId)}
+          <AttachmentPhoto
+            attachmentId={trip.coverAttachmentId}
             alt={trip.title}
-            loading="lazy"
+            sizes={sizes}
+            offerOriginal={offerOriginal}
             className="w-full h-full object-cover transition-transform duration-300 ease-[var(--ease-out)] group-hover:scale-[1.02]"
           />
         </div>
@@ -212,7 +222,7 @@ function TripCard({
         to={`/trips/${trip.id}`}
         className="flex-1 flex flex-col min-w-0 text-inherit no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-primary)] focus-visible:ring-inset rounded-[var(--radius-card)]"
       >
-        <TripCoverSurface trip={trip} aspectClass="aspect-[3/2]" />
+        <TripCoverSurface trip={trip} aspectClass="aspect-[3/2]" sizes={CARD_COVER_SIZES} />
 
         <div className="p-4 flex-1 flex flex-col min-w-0">
           <h3 className="text-base font-semibold leading-snug text-[var(--ink-primary)] line-clamp-2">
@@ -292,7 +302,7 @@ function NextDepartureHero({
           className="block text-inherit no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--route-primary)] focus-visible:ring-inset rounded-[var(--radius-card)]"
         >
           <div className="relative">
-            <TripCoverSurface trip={trip} aspectClass="aspect-[16/9] md:aspect-[21/9]" />
+            <TripCoverSurface trip={trip} aspectClass="aspect-[16/9] md:aspect-[21/9]" sizes={HERO_COVER_SIZES} offerOriginal />
             <div className="absolute top-3 start-3 flex flex-wrap items-center gap-1.5">
               <span className="inline-flex items-center px-2.5 py-1 rounded-[var(--radius-pill)] bg-[var(--surface)]/92 backdrop-blur-[2px] text-[11px] font-semibold uppercase tracking-wider text-[var(--route-ink)] shadow-xs">
                 {t('trips.nextDeparture')}

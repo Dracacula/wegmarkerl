@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import { NOTE_READING, resolveNoteDesign, type NoteBodyProps } from '../../config/noteDesigns';
 import { pageType } from '../../config/pageType';
+import { stickyDesignSpec } from '../../config/stickyDesigns';
 import type { NoteElement } from '../../domain/chapterDocument';
 import { StickyPaper } from '../StickyPaper';
 import { StickyReadingPaper } from '../StickyReadingPaper';
@@ -21,11 +22,21 @@ interface NotePaperProps {
   frame?: HTMLAttributes<HTMLDivElement> & { [key: `data-${string}`]: string | undefined };
   editing?: boolean;
   bodyProps?: NoteBodyProps;
+  /** The text carries the ruled lines itself, because it scrolls. */
+  rulesScroll?: boolean;
   children: ReactNode;
 }
 
+/** The lines or dots a note is written on. */
+export function noteRules(element: NoteElement): CSSProperties {
+  const design = resolveNoteDesign(element.variant);
+  const { tint, body } = noteLook(element, design);
+  if (design.id === 'sticky') return { backgroundImage: stickyDesignSpec(element.stickyDesign).ruled?.(tint.textHex) };
+  return { backgroundImage: body.backgroundImage, backgroundSize: body.backgroundSize };
+}
+
 /** The look of a note, the same on the page and in the viewer. */
-export function NotePaper({ element, heading, reading = false, frame, editing = false, bodyProps, children }: NotePaperProps) {
+export function NotePaper({ element, heading, reading = false, frame, editing = false, bodyProps, rulesScroll = false, children }: NotePaperProps) {
   const { t } = useTranslation();
   const design = resolveNoteDesign(element.variant);
   const { tint, surface, body, mutedColor, headingRule } = noteLook(element, design, reading ? NOTE_READING : undefined);
@@ -44,7 +55,7 @@ export function NotePaper({ element, heading, reading = false, frame, editing = 
     }
     return (
       <div {...frame} className={cn('relative h-full w-full', editing && 'ring-2 ring-[var(--book-brass)]')}>
-        <StickyPaper {...sticky} type={{ fontSize, fontFamily, fontStyle }}>
+        <StickyPaper {...sticky} type={{ fontSize, fontFamily, fontStyle }} rulesScroll={rulesScroll}>
           {children}
         </StickyPaper>
       </div>
@@ -84,7 +95,7 @@ export function NotePaper({ element, heading, reading = false, frame, editing = 
           <div style={body}>{children}</div>
         </div>
       ) : (
-        <div className="relative min-h-0 flex-1" style={body}>
+        <div className="relative min-h-0 flex-1" style={rulesScroll ? { ...body, backgroundImage: undefined } : body}>
           {children}
         </div>
       )}

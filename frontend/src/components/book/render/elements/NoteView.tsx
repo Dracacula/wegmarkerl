@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import type { ComponentProps, CSSProperties, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import { CHAPTER_LIMITS } from '../../config/stage';
@@ -12,14 +12,17 @@ import { MARKER_CATALOG } from '../../domain/catalog';
 import { useBookActions } from '../BookActionsContext';
 import { ClampedText } from '../ClampedText';
 import { StickyHint, StickyText } from '../StickyPaper';
-import { NoteCutTag, NoteReadTrigger } from './NoteMarks';
-import { NotePaper } from './NotePaper';
+import { useReadingOverflow } from '../overflow/useReadingOverflow';
+import { NoteCutTag } from './NoteMarks';
+import { NotePaper, noteRules } from './NotePaper';
 import { noteLook } from './noteLook';
 import { useNoteTyping } from './useNoteTyping';
 
-function PaperText({ text, placeholder, color, onCut }: { text: string; placeholder: string; color: string; onCut(cut: boolean): void }) {
+type Clamped = Pick<ComponentProps<typeof ClampedText>, 'onCut' | 'overflow' | 'textStyle'>;
+
+function PaperText({ text, placeholder, color, ...clamped }: { text: string; placeholder: string; color: string } & Clamped) {
   return (
-    <ClampedText textClassName="whitespace-pre-wrap break-words" className={cn(!text.trim() && 'italic opacity-50')} onCut={onCut}>
+    <ClampedText textClassName="whitespace-pre-wrap break-words" className={cn(!text.trim() && 'italic opacity-50')} {...clamped}>
       <span style={{ color }}>{text.trim() || placeholder}</span>
     </ClampedText>
   );
@@ -32,13 +35,26 @@ export function NoteView(props: ElementViewProps<NoteElement>) {
   const { editable, textareaRef, handlers } = useNoteTyping(canEditText(props));
   const patch = patcherFor<NoteElement>('note', onPatch);
   const openNote = useBookActions()?.openNote;
-  const [overflows, setOverflows] = useState(false);
 
   const design = resolveNoteDesign(element.variant);
   const { textColor, mutedColor } = noteLook(element, design);
   const sticky = design.id === 'sticky';
-  const cut = overflows && element.text.trim() !== '';
   const designing = mode === 'design';
+  const written = element.text.trim() !== '';
+  const overflow = useReadingOverflow({
+    element,
+    mode,
+    name: t('book.elements.noteReadAll'),
+    open: openNote && written ? (origin) => openNote(element, origin) : undefined,
+  });
+  const cut = overflow.overflows && written;
+  const rules = noteRules(element);
+  const rulesScroll = overflow.box.scrolls && overflow.overflows && !editable;
+  const clamped: Clamped = {
+    onCut: overflow.box.onOverflow,
+    textStyle: rulesScroll ? rules : undefined,
+    overflow: { ...overflow.box, more: { label: (count) => t('book.elements.moreLines', { count }), style: { color: mutedColor, ...(rulesScroll ? rules : {}) } } },
+  };
 
   const frame = {
     'data-testid': `book-note-${element.id}`,
@@ -65,9 +81,9 @@ export function NoteView(props: ElementViewProps<NoteElement>) {
   };
 
   const printed = sticky ? (
-    <StickyText onCut={setOverflows}>{element.text.trim() || <StickyHint>{placeholder}</StickyHint>}</StickyText>
+    <StickyText {...clamped}>{element.text.trim() || <StickyHint>{placeholder}</StickyHint>}</StickyText>
   ) : (
-    <PaperText text={element.text} placeholder={placeholder} color={textColor} onCut={setOverflows} />
+    <PaperText text={element.text} placeholder={placeholder} color={textColor} {...clamped} />
   );
 
   const area = (
@@ -100,11 +116,12 @@ export function NoteView(props: ElementViewProps<NoteElement>) {
 
   return (
     <>
-      <NotePaper element={element} heading={heading()} frame={frame} editing={editable}>
+      {!editable && overflow.behind}
+      <NotePaper element={element} heading={heading()} frame={frame} editing={editable} rulesScroll={rulesScroll}>
         {content}
       </NotePaper>
-      {cut && !designing && !editable && openNote && <NoteReadTrigger onOpen={(origin) => openNote(element, origin)} />}
-      {cut && designing && <NoteCutTag elementId={element.id} />}
+      {!editable && overflow.above}
+      {cut && designing && !element.scrollable && <NoteCutTag elementId={element.id} />}
     </>
   );
 }

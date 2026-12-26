@@ -53,6 +53,23 @@ public sealed class SingleUserModeTests : IDisposable
         Assert.Empty(await response.Content.ReadAsStringAsync());
     }
 
+    [Fact]
+    public async Task OnThePhone_ATripIsNotCompressed()
+    {
+        await using var host = CreateHost();
+        var client = ClientWithKey(host, AccessKey);
+        client.DefaultRequestHeaders.Add("Accept-Encoding", "br, gzip");
+        client.DefaultRequestHeaders.Add("X-CSRF-Token", (await client.GetFromJsonAsync<JsonElement>("/api/auth/me")).GetProperty("csrfToken").GetString());
+        var created = await client.PostAsJsonAsync("/api/trips", new { title = "Phone trip" });
+        created.EnsureSuccessStatusCode();
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        var trip = await client.GetAsync($"/api/trips/{id}");
+
+        Assert.Equal(HttpStatusCode.OK, trip.StatusCode);
+        Assert.Empty(trip.Content.Headers.ContentEncoding);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]

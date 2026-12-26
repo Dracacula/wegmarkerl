@@ -2,13 +2,21 @@ import type { TravelLegDto, TripStopDto } from '@/lib/types';
 
 type Coords = [number, number][];
 
-function parseRoute(routeGeoJson: string | null): unknown {
-  if (!routeGeoJson) return null;
+const parsedRoutes = new WeakMap<TravelLegDto, unknown>();
+
+function parseJson(text: string | null): unknown {
+  if (!text) return null;
   try {
-    return JSON.parse(routeGeoJson);
+    return JSON.parse(text);
   } catch {
     return null;
   }
+}
+
+/** A long drive has thousands of points. A changed leg is always a new object, so each is read once. */
+function parseRoute(leg: TravelLegDto): unknown {
+  if (!parsedRoutes.has(leg)) parsedRoutes.set(leg, parseJson(leg.routeGeoJson));
+  return parsedRoutes.get(leg);
 }
 
 function isGoogleFeature(parsed: unknown): boolean {
@@ -18,7 +26,7 @@ function isGoogleFeature(parsed: unknown): boolean {
 
 /** The server tags routes Google calculated; older untagged routes are not Google's. */
 export function isGoogleRouted(leg: TravelLegDto): boolean {
-  return isGoogleFeature(parseRoute(leg.routeGeoJson));
+  return isGoogleFeature(parseRoute(leg));
 }
 
 function routeCoords(parsed: unknown): Coords | null {
@@ -41,7 +49,7 @@ export function legLine(
   stopsById: Map<string, TripStopDto>,
   isGoogleMap: boolean
 ): Coords | null {
-  const parsed = parseRoute(leg.routeGeoJson);
+  const parsed = parseRoute(leg);
   if (isGoogleMap || !isGoogleFeature(parsed)) {
     const coords = routeCoords(parsed);
     if (coords) return coords;

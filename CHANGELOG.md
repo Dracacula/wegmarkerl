@@ -21,8 +21,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Android app saves everything to one backup file and restores it, also on a new device.
 - The Android app looks for new versions and installs them after you agree. The download is checked before it is installed.
 - Every release has the Android app (APK) attached, and every pull request builds one to try out.
+- The map on the phone has a fullscreen button. It hides the top bar and the navigation; the days, the search and the card with the stops stay. Visitors of a shared trip have it too.
+- Journal: lists of stops, checklists, notes and quotes have a "Scrollable" switch in the design tray. It is off at first. When it is on, what does not fit scrolls inside the element, and "+12 more" counts down on the way.
+- Journal: a tap on a list of stops, a checklist or a quote that does not fit opens it in full, as notes already did.
+
+### Changed
+- Journal: lists and texts that do not fit show whole rows only, followed by a line that says how many are left, such as "+12 more" or "+9 more lines". Lists use the whole height of their box instead of stopping after 8 stops, and that line is no longer cut off.
+- On the phone the map shows a day so that no stop is hidden under the search field, the buttons or the card.
+- Trip covers and stop photos load in the size they are shown in. The trips page now needs about a tenth of the data on an ordinary computer screen and about a third on a phone. The first visit after the update makes the smaller pictures once.
+- Large trips, shared trips and the journal are sent compressed, so they open much faster on slow connections.
+- The first visit to a trip needs less data before the plan appears, because the map loads separately. Taps on stops and routes answer a little faster.
 
 ### Fixed
+- Long trips on a computer: the list of days now scrolls when it is longer than the screen. Before, the last days, the button to add a day and the lower part of the map could not be reached.
 - Changing between light and dark while a trip's map is open no longer ends on the error page. The stops also stay on the map when the language changes.
 
 ## [0.4.0] - 2026-12-24
