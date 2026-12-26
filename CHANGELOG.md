@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-26
+
 ### Added
 - Wegmarkerl for Android (Android 10 or newer). By default it needs no server, no account and no internet: trips, photos, journal and packing lists are kept on the device. New map areas, place search, routes and weather need a connection, and routes made without one are calculated later by themselves.
 - The Android app can also open your own Wegmarkerl server. You can switch between the device and the server at any time without losing anything, and copy trips from the device to the server (packing lists stay on the device).
