@@ -46,8 +46,7 @@ internal sealed class PageRequests(MainActivity activity) : WebChromeClient
     public override void OnGeolocationPermissionsShowPrompt(string? origin, GeolocationPermissions.ICallback? callback)
     {
         if (origin is null || callback is null) return;
-        var ours = Uri.Parse(origin) is { } asking && MainActivity.OriginOf(asking) is { } name && (name == activity.PhoneOrigin || name == activity.ServerOrigin);
-        if (!ours)
+        if (Uri.Parse(origin) is not { } asking || !activity.IsOurs(MainActivity.OriginOf(asking)))
         {
             callback.Invoke(origin, false, false);
             return;

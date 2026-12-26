@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Net;
 using Android.Content;
 using Wegmarkerl.Mobile;
 
@@ -27,14 +26,8 @@ internal sealed class AppHost
         _installed = package.LastUpdateTime.ToString(CultureInfo.InvariantCulture);
         Data = new PhoneData(files);
         Settings = AppSettings.Load(Path.Combine(files, "app.json"));
-        Http = new HttpClient(new SocketsHttpHandler
-        {
-            UseCookies = false,
-            AutomaticDecompression = DecompressionMethods.All,
-            ConnectTimeout = TimeSpan.FromSeconds(8)
-        })
-        { Timeout = TimeSpan.FromMinutes(10) };
-        Http.DefaultRequestHeaders.UserAgent.ParseAdd($"WegmarkerlAndroid/{VersionCode}");
+        Http = AppHttp.Create(VersionCode);
+        SignedInHttp = AppHttp.CreateSignedIn(VersionCode);
         var updates = Path.Combine(context.CacheDir!.AbsolutePath, "update");
         // The APK this version was installed from, or a download that was cut off.
         if (Directory.Exists(updates)) Directory.Delete(updates, recursive: true);
@@ -54,6 +47,7 @@ internal sealed class AppHost
     public PhoneData Data { get; }
     public AppSettings Settings { get; }
     public HttpClient Http { get; }
+    public HttpClient SignedInHttp { get; }
     public UpdateFlow Updates { get; }
     public PhoneServer? Server { get; private set; }
     public PhoneBackup Backup => new(Data, Version, TimeProvider.System);

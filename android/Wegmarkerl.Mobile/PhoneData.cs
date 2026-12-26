@@ -18,19 +18,36 @@ public sealed class PhoneData(string root)
     internal string RestoreStaging => Path.Combine(Root, "restore-staging");
     internal const string BackupCopyPrefix = "backup-";
     internal string BeforeRestore => Path.Combine(Root, "phone-before-restore");
+    private string Discarded => Path.Combine(Root, "discarded");
 
     /// <summary>A backup has replaced the trips, and the app has not started with it yet.</summary>
     internal bool IsRestoreUnproven => Directory.Exists(BeforeRestore);
 
     internal void KeepRestored()
     {
-        if (IsRestoreUnproven) Directory.Delete(BeforeRestore, recursive: true);
+        if (IsRestoreUnproven) Discard(BeforeRestore);
     }
 
     internal void UndoRestore()
     {
-        if (Directory.Exists(Live)) Directory.Delete(Live, recursive: true);
+        if (Directory.Exists(Live)) Discard(Live);
         Directory.Move(BeforeRestore, Live);
+    }
+
+    /// <summary>
+    /// Renames first: Android may end the app at any time, and what is left of a half deleted folder would pass for the
+    /// phone's trips at the next start.
+    /// </summary>
+    private void Discard(string folder)
+    {
+        DeleteDiscarded();
+        Directory.Move(folder, Discarded);
+        DeleteDiscarded();
+    }
+
+    private void DeleteDiscarded()
+    {
+        if (Directory.Exists(Discarded)) Directory.Delete(Discarded, recursive: true);
     }
 
     /// <summary>Puts the folders in order before the server opens them, also after a restore that was cut off.</summary>
@@ -39,6 +56,7 @@ public sealed class PhoneData(string root)
         if (IsRestoreUnproven && !Directory.Exists(Live)) UndoRestore();
 
         // Android may end the app in the middle of a backup or before a restore is confirmed.
+        DeleteDiscarded();
         if (Directory.Exists(RestoreStaging)) Directory.Delete(RestoreStaging, recursive: true);
         if (Directory.Exists(Root)) foreach (var copy in Directory.GetFiles(Root, $"{BackupCopyPrefix}*")) File.Delete(copy);
 

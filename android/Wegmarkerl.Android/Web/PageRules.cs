@@ -1,5 +1,6 @@
 using Android.Content;
 using Android.Webkit;
+using Wegmarkerl.Mobile;
 using Uri = Android.Net.Uri;
 
 namespace Wegmarkerl.Android.Web;
@@ -15,7 +16,7 @@ internal sealed class PageRules(MainActivity activity) : WebViewClient
             activity.OpenOutside(target);
             return true;
         }
-        if (MainActivity.OriginOf(target) is { } origin && (origin == activity.PhoneOrigin || origin == activity.ServerOrigin)) return false;
+        if (activity.IsForShownPage(target)) return false;
 
         // Signing in with an identity provider: the server redirects there, and its pages stay here until it sends the person back.
         var here = Uri.Parse(view.Url ?? string.Empty) is { Host: not null } current ? MainActivity.OriginOf(current) : null;
@@ -42,8 +43,7 @@ internal sealed class PageRules(MainActivity activity) : WebViewClient
     public override void OnReceivedHttpError(WebView? view, IWebResourceRequest? request, WebResourceResponse? response)
     {
         base.OnReceivedHttpError(view, request, response);
-        // A proxy that answers for a server which is down.
-        if (request is { IsForMainFrame: true, Url: { } url } && response?.StatusCode is 502 or 503 or 504 or 530) activity.PageFailed(request!.Url!);
+        if (request is { IsForMainFrame: true, Url: { } url } && response is not null && ServerProbe.IsDown(response.StatusCode)) activity.PageFailed(url);
     }
 
     public override void OnReceivedSslError(WebView? view, SslErrorHandler? handler, global::Android.Net.Http.SslError? error)

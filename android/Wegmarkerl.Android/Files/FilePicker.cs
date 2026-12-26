@@ -67,12 +67,15 @@ internal sealed class FilePicker(Activity activity)
         if (result is null) return null;
         if (result.ClipData is { ItemCount: > 0 } several)
         {
-            return [.. Enumerable.Range(0, several.ItemCount).Select(i => several.GetItemAt(i)?.Uri).OfType<global::Android.Net.Uri>()];
+            return [.. Enumerable.Range(0, several.ItemCount).Select(i => several.GetItemAt(i)?.Uri).OfType<global::Android.Net.Uri>().Where(IsShared)];
         }
-        if (result.Data is { } one) return [one];
+        if (result.Data is { } one) return IsShared(one) ? [one] : null;
         // The camera answers without data; its photo is in the file it was given.
         return photo is not null && HasContent(photo) ? [photo] : null;
     }
+
+    /// <summary>A plain path could point into this app's own private folder, which only this app can read.</summary>
+    private static bool IsShared(global::Android.Net.Uri chosen) => chosen.Scheme == ContentResolver.SchemeContent;
 
     private global::Android.Net.Uri NewPhoto()
     {

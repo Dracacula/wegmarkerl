@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Security.Authentication;
 using System.Text.Json;
@@ -26,6 +27,9 @@ public sealed class ServerProbe(HttpClient http)
 {
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(8);
 
+    /// <summary>What a proxy answers for a server that is down.</summary>
+    public static bool IsDown(int status) => status is 502 or 503 or 504 or 530;
+
     public async Task<ProbeResult> CheckAsync(string? typed, CancellationToken cancellationToken = default)
     {
         var candidates = ServerAddress.Candidates(typed);
@@ -52,7 +56,7 @@ public sealed class ServerProbe(HttpClient http)
             // A server that moves http to https answers from its final address.
             var final = ServerAddress.OriginOf(health.RequestMessage?.RequestUri ?? origin);
             if (!ServerAddress.IsAllowed(final)) return new ProbeResult(ProbeOutcome.NotEncrypted);
-            if (!health.IsSuccessStatusCode) return new ProbeResult(ProbeOutcome.NotWegmarkerl);
+            if (!health.IsSuccessStatusCode) return Refused(health.StatusCode);
 
             var answer = await health.Content.ReadFromJsonAsync<JsonElement>(patience.Token);
             var status = await http.GetFromJsonAsync<JsonElement>(new Uri(final, "/api/auth/status"), patience.Token);
@@ -64,9 +68,9 @@ public sealed class ServerProbe(HttpClient http)
         {
             return new ProbeResult(ProbeOutcome.NotWegmarkerl);
         }
-        catch (HttpRequestException e) when (e.StatusCode is not null)
+        catch (HttpRequestException e) when (e.StatusCode is { } status)
         {
-            return new ProbeResult(ProbeOutcome.NotWegmarkerl);
+            return Refused(status);
         }
         catch (HttpRequestException e)
         {
@@ -78,6 +82,9 @@ public sealed class ServerProbe(HttpClient http)
             return new ProbeResult(ProbeOutcome.NotReachable);
         }
     }
+
+    private static ProbeResult Refused(HttpStatusCode status) =>
+        new(IsDown((int)status) ? ProbeOutcome.NotReachable : ProbeOutcome.NotWegmarkerl);
 
     private static bool Has(JsonElement json, string name) => json.ValueKind == JsonValueKind.Object && json.TryGetProperty(name, out _);
 

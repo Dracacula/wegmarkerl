@@ -11,8 +11,6 @@ namespace Wegmarkerl.Android.Files;
 /// <summary>What a browser does with files and a web view does not: save downloads and open tickets.</summary>
 internal sealed class FileActions(Activity activity, HttpClient http)
 {
-    private const int NameLimit = 120;
-
     /// <summary>Saves to the phone's Downloads folder.</summary>
     public async Task<bool> SaveToDownloadsAsync(string url, string? contentDisposition, string? mimeType)
     {
@@ -68,7 +66,7 @@ internal sealed class FileActions(Activity activity, HttpClient http)
             var folder = Path.Combine(activity.CacheDir!.AbsolutePath, "open");
             if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
             Directory.CreateDirectory(folder);
-            var path = Path.Combine(folder, SafeName(name));
+            var path = Path.Combine(folder, TicketFile.SafeName(name));
             await using (var file = File.Create(path)) await content.CopyToAsync(file);
 
             var view = new Intent(Intent.ActionView);
@@ -96,15 +94,7 @@ internal sealed class FileActions(Activity activity, HttpClient http)
     private static string FileName(ContentDispositionHeaderValue? header, string url, string? disposition, string type)
     {
         var name = (header?.FileNameStar ?? header?.FileName)?.Trim('"');
-        return SafeName(string.IsNullOrWhiteSpace(name) ? URLUtil.GuessFileName(url, disposition, type) : name);
-    }
-
-    private static string SafeName(string? name)
-    {
-        var safe = string.Concat(Path.GetFileName(name ?? string.Empty).Where(c => !Path.GetInvalidFileNameChars().Contains(c) && c is not (':' or '\\' or '"'))).Trim('.', ' ');
-        if (safe.Length == 0) return "wegmarkerl";
-        var ending = Path.GetExtension(safe);
-        return safe.Length <= NameLimit ? safe : safe[..(NameLimit - ending.Length)] + ending;
+        return TicketFile.SafeName(string.IsNullOrWhiteSpace(name) ? URLUtil.GuessFileName(url, disposition, type) : name);
     }
 
     private static bool IsExpected(Exception e) =>

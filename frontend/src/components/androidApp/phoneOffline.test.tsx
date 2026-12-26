@@ -107,26 +107,67 @@ describe('waiting routes', () => {
     return render(<RouteCatchUp />, { wrapper });
   };
 
-  it('are calculated once when the internet is back', async () => {
+  const answer = (queuedCount: number, truncated = false) => ({ queuedCount, skippedCount: 0, truncated });
+  /** One start of the app, up to the point where it has dealt with the server's answer. */
+  const startOnce = async (recalculate: { mock: { calls: unknown[] } }) => {
+    const before = recalculate.mock.calls.length;
+    const view = catchUp();
+    await waitFor(() => expect(recalculate.mock.calls).toHaveLength(before + 1));
+    await act(async () => {});
+    view.unmount();
+  };
+
+  it('are calculated when the internet is back, and the next start finds none left', async () => {
     installFakeApp({});
     keepTripsOnPhone();
-    const recalculate = vi.spyOn(api.admin, 'recalculateAllRoutes').mockResolvedValue({ queued: 2, skipped: 0, truncated: false } as never);
+    const recalculate = vi.spyOn(api.admin, 'recalculateAllRoutes').mockResolvedValue(answer(2));
     connected = false;
-    catchUp();
+    const first = catchUp();
     expect(recalculate).not.toHaveBeenCalled();
 
     act(() => setConnected(true));
     await waitFor(() => expect(recalculate).toHaveBeenCalledExactlyOnceWith(true));
-    await waitFor(() => expect(localStorage).toHaveLength(0));
+    first.unmount();
+
+    recalculate.mockResolvedValue(answer(0));
+    await startOnce(recalculate);
+    expect(localStorage).toHaveLength(0);
     catchUp();
-    expect(recalculate).toHaveBeenCalledTimes(1);
+    expect(recalculate).toHaveBeenCalledTimes(2);
+  });
+
+  it('are asked for again after a connection without internet, until only impossible ones are left', async () => {
+    installFakeApp({});
+    keepTripsOnPhone();
+    localStorage.setItem('wegmarkerl.routesWait', 'new');
+    const recalculate = vi.spyOn(api.admin, 'recalculateAllRoutes').mockResolvedValue(answer(5));
+    await startOnce(recalculate);
+    expect(localStorage).toHaveLength(1);
+
+    recalculate.mockResolvedValue(answer(1));
+    await startOnce(recalculate);
+    expect(localStorage).toHaveLength(1);
+    await startOnce(recalculate);
+    expect(localStorage).toHaveLength(0);
+  });
+
+  it('keep waiting when the internet goes away before the server answers', async () => {
+    installFakeApp({});
+    keepTripsOnPhone();
+    localStorage.setItem('wegmarkerl.routesWait', 'new');
+    let finish = (_: ReturnType<typeof answer>) => {};
+    vi.spyOn(api.admin, 'recalculateAllRoutes').mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    catchUp();
+    act(() => setConnected(false));
+    await act(async () => finish(answer(0)));
+    expect(localStorage).toHaveLength(1);
   });
 
   it('are asked for again after a restart when the first try failed', async () => {
     installFakeApp({});
     keepTripsOnPhone();
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const recalculate = vi.spyOn(api.admin, 'recalculateAllRoutes').mockRejectedValueOnce(new Error('busy')).mockResolvedValue({} as never);
+    const recalculate = vi.spyOn(api.admin, 'recalculateAllRoutes').mockRejectedValueOnce(new Error('busy')).mockResolvedValue(answer(0));
     connected = false;
     const first = catchUp();
     act(() => setConnected(true));
@@ -141,14 +182,16 @@ describe('waiting routes', () => {
     installFakeApp({});
     keepTripsOnPhone();
     localStorage.setItem('wegmarkerl.routesWait', '1');
-    const recalculate = vi.spyOn(api.admin, 'recalculateAllRoutes').mockResolvedValue({ queuedCount: 60, skippedCount: 40, truncated: true });
-    catchUp().unmount();
-    await waitFor(() => expect(recalculate).toHaveBeenCalledTimes(1));
+    const recalculate = vi.spyOn(api.admin, 'recalculateAllRoutes').mockResolvedValue(answer(60, true));
+    await startOnce(recalculate);
+    await startOnce(recalculate);
+    expect(localStorage).toHaveLength(1);
 
-    recalculate.mockResolvedValue({ queuedCount: 40, skippedCount: 0, truncated: false });
-    catchUp().unmount();
-    await waitFor(() => expect(recalculate).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(localStorage).toHaveLength(0));
+    recalculate.mockResolvedValue(answer(40));
+    await startOnce(recalculate);
+    recalculate.mockResolvedValue(answer(0));
+    await startOnce(recalculate);
+    expect(localStorage).toHaveLength(0);
   });
 
   it('wait after a restart until the device has signed its person in', async () => {
@@ -156,7 +199,7 @@ describe('waiting routes', () => {
     keepTripsOnPhone();
     localStorage.setItem('wegmarkerl.routesWait', '1');
     signIn.user = null;
-    const recalculate = vi.spyOn(api.admin, 'recalculateAllRoutes').mockResolvedValue({} as never);
+    const recalculate = vi.spyOn(api.admin, 'recalculateAllRoutes').mockResolvedValue(answer(0));
     const view = catchUp();
     expect(recalculate).not.toHaveBeenCalled();
 

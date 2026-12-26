@@ -187,6 +187,32 @@ public sealed class PhoneBackupTests : IDisposable
     }
 
     [Fact]
+    public async Task ABrokenBackupThatIsOnlyHalfRemoved_StillBringsTheOldTripsBack()
+    {
+        byte[] backup;
+        await using (await _phone.StartAsync()) backup = WithDatabaseChange(await WriteAsync(_phone), "DROP TABLE users");
+        await using (var server = await _newPhone.StartAsync()) await PhoneFolder.CreateTripAsync(server, "Bleibt");
+        var restore = BackupOf(_newPhone);
+        await restore.StageAsync(new MemoryStream(backup));
+        restore.Apply();
+        // Stands for Android ending the app in the middle of the removal: everything else is gone, this file is not.
+        var stuck = Directory.CreateDirectory(Path.Combine(_newPhone.Data.Uploads, "stuck")).FullName;
+        await File.WriteAllTextAsync(Path.Combine(stuck, "photo.jpg"), "photo");
+        const UnixFileMode readOnly = UnixFileMode.UserRead | UnixFileMode.UserExecute;
+        File.SetUnixFileMode(stuck, readOnly);
+        await Assert.ThrowsAnyAsync<Exception>(() => _newPhone.StartAsync());
+        foreach (var left in Directory.GetDirectories(_newPhone.Data.Root, "stuck", SearchOption.AllDirectories))
+        {
+            File.SetUnixFileMode(left, readOnly | UnixFileMode.UserWrite);
+        }
+
+        await using var again = await _newPhone.StartAsync();
+
+        Assert.Equal(["Bleibt"], await PhoneFolder.TripTitlesAsync(again));
+        Assert.Equal(["phone"], Directory.GetFileSystemEntries(_newPhone.Data.Root).Select(Path.GetFileName));
+    }
+
+    [Fact]
     public async Task TheOldTrips_AreKeptUntilTheAppHasStartedWithTheBackup()
     {
         byte[] backup;

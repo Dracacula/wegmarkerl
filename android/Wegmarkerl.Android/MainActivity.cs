@@ -56,6 +56,7 @@ public sealed partial class MainActivity : ComponentActivity
     /// <summary>The first page from this address leaves nothing behind it for the Back button.</summary>
     private string? _forgetBefore;
     private Java.Lang.IRunnable _noInstallAnswer = null!;
+    private int _serverLoads;
 
     internal FilePicker Picker { get; private set; } = null!;
     internal string? PhoneOrigin => _host.Server?.Origin;
@@ -66,7 +67,7 @@ public sealed partial class MainActivity : ComponentActivity
         base.OnCreate(savedInstanceState);
         _host = AppHost.For(this);
         _bridge = new AppBridge(this, e => global::Android.Util.Log.Warn(LogcatLogs.Tag, $"A request from the page failed: {e}"));
-        _files = new FileActions(this, _host.Http);
+        _files = new FileActions(this, _host.SignedInHttp);
         Picker = new FilePicker(this);
 
         _noInstallAnswer = new Java.Lang.Runnable(_host.Updates.StopWaitingForAnswer);
@@ -234,9 +235,9 @@ public sealed partial class MainActivity : ComponentActivity
     }
 
     /// <summary>The access key opens everything on the phone, so a server's page may not point the app at the phone's address.</summary>
-    private bool IsForShownPage(Uri target) => OriginOf(target) is { } origin && IsOurs(origin) && (origin != PhoneOrigin || ShownOrigin == PhoneOrigin);
+    internal bool IsForShownPage(Uri target) => OriginOf(target) is { } origin && IsOurs(origin) && (origin != PhoneOrigin || ShownOrigin == PhoneOrigin);
 
-    private bool IsOurs(string? origin) => origin is not null && (origin == PhoneOrigin || origin == ServerOrigin);
+    internal bool IsOurs(string? origin) => origin is not null && (origin == PhoneOrigin || origin == ServerOrigin);
 
     /// <summary>
     /// Only pages from the phone and from the connected server get the bridge at all. Renewing it cuts off the page
@@ -264,11 +265,12 @@ public sealed partial class MainActivity : ComponentActivity
 
     private void LoadServer()
     {
+        var load = ++_serverLoads;
         _web.LoadUrl(_host.Settings.ServerOrigin!);
         // Without this limit a server that swallows the request keeps the person waiting for minutes.
         _root.PostDelayed(() =>
         {
-            if (_web.Progress > NothingReceivedYet || ServerOrigin is null || Uri.Parse(_web.Url ?? ServerOrigin) is not { } url || OriginOf(url) != ServerOrigin) return;
+            if (load != _serverLoads || _web.Progress > NothingReceivedYet || ServerOrigin is null || Uri.Parse(_web.Url ?? ServerOrigin) is not { } url || OriginOf(url) != ServerOrigin) return;
             _web.StopLoading();
             PageFailed(url);
         }, (long)ServerAnswersWithin.TotalMilliseconds);

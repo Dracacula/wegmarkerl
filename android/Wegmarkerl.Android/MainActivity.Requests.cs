@@ -194,7 +194,7 @@ public sealed partial class MainActivity : IAppShell
     private TripCopier Copier()
     {
         var server = _host.Settings.ServerOrigin ?? "https://no-server.invalid";
-        return new TripCopier(_host.Server!.Services, _host.Http, server, () => CookieManager.Instance!.GetCookie(server));
+        return new TripCopier(_host.Server!.Services, _host.SignedInHttp, server, () => CookieManager.Instance!.GetCookie(server));
     }
 
     private void SendUpdate(UpdateState state)

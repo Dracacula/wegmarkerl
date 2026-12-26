@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Wegmarkerl.API.Auth;
 using Wegmarkerl.Businesslogic.Services;
 using Wegmarkerl.DataAccess.Interfaces;
 
@@ -54,7 +55,7 @@ public sealed class TripCopier(IServiceProvider phone, HttpClient http, string s
                 if (zip.Length > BackupService.MaxImportBytes) return CopyOutcome.TooLarge;
 
                 using var import = Request(HttpMethod.Post, "/api/trips/import");
-                import.Headers.Add("X-CSRF-Token", csrf);
+                import.Headers.Add(SessionAuthHelper.CsrfHeaderName, csrf);
                 var file = new StreamContent(zip);
                 file.Headers.ContentType = new MediaTypeHeaderValue("application/zip");
                 import.Content = new MultipartFormDataContent { { file, "file", fileName } };

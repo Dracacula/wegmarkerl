@@ -62,6 +62,20 @@ public sealed class ServerProbeTests
         Assert.Equal("https://new.example.com", result.Origin);
     }
 
+    [Theory]
+    [InlineData("/healthz", HttpStatusCode.BadGateway)]
+    [InlineData("/healthz", HttpStatusCode.ServiceUnavailable)]
+    [InlineData("/healthz", HttpStatusCode.GatewayTimeout)]
+    [InlineData("/healthz", (HttpStatusCode)530)]
+    [InlineData("/api/auth/status", HttpStatusCode.BadGateway)]
+    public async Task AProxyInFrontOfAServerThatIsDown_IsNotReachable(string path, HttpStatusCode proxy)
+    {
+        var result = await CheckAsync("https://reise.example.com", request =>
+            request.RequestUri!.AbsolutePath == path ? FakeHttp.Json("{}", proxy) : Wegmarkerl(request));
+
+        Assert.Equal(ProbeOutcome.NotReachable, result.Outcome);
+    }
+
     public static TheoryData<string, ProbeOutcome> OtherAnswers => new()
     {
         { "html", ProbeOutcome.NotWegmarkerl },
