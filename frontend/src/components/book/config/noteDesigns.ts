@@ -131,5 +131,7 @@ export const NOTE_READING = {
 export const NOTE_CUT = {
   trigger:
     'absolute inset-0 cursor-pointer rounded-[4px] border-0 bg-transparent p-0 hover:outline-1 hover:outline-offset-[3px] hover:outline-[var(--book-brass)]',
+  triggerUnder:
+    'data-[ring=hover]:outline-1 data-[ring=hover]:outline-offset-[3px] data-[ring=hover]:outline-[var(--book-brass)] data-[ring=focus]:outline-2 data-[ring=focus]:outline-offset-2 data-[ring=focus]:outline-[var(--book-focus)]',
   tag: 'absolute -bottom-3.5 right-2 z-10 h-5 cursor-default whitespace-nowrap rounded-full bg-[var(--book-brass)] px-2 text-[11px] font-semibold leading-5 text-[var(--book-on-brass)]',
 } as const;

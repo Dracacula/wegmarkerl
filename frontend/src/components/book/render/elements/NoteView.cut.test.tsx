@@ -51,9 +51,10 @@ describe.each(NOTE_DESIGN_IDS)('a %s note', (variant) => {
     expect(text(container).getAttribute('style')).toBeNull();
   });
 
-  it('that is cut off ends on the last whole line and opens in full', () => {
+  it('that is cut off ends on a whole line, counts the rest below it and opens in full', () => {
     const { container } = show('read', { variant });
-    expect(text(container).style.getPropertyValue('-webkit-line-clamp')).toBe('3');
+    expect(text(container).style.getPropertyValue('-webkit-line-clamp')).toBe('2');
+    expect(container.querySelector('[data-fit-more]')).toHaveTextContent('+3 more lines');
     const button = readAll()!;
     expect(button).toHaveAttribute('title', 'Read the whole note');
     expect(button).toHaveAttribute('data-turn-through', 'true');
@@ -106,7 +107,7 @@ describe('a cut-off note', () => {
     stub.layout.room = 48;
     stub.resize();
     expect(readAll()).not.toBeNull();
-    expect(text(container).style.getPropertyValue('-webkit-line-clamp')).toBe('2');
+    expect(text(container).style.getPropertyValue('-webkit-line-clamp')).toBe('1');
   });
 
   it('counts a last line as whole while its letters are inside, so only the empty rest of the line hangs out', () => {

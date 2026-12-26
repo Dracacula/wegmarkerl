@@ -27,7 +27,7 @@ describe('item options registry', () => {
 
   it('a note offers paper tint only for designs that use it', () => {
     const fields = (variant: string) => optionGroups(el({ type: 'note', text: '', fontScale: 1, variant })).map((g) => g.field);
-    expect(fields('lined')).toEqual(['variant', 'showHeading', 'fontFamily']);
+    expect(fields('lined')).toEqual(['variant', 'showHeading', 'scrollable', 'fontFamily']);
     expect(fields('sticky')).toContain('stickyColor');
   });
 
@@ -38,6 +38,20 @@ describe('item options registry', () => {
     const next = withChoice(photo, 'frame', 'deckle');
     expect(currentChoice(next, frame)).toBe('deckle');
     expect(photo).not.toHaveProperty('frame');
+  });
+
+  it.each([
+    { type: 'stops', scope: 'all' },
+    { type: 'checklist', items: [] },
+    { type: 'quote', text: '' },
+    { type: 'note', text: '', fontScale: 1 },
+  ] as const)('$type can be made scrollable, and is not at first', (fields) => {
+    const item = el(fields);
+    const group = optionGroups(item).find((g) => g.field === 'scrollable')!;
+    expect(currentChoice(item, group)).toBe('off');
+    const on = withChoice(item, 'scrollable', 'on');
+    expect(on).toHaveProperty('scrollable', true);
+    expect(currentChoice(on, group)).toBe('on');
   });
 
   describe('stamp', () => {

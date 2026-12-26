@@ -5,11 +5,12 @@ import { useTranslation } from 'react-i18next';
 import { BackLayer } from '@/lib/backLayers';
 import { LIGHTBOX, FOCUS } from '../config/shell';
 import { STAGE_UNIT_PX } from '../config/stage';
-import type { LightboxImage, ReadableNote } from './BookActionsContext';
+import type { LightboxImage, ReadableElement, ReadableNote } from './BookActionsContext';
 import { BookImage } from './elements/BookImage';
+import { ElementViewer } from './ElementViewer';
 import { NoteViewer, noteName, overflows, scrollNote } from './NoteViewer';
 
-export type LightboxState = { origin?: HTMLElement } & ({ images: readonly LightboxImage[]; index: number } | { note: ReadableNote });
+export type LightboxState = { origin?: HTMLElement } & ({ images: readonly LightboxImage[]; index: number } | { note: ReadableNote } | { readable: ReadableElement });
 
 interface LightboxProps {
   state: LightboxState | null;
@@ -68,14 +69,16 @@ export function Lightbox({ state, onIndexChange, onClose }: LightboxProps) {
   if (!state) return null;
 
   const note = 'note' in state ? state.note : null;
+  const readable = 'readable' in state ? state.readable : null;
+  const reading = note !== null || readable !== null;
   const { images, index } = 'images' in state ? state : { images: [], index: 0 };
   const image = images[index];
-  if (!note && !image) return null;
+  if (!reading && !image) return null;
   const many = images.length > 1;
-  const name = note ? noteName(note) || t('book.design.type.note') : t('book.lightbox.title');
+  const name = readable ? readable.name : note ? noteName(note) || t('book.design.type.note') : t('book.lightbox.title');
 
   const onKeyDown = (event: KeyboardEvent) => {
-    if (note) return scrollNote(event, scrollerRef.current);
+    if (reading) return scrollNote(event, scrollerRef.current);
     if (event.key === 'ArrowRight' && index < images.length - 1) onIndexChange(index + 1);
     if (event.key === 'ArrowLeft' && index > 0) onIndexChange(index - 1);
   };
@@ -88,18 +91,18 @@ export function Lightbox({ state, onIndexChange, onClose }: LightboxProps) {
           aria-describedby={undefined}
           onKeyDown={onKeyDown}
           onOpenAutoFocus={(event) => {
-            if (!note) return;
+            if (!reading) return;
             event.preventDefault();
             closeRef.current?.focus();
           }}
           onKeyUp={(event) => {
-            if (note && event.key === ' ' && overflows(scrollerRef.current)) event.preventDefault();
+            if (reading && event.key === ' ' && overflows(scrollerRef.current)) event.preventDefault();
           }}
           onCloseAutoFocus={(event) => {
             const origin = originRef.current;
             if (origin?.isConnected) {
               event.preventDefault();
-              origin.focus();
+              origin.focus({ preventScroll: true });
             }
           }}
           className="fixed inset-0 z-[90] flex items-center justify-center p-4 outline-none"
@@ -110,7 +113,9 @@ export function Lightbox({ state, onIndexChange, onClose }: LightboxProps) {
             className="flex shrink-0 items-center justify-center"
             style={{ '--ju': `${STAGE_UNIT_PX}px` } as CSSProperties}
           >
-            {note ? (
+            {readable ? (
+              <ElementViewer readable={readable} scrollerRef={scrollerRef} />
+            ) : note ? (
               <NoteViewer note={note} name={name} scrollerRef={scrollerRef} />
             ) : (
               <LightboxPhoto key={image.url} image={image} alt={image.label || name} />

@@ -75,6 +75,59 @@
   }
 }
 
+@property --fit-top {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --fit-low {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --fit-zone {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* Taps beside the scrolling part go through the paper to the button behind it. No :has() for it: that made every page turn slower. */
+[data-read-under] ~ * {
+  pointer-events: none;
+}
+
+/* Rows fade above the line that counts the rest, and under the heading once they have moved. At rest nothing fades. */
+.book-fit-live {
+  --fit-zone: var(--fit-more);
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: none;
+  mask-image: linear-gradient(to bottom, transparent, #000 var(--fit-top), #000 calc(100% - var(--fit-zone) - var(--fit-low)), transparent calc(100% - var(--fit-zone)));
+  transition: --fit-top 0.15s, --fit-low 0.15s, --fit-zone 0.15s;
+}
+
+.book-fit-live::-webkit-scrollbar {
+  display: none;
+}
+
+.book-fit-live[data-scrolled] {
+  --fit-top: calc(1.8 * var(--ju));
+  --fit-low: calc(3 * var(--ju));
+}
+
+.book-fit-live[data-end] {
+  --fit-low: 0px;
+  --fit-zone: 0px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .book-fit-live {
+    transition: none;
+  }
+}
+
 .book-zoom-slider {
   height: 2.75rem;
   margin: 0;

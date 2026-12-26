@@ -1079,6 +1079,7 @@
         "ink": "Ink",
         "mode": "Type",
         "header": "Header",
+        "scrollable": "Scrollable",
         "stickyDesign": "Shape"
       },
       "switch": { "on": "On", "off": "Off" },
@@ -1454,6 +1455,9 @@
       "stopsLabel": "Stops",
       "noStopsForScope": "No stops recorded yet.",
       "moreStops": "+{{count}} more",
+      "moreLines_one": "+{{count}} more line",
+      "moreLines_other": "+{{count}} more lines",
+      "readAll": "Show everything",
       "stickers": {
         "colors": {
           "ink": "Ink",

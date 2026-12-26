@@ -132,7 +132,7 @@ export function useBookTurning({ sequence, mode, index, setLeafKey, paused, onKe
   const pool = (renderLeaf: (leaf: BookLeaf) => ReactNode, warm: boolean) => (
     <LeafPool hosts={hosts} leaves={usedLeaves(warm).map((use) => ({ id: poolId(use), node: renderLeaf(use.leaf) }))} frozen={turning !== null} />
   );
-  const paper = (leaf: BookLeaf, lifted = false) => <LeafSlot hosts={hosts} id={poolId({ leaf, copy: lifted })} />;
+  const paper = (leaf: BookLeaf, lifted = false) => <LeafSlot hosts={hosts} id={poolId({ leaf, copy: lifted })} copyOf={lifted ? poolId({ leaf, copy: false }) : undefined} />;
 
   const overlays = (renderPaper: (leaf: BookLeaf | undefined, lifted?: boolean) => ReactNode) => {
     const renderLeaf = (leaf: BookLeaf | undefined) => renderPaper(leaf, leaf !== undefined && lifts(leaf));

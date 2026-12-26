@@ -406,6 +406,21 @@ public sealed class JournalDocumentValidatorTests
     }
 
     [Fact]
+    public void Scrollable_SurvivesTheRoundTrip_AndStaysAbsentWhenUnset()
+    {
+        var imgId = Guid.NewGuid();
+        var json = JournalDocumentJson.Serialize(CreateValidDocument(imgId));
+        Assert.DoesNotContain("scrollable", json);
+
+        var stored = json.Replace("\"type\":\"stops\"", "\"type\":\"stops\",\"scrollable\":true");
+        var read = JournalDocumentJson.TryDeserialize(stored)!;
+
+        Assert.True(Check(stored, new HashSet<Guid> { imgId }).IsValid);
+        Assert.Contains("\"scrollable\":true", JournalDocumentJson.Serialize(read));
+        Assert.Contains("\"scrollable\":true", JournalDocumentJson.Serialize(JournalDocumentJson.Clone(read)));
+    }
+
+    [Fact]
     public void Validate_NoteStickyDesign_AcceptsCatalogIds_RejectsOthers_AndStaysAbsentWhenUnset()
     {
         var imgId = Guid.NewGuid();

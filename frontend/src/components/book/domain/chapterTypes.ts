@@ -112,7 +112,7 @@ export interface StampElement extends JournalElementBase {
   inkColor?: StampInkColor;
 }
 
-export interface StopsElement extends JournalElementBase {
+export interface StopsElement extends JournalElementBase, Scrollable {
   type: 'stops';
   scope: 'all' | 'day';
   dayId?: string | null;
@@ -141,7 +141,12 @@ export interface PhotoElement extends JournalElementBase {
 
 export type StickyDesign = 'plain' | 'taped' | 'lined' | 'folded' | 'pinned' | 'torn';
 
-export interface NoteElement extends JournalElementBase {
+/** What does not fit scrolls inside the element. Absent means off. */
+interface Scrollable {
+  scrollable?: boolean;
+}
+
+export interface NoteElement extends JournalElementBase, Scrollable {
   type: 'note';
   title?: string;
   text: string;
@@ -167,7 +172,7 @@ export interface StatsElement extends JournalElementBase {
   distanceUnit?: 'km' | 'mi';
 }
 
-export interface QuoteElement extends JournalElementBase {
+export interface QuoteElement extends JournalElementBase, Scrollable {
   type: 'quote';
   text: string;
   attribution?: string;
@@ -206,7 +211,7 @@ export interface WeatherElement extends JournalElementBase {
   caption?: string;
 }
 
-export interface ChecklistElement extends JournalElementBase {
+export interface ChecklistElement extends JournalElementBase, Scrollable {
   type: 'checklist';
   title?: string;
   items: ChecklistItem[];

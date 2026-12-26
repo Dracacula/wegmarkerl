@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Check, Plus, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
@@ -6,24 +7,35 @@ import { resolveNotePaperTint } from '../../config/palettes';
 import { createClientId, type ChecklistElement, type ChecklistItem } from '../../domain/chapterDocument';
 import { canEditInPlace, canInteract, patcherFor, type ElementViewProps } from './viewTypes';
 import { ElementInput } from './ElementInput';
+import { useBookActions } from '../BookActionsContext';
+import { FittedRows } from '../overflow/FittedRows';
+import { useReadingOverflow } from '../overflow/useReadingOverflow';
 import { pageType } from '../../config/pageType';
 import { ELEMENT_DEFAULTS } from '../../config/elementStyles';
 
+type Tint = ReturnType<typeof resolveNotePaperTint>;
+
 interface ChecklistRowProps {
   item: ChecklistItem;
-  tint: ReturnType<typeof resolveNotePaperTint>;
-  editable: boolean;
-  interactive: boolean;
-  removable: boolean;
-  onToggle(): void;
-  onText(text: string): void;
-  onRemove(): void;
+  hidden?: boolean;
+  /** A long item goes on in the next line instead of ending with "…". */
+  whole?: boolean;
+  tint: Tint;
+  editable?: boolean;
+  interactive?: boolean;
+  removable?: boolean;
+  onToggle?(): void;
+  onText?(text: string): void;
+  onRemove?(): void;
 }
 
-function ChecklistRow({ item, tint, editable, interactive, removable, onToggle, onText, onRemove }: ChecklistRowProps) {
+/** A finger that just misses the box would open the whole list instead. */
+const TOUCH_ROOM = "before:absolute before:-inset-y-[calc(0.65*var(--ju))] before:left-[calc(-1.9*var(--ju))] before:right-[calc(-2.5*var(--ju))] before:content-['']";
+
+export function ChecklistRow({ item, hidden = false, whole = false, tint, editable = false, interactive = false, removable = false, onToggle, onText, onRemove }: ChecklistRowProps) {
   const { t } = useTranslation();
   return (
-    <div className="flex items-center gap-[calc(1.0*var(--ju))] min-w-0">
+    <div data-fit-row="" className={cn('flex items-center gap-[calc(1.0*var(--ju))] min-w-0', hidden && 'invisible')}>
       <button
         type="button"
         onClick={onToggle}
@@ -31,7 +43,8 @@ function ChecklistRow({ item, tint, editable, interactive, removable, onToggle, 
         aria-label={item.checked ? t('book.elements.checklist.uncheck') : t('book.elements.checklist.check')}
         className={cn(
           'shrink-0 rounded-[2px] border flex items-center justify-center transition-colors',
-          interactive && 'cursor-pointer'
+          interactive && 'pointer-events-auto relative z-[1] cursor-pointer',
+          interactive && !editable && TOUCH_ROOM
         )}
         style={{
           width: 'calc(2.4 * var(--ju))',
@@ -48,7 +61,7 @@ function ChecklistRow({ item, tint, editable, interactive, removable, onToggle, 
         <>
           <ElementInput
             value={item.text}
-            onValue={onText}
+            onValue={(text) => onText?.(text)}
             placeholder={t('book.elements.checklist.itemPlaceholder')}
             maxLength={ELEMENT_LIMITS.checklistItemChars}
             className={cn(
@@ -73,7 +86,8 @@ function ChecklistRow({ item, tint, editable, interactive, removable, onToggle, 
       ) : (
         <span
           className={cn(
-            'flex-1 min-w-0 truncate font-serif',
+            'flex-1 min-w-0 font-serif',
+            whole ? '[overflow-wrap:anywhere]' : 'truncate',
             item.checked && 'line-through opacity-60',
             !item.text.trim() && 'opacity-45 italic'
           )}
@@ -86,6 +100,27 @@ function ChecklistRow({ item, tint, editable, interactive, removable, onToggle, 
   );
 }
 
+export function ChecklistHeading({ tint, children }: { tint: Tint; children: ReactNode }) {
+  return (
+    <div
+      className="flex items-center justify-between gap-1 pb-[calc(0.6*var(--ju))] mb-[calc(0.8*var(--ju))] border-b shrink-0"
+      style={{ borderColor: tint.borderHex }}
+    >
+      {typeof children === 'string' ? (
+        <span className="uppercase font-semibold tracking-[0.14em] truncate" style={{ fontSize: pageType(1.7), color: tint.mutedTextHex }}>
+          {children}
+        </span>
+      ) : (
+        children
+      )}
+    </div>
+  );
+}
+
+export function ChecklistRows({ children }: { children: ReactNode }) {
+  return <div className="relative flex flex-col gap-[calc(0.7*var(--ju))]">{children}</div>;
+}
+
 export function ChecklistView(props: ElementViewProps<ChecklistElement>) {
   const { element, onPatch } = props;
   const editable = canEditInPlace(props);
@@ -93,6 +128,14 @@ export function ChecklistView(props: ElementViewProps<ChecklistElement>) {
   const patch = patcherFor<ChecklistElement>('checklist', onPatch);
   const { t } = useTranslation();
   const tintSpec = resolveNotePaperTint(element.tint ?? ELEMENT_DEFAULTS.checklist.tint);
+  const name = element.title?.trim() || t('book.elements.checklist.titlePlaceholder');
+  const openElement = useBookActions()?.openElement;
+  const overflow = useReadingOverflow({
+    element,
+    mode: props.mode,
+    name: t('book.elements.readAll'),
+    open: openElement && ((origin) => openElement({ type: 'checklist', element, name }, origin)),
+  });
 
   const toggleItem = (itemId: string) => {
     if (!interactive) return;
@@ -125,59 +168,60 @@ export function ChecklistView(props: ElementViewProps<ChecklistElement>) {
   };
 
   return (
-    <div
-      data-testid={`book-checklist-${element.id}`}
-      className="w-full h-full rounded-[calc(0.9*var(--ju))] shadow-[var(--book-shadow-photo)] flex flex-col overflow-hidden"
-      style={{
-        backgroundColor: tintSpec.bgHex,
-        border: `1px solid ${tintSpec.borderHex}`,
-        color: tintSpec.textHex,
-        padding: 'calc(1.6 * var(--ju)) calc(1.9 * var(--ju))',
-      }}
-    >
+    <>
+      {overflow.behind}
       <div
-        className="flex items-center justify-between gap-1 pb-[calc(0.6*var(--ju))] mb-[calc(0.8*var(--ju))] border-b shrink-0"
-        style={{ borderColor: tintSpec.borderHex }}
+        data-testid={`book-checklist-${element.id}`}
+        className="w-full h-full rounded-[calc(0.9*var(--ju))] shadow-[var(--book-shadow-photo)] flex flex-col overflow-hidden"
+        style={{
+          backgroundColor: tintSpec.bgHex,
+          border: `1px solid ${tintSpec.borderHex}`,
+          color: tintSpec.textHex,
+          padding: 'calc(1.6 * var(--ju)) calc(1.9 * var(--ju))',
+        }}
       >
-        {editable ? (
-          <ElementInput
-            value={element.title}
-            onValue={(title) => patch({ title })}
-            placeholder={t('book.elements.checklist.titlePlaceholder')}
-            maxLength={ELEMENT_LIMITS.titleChars}
-            className="w-full uppercase font-semibold tracking-[0.14em]"
-            style={{
-              fontSize: pageType(1.7),
-              color: tintSpec.mutedTextHex,
-            }}
-          />
-        ) : (
-          <span
-            className="uppercase font-semibold tracking-[0.14em] truncate"
-            style={{
-              fontSize: pageType(1.7),
-              color: tintSpec.mutedTextHex,
-            }}
-          >
-            {element.title?.trim() || t('book.elements.checklist.titlePlaceholder')}
-          </span>
-        )}
-      </div>
+        <ChecklistHeading tint={tintSpec}>
+          {editable ? (
+            <ElementInput
+              value={element.title}
+              onValue={(title) => patch({ title })}
+              placeholder={t('book.elements.checklist.titlePlaceholder')}
+              maxLength={ELEMENT_LIMITS.titleChars}
+              className="w-full uppercase font-semibold tracking-[0.14em]"
+              style={{
+                fontSize: pageType(1.7),
+                color: tintSpec.mutedTextHex,
+              }}
+            />
+          ) : (
+            name
+          )}
+        </ChecklistHeading>
 
-      <div className="flex-1 min-h-0 flex flex-col gap-[calc(0.7*var(--ju))] overflow-hidden">
-        {element.items.map((item) => (
-          <ChecklistRow
-            key={item.id}
-            item={item}
-            tint={tintSpec}
-            editable={editable}
-            interactive={interactive}
-            removable={element.items.length > 1}
-            onToggle={() => toggleItem(item.id)}
-            onText={(text) => updateItemText(item.id, text)}
-            onRemove={() => removeItem(item.id)}
-          />
-        ))}
+        <FittedRows
+          {...overflow.box}
+          total={element.items.length}
+          more={{ label: (count) => t('book.elements.moreStops', { count }), style: { color: tintSpec.mutedTextHex, paddingInlineStart: 'calc(3.4 * var(--ju))' } }}
+        >
+          {(isHidden) => (
+            <ChecklistRows>
+              {element.items.map((item, index) => (
+                <ChecklistRow
+                  key={item.id}
+                  item={item}
+                  hidden={!editable && isHidden(index)}
+                  tint={tintSpec}
+                  editable={editable}
+                  interactive={interactive}
+                  removable={element.items.length > 1}
+                  onToggle={() => toggleItem(item.id)}
+                  onText={(text) => updateItemText(item.id, text)}
+                  onRemove={() => removeItem(item.id)}
+                />
+              ))}
+            </ChecklistRows>
+          )}
+        </FittedRows>
 
         {editable && element.items.length < ELEMENT_LIMITS.checklistItems && (
           <button
@@ -185,7 +229,7 @@ export function ChecklistView(props: ElementViewProps<ChecklistElement>) {
             data-no-book-swipe="true"
             onPointerDown={(e) => e.stopPropagation()}
             onClick={addItem}
-            className="mt-auto inline-flex items-center gap-1 self-start opacity-70 hover:opacity-100 cursor-pointer"
+            className="mt-[calc(0.7*var(--ju))] inline-flex shrink-0 items-center gap-1 self-start opacity-70 hover:opacity-100 cursor-pointer"
             style={{ fontSize: pageType(1.65), color: tintSpec.mutedTextHex }}
           >
             <Plus className="w-3 h-3" />
@@ -193,6 +237,7 @@ export function ChecklistView(props: ElementViewProps<ChecklistElement>) {
           </button>
         )}
       </div>
-    </div>
+      {overflow.above}
+    </>
   );
 }

@@ -1079,6 +1079,7 @@
         "ink": "Tinte",
         "mode": "Art",
         "header": "Kopfzeile",
+        "scrollable": "Scrollbar",
         "stickyDesign": "Form"
       },
       "switch": { "on": "An", "off": "Aus" },
@@ -1454,6 +1455,9 @@
       "stopsLabel": "Stationen",
       "noStopsForScope": "Noch keine Stationen eingetragen.",
       "moreStops": "+{{count}} weitere",
+      "moreLines_one": "+{{count}} weitere Zeile",
+      "moreLines_other": "+{{count}} weitere Zeilen",
+      "readAll": "Alles zeigen",
       "stickers": {
         "colors": {
           "ink": "Tinte",
