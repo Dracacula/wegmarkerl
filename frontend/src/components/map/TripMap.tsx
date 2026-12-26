@@ -24,6 +24,7 @@ import { api } from '@/lib/api';
 import { getAppLocale } from '@/i18n';
 import { getContrastInk } from '@/lib/categories';
 import { useBreakpoint } from '@/lib/useBreakpoint';
+import { CloseOnEscape } from '@/lib/CloseOnEscape';
 import { useStableCallback } from '@/lib/useStableCallback';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Button, IconButton, useToast } from '@/components/ui';
@@ -36,6 +37,7 @@ import {
   sanitizeAttribution,
   type MaxZoomRect,
 } from './mapSource';
+import { fitPadding, visibleOffset, type CoveredArea } from './mapRoom';
 import { legLine } from './routeGeometry';
 import { attachMissingStyleImageFallback, buildPmTilesStyle } from './pmtilesStyle';
 import { useMissingTiles } from './useMissingTiles';
@@ -57,9 +59,10 @@ const GEOLOCATION_OPTIONS: PositionOptions = {
 const VIEWPORT_REFRESH_DEBOUNCE_MS = 400;
 const SEARCH_DEBOUNCE_MS = 320;
 const CAMERA_ANIMATION_MS = 500;
+/** On a phone held sideways one column of buttons would end below the card. */
+const LOW_PHONE_ROWS = 'max-md:[@media(max-height:480px)]:grid max-md:[@media(max-height:480px)]:grid-flow-col max-md:[@media(max-height:480px)]:grid-rows-2';
 const SINGLE_STOP_ZOOM = 14;
 const SEARCH_RESULT_ZOOM = 15;
-const FIT_BOUNDS_PADDING_PX = 64;
 const FIT_BOUNDS_MAX_ZOOM = 15;
 const DARK_RASTER_PAINT = { brightness: 0.72, saturation: -0.35, contrast: 0.1 };
 const LIGHT_RASTER_PAINT = { brightness: 1, saturation: 0, contrast: 0 };
@@ -115,6 +118,10 @@ export interface TripMapProps {
   activeDayTitle?: string;
   /** Share token of a public shared view; authorizes Google map tiles for anonymous viewers. */
   shareToken?: string;
+  /** Fullscreen that the page itself provides by making room. Large screens have their own. */
+  fullscreen?: { active: boolean; onToggle: () => void };
+  /** What the page lays over the map. The map's own controls and the pins of a day stay clear of it. */
+  covered?: CoveredArea;
   cameraRef?: React.MutableRefObject<MapCameraState | null>;
   onSelectStop?: (stopId: string) => void;
   onSelectLeg?: (legId: string) => void;
@@ -163,6 +170,8 @@ export function TripMap({
   showSearch = false,
   activeDayTitle,
   shareToken,
+  fullscreen,
+  covered,
   cameraRef,
   onSelectStop,
   onSelectLeg,
@@ -298,17 +307,7 @@ export function TripMap({
     const id = window.requestAnimationFrame(() => {
       mapRef.current?.resize();
     });
-    if (!isFullscreen) {
-      return () => window.cancelAnimationFrame(id);
-    }
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setIsFullscreen(false);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.cancelAnimationFrame(id);
-      window.removeEventListener('keydown', onKeyDown);
-    };
+    return () => window.cancelAnimationFrame(id);
   }, [isFullscreen]);
 
   useEffect(() => {
@@ -799,6 +798,12 @@ export function TripMap({
       .addTo(map);
   }, [currentMap, pendingPlace, resolvedTheme]);
 
+  // Read when the camera moves: a card that is dragged must not move the map.
+  const openMiddle = useStableCallback(() => visibleOffset(covered));
+  const openPadding = useStableCallback(() =>
+    fitPadding({ width: containerRef.current?.clientWidth ?? 0, height: containerRef.current?.clientHeight ?? 0 }, covered, showSearch)
+  );
+
   const fitDayBounds = useCallback(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -807,7 +812,7 @@ export function TripMap({
       .map((s) => [s.longitude as number, s.latitude as number] as [number, number]);
     if (coords.length === 0) return;
     if (coords.length === 1) {
-      map.flyTo({ center: coords[0], zoom: SINGLE_STOP_ZOOM, duration: CAMERA_ANIMATION_MS });
+      map.flyTo({ center: coords[0], zoom: SINGLE_STOP_ZOOM, offset: openMiddle(), duration: CAMERA_ANIMATION_MS });
       return;
     }
     const bounds = coords.reduce(
@@ -815,11 +820,11 @@ export function TripMap({
       new maplibregl.LngLatBounds(coords[0], coords[0])
     );
     map.fitBounds(bounds, {
-      padding: FIT_BOUNDS_PADDING_PX,
+      padding: openPadding(),
       maxZoom: FIT_BOUNDS_MAX_ZOOM,
       duration: CAMERA_ANIMATION_MS,
     });
-  }, [stops]);
+  }, [stops, openMiddle, openPadding]);
 
   const stopsKey = stops.map((s) => `${s.id}:${s.latitude}:${s.longitude}`).join('|');
 
@@ -850,6 +855,7 @@ export function TripMap({
       map.flyTo({
         center: [stop.longitude, stop.latitude],
         zoom: Math.max(map.getZoom(), SINGLE_STOP_ZOOM),
+        offset: openMiddle(),
         duration,
       });
       return;
@@ -863,6 +869,7 @@ export function TripMap({
       map.flyTo({
         center: [minLng, minLat],
         zoom: Math.max(map.getZoom(), SINGLE_STOP_ZOOM),
+        offset: openMiddle(),
         duration,
       });
       return;
@@ -873,12 +880,12 @@ export function TripMap({
         [maxLng, maxLat],
       ],
       {
-        padding: FIT_BOUNDS_PADDING_PX,
+        padding: openPadding(),
         maxZoom: FIT_BOUNDS_MAX_ZOOM,
         duration,
       }
     );
-  }, [mapReady, focusTarget, stopsById, legs, isGoogle]);
+  }, [mapReady, focusTarget, stopsById, legs, isGoogle, openMiddle, openPadding]);
 
   // Allow clicking route lines directly on the map to highlight and focus them.
   useEffect(() => {
@@ -990,6 +997,7 @@ export function TripMap({
     mapRef.current?.flyTo({
       center: [item.longitude, item.latitude],
       zoom: SEARCH_RESULT_ZOOM,
+      offset: openMiddle(),
       duration: CAMERA_ANIMATION_MS,
     });
     setPendingPlace(item);
@@ -1008,11 +1016,15 @@ export function TripMap({
     setPendingPlace(null);
   };
 
+  const fullscreenSwitch = isDesktop ? { active: isFullscreen, onToggle: () => setIsFullscreen((v) => !v) } : fullscreen;
+  const belowBars = 'translate-y-[var(--map-top,0px)] transition-transform duration-200 ease-[var(--ease-out)] motion-reduce:transition-none';
+
   const ctrlBtnClass =
     'h-11 w-11 sm:h-9 sm:w-9 coarse:h-11 coarse:w-11 inline-flex items-center justify-center text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] atlas-interactive cursor-pointer transition-colors';
 
   return (
     <div
+      style={covered && ({ '--map-top': `${covered.top}px`, '--sheet-h': `${covered.bottom}px` } as React.CSSProperties)}
       className={
         isFullscreen
           ? 'fixed inset-0 z-50 w-full h-[100dvh] bg-[var(--surface-inset)] overflow-hidden [&_.maplibregl-ctrl-bottom-right]:!bottom-[var(--sheet-h,0px)] [&_.maplibregl-ctrl-bottom-left]:!bottom-[var(--sheet-h,0px)]'
@@ -1020,11 +1032,12 @@ export function TripMap({
       }
     >
       <div ref={containerRef} className="w-full h-full" />
+      {isFullscreen && <CloseOnEscape onClose={() => setIsFullscreen(false)} />}
 
       {tilesMissing && !dropMode && <MapOfflinePill belowSearch={showSearch}>{t('androidApp.offline.map')}</MapOfflinePill>}
 
       {showSearch && (
-        <div className="absolute top-3 start-3 z-10 w-[calc(100%-5rem)] max-w-xs">
+        <div className={`absolute top-3 start-3 z-10 w-[calc(100%-5rem)] max-w-xs ${belowBars}`}>
           <form
             onSubmit={handleSearchSubmit}
             className="atlas-popover flex items-center gap-1.5 px-2.5 h-11 sm:h-9 coarse:h-11"
@@ -1099,7 +1112,7 @@ export function TripMap({
 
       {dropMode && (
         <div
-          className={`absolute start-3 z-10 max-w-[calc(100%-5rem)] atlas-popover px-3 py-2 flex items-center gap-2 text-xs font-medium text-[var(--route-ink)] ${
+          className={`absolute start-3 z-10 max-w-[calc(100%-5rem)] atlas-popover px-3 py-2 flex items-center gap-2 text-xs font-medium text-[var(--route-ink)] ${belowBars} ${
             showSearch ? 'top-16' : 'top-3'
           }`}
         >
@@ -1116,7 +1129,7 @@ export function TripMap({
         </div>
       )}
 
-      <div className="absolute top-3 end-3 z-10 bg-[var(--surface)] border border-[var(--border-subtle)] rounded-[var(--radius-control)] shadow-[var(--elevation-card)] flex flex-col divide-y divide-[var(--border-subtle)] overflow-hidden">
+      <div className={`absolute top-3 end-3 z-10 bg-[var(--surface)] border border-[var(--border-subtle)] rounded-[var(--radius-control)] shadow-[var(--elevation-card)] flex flex-col divide-y divide-[var(--border-subtle)] overflow-hidden ${LOW_PHONE_ROWS} ${belowBars}`}>
         <button
           type="button"
           onClick={() => mapRef.current?.zoomIn()}
@@ -1174,20 +1187,20 @@ export function TripMap({
             <MapPinPlus className="h-4 w-4" />
           </button>
         )}
-        {isDesktop && (
+        {fullscreenSwitch && (
           <button
             type="button"
-            onClick={() => setIsFullscreen((v) => !v)}
-            aria-pressed={isFullscreen}
-            aria-label={isFullscreen ? t('map.exitFullscreen') : t('map.fullscreen')}
-            title={isFullscreen ? t('map.exitFullscreen') : t('map.fullscreen')}
+            onClick={fullscreenSwitch.onToggle}
+            aria-pressed={fullscreenSwitch.active}
+            aria-label={fullscreenSwitch.active ? t('map.exitFullscreen') : t('map.fullscreen')}
+            title={fullscreenSwitch.active ? t('map.exitFullscreen') : t('map.fullscreen')}
             className={`${ctrlBtnClass} ${
-              isFullscreen
+              fullscreenSwitch.active
                 ? 'bg-[var(--route-primary-soft)] text-[var(--route-ink)]'
                 : ''
             }`}
           >
-            {isFullscreen ? (
+            {fullscreenSwitch.active ? (
               <Minimize2 className="h-4 w-4" />
             ) : (
               <Maximize2 className="h-4 w-4" />

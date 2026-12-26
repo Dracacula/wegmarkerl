@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { FALLBACK_VIEWPORT } from '../config/shell';
-import { observeSize } from './observeSize';
+import { observeSize } from '@/lib/observeSize';
 
 export function useDeskViewport() {
   const ref = useRef<HTMLDivElement>(null);

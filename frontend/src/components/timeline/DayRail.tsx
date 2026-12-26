@@ -20,6 +20,9 @@ import {
   Select,
 } from '@/components/ui';
 
+/** Lifts what lies on the map without a bar behind it. */
+const ON_MAP_SHADOW = 'shadow-[var(--elevation-popover)]';
+
 export interface DayRailProps {
   days: TripDayDto[];
   activeDayId: string | null;
@@ -27,6 +30,8 @@ export interface DayRailProps {
   readOnly?: boolean;
   variant: 'rail' | 'strip';
   bare?: boolean;
+  /** The strip lies on the map: no bar behind the days. */
+  floating?: boolean;
   onAddDay?: (payload: { kind: DayKind; title: string; date?: string | null }) => Promise<void>;
   onRequestDeleteDay?: (day: TripDayDto) => void;
   addDialogOpen?: boolean;
@@ -44,6 +49,7 @@ function DroppableDayItem({
   day,
   active,
   variant,
+  floating = false,
   readOnly,
   canDelete,
   onSelect,
@@ -53,6 +59,7 @@ function DroppableDayItem({
   day: TripDayDto;
   active: boolean;
   variant: 'rail' | 'strip';
+  floating?: boolean;
   readOnly: boolean;
   canDelete: boolean;
   onSelect: () => void;
@@ -93,10 +100,10 @@ function DroppableDayItem({
         onClick={onSelect}
         className={`relative shrink-0 inline-flex items-center gap-1 h-8 sm:h-7 coarse:h-8 px-2.5 rounded-[var(--radius-pill)] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap select-none coarse:after:content-[''] coarse:after:absolute coarse:after:-inset-y-1.5 coarse:after:inset-x-0 ${
           active
-            ? 'bg-[var(--route-primary)] text-[var(--ink-inverse)] shadow-xs'
+            ? `bg-[var(--route-primary)] text-[var(--ink-inverse)] ${floating ? ON_MAP_SHADOW : 'shadow-xs'}`
             : isOver
             ? 'bg-[var(--walk-accent-soft)] text-[var(--walk-ink)] ring-2 ring-[var(--walk-accent)]'
-            : 'bg-[var(--surface)] text-[var(--ink-secondary)] shadow-[var(--elevation-card)] atlas-interactive'
+            : `bg-[var(--surface)] text-[var(--ink-secondary)] atlas-interactive ${floating ? ON_MAP_SHADOW : 'shadow-[var(--elevation-card)]'}`
         }`}
       >
         <DayKindIcon kind={day.kind} />
@@ -180,6 +187,7 @@ export function DayRail({
   readOnly = false,
   variant,
   bare = false,
+  floating = false,
   onAddDay,
   onRequestDeleteDay,
   addDialogOpen,
@@ -291,7 +299,7 @@ export function DayRail({
       <>
         <div
           className={`relative shrink-0 ${
-            bare ? '' : 'bg-[var(--canvas)] border-b border-[var(--border-subtle)]'
+            bare ? '' : `border-b transition-colors duration-200 motion-reduce:transition-none ${floating ? 'border-transparent' : 'bg-[var(--canvas)] border-[var(--border-subtle)]'}`
           }`}
         >
           <div className="flex items-center gap-1.5 overflow-x-auto px-3 py-1.5 atlas-scroll-hidden">
@@ -301,6 +309,7 @@ export function DayRail({
                 day={day}
                 active={day.id === activeDayId}
                 variant="strip"
+                floating={floating}
                 readOnly={readOnly}
                 canDelete={false}
                 onSelect={() => onSelectDay(day.id)}
@@ -314,7 +323,7 @@ export function DayRail({
               <Button
                 size="sm"
                 variant="ghost"
-                className="shrink-0"
+                className={`shrink-0 ${floating ? `rounded-[var(--radius-pill)] bg-[var(--surface)] ${ON_MAP_SHADOW}` : ''}`}
                 onClick={() => setAddOpen(true)}
               >
                 <Plus className="h-3.5 w-3.5" />
@@ -322,14 +331,18 @@ export function DayRail({
               </Button>
             )}
           </div>
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 start-0 w-4 bg-gradient-to-r rtl:bg-gradient-to-l from-[var(--canvas)] to-transparent"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 end-0 w-6 bg-gradient-to-l rtl:bg-gradient-to-r from-[var(--canvas)] to-transparent"
-          />
+          {!floating && (
+            <>
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 start-0 w-4 bg-gradient-to-r rtl:bg-gradient-to-l from-[var(--canvas)] to-transparent"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 end-0 w-6 bg-gradient-to-l rtl:bg-gradient-to-r from-[var(--canvas)] to-transparent"
+              />
+            </>
+          )}
         </div>
         {addDialog}
       </>

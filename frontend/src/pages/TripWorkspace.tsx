@@ -105,7 +105,7 @@ import {
   useToast,
 } from '@/components/ui';
 import { SettingsMenu } from '@/components/layout/SettingsMenu';
-import { TripLayout, type ItineraryLayoutMode, type TripView } from '@/components/layout/TripLayout';
+import { TripLayout, type ItineraryLayoutMode, type MapSlot, type TripView } from '@/components/layout/TripLayout';
 import { StopCard } from '@/components/timeline/StopCard';
 import { DayHeader } from '@/components/timeline/DayHeader';
 import { DayCarryOverStrip } from '@/components/timeline/DayCarryOverStrip';
@@ -1361,7 +1361,7 @@ export function TripWorkspace() {
     </div>
   );
 
-  const renderMap = ({ showSearch }: { showSearch: boolean }) => (
+  const renderMap = (slot: MapSlot) => (
     <TripMap
       config={configQuery.data}
       stops={activeDay?.stops ?? NO_STOPS}
@@ -1371,7 +1371,7 @@ export function TripWorkspace() {
       highlightedLegId={highlightedLegId}
       focusTarget={mapFocusTarget}
       readOnly={readOnly}
-      showSearch={showSearch}
+      {...slot}
       activeDayTitle={activeDay?.title}
       cameraRef={mapCameraRef}
       onSelectStop={selectStop}

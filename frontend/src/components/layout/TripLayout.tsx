@@ -10,9 +10,12 @@ import {
 } from 'lucide-react';
 import type { DayKind, TripDayDto } from '@/lib/types';
 import { formatShortTime } from '@/lib/categories';
+import { CloseOnEscape } from '@/lib/CloseOnEscape';
+import { useBoxHeight } from '@/lib/useBoxHeight';
 import { useBreakpoint } from '@/lib/useBreakpoint';
 import { SegmentedControl, type SegmentedOption } from '@/components/ui';
 import { AppHeader, BottomNav, type BottomNavItem } from '@/components/layout/Shell';
+import type { TripMapProps } from '@/components/map/TripMap';
 import { DayRail } from '@/components/timeline/DayRail';
 
 export type TripView = 'itinerary' | 'map' | 'tickets' | 'notes' | 'packing';
@@ -32,6 +35,10 @@ const MIN_DRAG_HEIGHT_PX = 72;
 const DRAG_MOVED_THRESHOLD_PX = 4;
 const SWIPE_BIAS_THRESHOLD_PX = 24;
 const SWIPE_BIAS_PX = 40;
+const SLIDE = 'transition-transform duration-200 ease-[var(--ease-out)] motion-reduce:transition-none';
+
+/** What the layout decides about the map in it. */
+export type MapSlot = Pick<TripMapProps, 'showSearch' | 'fullscreen' | 'covered'>;
 
 export interface TripLayoutProps {
   readOnly?: boolean;
@@ -52,7 +59,7 @@ export interface TripLayoutProps {
   headerLeading: React.ReactNode;
   headerTrailing: React.ReactNode;
   renderTimeline: (layoutToggle: React.ReactNode | null) => React.ReactNode;
-  renderMap: (opts: { showSearch: boolean }) => React.ReactNode;
+  renderMap: (slot: MapSlot) => React.ReactNode;
   renderTickets: () => React.ReactNode;
   renderNotes: () => React.ReactNode;
   renderPacking?: () => React.ReactNode;
@@ -91,6 +98,17 @@ export function TripLayout({
   const [dragHeightPx, setDragHeightPx] = useState<number | null>(null);
   const dragStartRef = useRef<{ y: number; startPx: number; moved: boolean } | null>(null);
 
+  // On the phone the map fills the whole screen and the bars, the days and the card lie on it, so that fullscreen only moves them.
+  const onPhoneMap = breakpoint === 'phone' && view === 'map';
+  const [mapFullscreen, setMapFullscreen] = useState(false);
+  const fullscreen = onPhoneMap && mapFullscreen;
+  const topBar = useBoxHeight(breakpoint === 'phone');
+  const dayStrip = useBoxHeight(breakpoint === 'phone' && (view === 'map' || view === 'itinerary'));
+  const bottomBar = useBoxHeight(breakpoint === 'phone');
+  const cardFoot = useBoxHeight(fullscreen);
+  const aboveMap = (fullscreen ? 0 : topBar.height) + dayStrip.height;
+  const belowCard = fullscreen ? 0 : bottomBar.height;
+
   useEffect(() => {
     if (breakpoint !== 'phone' || view !== 'map') return;
     const el = stageRef.current;
@@ -109,12 +127,14 @@ export function TripLayout({
     if (breakpoint !== 'phone' || view !== 'map') {
       setSheetSnap('peek');
       setDragHeightPx(null);
+      setMapFullscreen(false);
     }
   }, [breakpoint, view]);
 
   const peekPx = PEEK_HEIGHT_PX;
-  const halfPx = Math.max(MIN_HALF_SNAP_PX, Math.round(stageHeight * HALF_SNAP_STAGE_RATIO));
-  const fullPx = Math.max(MIN_FULL_SNAP_PX, Math.round(stageHeight * FULL_SNAP_STAGE_RATIO));
+  const openHeight = stageHeight - aboveMap - belowCard - cardFoot.height;
+  const halfPx = Math.max(MIN_HALF_SNAP_PX, Math.round(openHeight * HALF_SNAP_STAGE_RATIO));
+  const fullPx = Math.max(MIN_FULL_SNAP_PX, Math.round(openHeight * FULL_SNAP_STAGE_RATIO));
 
   const snapPxMap: Record<SheetSnap, number> = {
     peek: peekPx,
@@ -139,7 +159,7 @@ export function TripLayout({
     const deltaY = start.y - e.clientY;
     if (Math.abs(deltaY) > DRAG_MOVED_THRESHOLD_PX) start.moved = true;
     const minPx = Math.min(MIN_DRAG_HEIGHT_PX, peekPx);
-    const maxPx = Math.max(fullPx, Math.round(stageHeight * MAX_DRAG_STAGE_RATIO));
+    const maxPx = Math.max(fullPx, Math.round(openHeight * MAX_DRAG_STAGE_RATIO));
     const nextPx = Math.max(minPx, Math.min(maxPx, start.startPx + deltaY));
     setDragHeightPx(nextPx);
   };
@@ -332,24 +352,43 @@ export function TripLayout({
 
     return (
       <div className="h-[100dvh] flex flex-col min-w-0 bg-[var(--canvas)] overflow-hidden">
-        {banner}
-        <AppHeader leading={headerLeading} trailing={headerTrailing} />
+        {fullscreen && <CloseOnEscape onClose={() => setMapFullscreen(false)} />}
+        <div
+          ref={topBar.ref}
+          inert={fullscreen}
+          className={`relative z-30 shrink-0 ${SLIDE} ${fullscreen ? '-translate-y-full' : ''}`}
+        >
+          {banner}
+          <AppHeader leading={headerLeading} trailing={headerTrailing} />
+        </div>
 
         {(phoneActiveTab === 'itinerary' || phoneActiveTab === 'map') && (
-          <DayRail
-            days={days}
-            activeDayId={activeDayId}
-            onSelectDay={onSelectDay}
-            readOnly={readOnly}
-            variant="strip"
-            onAddDay={onAddDay}
-            addDialogOpen={addDayOpen}
-            onAddDialogOpenChange={onAddDayOpenChange}
-          />
+          <div
+            ref={dayStrip.ref}
+            style={fullscreen ? { translate: `0 -${topBar.height}px`, paddingTop: 'var(--safe-top)' } : undefined}
+            className={`relative z-20 shrink-0 ${SLIDE}`}
+          >
+            <DayRail
+              days={days}
+              activeDayId={activeDayId}
+              onSelectDay={onSelectDay}
+              readOnly={readOnly}
+              variant="strip"
+              floating={fullscreen}
+              onAddDay={onAddDay}
+              addDialogOpen={addDayOpen}
+              onAddDialogOpenChange={onAddDayOpenChange}
+            />
+          </div>
         )}
 
         <main
           ref={stageRef}
+          style={
+            onPhoneMap
+              ? { marginTop: -(topBar.height + dayStrip.height), marginBottom: -bottomBar.height }
+              : undefined
+          }
           className="flex-1 min-h-0 min-w-0 overflow-hidden relative"
         >
           {phoneActiveTab === 'itinerary' && (
@@ -357,22 +396,21 @@ export function TripLayout({
           )}
 
           {phoneActiveTab === 'map' && (
-            <div
-              className="relative h-full w-full min-h-0 min-w-0"
-              style={
-                {
-                  '--sheet-h': `${Math.min(sheetHeightPx, halfPx)}px`,
-                } as React.CSSProperties
-              }
-            >
-              <div className="absolute inset-0">{renderMap({ showSearch: true })}</div>
+            <div className="relative h-full w-full min-h-0 min-w-0">
+              <div className="absolute inset-0">
+                {renderMap({
+                  showSearch: true,
+                  fullscreen: { active: fullscreen, onToggle: () => setMapFullscreen((on) => !on) },
+                  covered: { top: aboveMap, bottom: Math.min(sheetHeightPx, halfPx) + belowCard + cardFoot.height },
+                })}
+              </div>
 
               <div
-                style={{ height: `${sheetHeightPx}px` }}
+                style={{ height: `${sheetHeightPx + cardFoot.height}px`, translate: `0 -${belowCard}px` }}
                 className={`absolute inset-x-0 bottom-0 z-20 bg-[var(--canvas)] rounded-t-[var(--radius-drawer)] shadow-[var(--elevation-drawer)] border-t border-[var(--border-subtle)] flex flex-col overscroll-contain overflow-hidden ${
                   isDraggingSheet
                     ? 'transition-none select-none'
-                    : 'transition-[height] duration-200 ease-[var(--ease-out)]'
+                    : 'transition-[height,translate] duration-200 ease-[var(--ease-out)] motion-reduce:transition-none'
                 }`}
               >
                 <div
@@ -426,6 +464,7 @@ export function TripLayout({
                 ) : (
                   <div className="flex-1 min-h-0">{renderTimeline(null)}</div>
                 )}
+                {fullscreen && <div ref={cardFoot.ref} aria-hidden="true" className="shrink-0 h-[var(--safe-bottom)] bg-[var(--surface)]" />}
               </div>
             </div>
           )}
@@ -443,11 +482,17 @@ export function TripLayout({
           )}
         </main>
 
-        <BottomNav
-          items={navItems}
-          activeId={phoneActiveTab}
-          onSelect={onViewChange}
-        />
+        <div
+          ref={bottomBar.ref}
+          inert={fullscreen}
+          className={`relative z-30 shrink-0 ${SLIDE} ${fullscreen ? 'translate-y-full' : ''}`}
+        >
+          <BottomNav
+            items={navItems}
+            activeId={phoneActiveTab}
+            onSelect={onViewChange}
+          />
+        </div>
       </div>
     );
   }

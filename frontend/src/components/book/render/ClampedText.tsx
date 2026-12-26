@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { lineClamp } from './lineClamp';
-import { observeSize } from './observeSize';
+import { observeSize } from '@/lib/observeSize';
 import { useFontEpoch } from './useFontEpoch';
 
 /** How much of the font size the letters fill: the rest of a line height is empty and may hang out of the box unseen. */

@@ -22,6 +22,14 @@ Status: started with the decisions made for the journal. Whether a journal rule 
 
 Short paths are below `frontend/src/components/book/`.
 
+## Decided for the map of a trip
+
+| Rule | Why | Reference |
+|---|---|---|
+| Fullscreen is the last button of the map's button column, on the computer and on the phone, with the same icon and words. | Same thing, same way | `frontend/src/components/map/TripMap.tsx` |
+| On the phone it hides the top bar and the navigation. The days stay and float on the map without a bar, the search, the buttons and the card stay too. It lasts while the map is open: another day or an opened stop keeps it, another tab or the next visit starts without it. | More map, and nobody misses the navigation by surprise | `frontend/src/components/layout/TripLayout.tsx` |
+| When the map shows a day, no pin lies under anything: bars, search, buttons or card. | A hidden stop looks like a missing one | `frontend/src/components/map/mapRoom.ts` |
+
 ## Inventory to do
 
 Compare trips, atlas, journal, share pages and settings, on desktop and phone: page header, lists and empty states, dialogs and sheets, delete questions, Back and Escape, loading and error messages, button names. Record the approved form of each here, then list the deviations for the user.

@@ -192,4 +192,39 @@ describe('TripMap', () => {
     expect(drawn()).toEqual({ ...before, 'wegmarkerl-highlight-leg': before['wegmarkerl-highlight-leg'] + 1 });
     expect(newestMap().sources.get('wegmarkerl-highlight-leg')?.data).toMatchObject({ features: [{ properties: { id: 'leg' } }] });
   });
+
+  describe('on a phone', () => {
+    beforeEach(() => {
+      vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }));
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('has a fullscreen button when the page can make room, and leaves the rest to the page', () => {
+      const onToggle = vi.fn();
+      const view = render(<TripMap config={config} stops={stops} legs={[]} categories={noCategories} />);
+      expect(view.queryByRole('button', { name: 'Fullscreen map' })).toBeNull();
+
+      view.rerender(<TripMap config={config} stops={stops} legs={[]} categories={noCategories} fullscreen={{ active: false, onToggle }} />);
+      fireEvent.click(view.getByRole('button', { name: 'Fullscreen map' }));
+      expect(onToggle).toHaveBeenCalledOnce();
+
+      view.rerender(<TripMap config={config} stops={stops} legs={[]} categories={noCategories} fullscreen={{ active: true, onToggle }} />);
+      expect(view.getByRole('button', { name: 'Exit fullscreen' })).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    it('shows a day in the part of the map that nothing lies on, and does not move when that part changes', () => {
+      const map = (covered: { top: number; bottom: number }) => (
+        <TripMap config={config} stops={stops} legs={[]} categories={noCategories} covered={covered} />
+      );
+      const view = render(map({ top: 101, bottom: 152 }));
+      act(() => newestMap().load());
+      expect(newestMap().fitBounds).toHaveBeenCalledOnce();
+      const { padding } = newestMap().fitBounds.mock.calls[0][1];
+      expect(padding.top).toBeGreaterThanOrEqual(101);
+      expect(padding.bottom).toBeGreaterThanOrEqual(152);
+
+      view.rerender(map({ top: 49, bottom: 96 }));
+      expect(newestMap().fitBounds).toHaveBeenCalledOnce();
+    });
+  });
 });
