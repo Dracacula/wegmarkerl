@@ -62,7 +62,7 @@ services:
       retries: 20
 
   wegmarkerl:
-    image: ghcr.io/dracacula/wegmarkerl:0.4.0
+    image: ghcr.io/dracacula/wegmarkerl:0.5.0
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
@@ -202,7 +202,7 @@ Back up both persistent volumes (`wegmarkerl_tiles` and `wegmarkerl_valhalla_dat
    ```
 2. **Files & keys (`wegmarkerl_data`):** `/data/uploads` and `/data/dataprotection-keys` (losing keys requires re-entering saved OIDC/API secrets).
 
-To update, back up first (downgrades after migrations are not supported), bump the image tag in `docker-compose.yml` (e.g. `0.4.0` → `0.4.1`, see [`CHANGELOG.md`](CHANGELOG.md)), and run:
+To update, back up first (downgrades after migrations are not supported), bump the image tag in `docker-compose.yml` (e.g. `0.5.0` → `0.5.1`, see [`CHANGELOG.md`](CHANGELOG.md)), and run:
 
 ```bash
 docker compose pull && docker compose up -d
