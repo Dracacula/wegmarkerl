@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { api, PHOTO_EDGE, type PhotoSize } from '@/lib/api';
 
 /** Stands for "larger than the page size": the real width of an original is not known here. */
@@ -14,13 +15,20 @@ interface AttachmentPhotoProps {
   className?: string;
 }
 
-/** A photo in the size it is shown in. The server sends the original where it cannot make a smaller version. */
+/**
+ * A photo in the size it is shown in. The server sends the original where it cannot make a smaller version.
+ * It limits the longer edge, so a portrait photo is narrower than the widths say. That is known once the first
+ * version is there, and the browser then picks a larger one if it needs to.
+ */
 export function AttachmentPhoto({ attachmentId, alt, sizes, offerOriginal = false, shareToken, className }: AttachmentPhotoProps) {
+  const [portrait, setPortrait] = useState<{ id: string; ratio: number }>();
+  const ratio = portrait?.id === attachmentId ? portrait.ratio : 1;
+  const width = (edge: number) => `${Math.round(edge * ratio)}w`;
   const version = (size?: PhotoSize) => api.attachments.url(attachmentId, shareToken, size);
   const versions = [
-    `${version('thumb')} ${PHOTO_EDGE.thumb}w`,
-    `${version('page')} ${PHOTO_EDGE.page}w`,
-    ...(offerOriginal ? [`${version()} ${ORIGINAL_EDGE}w`] : []),
+    `${version('thumb')} ${width(PHOTO_EDGE.thumb)}`,
+    `${version('page')} ${width(PHOTO_EDGE.page)}`,
+    ...(offerOriginal ? [`${version()} ${width(ORIGINAL_EDGE)}`] : []),
   ];
   return (
     <img
@@ -31,6 +39,9 @@ export function AttachmentPhoto({ attachmentId, alt, sizes, offerOriginal = fals
       src={version('thumb')}
       alt={alt}
       className={className}
+      onLoad={({ currentTarget: { naturalWidth, naturalHeight } }) => {
+        if (ratio === 1 && naturalWidth < naturalHeight) setPortrait({ id: attachmentId, ratio: naturalWidth / naturalHeight });
+      }}
     />
   );
 }

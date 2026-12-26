@@ -56,13 +56,10 @@ export function useSharedSelection(trip: SharedTripDto | undefined) {
     [focusStopOnMap]
   );
 
-  const selectLeg = useCallback(
-    (legId: string) => {
-      setHighlightedLegId(legId);
-      focusLegOnMap(legId);
-    },
-    [focusLegOnMap]
-  );
+  const selectLeg = (legId: string) => {
+    setHighlightedLegId(legId);
+    focusLegOnMap(legId);
+  };
 
   return {
     activeDayId,

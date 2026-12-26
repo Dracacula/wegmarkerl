@@ -6,6 +6,8 @@ import { Button } from '@/components/ui';
 export interface ErrorBoundaryProps {
   children: React.ReactNode;
   onReload?: () => void;
+  /** Stands in for the children only, instead of the page that says the app has crashed. */
+  fallback?: (retry: () => void) => React.ReactNode;
 }
 
 interface ErrorBoundaryState {
@@ -37,8 +39,11 @@ export class ErrorBoundary extends React.Component<
     window.location.reload();
   };
 
+  private retry = () => this.setState({ hasError: false });
+
   render() {
     if (this.state.hasError) {
+      if (this.props.fallback) return this.props.fallback(this.retry);
       return (
         <div
           role="alert"

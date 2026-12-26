@@ -37,7 +37,7 @@ import {
   sanitizeAttribution,
   type MaxZoomRect,
 } from './mapSource';
-import { fitPadding, visibleOffset, type CoveredArea } from './mapRoom';
+import { BAR_SLIDE, fitPadding, visibleOffset, type CoveredArea } from './mapRoom';
 import { legLine } from './routeGeometry';
 import { attachMissingStyleImageFallback, buildPmTilesStyle } from './pmtilesStyle';
 import { useMissingTiles } from './useMissingTiles';
@@ -1017,7 +1017,7 @@ export function TripMap({
   };
 
   const fullscreenSwitch = isDesktop ? { active: isFullscreen, onToggle: () => setIsFullscreen((v) => !v) } : fullscreen;
-  const belowBars = 'translate-y-[var(--map-top,0px)] transition-transform duration-200 ease-[var(--ease-out)] motion-reduce:transition-none';
+  const belowBars = `translate-y-[var(--map-top,0px)] ${BAR_SLIDE}`;
 
   const ctrlBtnClass =
     'h-11 w-11 sm:h-9 sm:w-9 coarse:h-11 coarse:w-11 inline-flex items-center justify-center text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] atlas-interactive cursor-pointer transition-colors';

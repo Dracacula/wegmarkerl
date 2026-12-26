@@ -68,6 +68,13 @@ describe.each([
   });
 });
 
+it('a scrollable text without room for a single line still opens in full', () => {
+  stub.layout.room = 10;
+  draw({ type: 'quote', text: lines(10), attribution: 'Mara', scrollable: true });
+  fireEvent.click(screen.getByRole('button', { name: 'Show everything' }));
+  expect(openElement).toHaveBeenCalledTimes(1);
+});
+
 it('a scrollable note is not marked as cut off while designing, because readers can scroll it', () => {
   draw({ type: 'note', text: lines(10), fontScale: 1, scrollable: true }, 'design');
   expect(screen.queryByTestId('book-note-cut-e1')).toBeNull();

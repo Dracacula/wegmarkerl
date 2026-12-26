@@ -1,3 +1,4 @@
+import type { Ref } from 'react';
 import { cn } from '@/lib/utils';
 import { NOTE_CUT } from '../../config/noteDesigns';
 import { FOCUS } from '../../config/shell';
@@ -10,6 +11,7 @@ export interface ReadAll {
 }
 
 export interface ScrolledReadAll extends ReadAll {
+  buttonRef: Ref<HTMLButtonElement>;
   onFocused(focused: boolean): void;
   onHovered(hovered: boolean): void;
 }
@@ -46,9 +48,10 @@ export function ReadTriggerUnder({ name, open, ring }: ReadAll & { ring: Ring })
 }
 
 /** Lies on the content, so a wheel or a finger on it scrolls. */
-export function ReadTriggerInside({ name, open, onFocused, onHovered }: ScrolledReadAll) {
+export function ReadTriggerInside({ name, open, buttonRef, onFocused, onHovered }: ScrolledReadAll) {
   return (
     <button
+      ref={buttonRef}
       type="button"
       data-turn-through="true"
       data-read-inside=""

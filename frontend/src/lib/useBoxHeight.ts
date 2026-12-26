@@ -13,7 +13,8 @@ export function useBoxHeight(active: boolean) {
     }
     const read = () => setHeight((cur) => (cur === el.offsetHeight ? cur : el.offsetHeight));
     read();
-    return observeSize(el, read);
+    // The height counts the padding, which changes alone when a bar makes room for the safe area.
+    return observeSize(el, read, { box: 'border-box' });
   }, [active]);
 
   return { ref, height };

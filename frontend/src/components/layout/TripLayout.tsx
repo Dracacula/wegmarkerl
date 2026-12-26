@@ -15,6 +15,7 @@ import { useBoxHeight } from '@/lib/useBoxHeight';
 import { useBreakpoint } from '@/lib/useBreakpoint';
 import { SegmentedControl, type SegmentedOption } from '@/components/ui';
 import { AppHeader, BottomNav, type BottomNavItem } from '@/components/layout/Shell';
+import { BAR_SLIDE } from '@/components/map/mapRoom';
 import type { TripMapProps } from '@/components/map/TripMap';
 import { DayRail } from '@/components/timeline/DayRail';
 
@@ -35,7 +36,6 @@ const MIN_DRAG_HEIGHT_PX = 72;
 const DRAG_MOVED_THRESHOLD_PX = 4;
 const SWIPE_BIAS_THRESHOLD_PX = 24;
 const SWIPE_BIAS_PX = 40;
-const SLIDE = 'transition-transform duration-200 ease-[var(--ease-out)] motion-reduce:transition-none';
 
 /** What the layout decides about the map in it. */
 export type MapSlot = Pick<TripMapProps, 'showSearch' | 'fullscreen' | 'covered'>;
@@ -356,7 +356,7 @@ export function TripLayout({
         <div
           ref={topBar.ref}
           inert={fullscreen}
-          className={`relative z-30 shrink-0 ${SLIDE} ${fullscreen ? '-translate-y-full' : ''}`}
+          className={`relative z-30 shrink-0 ${BAR_SLIDE} ${fullscreen ? '-translate-y-full' : ''}`}
         >
           {banner}
           <AppHeader leading={headerLeading} trailing={headerTrailing} />
@@ -366,7 +366,7 @@ export function TripLayout({
           <div
             ref={dayStrip.ref}
             style={fullscreen ? { translate: `0 -${topBar.height}px`, paddingTop: 'var(--safe-top)' } : undefined}
-            className={`relative z-20 shrink-0 ${SLIDE}`}
+            className={`relative z-20 shrink-0 ${BAR_SLIDE}`}
           >
             <DayRail
               days={days}
@@ -485,7 +485,7 @@ export function TripLayout({
         <div
           ref={bottomBar.ref}
           inert={fullscreen}
-          className={`relative z-30 shrink-0 ${SLIDE} ${fullscreen ? 'translate-y-full' : ''}`}
+          className={`relative z-30 shrink-0 ${BAR_SLIDE} ${fullscreen ? 'translate-y-full' : ''}`}
         >
           <BottomNav
             items={navItems}

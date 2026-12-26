@@ -1,3 +1,6 @@
+/** The page's bars and the map's own controls below them move together. */
+export const BAR_SLIDE = 'transition-transform duration-200 ease-[var(--ease-out)] motion-reduce:transition-none';
+
 /** What the page lays over the top and the bottom of the map, in pixels. */
 export interface CoveredArea {
   top: number;

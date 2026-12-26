@@ -21,7 +21,7 @@ interface ClampedTextProps {
   className?: string;
   textClassName?: string;
   textStyle?: CSSProperties;
-  onCut?(cut: boolean): void;
+  onCut?(cut: boolean, hasRoom: boolean): void;
   /** Counts the lines that are left, and lets them scroll when asked to. Without it the text just ends with "…". */
   overflow?: TextOverflow;
   children: ReactNode;
@@ -53,7 +53,7 @@ export function ClampedText({ className, textClassName, textStyle, onCut, overfl
     });
     const next = fit ? { fit, line, room } : { fit, line: 0, room: 0 };
     setState((now) => (sameFit(now.fit, next.fit) && now.line === next.line && now.room === next.room ? now : next));
-    onCut?.(fit !== null);
+    onCut?.(fit !== null, fit === null || fit.shown > 0);
   }, [counts, onCut]);
 
   // A clamped box keeps its height when a late font changes what fits, so size alone does not tell.

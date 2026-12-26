@@ -10,7 +10,7 @@ interface FittedRowsProps {
   scrolls: boolean;
   more: MoreLine;
   readAll?: ScrolledReadAll;
-  onOverflow(overflows: boolean): void;
+  onOverflow(overflows: boolean, hasRoom: boolean): void;
   /** Rows carry `data-fit-row` and share one parent. They are measured whenever this function changes, so keep it stable where it can be. */
   children(isHidden: (index: number) => boolean): ReactNode;
 }
@@ -39,7 +39,7 @@ export function FittedRows({ total, scrolls, more, readAll, onOverflow, children
       room: box.clientHeight,
     });
     setFit((now) => (sameFit(now, next) ? now : next));
-    onOverflow(next !== null);
+    onOverflow(next !== null, next === null || next.shown > 0);
   }, [total, onOverflow]);
 
   // Late fonts change the height of a row and not of the box.
@@ -47,10 +47,10 @@ export function FittedRows({ total, scrolls, more, readAll, onOverflow, children
   useLayoutEffect(measure, [measure, children, fonts]);
   useLayoutEffect(() => (boxRef.current ? observeSize(boxRef.current, measure) : undefined), [measure]);
 
-  const live = fit !== null && scrolls;
+  const live = fit !== null && fit.shown > 0 && scrolls;
   return (
     <div ref={boxRef} data-fit-box="" className="min-h-0 flex-1 overflow-hidden">
-      <MoreFrame fit={fit} scrolls={scrolls} more={more} moreRef={moreRef} readAll={readAll}>
+      <MoreFrame fit={fit} scrolls={live} more={more} moreRef={moreRef} readAll={readAll}>
         {children((index) => fit !== null && !live && index >= fit.shown)}
       </MoreFrame>
     </div>

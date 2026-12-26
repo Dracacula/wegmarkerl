@@ -115,6 +115,24 @@ describe('a scrollable list of stops', () => {
     expect(openElement).toHaveBeenCalledTimes(1);
   });
 
+  it('gives the focus back to that button after a tap beside the list', () => {
+    const list = draw(20, { scrollable: true });
+    fireEvent.click(list.parentElement!.querySelector('[data-read-under]')!);
+    expect(openElement).toHaveBeenCalledWith(expect.anything(), openButtons()[0]);
+  });
+
+  it('does not scroll without room for a single stop, and still opens in full', () => {
+    stub.layout.room = 20;
+    const list = draw(20, { scrollable: true });
+    expect(more(list)).toHaveTextContent('+20 more');
+    expect(scroller(list)).toHaveAttribute('data-fit-scroll', 'still');
+    expect(openButtons()).toHaveLength(1);
+    stub.layout.room = 95;
+    stub.resize();
+    expect(scroller(list)).toHaveAttribute('data-fit-scroll', 'live');
+    expect(openButtons()).toHaveLength(1);
+  });
+
   it('keeps the page keys for itself', () => {
     const list = draw(20, { scrollable: true });
     expect(fireEvent.keyDown(openButtons()[0], { key: 'PageDown' })).toBe(false);
