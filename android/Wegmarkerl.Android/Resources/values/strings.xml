@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_name" translatable="false">Wegmarkerl</string>
+  <string name="owner_name">Me</string>
+  <string name="shortcut_place">Where trips are kept</string>
+  <string name="start_failed_title">Wegmarkerl could not start</string>
+  <string name="start_failed_text">Your trips are still on this device. Try again, or restart the device if it happens more than once.</string>
+  <string name="try_again">Try again</string>
+  <string name="close">Close</string>
+  <string name="saved_to_downloads">Saved to Downloads</string>
+  <string name="file_not_saved">Unable to save the file. Check the connection and the free space.</string>
+  <string name="backup_not_saved">The backup was not saved. Save it once more.</string>
+  <string name="file_not_opened">Unable to open the file. Check the connection, or install an app for this file type.</string>
+  <string name="no_app_for_this">No app on this device opens this link.</string>
+</resources>

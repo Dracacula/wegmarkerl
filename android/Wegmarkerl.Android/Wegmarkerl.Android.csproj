@@ -1,0 +1,82 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>29</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <PackageLicenseExpression>AGPL-3.0-only</PackageLicenseExpression>
+    <ApplicationId>io.github.dracacula.wegmarkerl</ApplicationId>
+    <ApplicationDisplayVersion Condition="'$(ApplicationDisplayVersion)' == ''">0.0.0-dev</ApplicationDisplayVersion>
+    <ApplicationVersion Condition="'$(ApplicationVersion)' == ''">1</ApplicationVersion>
+    <!-- An own name for the command line: RuntimeIdentifiers given there would reach the server projects too. -->
+    <PhoneProcessors Condition="'$(PhoneProcessors)' == ''">android-arm64</PhoneProcessors>
+    <RuntimeIdentifiers>$(PhoneProcessors)</RuntimeIdentifiers>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+    <!-- The built-in server calls map, route and weather services exactly like the one on a real server. -->
+    <UseNativeHttpHandler>false</UseNativeHttpHandler>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <!-- The API project is an executable for servers and only a library here. -->
+    <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
+    <!-- MVC, EF Core and System.Text.Json find their types by reflection; RootServerAssemblies below keeps those. -->
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <!-- A third faster start for a 24 MB larger APK (measured 2026-12: about 2.2 s instead of 3.5 s, 61 MB instead of 37 MB). -->
+    <RunAOTCompilation>true</RunAOTCompilation>
+    <AndroidEnableProfiledAot>false</AndroidEnableProfiledAot>
+    <WebDist Condition="'$(WebDist)' == ''">$(MSBuildThisFileDirectory)..\..\frontend\dist</WebDist>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(InspectableWebView)' == 'true'">
+    <DefineConstants>$(DefineConstants);INSPECTABLE_WEBVIEW</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Without the runtime identifier: these are plain libraries, only the app itself is built for Android. -->
+    <ProjectReference Include="..\Wegmarkerl.Mobile\Wegmarkerl.Mobile.csproj" />
+    <ProjectReference Include="..\..\backend\Wegmarkerl.API\Wegmarkerl.API.csproj" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;PublishTrimmed" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AndroidAsset Include="$(IntermediateOutputPath)web.zip" Link="Assets\web.zip" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Xamarin.AndroidX.Activity" Version="1.13.0.1" />
+    <PackageReference Include="Xamarin.AndroidX.Core" Version="1.19.1" />
+    <PackageReference Include="Xamarin.AndroidX.WebKit" Version="1.18.0" />
+  </ItemGroup>
+
+  <!--
+    ASP.NET Core ships no package for Android. Its libraries are plain .NET code apart from precompiled parts, which the
+    trimmer drops, so the ones for Linux work. https://github.com/dotnet/aspnetcore has no supported way (checked 2026-12).
+  -->
+  <Target Name="UseAspNetCoreForLinux" BeforeTargets="ProcessFrameworkReferences">
+    <ItemGroup>
+      <KnownFrameworkReference Condition="'%(Identity)' == 'Microsoft.AspNetCore.App' and '%(TargetFramework)' == 'net10.0'">
+        <RuntimePackNamePatterns>Microsoft.AspNetCore.App.Runtime.linux-x64</RuntimePackNamePatterns>
+        <RuntimePackRuntimeIdentifiers>android-arm64;android-x64</RuntimePackRuntimeIdentifiers>
+        <RuntimePackExcludedRuntimeIdentifiers></RuntimePackExcludedRuntimeIdentifiers>
+      </KnownFrameworkReference>
+    </ItemGroup>
+  </Target>
+
+  <Target Name="RootServerAssemblies" BeforeTargets="PrepareForILLink">
+    <ItemGroup>
+      <_ServerAssembly Include="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.dll'" />
+      <_ReflectedAssembly Include="@(_ServerAssembly->'%(Filename)')" Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(Filename)', '^(Microsoft\.|System\.Private\.CoreLib$|System\.Linq|System\.ComponentModel)'))" />
+      <TrimmerRootAssembly Include="@(_ReflectedAssembly)" RootMode="library" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="PackWebApp" BeforeTargets="UpdateAndroidAssets;_ComputeAndroidAssetsPaths;PrepareForBuild">
+    <Error Condition="!Exists('$(WebDist)\index.html')" Text="The web app is missing in $(WebDist). Run 'npm run build' in frontend/ first." />
+    <MakeDir Directories="$(IntermediateOutputPath)" />
+    <ZipDirectory SourceDirectory="$(WebDist)" DestinationFile="$(IntermediateOutputPath)web.zip" Overwrite="true" />
+  </Target>
+
+</Project>

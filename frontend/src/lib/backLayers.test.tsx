@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
-import { createBrowserRouter, Link, RouterProvider, useBlocker } from 'react-router-dom';
+import { createBrowserRouter, Link, Outlet, RouterProvider, useBlocker } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DialogContent, DialogRoot, DialogTitle } from '@/components/ui/dialog';
 import { BackLayersProvider } from './backLayers';
@@ -44,12 +44,17 @@ const back = async () => {
   await pause();
 };
 
+let around: 'the page' | 'the whole app' = 'the page';
+
 async function journal({ guarded = false } = {}) {
-  const router = createBrowserRouter([
+  const pages = [
     { path: '/', element: <h1>Start</h1> },
     { path: '/journal', element: <Page guarded={guarded} /> },
     { path: '/elsewhere', element: <h1>Elsewhere</h1> },
-  ]);
+  ];
+  const router = createBrowserRouter(
+    around === 'the page' ? pages : [{ element: <BackLayersProvider><Outlet /></BackLayersProvider>, children: pages }]
+  );
   render(<RouterProvider router={router} />);
   await act(() => router.navigate('/'));
   await act(() => router.navigate('/journal'));
@@ -61,8 +66,11 @@ const open = async (name: string) => {
   await pause();
 };
 
-describe('Back in the journal', () => {
-  beforeEach(() => blocked.mockClear());
+describe.each(['the page', 'the whole app'] as const)('Back with layers around %s', (where) => {
+  beforeEach(() => {
+    around = where;
+    blocked.mockClear();
+  });
 
   it('closes what is open and stays, then leaves', async () => {
     await journal();

@@ -6,8 +6,8 @@ import { errorMessage } from '@/lib/formatters';
 import {
   cachePackingForOffline,
   getCachedPacking,
-  useOnlineStatus,
 } from '@/lib/offline';
+import { canReachTrips, useCanReachTrips } from '@/lib/connection';
 import type { PackingListDto } from '@/lib/types';
 import { useToast } from '@/components/ui';
 import { applyOp, cleanPackingName, type PackingOp } from './packingModel';
@@ -232,14 +232,14 @@ export function usePackingList(tripId: string) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const { pushToast } = useToast();
-  const online = useOnlineStatus();
+  const online = useCanReachTrips();
   const fill = usePackingFill(tripId);
 
   const query = useQuery<PackingListDto>({
     queryKey: packingQueryKey(tripId),
     networkMode: 'always',
     queryFn: async () => {
-      if (!online || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+      if (!online || !canReachTrips()) {
         const cached = await getCachedPacking(tripId);
         if (cached) return cached;
         throw new Error('Offline');

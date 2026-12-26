@@ -6,6 +6,8 @@ export { Input, fieldStateVariants, inputSizeVariants } from './input';
 export type { InputProps } from './input';
 export { Textarea } from './textarea';
 export type { TextareaProps } from './textarea';
+export { ProgressBar } from './progress';
+export type { ProgressBarProps } from './progress';
 export { Label, FieldLabel } from './label';
 export type { LabelProps } from './label';
 export { Badge, badgeVariants } from './badge';

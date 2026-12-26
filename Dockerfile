@@ -18,11 +18,13 @@ COPY backend/Wegmarkerl.sln ./
 COPY backend/Wegmarkerl.Entities/Wegmarkerl.Entities.csproj Wegmarkerl.Entities/
 COPY backend/Wegmarkerl.Businesslogic/Wegmarkerl.Businesslogic.csproj Wegmarkerl.Businesslogic/
 COPY backend/Wegmarkerl.DataAccess/Wegmarkerl.DataAccess.csproj Wegmarkerl.DataAccess/
+COPY backend/Wegmarkerl.DataAccess.Sqlite/Wegmarkerl.DataAccess.Sqlite.csproj Wegmarkerl.DataAccess.Sqlite/
 COPY backend/Wegmarkerl.API/Wegmarkerl.API.csproj Wegmarkerl.API/
 RUN dotnet restore Wegmarkerl.API/Wegmarkerl.API.csproj -a "$TARGETARCH"
 COPY backend/Wegmarkerl.Entities/ Wegmarkerl.Entities/
 COPY backend/Wegmarkerl.Businesslogic/ Wegmarkerl.Businesslogic/
 COPY backend/Wegmarkerl.DataAccess/ Wegmarkerl.DataAccess/
+COPY backend/Wegmarkerl.DataAccess.Sqlite/ Wegmarkerl.DataAccess.Sqlite/
 COPY backend/Wegmarkerl.API/ Wegmarkerl.API/
 COPY shared/ /src/shared/
 RUN dotnet publish Wegmarkerl.API/Wegmarkerl.API.csproj -a "$TARGETARCH" -c Release -o /app/publish --no-restore

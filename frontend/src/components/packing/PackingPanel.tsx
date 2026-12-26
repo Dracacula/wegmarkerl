@@ -22,7 +22,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { errorMessage } from '@/lib/formatters';
-import { useOnlineStatus } from '@/lib/offline';
+import { useCanReachTrips } from '@/lib/connection';
 import { useBreakpoint } from '@/lib/useBreakpoint';
 import { cn } from '@/lib/utils';
 import {
@@ -189,7 +189,7 @@ export function PackingPanel({
   canDeleteAny = false,
 }: PackingPanelProps) {
   const { t } = useTranslation();
-  const online = useOnlineStatus();
+  const online = useCanReachTrips();
   const breakpoint = useBreakpoint();
   const readOnly = !online;
   const switchId = useId();

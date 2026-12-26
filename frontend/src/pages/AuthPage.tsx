@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronDown, KeyRound } from 'lucide-react';
 import { useAuth } from '@/app/AuthContext';
 import { AuthLayout, PasswordInput } from '@/components/layout/AuthLayout';
+import { OrDivider } from '@/components/layout/OrDivider';
 import {
   Alert,
   Button,
@@ -201,14 +202,7 @@ export function AuthPage() {
 
       {status?.oidcEnabled && !isFirstSetup && (
         <div className="mt-5">
-          <div className="relative mb-4 text-center">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-[var(--border-subtle)]" />
-            </div>
-            <span className="relative px-2.5 text-xs text-[var(--ink-muted)] bg-[var(--surface)]">
-              {t('auth.orContinueWith')}
-            </span>
-          </div>
+          <OrDivider className="mb-4" />
           <a
             href={`/api/auth/oidc/login?returnUrl=${encodeURIComponent(returnUrl)}`}
             className={buttonClass('secondary', 'lg', 'w-full')}

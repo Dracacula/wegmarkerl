@@ -15,6 +15,8 @@ import {
 } from '@/lib/categories';
 import { isOvernightRange, type LegScheduleStatus } from '@/lib/schedule';
 import { useBreakpoint } from '@/lib/useBreakpoint';
+import { usePhoneOffline } from '@/lib/connection';
+import { OfflineLine } from '@/components/androidApp/OfflineHint';
 import {
   Button,
   Dialog,
@@ -38,6 +40,9 @@ export interface RouteConnectorProps {
   onUpdateLeg?: (legId: string, body: UpdateLegRequest) => Promise<void>;
   onInsertStopBetween?: () => void;
 }
+
+const ROAD_MODES: ReadonlySet<TravelMode> = new Set(['Walk', 'Bike', 'Car']);
+const TRANSIT_MODES: ReadonlySet<TravelMode> = new Set(['Transit', 'Train']);
 
 const MODES: TravelMode[] = [
   'Walk',
@@ -116,6 +121,14 @@ export function RouteConnector({
   const Icon = TRAVEL_MODE_ICON[leg?.mode ?? 'Walk'];
   const isWalk = (leg?.mode ?? 'Walk') === 'Walk';
   const isPending = leg?.routingStatus === 'Pending';
+  const phoneOffline = usePhoneOffline();
+  const canBeRouted = (m: TravelMode) => ROAD_MODES.has(m) || (supportsTransit && TRANSIT_MODES.has(m));
+  const routeWaits =
+    phoneOffline &&
+    leg !== undefined &&
+    !leg.isManualOverride &&
+    canBeRouted(leg.mode) &&
+    (isPending || leg.routingStatus === 'Fallback');
 
   const durationStr = formatDuration(leg?.durationMinutes);
   const distStr = formatDistance(leg?.distanceMeters, unit);
@@ -178,71 +191,78 @@ export function RouteConnector({
       }}
       className="min-h-[44px] py-2 inline-flex items-center cursor-pointer group/pill focus-visible:outline-none"
     >
-      <span
-        data-routing-status={leg.routingStatus ?? 'None'}
-        title={isPending ? t('legs.calculating') : undefined}
-        className={`h-7 px-2.5 rounded-[var(--radius-pill)] inline-flex items-center gap-1.5 text-xs font-semibold font-numeric transition-colors group-focus-visible/pill:outline group-focus-visible/pill:outline-2 group-focus-visible/pill:outline-[var(--route-primary)] group-focus-visible/pill:outline-offset-2 ${
-          isWalk
-            ? 'bg-[var(--walk-accent-soft)] text-[var(--walk-ink)]'
-            : 'bg-[var(--route-primary-soft)] text-[var(--route-ink)]'
-        } ${highlighted ? 'ring-2 ring-[var(--route-primary)]/40' : ''} ${
-          isPending ? 'opacity-85' : ''
-        }`}
-      >
-        <Icon className="h-3.5 w-3.5 shrink-0" />
-        {durationStr ? <span>{durationStr}</span> : <span>{modeLabel(leg.mode)}</span>}
-        {lineSummary ? (
-          <>
-            <span aria-hidden="true" className="opacity-50">
-              ·
-            </span>
-            <span className="font-sans truncate max-w-[140px]">{lineSummary}</span>
-          </>
-        ) : distStr ? (
-          <>
-            <span aria-hidden="true" className="opacity-50">
-              ·
-            </span>
-            <span>{distStr}</span>
-          </>
-        ) : null}
-        {(pillDep || pillArr) && (
-          <>
-            <span aria-hidden="true" className="opacity-50">
-              ·
-            </span>
-            <span className="inline-flex items-baseline whitespace-nowrap">
-              {pillDep && pillArr ? (
-                <>
+      {routeWaits ? (
+        <span className="rounded-[var(--radius-pill)] group-focus-visible/pill:outline group-focus-visible/pill:outline-2 group-focus-visible/pill:outline-[var(--route-primary)] group-focus-visible/pill:outline-offset-2">
+          <span className="sr-only">{modeLabel(leg.mode)}: </span>
+          <OfflineLine>{t('androidApp.offline.route')}</OfflineLine>
+        </span>
+      ) : (
+        <span
+          data-routing-status={leg.routingStatus ?? 'None'}
+          title={isPending ? t('legs.calculating') : undefined}
+          className={`h-7 px-2.5 rounded-[var(--radius-pill)] inline-flex items-center gap-1.5 text-xs font-semibold font-numeric transition-colors group-focus-visible/pill:outline group-focus-visible/pill:outline-2 group-focus-visible/pill:outline-[var(--route-primary)] group-focus-visible/pill:outline-offset-2 ${
+            isWalk
+              ? 'bg-[var(--walk-accent-soft)] text-[var(--walk-ink)]'
+              : 'bg-[var(--route-primary-soft)] text-[var(--route-ink)]'
+          } ${highlighted ? 'ring-2 ring-[var(--route-primary)]/40' : ''} ${
+            isPending ? 'opacity-85' : ''
+          }`}
+        >
+          <Icon className="h-3.5 w-3.5 shrink-0" />
+          {durationStr ? <span>{durationStr}</span> : <span>{modeLabel(leg.mode)}</span>}
+          {lineSummary ? (
+            <>
+              <span aria-hidden="true" className="opacity-50">
+                ·
+              </span>
+              <span className="font-sans truncate max-w-[140px]">{lineSummary}</span>
+            </>
+          ) : distStr ? (
+            <>
+              <span aria-hidden="true" className="opacity-50">
+                ·
+              </span>
+              <span>{distStr}</span>
+            </>
+          ) : null}
+          {(pillDep || pillArr) && (
+            <>
+              <span aria-hidden="true" className="opacity-50">
+                ·
+              </span>
+              <span className="inline-flex items-baseline whitespace-nowrap">
+                {pillDep && pillArr ? (
+                  <>
+                    <span>{pillDep}</span>
+                    <span aria-hidden="true" className="mx-0.5">
+                      →
+                    </span>
+                    <span>{pillArr}</span>
+                    {pillOvernight && (
+                      <sup
+                        aria-label={t('timeline.nextDayAria')}
+                        className="ms-0.5 text-[9px] font-semibold"
+                      >
+                        +1
+                      </sup>
+                    )}
+                  </>
+                ) : pillDep ? (
                   <span>{pillDep}</span>
-                  <span aria-hidden="true" className="mx-0.5">
-                    →
-                  </span>
-                  <span>{pillArr}</span>
-                  {pillOvernight && (
-                    <sup
-                      aria-label={t('timeline.nextDayAria')}
-                      className="ms-0.5 text-[9px] font-semibold"
-                    >
-                      +1
-                    </sup>
-                  )}
-                </>
-              ) : pillDep ? (
-                <span>{pillDep}</span>
-              ) : (
-                <span>→ {pillArr}</span>
-              )}
-            </span>
-          </>
-        )}
-        {isPending && (
-          <Loader2
-            className="h-3 w-3 shrink-0 animate-spin opacity-75"
-            aria-label={t('legs.calculating')}
-          />
-        )}
-      </span>
+                ) : (
+                  <span>→ {pillArr}</span>
+                )}
+              </span>
+            </>
+          )}
+          {isPending && (
+            <Loader2
+              className="h-3 w-3 shrink-0 animate-spin opacity-75"
+              aria-label={t('legs.calculating')}
+            />
+          )}
+        </span>
+      )}
     </button>
   ) : null;
 
@@ -266,12 +286,7 @@ export function RouteConnector({
               aria-pressed={active}
               onClick={() => {
                 setMode(m);
-                const isAutoRoutable =
-                  m === 'Walk' ||
-                  m === 'Bike' ||
-                  m === 'Car' ||
-                  (supportsTransit && (m === 'Transit' || m === 'Train'));
-                if (!isAutoRoutable) {
+                if (!canBeRouted(m)) {
                   if (!isManual) {
                     setIsManual(true);
                     setAutoEnabledManual(true);

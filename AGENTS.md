@@ -3,7 +3,8 @@
 Wegmarkerl is a self-hosted, multi-user travel planner.
 - **Frontend:** React 19, Vite, TypeScript, Tailwind v4, MapLibre GL JS, as a PWA.
 - **Backend:** .NET 10, ASP.NET Core and EF Core.
-- **Database:** PostgreSQL in production, SQLite in tests.
+- **Database:** PostgreSQL in production, SQLite in tests and in the Android app.
+- **Android app:** the same backend and frontend inside a .NET for Android shell, see [`docs/ANDROID.md`](docs/ANDROID.md).
 
 These rules apply to humans and AI coding agents alike. `CLAUDE.md` only points here.
 
@@ -17,6 +18,8 @@ These rules apply to humans and AI coding agents alike. `CLAUDE.md` only points 
   - `Wegmarkerl.Businesslogic` holds `Services/`, `Rules/`, `Helpers/` and the external providers (`Auth/`, `Geocoding/`, `Google/`, `Routing/`, `Security/`, `Storage/`, `Weather/`).
   - `Wegmarkerl.API` holds controllers, middleware and `Program.cs`, which calls `AddWegmarkerlDataAccess`, then `AddWegmarkerlBusinesslogic`.
   - `Wegmarkerl.Businesslogic.Tests` has the unit tests. `Wegmarkerl.Integration.Tests` runs the whole API on SQLite through `WegmarkerlWebApplicationFactory`.
+  - `Wegmarkerl.DataAccess.Sqlite` holds only the SQLite migrations for the Android app.
+- `android/` has the Android app: `Wegmarkerl.Mobile` (all logic, no Android needed), `Wegmarkerl.Mobile.Tests` and `Wegmarkerl.Android` (the shell). It is not part of `Wegmarkerl.sln`.
 - `frontend/src` is split into:
   - `app` (shell, providers) and `pages` (routes).
   - `components`, with shadcn/ui primitives in `components/ui`.
@@ -34,8 +37,8 @@ These rules apply to humans and AI coding agents alike. `CLAUDE.md` only points 
 
 ## Verification gate
 
-Run `bash scripts/gate.sh` before every commit. It builds the backend and runs its unit and integration tests, then typechecks, tests and builds the frontend.
-- For faster loops, use `bash scripts/gate.sh --backend` or `--frontend`.
+Run `bash scripts/gate.sh` before every commit. It builds the backend and runs its unit and integration tests, typechecks, tests and builds the frontend, and tests the Android app's core. It does not build the APK; that needs Android tools (`scripts/build-android.sh`).
+- For faster loops, use `bash scripts/gate.sh --backend`, `--frontend` or `--android`.
 - Or run filtered tests: `dotnet test backend/Wegmarkerl.Integration.Tests --filter <Name>`, or `npx vitest run <path>`.
 
 ## UI Check
@@ -67,12 +70,14 @@ The config, login and flows are local working files and are not committed, so a 
   - Failed logins are limited by `LoginThrottle` per account and client network, with a per-account ceiling.
   - Rate-limit policies are defined in `Program.cs`.
 - **First admin:** creating it requires the one-time setup token (`SetupTokenProvider`).
+- **Android app:** a connected server's pages may show the app's state, open its pages and start an update, nothing else (`AppBridge`). The built-in server answers only requests with its access key (`SingleUserMode`).
 - **Share links:** they only ever expose what `ShareScopeRules` allows. Private notes, packing lists, journal notes and member emails are never shared.
 
 ## Database migrations
 
 - **Adding one:** add a migration with `dotnet ef migrations add <Name> --project Wegmarkerl.DataAccess --startup-project Wegmarkerl.DataAccess --output-dir Persistence/Migrations`, run from `backend/`.
   - This needs `Microsoft.EntityFrameworkCore.Design`. Add that package reference temporarily and remove it again before committing.
+- **Both databases:** every model change needs a second migration for the Android app, with the same command and `--project Wegmarkerl.DataAccess.Sqlite --startup-project Wegmarkerl.DataAccess.Sqlite --output-dir Migrations`. When a migration changes data, do the same there. `SqliteMigrationTests` fails when the model and the SQLite migrations differ.
 - **Order:** keep migration IDs strictly increasing. `MigrationModelSyncTests` checks that the model snapshot matches the entities and names the newest migration, so update its constants with every new migration.
 
 ## Testing notes

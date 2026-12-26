@@ -9,6 +9,7 @@ const CLOSING_MS = 450;
 
 interface BackLayers {
   add(): () => void;
+  settle(): void;
   listen(): () => void;
 }
 
@@ -59,10 +60,10 @@ function createBackLayers(routerKey: () => string): BackLayers {
         schedule(RECONCILE_MS);
       };
     },
+    settle: () => schedule(RECONCILE_MS),
     listen: () => {
       // Capture runs before the router's own listener on window.
       window.addEventListener('popstate', onPopState, true);
-      schedule(RECONCILE_MS);
       return () => {
         window.removeEventListener('popstate', onPopState, true);
         clearTimeout(timer);
@@ -73,13 +74,22 @@ function createBackLayers(routerKey: () => string): BackLayers {
 
 const BackLayersContext = createContext<BackLayers | null>(null);
 
-/** Within it the browser's Back closes open dialogs, panels and menus before it leaves the page. */
+/**
+ * Within it Back closes open dialogs, panels and menus before it leaves the page. In a browser only some pages have
+ * it; in the Android app it is around all of them, and a page's own then has nothing to add.
+ */
 export function BackLayersProvider({ children }: { children: ReactNode }) {
+  return useContext(BackLayersContext) ? children : <OutermostBackLayers>{children}</OutermostBackLayers>;
+}
+
+function OutermostBackLayers({ children }: { children: ReactNode }) {
   const { key } = useLocation();
   const routerKey = useRef(key);
   routerKey.current = key;
   const [layers] = useState(() => createBackLayers(() => routerKey.current));
   useEffect(() => layers.listen(), [layers]);
+  // A link inside a panel leaves the panel's entry behind on the page it was on.
+  useEffect(() => layers.settle(), [layers, key]);
   return <BackLayersContext.Provider value={layers}>{children}</BackLayersContext.Provider>;
 }
 

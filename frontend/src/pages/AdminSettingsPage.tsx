@@ -65,6 +65,7 @@ import { SettingsMenu } from '@/components/layout/SettingsMenu';
 import { useAuth } from '@/app/AuthContext';
 import { TILE_PRESETS, resolveBasemapPreset, type BasemapPresetId } from '@/components/map/mapPresets';
 import { keyErrorMessage, keySaveWarning } from '@/lib/googleKeyError';
+import { keepsTripsOnPhone } from '@/lib/androidApp';
 
 type AdminTab = 'general' | 'maps' | 'users' | 'backup';
 
@@ -223,7 +224,8 @@ export function AdminSettingsPage() {
   const { pushToast } = useToast();
   const toastError = makeToastError(pushToast);
   const queryClient = useQueryClient();
-  const [tab, setTab] = useState<AdminTab>('general');
+  const deviceOnly = keepsTripsOnPhone();
+  const [tab, setTab] = useState<AdminTab>(deviceOnly ? 'maps' : 'general');
 
   const settingsQuery = useQuery({
     queryKey: ['admin-settings'],
@@ -589,7 +591,7 @@ export function AdminSettingsPage() {
               <ArrowLeft className="h-4 w-4" />
             </Link>
             <h1 className="text-base font-semibold tracking-tight truncate">
-              {t('admin.title')}
+              {deviceOnly ? t('androidApp.services.title') : t('admin.title')}
             </h1>
           </>
         }
@@ -597,31 +599,35 @@ export function AdminSettingsPage() {
       />
 
       <main className="w-full max-w-4xl mx-auto px-4 sm:px-6 py-5 space-y-5 flex-1">
-        <p className="text-sm text-[var(--ink-muted)]">{t('admin.subtitle')}</p>
+        <p className="text-sm text-[var(--ink-muted)]">
+          {deviceOnly ? t('androidApp.services.subtitle') : t('admin.subtitle')}
+        </p>
 
         <Tabs
           value={tab}
           onValueChange={(value) => setTab(value as AdminTab)}
           className="space-y-5"
         >
-          <TabsList>
-            <TabsTrigger value="general">
-              <Shield className="h-3.5 w-3.5 shrink-0" />
-              <span>{t('admin.tabGeneral')}</span>
-            </TabsTrigger>
-            <TabsTrigger value="maps">
-              <Map className="h-3.5 w-3.5 shrink-0" />
-              <span>{t('admin.tabMaps')}</span>
-            </TabsTrigger>
-            <TabsTrigger value="users">
-              <Users className="h-3.5 w-3.5 shrink-0" />
-              <span>{t('admin.tabUsers')}</span>
-            </TabsTrigger>
-            <TabsTrigger value="backup">
-              <HardDrive className="h-3.5 w-3.5 shrink-0" />
-              <span>{t('admin.tabBackup')}</span>
-            </TabsTrigger>
-          </TabsList>
+          {!deviceOnly && (
+            <TabsList>
+              <TabsTrigger value="general">
+                <Shield className="h-3.5 w-3.5 shrink-0" />
+                <span>{t('admin.tabGeneral')}</span>
+              </TabsTrigger>
+              <TabsTrigger value="maps">
+                <Map className="h-3.5 w-3.5 shrink-0" />
+                <span>{t('admin.tabMaps')}</span>
+              </TabsTrigger>
+              <TabsTrigger value="users">
+                <Users className="h-3.5 w-3.5 shrink-0" />
+                <span>{t('admin.tabUsers')}</span>
+              </TabsTrigger>
+              <TabsTrigger value="backup">
+                <HardDrive className="h-3.5 w-3.5 shrink-0" />
+                <span>{t('admin.tabBackup')}</span>
+              </TabsTrigger>
+            </TabsList>
+          )}
 
           <TabsContent value="general">
             {settingsQuery.isLoading ? (
@@ -853,7 +859,10 @@ export function AdminSettingsPage() {
             )}
           </TabsContent>
 
-          <TabsContent value="maps">
+          <TabsContent
+            value="maps"
+            {...(deviceOnly && { role: undefined, tabIndex: undefined, 'aria-labelledby': undefined })}
+          >
             {settingsQuery.isLoading ? (
               <SettingsSkeleton />
             ) : settingsQuery.isError ? (
@@ -1260,57 +1269,61 @@ export function AdminSettingsPage() {
                     </div>
                   )}
 
-                  <div className="sm:col-span-2">
-                    <FieldLabel htmlFor="max-upload">
-                      {t('admin.maxUploadMb')}
-                    </FieldLabel>
-                    <Input
-                      id="max-upload"
-                      type="number"
-                      min={1}
-                      max={200}
-                      className="tabular-nums sm:max-w-xs"
-                      value={mapsForm.maxUploadMb}
-                      onChange={(e) =>
-                        setMapsForm({
-                          ...mapsForm,
-                          maxUploadMb: Number(e.target.value) || 20,
-                        })
-                      }
-                    />
-                  </div>
-                  <div>
-                    <FieldLabel>{t('admin.defaultUnits')}</FieldLabel>
-                    <Select
-                      value={mapsForm.defaultUnits}
-                      onValueChange={(v) =>
-                        setMapsForm({
-                          ...mapsForm,
-                          defaultUnits: v as DistanceUnit,
-                        })
-                      }
-                      options={[
-                        { value: 'km', label: t('admin.unitsKm') },
-                        { value: 'mi', label: t('admin.unitsMi') },
-                      ]}
-                    />
-                  </div>
-                  <div>
-                    <FieldLabel>{t('admin.defaultTemperatureUnit')}</FieldLabel>
-                    <Select
-                      value={mapsForm.defaultTemperatureUnit}
-                      onValueChange={(v) =>
-                        setMapsForm({
-                          ...mapsForm,
-                          defaultTemperatureUnit: v as TemperatureUnit,
-                        })
-                      }
-                      options={[
-                        { value: 'c', label: t('weather.unitCelsius') },
-                        { value: 'f', label: t('weather.unitFahrenheit') },
-                      ]}
-                    />
-                  </div>
+                  {!deviceOnly && (
+                    <>
+                      <div className="sm:col-span-2">
+                        <FieldLabel htmlFor="max-upload">
+                          {t('admin.maxUploadMb')}
+                        </FieldLabel>
+                        <Input
+                          id="max-upload"
+                          type="number"
+                          min={1}
+                          max={200}
+                          className="tabular-nums sm:max-w-xs"
+                          value={mapsForm.maxUploadMb}
+                          onChange={(e) =>
+                            setMapsForm({
+                              ...mapsForm,
+                              maxUploadMb: Number(e.target.value) || 20,
+                            })
+                          }
+                        />
+                      </div>
+                      <div>
+                        <FieldLabel>{t('admin.defaultUnits')}</FieldLabel>
+                        <Select
+                          value={mapsForm.defaultUnits}
+                          onValueChange={(v) =>
+                            setMapsForm({
+                              ...mapsForm,
+                              defaultUnits: v as DistanceUnit,
+                            })
+                          }
+                          options={[
+                            { value: 'km', label: t('admin.unitsKm') },
+                            { value: 'mi', label: t('admin.unitsMi') },
+                          ]}
+                        />
+                      </div>
+                      <div>
+                        <FieldLabel>{t('admin.defaultTemperatureUnit')}</FieldLabel>
+                        <Select
+                          value={mapsForm.defaultTemperatureUnit}
+                          onValueChange={(v) =>
+                            setMapsForm({
+                              ...mapsForm,
+                              defaultTemperatureUnit: v as TemperatureUnit,
+                            })
+                          }
+                          options={[
+                            { value: 'c', label: t('weather.unitCelsius') },
+                            { value: 'f', label: t('weather.unitFahrenheit') },
+                          ]}
+                        />
+                      </div>
+                    </>
+                  )}
                 </div>
 
                 <div className="pt-4 border-t border-[var(--border-subtle)] space-y-3.5">

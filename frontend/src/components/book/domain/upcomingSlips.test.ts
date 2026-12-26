@@ -33,6 +33,11 @@ describe('upcomingSlips', () => {
     expect(upcomingSlips({ left: X, right: undefined }).right).toBeUndefined();
   });
 
+  it('says nothing about links where none exist, and moves nothing else', () => {
+    expect(upcomingSlips({ left: X, right: X }, false)).toEqual({ left: [{ kind: 'starts', title: 'Trip X', days: 12 }], right: [] });
+    expect(upcomingSlips({ right: Y }, false)).toEqual({ right: [{ kind: 'starts', title: 'Trip Y', days: 30 }] });
+  });
+
   it('shows nothing when no page belongs to an upcoming chapter', () => {
     expect(upcomingSlips({})).toEqual({});
   });

@@ -42,7 +42,9 @@ import {
   useToast,
 } from '@/components/ui';
 import { formatDateRange, getAppLocale } from '@/i18n';
-import { cacheTripForOffline, useOnlineStatus } from '@/lib/offline';
+import { keepsTripsOnPhone } from '@/lib/androidApp';
+import { useCanReachTrips } from '@/lib/connection';
+import { cacheTripForOffline } from '@/lib/offline';
 import { ImageEditorModal } from '@/components/media/ImageEditorModal';
 import { EditTripDialog } from '@/components/trips/EditTripDialog';
 import { PendingInvitations } from '@/components/trips/PendingInvitations';
@@ -227,9 +229,9 @@ function TripCard({
               {' · '}
               {t('trips.stopsCount', { count: trip.stopCount })}
             </span>
-            <Badge tone={trip.role === 'Owner' ? 'primary' : 'neutral'}>
-              {roleLabel(trip.role)}
-            </Badge>
+            {!keepsTripsOnPhone() && (
+              <Badge tone={trip.role === 'Owner' ? 'primary' : 'neutral'}>{roleLabel(trip.role)}</Badge>
+            )}
           </div>
         </div>
       </Link>
@@ -326,9 +328,9 @@ function NextDepartureHero({
                 {' · '}
                 {t('trips.stopsCount', { count: trip.stopCount })}
               </span>
-              <Badge tone={trip.role === 'Owner' ? 'primary' : 'neutral'}>
-                {roleLabel(trip.role)}
-              </Badge>
+              {!keepsTripsOnPhone() && (
+                <Badge tone={trip.role === 'Owner' ? 'primary' : 'neutral'}>{roleLabel(trip.role)}</Badge>
+              )}
             </div>
           </div>
         </Link>
@@ -351,7 +353,7 @@ export function TripsDashboard() {
   const queryClient = useQueryClient();
   const auth = useOptionalAuth();
   const { pushToast } = useToast();
-  const online = useOnlineStatus();
+  const online = useCanReachTrips();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const coverInputRef = useRef<HTMLInputElement>(null);
 
@@ -635,7 +637,7 @@ export function TripsDashboard() {
           )}
         </div>
 
-        <PendingInvitations enabled={online} />
+        {!keepsTripsOnPhone() && <PendingInvitations enabled={online} />}
 
         {tripsQuery.isLoading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">

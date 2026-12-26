@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { checkForPwaUpdate, type PwaCheckResult } from '@/lib/pwaUpdate';
 
 const MIN_SPINNER_MS = 450;
-const FOUND_CLOSE_MS = 900;
+export const FOUND_CLOSE_MS = 900;
 const RESULT_RESET_MS = 2400;
 
 export type UpdateCheckState = 'idle' | 'checking' | PwaCheckResult;
@@ -61,10 +61,18 @@ const VIEW: Record<UpdateCheckState, { labelKey: string; className: string; labe
   unavailable: { labelKey: 'app.updateUnavailable', className: MUTED },
 };
 
-export function VersionCheckItem({ state, onCheck }: { state: UpdateCheckState; onCheck: () => Promise<void> }) {
+export function VersionCheckItem({
+  state,
+  onCheck,
+  version = __APP_VERSION__,
+}: {
+  state: UpdateCheckState;
+  onCheck: () => Promise<void>;
+  version?: string;
+}) {
   const { t } = useTranslation();
   const { labelKey, className, labelClassName } = VIEW[state];
-  const label = t(labelKey, { version: __APP_VERSION__ });
+  const label = t(labelKey, { version });
 
   return (
     <button

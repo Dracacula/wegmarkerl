@@ -4,16 +4,21 @@ import { Eye, EyeOff } from 'lucide-react';
 import { Input, type InputProps } from '@/components/ui';
 import { AppHeader, BrandMark } from '@/components/layout/Shell';
 import { SettingsMenu } from '@/components/layout/SettingsMenu';
+import { cn } from '@/lib/utils';
 
 export interface AuthLayoutProps {
   brandTo?: string;
   showLogout?: boolean;
+  mainClassName?: string;
+  boxClassName?: string;
   children: React.ReactNode;
 }
 
 export function AuthLayout({
   brandTo,
   showLogout = false,
+  mainClassName,
+  boxClassName,
   children,
 }: AuthLayoutProps) {
   return (
@@ -22,8 +27,13 @@ export function AuthLayout({
         leading={<BrandMark to={brandTo} />}
         trailing={<SettingsMenu showLogout={showLogout} />}
       />
-      <main className="flex-1 flex flex-col sm:items-center sm:justify-center sm:p-6 sm:atlas-contour">
-        <div className="w-full sm:max-w-[400px] px-4 py-6 sm:p-8 sm:bg-[var(--surface)] sm:rounded-[var(--radius-card)] sm:border sm:border-[var(--border-subtle)] sm:shadow-[var(--elevation-card)]">
+      <main className={cn('flex-1 flex flex-col sm:items-center sm:justify-center sm:p-6 sm:atlas-contour', mainClassName)}>
+        <div
+          className={cn(
+            'w-full sm:max-w-[400px] px-4 py-6 sm:p-8 sm:bg-[var(--surface)] sm:rounded-[var(--radius-card)] sm:border sm:border-[var(--border-subtle)] sm:shadow-[var(--elevation-card)]',
+            boxClassName
+          )}
+        >
           {children}
         </div>
       </main>

@@ -8,8 +8,8 @@ import {
   cacheGroupPackingForOffline,
   cachePackingForOffline,
   getCachedGroupPacking,
-  useOnlineStatus,
 } from '@/lib/offline';
+import { canReachTrips, useCanReachTrips } from '@/lib/connection';
 import type {
   GroupPackingCardDto,
   GroupPackingCategoryDto,
@@ -323,7 +323,7 @@ export function useGroupPacking(
   const auth = useOptionalAuth();
   const queryClient = useQueryClient();
   const { pushToast } = useToast();
-  const online = useOnlineStatus();
+  const online = useCanReachTrips();
 
   const currentUserId = options.currentUserId ?? auth?.user?.id ?? '';
   const currentUserDisplayName =
@@ -349,10 +349,7 @@ export function useGroupPacking(
     queryKey: groupPackingQueryKey(tripId),
     networkMode: 'always',
     queryFn: async () => {
-      if (
-        !online ||
-        (typeof navigator !== 'undefined' && navigator.onLine === false)
-      ) {
+      if (!online || !canReachTrips()) {
         const cached = await getCachedGroupPacking(tripId);
         if (cached) return cached;
         throw new Error('Offline');

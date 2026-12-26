@@ -1,3 +1,5 @@
+import { keepsTripsOnPhone } from './androidApp';
+
 /** `registerType: 'prompt'` on purpose: auto-update would reload over unsaved forms. */
 
 export const UPDATE_CHECK_INTERVAL_MS = 30 * 60 * 1000;
@@ -241,6 +243,10 @@ export function registerPwaWith(
 
 export async function registerPwa(): Promise<void> {
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
+  if (keepsTripsOnPhone()) {
+    await navigator.serviceWorker.register('/map-cache-sw.js');
+    return;
+  }
   const { registerSW } = await import('virtual:pwa-register');
   registerPwaWith((opts) =>
     registerSW({

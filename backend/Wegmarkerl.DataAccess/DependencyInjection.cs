@@ -10,6 +10,8 @@ namespace Wegmarkerl.DataAccess;
 
 public static class DependencyInjection
 {
+    public const string SqliteMigrationsAssembly = "Wegmarkerl.DataAccess.Sqlite";
+
     public static IServiceCollection AddWegmarkerlDataAccess(
         this IServiceCollection services,
         IConfiguration configuration)
@@ -23,7 +25,9 @@ public static class DependencyInjection
         {
             if (string.Equals(dbProvider, "Sqlite", StringComparison.OrdinalIgnoreCase))
             {
-                options.UseSqlite(connectionString, o => o.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery));
+                options.UseSqlite(connectionString, o => o
+                    .UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)
+                    .MigrationsAssembly(SqliteMigrationsAssembly));
             }
             else
             {
